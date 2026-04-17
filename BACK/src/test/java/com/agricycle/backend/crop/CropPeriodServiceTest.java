@@ -1,0 +1,47 @@
+package com.agricycle.backend.crop;
+
+import com.agricycle.backend.common.api.BadRequestException;
+import com.agricycle.backend.plot.PlotService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CropPeriodServiceTest {
+
+    @Mock
+    private CropPeriodRepository cropPeriodRepository;
+
+    @Mock
+    private PlotService plotService;
+
+    @InjectMocks
+    private CropPeriodService cropPeriodService;
+
+    @Test
+    void createShouldRejectOverlappingPeriodsForSamePlot() {
+        UUID ownerId = UUID.randomUUID();
+        UUID plotId = UUID.randomUUID();
+        LocalDate startDate = LocalDate.of(2026, 1, 1);
+        LocalDate endDate = LocalDate.of(2026, 6, 30);
+
+        when(cropPeriodRepository.existsOverlappingPeriod(plotId, startDate, endDate)).thenReturn(true);
+
+        assertThatThrownBy(() -> cropPeriodService.create(ownerId, plotId, "Soybean", startDate, endDate, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Crop period cannot overlap an existing period for the same plot");
+
+        verify(plotService, never()).getByIdOwnedBy(ownerId, plotId);
+        verify(cropPeriodRepository, never()).save(org.mockito.ArgumentMatchers.any(CropPeriod.class));
+    }
+}
