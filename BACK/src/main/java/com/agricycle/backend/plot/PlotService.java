@@ -37,8 +37,14 @@ public class PlotService {
     }
 
     @Transactional
+    public Plot getByIdOwnedByForUpdate(UUID ownerId, UUID id) {
+        return plotRepository.findByIdAndFarmOwnerIdForUpdate(id, ownerId)
+                .orElseThrow(() -> new NotFoundException("Plot not found: " + id));
+    }
+
+    @Transactional
     public Plot create(UUID ownerId, UUID farmId, String name, BigDecimal areaHectares, PlotStatus status) {
-        Farm farm = farmService.getByIdOwnedBy(ownerId, farmId);
+        Farm farm = farmService.getByIdOwnedByForUpdate(ownerId, farmId);
         BigDecimal totalAllocatedArea = plotRepository.sumAreaHectaresByFarmId(farmId);
         BigDecimal totalAreaAfterCreation = totalAllocatedArea.add(areaHectares);
         if (totalAreaAfterCreation.compareTo(farm.getTotalAreaHectares()) > 0) {

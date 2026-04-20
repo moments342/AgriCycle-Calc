@@ -34,6 +34,12 @@ public class FarmService {
     }
 
     @Transactional
+    public Farm getByIdOwnedByForUpdate(UUID ownerId, UUID id) {
+        return farmRepository.findByIdAndOwnerIdForUpdate(id, ownerId)
+                .orElseThrow(() -> new NotFoundException("Farm not found: " + id));
+    }
+
+    @Transactional
     public Farm create(UUID ownerId, String name, String location, BigDecimal totalAreaHectares, BigDecimal productiveAreaHectares) {
         if (productiveAreaHectares.compareTo(totalAreaHectares) > 0) {
             throw new BadRequestException("Productive area cannot be greater than total area");

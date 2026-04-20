@@ -42,13 +42,14 @@ class PlotServiceTest {
                 new BigDecimal("90.00")
         );
 
-        when(farmService.getByIdOwnedBy(ownerId, farmId)).thenReturn(farm);
+        when(farmService.getByIdOwnedByForUpdate(ownerId, farmId)).thenReturn(farm);
         when(plotRepository.sumAreaHectaresByFarmId(farmId)).thenReturn(new BigDecimal("95.00"));
 
         assertThatThrownBy(() -> plotService.create(ownerId, farmId, "Plot 2", new BigDecimal("10.00"), PlotStatus.ACTIVE))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Total plot area cannot exceed farm total area");
 
+        verify(farmService).getByIdOwnedByForUpdate(ownerId, farmId);
         verify(plotRepository, never()).save(org.mockito.ArgumentMatchers.any(Plot.class));
     }
 }

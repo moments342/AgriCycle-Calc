@@ -1,7 +1,9 @@
 package com.agricycle.backend.plot;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.math.BigDecimal;
@@ -30,6 +32,10 @@ public interface PlotRepository extends JpaRepository<Plot, UUID> {
 
     @EntityGraph(attributePaths = "farm")
     Optional<Plot> findByIdAndFarmOwnerId(UUID id, UUID ownerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "farm")
+    Optional<Plot> findByIdAndFarmOwnerIdForUpdate(UUID id, UUID ownerId);
 
     @Query("select coalesce(sum(p.areaHectares), 0) from Plot p where p.farm.id = :farmId")
     BigDecimal sumAreaHectaresByFarmId(UUID farmId);

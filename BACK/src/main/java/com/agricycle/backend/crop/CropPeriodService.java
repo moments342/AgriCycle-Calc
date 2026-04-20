@@ -41,10 +41,10 @@ public class CropPeriodService {
         if (endDate != null && endDate.isBefore(startDate)) {
             throw new BadRequestException("Crop period end date cannot be before start date");
         }
+        Plot plot = plotService.getByIdOwnedByForUpdate(ownerId, plotId);
         if (cropPeriodRepository.existsOverlappingPeriod(plotId, startDate, endDate)) {
             throw new BadRequestException("Crop period cannot overlap an existing period for the same plot");
         }
-        Plot plot = plotService.getByIdOwnedBy(ownerId, plotId);
         return cropPeriodRepository.save(new CropPeriod(plot, cropName, startDate, endDate, notes));
     }
 }

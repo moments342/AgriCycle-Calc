@@ -1,7 +1,9 @@
 package com.agricycle.backend.farm;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,4 +24,8 @@ public interface FarmRepository extends JpaRepository<Farm, UUID> {
 
     @EntityGraph(attributePaths = "owner")
     Optional<Farm> findByIdAndOwnerId(UUID id, UUID ownerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "owner")
+    Optional<Farm> findByIdAndOwnerIdForUpdate(UUID id, UUID ownerId);
 }
