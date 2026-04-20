@@ -54,8 +54,8 @@ public class OperationalRecordController {
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @Valid @RequestBody CreateOperationalRecordRequest request
     ) {
-        List<OperationalRecordItem> items = request.items().stream()
-                .map(OperationalRecordController::toEntity)
+        List<OperationalRecordService.CreateOperationalRecordItemInput> items = request.items().stream()
+                .map(OperationalRecordController::toInput)
                 .toList();
 
         OperationalRecord record = operationalRecordService.create(
@@ -70,10 +70,11 @@ public class OperationalRecordController {
         return OperationalRecordResponse.from(record);
     }
 
-    private static OperationalRecordItem toEntity(CreateOperationalRecordItemRequest item) {
-        return new OperationalRecordItem(
+    private static OperationalRecordService.CreateOperationalRecordItemInput toInput(CreateOperationalRecordItemRequest item) {
+        return new OperationalRecordService.CreateOperationalRecordItemInput(
                 item.category(),
                 item.itemName(),
+                item.catalogCode(),
                 item.quantity(),
                 item.unit(),
                 item.densityKgPerM3(),
@@ -103,7 +104,8 @@ public class OperationalRecordController {
 
     public record CreateOperationalRecordItemRequest(
             @NotNull OperationalItemCategory category,
-            @NotBlank String itemName,
+            String itemName,
+            String catalogCode,
             @NotNull @DecimalMin(value = "0.0001") BigDecimal quantity,
             @NotBlank String unit,
             BigDecimal densityKgPerM3,
@@ -146,6 +148,7 @@ public class OperationalRecordController {
             UUID id,
             OperationalItemCategory category,
             String itemName,
+            String catalogCode,
             BigDecimal quantity,
             String unit,
             BigDecimal densityKgPerM3,
@@ -167,6 +170,7 @@ public class OperationalRecordController {
                     item.getId(),
                     item.getCategory(),
                     item.getItemName(),
+                    item.getCatalogCode(),
                     item.getQuantity(),
                     item.getUnit(),
                     item.getDensityKgPerM3(),

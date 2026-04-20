@@ -1,5 +1,7 @@
 package com.agricycle.backend.record;
 
+import com.agricycle.backend.catalog.CatalogReference;
+import com.agricycle.backend.catalog.CatalogService;
 import com.agricycle.backend.common.api.BadRequestException;
 import com.agricycle.backend.common.api.NotFoundException;
 import com.agricycle.backend.crop.CropPeriod;
@@ -19,15 +21,18 @@ public class OperationalRecordService {
     private final OperationalRecordRepository operationalRecordRepository;
     private final PlotService plotService;
     private final CropPeriodService cropPeriodService;
+    private final CatalogService catalogService;
 
     public OperationalRecordService(
             OperationalRecordRepository operationalRecordRepository,
             PlotService plotService,
-            CropPeriodService cropPeriodService
+            CropPeriodService cropPeriodService,
+            CatalogService catalogService
     ) {
         this.operationalRecordRepository = operationalRecordRepository;
         this.plotService = plotService;
         this.cropPeriodService = cropPeriodService;
+        this.catalogService = catalogService;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +66,7 @@ public class OperationalRecordService {
             UUID cropPeriodId,
             LocalDate applicationDate,
             String notes,
-            List<OperationalRecordItem> items
+            List<CreateOperationalRecordItemInput> items
     ) {
         Plot plot = plotService.getByIdOwnedBy(ownerId, plotId);
         CropPeriod cropPeriod = cropPeriodService.getByIdOwnedBy(ownerId, cropPeriodId);
@@ -76,7 +81,88 @@ public class OperationalRecordService {
         }
 
         OperationalRecord record = new OperationalRecord(plot, cropPeriod, applicationDate, notes);
-        items.forEach(record::addItem);
+        items.stream()
+                .map(this::validateAndBuildItem)
+                .forEach(record::addItem);
         return operationalRecordRepository.save(record);
+    }
+
+    private OperationalRecordItem validateAndBuildItem(CreateOperationalRecordItemInput input) {
+        CatalogReference catalogReference = catalogService.findCatalogReference(input.category(), input.catalogCode())
+                .orElse(null);
+
+        if (catalogService.requiresCatalog(input.category())) {
+            if (input.catalogCode() == null || input.catalogCode().isBlank()) {
+                throw new BadRequestException("Catalog code is required for category " + input.category().name());
+            }
+            if (catalogReference == null) {
+                throw new BadRequestException("Catalog item not found for category " + input.category().name() + ": " + input.catalogCode());
+            }
+            if (!catalogReference.allowedUnits().contains(input.unit())) {
+                throw new BadRequestException("Unit " + input.unit() + " is not allowed for catalog item " + catalogReference.code());
+            }
+        } else {
+            if (input.catalogCode() != null && !input.catalogCode().isBlank()) {
+                throw new BadRequestException("Catalog code is not supported for category " + input.category().name());
+            }
+            if (input.itemName() == null || input.itemName().isBlank()) {
+                throw new BadRequestException("Item name is required for category " + input.category().name());
+            }
+        }
+
+        String resolvedItemName = catalogReference != null ? catalogReference.displayName() : input.itemName();
+        String resolvedCatalogCode = catalogReference != null ? catalogReference.code() : null;
+        java.math.BigDecimal resolvedCompositionNPercent = input.compositionNPercent() != null
+                ? input.compositionNPercent()
+                : catalogReference != null ? catalogReference.defaultCompositionNPercent() : null;
+        java.math.BigDecimal resolvedCompositionP2o5Percent = input.compositionP2o5Percent() != null
+                ? input.compositionP2o5Percent()
+                : catalogReference != null ? catalogReference.defaultCompositionP2o5Percent() : null;
+        java.math.BigDecimal resolvedCompositionK2oPercent = input.compositionK2oPercent() != null
+                ? input.compositionK2oPercent()
+                : catalogReference != null ? catalogReference.defaultCompositionK2oPercent() : null;
+
+        return new OperationalRecordItem(
+                input.category(),
+                resolvedItemName,
+                resolvedCatalogCode,
+                input.quantity(),
+                input.unit(),
+                input.densityKgPerM3(),
+                input.benefitTimeYears(),
+                input.activeIngredientName(),
+                input.activeIngredientConcentration(),
+                resolvedCompositionNPercent,
+                resolvedCompositionP2o5Percent,
+                resolvedCompositionK2oPercent,
+                input.reliabilityScore(),
+                input.completenessScore(),
+                input.temporalDifferenceScore(),
+                input.geographicalDifferenceScore(),
+                input.technologicalDifferenceScore(),
+                input.notes()
+        );
+    }
+
+    public record CreateOperationalRecordItemInput(
+            OperationalItemCategory category,
+            String itemName,
+            String catalogCode,
+            java.math.BigDecimal quantity,
+            String unit,
+            java.math.BigDecimal densityKgPerM3,
+            java.math.BigDecimal benefitTimeYears,
+            String activeIngredientName,
+            java.math.BigDecimal activeIngredientConcentration,
+            java.math.BigDecimal compositionNPercent,
+            java.math.BigDecimal compositionP2o5Percent,
+            java.math.BigDecimal compositionK2oPercent,
+            Integer reliabilityScore,
+            Integer completenessScore,
+            Integer temporalDifferenceScore,
+            Integer geographicalDifferenceScore,
+            Integer technologicalDifferenceScore,
+            String notes
+    ) {
     }
 }

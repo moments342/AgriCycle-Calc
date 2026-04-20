@@ -12,6 +12,12 @@ import java.util.List;
 @RequestMapping("/api/catalogs")
 public class CatalogController {
 
+    private final CatalogService catalogService;
+
+    public CatalogController(CatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
     @GetMapping("/item-categories")
     public List<ItemCategoryResponse> itemCategories() {
         return Arrays.stream(OperationalItemCategory.values())
@@ -23,33 +29,35 @@ public class CatalogController {
                 .toList();
     }
 
+    @GetMapping("/fertilizers")
+    public List<TechnicalCatalogItem> fertilizers() {
+        return catalogService.fertilizers();
+    }
+
+    @GetMapping("/pesticides")
+    public List<TechnicalCatalogItem> pesticides() {
+        return catalogService.pesticides();
+    }
+
+    @GetMapping("/operations")
+    public List<TechnicalCatalogItem> operations() {
+        return catalogService.operations();
+    }
+
+    @GetMapping("/manures")
+    public List<ManureCatalogItem> manures() {
+        return catalogService.manures();
+    }
+
     @GetMapping("/br-modules")
-    public List<BrModuleResponse> brModules() {
-        return List.of(
-                new BrModuleResponse("AMMONIA", "Emissions of Ammonia to the Air", "PLANNED"),
-                new BrModuleResponse("FARMYARD_MANURE", "Emissions from applied farmyard manure", "PLANNED"),
-                new BrModuleResponse("VINASSE", "Emissions from vinasse", "PLANNED"),
-                new BrModuleResponse("NO2", "Emissions of NO2 to the Air", "PLANNED"),
-                new BrModuleResponse("NITRATE_LEACHING", "Nitrate Leaching", "PLANNED"),
-                new BrModuleResponse("N2O", "Emissions of N2O to the air", "PLANNED"),
-                new BrModuleResponse("PHOSPHORUS", "Emissions of Phosphorus to the Water", "PLANNED"),
-                new BrModuleResponse("FOSSIL_CO2", "Release of Fossil CO2 after Liming", "PLANNED"),
-                new BrModuleResponse("BIOMASS_BURNING", "Emissions from Biomass Burning", "PLANNED"),
-                new BrModuleResponse("HEAVY_METALS", "Emissions of Heavy Metals", "PLANNED")
-        );
+    public List<BrModuleDefinition> brModules() {
+        return catalogService.brModules();
     }
 
     public record ItemCategoryResponse(
             String code,
             String displayName,
             List<String> suggestedUnits
-    ) {
-    }
-
-    public record BrModuleResponse(
-            String code,
-            String displayName,
-            String status
     ) {
     }
 }

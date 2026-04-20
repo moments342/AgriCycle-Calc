@@ -35,6 +35,9 @@ public class OperationalRecordItem extends AuditableEntity {
     @Column(name = "item_name", nullable = false, length = 180)
     private String itemName;
 
+    @Column(name = "catalog_code", length = 160)
+    private String catalogCode;
+
     @Column(nullable = false, precision = 16, scale = 4)
     private BigDecimal quantity;
 
@@ -86,6 +89,7 @@ public class OperationalRecordItem extends AuditableEntity {
     public OperationalRecordItem(
             OperationalItemCategory category,
             String itemName,
+            String catalogCode,
             BigDecimal quantity,
             String unit,
             BigDecimal densityKgPerM3,
@@ -104,6 +108,7 @@ public class OperationalRecordItem extends AuditableEntity {
     ) {
         this.category = category;
         this.itemName = itemName;
+        this.catalogCode = catalogCode;
         this.quantity = quantity;
         this.unit = unit;
         this.densityKgPerM3 = densityKgPerM3;
@@ -135,6 +140,10 @@ public class OperationalRecordItem extends AuditableEntity {
 
     public String getItemName() {
         return itemName;
+    }
+
+    public String getCatalogCode() {
+        return catalogCode;
     }
 
     public BigDecimal getQuantity() {

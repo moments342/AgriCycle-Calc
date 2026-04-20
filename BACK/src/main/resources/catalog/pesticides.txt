@@ -1,0 +1,139 @@
+2,3-dimethylbutan
+2,4-D
+2,4-dichlorophenol
+2,4-dichlorotoluene
+2-methyl-4-chlorophenoxyacetic acid
+Aclonifen
+Alachlor
+Atrazine
+Benomyl
+Bentazone
+Captan
+Carbaryl
+Chlordimeform
+Chlorothalonil
+Chlorsulfuron
+Cyanazine
+Cypermethrin
+Dicamba
+Dipropylthiocarbamic acid S-ethyl ester
+Diquat
+Diuron
+Fluazifop-p-butyl
+Fluometuron
+Fungicide
+Fungicide, mix for cereal crops
+Fungicide, mix for citrus
+Fungicide, mix for fruit tree
+Fungicide, mix for grapes and wine
+Fungicide, mix for maize crops
+Fungicide, mix for oil seed crops
+Fungicide, mix for potato
+Fungicide, mix for sugar beet
+Fungicide, mix for vegetables
+Glyphosate
+Herbicide
+Herbicide, mix for cereal crops
+Herbicide, mix for citrus
+Herbicide, mix for fruit tree
+Herbicide, mix for grapes and wine
+Herbicide, mix for maize crops
+Herbicide, mix for oil seed crops
+Herbicide, mix for potato
+Herbicide, mix for sugar beet
+Herbicide, mix for vegetables
+Insecticide
+Insecticide, mix for cereal crops
+Insecticide, mix for citrus
+Insecticide, mix for fruit tree
+Insecticide, mix for grapes and wine
+Insecticide, mix for maize crops
+Insecticide, mix for oil seed crops
+Insecticide, mix for potato
+Insecticide, mix for sugar beet
+Insecticide, mix for vegetables
+Isoproturon
+Linuron
+Malathion
+Mancozeb
+Maneb
+MCPA
+Mecoprop
+Metaldehyde
+Metamitron
+Metolachlor
+Napropamide
+Orbencarb
+Paraquat
+Parathion
+Parathion, methyl
+Pendimethalin
+Pesticide, mix for cereal crops
+Pesticide, mix for citrus
+Pesticide, mix for fruit tree
+Pesticide, mix for grapes and wine
+Pesticide, mix for maize crops
+Pesticide, mix for oil seed crops
+Pesticide, mix for potato
+Pesticide, mix for sugar beet
+Pesticide, mix for vegetables
+Phorate
+Phtalamide-compounds
+Plant growth regulator
+Propachlor
+Propanil
+Prosulfocarb
+Pyretroid-compounds
+Pyridazine-compounds
+Tetradifon
+Triazine-compounds
+Trifluralin
+Unspecified
+Non-inventoried pesticides
+Abamectin
+Acephate
+Acetamiprid
+Amicarbazone
+Azoxystrobin
+Benzovindiflupyr
+Beta cyfluthrin
+Bifenthrin
+Carbendazim
+Carbosulfan
+Chlorantraniliprole
+Chlorpyrifos
+Clomazone
+Cyproconazole
+Diafenthiuron
+Difenoconazole
+Dimethoate
+Emamectin-Benzoate
+Epoxiconazole
+Ethiprole
+Fentin hydroxide
+Fipronil
+Fludioxonil
+Fluxapyroxad
+Glufosinate-ammonium
+Hexazinone
+Imidacloprid
+Isoxaflutole
+Lambda-cyhalothrin
+Metalaxyl-M
+Methomyl
+Metsulfuron-methyl
+Picoxystrobin
+Prothioconazole
+Pyraclostrobin
+Spinetoram
+Sulfentrazone
+Tebuconazole
+Tebuthiuron
+Thiabendazole
+Thiamethoxam
+Thiodicarb
+Thiophanate methyl
+Thiram
+Trifloxystrobin
+Triflumuron
+Other pesticides
