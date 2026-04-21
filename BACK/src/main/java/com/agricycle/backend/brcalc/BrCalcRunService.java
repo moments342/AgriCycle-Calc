@@ -10,9 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class BrCalcRunService {
@@ -21,21 +25,19 @@ public class BrCalcRunService {
 
     private final BrCalcRunRepository brCalcRunRepository;
     private final OperationalRecordService operationalRecordService;
-    private final AmmoniaCalculationService ammoniaCalculationService;
-    private final No2CalculationService no2CalculationService;
+    private final Map<BrCalcModuleCode, BrCalcModuleExecutor> moduleExecutors;
     private final ObjectMapper objectMapper;
 
     public BrCalcRunService(
             BrCalcRunRepository brCalcRunRepository,
             OperationalRecordService operationalRecordService,
-            AmmoniaCalculationService ammoniaCalculationService,
-            No2CalculationService no2CalculationService,
+            List<BrCalcModuleExecutor> moduleExecutors,
             ObjectMapper objectMapper
     ) {
         this.brCalcRunRepository = brCalcRunRepository;
         this.operationalRecordService = operationalRecordService;
-        this.ammoniaCalculationService = ammoniaCalculationService;
-        this.no2CalculationService = no2CalculationService;
+        this.moduleExecutors = moduleExecutors.stream()
+                .collect(Collectors.toMap(BrCalcModuleExecutor::moduleCode, Function.identity()));
         this.objectMapper = objectMapper;
     }
 
@@ -90,7 +92,7 @@ public class BrCalcRunService {
 
     private List<BrCalcModuleCode> resolveRequestedModules(List<BrCalcModuleCode> requestedModules) {
         if (requestedModules == null || requestedModules.isEmpty()) {
-            return List.of(BrCalcModuleCode.AMMONIA);
+            return Arrays.stream(BrCalcModuleCode.values()).toList();
         }
         return List.copyOf(new LinkedHashSet<>(requestedModules));
     }
@@ -102,24 +104,15 @@ public class BrCalcRunService {
             BigDecimal soilPh,
             BrCalcModuleCode moduleCode
     ) {
-        if (moduleCode == BrCalcModuleCode.AMMONIA) {
-            AmmoniaCalculationResult result = ammoniaCalculationService.calculate(ownerId, operationalRecordId, climateCondition, soilPh);
+        BrCalcModuleExecutor executor = moduleExecutors.get(moduleCode);
+        if (executor != null) {
+            BrCalcModuleExecution execution = executor.execute(ownerId, operationalRecordId, climateCondition, soilPh);
             return new BrCalcModuleResult(
                     moduleCode,
                     moduleCode.getDisplayName(),
                     BrCalcModuleStatus.COMPLETED,
-                    buildAmmoniaNote(result),
-                    serialize(result)
-            );
-        }
-        if (moduleCode == BrCalcModuleCode.NO2) {
-            No2CalculationResult result = no2CalculationService.calculate(ownerId, operationalRecordId, climateCondition, soilPh);
-            return new BrCalcModuleResult(
-                    moduleCode,
-                    moduleCode.getDisplayName(),
-                    BrCalcModuleStatus.COMPLETED,
-                    "Calculated from applied nitrogen minus NH3 losses and workbook NOx factor",
-                    serialize(result)
+                    execution.note(),
+                    serialize(execution.payload())
             );
         }
 
@@ -130,11 +123,6 @@ public class BrCalcRunService {
                 "Module is planned but not implemented yet",
                 null
         );
-    }
-
-    private String buildAmmoniaNote(AmmoniaCalculationResult result) {
-        return result.summary().supportedItems() + " supported items, "
-                + result.summary().unsupportedItems() + " unsupported items";
     }
 
     private BrCalcRunStatus deriveRunStatus(List<BrCalcModuleResult> moduleResults) {

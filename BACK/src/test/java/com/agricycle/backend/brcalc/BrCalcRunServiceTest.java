@@ -33,18 +33,19 @@ class BrCalcRunServiceTest {
     private OperationalRecordService operationalRecordService;
 
     @Mock
-    private AmmoniaCalculationService ammoniaCalculationService;
+    private BrCalcModuleExecutor ammoniaModuleExecutor;
 
     @Mock
-    private No2CalculationService no2CalculationService;
+    private BrCalcModuleExecutor no2ModuleExecutor;
 
     @Test
     void createRunShouldPersistCompletedAndPendingModuleResults() {
+        when(ammoniaModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.AMMONIA);
+        when(no2ModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.NO2);
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
-                ammoniaCalculationService,
-                no2CalculationService,
+                List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
         UUID ownerId = UUID.randomUUID();
@@ -60,8 +61,8 @@ class BrCalcRunServiceTest {
         );
 
         when(operationalRecordService.getByIdOwnedBy(ownerId, recordId)).thenReturn(record);
-        when(ammoniaCalculationService.calculate(ownerId, recordId, ClimateCondition.WARM, new BigDecimal("6.500")))
-                .thenReturn(ammoniaResult);
+        when(ammoniaModuleExecutor.execute(ownerId, recordId, ClimateCondition.WARM, new BigDecimal("6.500")))
+                .thenReturn(new BrCalcModuleExecution("0 supported items, 0 unsupported items", ammoniaResult));
         when(brCalcRunRepository.save(org.mockito.ArgumentMatchers.any(BrCalcRun.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -97,12 +98,13 @@ class BrCalcRunServiceTest {
     }
 
     @Test
-    void createRunShouldDefaultToAmmoniaWhenModulesAreNotProvided() {
+    void createRunShouldDefaultToFullModuleSetWhenModulesAreNotProvided() {
+        when(ammoniaModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.AMMONIA);
+        when(no2ModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.NO2);
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
-                ammoniaCalculationService,
-                no2CalculationService,
+                List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
         UUID ownerId = UUID.randomUUID();
@@ -118,8 +120,26 @@ class BrCalcRunServiceTest {
         );
 
         when(operationalRecordService.getByIdOwnedBy(ownerId, recordId)).thenReturn(record);
-        when(ammoniaCalculationService.calculate(ownerId, recordId, ClimateCondition.TEMPERATE, new BigDecimal("7.200")))
-                .thenReturn(ammoniaResult);
+        when(ammoniaModuleExecutor.execute(ownerId, recordId, ClimateCondition.TEMPERATE, new BigDecimal("7.200")))
+                .thenReturn(new BrCalcModuleExecution("0 supported items, 0 unsupported items", ammoniaResult));
+        when(no2ModuleExecutor.execute(ownerId, recordId, ClimateCondition.TEMPERATE, new BigDecimal("7.200")))
+                .thenReturn(new BrCalcModuleExecution("NO2 done", new No2CalculationResult(
+                        recordId,
+                        ClimateCondition.TEMPERATE,
+                        new BigDecimal("7.200000"),
+                        "HIGH",
+                        List.of(),
+                        new No2CalculationResult.Summary(
+                                0,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                new BigDecimal("0.012000"),
+                                BigDecimal.ZERO
+                        )
+                )));
         when(brCalcRunRepository.save(org.mockito.ArgumentMatchers.any(BrCalcRun.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -131,20 +151,24 @@ class BrCalcRunServiceTest {
                 null
         );
 
-        assertThat(run.getStatus()).isEqualTo(BrCalcRunStatus.COMPLETED);
-        assertThat(run.getModuleResults()).singleElement().satisfies(moduleResult -> {
-            assertThat(moduleResult.getModuleCode()).isEqualTo(BrCalcModuleCode.AMMONIA);
-            assertThat(moduleResult.getStatus()).isEqualTo(BrCalcModuleStatus.COMPLETED);
-        });
+        assertThat(run.getStatus()).isEqualTo(BrCalcRunStatus.PARTIAL);
+        assertThat(run.getModuleResults()).hasSize(BrCalcModuleCode.values().length);
+        assertThat(run.getModuleResults().stream()
+                .filter(moduleResult -> moduleResult.getStatus() == BrCalcModuleStatus.COMPLETED)
+                .toList()).hasSize(2);
+        assertThat(run.getModuleResults().stream()
+                .filter(moduleResult -> moduleResult.getStatus() == BrCalcModuleStatus.PENDING)
+                .toList()).hasSize(BrCalcModuleCode.values().length - 2);
     }
 
     @Test
     void findAllShouldApplyOwnedOperationalRecordFilterWhenProvided() {
+        when(ammoniaModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.AMMONIA);
+        when(no2ModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.NO2);
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
-                ammoniaCalculationService,
-                no2CalculationService,
+                List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
         UUID ownerId = UUID.randomUUID();
@@ -162,11 +186,12 @@ class BrCalcRunServiceTest {
 
     @Test
     void createRunShouldPersistNo2ModuleAsCompleted() {
+        when(ammoniaModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.AMMONIA);
+        when(no2ModuleExecutor.moduleCode()).thenReturn(BrCalcModuleCode.NO2);
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
-                ammoniaCalculationService,
-                no2CalculationService,
+                List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
         UUID ownerId = UUID.randomUUID();
@@ -191,8 +216,8 @@ class BrCalcRunServiceTest {
         );
 
         when(operationalRecordService.getByIdOwnedBy(ownerId, recordId)).thenReturn(record);
-        when(no2CalculationService.calculate(ownerId, recordId, ClimateCondition.COOL, new BigDecimal("5.900")))
-                .thenReturn(no2Result);
+        when(no2ModuleExecutor.execute(ownerId, recordId, ClimateCondition.COOL, new BigDecimal("5.900")))
+                .thenReturn(new BrCalcModuleExecution("NO2 done", no2Result));
         when(brCalcRunRepository.save(org.mockito.ArgumentMatchers.any(BrCalcRun.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
