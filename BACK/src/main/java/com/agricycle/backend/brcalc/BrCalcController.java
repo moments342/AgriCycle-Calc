@@ -1,6 +1,8 @@
 package com.agricycle.backend.brcalc;
 
 import com.agricycle.backend.auth.AuthenticatedUser;
+import com.agricycle.backend.lci.LciFlowResult;
+import com.agricycle.backend.lci.LciProjectionService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
@@ -28,17 +30,20 @@ public class BrCalcController {
     private final AmmoniaCalculationService ammoniaCalculationService;
     private final No2CalculationService no2CalculationService;
     private final BrCalcRunService brCalcRunService;
+    private final LciProjectionService lciProjectionService;
     private final ObjectMapper objectMapper;
 
     public BrCalcController(
             AmmoniaCalculationService ammoniaCalculationService,
             No2CalculationService no2CalculationService,
             BrCalcRunService brCalcRunService,
+            LciProjectionService lciProjectionService,
             ObjectMapper objectMapper
     ) {
         this.ammoniaCalculationService = ammoniaCalculationService;
         this.no2CalculationService = no2CalculationService;
         this.brCalcRunService = brCalcRunService;
+        this.lciProjectionService = lciProjectionService;
         this.objectMapper = objectMapper;
     }
 
@@ -111,6 +116,14 @@ public class BrCalcController {
                 .sorted(Comparator.comparing(BrCalcModuleResult::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(moduleResult -> BrCalcModuleResultResponse.from(moduleResult, objectMapper))
                 .toList();
+    }
+
+    @GetMapping("/runs/{id}/lci")
+    public LciFlowResult getRunLci(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable UUID id
+    ) {
+        return lciProjectionService.getByRun(authenticatedUser.id(), id);
     }
 
     public record CalculateAmmoniaRequest(

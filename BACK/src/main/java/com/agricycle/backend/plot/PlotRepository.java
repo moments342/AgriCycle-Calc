@@ -35,7 +35,8 @@ public interface PlotRepository extends JpaRepository<Plot, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "farm")
-    Optional<Plot> findByIdAndFarmOwnerIdForUpdate(UUID id, UUID ownerId);
+    @Query("select p from Plot p where p.id = :id and p.farm.owner.id = :ownerId")
+    Optional<Plot> lockByIdAndFarmOwnerId(UUID id, UUID ownerId);
 
     @Query("select coalesce(sum(p.areaHectares), 0) from Plot p where p.farm.id = :farmId")
     BigDecimal sumAreaHectaresByFarmId(UUID farmId);

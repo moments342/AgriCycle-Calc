@@ -36,7 +36,16 @@ public interface CropPeriodRepository extends JpaRepository<CropPeriod, UUID> {
             from CropPeriod cp
             where cp.plot.id = :plotId
               and (cp.endDate is null or cp.endDate >= :startDate)
-              and (:endDate is null or cp.startDate <= :endDate)
+              and cp.startDate <= :endDate
             """)
     boolean existsOverlappingPeriod(UUID plotId, LocalDate startDate, LocalDate endDate);
+
+    @Query("""
+            select case when count(cp) > 0 then true else false end
+            from CropPeriod cp
+            where cp.plot.id = :plotId
+              and cp.endDate is null
+              or (cp.plot.id = :plotId and cp.endDate >= :startDate)
+            """)
+    boolean existsOverlappingOpenEndedPeriod(UUID plotId, LocalDate startDate);
 }

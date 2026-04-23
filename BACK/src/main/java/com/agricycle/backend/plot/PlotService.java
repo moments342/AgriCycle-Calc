@@ -38,7 +38,7 @@ public class PlotService {
 
     @Transactional
     public Plot getByIdOwnedByForUpdate(UUID ownerId, UUID id) {
-        return plotRepository.findByIdAndFarmOwnerIdForUpdate(id, ownerId)
+        return plotRepository.lockByIdAndFarmOwnerId(id, ownerId)
                 .orElseThrow(() -> new NotFoundException("Plot not found: " + id));
     }
 

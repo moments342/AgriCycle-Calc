@@ -1,0 +1,114 @@
+[
+  {
+    "moduleCode": "AMMONIA",
+    "moduleDisplayName": "Emissions of Ammonia to the Air",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions of Ammonia to the Air",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "FARMYARD_MANURE",
+    "moduleDisplayName": "Emissions from applied farmyard manure",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions from applied farmyard",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "VINASSE",
+    "moduleDisplayName": "Emissions from vinasse",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions from vinasse - Nemece",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "NO2",
+    "moduleDisplayName": "Emissions of NO2 to the Air",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions of NO2 to the Air - W",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "NITRATE_LEACHING",
+    "moduleDisplayName": "Nitrate Leaching",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Nitrate Leaching - The SQCB-NO3",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "N2O",
+    "moduleDisplayName": "Emissions of N2O to the air",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions of N2O to the air - T",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "PHOSPHORUS",
+    "moduleDisplayName": "Emissions of Phosphorus to the Water",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions of Phosphorus to the ",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "FOSSIL_CO2",
+    "moduleDisplayName": "Release of Fossil CO2 after Liming",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Release of Fossil CO2 after Lim",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "BIOMASS_BURNING",
+    "moduleDisplayName": "Emissions from Biomass Burning",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions from Biomass Burning ",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "CARBON_UPTAKE",
+    "moduleDisplayName": "Carbon Uptake",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Carbon Uptake - WFLDB 2019",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "LUC",
+    "moduleDisplayName": "LUC - BRLUC",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "LUC - BRLUC",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "HEAVY_METALS",
+    "moduleDisplayName": "Emissions of Heavy Metals",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Emissions of Heavy Metals to Ag",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "SOLID_WASTES",
+    "moduleDisplayName": "Solid wastes",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Solid wastes",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  },
+  {
+    "moduleCode": "PEST_LCI",
+    "moduleDisplayName": "Pesticides - PestLCI",
+    "workbookName": "ICV AgriCycle - BR-Calc.xlsx",
+    "workbookSheetName": "Pesticides - PestLCI",
+    "projectionStatus": "PLACEHOLDER",
+    "note": "Placeholder based on the BR-Calc workbook sheet until biosphere flow extraction is finalized."
+  }
+]

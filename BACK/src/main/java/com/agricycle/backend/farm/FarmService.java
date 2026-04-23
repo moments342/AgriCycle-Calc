@@ -35,7 +35,7 @@ public class FarmService {
 
     @Transactional
     public Farm getByIdOwnedByForUpdate(UUID ownerId, UUID id) {
-        return farmRepository.findByIdAndOwnerIdForUpdate(id, ownerId)
+        return farmRepository.lockByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new NotFoundException("Farm not found: " + id));
     }
 

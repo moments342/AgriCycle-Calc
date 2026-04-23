@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -28,6 +29,11 @@ public class AppUserService {
     public AppUser getByEmail(String email) {
         return appUserRepository.findByEmailIgnoreCase(normalizeEmail(email))
                 .orElseThrow(() -> new NotFoundException("User not found for email: " + email));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<AppUser> findByEmail(String email) {
+        return appUserRepository.findByEmailIgnoreCase(normalizeEmail(email));
     }
 
     @Transactional(readOnly = true)

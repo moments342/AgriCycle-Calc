@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,5 +28,6 @@ public interface FarmRepository extends JpaRepository<Farm, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "owner")
-    Optional<Farm> findByIdAndOwnerIdForUpdate(UUID id, UUID ownerId);
+    @Query("select f from Farm f where f.id = :id and f.owner.id = :ownerId")
+    Optional<Farm> lockByIdAndOwnerId(UUID id, UUID ownerId);
 }

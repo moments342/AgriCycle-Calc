@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class CropPeriodServiceTest {
@@ -46,6 +47,25 @@ class CropPeriodServiceTest {
 
         verify(plotService).getByIdOwnedByForUpdate(ownerId, plotId);
         verify(cropPeriodRepository).existsOverlappingPeriod(plotId, startDate, endDate);
-        verify(cropPeriodRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any(CropPeriod.class));
+        verify(cropPeriodRepository, never()).save(org.mockito.ArgumentMatchers.any(CropPeriod.class));
+    }
+
+    @Test
+    void createShouldUseOpenEndedOverlapCheckWhenEndDateIsNull() {
+        UUID ownerId = UUID.randomUUID();
+        UUID plotId = UUID.randomUUID();
+        LocalDate startDate = LocalDate.of(2026, 1, 1);
+        Plot plot = new Plot(null, "Plot A", java.math.BigDecimal.ONE, PlotStatus.ACTIVE);
+
+        when(plotService.getByIdOwnedByForUpdate(ownerId, plotId)).thenReturn(plot);
+        when(cropPeriodRepository.existsOverlappingOpenEndedPeriod(plotId, startDate)).thenReturn(true);
+
+        assertThatThrownBy(() -> cropPeriodService.create(ownerId, plotId, "Soybean", startDate, null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Crop period cannot overlap an existing period for the same plot");
+
+        verify(plotService).getByIdOwnedByForUpdate(ownerId, plotId);
+        verify(cropPeriodRepository).existsOverlappingOpenEndedPeriod(plotId, startDate);
+        verify(cropPeriodRepository, never()).save(org.mockito.ArgumentMatchers.any(CropPeriod.class));
     }
 }

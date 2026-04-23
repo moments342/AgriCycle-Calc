@@ -1,0 +1,260 @@
+package com.agricycle.backend.dev;
+
+import com.agricycle.backend.brcalc.BrCalcModuleCode;
+import com.agricycle.backend.brcalc.BrCalcModuleResult;
+import com.agricycle.backend.brcalc.BrCalcRun;
+import com.agricycle.backend.brcalc.BrCalcRunService;
+import com.agricycle.backend.brcalc.ClimateCondition;
+import com.agricycle.backend.catalog.CatalogService;
+import com.agricycle.backend.crop.CropPeriod;
+import com.agricycle.backend.crop.CropPeriodService;
+import com.agricycle.backend.farm.Farm;
+import com.agricycle.backend.farm.FarmService;
+import com.agricycle.backend.plot.Plot;
+import com.agricycle.backend.plot.PlotService;
+import com.agricycle.backend.plot.PlotStatus;
+import com.agricycle.backend.record.OperationalItemCategory;
+import com.agricycle.backend.record.OperationalRecord;
+import com.agricycle.backend.record.OperationalRecordService;
+import com.agricycle.backend.user.AppUser;
+import com.agricycle.backend.user.AppUserService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class DevCanonicalScenarioService {
+
+    private static final String SCENARIO_TAG = "CANONICAL_DEV_SCENARIO_V1";
+    private static final String FARM_NAME = "AgriCycle Demo Farm";
+    private static final String PLOT_NAME = "Main Demo Plot";
+    private static final String CROP_NAME = "Soy";
+    private static final LocalDate APPLICATION_DATE = LocalDate.of(2026, 2, 10);
+    private static final LocalDate START_DATE = LocalDate.of(2026, 1, 1);
+    private static final LocalDate END_DATE = LocalDate.of(2026, 12, 31);
+    private static final BigDecimal SOIL_PH = new BigDecimal("6.5");
+    private static final List<BrCalcModuleCode> RUN_MODULES = List.of(
+            BrCalcModuleCode.AMMONIA,
+            BrCalcModuleCode.NO2,
+            BrCalcModuleCode.N2O
+    );
+
+    private final AppUserService appUserService;
+    private final PasswordEncoder passwordEncoder;
+    private final FarmService farmService;
+    private final PlotService plotService;
+    private final CropPeriodService cropPeriodService;
+    private final OperationalRecordService operationalRecordService;
+    private final BrCalcRunService brCalcRunService;
+    private final CatalogService catalogService;
+    private final String canonicalEmail;
+    private final String canonicalPassword;
+    private final String canonicalFullName;
+
+    public DevCanonicalScenarioService(
+            AppUserService appUserService,
+            PasswordEncoder passwordEncoder,
+            FarmService farmService,
+            PlotService plotService,
+            CropPeriodService cropPeriodService,
+            OperationalRecordService operationalRecordService,
+            BrCalcRunService brCalcRunService,
+            CatalogService catalogService,
+            @Value("${app.dev.seed.user-email:demo@agricycle.local}") String canonicalEmail,
+            @Value("${app.dev.seed.user-password:AgriCycle123!}") String canonicalPassword,
+            @Value("${app.dev.seed.user-full-name:AgriCycle Demo User}") String canonicalFullName
+    ) {
+        this.appUserService = appUserService;
+        this.passwordEncoder = passwordEncoder;
+        this.farmService = farmService;
+        this.plotService = plotService;
+        this.cropPeriodService = cropPeriodService;
+        this.operationalRecordService = operationalRecordService;
+        this.brCalcRunService = brCalcRunService;
+        this.catalogService = catalogService;
+        this.canonicalEmail = canonicalEmail;
+        this.canonicalPassword = canonicalPassword;
+        this.canonicalFullName = canonicalFullName;
+    }
+
+    @Transactional
+    public DevCanonicalScenarioResult ensureScenario() {
+        AppUser user = findOrCreateUser();
+        Farm farm = findOrCreateFarm(user.getId());
+        Plot plot = findOrCreatePlot(user.getId(), farm.getId());
+        CropPeriod cropPeriod = findOrCreateCropPeriod(user.getId(), plot.getId());
+        OperationalRecord record = findOrCreateOperationalRecord(user.getId(), plot.getId(), cropPeriod.getId());
+        BrCalcRun run = findOrCreateRun(user.getId(), record.getId());
+
+        return new DevCanonicalScenarioResult(
+                canonicalEmail,
+                canonicalPassword,
+                user.getId(),
+                farm.getId(),
+                plot.getId(),
+                cropPeriod.getId(),
+                record.getId(),
+                run.getId()
+        );
+    }
+
+    private AppUser findOrCreateUser() {
+        return appUserService.findByEmail(canonicalEmail)
+                .orElseGet(() -> appUserService.create(
+                        canonicalFullName,
+                        canonicalEmail,
+                        passwordEncoder.encode(canonicalPassword)
+                ));
+    }
+
+    private Farm findOrCreateFarm(UUID ownerId) {
+        return farmService.findAll(ownerId).stream()
+                .filter(farm -> FARM_NAME.equals(farm.getName()))
+                .findFirst()
+                .orElseGet(() -> farmService.create(
+                        ownerId,
+                        FARM_NAME,
+                        "Mato Grosso, Brazil",
+                        new BigDecimal("100"),
+                        new BigDecimal("80")
+                ));
+    }
+
+    private Plot findOrCreatePlot(UUID ownerId, UUID farmId) {
+        return plotService.findAll(ownerId, farmId).stream()
+                .filter(plot -> PLOT_NAME.equals(plot.getName()))
+                .findFirst()
+                .orElseGet(() -> plotService.create(
+                        ownerId,
+                        farmId,
+                        PLOT_NAME,
+                        new BigDecimal("10"),
+                        PlotStatus.ACTIVE
+                ));
+    }
+
+    private CropPeriod findOrCreateCropPeriod(UUID ownerId, UUID plotId) {
+        return cropPeriodService.findAll(ownerId, plotId).stream()
+                .filter(cropPeriod -> CROP_NAME.equals(cropPeriod.getCropName()))
+                .filter(cropPeriod -> START_DATE.equals(cropPeriod.getStartDate()))
+                .filter(cropPeriod -> END_DATE.equals(cropPeriod.getEndDate()))
+                .findFirst()
+                .orElseGet(() -> cropPeriodService.create(
+                        ownerId,
+                        plotId,
+                        CROP_NAME,
+                        START_DATE,
+                        END_DATE,
+                        SCENARIO_TAG
+                ));
+    }
+
+    private OperationalRecord findOrCreateOperationalRecord(UUID ownerId, UUID plotId, UUID cropPeriodId) {
+        return operationalRecordService.findAll(ownerId, plotId, cropPeriodId).stream()
+                .filter(record -> APPLICATION_DATE.equals(record.getApplicationDate()))
+                .filter(record -> SCENARIO_TAG.equals(record.getNotes()))
+                .findFirst()
+                .orElseGet(() -> operationalRecordService.create(
+                        ownerId,
+                        plotId,
+                        cropPeriodId,
+                        APPLICATION_DATE,
+                        SCENARIO_TAG,
+                        List.of(
+                                canonicalFertilizerInput(),
+                                canonicalOperationInput()
+                        )
+                ));
+    }
+
+    private BrCalcRun findOrCreateRun(UUID ownerId, UUID operationalRecordId) {
+        return brCalcRunService.findAll(ownerId, operationalRecordId).stream()
+                .filter(run -> run.getClimateCondition() == ClimateCondition.WARM)
+                .filter(run -> run.getSoilPh().compareTo(new BigDecimal("6.500")) == 0)
+                .filter(run -> run.getModuleResults().stream().map(BrCalcModuleResult::getModuleCode).toList().equals(RUN_MODULES))
+                .findFirst()
+                .orElseGet(() -> brCalcRunService.createRun(
+                        ownerId,
+                        operationalRecordId,
+                        ClimateCondition.WARM,
+                        SOIL_PH,
+                        RUN_MODULES
+                ));
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalFertilizerInput() {
+        String ureaCode = catalogService.fertilizers().stream()
+                .filter(item -> item.displayName().equals("Urea"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Urea catalog entry not found in planilha-based catalog"))
+                .code();
+
+        return new OperationalRecordService.CreateOperationalRecordItemInput(
+                OperationalItemCategory.CORRECTIVE_AND_FERTILIZER,
+                "Urea",
+                ureaCode,
+                new BigDecimal("50"),
+                "kg/ha",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                1,
+                2,
+                3,
+                4,
+                5,
+                "Canonical fertilizer input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalOperationInput() {
+        String broadcasterCode = catalogService.operations().stream()
+                .filter(item -> item.displayName().equals("Fertilizing, by broadcaster, ha"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Fertilizing by broadcaster catalog entry not found in planilha-based catalog"))
+                .code();
+
+        return new OperationalRecordService.CreateOperationalRecordItemInput(
+                OperationalItemCategory.AGRICULTURAL_OPERATION,
+                "Fertilizing, by broadcaster, ha",
+                broadcasterCode,
+                new BigDecimal("5"),
+                "ha",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2,
+                2,
+                2,
+                2,
+                2,
+                "Canonical operation input derived from BR-LCI categories"
+        );
+    }
+
+    public record DevCanonicalScenarioResult(
+            String email,
+            String password,
+            UUID userId,
+            UUID farmId,
+            UUID plotId,
+            UUID cropPeriodId,
+            UUID operationalRecordId,
+            UUID brCalcRunId
+    ) {
+    }
+}
