@@ -18,7 +18,6 @@ public class DevCanonicalScenarioRunner {
         return args -> {
             DevCanonicalScenarioService.DevCanonicalScenarioResult result = devCanonicalScenarioService.ensureScenario();
             LOGGER.info("Canonical dev scenario ready for email {}", result.email());
-            LOGGER.info("Canonical dev password {}", result.password());
             LOGGER.info(
                     "Canonical ids user={} farm={} plot={} cropPeriod={} record={} run={}",
                     result.userId(),

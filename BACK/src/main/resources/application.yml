@@ -33,6 +33,7 @@ app:
   dev:
     seed:
       enabled: ${APP_DEV_SEED_ENABLED:false}
+      access-token: ${APP_DEV_SEED_ACCESS_TOKEN:}
       user-email: ${APP_DEV_SEED_USER_EMAIL:demo@agricycle.local}
       user-password: ${APP_DEV_SEED_USER_PASSWORD:AgriCycle123!}
       user-full-name: ${APP_DEV_SEED_USER_FULL_NAME:AgriCycle Demo User}

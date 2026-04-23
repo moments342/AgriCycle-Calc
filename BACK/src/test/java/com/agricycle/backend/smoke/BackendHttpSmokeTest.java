@@ -28,11 +28,15 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.datasource.username=sa",
                 "spring.datasource.password=",
                 "spring.jpa.hibernate.ddl-auto=create-drop",
+                "app.dev.seed.access-token=smoke-dev-seed-token",
                 "spring.flyway.enabled=false"
         }
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BackendHttpSmokeTest {
+
+    private static final String DEV_SEED_ACCESS_TOKEN = "smoke-dev-seed-token";
+    private static final String DEV_CANONICAL_PASSWORD = "AgriCycle123!";
 
     @LocalServerPort
     private int port;
@@ -45,16 +49,15 @@ class BackendHttpSmokeTest {
 
     @Test
     void canonicalHttpFlowShouldStayFunctional() throws Exception {
-        JsonNode canonicalScenario = getJson("/api/dev/canonical-scenario");
+        JsonNode canonicalScenario = getJson("/api/dev/canonical-scenario", devSeedHeaders());
 
         assertThat(canonicalScenario.path("email").asText()).isEqualTo("demo@agricycle.local");
-        assertThat(canonicalScenario.path("password").asText()).isEqualTo("AgriCycle123!");
 
         JsonNode login = postJson(
                 "/api/auth/login",
                 Map.of(
                         "email", canonicalScenario.path("email").asText(),
-                        "password", canonicalScenario.path("password").asText()
+                        "password", DEV_CANONICAL_PASSWORD
                 ),
                 null
         );
@@ -137,6 +140,12 @@ class BackendHttpSmokeTest {
     private HttpHeaders bearerHeaders(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
+        return headers;
+    }
+
+    private HttpHeaders devSeedHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Dev-Seed-Token", DEV_SEED_ACCESS_TOKEN);
         return headers;
     }
 

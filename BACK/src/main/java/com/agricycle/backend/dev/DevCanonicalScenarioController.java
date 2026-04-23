@@ -1,7 +1,10 @@
 package com.agricycle.backend.dev;
 
+import com.agricycle.backend.common.api.UnauthorizedException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -11,17 +14,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class DevCanonicalScenarioController {
 
     private final DevCanonicalScenarioService devCanonicalScenarioService;
+    private final String accessToken;
 
-    public DevCanonicalScenarioController(DevCanonicalScenarioService devCanonicalScenarioService) {
+    public DevCanonicalScenarioController(
+            DevCanonicalScenarioService devCanonicalScenarioService,
+            @Value("${app.dev.seed.access-token:}") String accessToken
+    ) {
         this.devCanonicalScenarioService = devCanonicalScenarioService;
+        this.accessToken = accessToken;
     }
 
     @GetMapping
-    public DevCanonicalScenarioResponse getCanonicalScenario() {
+    public DevCanonicalScenarioResponse getCanonicalScenario(
+            @RequestHeader(value = "X-Dev-Seed-Token", required = false) String providedAccessToken
+    ) {
+        validateAccessToken(providedAccessToken);
         DevCanonicalScenarioService.DevCanonicalScenarioResult result = devCanonicalScenarioService.ensureScenario();
         return new DevCanonicalScenarioResponse(
                 result.email(),
-                result.password(),
                 result.userId(),
                 result.farmId(),
                 result.plotId(),
@@ -36,9 +46,17 @@ public class DevCanonicalScenarioController {
         );
     }
 
+    private void validateAccessToken(String providedAccessToken) {
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new UnauthorizedException("Dev seed access token is not configured");
+        }
+        if (!accessToken.equals(providedAccessToken)) {
+            throw new UnauthorizedException("Invalid dev seed access token");
+        }
+    }
+
     public record DevCanonicalScenarioResponse(
             String email,
-            String password,
             java.util.UUID userId,
             java.util.UUID farmId,
             java.util.UUID plotId,
