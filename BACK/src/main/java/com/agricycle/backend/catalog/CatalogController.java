@@ -46,6 +46,46 @@ public class CatalogController {
         return catalogService.operations();
     }
 
+    @GetMapping("/environmental-propagation")
+    public List<TechnicalCatalogItem> environmentalAndPropagation() {
+        return catalogService.environmentalAndPropagation();
+    }
+
+    @GetMapping("/sugarcane-residues")
+    public List<TechnicalCatalogItem> sugarcaneResidues() {
+        return catalogService.sugarcaneResidues();
+    }
+
+    @GetMapping("/adjuvants")
+    public List<TechnicalCatalogItem> adjuvants() {
+        return catalogService.adjuvants();
+    }
+
+    @GetMapping("/packaging")
+    public List<TechnicalCatalogItem> packaging() {
+        return catalogService.packaging();
+    }
+
+    @GetMapping("/treated-water")
+    public List<TechnicalCatalogItem> treatedWater() {
+        return catalogService.treatedWater();
+    }
+
+    @GetMapping("/electricity-heat")
+    public List<TechnicalCatalogItem> electricityAndHeat() {
+        return catalogService.electricityAndHeat();
+    }
+
+    @GetMapping("/drying")
+    public List<TechnicalCatalogItem> drying() {
+        return catalogService.drying();
+    }
+
+    @GetMapping("/vehicle-fuels")
+    public List<TechnicalCatalogItem> vehicleFuels() {
+        return catalogService.vehicleFuels();
+    }
+
     @GetMapping("/manures")
     public List<ManureCatalogItem> manures() {
         return catalogService.manures();

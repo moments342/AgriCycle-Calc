@@ -1,0 +1,6 @@
+VEHICLE_FUEL|kg|Biomethane
+VEHICLE_FUEL|kg|Diesel (BX)
+VEHICLE_FUEL|kg|Ethanol
+VEHICLE_FUEL|kg|Gasoline
+VEHICLE_FUEL|kg|Methane
+VEHICLE_FUEL|kg|Others

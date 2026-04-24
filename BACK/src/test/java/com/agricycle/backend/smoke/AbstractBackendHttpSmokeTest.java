@@ -58,6 +58,9 @@ abstract class AbstractBackendHttpSmokeTest {
         HttpHeaders authHeaders = bearerHeaders(login.path("accessToken").asText());
         JsonNode me = getJson("/api/auth/me", authHeaders);
         JsonNode farms = getJson("/api/farms", authHeaders);
+        JsonNode itemCategories = getJson("/api/catalogs/item-categories", authHeaders);
+        JsonNode treatedWaterCatalog = getJson("/api/catalogs/treated-water", authHeaders);
+        JsonNode electricityCatalog = getJson("/api/catalogs/electricity-heat", authHeaders);
         JsonNode plots = getJson("/api/plots?farmId=" + canonicalScenario.path("farmId").asText(), authHeaders);
         JsonNode cropPeriods = getJson("/api/crop-periods?plotId=" + canonicalScenario.path("plotId").asText(), authHeaders);
         JsonNode operationalRecord = getJson(canonicalScenario.path("operationalRecordPath").asText(), authHeaders);
@@ -71,6 +74,10 @@ abstract class AbstractBackendHttpSmokeTest {
 
         assertThat(farms).hasSize(1);
         assertThat(farms.get(0).path("id").asText()).isEqualTo(canonicalScenario.path("farmId").asText());
+
+        assertThat(itemCategories).hasSize(11);
+        assertThat(treatedWaterCatalog.findValuesAsText("displayName")).contains("Tap water");
+        assertThat(electricityCatalog.findValuesAsText("displayName")).contains("Electricity, high voltage, market group {BR}");
 
         assertThat(plots).hasSize(1);
         assertThat(plots.get(0).path("id").asText()).isEqualTo(canonicalScenario.path("plotId").asText());

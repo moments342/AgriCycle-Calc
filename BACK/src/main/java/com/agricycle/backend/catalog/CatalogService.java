@@ -41,6 +41,14 @@ public class CatalogService {
     private final List<TechnicalCatalogItem> fertilizers;
     private final List<TechnicalCatalogItem> pesticides;
     private final List<TechnicalCatalogItem> operations;
+    private final List<TechnicalCatalogItem> environmentalAndPropagation;
+    private final List<TechnicalCatalogItem> sugarcaneResidues;
+    private final List<TechnicalCatalogItem> adjuvants;
+    private final List<TechnicalCatalogItem> packaging;
+    private final List<TechnicalCatalogItem> treatedWater;
+    private final List<TechnicalCatalogItem> electricityAndHeat;
+    private final List<TechnicalCatalogItem> drying;
+    private final List<TechnicalCatalogItem> vehicleFuels;
     private final List<ManureCatalogItem> manures;
     private final List<BrModuleDefinition> brModules;
 
@@ -66,6 +74,46 @@ public class CatalogService {
                 "Agricultural Operations",
                 LCI_WORKBOOK,
                 OperationalItemCategory.AGRICULTURAL_OPERATION.getSuggestedUnits()
+        );
+        this.environmentalAndPropagation = loadLciCatalog(
+                "catalog/environmental-propagation.txt",
+                OperationalItemCategory.ENVIRONMENTAL_AND_PROPAGATION,
+                "Inputs from Environmental & See"
+        );
+        this.sugarcaneResidues = loadLciCatalog(
+                "catalog/sugarcane-residues.txt",
+                OperationalItemCategory.SUGARCANE_RESIDUE,
+                "Sugarcane agro-industrial resid"
+        );
+        this.adjuvants = loadLciCatalog(
+                "catalog/adjuvants.txt",
+                OperationalItemCategory.ADJUVANT,
+                "Adjuvants, kg"
+        );
+        this.packaging = loadLciCatalog(
+                "catalog/packaging.txt",
+                OperationalItemCategory.PACKAGING,
+                "Packaging, kg"
+        );
+        this.treatedWater = loadLciCatalog(
+                "catalog/treated-water.txt",
+                OperationalItemCategory.TREATED_WATER,
+                "Treated water, kg"
+        );
+        this.electricityAndHeat = loadLciCatalog(
+                "catalog/electricity-heat.txt",
+                OperationalItemCategory.ELECTRICITY_AND_HEAT,
+                "Electricity and heat, kWh"
+        );
+        this.drying = loadLciCatalog(
+                "catalog/drying.txt",
+                OperationalItemCategory.DRYING,
+                "Drying, L of evaporated water"
+        );
+        this.vehicleFuels = loadLciCatalog(
+                "catalog/vehicle-fuels.txt",
+                OperationalItemCategory.VEHICLE_FUEL,
+                "Vehicle fuels, kg"
         );
         this.manures = loadManures("catalog/manures.csv");
         this.brModules = List.of(
@@ -98,6 +146,38 @@ public class CatalogService {
         return operations;
     }
 
+    public List<TechnicalCatalogItem> environmentalAndPropagation() {
+        return environmentalAndPropagation;
+    }
+
+    public List<TechnicalCatalogItem> sugarcaneResidues() {
+        return sugarcaneResidues;
+    }
+
+    public List<TechnicalCatalogItem> adjuvants() {
+        return adjuvants;
+    }
+
+    public List<TechnicalCatalogItem> packaging() {
+        return packaging;
+    }
+
+    public List<TechnicalCatalogItem> treatedWater() {
+        return treatedWater;
+    }
+
+    public List<TechnicalCatalogItem> electricityAndHeat() {
+        return electricityAndHeat;
+    }
+
+    public List<TechnicalCatalogItem> drying() {
+        return drying;
+    }
+
+    public List<TechnicalCatalogItem> vehicleFuels() {
+        return vehicleFuels;
+    }
+
     public List<ManureCatalogItem> manures() {
         return manures;
     }
@@ -108,8 +188,17 @@ public class CatalogService {
 
     public boolean requiresCatalog(OperationalItemCategory category) {
         return switch (category) {
-            case CORRECTIVE_AND_FERTILIZER, PESTICIDE, AGRICULTURAL_OPERATION -> true;
-            default -> false;
+            case ENVIRONMENTAL_AND_PROPAGATION,
+                 CORRECTIVE_AND_FERTILIZER,
+                 SUGARCANE_RESIDUE,
+                 PESTICIDE,
+                 ADJUVANT,
+                 PACKAGING,
+                 TREATED_WATER,
+                 ELECTRICITY_AND_HEAT,
+                 AGRICULTURAL_OPERATION,
+                 DRYING,
+                 VEHICLE_FUEL -> true;
         };
     }
 
@@ -129,6 +218,14 @@ public class CatalogService {
                     .filter(item -> item.code().equals(catalogCode))
                     .findFirst()
                     .map(this::toReference);
+            case ENVIRONMENTAL_AND_PROPAGATION -> findTechnicalReference(environmentalAndPropagation, catalogCode);
+            case SUGARCANE_RESIDUE -> findTechnicalReference(sugarcaneResidues, catalogCode);
+            case ADJUVANT -> findTechnicalReference(adjuvants, catalogCode);
+            case PACKAGING -> findTechnicalReference(packaging, catalogCode);
+            case TREATED_WATER -> findTechnicalReference(treatedWater, catalogCode);
+            case ELECTRICITY_AND_HEAT -> findTechnicalReference(electricityAndHeat, catalogCode);
+            case DRYING -> findTechnicalReference(drying, catalogCode);
+            case VEHICLE_FUEL -> findTechnicalReference(vehicleFuels, catalogCode);
             default -> Optional.empty();
         };
     }
@@ -183,6 +280,29 @@ public class CatalogService {
                 .toList();
     }
 
+    private List<TechnicalCatalogItem> loadLciCatalog(
+            String resourcePath,
+            OperationalItemCategory category,
+            String sourceSheet
+    ) {
+        return readLines(resourcePath).stream()
+                .map(line -> line.split("\\|", 3))
+                .filter(parts -> parts.length == 3)
+                .map(parts -> new TechnicalCatalogItem(
+                        slugify(parts[2]),
+                        parts[2],
+                        parts[0],
+                        parts[1],
+                        allowedUnitsForCategory(category, parts[1]),
+                        null,
+                        null,
+                        null,
+                        LCI_WORKBOOK,
+                        sourceSheet
+                ))
+                .toList();
+    }
+
     private List<ManureCatalogItem> loadManures(String resourcePath) {
         return readLines(resourcePath).stream()
                 .map(line -> line.split("\\|", 4))
@@ -228,6 +348,13 @@ public class CatalogService {
                 ));
     }
 
+    private Optional<CatalogReference> findTechnicalReference(List<TechnicalCatalogItem> items, String catalogCode) {
+        return items.stream()
+                .filter(item -> item.code().equals(catalogCode))
+                .findFirst()
+                .map(this::toReference);
+    }
+
     private List<String> readLines(String resourcePath) {
         ClassPathResource resource = new ClassPathResource(resourcePath);
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
@@ -269,6 +396,14 @@ public class CatalogService {
                 .findFirst()
                 .map(List::of)
                 .orElseGet(() -> List.of(inventoryUnit));
+    }
+
+    private List<String> allowedUnitsForCategory(OperationalItemCategory category, String inventoryUnit) {
+        String normalizedInventoryUnit = inventoryUnit.trim().toLowerCase(Locale.ROOT);
+        List<String> matchingUnits = category.getSuggestedUnits().stream()
+                .filter(unit -> unit.equalsIgnoreCase(normalizedInventoryUnit))
+                .toList();
+        return matchingUnits.isEmpty() ? List.of(inventoryUnit) : matchingUnits;
     }
 
     private NutrientProfile nutrientProfileFor(String catalogCode) {

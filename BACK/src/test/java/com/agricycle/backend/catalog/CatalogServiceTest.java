@@ -55,6 +55,63 @@ class CatalogServiceTest {
     }
 
     @Test
+    void lciCategoryCatalogsShouldExposeWorkbookBackedFrontendOptions() {
+        assertThat(catalogService.environmentalAndPropagation())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Seed, kg", "Seedling, p", "Water, rain, m3");
+        assertThat(catalogService.sugarcaneResidues())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Ashes, kg", "Filter cake, kg", "Vinasse, m3");
+        assertThat(catalogService.adjuvants())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Mineral oil", "Vegetable oil", "Silkon");
+        assertThat(catalogService.packaging())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Packaging for pesticide", "Packaging for fertilizer");
+        assertThat(catalogService.treatedWater())
+                .singleElement()
+                .satisfies(item -> {
+                    assertThat(item.displayName()).isEqualTo("Tap water");
+                    assertThat(item.inventoryUnit()).isEqualTo("kg");
+                    assertThat(item.sourceSheet()).isEqualTo("Treated water, kg");
+                });
+        assertThat(catalogService.electricityAndHeat())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Electricity, high voltage, market group {BR}", "Electricity, low voltage, market group {BR}");
+        assertThat(catalogService.drying())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Drying of maize grain");
+        assertThat(catalogService.vehicleFuels())
+                .extracting(TechnicalCatalogItem::displayName)
+                .contains("Diesel (BX)", "Ethanol", "Gasoline");
+    }
+
+    @Test
+    void allOperationalCategoriesShouldNowBeCatalogBackedForFrontendForms() {
+        assertThat(java.util.Arrays.stream(com.agricycle.backend.record.OperationalItemCategory.values())
+                .filter(category -> !catalogService.requiresCatalog(category))
+                .toList()).isEmpty();
+    }
+
+    @Test
+    void findCatalogReferenceShouldResolveNewLciCategoryCatalogs() {
+        String electricityCode = catalogService.electricityAndHeat().stream()
+                .filter(item -> item.displayName().equals("Electricity, high voltage, market group {BR}"))
+                .findFirst()
+                .orElseThrow()
+                .code();
+
+        assertThat(catalogService.findCatalogReference(
+                com.agricycle.backend.record.OperationalItemCategory.ELECTRICITY_AND_HEAT,
+                electricityCode
+        )).hasValueSatisfying(reference -> {
+            assertThat(reference.displayName()).isEqualTo("Electricity, high voltage, market group {BR}");
+            assertThat(reference.allowedUnits()).containsExactly("kWh");
+            assertThat(reference.sourceSheet()).isEqualTo("Electricity and heat, kWh");
+        });
+    }
+
+    @Test
     void manuresShouldExposeAnimalSpecificCatalog() {
         assertThat(catalogService.manures()).hasSize(10);
         assertThat(catalogService.manures())

@@ -74,15 +74,18 @@ Use catalogs to drive select fields and unit choices:
 - `GET /api/catalogs/pesticides`
 - `GET /api/catalogs/operations`
 - `GET /api/catalogs/manures`
+- `GET /api/catalogs/environmental-propagation`
+- `GET /api/catalogs/sugarcane-residues`
+- `GET /api/catalogs/adjuvants`
+- `GET /api/catalogs/packaging`
+- `GET /api/catalogs/treated-water`
+- `GET /api/catalogs/electricity-heat`
+- `GET /api/catalogs/drying`
+- `GET /api/catalogs/vehicle-fuels`
 - `GET /api/catalogs/br-modules`
 
-Categories backed by planilha-derived catalogs require `catalogCode`:
-
-- `CORRECTIVE_AND_FERTILIZER`
-- `PESTICIDE`
-- `AGRICULTURAL_OPERATION`
-
-Other categories require `itemName` and must use one of the category's suggested units.
+All operational item categories are now backed by planilha-derived catalogs and require `catalogCode`.
+For catalog-backed inputs, the backend resolves the canonical `itemName`, default nutrient composition when available, source workbook, source sheet, and allowed unit set.
 
 ## Operational Record Item
 

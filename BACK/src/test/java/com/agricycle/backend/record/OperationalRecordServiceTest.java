@@ -277,7 +277,7 @@ class OperationalRecordServiceTest {
     }
 
     @Test
-    void createShouldRejectUnsupportedUnitForFreeTextCategory() {
+    void createShouldRejectMissingCatalogCodeForNewLciCategoryCatalogs() {
         UUID ownerId = UUID.randomUUID();
         UUID plotId = UUID.randomUUID();
         UUID cropPeriodId = UUID.randomUUID();
@@ -306,7 +306,7 @@ class OperationalRecordServiceTest {
 
         when(plotService.getByIdOwnedBy(ownerId, plotId)).thenReturn(plot);
         when(cropPeriodService.getByIdOwnedBy(ownerId, cropPeriodId)).thenReturn(cropPeriod);
-        when(catalogService.requiresCatalog(OperationalItemCategory.PACKAGING)).thenReturn(false);
+        when(catalogService.requiresCatalog(OperationalItemCategory.PACKAGING)).thenReturn(true);
 
         assertThatThrownBy(() -> operationalRecordService.create(
                 ownerId,
@@ -317,7 +317,7 @@ class OperationalRecordServiceTest {
                 List.of(itemInput)
         ))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Unit L is not allowed for category PACKAGING");
+                .hasMessageContaining("Catalog code is required for category PACKAGING");
     }
 
     private Plot buildPlot(UUID plotId) {

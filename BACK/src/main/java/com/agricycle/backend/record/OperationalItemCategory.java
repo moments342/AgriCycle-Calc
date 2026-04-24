@@ -3,7 +3,7 @@ package com.agricycle.backend.record;
 import java.util.List;
 
 public enum OperationalItemCategory {
-    ENVIRONMENTAL_AND_PROPAGATION("Inputs from Environmental & Seeds", List.of("kg", "ha", "m3", "MJ")),
+    ENVIRONMENTAL_AND_PROPAGATION("Inputs from Environmental & Seeds", List.of("kg", "ha", "m3", "MJ", "p")),
     CORRECTIVE_AND_FERTILIZER("Correctives and Fertilizers", List.of("kg", "kg/ha")),
     SUGARCANE_RESIDUE("Sugarcane Agro-industrial Residue", List.of("kg", "m3", "%")),
     PESTICIDE("Pesticide", List.of("kg", "kg/ha", "L", "L/ha")),
@@ -31,4 +31,3 @@ public enum OperationalItemCategory {
         return suggestedUnits;
     }
 }
-

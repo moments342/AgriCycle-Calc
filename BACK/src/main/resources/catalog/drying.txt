@@ -1,0 +1,4 @@
+DRYING|L|Drying of feed grain (graos para fins alimenticios)
+DRYING|L|Drying of grass (pellets)
+DRYING|L|Drying of maize grain
+DRYING|L|Drying of maize straw and whole-plant (whole maize plant pellets)
