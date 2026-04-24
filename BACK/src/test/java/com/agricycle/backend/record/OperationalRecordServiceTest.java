@@ -233,6 +233,93 @@ class OperationalRecordServiceTest {
                 .hasMessageContaining("Unit ha is not allowed");
     }
 
+    @Test
+    void createShouldRejectPedigreeScoreOutsidePlanilhaScale() {
+        UUID ownerId = UUID.randomUUID();
+        UUID plotId = UUID.randomUUID();
+        UUID cropPeriodId = UUID.randomUUID();
+        Plot plot = buildPlot(plotId);
+        CropPeriod cropPeriod = buildCropPeriod(cropPeriodId, plot);
+        OperationalRecordService.CreateOperationalRecordItemInput itemInput = new OperationalRecordService.CreateOperationalRecordItemInput(
+                OperationalItemCategory.TREATED_WATER,
+                "Treated water",
+                null,
+                BigDecimal.ONE,
+                "m3",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                6,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        when(plotService.getByIdOwnedBy(ownerId, plotId)).thenReturn(plot);
+        when(cropPeriodService.getByIdOwnedBy(ownerId, cropPeriodId)).thenReturn(cropPeriod);
+
+        assertThatThrownBy(() -> operationalRecordService.create(
+                ownerId,
+                plotId,
+                cropPeriodId,
+                LocalDate.of(2026, 2, 10),
+                "notes",
+                List.of(itemInput)
+        ))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Reliability score must be between 1 and 5");
+    }
+
+    @Test
+    void createShouldRejectUnsupportedUnitForFreeTextCategory() {
+        UUID ownerId = UUID.randomUUID();
+        UUID plotId = UUID.randomUUID();
+        UUID cropPeriodId = UUID.randomUUID();
+        Plot plot = buildPlot(plotId);
+        CropPeriod cropPeriod = buildCropPeriod(cropPeriodId, plot);
+        OperationalRecordService.CreateOperationalRecordItemInput itemInput = new OperationalRecordService.CreateOperationalRecordItemInput(
+                OperationalItemCategory.PACKAGING,
+                "Cardboard packaging",
+                null,
+                BigDecimal.ONE,
+                "L",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        when(plotService.getByIdOwnedBy(ownerId, plotId)).thenReturn(plot);
+        when(cropPeriodService.getByIdOwnedBy(ownerId, cropPeriodId)).thenReturn(cropPeriod);
+        when(catalogService.requiresCatalog(OperationalItemCategory.PACKAGING)).thenReturn(false);
+
+        assertThatThrownBy(() -> operationalRecordService.create(
+                ownerId,
+                plotId,
+                cropPeriodId,
+                LocalDate.of(2026, 2, 10),
+                "notes",
+                List.of(itemInput)
+        ))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Unit L is not allowed for category PACKAGING");
+    }
+
     private Plot buildPlot(UUID plotId) {
         Plot plot = org.mockito.Mockito.mock(Plot.class);
         when(plot.getId()).thenReturn(plotId);

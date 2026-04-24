@@ -40,11 +40,13 @@ class LciProjectionServiceTest {
     private BrCompiledInputService brCompiledInputService;
 
     @Test
-    void getByRunShouldProjectTechnosphereAndKeepBiosphereAsPlaceholders() {
+    void getByRunShouldProjectTechnosphereAndCompletedBiosphereModules() {
+        ObjectMapper objectMapper = new ObjectMapper();
         LciProjectionService service = new LciProjectionService(
                 brCalcRunService,
                 brCompiledInputService,
-                new LciProjectionCatalog(new ObjectMapper())
+                new LciProjectionCatalog(objectMapper),
+                objectMapper
         );
         UUID ownerId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
@@ -171,7 +173,7 @@ class LciProjectionServiceTest {
         assertThat(result.summary().totalSourceItems()).isEqualTo(2);
         assertThat(result.summary().completedModules()).isEqualTo(2);
         assertThat(result.summary().pendingModules()).isEqualTo(1);
-        assertThat(result.summary().projectedBiosphereFlows()).isZero();
+        assertThat(result.summary().projectedBiosphereFlows()).isEqualTo(2);
 
         LciFlowResult.TechnosphereCategoryResult fertilizerCategory = result.technosphereCategories().stream()
                 .filter(category -> category.code().equals(OperationalItemCategory.CORRECTIVE_AND_FERTILIZER.name()))
@@ -200,13 +202,33 @@ class LciProjectionServiceTest {
 
         assertThat(result.biosphereModules()).hasSize(14);
         assertThat(result.biosphereModules()).allSatisfy(module -> {
-            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PLACEHOLDER);
-            assertThat(module.flows()).isEmpty();
             assertThat(module.workbookName()).isEqualTo("ICV AgriCycle - BR-Calc.xlsx");
         });
         assertThat(result.biosphereModules()).anySatisfy(module -> {
             assertThat(module.moduleCode()).isEqualTo(BrCalcModuleCode.AMMONIA);
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PROJECTED);
             assertThat(module.workbookSheetName()).isEqualTo("Emissions of Ammonia to the Air");
+            assertThat(module.flows()).singleElement().satisfies(flow -> {
+                assertThat(flow.flowName()).isEqualTo("Ammonia, air");
+                assertThat(flow.quantityPerHectare()).isEqualByComparingTo("0.125000");
+                assertThat(flow.unit()).isEqualTo("kg NH3");
+            });
+        });
+        assertThat(result.biosphereModules()).anySatisfy(module -> {
+            assertThat(module.moduleCode()).isEqualTo(BrCalcModuleCode.NO2);
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PROJECTED);
+            assertThat(module.flows()).singleElement().satisfies(flow -> {
+                assertThat(flow.flowName()).isEqualTo("Nitrogen dioxide, air");
+                assertThat(flow.quantityPerHectare()).isEqualByComparingTo("0.037500");
+                assertThat(flow.unit()).isEqualTo("kg NO2");
+            });
+        });
+        assertThat(result.biosphereModules().stream()
+                .filter(module -> module.moduleCode() == BrCalcModuleCode.N2O)
+                .findFirst()
+                .orElseThrow()).satisfies(module -> {
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PLACEHOLDER);
+            assertThat(module.flows()).isEmpty();
         });
         assertThat(result.biosphereModules()).anySatisfy(module -> {
             assertThat(module.moduleCode()).isEqualTo(BrCalcModuleCode.HEAVY_METALS);

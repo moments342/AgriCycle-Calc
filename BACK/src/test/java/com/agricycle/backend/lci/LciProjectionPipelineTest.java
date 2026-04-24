@@ -117,7 +117,8 @@ class LciProjectionPipelineTest {
         LciProjectionService lciProjectionService = new LciProjectionService(
                 brCalcRunService,
                 brCompiledInputService,
-                new LciProjectionCatalog(objectMapper)
+                new LciProjectionCatalog(objectMapper),
+                objectMapper
         );
         BrCalcController brCalcController = new BrCalcController(
                 ammoniaCalculationService,
@@ -234,7 +235,7 @@ class LciProjectionPipelineTest {
         assertThat(lci.contractVersion()).isEqualTo("2026-04-23");
         assertThat(lci.summary().totalSourceItems()).isEqualTo(2);
         assertThat(lci.summary().projectedTechnosphereFlows()).isEqualTo(2);
-        assertThat(lci.summary().projectedBiosphereFlows()).isZero();
+        assertThat(lci.summary().projectedBiosphereFlows()).isEqualTo(2);
         assertThat(lci.summary().completedModules()).isEqualTo(2);
         assertThat(lci.summary().pendingModules()).isEqualTo(1);
 
@@ -263,13 +264,29 @@ class LciProjectionPipelineTest {
             assertThat(flow.unit()).isEqualTo("ha");
         });
         assertThat(lci.biosphereModules()).hasSize(14);
-        assertThat(lci.biosphereModules()).allSatisfy(module -> {
-            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PLACEHOLDER);
-            assertThat(module.flows()).isEmpty();
-        });
         assertThat(lci.biosphereModules()).anySatisfy(module -> {
             assertThat(module.moduleCode().name()).isEqualTo("AMMONIA");
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PROJECTED);
             assertThat(module.workbookSheetName()).isEqualTo("Emissions of Ammonia to the Air");
+            assertThat(module.flows()).singleElement().satisfies(flow -> {
+                assertThat(flow.flowName()).isEqualTo("Ammonia, air");
+                assertThat(flow.unit()).isEqualTo("kg NH3");
+                assertThat(flow.quantityPerHectare()).isGreaterThan(BigDecimal.ZERO);
+            });
+        });
+        assertThat(lci.biosphereModules()).anySatisfy(module -> {
+            assertThat(module.moduleCode().name()).isEqualTo("NO2");
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PROJECTED);
+            assertThat(module.flows()).singleElement().satisfies(flow -> {
+                assertThat(flow.flowName()).isEqualTo("Nitrogen dioxide, air");
+                assertThat(flow.unit()).isEqualTo("kg NO2");
+                assertThat(flow.quantityPerHectare()).isGreaterThan(BigDecimal.ZERO);
+            });
+        });
+        assertThat(lci.biosphereModules()).anySatisfy(module -> {
+            assertThat(module.moduleCode().name()).isEqualTo("N2O");
+            assertThat(module.projectionStatus()).isEqualTo(LciProjectionStatus.PLACEHOLDER);
+            assertThat(module.flows()).isEmpty();
         });
     }
 }

@@ -1,14 +1,19 @@
 package com.agricycle.backend.lci;
 
 import com.agricycle.backend.brcalc.BrCalcModuleStatus;
+import com.agricycle.backend.brcalc.BrCalcModuleCode;
+import com.agricycle.backend.brcalc.BrCalcModuleResult;
 import com.agricycle.backend.brcalc.BrCalcRun;
 import com.agricycle.backend.brcalc.BrCalcRunService;
 import com.agricycle.backend.brinput.BrCompiledInput;
 import com.agricycle.backend.brinput.BrCompiledInputService;
 import com.agricycle.backend.record.OperationalItemCategory;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -29,15 +34,18 @@ public class LciProjectionService {
     private final BrCalcRunService brCalcRunService;
     private final BrCompiledInputService brCompiledInputService;
     private final LciProjectionCatalog projectionCatalog;
+    private final ObjectMapper objectMapper;
 
     public LciProjectionService(
             BrCalcRunService brCalcRunService,
             BrCompiledInputService brCompiledInputService,
-            LciProjectionCatalog projectionCatalog
+            LciProjectionCatalog projectionCatalog,
+            ObjectMapper objectMapper
     ) {
         this.brCalcRunService = brCalcRunService;
         this.brCompiledInputService = brCompiledInputService;
         this.projectionCatalog = projectionCatalog;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -49,7 +57,7 @@ public class LciProjectionService {
         );
 
         List<LciFlowResult.TechnosphereCategoryResult> technosphereCategories = projectTechnosphere(compiledInput);
-        List<LciFlowResult.BiosphereModuleResult> biosphereModules = projectBiospherePlaceholders();
+        List<LciFlowResult.BiosphereModuleResult> biosphereModules = projectBiosphere(run, compiledInput);
         int completedModules = (int) run.getModuleResults().stream()
                 .filter(moduleResult -> moduleResult.getStatus() == BrCalcModuleStatus.COMPLETED)
                 .count();
@@ -134,18 +142,108 @@ public class LciProjectionService {
                 .toList();
     }
 
-    private List<LciFlowResult.BiosphereModuleResult> projectBiospherePlaceholders() {
+    private List<LciFlowResult.BiosphereModuleResult> projectBiosphere(BrCalcRun run, BrCompiledInput compiledInput) {
         return projectionCatalog.biosphereModules().stream()
-                .map(definition -> new LciFlowResult.BiosphereModuleResult(
-                        definition.moduleCode(),
-                        definition.moduleDisplayName(),
-                        definition.workbookName(),
-                        definition.workbookSheetName(),
-                        definition.projectionStatus(),
-                        definition.note(),
-                        List.of()
-                ))
+                .map(definition -> projectBiosphereModule(definition, run, compiledInput.plotAreaHectares()))
                 .toList();
+    }
+
+    private LciFlowResult.BiosphereModuleResult projectBiosphereModule(
+            LciProjectionCatalog.BiosphereModuleDefinition definition,
+            BrCalcRun run,
+            BigDecimal plotAreaHectares
+    ) {
+        BrCalcModuleResult moduleResult = run.getModuleResults().stream()
+                .filter(result -> result.getModuleCode() == definition.moduleCode())
+                .filter(result -> result.getStatus() == BrCalcModuleStatus.COMPLETED)
+                .findFirst()
+                .orElse(null);
+
+        if (moduleResult == null) {
+            return biospherePlaceholder(definition);
+        }
+
+        List<LciFlowResult.BiosphereFlowResult> flows = switch (definition.moduleCode()) {
+            case AMMONIA -> flowFromPayload(
+                    moduleResult,
+                    plotAreaHectares,
+                    "summary",
+                    "totalEmissionsKgNh3",
+                    "Ammonia, air",
+                    "kg NH3"
+            );
+            case NO2 -> flowFromPayload(
+                    moduleResult,
+                    plotAreaHectares,
+                    "summary",
+                    "emissionsKgNo2",
+                    "Nitrogen dioxide, air",
+                    "kg NO2"
+            );
+            default -> List.of();
+        };
+
+        if (flows.isEmpty()) {
+            return biospherePlaceholder(definition);
+        }
+
+        return new LciFlowResult.BiosphereModuleResult(
+                definition.moduleCode(),
+                definition.moduleDisplayName(),
+                definition.workbookName(),
+                definition.workbookSheetName(),
+                LciProjectionStatus.PROJECTED,
+                "Projected from completed BR module result payload per 1 ha.",
+                flows
+        );
+    }
+
+    private LciFlowResult.BiosphereModuleResult biospherePlaceholder(
+            LciProjectionCatalog.BiosphereModuleDefinition definition
+    ) {
+        return new LciFlowResult.BiosphereModuleResult(
+                definition.moduleCode(),
+                definition.moduleDisplayName(),
+                definition.workbookName(),
+                definition.workbookSheetName(),
+                definition.projectionStatus(),
+                definition.note(),
+                List.of()
+        );
+    }
+
+    private List<LciFlowResult.BiosphereFlowResult> flowFromPayload(
+            BrCalcModuleResult moduleResult,
+            BigDecimal plotAreaHectares,
+            String parentField,
+            String valueField,
+            String flowName,
+            String unit
+    ) {
+        BigDecimal totalQuantity = readPayloadDecimal(moduleResult, parentField, valueField);
+        if (totalQuantity == null || plotAreaHectares == null || plotAreaHectares.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+
+        return List.of(new LciFlowResult.BiosphereFlowResult(
+                flowName,
+                scale(totalQuantity.divide(plotAreaHectares, SCALE, RoundingMode.HALF_UP)),
+                unit
+        ));
+    }
+
+    private BigDecimal readPayloadDecimal(BrCalcModuleResult moduleResult, String parentField, String valueField) {
+        String payload = moduleResult.getResultPayloadJson();
+        if (payload == null || payload.isBlank()) {
+            return null;
+        }
+
+        try {
+            JsonNode value = objectMapper.readTree(payload).path(parentField).path(valueField);
+            return value.isMissingNode() || value.isNull() ? null : value.decimalValue();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Failed to read BR calc module payload for " + moduleResult.getModuleCode(), exception);
+        }
     }
 
     private ProjectionValue resolveProjectionValue(
