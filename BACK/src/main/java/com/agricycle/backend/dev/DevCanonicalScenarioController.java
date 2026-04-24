@@ -1,6 +1,7 @@
 package com.agricycle.backend.dev;
 
 import com.agricycle.backend.common.api.UnauthorizedException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/dev/canonical-scenario")
 @ConditionalOnProperty(prefix = "app.dev.seed", name = "enabled", havingValue = "true")
+@Tag(name = "Dev")
 public class DevCanonicalScenarioController {
 
     private final DevCanonicalScenarioService devCanonicalScenarioService;

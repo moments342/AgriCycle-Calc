@@ -5,6 +5,8 @@ This contract captures the backend surface that should be treated as stable befo
 ## Runtime
 
 - Base URL: `http://localhost:8080`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - Authentication: `Authorization: Bearer <accessToken>`
 - Default dev frontend origins allowed by CORS:
   - `http://localhost:5173`

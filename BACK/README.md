@@ -23,6 +23,15 @@ Depois execute com Maven:
 .\mvnw spring-boot:run
 ```
 
+## Swagger / OpenAPI
+
+Com o backend rodando, acesse:
+
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+Para testar endpoints protegidos no Swagger UI, faça login em `/api/auth/login`, copie o `accessToken`, clique em `Authorize` e informe o token no esquema `bearerAuth`.
+
 ## Requisito de runtime
 
 O backend passa a seguir o plano oficial do projeto e agora requer `Java 25`.

@@ -1,6 +1,7 @@
 package com.agricycle.backend.record;
 
 import com.agricycle.backend.auth.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/operational-records")
+@Tag(name = "Operational Records")
 public class OperationalRecordController {
 
     private final OperationalRecordService operationalRecordService;

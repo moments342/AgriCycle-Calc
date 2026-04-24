@@ -33,6 +33,13 @@ abstract class AbstractBackendHttpSmokeTest {
 
     @Test
     void canonicalHttpFlowShouldStayFunctional() throws Exception {
+        ResponseEntity<String> swaggerUi = exchange("/swagger-ui.html", HttpMethod.GET, null, null);
+        assertThat(swaggerUi.getStatusCode().is2xxSuccessful() || swaggerUi.getStatusCode().is3xxRedirection()).isTrue();
+
+        JsonNode openApi = getJson("/v3/api-docs");
+        assertThat(openApi.path("info").path("title").asText()).isEqualTo("AgriCycle Backend API");
+        assertThat(openApi.path("components").path("securitySchemes").path("bearerAuth").path("type").asText()).isEqualTo("http");
+
         JsonNode canonicalScenario = getJson("/api/dev/canonical-scenario", devSeedHeaders());
 
         assertThat(canonicalScenario.path("email").asText()).isEqualTo("demo@agricycle.local");

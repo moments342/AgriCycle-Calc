@@ -5,6 +5,7 @@ import com.agricycle.backend.lci.LciFlowResult;
 import com.agricycle.backend.lci.LciProjectionService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -25,6 +26,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/br-calc")
+@Tag(name = "BR Calc")
 public class BrCalcController {
 
     private final AmmoniaCalculationService ammoniaCalculationService;

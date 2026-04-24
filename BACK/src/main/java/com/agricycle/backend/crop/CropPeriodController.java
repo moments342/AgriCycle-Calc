@@ -1,6 +1,7 @@
 package com.agricycle.backend.crop;
 
 import com.agricycle.backend.auth.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/crop-periods")
+@Tag(name = "Crop Periods")
 public class CropPeriodController {
 
     private final CropPeriodService cropPeriodService;

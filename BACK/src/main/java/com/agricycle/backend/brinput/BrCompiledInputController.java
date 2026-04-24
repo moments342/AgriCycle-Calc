@@ -1,6 +1,7 @@
 package com.agricycle.backend.brinput;
 
 import com.agricycle.backend.auth.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/br-compiled-inputs")
+@Tag(name = "BR Compiled Inputs")
 public class BrCompiledInputController {
 
     private final BrCompiledInputService brCompiledInputService;
