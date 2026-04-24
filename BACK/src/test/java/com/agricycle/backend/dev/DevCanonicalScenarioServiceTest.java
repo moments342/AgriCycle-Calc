@@ -168,6 +168,7 @@ class DevCanonicalScenarioServiceTest {
         BrCalcRun run = run(record, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).thenReturn(true);
         when(farmService.findAll(user.getId())).thenReturn(List.of(farm));
         when(plotService.findAll(user.getId(), farm.getId())).thenReturn(List.of(plot));
         when(cropPeriodService.findAll(user.getId(), plot.getId())).thenReturn(List.of(cropPeriod));
@@ -184,6 +185,47 @@ class DevCanonicalScenarioServiceTest {
         verify(cropPeriodService, never()).create(any(), any(), any(), any(), any(), any());
         verify(operationalRecordService, never()).create(any(), any(), any(), any(), any(), any());
         verify(brCalcRunService, never()).createRun(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void ensureScenarioShouldSyncCanonicalPasswordWhenExistingUserPasswordDrifts() {
+        DevCanonicalScenarioService service = new DevCanonicalScenarioService(
+                appUserService,
+                passwordEncoder,
+                farmService,
+                plotService,
+                cropPeriodService,
+                operationalRecordService,
+                brCalcRunService,
+                catalogService,
+                EMAIL,
+                PASSWORD,
+                FULL_NAME
+        );
+
+        AppUser user = user(UUID.randomUUID(), FULL_NAME, EMAIL);
+        AppUser updatedUser = user(user.getId(), FULL_NAME, EMAIL);
+        Farm farm = farm(updatedUser, UUID.randomUUID(), "AgriCycle Demo Farm");
+        Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
+        CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
+        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V1");
+        BrCalcRun run = run(record, UUID.randomUUID());
+
+        when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).thenReturn(false);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn("{bcrypt}updated");
+        when(appUserService.updatePassword(user.getId(), "{bcrypt}updated")).thenReturn(updatedUser);
+        when(farmService.findAll(updatedUser.getId())).thenReturn(List.of(farm));
+        when(plotService.findAll(updatedUser.getId(), farm.getId())).thenReturn(List.of(plot));
+        when(cropPeriodService.findAll(updatedUser.getId(), plot.getId())).thenReturn(List.of(cropPeriod));
+        when(operationalRecordService.findAll(updatedUser.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of(record));
+        when(brCalcRunService.findAll(updatedUser.getId(), record.getId())).thenReturn(List.of(run));
+
+        DevCanonicalScenarioService.DevCanonicalScenarioResult result = service.ensureScenario();
+
+        assertThat(result.userId()).isEqualTo(updatedUser.getId());
+        verify(appUserService).updatePassword(user.getId(), "{bcrypt}updated");
+        verify(appUserService, never()).create(any(), any(), any());
     }
 
     private AppUser user(UUID id, String fullName, String email) {

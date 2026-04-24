@@ -106,11 +106,19 @@ public class DevCanonicalScenarioService {
 
     private AppUser findOrCreateUser() {
         return appUserService.findByEmail(canonicalEmail)
+                .map(this::syncCanonicalPasswordIfNeeded)
                 .orElseGet(() -> appUserService.create(
                         canonicalFullName,
                         canonicalEmail,
                         passwordEncoder.encode(canonicalPassword)
                 ));
+    }
+
+    private AppUser syncCanonicalPasswordIfNeeded(AppUser user) {
+        if (passwordEncoder.matches(canonicalPassword, user.getPasswordHash())) {
+            return user;
+        }
+        return appUserService.updatePassword(user.getId(), passwordEncoder.encode(canonicalPassword));
     }
 
     private Farm findOrCreateFarm(UUID ownerId) {

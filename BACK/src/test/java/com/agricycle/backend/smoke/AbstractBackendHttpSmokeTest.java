@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
@@ -13,27 +12,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.annotation.DirtiesContext;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {
-                "app.dev.seed.enabled=true",
-                "spring.datasource.url=jdbc:h2:mem:backend-http-smoke;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH",
-                "spring.datasource.driverClassName=org.h2.Driver",
-                "spring.datasource.username=sa",
-                "spring.datasource.password=",
-                "spring.jpa.hibernate.ddl-auto=create-drop",
-                "app.dev.seed.access-token=smoke-dev-seed-token",
-                "spring.flyway.enabled=false"
-        }
-)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class BackendHttpSmokeTest {
+abstract class AbstractBackendHttpSmokeTest {
 
     private static final String DEV_SEED_ACCESS_TOKEN = "smoke-dev-seed-token";
     private static final String DEV_CANONICAL_PASSWORD = "AgriCycle123!";

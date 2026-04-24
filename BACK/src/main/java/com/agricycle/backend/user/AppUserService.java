@@ -54,6 +54,13 @@ public class AppUserService {
         }
     }
 
+    @Transactional
+    public AppUser updatePassword(UUID userId, String passwordHash) {
+        AppUser user = getById(userId);
+        user.updatePasswordHash(passwordHash);
+        return user;
+    }
+
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
