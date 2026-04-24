@@ -91,7 +91,7 @@ class DevCanonicalScenarioServiceTest {
         Farm farm = farm(user, UUID.randomUUID(), "AgriCycle Demo Farm");
         Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
-        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V1");
+        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
         BrCalcRun run = run(record, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.empty());
@@ -104,7 +104,7 @@ class DevCanonicalScenarioServiceTest {
         when(plotService.create(user.getId(), farm.getId(), "Main Demo Plot", new BigDecimal("10"), PlotStatus.ACTIVE))
                 .thenReturn(plot);
         when(cropPeriodService.findAll(user.getId(), plot.getId())).thenReturn(List.of());
-        when(cropPeriodService.create(user.getId(), plot.getId(), "Soy", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V1"))
+        when(cropPeriodService.create(user.getId(), plot.getId(), "Soy", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V2"))
                 .thenReturn(cropPeriod);
         when(operationalRecordService.findAll(user.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of());
         when(operationalRecordService.create(any(), any(), any(), any(), any(), any())).thenReturn(record);
@@ -121,7 +121,7 @@ class DevCanonicalScenarioServiceTest {
                 org.mockito.ArgumentMatchers.eq(plot.getId()),
                 org.mockito.ArgumentMatchers.eq(cropPeriod.getId()),
                 org.mockito.ArgumentMatchers.eq(LocalDate.of(2026, 2, 10)),
-                org.mockito.ArgumentMatchers.eq("CANONICAL_DEV_SCENARIO_V1"),
+                org.mockito.ArgumentMatchers.eq("CANONICAL_DEV_SCENARIO_V2"),
                 itemsCaptor.capture()
         );
         List<OperationalRecordService.CreateOperationalRecordItemInput> items = itemsCaptor.getValue();
@@ -131,7 +131,22 @@ class DevCanonicalScenarioServiceTest {
         assertThat(result.userId()).isEqualTo(user.getId());
         assertThat(result.operationalRecordId()).isEqualTo(record.getId());
         assertThat(result.brCalcRunId()).isEqualTo(run.getId());
-        assertThat(items).hasSize(2);
+        assertThat(items).hasSize(11);
+        assertThat(items)
+                .extracting(OperationalRecordService.CreateOperationalRecordItemInput::category)
+                .containsExactly(
+                        OperationalItemCategory.ENVIRONMENTAL_AND_PROPAGATION,
+                        OperationalItemCategory.CORRECTIVE_AND_FERTILIZER,
+                        OperationalItemCategory.SUGARCANE_RESIDUE,
+                        OperationalItemCategory.PESTICIDE,
+                        OperationalItemCategory.ADJUVANT,
+                        OperationalItemCategory.PACKAGING,
+                        OperationalItemCategory.TREATED_WATER,
+                        OperationalItemCategory.ELECTRICITY_AND_HEAT,
+                        OperationalItemCategory.AGRICULTURAL_OPERATION,
+                        OperationalItemCategory.DRYING,
+                        OperationalItemCategory.VEHICLE_FUEL
+                );
         assertThat(items).anySatisfy(item -> {
             assertThat(item.category()).isEqualTo(OperationalItemCategory.CORRECTIVE_AND_FERTILIZER);
             assertThat(item.catalogCode()).isEqualTo("urea");
@@ -141,6 +156,16 @@ class DevCanonicalScenarioServiceTest {
             assertThat(item.category()).isEqualTo(OperationalItemCategory.AGRICULTURAL_OPERATION);
             assertThat(item.catalogCode()).isEqualTo("fertilizing-by-broadcaster-ha");
             assertThat(item.unit()).isEqualTo("ha");
+        });
+        assertThat(items).anySatisfy(item -> {
+            assertThat(item.category()).isEqualTo(OperationalItemCategory.TREATED_WATER);
+            assertThat(item.catalogCode()).isEqualTo("tap-water");
+            assertThat(item.unit()).isEqualTo("kg");
+        });
+        assertThat(items).anySatisfy(item -> {
+            assertThat(item.category()).isEqualTo(OperationalItemCategory.VEHICLE_FUEL);
+            assertThat(item.catalogCode()).isEqualTo("diesel-bx");
+            assertThat(item.unit()).isEqualTo("kg");
         });
     }
 
@@ -164,7 +189,7 @@ class DevCanonicalScenarioServiceTest {
         Farm farm = farm(user, UUID.randomUUID(), "AgriCycle Demo Farm");
         Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
-        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V1");
+        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
         BrCalcRun run = run(record, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
@@ -208,7 +233,7 @@ class DevCanonicalScenarioServiceTest {
         Farm farm = farm(updatedUser, UUID.randomUUID(), "AgriCycle Demo Farm");
         Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
-        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V1");
+        OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
         BrCalcRun run = run(record, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
@@ -247,7 +272,7 @@ class DevCanonicalScenarioServiceTest {
     }
 
     private CropPeriod cropPeriod(Plot plot, UUID id, String cropName) {
-        CropPeriod cropPeriod = new CropPeriod(plot, cropName, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V1");
+        CropPeriod cropPeriod = new CropPeriod(plot, cropName, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V2");
         ReflectionTestUtils.setField(cropPeriod, "id", id);
         return cropPeriod;
     }

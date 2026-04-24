@@ -6,6 +6,7 @@ import com.agricycle.backend.brcalc.BrCalcRun;
 import com.agricycle.backend.brcalc.BrCalcRunService;
 import com.agricycle.backend.brcalc.ClimateCondition;
 import com.agricycle.backend.catalog.CatalogService;
+import com.agricycle.backend.catalog.TechnicalCatalogItem;
 import com.agricycle.backend.crop.CropPeriod;
 import com.agricycle.backend.crop.CropPeriodService;
 import com.agricycle.backend.farm.Farm;
@@ -31,7 +32,7 @@ import java.util.UUID;
 @Service
 public class DevCanonicalScenarioService {
 
-    private static final String SCENARIO_TAG = "CANONICAL_DEV_SCENARIO_V1";
+    private static final String SCENARIO_TAG = "CANONICAL_DEV_SCENARIO_V2";
     private static final String FARM_NAME = "AgriCycle Demo Farm";
     private static final String PLOT_NAME = "Main Demo Plot";
     private static final String CROP_NAME = "Soy";
@@ -175,8 +176,17 @@ public class DevCanonicalScenarioService {
                         APPLICATION_DATE,
                         SCENARIO_TAG,
                         List.of(
+                                canonicalEnvironmentalInput(),
                                 canonicalFertilizerInput(),
-                                canonicalOperationInput()
+                                canonicalSugarcaneResidueInput(),
+                                canonicalPesticideInput(),
+                                canonicalAdjuvantInput(),
+                                canonicalPackagingInput(),
+                                canonicalTreatedWaterInput(),
+                                canonicalElectricityInput(),
+                                canonicalOperationInput(),
+                                canonicalDryingInput(),
+                                canonicalVehicleFuelInput()
                         )
                 ));
     }
@@ -196,17 +206,22 @@ public class DevCanonicalScenarioService {
                 ));
     }
 
-    private OperationalRecordService.CreateOperationalRecordItemInput canonicalFertilizerInput() {
-        String ureaCode = catalogService.fertilizers().stream()
-                .filter(item -> item.displayName().equals("Urea"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Urea catalog entry not found in planilha-based catalog"))
-                .code();
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalEnvironmentalInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.ENVIRONMENTAL_AND_PROPAGATION,
+                findCode(catalogService.environmentalAndPropagation(), "Seed, kg"),
+                new BigDecimal("80"),
+                "kg",
+                2,
+                "Canonical seed input derived from BR-LCI categories"
+        );
+    }
 
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalFertilizerInput() {
         return new OperationalRecordService.CreateOperationalRecordItemInput(
                 OperationalItemCategory.CORRECTIVE_AND_FERTILIZER,
                 "Urea",
-                ureaCode,
+                findCode(catalogService.fertilizers(), "Urea"),
                 new BigDecimal("50"),
                 "kg/ha",
                 null,
@@ -225,17 +240,89 @@ public class DevCanonicalScenarioService {
         );
     }
 
-    private OperationalRecordService.CreateOperationalRecordItemInput canonicalOperationInput() {
-        String broadcasterCode = catalogService.operations().stream()
-                .filter(item -> item.displayName().equals("Fertilizing, by broadcaster, ha"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Fertilizing by broadcaster catalog entry not found in planilha-based catalog"))
-                .code();
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalSugarcaneResidueInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.SUGARCANE_RESIDUE,
+                findCode(catalogService.sugarcaneResidues(), "Vinasse, m3"),
+                new BigDecimal("12"),
+                "m3",
+                2,
+                "Canonical sugarcane residue input derived from BR-LCI categories"
+        );
+    }
 
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalPesticideInput() {
+        return new OperationalRecordService.CreateOperationalRecordItemInput(
+                OperationalItemCategory.PESTICIDE,
+                "Glyphosate",
+                findCode(catalogService.pesticides(), "Glyphosate"),
+                new BigDecimal("2"),
+                "kg",
+                null,
+                null,
+                "Glyphosate",
+                new BigDecimal("48"),
+                null,
+                null,
+                null,
+                2,
+                2,
+                3,
+                3,
+                3,
+                "Canonical pesticide input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalAdjuvantInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.ADJUVANT,
+                findCode(catalogService.adjuvants(), "Mineral oil"),
+                new BigDecimal("1.5"),
+                "kg",
+                2,
+                "Canonical adjuvant input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalPackagingInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.PACKAGING,
+                findCode(catalogService.packaging(), "Packaging for pesticide"),
+                new BigDecimal("0.5"),
+                "kg",
+                2,
+                "Canonical packaging input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalTreatedWaterInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.TREATED_WATER,
+                findCode(catalogService.treatedWater(), "Tap water"),
+                new BigDecimal("150"),
+                "kg",
+                2,
+                "Canonical treated water input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalElectricityInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.ELECTRICITY_AND_HEAT,
+                findCode(catalogService.electricityAndHeat(), "Electricity, high voltage, market group {BR}"),
+                new BigDecimal("25"),
+                "kWh",
+                2,
+                "Canonical electricity input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalOperationInput() {
         return new OperationalRecordService.CreateOperationalRecordItemInput(
                 OperationalItemCategory.AGRICULTURAL_OPERATION,
                 "Fertilizing, by broadcaster, ha",
-                broadcasterCode,
+                findCode(catalogService.operations(), "Fertilizing, by broadcaster, ha"),
                 new BigDecimal("5"),
                 "ha",
                 null,
@@ -252,6 +339,66 @@ public class DevCanonicalScenarioService {
                 2,
                 "Canonical operation input derived from BR-LCI categories"
         );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalDryingInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.DRYING,
+                findCode(catalogService.drying(), "Drying of maize grain"),
+                new BigDecimal("20"),
+                "L",
+                2,
+                "Canonical drying input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalVehicleFuelInput() {
+        return canonicalCatalogInput(
+                OperationalItemCategory.VEHICLE_FUEL,
+                findCode(catalogService.vehicleFuels(), "Diesel (BX)"),
+                new BigDecimal("30"),
+                "kg",
+                2,
+                "Canonical vehicle fuel input derived from BR-LCI categories"
+        );
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalCatalogInput(
+            OperationalItemCategory category,
+            String catalogCode,
+            BigDecimal quantity,
+            String unit,
+            Integer pedigreeScore,
+            String notes
+    ) {
+        return new OperationalRecordService.CreateOperationalRecordItemInput(
+                category,
+                null,
+                catalogCode,
+                quantity,
+                unit,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                pedigreeScore,
+                pedigreeScore,
+                pedigreeScore,
+                pedigreeScore,
+                pedigreeScore,
+                notes
+        );
+    }
+
+    private String findCode(List<TechnicalCatalogItem> catalog, String displayName) {
+        return catalog.stream()
+                .filter(item -> item.displayName().equals(displayName))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(displayName + " catalog entry not found in planilha-based catalog"))
+                .code();
     }
 
     public record DevCanonicalScenarioResult(

@@ -86,11 +86,13 @@ abstract class AbstractBackendHttpSmokeTest {
         assertThat(cropPeriods.get(0).path("id").asText()).isEqualTo(canonicalScenario.path("cropPeriodId").asText());
 
         assertThat(operationalRecord.path("id").asText()).isEqualTo(canonicalScenario.path("operationalRecordId").asText());
-        assertThat(operationalRecord.path("items")).hasSize(2);
+        assertThat(operationalRecord.path("items")).hasSize(11);
+        assertThat(operationalRecord.path("items").findValuesAsText("category"))
+                .contains("TREATED_WATER", "ELECTRICITY_AND_HEAT", "VEHICLE_FUEL");
         assertThat(operationalRecord.path("applicationDate").asText()).isEqualTo("2026-02-10");
 
         assertThat(compiledInput.path("sourceRecordId").asText()).isEqualTo(canonicalScenario.path("operationalRecordId").asText());
-        assertThat(compiledInput.path("items")).hasSize(2);
+        assertThat(compiledInput.path("items")).hasSize(11);
         assertThat(compiledInput.path("plotName").asText()).isEqualTo("Main Demo Plot");
         assertThat(compiledInput.path("cropName").asText()).isEqualTo("Soy");
 
@@ -107,7 +109,8 @@ abstract class AbstractBackendHttpSmokeTest {
         assertThat(lci.path("contractVersion").asText()).isEqualTo("2026-04-23");
         assertThat(lci.path("technosphereCategories")).hasSize(11);
         assertThat(lci.path("biosphereModules")).hasSize(14);
-        assertThat(lci.path("summary").path("totalSourceItems").asInt()).isEqualTo(2);
+        assertThat(lci.path("summary").path("totalSourceItems").asInt()).isEqualTo(11);
+        assertThat(lci.path("summary").path("projectedTechnosphereFlows").asInt()).isGreaterThanOrEqualTo(10);
     }
 
     private JsonNode getJson(String path) throws Exception {
