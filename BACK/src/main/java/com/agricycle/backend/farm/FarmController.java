@@ -8,7 +8,9 @@ import jakarta.validation.constraints.NotNull;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +42,23 @@ public class FarmController {
     ) {
         Farm farm = farmService.create(
                 authenticatedUser.id(),
+                request.name(),
+                request.location(),
+                request.totalAreaHectares(),
+                request.productiveAreaHectares()
+        );
+        return FarmResponse.from(farm);
+    }
+
+    @PutMapping("/{id}")
+    public FarmResponse update(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable UUID id,
+            @Valid @RequestBody CreateFarmRequest request
+    ) {
+        Farm farm = farmService.update(
+                authenticatedUser.id(),
+                id,
                 request.name(),
                 request.location(),
                 request.totalAreaHectares(),

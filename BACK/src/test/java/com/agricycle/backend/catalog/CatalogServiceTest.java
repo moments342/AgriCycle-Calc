@@ -144,11 +144,12 @@ class CatalogServiceTest {
         assertThat(catalogService.brModules())
                 .extracting(BrModuleDefinition::code, BrModuleDefinition::status)
                 .contains(
-                        org.assertj.core.groups.Tuple.tuple("AMMONIA", "SUPPORTED_BY_WORKBOOK"),
-                        org.assertj.core.groups.Tuple.tuple("CARBON_UPTAKE", "SUPPORTED_BY_WORKBOOK"),
-                        org.assertj.core.groups.Tuple.tuple("PEST_LCI", "PLACEHOLDER"),
-                        org.assertj.core.groups.Tuple.tuple("LUC", "PLACEHOLDER"),
-                        org.assertj.core.groups.Tuple.tuple("SOLID_WASTES", "PLACEHOLDER")
+                        org.assertj.core.groups.Tuple.tuple("AMMONIA", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("NO2", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("CARBON_UPTAKE", "PLANNED"),
+                        org.assertj.core.groups.Tuple.tuple("PEST_LCI", "UNSUPPORTED"),
+                        org.assertj.core.groups.Tuple.tuple("LUC", "UNSUPPORTED"),
+                        org.assertj.core.groups.Tuple.tuple("SOLID_WASTES", "UNSUPPORTED")
                 );
     }
 }

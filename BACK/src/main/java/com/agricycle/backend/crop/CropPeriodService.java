@@ -38,9 +38,7 @@ public class CropPeriodService {
 
     @Transactional
     public CropPeriod create(UUID ownerId, UUID plotId, String cropName, LocalDate startDate, LocalDate endDate, String notes) {
-        if (endDate != null && endDate.isBefore(startDate)) {
-            throw new BadRequestException("Crop period end date cannot be before start date");
-        }
+        validateDateRange(startDate, endDate);
         Plot plot = plotService.getByIdOwnedByForUpdate(ownerId, plotId);
         boolean overlaps = endDate == null
                 ? cropPeriodRepository.existsOverlappingOpenEndedPeriod(plotId, startDate)
@@ -49,5 +47,40 @@ public class CropPeriodService {
             throw new BadRequestException("Crop period cannot overlap an existing period for the same plot");
         }
         return cropPeriodRepository.save(new CropPeriod(plot, cropName, startDate, endDate, notes));
+    }
+
+    @Transactional
+    public CropPeriod update(UUID ownerId, UUID id, String cropName, LocalDate startDate, LocalDate endDate, String notes) {
+        validateDateRange(startDate, endDate);
+        CropPeriod cropPeriod = getByIdOwnedBy(ownerId, id);
+        UUID plotId = cropPeriod.getPlot().getId();
+        plotService.getByIdOwnedByForUpdate(ownerId, plotId);
+        if (hasOverlap(ownerId, plotId, id, startDate, endDate)) {
+            throw new BadRequestException("Crop period cannot overlap an existing period for the same plot");
+        }
+        cropPeriod.update(cropName, startDate, endDate, notes);
+        return cropPeriod;
+    }
+
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (endDate != null && endDate.isBefore(startDate)) {
+            throw new BadRequestException("Crop period end date cannot be before start date");
+        }
+    }
+
+    private boolean hasOverlap(UUID ownerId, UUID plotId, UUID ignoredId, LocalDate startDate, LocalDate endDate) {
+        LocalDate normalizedEndDate = endDate == null ? LocalDate.MAX : endDate;
+        return cropPeriodRepository.findByPlotIdAndPlotFarmOwnerIdOrderByStartDateDesc(plotId, ownerId).stream()
+                .filter(existing -> ignoredId == null || !java.util.Objects.equals(existing.getId(), ignoredId))
+                .anyMatch(existing -> overlaps(
+                        startDate,
+                        normalizedEndDate,
+                        existing.getStartDate(),
+                        existing.getEndDate() == null ? LocalDate.MAX : existing.getEndDate()
+                ));
+    }
+
+    private boolean overlaps(LocalDate leftStart, LocalDate leftEnd, LocalDate rightStart, LocalDate rightEnd) {
+        return !leftStart.isAfter(rightEnd) && !rightStart.isAfter(leftEnd);
     }
 }

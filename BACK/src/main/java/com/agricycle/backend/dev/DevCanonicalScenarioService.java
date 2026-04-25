@@ -92,6 +92,7 @@ public class DevCanonicalScenarioService {
         CropPeriod cropPeriod = findOrCreateCropPeriod(user.getId(), plot.getId());
         OperationalRecord record = findOrCreateOperationalRecord(user.getId(), plot.getId(), cropPeriod.getId());
         BrCalcRun run = findOrCreateRun(user.getId(), record.getId());
+        ensureComparativeDashboardData(user.getId(), farm.getId(), plot.getId(), cropPeriod.getId());
 
         return new DevCanonicalScenarioResult(
                 canonicalEmail,
@@ -123,27 +124,41 @@ public class DevCanonicalScenarioService {
     }
 
     private Farm findOrCreateFarm(UUID ownerId) {
+        return findOrCreateFarm(ownerId, FARM_NAME, "Mato Grosso, Brazil", new BigDecimal("100"), new BigDecimal("80"));
+    }
+
+    private Farm findOrCreateFarm(
+            UUID ownerId,
+            String name,
+            String location,
+            BigDecimal totalAreaHectares,
+            BigDecimal productiveAreaHectares
+    ) {
         return farmService.findAll(ownerId).stream()
-                .filter(farm -> FARM_NAME.equals(farm.getName()))
+                .filter(farm -> name.equals(farm.getName()))
                 .findFirst()
                 .orElseGet(() -> farmService.create(
                         ownerId,
-                        FARM_NAME,
-                        "Mato Grosso, Brazil",
-                        new BigDecimal("100"),
-                        new BigDecimal("80")
+                        name,
+                        location,
+                        totalAreaHectares,
+                        productiveAreaHectares
                 ));
     }
 
     private Plot findOrCreatePlot(UUID ownerId, UUID farmId) {
+        return findOrCreatePlot(ownerId, farmId, PLOT_NAME, new BigDecimal("10"));
+    }
+
+    private Plot findOrCreatePlot(UUID ownerId, UUID farmId, String name, BigDecimal areaHectares) {
         return plotService.findAll(ownerId, farmId).stream()
-                .filter(plot -> PLOT_NAME.equals(plot.getName()))
+                .filter(plot -> name.equals(plot.getName()))
                 .findFirst()
                 .orElseGet(() -> plotService.create(
                         ownerId,
                         farmId,
-                        PLOT_NAME,
-                        new BigDecimal("10"),
+                        name,
+                        areaHectares,
                         PlotStatus.ACTIVE
                 ));
     }
@@ -165,19 +180,30 @@ public class DevCanonicalScenarioService {
     }
 
     private OperationalRecord findOrCreateOperationalRecord(UUID ownerId, UUID plotId, UUID cropPeriodId) {
+        return findOrCreateOperationalRecord(ownerId, plotId, cropPeriodId, APPLICATION_DATE, SCENARIO_TAG, new BigDecimal("50"));
+    }
+
+    private OperationalRecord findOrCreateOperationalRecord(
+            UUID ownerId,
+            UUID plotId,
+            UUID cropPeriodId,
+            LocalDate applicationDate,
+            String notes,
+            BigDecimal ureaQuantity
+    ) {
         return operationalRecordService.findAll(ownerId, plotId, cropPeriodId).stream()
-                .filter(record -> APPLICATION_DATE.equals(record.getApplicationDate()))
-                .filter(record -> SCENARIO_TAG.equals(record.getNotes()))
+                .filter(record -> applicationDate.equals(record.getApplicationDate()))
+                .filter(record -> notes.equals(record.getNotes()))
                 .findFirst()
                 .orElseGet(() -> operationalRecordService.create(
                         ownerId,
                         plotId,
                         cropPeriodId,
-                        APPLICATION_DATE,
-                        SCENARIO_TAG,
+                        applicationDate,
+                        notes,
                         List.of(
                                 canonicalEnvironmentalInput(),
-                                canonicalFertilizerInput(),
+                                canonicalFertilizerInput(ureaQuantity),
                                 canonicalSugarcaneResidueInput(),
                                 canonicalPesticideInput(),
                                 canonicalAdjuvantInput(),
@@ -206,6 +232,49 @@ public class DevCanonicalScenarioService {
                 ));
     }
 
+    private void ensureComparativeDashboardData(UUID ownerId, UUID primaryFarmId, UUID primaryPlotId, UUID primaryCropPeriodId) {
+        OperationalRecord marchRecord = findOrCreateOperationalRecord(
+                ownerId,
+                primaryPlotId,
+                primaryCropPeriodId,
+                LocalDate.of(2026, 3, 15),
+                SCENARIO_TAG + "_MARCH",
+                new BigDecimal("65")
+        );
+        findOrCreateRun(ownerId, marchRecord.getId());
+
+        Farm secondFarm = findOrCreateFarm(
+                ownerId,
+                "AgriCycle Demo Farm West",
+                "Goias, Brazil",
+                new BigDecimal("140"),
+                new BigDecimal("110")
+        );
+        Plot secondPlot = findOrCreatePlot(ownerId, secondFarm.getId(), "West Demo Plot", new BigDecimal("18"));
+        CropPeriod secondCropPeriod = cropPeriodService.findAll(ownerId, secondPlot.getId()).stream()
+                .filter(cropPeriod -> CROP_NAME.equals(cropPeriod.getCropName()))
+                .filter(cropPeriod -> START_DATE.equals(cropPeriod.getStartDate()))
+                .filter(cropPeriod -> END_DATE.equals(cropPeriod.getEndDate()))
+                .findFirst()
+                .orElseGet(() -> cropPeriodService.create(
+                        ownerId,
+                        secondPlot.getId(),
+                        CROP_NAME,
+                        START_DATE,
+                        END_DATE,
+                        SCENARIO_TAG + "_WEST"
+                ));
+        OperationalRecord aprilRecord = findOrCreateOperationalRecord(
+                ownerId,
+                secondPlot.getId(),
+                secondCropPeriod.getId(),
+                LocalDate.of(2026, 4, 20),
+                SCENARIO_TAG + "_APRIL_WEST",
+                new BigDecimal("35")
+        );
+        findOrCreateRun(ownerId, aprilRecord.getId());
+    }
+
     private OperationalRecordService.CreateOperationalRecordItemInput canonicalEnvironmentalInput() {
         return canonicalCatalogInput(
                 OperationalItemCategory.ENVIRONMENTAL_AND_PROPAGATION,
@@ -218,11 +287,15 @@ public class DevCanonicalScenarioService {
     }
 
     private OperationalRecordService.CreateOperationalRecordItemInput canonicalFertilizerInput() {
+        return canonicalFertilizerInput(new BigDecimal("50"));
+    }
+
+    private OperationalRecordService.CreateOperationalRecordItemInput canonicalFertilizerInput(BigDecimal quantity) {
         return new OperationalRecordService.CreateOperationalRecordItemInput(
                 OperationalItemCategory.CORRECTIVE_AND_FERTILIZER,
                 "Urea",
                 findCode(catalogService.fertilizers(), "Urea"),
-                new BigDecimal("50"),
+                quantity,
                 "kg/ha",
                 null,
                 null,

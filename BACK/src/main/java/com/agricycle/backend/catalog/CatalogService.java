@@ -117,20 +117,20 @@ public class CatalogService {
         );
         this.manures = loadManures("catalog/manures.csv");
         this.brModules = List.of(
-                new BrModuleDefinition("AMMONIA", "Emissions of Ammonia to the Air", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions of Ammonia to the Air"),
-                new BrModuleDefinition("FARMYARD_MANURE", "Emissions from applied farmyard manure", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions from applied farmyard"),
-                new BrModuleDefinition("VINASSE", "Emissions from vinasse", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions from vinasse - Nemece"),
-                new BrModuleDefinition("NO2", "Emissions of NO2 to the Air", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions of NO2 to the Air - W"),
-                new BrModuleDefinition("NITRATE_LEACHING", "Nitrate Leaching", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Nitrate Leaching - The SQCB-NO3"),
-                new BrModuleDefinition("N2O", "Emissions of N2O to the air", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions of N2O to the air - T"),
-                new BrModuleDefinition("PHOSPHORUS", "Emissions of Phosphorus to the Water", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions of Phosphorus to the "),
-                new BrModuleDefinition("FOSSIL_CO2", "Release of Fossil CO2 after Liming", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Release of Fossil CO2 after Lim"),
-                new BrModuleDefinition("BIOMASS_BURNING", "Emissions from Biomass Burning", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions from Biomass Burning "),
-                new BrModuleDefinition("CARBON_UPTAKE", "Carbon Uptake", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Carbon Uptake - WFLDB 2019"),
-                new BrModuleDefinition("HEAVY_METALS", "Emissions of Heavy Metals", "SUPPORTED_BY_WORKBOOK", CALC_WORKBOOK, "Emissions of Heavy Metals to Ag"),
-                new BrModuleDefinition("PEST_LCI", "Pesticides - PestLCI", "PLACEHOLDER", CALC_WORKBOOK, "Pesticides - PestLCI"),
-                new BrModuleDefinition("LUC", "LUC - BRLUC", "PLACEHOLDER", CALC_WORKBOOK, "LUC - BRLUC"),
-                new BrModuleDefinition("SOLID_WASTES", "Solid wastes", "PLACEHOLDER", CALC_WORKBOOK, "Solid wastes")
+                new BrModuleDefinition("AMMONIA", "Emissions of Ammonia to the Air", "IMPLEMENTED", CALC_WORKBOOK, "Emissions of Ammonia to the Air"),
+                new BrModuleDefinition("FARMYARD_MANURE", "Emissions from applied farmyard manure", "PLANNED", CALC_WORKBOOK, "Emissions from applied farmyard"),
+                new BrModuleDefinition("VINASSE", "Emissions from vinasse", "PLANNED", CALC_WORKBOOK, "Emissions from vinasse - Nemece"),
+                new BrModuleDefinition("NO2", "Emissions of NO2 to the Air", "IMPLEMENTED", CALC_WORKBOOK, "Emissions of NO2 to the Air - W"),
+                new BrModuleDefinition("NITRATE_LEACHING", "Nitrate Leaching", "PLANNED", CALC_WORKBOOK, "Nitrate Leaching - The SQCB-NO3"),
+                new BrModuleDefinition("N2O", "Emissions of N2O to the air", "PLANNED", CALC_WORKBOOK, "Emissions of N2O to the air - T"),
+                new BrModuleDefinition("PHOSPHORUS", "Emissions of Phosphorus to the Water", "PLANNED", CALC_WORKBOOK, "Emissions of Phosphorus to the "),
+                new BrModuleDefinition("FOSSIL_CO2", "Release of Fossil CO2 after Liming", "PLANNED", CALC_WORKBOOK, "Release of Fossil CO2 after Lim"),
+                new BrModuleDefinition("BIOMASS_BURNING", "Emissions from Biomass Burning", "PLANNED", CALC_WORKBOOK, "Emissions from Biomass Burning "),
+                new BrModuleDefinition("CARBON_UPTAKE", "Carbon Uptake", "PLANNED", CALC_WORKBOOK, "Carbon Uptake - WFLDB 2019"),
+                new BrModuleDefinition("HEAVY_METALS", "Emissions of Heavy Metals", "PLANNED", CALC_WORKBOOK, "Emissions of Heavy Metals to Ag"),
+                new BrModuleDefinition("PEST_LCI", "Pesticides - PestLCI", "UNSUPPORTED", CALC_WORKBOOK, "Pesticides - PestLCI"),
+                new BrModuleDefinition("LUC", "LUC - BRLUC", "UNSUPPORTED", CALC_WORKBOOK, "LUC - BRLUC"),
+                new BrModuleDefinition("SOLID_WASTES", "Solid wastes", "UNSUPPORTED", CALC_WORKBOOK, "Solid wastes")
         );
     }
 

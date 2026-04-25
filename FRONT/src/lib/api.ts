@@ -120,13 +120,70 @@ export type BrCalcRun = {
   climateCondition: string;
   soilPh: number;
   phClass: string;
-  status: string;
+  status: "COMPLETED" | "PARTIAL" | "FAILED" | "STALE";
   totalModules: number;
   completedModules: number;
   pendingModules: number;
   failedModules: number;
   createdAt: string;
   modules: BrCalcModule[];
+};
+
+export type DashboardFlowTotal = {
+  flowName: string;
+  unit: string;
+  totalQuantity: number;
+};
+
+export type DashboardModuleTotal = {
+  moduleCode: string;
+  unit: string;
+  totalQuantity: number;
+};
+
+export type DashboardCategoryTotal = {
+  categoryCode: string;
+  unit: string;
+  totalQuantity: number;
+};
+
+export type DashboardSummary = {
+  farmsWithResults: number;
+  plotsWithResults: number;
+  runsWithResults: number;
+  biosphereTotals: DashboardFlowTotal[];
+  technosphereTotals: DashboardFlowTotal[];
+  moduleTotals: DashboardModuleTotal[];
+  categoryTotals: DashboardCategoryTotal[];
+};
+
+export type DashboardPeriodTotal = {
+  year: number;
+  month?: number;
+  moduleCode: string;
+  flowName: string;
+  unit: string;
+  totalQuantity: number;
+};
+
+export type DashboardPlotRanking = {
+  plotId: string;
+  plotName: string;
+  totalQuantity: number;
+};
+
+export type DashboardFarmComparison = {
+  farmId: string;
+  farmName: string;
+  totalQuantity: number;
+};
+
+export type DashboardData = {
+  summary: DashboardSummary;
+  monthly: DashboardPeriodTotal[];
+  annual: DashboardPeriodTotal[];
+  plotsRanking: DashboardPlotRanking[];
+  farmsComparison: DashboardFarmComparison[];
 };
 
 export type LciFlowResult = {
@@ -203,6 +260,7 @@ export type AppSnapshot = {
   lci: LciFlowResult;
   categories: ItemCategory[];
   catalogs: Record<string, CatalogItem[]>;
+  dashboard: DashboardData;
 };
 
 type RequestOptions = RequestInit & {
@@ -261,7 +319,7 @@ export async function ensureDevScenario(): Promise<CanonicalScenario> {
   });
 }
 
-export async function loadDashboard(token: string, user: AuthUser): Promise<AppSnapshot> {
+export async function loadDashboard(token: string, user: AuthUser, filters: Record<string, string> = {}): Promise<AppSnapshot> {
   const [
     farms,
     plots,
@@ -290,9 +348,10 @@ export async function loadDashboard(token: string, user: AuthUser): Promise<AppS
     throw new Error("Nenhuma execução BR-Calc encontrada para o lançamento mais recente.");
   }
 
-  const [compiledInput, lci] = await Promise.all([
+  const [compiledInput, lci, dashboard] = await Promise.all([
     request<BrCompiledInput>(`/api/br-compiled-inputs/${record.id}`, { token }),
     request<LciFlowResult>(`/api/br-calc/runs/${run.id}/lci`, { token }),
+    loadDashboardData(token, filters),
   ]);
 
   return {
@@ -307,7 +366,52 @@ export async function loadDashboard(token: string, user: AuthUser): Promise<AppS
     lci,
     categories,
     catalogs,
+    dashboard,
   };
+}
+
+export async function loadDashboardData(token: string, filters: Record<string, string> = {}): Promise<DashboardData> {
+  const query = toQuery(filters);
+  const [summary, monthly, annual, plotsRanking, farmsComparison] = await Promise.all([
+    request<DashboardSummary>(`/api/dashboard/summary${query}`, { token }),
+    request<DashboardPeriodTotal[]>(`/api/dashboard/monthly${query}`, { token }),
+    request<DashboardPeriodTotal[]>(`/api/dashboard/annual${query}`, { token }),
+    request<DashboardPlotRanking[]>(`/api/dashboard/plots-ranking${query}`, { token }),
+    request<DashboardFarmComparison[]>(`/api/dashboard/farms-comparison${query}`, { token }),
+  ]);
+
+  return {
+    summary,
+    monthly,
+    annual,
+    plotsRanking,
+    farmsComparison,
+  };
+}
+
+export async function updateFarm(token: string, farm: Farm): Promise<Farm> {
+  return request<Farm>(`/api/farms/${farm.id}`, {
+    method: "PUT",
+    token,
+    body: JSON.stringify({
+      name: farm.name,
+      location: farm.location,
+      totalAreaHectares: farm.totalAreaHectares,
+      productiveAreaHectares: farm.productiveAreaHectares,
+    }),
+  });
+}
+
+export async function updatePlot(token: string, plot: Plot): Promise<Plot> {
+  return request<Plot>(`/api/plots/${plot.id}`, {
+    method: "PUT",
+    token,
+    body: JSON.stringify({
+      name: plot.name,
+      areaHectares: plot.areaHectares,
+      status: plot.status,
+    }),
+  });
 }
 
 function selectLatestRecord(records: OperationalRecord[]) {
@@ -349,6 +453,17 @@ async function loadCatalogs(token: string) {
   );
 
   return Object.fromEntries(entries) as Record<string, CatalogItem[]>;
+}
+
+function toQuery(filters: Record<string, string>) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) {
+      params.set(key, value);
+    }
+  });
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
 export { API_BASE_URL };

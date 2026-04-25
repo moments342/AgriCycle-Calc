@@ -48,4 +48,14 @@ public class FarmService {
         Farm farm = new Farm(owner, name, location, totalAreaHectares, productiveAreaHectares);
         return farmRepository.save(farm);
     }
+
+    @Transactional
+    public Farm update(UUID ownerId, UUID id, String name, String location, BigDecimal totalAreaHectares, BigDecimal productiveAreaHectares) {
+        if (productiveAreaHectares.compareTo(totalAreaHectares) > 0) {
+            throw new BadRequestException("Productive area cannot be greater than total area");
+        }
+        Farm farm = getByIdOwnedByForUpdate(ownerId, id);
+        farm.update(name, location, totalAreaHectares, productiveAreaHectares);
+        return farm;
+    }
 }

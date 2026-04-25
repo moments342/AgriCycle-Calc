@@ -52,4 +52,17 @@ public class PlotService {
         }
         return plotRepository.save(new Plot(farm, name, areaHectares, status));
     }
+
+    @Transactional
+    public Plot update(UUID ownerId, UUID id, String name, BigDecimal areaHectares, PlotStatus status) {
+        Plot plot = getByIdOwnedByForUpdate(ownerId, id);
+        Farm farm = farmService.getByIdOwnedByForUpdate(ownerId, plot.getFarm().getId());
+        BigDecimal totalAllocatedArea = plotRepository.sumAreaHectaresByFarmId(farm.getId());
+        BigDecimal totalAreaAfterUpdate = totalAllocatedArea.subtract(plot.getAreaHectares()).add(areaHectares);
+        if (totalAreaAfterUpdate.compareTo(farm.getTotalAreaHectares()) > 0) {
+            throw new BadRequestException("Total plot area cannot exceed farm total area");
+        }
+        plot.update(name, areaHectares, status);
+        return plot;
+    }
 }

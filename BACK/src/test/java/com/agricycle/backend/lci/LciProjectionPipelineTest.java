@@ -16,6 +16,8 @@ import com.agricycle.backend.brinput.BrCompiledInput;
 import com.agricycle.backend.brinput.BrCompiledInputCompiler;
 import com.agricycle.backend.brinput.BrCompiledInputService;
 import com.agricycle.backend.catalog.CatalogService;
+import com.agricycle.backend.dashboard.CalculatedFlowProjectionService;
+import com.agricycle.backend.dashboard.CalculatedFlowRepository;
 import com.agricycle.backend.crop.CropPeriod;
 import com.agricycle.backend.crop.CropPeriodService;
 import com.agricycle.backend.farm.Farm;
@@ -60,6 +62,12 @@ class LciProjectionPipelineTest {
     @Mock
     private BrCalcRunRepository brCalcRunRepository;
 
+    @Mock
+    private CalculatedFlowRepository calculatedFlowRepository;
+
+    @Mock
+    private CalculatedFlowProjectionService calculatedFlowProjectionService;
+
     @Test
     void pipelineShouldProduceStableLciContractFromCatalogBackedRecord() {
         UUID ownerId = UUID.randomUUID();
@@ -97,7 +105,9 @@ class LciProjectionPipelineTest {
                 operationalRecordRepository,
                 plotService,
                 cropPeriodService,
-                catalogService
+                catalogService,
+                brCalcRunRepository,
+                calculatedFlowRepository
         );
         BrCompiledInputService brCompiledInputService = new BrCompiledInputService(
                 operationalRecordService,
@@ -108,6 +118,7 @@ class LciProjectionPipelineTest {
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
+                calculatedFlowProjectionService,
                 List.of(
                         new AmmoniaModuleExecutor(ammoniaCalculationService),
                         new No2ModuleExecutor(no2CalculationService)

@@ -2,10 +2,13 @@ package com.agricycle.backend.record;
 
 import com.agricycle.backend.catalog.CatalogReference;
 import com.agricycle.backend.catalog.CatalogService;
+import com.agricycle.backend.brcalc.BrCalcRun;
+import com.agricycle.backend.brcalc.BrCalcRunRepository;
 import com.agricycle.backend.common.api.BadRequestException;
 import com.agricycle.backend.common.api.NotFoundException;
 import com.agricycle.backend.crop.CropPeriod;
 import com.agricycle.backend.crop.CropPeriodService;
+import com.agricycle.backend.dashboard.CalculatedFlowRepository;
 import com.agricycle.backend.plot.Plot;
 import com.agricycle.backend.plot.PlotService;
 import org.springframework.stereotype.Service;
@@ -23,17 +26,23 @@ public class OperationalRecordService {
     private final PlotService plotService;
     private final CropPeriodService cropPeriodService;
     private final CatalogService catalogService;
+    private final BrCalcRunRepository brCalcRunRepository;
+    private final CalculatedFlowRepository calculatedFlowRepository;
 
     public OperationalRecordService(
             OperationalRecordRepository operationalRecordRepository,
             PlotService plotService,
             CropPeriodService cropPeriodService,
-            CatalogService catalogService
+            CatalogService catalogService,
+            BrCalcRunRepository brCalcRunRepository,
+            CalculatedFlowRepository calculatedFlowRepository
     ) {
         this.operationalRecordRepository = operationalRecordRepository;
         this.plotService = plotService;
         this.cropPeriodService = cropPeriodService;
         this.catalogService = catalogService;
+        this.brCalcRunRepository = brCalcRunRepository;
+        this.calculatedFlowRepository = calculatedFlowRepository;
     }
 
     @Transactional(readOnly = true)
@@ -86,6 +95,56 @@ public class OperationalRecordService {
                 .map(this::validateAndBuildItem)
                 .forEach(record::addItem);
         return operationalRecordRepository.save(record);
+    }
+
+    @Transactional
+    public OperationalRecord update(
+            UUID ownerId,
+            UUID id,
+            UUID plotId,
+            UUID cropPeriodId,
+            LocalDate applicationDate,
+            String notes,
+            List<CreateOperationalRecordItemInput> items
+    ) {
+        OperationalRecord record = getByIdOwnedBy(ownerId, id);
+        Plot plot = plotService.getByIdOwnedBy(ownerId, plotId);
+        CropPeriod cropPeriod = cropPeriodService.getByIdOwnedBy(ownerId, cropPeriodId);
+        validateRecordShape(plot, cropPeriod, applicationDate, items);
+
+        List<OperationalRecordItem> nextItems = items.stream()
+                .map(this::validateAndBuildItem)
+                .toList();
+        record.update(plot, cropPeriod, applicationDate, notes);
+        record.replaceItems(nextItems);
+        markRunsStale(ownerId, id);
+        return record;
+    }
+
+    private void validateRecordShape(
+            Plot plot,
+            CropPeriod cropPeriod,
+            LocalDate applicationDate,
+            List<CreateOperationalRecordItemInput> items
+    ) {
+        if (!cropPeriod.getPlot().getId().equals(plot.getId())) {
+            throw new BadRequestException("Crop period does not belong to the informed plot");
+        }
+        if (!cropPeriod.includes(applicationDate)) {
+            throw new BadRequestException("Application date must be inside the crop period range");
+        }
+        if (items == null || items.isEmpty()) {
+            throw new BadRequestException("Operational record must include at least one item");
+        }
+    }
+
+    private void markRunsStale(UUID ownerId, UUID operationalRecordId) {
+        List<BrCalcRun> runs = brCalcRunRepository.findByOperationalRecordIdAndOperationalRecordPlotFarmOwnerId(
+                operationalRecordId,
+                ownerId
+        );
+        runs.forEach(BrCalcRun::markStale);
+        calculatedFlowRepository.deleteByOperationalRecordId(operationalRecordId);
     }
 
     private OperationalRecordItem validateAndBuildItem(CreateOperationalRecordItemInput input) {

@@ -73,5 +73,11 @@ public class Farm extends AuditableEntity {
     public BigDecimal getProductiveAreaHectares() {
         return productiveAreaHectares;
     }
-}
 
+    public void update(String name, String location, BigDecimal totalAreaHectares, BigDecimal productiveAreaHectares) {
+        this.name = name;
+        this.location = location;
+        this.totalAreaHectares = totalAreaHectares;
+        this.productiveAreaHectares = productiveAreaHectares;
+    }
+}

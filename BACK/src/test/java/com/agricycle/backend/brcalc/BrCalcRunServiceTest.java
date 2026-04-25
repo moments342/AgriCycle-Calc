@@ -1,6 +1,7 @@
 package com.agricycle.backend.brcalc;
 
 import com.agricycle.backend.crop.CropPeriod;
+import com.agricycle.backend.dashboard.CalculatedFlowProjectionService;
 import com.agricycle.backend.farm.Farm;
 import com.agricycle.backend.plot.Plot;
 import com.agricycle.backend.plot.PlotStatus;
@@ -33,6 +34,9 @@ class BrCalcRunServiceTest {
     private OperationalRecordService operationalRecordService;
 
     @Mock
+    private CalculatedFlowProjectionService calculatedFlowProjectionService;
+
+    @Mock
     private BrCalcModuleExecutor ammoniaModuleExecutor;
 
     @Mock
@@ -45,6 +49,7 @@ class BrCalcRunServiceTest {
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
+                calculatedFlowProjectionService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -104,6 +109,7 @@ class BrCalcRunServiceTest {
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
+                calculatedFlowProjectionService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -168,6 +174,7 @@ class BrCalcRunServiceTest {
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
+                calculatedFlowProjectionService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -191,6 +198,7 @@ class BrCalcRunServiceTest {
         BrCalcRunService brCalcRunService = new BrCalcRunService(
                 brCalcRunRepository,
                 operationalRecordService,
+                calculatedFlowProjectionService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );

@@ -1,6 +1,7 @@
 package com.agricycle.backend.brcalc;
 
 import com.agricycle.backend.common.api.NotFoundException;
+import com.agricycle.backend.dashboard.CalculatedFlowProjectionService;
 import com.agricycle.backend.record.OperationalRecord;
 import com.agricycle.backend.record.OperationalRecordService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,17 +26,20 @@ public class BrCalcRunService {
 
     private final BrCalcRunRepository brCalcRunRepository;
     private final OperationalRecordService operationalRecordService;
+    private final CalculatedFlowProjectionService calculatedFlowProjectionService;
     private final Map<BrCalcModuleCode, BrCalcModuleExecutor> moduleExecutors;
     private final ObjectMapper objectMapper;
 
     public BrCalcRunService(
             BrCalcRunRepository brCalcRunRepository,
             OperationalRecordService operationalRecordService,
+            CalculatedFlowProjectionService calculatedFlowProjectionService,
             List<BrCalcModuleExecutor> moduleExecutors,
             ObjectMapper objectMapper
     ) {
         this.brCalcRunRepository = brCalcRunRepository;
         this.operationalRecordService = operationalRecordService;
+        this.calculatedFlowProjectionService = calculatedFlowProjectionService;
         this.moduleExecutors = moduleExecutors.stream()
                 .collect(Collectors.toMap(BrCalcModuleExecutor::moduleCode, Function.identity()));
         this.objectMapper = objectMapper;
@@ -70,7 +74,9 @@ public class BrCalcRunService {
         )));
 
         run.setStatus(deriveRunStatus(run.getModuleResults()));
-        return brCalcRunRepository.save(run);
+        BrCalcRun savedRun = brCalcRunRepository.save(run);
+        calculatedFlowProjectionService.replaceFlows(ownerId, savedRun);
+        return savedRun;
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +94,16 @@ public class BrCalcRunService {
     public BrCalcRun getByIdOwnedBy(UUID ownerId, UUID runId) {
         return brCalcRunRepository.findByIdAndOperationalRecordPlotFarmOwnerId(runId, ownerId)
                 .orElseThrow(() -> new NotFoundException("BR calc run not found: " + runId));
+    }
+
+    @Transactional
+    public void markRunsStaleForOperationalRecord(UUID ownerId, UUID operationalRecordId) {
+        List<BrCalcRun> runs = brCalcRunRepository.findByOperationalRecordIdAndOperationalRecordPlotFarmOwnerId(
+                operationalRecordId,
+                ownerId
+        );
+        runs.forEach(BrCalcRun::markStale);
+        calculatedFlowProjectionService.deleteByOperationalRecord(operationalRecordId);
     }
 
     private List<BrCalcModuleCode> resolveRequestedModules(List<BrCalcModuleCode> requestedModules) {

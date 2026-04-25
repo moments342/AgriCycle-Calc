@@ -68,12 +68,14 @@ abstract class AbstractBackendHttpSmokeTest {
         JsonNode run = getJson(canonicalScenario.path("brCalcRunPath").asText(), authHeaders);
         JsonNode modules = getJson(canonicalScenario.path("brCalcRunModulesPath").asText(), authHeaders);
         JsonNode lci = getJson(canonicalScenario.path("brCalcRunLciPath").asText(), authHeaders);
+        JsonNode dashboardSummary = getJson("/api/dashboard/summary?year=2026", authHeaders);
+        JsonNode dashboardMonthly = getJson("/api/dashboard/monthly?year=2026", authHeaders);
 
         assertThat(me.path("id").asText()).isEqualTo(canonicalScenario.path("userId").asText());
         assertThat(me.path("email").asText()).isEqualTo("demo@agricycle.local");
 
-        assertThat(farms).hasSize(1);
-        assertThat(farms.get(0).path("id").asText()).isEqualTo(canonicalScenario.path("farmId").asText());
+        assertThat(farms).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(farms.findValuesAsText("id")).contains(canonicalScenario.path("farmId").asText());
 
         assertThat(itemCategories).hasSize(11);
         assertThat(treatedWaterCatalog.findValuesAsText("displayName")).contains("Tap water");
@@ -111,6 +113,9 @@ abstract class AbstractBackendHttpSmokeTest {
         assertThat(lci.path("biosphereModules")).hasSize(14);
         assertThat(lci.path("summary").path("totalSourceItems").asInt()).isEqualTo(11);
         assertThat(lci.path("summary").path("projectedTechnosphereFlows").asInt()).isGreaterThanOrEqualTo(10);
+        assertThat(dashboardSummary.path("farmsWithResults").asInt()).isGreaterThanOrEqualTo(2);
+        assertThat(dashboardSummary.path("biosphereTotals")).isNotEmpty();
+        assertThat(dashboardMonthly).isNotEmpty();
     }
 
     private JsonNode getJson(String path) throws Exception {

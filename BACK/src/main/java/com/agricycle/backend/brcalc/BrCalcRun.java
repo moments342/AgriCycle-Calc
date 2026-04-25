@@ -76,6 +76,10 @@ public class BrCalcRun extends AuditableEntity {
         this.status = status;
     }
 
+    public void markStale() {
+        this.status = BrCalcRunStatus.STALE;
+    }
+
     public UUID getId() {
         return id;
     }

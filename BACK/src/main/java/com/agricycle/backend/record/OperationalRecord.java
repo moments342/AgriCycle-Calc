@@ -60,6 +60,18 @@ public class OperationalRecord extends AuditableEntity {
         items.add(item);
     }
 
+    public void update(Plot plot, CropPeriod cropPeriod, LocalDate applicationDate, String notes) {
+        this.plot = plot;
+        this.cropPeriod = cropPeriod;
+        this.applicationDate = applicationDate;
+        this.notes = notes;
+    }
+
+    public void replaceItems(List<OperationalRecordItem> nextItems) {
+        items.clear();
+        nextItems.forEach(this::addItem);
+    }
+
     public UUID getId() {
         return id;
     }
@@ -84,4 +96,3 @@ public class OperationalRecord extends AuditableEntity {
         return items;
     }
 }
-

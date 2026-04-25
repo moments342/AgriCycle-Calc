@@ -432,6 +432,33 @@ button {
   padding: 20px;
 }
 
+.filter-band {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(120px, 160px);
+  gap: 12px;
+}
+
+.filter-band label,
+.edit-card label {
+  display: grid;
+  gap: 6px;
+  color: var(--green-950);
+  font-weight: 800;
+}
+
+.filter-band select,
+.filter-band input,
+.edit-card input,
+.edit-card select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px;
+  color: var(--green-950);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+}
+
 .two-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -679,6 +706,59 @@ tbody tr:last-child td {
   gap: 12px;
 }
 
+.bar-list {
+  display: grid;
+  gap: 12px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.8fr) minmax(160px, 1.2fr) minmax(120px, auto);
+  gap: 12px;
+  align-items: center;
+}
+
+.bar-row span {
+  color: var(--muted);
+}
+
+.bar-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--green-100);
+}
+
+.bar-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green-700);
+}
+
+.inline-message {
+  padding: 12px 14px;
+  color: var(--green-900);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--green-100);
+  font-weight: 800;
+}
+
+.edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.edit-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--mint);
+}
+
 .flow-group {
   display: grid;
   gap: 10px;
@@ -820,6 +900,7 @@ tbody tr:last-child td {
 
   .nav-list,
   .kpi-grid,
+  .filter-band,
   .two-columns,
   .wide-first,
   .detail-grid {

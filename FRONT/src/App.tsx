@@ -10,6 +10,7 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
+  Save,
   ShieldCheck,
   Sprout,
   TableProperties,
@@ -23,15 +24,20 @@ import {
   AuthUser,
   BrCalcModule,
   CatalogItem,
+  DashboardData,
+  Farm,
   LciFlowResult,
   OperationalRecordItem,
+  Plot,
   ensureDevScenario,
   loadDashboard,
   login,
   logout as logoutRequest,
+  updateFarm,
+  updatePlot,
 } from "./lib/api";
 
-type ViewKey = "overview" | "operational" | "brlci" | "catalogs";
+type ViewKey = "overview" | "data" | "operational" | "brlci" | "catalogs";
 type AuthSession = {
   token: string;
   user: AuthUser;
@@ -41,6 +47,7 @@ const SESSION_STORAGE_KEY = "agricycle.session";
 
 const views: Array<{ key: ViewKey; label: string; icon: typeof Activity }> = [
   { key: "overview", label: "Painel", icon: Activity },
+  { key: "data", label: "Dados", icon: Database },
   { key: "operational", label: "Operacional", icon: TableProperties },
   { key: "brlci", label: "BR + LCI", icon: FlaskConical },
   { key: "catalogs", label: "Catalogos", icon: BookOpen },
@@ -65,10 +72,11 @@ function App() {
   const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
   const [activeView, setActiveView] = useState<ViewKey>("overview");
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [dashboardFilters, setDashboardFilters] = useState<Record<string, string>>({ year: "2026" });
   const [isLoading, setIsLoading] = useState(Boolean(session));
   const [error, setError] = useState<string | null>(null);
 
-  async function refresh(activeSession = session) {
+  async function refresh(activeSession = session, filters = dashboardFilters) {
     if (!activeSession) {
       return;
     }
@@ -77,13 +85,18 @@ function App() {
     setError(null);
 
     try {
-      const nextSnapshot = await loadDashboard(activeSession.token, activeSession.user);
+      const nextSnapshot = await loadDashboard(activeSession.token, activeSession.user, filters);
       setSnapshot(nextSnapshot);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Falha ao carregar dados do backend.");
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function applyDashboardFilters(nextFilters: Record<string, string>) {
+    setDashboardFilters(nextFilters);
+    await refresh(session, nextFilters);
   }
 
   function handleLogin(nextSession: AuthSession) {
@@ -180,7 +193,10 @@ function App() {
         {!error && isLoading && <LoadingPanel />}
         {!error && !isLoading && snapshot && (
           <>
-            {activeView === "overview" && <Overview snapshot={snapshot} />}
+            {activeView === "overview" && (
+              <Overview snapshot={snapshot} filters={dashboardFilters} onFiltersChange={applyDashboardFilters} />
+            )}
+            {activeView === "data" && <DataManagementView snapshot={snapshot} session={session} onSaved={() => refresh()} />}
             {activeView === "operational" && <OperationalView snapshot={snapshot} />}
             {activeView === "brlci" && <BrLciView snapshot={snapshot} />}
             {activeView === "catalogs" && <CatalogsView snapshot={snapshot} />}
@@ -297,19 +313,31 @@ function LoginPage({ onLogin }: { onLogin: (session: AuthSession) => void }) {
   );
 }
 
-function Overview({ snapshot }: { snapshot: AppSnapshot }) {
+function Overview({
+  snapshot,
+  filters,
+  onFiltersChange,
+}: {
+  snapshot: AppSnapshot;
+  filters: Record<string, string>;
+  onFiltersChange: (nextFilters: Record<string, string>) => void;
+}) {
   const plot = snapshot.plots.find((item) => item.id === snapshot.record.plotId);
   const farm = snapshot.farms.find((item) => item.id === plot?.farmId);
   const crop = snapshot.cropPeriods.find((item) => item.id === snapshot.record.cropPeriodId);
   const categoryCount = new Set(snapshot.record.items.map((item) => item.category)).size;
   const pendingModules = snapshot.run.modules.filter((module) => module.status === "PENDING");
+  const dashboard = snapshot.dashboard;
+  const topBiosphere = dashboard.summary.biosphereTotals[0];
 
   return (
     <section className="content-stack">
+      <DashboardFilters snapshot={snapshot} filters={filters} onChange={onFiltersChange} />
+
       <div className="kpi-grid">
-        <MetricCard icon={Sprout} label="Itens operacionais" value={snapshot.record.items.length} helper={`${categoryCount} categorias`} />
-        <MetricCard icon={Layers3} label="Fluxos technosphere" value={snapshot.lci.summary.projectedTechnosphereFlows} helper="projecao LCI" />
-        <MetricCard icon={Leaf} label="Fluxos biosphere" value={snapshot.lci.summary.projectedBiosphereFlows} helper="modulos BR" />
+        <MetricCard icon={Sprout} label="Fazendas com resultado" value={dashboard.summary.farmsWithResults} helper={`${dashboard.summary.plotsWithResults} talhoes`} />
+        <MetricCard icon={Layers3} label="Runs no dashboard" value={dashboard.summary.runsWithResults} helper="nao obsoletas" />
+        <MetricCard icon={Leaf} label="Principal emissao" value={topBiosphere ? formatNumber(topBiosphere.totalQuantity) : "0"} helper={topBiosphere ? `${topBiosphere.flowName} (${topBiosphere.unit})` : "sem fluxo"} />
         <MetricCard icon={CheckCircle2} label="Modulos concluidos" value={`${snapshot.run.completedModules}/${snapshot.run.totalModules}`} helper={snapshot.run.status} />
       </div>
 
@@ -343,6 +371,45 @@ function Overview({ snapshot }: { snapshot: AppSnapshot }) {
         </div>
       </section>
 
+      <section className="section-band two-columns wide-first">
+        <MonthlyDashboard dashboard={dashboard} />
+        <RankingPanel dashboard={dashboard} />
+      </section>
+
+      <section className="section-band">
+        <div className="section-title">
+          <BarChart3 size={18} />
+          <h2>Comparativo Anual</h2>
+        </div>
+        <div className="table-wrap compact">
+          <table>
+            <thead>
+              <tr>
+                <th>Ano</th>
+                <th>Modulo</th>
+                <th>Fluxo</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dashboard.annual.map((item) => (
+                <tr key={`${item.year}-${item.moduleCode}-${item.flowName}`}>
+                  <td>{item.year}</td>
+                  <td>{item.moduleCode}</td>
+                  <td>{item.flowName}</td>
+                  <td>{formatQuantity(item.totalQuantity, item.unit)}</td>
+                </tr>
+              ))}
+              {!dashboard.annual.length && (
+                <tr>
+                  <td colSpan={4}>Sem resultados calculados para os filtros atuais.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="section-band">
         <div className="section-title">
           <BarChart3 size={18} />
@@ -356,6 +423,243 @@ function Overview({ snapshot }: { snapshot: AppSnapshot }) {
                 <span>{category.displayName}</span>
                 <strong>{count}</strong>
               </div>
+            );
+          })}
+        </div>
+      </section>
+    </section>
+  );
+}
+
+function DashboardFilters({
+  snapshot,
+  filters,
+  onChange,
+}: {
+  snapshot: AppSnapshot;
+  filters: Record<string, string>;
+  onChange: (nextFilters: Record<string, string>) => void;
+}) {
+  function updateFilter(key: string, value: string) {
+    const next = { ...filters, [key]: value };
+    if (!value) {
+      delete next[key];
+    }
+    if (key === "farmId") {
+      delete next.plotId;
+    }
+    void onChange(next);
+  }
+
+  const filteredPlots = filters.farmId
+    ? snapshot.plots.filter((plot) => plot.farmId === filters.farmId)
+    : snapshot.plots;
+
+  return (
+    <section className="section-band filter-band">
+      <label>
+        <span>Fazenda</span>
+        <select value={filters.farmId ?? ""} onChange={(event) => updateFilter("farmId", event.target.value)}>
+          <option value="">Todas</option>
+          {snapshot.farms.map((farm) => (
+            <option key={farm.id} value={farm.id}>
+              {farm.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>Talhao</span>
+        <select value={filters.plotId ?? ""} onChange={(event) => updateFilter("plotId", event.target.value)}>
+          <option value="">Todos</option>
+          {filteredPlots.map((plot) => (
+            <option key={plot.id} value={plot.id}>
+              {plot.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>Ano</span>
+        <input value={filters.year ?? ""} onChange={(event) => updateFilter("year", event.target.value)} inputMode="numeric" />
+      </label>
+    </section>
+  );
+}
+
+function MonthlyDashboard({ dashboard }: { dashboard: DashboardData }) {
+  const max = Math.max(...dashboard.monthly.map((item) => item.totalQuantity), 0);
+
+  return (
+    <div>
+      <div className="section-title">
+        <BarChart3 size={18} />
+        <h2>Comparativo Mensal</h2>
+      </div>
+      <div className="bar-list">
+        {dashboard.monthly.map((item) => (
+          <div className="bar-row" key={`${item.year}-${item.month}-${item.moduleCode}-${item.flowName}`}>
+            <span>{formatMonth(item.year, item.month)} - {item.moduleCode}</span>
+            <div className="bar-track">
+              <div style={{ width: `${max ? Math.max(6, (item.totalQuantity / max) * 100) : 0}%` }} />
+            </div>
+            <strong>{formatQuantity(item.totalQuantity, item.unit)}</strong>
+          </div>
+        ))}
+        {!dashboard.monthly.length && <p className="muted">Sem resultados mensais para os filtros atuais.</p>}
+      </div>
+    </div>
+  );
+}
+
+function RankingPanel({ dashboard }: { dashboard: DashboardData }) {
+  return (
+    <div>
+      <div className="section-title">
+        <Leaf size={18} />
+        <h2>Ranking</h2>
+      </div>
+      <div className="flow-stack">
+        <article className="flow-group">
+          <header>
+            <strong>Talhoes</strong>
+            <span>{dashboard.plotsRanking.length}</span>
+          </header>
+          {dashboard.plotsRanking.slice(0, 5).map((plot) => (
+            <div className="flow-row" key={plot.plotId}>
+              <span>{plot.plotName}</span>
+              <strong>{formatNumber(plot.totalQuantity)}</strong>
+            </div>
+          ))}
+        </article>
+        <article className="flow-group">
+          <header>
+            <strong>Fazendas</strong>
+            <span>{dashboard.farmsComparison.length}</span>
+          </header>
+          {dashboard.farmsComparison.slice(0, 5).map((farm) => (
+            <div className="flow-row" key={farm.farmId}>
+              <span>{farm.farmName}</span>
+              <strong>{formatNumber(farm.totalQuantity)}</strong>
+            </div>
+          ))}
+        </article>
+      </div>
+    </div>
+  );
+}
+
+function DataManagementView({
+  snapshot,
+  session,
+  onSaved,
+}: {
+  snapshot: AppSnapshot;
+  session: AuthSession;
+  onSaved: () => void;
+}) {
+  const [farmDrafts, setFarmDrafts] = useState(() => Object.fromEntries(snapshot.farms.map((farm) => [farm.id, farm])));
+  const [plotDrafts, setPlotDrafts] = useState(() => Object.fromEntries(snapshot.plots.map((plot) => [plot.id, plot])));
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function saveFarm(farm: Farm) {
+    setSavingId(farm.id);
+    setMessage(null);
+    try {
+      await updateFarm(session.token, farm);
+      setMessage("Fazenda salva.");
+      onSaved();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao salvar fazenda.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function savePlot(plot: Plot) {
+    setSavingId(plot.id);
+    setMessage(null);
+    try {
+      await updatePlot(session.token, plot);
+      setMessage("Talhao salvo.");
+      onSaved();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao salvar talhao.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  return (
+    <section className="content-stack">
+      {message && <div className="inline-message">{message}</div>}
+      <section className="section-band">
+        <div className="section-title">
+          <Database size={18} />
+          <h2>Editar Fazendas</h2>
+        </div>
+        <div className="edit-grid">
+          {snapshot.farms.map((farm) => {
+            const draft = farmDrafts[farm.id] ?? farm;
+            return (
+              <article className="edit-card" key={farm.id}>
+                <label>
+                  <span>Nome</span>
+                  <input value={draft.name} onChange={(event) => setFarmDrafts({ ...farmDrafts, [farm.id]: { ...draft, name: event.target.value } })} />
+                </label>
+                <label>
+                  <span>Local</span>
+                  <input value={draft.location ?? ""} onChange={(event) => setFarmDrafts({ ...farmDrafts, [farm.id]: { ...draft, location: event.target.value } })} />
+                </label>
+                <label>
+                  <span>Area total</span>
+                  <input value={draft.totalAreaHectares} type="number" onChange={(event) => setFarmDrafts({ ...farmDrafts, [farm.id]: { ...draft, totalAreaHectares: Number(event.target.value) } })} />
+                </label>
+                <label>
+                  <span>Area produtiva</span>
+                  <input value={draft.productiveAreaHectares} type="number" onChange={(event) => setFarmDrafts({ ...farmDrafts, [farm.id]: { ...draft, productiveAreaHectares: Number(event.target.value) } })} />
+                </label>
+                <button className="icon-button" onClick={() => saveFarm(draft)} disabled={savingId === farm.id}>
+                  <Save size={18} />
+                  <span>Salvar</span>
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="section-band">
+        <div className="section-title">
+          <TableProperties size={18} />
+          <h2>Editar Talhoes</h2>
+        </div>
+        <div className="edit-grid">
+          {snapshot.plots.map((plot) => {
+            const draft = plotDrafts[plot.id] ?? plot;
+            return (
+              <article className="edit-card" key={plot.id}>
+                <label>
+                  <span>Nome</span>
+                  <input value={draft.name} onChange={(event) => setPlotDrafts({ ...plotDrafts, [plot.id]: { ...draft, name: event.target.value } })} />
+                </label>
+                <label>
+                  <span>Area</span>
+                  <input value={draft.areaHectares} type="number" onChange={(event) => setPlotDrafts({ ...plotDrafts, [plot.id]: { ...draft, areaHectares: Number(event.target.value) } })} />
+                </label>
+                <label>
+                  <span>Status</span>
+                  <select value={draft.status} onChange={(event) => setPlotDrafts({ ...plotDrafts, [plot.id]: { ...draft, status: event.target.value } })}>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </select>
+                </label>
+                <button className="icon-button" onClick={() => savePlot(draft)} disabled={savingId === plot.id}>
+                  <Save size={18} />
+                  <span>Salvar</span>
+                </button>
+              </article>
             );
           })}
         </div>
@@ -442,6 +746,15 @@ function OperationalView({ snapshot }: { snapshot: AppSnapshot }) {
 function BrLciView({ snapshot }: { snapshot: AppSnapshot }) {
   return (
     <section className="content-stack">
+      {snapshot.run.status === "STALE" && (
+        <section className="state-panel danger-panel">
+          <TriangleAlert size={26} />
+          <div>
+            <h2>Calculo desatualizado</h2>
+            <p>Este resultado foi mantido para auditoria, mas a entrada operacional mudou e precisa ser recalculada.</p>
+          </div>
+        </section>
+      )}
       <section className="section-band">
         <div className="section-title">
           <FlaskConical size={18} />
@@ -678,6 +991,13 @@ function shortId(id: string) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(`${value}T00:00:00`));
+}
+
+function formatMonth(year: number, month?: number) {
+  if (!month) {
+    return String(year);
+  }
+  return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric" }).format(new Date(year, month - 1, 1));
 }
 
 function formatNumber(value: number) {

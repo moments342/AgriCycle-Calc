@@ -1,10 +1,12 @@
 package com.agricycle.backend.record;
 
+import com.agricycle.backend.brcalc.BrCalcRunRepository;
 import com.agricycle.backend.catalog.CatalogReference;
 import com.agricycle.backend.catalog.CatalogService;
 import com.agricycle.backend.common.api.BadRequestException;
 import com.agricycle.backend.crop.CropPeriodService;
 import com.agricycle.backend.crop.CropPeriod;
+import com.agricycle.backend.dashboard.CalculatedFlowRepository;
 import com.agricycle.backend.plot.Plot;
 import com.agricycle.backend.plot.PlotService;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,12 @@ class OperationalRecordServiceTest {
 
     @Mock
     private CatalogService catalogService;
+
+    @Mock
+    private BrCalcRunRepository brCalcRunRepository;
+
+    @Mock
+    private CalculatedFlowRepository calculatedFlowRepository;
 
     @InjectMocks
     private OperationalRecordService operationalRecordService;

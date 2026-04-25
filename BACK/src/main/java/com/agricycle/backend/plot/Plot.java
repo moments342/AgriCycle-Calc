@@ -68,5 +68,10 @@ public class Plot extends AuditableEntity {
     public PlotStatus getStatus() {
         return status;
     }
-}
 
+    public void update(String name, BigDecimal areaHectares, PlotStatus status) {
+        this.name = name;
+        this.areaHectares = areaHectares;
+        this.status = status;
+    }
+}

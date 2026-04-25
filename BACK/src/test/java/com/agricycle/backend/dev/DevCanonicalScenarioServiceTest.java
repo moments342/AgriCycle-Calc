@@ -93,6 +93,9 @@ class DevCanonicalScenarioServiceTest {
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
         OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
         BrCalcRun run = run(record, UUID.randomUUID());
+        Farm westFarm = farm(user, UUID.randomUUID(), "AgriCycle Demo Farm West");
+        Plot westPlot = plot(westFarm, UUID.randomUUID(), "West Demo Plot");
+        CropPeriod westCropPeriod = cropPeriod(westPlot, UUID.randomUUID(), "Soy");
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(PASSWORD)).thenReturn("{bcrypt}encoded");
@@ -100,13 +103,22 @@ class DevCanonicalScenarioServiceTest {
         when(farmService.findAll(user.getId())).thenReturn(List.of());
         when(farmService.create(user.getId(), "AgriCycle Demo Farm", "Mato Grosso, Brazil", new BigDecimal("100"), new BigDecimal("80")))
                 .thenReturn(farm);
+        when(farmService.create(user.getId(), "AgriCycle Demo Farm West", "Goias, Brazil", new BigDecimal("140"), new BigDecimal("110")))
+                .thenReturn(westFarm);
         when(plotService.findAll(user.getId(), farm.getId())).thenReturn(List.of());
         when(plotService.create(user.getId(), farm.getId(), "Main Demo Plot", new BigDecimal("10"), PlotStatus.ACTIVE))
                 .thenReturn(plot);
+        when(plotService.findAll(user.getId(), westFarm.getId())).thenReturn(List.of());
+        when(plotService.create(user.getId(), westFarm.getId(), "West Demo Plot", new BigDecimal("18"), PlotStatus.ACTIVE))
+                .thenReturn(westPlot);
         when(cropPeriodService.findAll(user.getId(), plot.getId())).thenReturn(List.of());
         when(cropPeriodService.create(user.getId(), plot.getId(), "Soy", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V2"))
                 .thenReturn(cropPeriod);
+        when(cropPeriodService.findAll(user.getId(), westPlot.getId())).thenReturn(List.of());
+        when(cropPeriodService.create(user.getId(), westPlot.getId(), "Soy", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "CANONICAL_DEV_SCENARIO_V2_WEST"))
+                .thenReturn(westCropPeriod);
         when(operationalRecordService.findAll(user.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of());
+        when(operationalRecordService.findAll(user.getId(), westPlot.getId(), westCropPeriod.getId())).thenReturn(List.of());
         when(operationalRecordService.create(any(), any(), any(), any(), any(), any())).thenReturn(record);
         when(brCalcRunService.findAll(user.getId(), record.getId())).thenReturn(List.of());
         when(brCalcRunService.createRun(user.getId(), record.getId(), ClimateCondition.WARM, new BigDecimal("6.5"),
@@ -190,15 +202,27 @@ class DevCanonicalScenarioServiceTest {
         Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
         OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
+        OperationalRecord marchRecord = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2_MARCH", LocalDate.of(2026, 3, 15));
+        Farm westFarm = farm(user, UUID.randomUUID(), "AgriCycle Demo Farm West");
+        Plot westPlot = plot(westFarm, UUID.randomUUID(), "West Demo Plot");
+        CropPeriod westCropPeriod = cropPeriod(westPlot, UUID.randomUUID(), "Soy");
+        OperationalRecord aprilRecord = record(westPlot, westCropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2_APRIL_WEST", LocalDate.of(2026, 4, 20));
         BrCalcRun run = run(record, UUID.randomUUID());
+        BrCalcRun marchRun = run(marchRecord, UUID.randomUUID());
+        BrCalcRun aprilRun = run(aprilRecord, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).thenReturn(true);
-        when(farmService.findAll(user.getId())).thenReturn(List.of(farm));
+        when(farmService.findAll(user.getId())).thenReturn(List.of(farm, westFarm));
         when(plotService.findAll(user.getId(), farm.getId())).thenReturn(List.of(plot));
+        when(plotService.findAll(user.getId(), westFarm.getId())).thenReturn(List.of(westPlot));
         when(cropPeriodService.findAll(user.getId(), plot.getId())).thenReturn(List.of(cropPeriod));
-        when(operationalRecordService.findAll(user.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of(record));
+        when(cropPeriodService.findAll(user.getId(), westPlot.getId())).thenReturn(List.of(westCropPeriod));
+        when(operationalRecordService.findAll(user.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of(record, marchRecord));
+        when(operationalRecordService.findAll(user.getId(), westPlot.getId(), westCropPeriod.getId())).thenReturn(List.of(aprilRecord));
         when(brCalcRunService.findAll(user.getId(), record.getId())).thenReturn(List.of(run));
+        when(brCalcRunService.findAll(user.getId(), marchRecord.getId())).thenReturn(List.of(marchRun));
+        when(brCalcRunService.findAll(user.getId(), aprilRecord.getId())).thenReturn(List.of(aprilRun));
 
         DevCanonicalScenarioService.DevCanonicalScenarioResult result = service.ensureScenario();
 
@@ -234,17 +258,29 @@ class DevCanonicalScenarioServiceTest {
         Plot plot = plot(farm, UUID.randomUUID(), "Main Demo Plot");
         CropPeriod cropPeriod = cropPeriod(plot, UUID.randomUUID(), "Soy");
         OperationalRecord record = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2");
+        OperationalRecord marchRecord = record(plot, cropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2_MARCH", LocalDate.of(2026, 3, 15));
+        Farm westFarm = farm(updatedUser, UUID.randomUUID(), "AgriCycle Demo Farm West");
+        Plot westPlot = plot(westFarm, UUID.randomUUID(), "West Demo Plot");
+        CropPeriod westCropPeriod = cropPeriod(westPlot, UUID.randomUUID(), "Soy");
+        OperationalRecord aprilRecord = record(westPlot, westCropPeriod, UUID.randomUUID(), "CANONICAL_DEV_SCENARIO_V2_APRIL_WEST", LocalDate.of(2026, 4, 20));
         BrCalcRun run = run(record, UUID.randomUUID());
+        BrCalcRun marchRun = run(marchRecord, UUID.randomUUID());
+        BrCalcRun aprilRun = run(aprilRecord, UUID.randomUUID());
 
         when(appUserService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).thenReturn(false);
         when(passwordEncoder.encode(PASSWORD)).thenReturn("{bcrypt}updated");
         when(appUserService.updatePassword(user.getId(), "{bcrypt}updated")).thenReturn(updatedUser);
-        when(farmService.findAll(updatedUser.getId())).thenReturn(List.of(farm));
+        when(farmService.findAll(updatedUser.getId())).thenReturn(List.of(farm, westFarm));
         when(plotService.findAll(updatedUser.getId(), farm.getId())).thenReturn(List.of(plot));
+        when(plotService.findAll(updatedUser.getId(), westFarm.getId())).thenReturn(List.of(westPlot));
         when(cropPeriodService.findAll(updatedUser.getId(), plot.getId())).thenReturn(List.of(cropPeriod));
-        when(operationalRecordService.findAll(updatedUser.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of(record));
+        when(cropPeriodService.findAll(updatedUser.getId(), westPlot.getId())).thenReturn(List.of(westCropPeriod));
+        when(operationalRecordService.findAll(updatedUser.getId(), plot.getId(), cropPeriod.getId())).thenReturn(List.of(record, marchRecord));
+        when(operationalRecordService.findAll(updatedUser.getId(), westPlot.getId(), westCropPeriod.getId())).thenReturn(List.of(aprilRecord));
         when(brCalcRunService.findAll(updatedUser.getId(), record.getId())).thenReturn(List.of(run));
+        when(brCalcRunService.findAll(updatedUser.getId(), marchRecord.getId())).thenReturn(List.of(marchRun));
+        when(brCalcRunService.findAll(updatedUser.getId(), aprilRecord.getId())).thenReturn(List.of(aprilRun));
 
         DevCanonicalScenarioService.DevCanonicalScenarioResult result = service.ensureScenario();
 
@@ -278,7 +314,11 @@ class DevCanonicalScenarioServiceTest {
     }
 
     private OperationalRecord record(Plot plot, CropPeriod cropPeriod, UUID id, String notes) {
-        OperationalRecord record = new OperationalRecord(plot, cropPeriod, LocalDate.of(2026, 2, 10), notes);
+        return record(plot, cropPeriod, id, notes, LocalDate.of(2026, 2, 10));
+    }
+
+    private OperationalRecord record(Plot plot, CropPeriod cropPeriod, UUID id, String notes, LocalDate applicationDate) {
+        OperationalRecord record = new OperationalRecord(plot, cropPeriod, applicationDate, notes);
         ReflectionTestUtils.setField(record, "id", id);
         return record;
     }

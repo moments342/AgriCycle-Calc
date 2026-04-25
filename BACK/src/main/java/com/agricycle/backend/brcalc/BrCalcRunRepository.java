@@ -17,4 +17,7 @@ public interface BrCalcRunRepository extends JpaRepository<BrCalcRun, UUID> {
 
     @EntityGraph(attributePaths = {"operationalRecord", "operationalRecord.plot", "operationalRecord.cropPeriod", "moduleResults"})
     List<BrCalcRun> findByOperationalRecordIdAndOperationalRecordPlotFarmOwnerIdOrderByCreatedAtDesc(UUID recordId, UUID ownerId);
+
+    @EntityGraph(attributePaths = {"operationalRecord", "operationalRecord.plot", "operationalRecord.cropPeriod", "moduleResults"})
+    List<BrCalcRun> findByOperationalRecordIdAndOperationalRecordPlotFarmOwnerId(UUID recordId, UUID ownerId);
 }

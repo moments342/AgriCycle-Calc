@@ -62,6 +62,11 @@ The frontend should create and navigate records in this order:
 6. `POST /api/br-calc/runs`
 7. `GET /api/br-calc/runs/{id}/modules`
 8. `GET /api/br-calc/runs/{id}/lci`
+9. `GET /api/dashboard/summary`
+10. `GET /api/dashboard/monthly`
+11. `GET /api/dashboard/annual`
+12. `GET /api/dashboard/plots-ranking`
+13. `GET /api/dashboard/farms-comparison`
 
 The backend enforces ownership through the bearer token. The frontend should not send user ids in create requests.
 
@@ -124,6 +129,15 @@ Validation rules:
 - Percentage fields must be between `0` and `100`.
 - Pedigree scores follow the BR-LCI matrix scale and must be between `1` and `5`.
 
+The core operational resources now support editing:
+
+- `PUT /api/farms/{id}`
+- `PUT /api/plots/{id}`
+- `PUT /api/crop-periods/{id}`
+- `PUT /api/operational-records/{id}`
+
+When an operational record is edited, existing BR-Calc runs for that record are retained for audit but marked `STALE`; dashboard projections for that record are removed until the user recalculates.
+
 ## BR Calculation
 
 `POST /api/br-calc/runs`
@@ -137,7 +151,7 @@ Validation rules:
 }
 ```
 
-If `modules` is omitted or empty, the backend attempts the full module list. Implemented modules return `COMPLETED`; planned modules return `PENDING`; a mixed run returns `PARTIAL`.
+If `modules` is omitted or empty, the backend attempts the full module list. Implemented modules return `COMPLETED`; planned modules return `PENDING`; a mixed run returns `PARTIAL`. Runs can also be marked `STALE` after the source operational record is edited.
 
 Currently implemented modules:
 
@@ -159,6 +173,12 @@ Planned technical placeholders from the BR-Calc workbook:
 - `LUC`
 - `SOLID_WASTES`
 
+Catalog module statuses are now product-facing:
+
+- `IMPLEMENTED`: calculated by the backend today.
+- `PLANNED`: workbook-backed and prioritized for implementation.
+- `UNSUPPORTED`: visible for traceability but outside the current MVP calculation scope.
+
 ## LCI Result
 
 `GET /api/br-calc/runs/{id}/lci`
@@ -172,6 +192,28 @@ Returns:
 For completed `AMMONIA` and `NO2` runs, biosphere module entries include projected flows per `1 ha`.
 Modules without a finished backend implementation remain `PLACEHOLDER`, matching the current workbook evidence.
 
+## Dashboard
+
+Dashboard endpoints read normalized `calculated_flows` generated immediately after each BR-Calc run. They do not parse module JSON at request time.
+
+Supported optional filters:
+
+- `from`: ISO date
+- `to`: ISO date
+- `year`: integer
+- `farmId`: UUID
+- `plotId`: UUID
+
+Endpoints:
+
+- `GET /api/dashboard/summary`
+- `GET /api/dashboard/monthly`
+- `GET /api/dashboard/annual`
+- `GET /api/dashboard/plots-ranking`
+- `GET /api/dashboard/farms-comparison`
+
+The dashboard ignores `STALE` runs.
+
 ## Dev Scenario
 
 `GET /api/dev/canonical-scenario`
@@ -180,4 +222,4 @@ This route is available for local development and smoke tests. When a dev seed t
 
 `X-Dev-Seed-Token: <token>`
 
-It returns ids and paths for a ready canonical flow.
+It returns ids and paths for a ready canonical flow. The canonical seed now also creates additional records across multiple months and a second farm so dashboard comparison endpoints have useful local demo data.

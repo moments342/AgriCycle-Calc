@@ -78,5 +78,11 @@ public class CropPeriod extends AuditableEntity {
         boolean ends = endDate == null || !date.isAfter(endDate);
         return starts && ends;
     }
-}
 
+    public void update(String cropName, LocalDate startDate, LocalDate endDate, String notes) {
+        this.cropName = cropName;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.notes = notes;
+    }
+}
