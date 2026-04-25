@@ -263,6 +263,57 @@ export type AppSnapshot = {
   dashboard: DashboardData;
 };
 
+export type BrWorkbookField = {
+  fieldKey: string;
+  sourceVersion: string;
+  sheet: string;
+  cell: string;
+  section: string;
+  label: string;
+  unit?: string;
+  type: "NUMBER" | "TEXT" | "SELECT" | "DATE";
+  required: boolean;
+  calculated: boolean;
+  defaultValue?: string;
+  sourceFormula?: string;
+  helpText?: string;
+};
+
+export type BrWorkbookSection = {
+  sourceVersion: string;
+  sheet: string;
+  section: string;
+  startRow: number;
+  description?: string;
+};
+
+export type BrInputValue = {
+  id: string;
+  farmId: string;
+  plotId: string;
+  cropPeriodId: string;
+  fieldKey: string;
+  value?: string;
+  unit?: string;
+  comment?: string;
+};
+
+export type BrRunFlow = {
+  id: string;
+  flowType: string;
+  moduleCode?: string;
+  categoryCode?: string;
+  lciCategory?: string;
+  compartment?: string;
+  flowName: string;
+  quantity: number;
+  unit: string;
+  quantityPerHectare: number;
+  quantityPerKg?: number;
+  sourceSheet?: string;
+  sourceCell?: string;
+};
+
 type RequestOptions = RequestInit & {
   token?: string;
 };
@@ -412,6 +463,65 @@ export async function updatePlot(token: string, plot: Plot): Promise<Plot> {
       status: plot.status,
     }),
   });
+}
+
+export async function loadBrWorkbookSections(token: string, sheet = "Input Data"): Promise<BrWorkbookSection[]> {
+  return request<BrWorkbookSection[]>(`/api/br-workbook/sections?sheet=${encodeURIComponent(sheet)}`, { token });
+}
+
+export async function loadBrWorkbookFields(token: string, sheet = "Input Data", section?: string): Promise<BrWorkbookField[]> {
+  const params = new URLSearchParams({ sheet });
+  if (section) {
+    params.set("section", section);
+  }
+  return request<BrWorkbookField[]>(`/api/br-workbook/fields?${params.toString()}`, { token });
+}
+
+export async function loadBrInputValues(
+  token: string,
+  farmId: string,
+  plotId: string,
+  cropPeriodId: string,
+): Promise<BrInputValue[]> {
+  const params = new URLSearchParams({ farmId, plotId, cropPeriodId });
+  return request<BrInputValue[]>(`/api/br-input-values?${params.toString()}`, { token });
+}
+
+export async function saveBrInputValues(
+  token: string,
+  farmId: string,
+  plotId: string,
+  cropPeriodId: string,
+  values: Array<{ fieldKey: string; value?: string; unit?: string; comment?: string }>,
+): Promise<BrInputValue[]> {
+  return request<BrInputValue[]>("/api/br-input-values", {
+    method: "PUT",
+    token,
+    body: JSON.stringify({ farmId, plotId, cropPeriodId, values }),
+  });
+}
+
+export async function createBrRun(
+  token: string,
+  input: {
+    farmId: string;
+    plotId: string;
+    cropPeriodId: string;
+    periodStart: string;
+    periodEnd?: string;
+    climateCondition: string;
+    soilPh: number;
+  },
+): Promise<BrCalcRun> {
+  return request<BrCalcRun>("/api/br-runs", {
+    method: "POST",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function loadBrRunFlows(token: string, runId: string): Promise<BrRunFlow[]> {
+  return request<BrRunFlow[]>(`/api/br-runs/${runId}/flows`, { token });
 }
 
 function selectLatestRecord(records: OperationalRecord[]) {

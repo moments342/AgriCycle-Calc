@@ -4,6 +4,7 @@ import com.agricycle.backend.auth.AuthenticatedUser;
 import com.agricycle.backend.brcalc.AmmoniaCalculationService;
 import com.agricycle.backend.brcalc.AmmoniaModuleExecutor;
 import com.agricycle.backend.brcalc.BrCalcController;
+import com.agricycle.backend.brcalc.BrCalcAuditService;
 import com.agricycle.backend.brcalc.BrCalcModuleResult;
 import com.agricycle.backend.brcalc.BrCalcRun;
 import com.agricycle.backend.brcalc.BrCalcRunRepository;
@@ -68,6 +69,9 @@ class LciProjectionPipelineTest {
     @Mock
     private CalculatedFlowProjectionService calculatedFlowProjectionService;
 
+    @Mock
+    private BrCalcAuditService brCalcAuditService;
+
     @Test
     void pipelineShouldProduceStableLciContractFromCatalogBackedRecord() {
         UUID ownerId = UUID.randomUUID();
@@ -119,6 +123,7 @@ class LciProjectionPipelineTest {
                 brCalcRunRepository,
                 operationalRecordService,
                 calculatedFlowProjectionService,
+                brCalcAuditService,
                 List.of(
                         new AmmoniaModuleExecutor(ammoniaCalculationService),
                         new No2ModuleExecutor(no2CalculationService)

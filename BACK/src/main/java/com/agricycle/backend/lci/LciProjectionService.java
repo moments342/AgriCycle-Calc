@@ -163,6 +163,19 @@ public class LciProjectionService {
             return biospherePlaceholder(definition);
         }
 
+        List<LciFlowResult.BiosphereFlowResult> genericFlows = genericFlowsFromPayload(moduleResult, plotAreaHectares);
+        if (!genericFlows.isEmpty()) {
+            return new LciFlowResult.BiosphereModuleResult(
+                    definition.moduleCode(),
+                    definition.moduleDisplayName(),
+                    definition.workbookName(),
+                    definition.workbookSheetName(),
+                    LciProjectionStatus.PROJECTED,
+                    "Projected from normalized BR module flows.",
+                    genericFlows
+            );
+        }
+
         List<LciFlowResult.BiosphereFlowResult> flows = switch (definition.moduleCode()) {
             case AMMONIA -> flowFromPayload(
                     moduleResult,
@@ -196,6 +209,39 @@ public class LciProjectionService {
                 "Projected from completed BR module result payload per 1 ha.",
                 flows
         );
+    }
+
+    private List<LciFlowResult.BiosphereFlowResult> genericFlowsFromPayload(
+            BrCalcModuleResult moduleResult,
+            BigDecimal plotAreaHectares
+    ) {
+        String payload = moduleResult.getResultPayloadJson();
+        if (payload == null || payload.isBlank() || plotAreaHectares == null || plotAreaHectares.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        try {
+            JsonNode flowsNode = objectMapper.readTree(payload).path("flows");
+            if (!flowsNode.isArray()) {
+                return List.of();
+            }
+            List<LciFlowResult.BiosphereFlowResult> flows = new ArrayList<>();
+            for (JsonNode flowNode : flowsNode) {
+                JsonNode quantityNode = flowNode.path("quantity");
+                String flowName = flowNode.path("flowName").asText(null);
+                String unit = flowNode.path("unit").asText(null);
+                if (!quantityNode.isNumber() || flowName == null || unit == null) {
+                    continue;
+                }
+                flows.add(new LciFlowResult.BiosphereFlowResult(
+                        flowName,
+                        scale(quantityNode.decimalValue().divide(plotAreaHectares, SCALE, RoundingMode.HALF_UP)),
+                        unit
+                ));
+            }
+            return flows;
+        } catch (IOException exception) {
+            throw new IllegalStateException("Failed to read normalized BR LCI flows for " + moduleResult.getModuleCode(), exception);
+        }
     }
 
     private LciFlowResult.BiosphereModuleResult biospherePlaceholder(

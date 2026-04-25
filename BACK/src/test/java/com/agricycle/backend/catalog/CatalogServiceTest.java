@@ -146,10 +146,12 @@ class CatalogServiceTest {
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("AMMONIA", "IMPLEMENTED"),
                         org.assertj.core.groups.Tuple.tuple("NO2", "IMPLEMENTED"),
-                        org.assertj.core.groups.Tuple.tuple("CARBON_UPTAKE", "PLANNED"),
-                        org.assertj.core.groups.Tuple.tuple("PEST_LCI", "UNSUPPORTED"),
-                        org.assertj.core.groups.Tuple.tuple("LUC", "UNSUPPORTED"),
-                        org.assertj.core.groups.Tuple.tuple("SOLID_WASTES", "UNSUPPORTED")
+                        org.assertj.core.groups.Tuple.tuple("N2O", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("CARBON_UPTAKE", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("PEST_LCI", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("LUC", "IMPLEMENTED"),
+                        org.assertj.core.groups.Tuple.tuple("SOLID_WASTES", "IMPLEMENTED")
                 );
+        assertThat(catalogService.brModules()).hasSize(14);
     }
 }

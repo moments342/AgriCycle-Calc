@@ -23,21 +23,31 @@ import {
   AppSnapshot,
   AuthUser,
   BrCalcModule,
+  BrInputValue,
+  BrRunFlow,
+  BrWorkbookField,
+  BrWorkbookSection,
   CatalogItem,
   DashboardData,
   Farm,
   LciFlowResult,
   OperationalRecordItem,
   Plot,
+  createBrRun,
   ensureDevScenario,
+  loadBrInputValues,
+  loadBrRunFlows,
+  loadBrWorkbookFields,
+  loadBrWorkbookSections,
   loadDashboard,
   login,
   logout as logoutRequest,
+  saveBrInputValues,
   updateFarm,
   updatePlot,
 } from "./lib/api";
 
-type ViewKey = "overview" | "data" | "operational" | "brlci" | "catalogs";
+type ViewKey = "overview" | "data" | "operational" | "brinput" | "brlci" | "catalogs";
 type AuthSession = {
   token: string;
   user: AuthUser;
@@ -49,6 +59,7 @@ const views: Array<{ key: ViewKey; label: string; icon: typeof Activity }> = [
   { key: "overview", label: "Painel", icon: Activity },
   { key: "data", label: "Dados", icon: Database },
   { key: "operational", label: "Operacional", icon: TableProperties },
+  { key: "brinput", label: "BR Input", icon: Database },
   { key: "brlci", label: "BR + LCI", icon: FlaskConical },
   { key: "catalogs", label: "Catalogos", icon: BookOpen },
 ];
@@ -198,6 +209,7 @@ function App() {
             )}
             {activeView === "data" && <DataManagementView snapshot={snapshot} session={session} onSaved={() => refresh()} />}
             {activeView === "operational" && <OperationalView snapshot={snapshot} />}
+            {activeView === "brinput" && <BrWorkbookInputView snapshot={snapshot} session={session} onSaved={() => refresh()} />}
             {activeView === "brlci" && <BrLciView snapshot={snapshot} />}
             {activeView === "catalogs" && <CatalogsView snapshot={snapshot} />}
           </>
@@ -735,6 +747,248 @@ function OperationalView({ snapshot }: { snapshot: AppSnapshot }) {
                   <td>{formatQuantity(Number(item.quantityPerHectare ?? 0), String(item.canonicalUnit ?? ""))}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  );
+}
+
+function BrWorkbookInputView({
+  snapshot,
+  session,
+  onSaved,
+}: {
+  snapshot: AppSnapshot;
+  session: AuthSession;
+  onSaved: () => Promise<void>;
+}) {
+  const [sections, setSections] = useState<BrWorkbookSection[]>([]);
+  const [activeSection, setActiveSection] = useState("");
+  const [fields, setFields] = useState<BrWorkbookField[]>([]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [flows, setFlows] = useState<BrRunFlow[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+
+  const farmId = snapshot.record ? snapshot.plots.find((plot) => plot.id === snapshot.record.plotId)?.farmId ?? snapshot.farms[0]?.id : snapshot.farms[0]?.id;
+  const plotId = snapshot.record?.plotId ?? snapshot.plots[0]?.id;
+  const cropPeriodId = snapshot.record?.cropPeriodId ?? snapshot.cropPeriods[0]?.id;
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadBase() {
+      if (!farmId || !plotId || !cropPeriodId) {
+        return;
+      }
+      setIsBusy(true);
+      try {
+        const [nextSections, savedValues, runFlows] = await Promise.all([
+          loadBrWorkbookSections(session.token, "Input Data"),
+          loadBrInputValues(session.token, farmId, plotId, cropPeriodId),
+          loadBrRunFlows(session.token, snapshot.run.id).catch(() => [] as BrRunFlow[]),
+        ]);
+        if (!mounted) {
+          return;
+        }
+        setSections(nextSections);
+        setActiveSection((current) => current || nextSections[0]?.section || "Farm Overview");
+        setValues(Object.fromEntries(savedValues.map((value: BrInputValue) => [value.fieldKey, value.value ?? ""])));
+        setFlows(runFlows);
+      } catch (error) {
+        if (mounted) {
+          setStatus(error instanceof Error ? error.message : "Falha ao carregar BR Input Data.");
+        }
+      } finally {
+        if (mounted) {
+          setIsBusy(false);
+        }
+      }
+    }
+    void loadBase();
+    return () => {
+      mounted = false;
+    };
+  }, [session.token, farmId, plotId, cropPeriodId, snapshot.run.id]);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadFields() {
+      if (!activeSection) {
+        return;
+      }
+      setIsBusy(true);
+      try {
+        const nextFields = await loadBrWorkbookFields(session.token, "Input Data", activeSection);
+        if (mounted) {
+          setFields(nextFields.slice(0, 120));
+        }
+      } catch (error) {
+        if (mounted) {
+          setStatus(error instanceof Error ? error.message : "Falha ao carregar campos da planilha.");
+        }
+      } finally {
+        if (mounted) {
+          setIsBusy(false);
+        }
+      }
+    }
+    void loadFields();
+    return () => {
+      mounted = false;
+    };
+  }, [session.token, activeSection]);
+
+  async function saveSection() {
+    if (!farmId || !plotId || !cropPeriodId) {
+      return;
+    }
+    setIsBusy(true);
+    setStatus(null);
+    try {
+      const payload = fields
+        .filter((field) => !field.calculated)
+        .map((field) => ({
+          fieldKey: field.fieldKey,
+          value: values[field.fieldKey] ?? "",
+          unit: field.unit,
+        }));
+      await saveBrInputValues(session.token, farmId, plotId, cropPeriodId, payload);
+      setStatus("BR Input Data salvo. Runs anteriores deste talhao ficam obsoletas quando os inputs mudam.");
+      await onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Falha ao salvar BR Input Data.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function runBr() {
+    if (!farmId || !plotId || !cropPeriodId) {
+      return;
+    }
+    setIsBusy(true);
+    setStatus(null);
+    try {
+      await createBrRun(session.token, {
+        farmId,
+        plotId,
+        cropPeriodId,
+        periodStart: snapshot.record.applicationDate,
+        periodEnd: snapshot.record.applicationDate,
+        climateCondition: snapshot.run.climateCondition,
+        soilPh: snapshot.run.soilPh,
+      });
+      setStatus("BR - Calc completo executado e fluxos BR - LCI projetados.");
+      await onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Falha ao executar BR - Calc.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return (
+    <section className="content-stack">
+      {status && <div className="inline-message">{status}</div>}
+      <section className="section-band filter-band">
+        <label>
+          <span>Secao Input Data</span>
+          <select value={activeSection} onChange={(event) => setActiveSection(event.target.value)}>
+            {sections.map((section) => (
+              <option value={section.section} key={`${section.sheet}-${section.startRow}`}>
+                {section.section}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="icon-button" onClick={saveSection} disabled={isBusy || !fields.length}>
+          {isBusy ? <Loader2 className="spin" size={18} /> : <Save size={18} />}
+          <span>Salvar secao</span>
+        </button>
+        <button className="icon-button" onClick={runBr} disabled={isBusy}>
+          <FlaskConical size={18} />
+          <span>Executar BR</span>
+        </button>
+      </section>
+
+      <section className="section-band">
+        <div className="section-title">
+          <Database size={18} />
+          <h2>BR Input Data</h2>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Celula</th>
+                <th>Campo</th>
+                <th>Unidade</th>
+                <th>Valor</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fields.map((field) => (
+                <tr key={field.fieldKey}>
+                  <td>{field.cell}</td>
+                  <td>
+                    <strong>{field.label}</strong>
+                    <span>{field.section}</span>
+                  </td>
+                  <td>{field.unit || "-"}</td>
+                  <td>
+                    <input
+                      value={values[field.fieldKey] ?? field.defaultValue ?? ""}
+                      disabled={field.calculated}
+                      onChange={(event) => setValues({ ...values, [field.fieldKey]: event.target.value })}
+                    />
+                  </td>
+                  <td>{field.calculated ? "calculado" : field.required ? "obrigatorio" : "editavel"}</td>
+                </tr>
+              ))}
+              {!fields.length && (
+                <tr>
+                  <td colSpan={5}>Nenhum campo carregado para esta secao.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="section-band">
+        <div className="section-title">
+          <Layers3 size={18} />
+          <h2>Fluxos BR - LCI do Run Atual</h2>
+        </div>
+        <div className="table-wrap compact">
+          <table>
+            <thead>
+              <tr>
+                <th>Modulo</th>
+                <th>Compartimento</th>
+                <th>Fluxo</th>
+                <th>Total</th>
+                <th>Origem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flows.slice(0, 80).map((flow) => (
+                <tr key={flow.id}>
+                  <td>{flow.moduleCode ?? flow.categoryCode ?? flow.flowType}</td>
+                  <td>{flow.compartment ?? flow.lciCategory ?? "-"}</td>
+                  <td>{flow.flowName}</td>
+                  <td>{formatQuantity(flow.quantity, flow.unit)}</td>
+                  <td>{flow.sourceSheet ? `${flow.sourceSheet} ${flow.sourceCell ?? ""}` : "-"}</td>
+                </tr>
+              ))}
+              {!flows.length && (
+                <tr>
+                  <td colSpan={5}>Execute um calculo para ver os fluxos normalizados.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

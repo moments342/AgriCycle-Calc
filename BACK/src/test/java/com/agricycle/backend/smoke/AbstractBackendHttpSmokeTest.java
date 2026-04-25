@@ -99,14 +99,15 @@ abstract class AbstractBackendHttpSmokeTest {
         assertThat(compiledInput.path("cropName").asText()).isEqualTo("Soy");
 
         assertThat(run.path("id").asText()).isEqualTo(canonicalScenario.path("brCalcRunId").asText());
-        assertThat(run.path("status").asText()).isEqualTo("PARTIAL");
+        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
         assertThat(run.path("totalModules").asInt()).isEqualTo(3);
-        assertThat(run.path("completedModules").asInt()).isEqualTo(2);
-        assertThat(run.path("pendingModules").asInt()).isEqualTo(1);
+        assertThat(run.path("completedModules").asInt()).isEqualTo(3);
+        assertThat(run.path("pendingModules").asInt()).isZero();
 
         assertThat(modules).hasSize(3);
-        assertThat(modules.findValuesAsText("moduleCode"))
-                .containsExactly("AMMONIA", "NO2", "N2O");
+        assertThat(java.util.stream.StreamSupport.stream(modules.spliterator(), false)
+                .map(module -> module.path("moduleCode").asText())
+                .toList()).containsExactly("AMMONIA", "NO2", "N2O");
 
         assertThat(lci.path("contractVersion").asText()).isEqualTo("2026-04-23");
         assertThat(lci.path("technosphereCategories")).hasSize(11);

@@ -84,14 +84,14 @@ public class CalculatedFlowProjectionService {
         }
 
         for (BrCalcModuleResult moduleResult : run.getModuleResults()) {
-            biosphereFlow(record, run, compiledInput.plotAreaHectares(), moduleResult)
+            biosphereFlows(record, run, compiledInput.plotAreaHectares(), moduleResult)
                     .forEach(flows::add);
         }
 
         return flows;
     }
 
-    private List<CalculatedFlow> biosphereFlow(
+    private List<CalculatedFlow> biosphereFlows(
             OperationalRecord record,
             BrCalcRun run,
             BigDecimal plotAreaHectares,
@@ -99,6 +99,11 @@ public class CalculatedFlowProjectionService {
     ) {
         if (moduleResult.getStatus() != BrCalcModuleStatus.COMPLETED || plotAreaHectares.compareTo(BigDecimal.ZERO) <= 0) {
             return List.of();
+        }
+
+        List<CalculatedFlow> genericFlows = genericBiosphereFlows(record, run, plotAreaHectares, moduleResult);
+        if (!genericFlows.isEmpty()) {
+            return genericFlows;
         }
 
         BiosphereSpec spec = switch (moduleResult.getModuleCode()) {
@@ -132,6 +137,56 @@ public class CalculatedFlowProjectionService {
         ));
     }
 
+    private List<CalculatedFlow> genericBiosphereFlows(
+            OperationalRecord record,
+            BrCalcRun run,
+            BigDecimal plotAreaHectares,
+            BrCalcModuleResult moduleResult
+    ) {
+        String payload = moduleResult.getResultPayloadJson();
+        if (payload == null || payload.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode flowsNode = objectMapper.readTree(payload).path("flows");
+            if (!flowsNode.isArray()) {
+                return List.of();
+            }
+            List<CalculatedFlow> flows = new ArrayList<>();
+            for (JsonNode flowNode : flowsNode) {
+                BigDecimal quantity = decimal(flowNode, "quantity");
+                String unit = text(flowNode, "unit");
+                String flowName = text(flowNode, "flowName");
+                if (quantity == null || unit == null || flowName == null) {
+                    continue;
+                }
+                flows.add(new CalculatedFlow(
+                        record.getPlot().getFarm().getOwner(),
+                        record.getPlot().getFarm(),
+                        record.getPlot(),
+                        record.getCropPeriod(),
+                        record,
+                        run,
+                        CalculatedFlowType.BIOSPHERE,
+                        moduleResult.getModuleCode().name(),
+                        text(flowNode, "categoryCode"),
+                        "BR - LCI",
+                        text(flowNode, "compartment"),
+                        flowName,
+                        scale(quantity),
+                        unit,
+                        scale(quantity.divide(plotAreaHectares, SCALE, RoundingMode.HALF_UP)),
+                        null,
+                        text(flowNode, "sourceSheet"),
+                        text(flowNode, "sourceCell")
+                ));
+            }
+            return flows;
+        } catch (IOException exception) {
+            throw new IllegalStateException("Failed to read generic dashboard flows for " + moduleResult.getModuleCode(), exception);
+        }
+    }
+
     private ProjectionValue resolveTechnosphereValue(
             BigDecimal plotAreaHectares,
             BrCompiledInput.BrCompiledItem item
@@ -159,6 +214,16 @@ public class CalculatedFlowProjectionService {
         } catch (IOException exception) {
             throw new IllegalStateException("Failed to read dashboard payload for " + moduleResult.getModuleCode(), exception);
         }
+    }
+
+    private BigDecimal decimal(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isMissingNode() || value.isNull() || !value.isNumber() ? null : value.decimalValue();
+    }
+
+    private String text(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isMissingNode() || value.isNull() || value.asText().isBlank() ? null : value.asText();
     }
 
     private String stripPerHectare(String unit) {

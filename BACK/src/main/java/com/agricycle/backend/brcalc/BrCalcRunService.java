@@ -27,6 +27,7 @@ public class BrCalcRunService {
     private final BrCalcRunRepository brCalcRunRepository;
     private final OperationalRecordService operationalRecordService;
     private final CalculatedFlowProjectionService calculatedFlowProjectionService;
+    private final BrCalcAuditService brCalcAuditService;
     private final Map<BrCalcModuleCode, BrCalcModuleExecutor> moduleExecutors;
     private final ObjectMapper objectMapper;
 
@@ -34,12 +35,14 @@ public class BrCalcRunService {
             BrCalcRunRepository brCalcRunRepository,
             OperationalRecordService operationalRecordService,
             CalculatedFlowProjectionService calculatedFlowProjectionService,
+            BrCalcAuditService brCalcAuditService,
             List<BrCalcModuleExecutor> moduleExecutors,
             ObjectMapper objectMapper
     ) {
         this.brCalcRunRepository = brCalcRunRepository;
         this.operationalRecordService = operationalRecordService;
         this.calculatedFlowProjectionService = calculatedFlowProjectionService;
+        this.brCalcAuditService = brCalcAuditService;
         this.moduleExecutors = moduleExecutors.stream()
                 .collect(Collectors.toMap(BrCalcModuleExecutor::moduleCode, Function.identity()));
         this.objectMapper = objectMapper;
@@ -75,6 +78,7 @@ public class BrCalcRunService {
 
         run.setStatus(deriveRunStatus(run.getModuleResults()));
         BrCalcRun savedRun = brCalcRunRepository.save(run);
+        brCalcAuditService.replaceAudit(ownerId, savedRun);
         calculatedFlowProjectionService.replaceFlows(ownerId, savedRun);
         return savedRun;
     }

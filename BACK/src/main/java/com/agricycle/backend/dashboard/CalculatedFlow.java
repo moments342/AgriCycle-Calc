@@ -74,6 +74,12 @@ public class CalculatedFlow extends AuditableEntity {
     @Column(length = 50)
     private String categoryCode;
 
+    @Column(length = 80)
+    private String lciCategory;
+
+    @Column(length = 80)
+    private String compartment;
+
     @Column(nullable = false, length = 220)
     private String flowName;
 
@@ -85,6 +91,15 @@ public class CalculatedFlow extends AuditableEntity {
 
     @Column(nullable = false, precision = 20, scale = 6)
     private BigDecimal quantityPerHectare;
+
+    @Column(precision = 20, scale = 6)
+    private BigDecimal quantityPerKg;
+
+    @Column(length = 120)
+    private String sourceSheet;
+
+    @Column(length = 40)
+    private String sourceCell;
 
     protected CalculatedFlow() {
     }
@@ -120,6 +135,34 @@ public class CalculatedFlow extends AuditableEntity {
         this.quantity = quantity;
         this.unit = unit;
         this.quantityPerHectare = quantityPerHectare;
+    }
+
+    public CalculatedFlow(
+            AppUser owner,
+            Farm farm,
+            Plot plot,
+            CropPeriod cropPeriod,
+            OperationalRecord operationalRecord,
+            BrCalcRun brCalcRun,
+            CalculatedFlowType flowType,
+            String moduleCode,
+            String categoryCode,
+            String lciCategory,
+            String compartment,
+            String flowName,
+            BigDecimal quantity,
+            String unit,
+            BigDecimal quantityPerHectare,
+            BigDecimal quantityPerKg,
+            String sourceSheet,
+            String sourceCell
+    ) {
+        this(owner, farm, plot, cropPeriod, operationalRecord, brCalcRun, flowType, moduleCode, categoryCode, flowName, quantity, unit, quantityPerHectare);
+        this.lciCategory = lciCategory;
+        this.compartment = compartment;
+        this.quantityPerKg = quantityPerKg;
+        this.sourceSheet = sourceSheet;
+        this.sourceCell = sourceCell;
     }
 
     public UUID getId() {
@@ -162,6 +205,14 @@ public class CalculatedFlow extends AuditableEntity {
         return categoryCode;
     }
 
+    public String getLciCategory() {
+        return lciCategory;
+    }
+
+    public String getCompartment() {
+        return compartment;
+    }
+
     public String getFlowName() {
         return flowName;
     }
@@ -176,5 +227,17 @@ public class CalculatedFlow extends AuditableEntity {
 
     public BigDecimal getQuantityPerHectare() {
         return quantityPerHectare;
+    }
+
+    public BigDecimal getQuantityPerKg() {
+        return quantityPerKg;
+    }
+
+    public String getSourceSheet() {
+        return sourceSheet;
+    }
+
+    public String getSourceCell() {
+        return sourceCell;
     }
 }

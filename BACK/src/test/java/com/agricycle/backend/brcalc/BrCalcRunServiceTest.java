@@ -37,6 +37,9 @@ class BrCalcRunServiceTest {
     private CalculatedFlowProjectionService calculatedFlowProjectionService;
 
     @Mock
+    private BrCalcAuditService brCalcAuditService;
+
+    @Mock
     private BrCalcModuleExecutor ammoniaModuleExecutor;
 
     @Mock
@@ -50,6 +53,7 @@ class BrCalcRunServiceTest {
                 brCalcRunRepository,
                 operationalRecordService,
                 calculatedFlowProjectionService,
+                brCalcAuditService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -110,6 +114,7 @@ class BrCalcRunServiceTest {
                 brCalcRunRepository,
                 operationalRecordService,
                 calculatedFlowProjectionService,
+                brCalcAuditService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -175,6 +180,7 @@ class BrCalcRunServiceTest {
                 brCalcRunRepository,
                 operationalRecordService,
                 calculatedFlowProjectionService,
+                brCalcAuditService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );
@@ -199,6 +205,7 @@ class BrCalcRunServiceTest {
                 brCalcRunRepository,
                 operationalRecordService,
                 calculatedFlowProjectionService,
+                brCalcAuditService,
                 List.of(ammoniaModuleExecutor, no2ModuleExecutor),
                 new ObjectMapper()
         );

@@ -15,6 +15,8 @@ public interface CalculatedFlowRepository extends JpaRepository<CalculatedFlow, 
 
     void deleteByOperationalRecordId(UUID operationalRecordId);
 
+    List<CalculatedFlow> findByBrCalcRunIdOrderByFlowTypeAscModuleCodeAscFlowNameAsc(UUID brCalcRunId);
+
     @EntityGraph(attributePaths = {"farm", "plot", "brCalcRun"})
     @Query("""
             select flow from CalculatedFlow flow
