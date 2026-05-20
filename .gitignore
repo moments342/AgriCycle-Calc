@@ -1,5 +1,6 @@
 # Materiais de consulta e prototipos descartados
 /Planilhas/
+*.xlsx
 /P0.2/
 
 # Segredos e configuracoes locais
