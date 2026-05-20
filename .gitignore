@@ -1,0 +1,52 @@
+# Materiais de consulta e prototipos descartados
+/Planilhas/
+/P0.2/
+
+# Segredos e configuracoes locais
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/application-local.yml
+**/application-local.yaml
+**/application-*.local.yml
+**/application-*.local.yaml
+**/secrets.*
+*.pem
+*.key
+*.p12
+*.jks
+
+# Dependencias
+**/node_modules/
+**/.m2/
+
+# Builds e artefatos gerados
+**/target/
+**/dist/
+**/build/
+**/out/
+**/coverage/
+**/.vite/
+**/.turbo/
+**/.cache/
+*.tsbuildinfo
+/Frontend/vite.config.js
+/Frontend/vite.config.d.ts
+
+# Runtime, logs e temporarios
+**/.runtime/
+**/logs/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# IDE e sistema operacional
+**/.idea/
+**/*.iml
+**/.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

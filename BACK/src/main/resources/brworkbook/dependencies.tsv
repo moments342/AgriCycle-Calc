@@ -1,9 +1,0 @@
-sourceVersion	sheet	dependsOnSheet	referenceCount	dependencyType
-ICVCalc_jun2025_v1.1	BR - Calc	BR - LCI	1	formula_reference
-ICVCalc_jun2025_v1.1	BR - Calc	Input Data	662	formula_reference
-ICVCalc_jun2025_v1.1	BR - Calc	REF	2	formula_reference
-ICVCalc_jun2025_v1.1	BR - LCI	BR - Calc	5889	formula_reference
-ICVCalc_jun2025_v1.1	BR - LCI	Input Data	9141	formula_reference
-ICVCalc_jun2025_v1.1	Input Data	Data processing	1127	formula_reference
-ICVCalc_jun2025_v1.1	Input Data	Primary Data	2	formula_reference
-ICVCalc_jun2025_v1.1	Data processing	Primary Data	8365	formula_reference

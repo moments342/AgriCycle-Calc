@@ -1,0 +1,74 @@
+import type {
+  CadastroEmissao,
+  Cultura,
+  EntradaResponse,
+  Fazenda,
+  IndicadorPeriodo,
+  Questionario,
+  Talhao,
+  Usuario,
+} from "./types";
+
+export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+
+async function request<T>(path: string, options: RequestInit & { token?: string } = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
+  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  if (!response.ok) {
+    const text = await response.text();
+    try {
+      const parsed = JSON.parse(text) as { message?: string };
+      throw new Error(parsed.message ?? "Nao foi possivel concluir a operacao.");
+    } catch {
+      throw new Error(text || "Nao foi possivel concluir a operacao.");
+    }
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  entrar: (email: string, senha: string) =>
+    request<EntradaResponse>("/api/autenticacao/entrar", {
+      method: "POST",
+      body: JSON.stringify({ email, senha }),
+    }),
+  sessao: (token: string) => request<Usuario>("/api/autenticacao/sessao", { token }),
+  sair: (token: string) => request<void>("/api/autenticacao/sair", { method: "POST", token }),
+  trocarSenha: (token: string, senhaAtual: string, novaSenha: string) =>
+    request<Usuario>("/api/autenticacao/trocar-senha-temporaria", {
+      method: "POST",
+      token,
+      body: JSON.stringify({ senhaAtual, novaSenha }),
+    }),
+  listarUsuarios: (token: string) => request<Usuario[]>("/api/admin/usuarios", { token }),
+  criarUsuario: (token: string, input: { nome: string; email: string; senhaTemporaria: string; papel: string }) =>
+    request<Usuario>("/api/admin/usuarios", { method: "POST", token, body: JSON.stringify(input) }),
+  atualizarUsuario: (token: string, id: string, input: { papel: string; status: string }) =>
+    request<Usuario>(`/api/admin/usuarios/${id}`, { method: "PUT", token, body: JSON.stringify(input) }),
+  listarCulturas: (token: string) => request<Cultura[]>("/api/culturas", { token }),
+  listarFazendas: (token: string) => request<Fazenda[]>("/api/fazendas", { token }),
+  criarFazenda: (token: string, input: Omit<Fazenda, "id" | "status">) =>
+    request<Fazenda>("/api/fazendas", { method: "POST", token, body: JSON.stringify(input) }),
+  atualizarFazenda: (token: string, id: string, input: Omit<Fazenda, "id" | "status">) =>
+    request<Fazenda>(`/api/fazendas/${id}`, { method: "PUT", token, body: JSON.stringify(input) }),
+  listarTalhoes: (token: string, fazendaId: string) => request<Talhao[]>(`/api/fazendas/${fazendaId}/talhoes`, { token }),
+  criarTalhao: (token: string, fazendaId: string, input: { nome: string; hectares: number; culturaId: string }) =>
+    request<Talhao>(`/api/fazendas/${fazendaId}/talhoes`, { method: "POST", token, body: JSON.stringify(input) }),
+  questionario: (token: string, talhaoId: string) => request<Questionario>(`/api/emissoes/questionario?talhaoId=${talhaoId}`, { token }),
+  listarCadastros: (token: string) => request<CadastroEmissao[]>("/api/emissoes/cadastros", { token }),
+  criarCadastro: (token: string, input: { talhaoId: string; dataReferencia: string }) =>
+    request<CadastroEmissao>("/api/emissoes/cadastros", { method: "POST", token, body: JSON.stringify(input) }),
+  salvarRespostas: (token: string, id: string, respostas: Record<string, number>) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/respostas`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify({ respostas }),
+    }),
+  calcular: (token: string, id: string) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular`, { method: "POST", token, body: JSON.stringify({}) }),
+  dashboardSemestral: (token: string) => request<IndicadorPeriodo[]>("/api/dashboards/semestral", { token }),
+  dashboardAnual: (token: string) => request<IndicadorPeriodo[]>("/api/dashboards/anual", { token }),
+};

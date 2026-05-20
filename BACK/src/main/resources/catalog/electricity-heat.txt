@@ -1,8 +1,0 @@
-ELECTRICITY_AND_HEAT|kWh|Electricity, high voltage, market group {BR}
-ELECTRICITY_AND_HEAT|kWh|Electricity, medium voltage, market group {BR}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market for {BR-Mid-western grid}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market for {BR-North-eastern grid}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market for {BR-Northern grid}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market for {BR-South-eastern grid}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market for {BR-Southern grid}
-ELECTRICITY_AND_HEAT|kWh|Electricity, low voltage, market group {BR}

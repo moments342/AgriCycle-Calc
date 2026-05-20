@@ -1,0 +1,534 @@
+import { useEffect, useMemo, useState } from "react";
+import { api } from "./api";
+import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Pergunta, Talhao, Usuario } from "./types";
+
+type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
+
+function App() {
+  const [token, setToken] = useState(() => localStorage.getItem("agricycle-p03-token") ?? "");
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    if (!token) return;
+    api
+      .sessao(token)
+      .then(setUsuario)
+      .catch(() => {
+        localStorage.removeItem("agricycle-p03-token");
+        setToken("");
+      });
+  }, [token]);
+
+  async function handleLogin(email: string, senha: string) {
+    setErro("");
+    const entrada = await api.entrar(email, senha);
+    localStorage.setItem("agricycle-p03-token", entrada.token);
+    setToken(entrada.token);
+    setUsuario(entrada.usuario);
+  }
+
+  async function handleLogout() {
+    if (token) await api.sair(token).catch(() => undefined);
+    localStorage.removeItem("agricycle-p03-token");
+    setToken("");
+    setUsuario(null);
+  }
+
+  if (!token || !usuario) {
+    return <LoginView erro={erro} onErro={setErro} onLogin={handleLogin} />;
+  }
+
+  if (usuario.senhaTemporaria) {
+    return <TrocarSenhaView token={token} onUsuario={setUsuario} onLogout={handleLogout} />;
+  }
+
+  return <Shell token={token} usuario={usuario} onLogout={handleLogout} />;
+}
+
+function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: string) => void; onLogin: (email: string, senha: string) => Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [carregando, setCarregando] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setCarregando(true);
+    try {
+      await onLogin(email, senha);
+    } catch (error) {
+      onErro(error instanceof Error ? error.message : "Nao foi possivel entrar.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <section className="login-panel">
+        <div>
+          <p className="eyebrow">AgriCycle P0.3</p>
+          <h1>Entrar</h1>
+          <p className="muted">Acesso criado pela administracao.</p>
+        </div>
+        <form className="form-grid" onSubmit={submit}>
+          <label>
+            <span>E-mail</span>
+            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required />
+          </label>
+          <label>
+            <span>Senha</span>
+            <input value={senha} onChange={(event) => setSenha(event.target.value)} type="password" required />
+          </label>
+          {erro && <p className="error">{erro}</p>}
+          <button className="primary-button" disabled={carregando}>{carregando ? "Entrando..." : "Entrar"}</button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsuario: (usuario: Usuario) => void; onLogout: () => void }) {
+  const [senhaAtual, setSenhaAtual] = useState("");
+  const [novaSenha, setNovaSenha] = useState("");
+  const [erro, setErro] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      setErro("");
+      onUsuario(await api.trocarSenha(token, senhaAtual, novaSenha));
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel trocar a senha.");
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <section className="login-panel">
+        <p className="eyebrow">Primeiro acesso</p>
+        <h1>Trocar senha</h1>
+        <form className="form-grid" onSubmit={submit}>
+          <label>
+            <span>Senha temporaria</span>
+            <input value={senhaAtual} onChange={(event) => setSenhaAtual(event.target.value)} type="password" required />
+          </label>
+          <label>
+            <span>Nova senha</span>
+            <input value={novaSenha} onChange={(event) => setNovaSenha(event.target.value)} type="password" minLength={8} required />
+          </label>
+          {erro && <p className="error">{erro}</p>}
+          <button className="primary-button">Salvar senha</button>
+          <button className="ghost-button" type="button" onClick={onLogout}>Sair</button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; onLogout: () => void }) {
+  const [view, setView] = useState<View>(usuario.papel === "ADMINISTRADOR" ? "admin" : "painel");
+  const [fazendas, setFazendas] = useState<Fazenda[]>([]);
+  const [talhoes, setTalhoes] = useState<Talhao[]>([]);
+  const [culturas, setCulturas] = useState<Cultura[]>([]);
+  const [cadastros, setCadastros] = useState<CadastroEmissao[]>([]);
+  const [semestral, setSemestral] = useState<IndicadorPeriodo[]>([]);
+  const [anual, setAnual] = useState<IndicadorPeriodo[]>([]);
+  const [erro, setErro] = useState("");
+
+  const isAdmin = usuario.papel === "ADMINISTRADOR";
+
+  async function carregar() {
+    if (isAdmin) return;
+    const novasFazendas = await api.listarFazendas(token);
+    const novasCulturas = await api.listarCulturas(token);
+    const novosTalhoes = (await Promise.all(novasFazendas.map((fazenda) => api.listarTalhoes(token, fazenda.id)))).flat();
+    const novosCadastros = await api.listarCadastros(token);
+    const dashSemestral = await api.dashboardSemestral(token);
+    const dashAnual = await api.dashboardAnual(token);
+    setFazendas(novasFazendas);
+    setCulturas(novasCulturas);
+    setTalhoes(novosTalhoes);
+    setCadastros(novosCadastros);
+    setSemestral(dashSemestral);
+    setAnual(dashAnual);
+  }
+
+  useEffect(() => {
+    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Nao foi possivel carregar os dados."));
+  }, [token, isAdmin]);
+
+  const nav = isAdmin
+    ? [{ id: "admin" as View, label: "Administracao" }]
+    : [
+        { id: "painel" as View, label: "Painel" },
+        { id: "fazendas" as View, label: "Fazendas" },
+        { id: "emissoes" as View, label: "Emissoes" },
+        { id: "dashboards" as View, label: "Dashboards" },
+      ];
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <div>
+          <strong>AgriCycle</strong>
+          <small>{usuario.nome}</small>
+        </div>
+        <nav>
+          {nav.map((item) => (
+            <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <button className="ghost-button" onClick={onLogout}>Sair</button>
+      </aside>
+      <section className="content">
+        {erro && <p className="error">{erro}</p>}
+        {view === "admin" && <AdminView token={token} />}
+        {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
+        {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
+        {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} onChange={carregar} />}
+        {view === "dashboards" && <DashboardsView semestral={semestral} anual={anual} />}
+      </section>
+    </main>
+  );
+}
+
+function Painel({ fazendas, talhoes, cadastros }: { fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[] }) {
+  return (
+    <section>
+      <Header title="Painel" subtitle="Resumo operacional do P0.3" />
+      <div className="kpi-grid">
+        <Kpi label="Fazendas" value={fazendas.length} />
+        <Kpi label="Talhoes" value={talhoes.length} />
+        <Kpi label="Cadastros calculados" value={cadastros.filter((cadastro) => cadastro.estado === "CALCULADO").length} />
+      </div>
+    </section>
+  );
+}
+
+function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; culturas: Cultura[]; onChange: () => Promise<void> }) {
+  const [fazendaId, setFazendaId] = useState("");
+  const [fazendaForm, setFazendaForm] = useState({ nome: "", hectaresTotais: 0, hectaresProdutivos: 0, produtividadeTonHa: 0, localizacao: "" });
+  const [talhaoForm, setTalhaoForm] = useState({ nome: "", hectares: 0, culturaId: "" });
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    if (!fazendaId && fazendas[0]) setFazendaId(fazendas[0].id);
+    if (!talhaoForm.culturaId && culturas[0]) setTalhaoForm((form) => ({ ...form, culturaId: culturas[0].id }));
+  }, [fazendas, culturas]);
+
+  async function criarFazenda(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      await api.criarFazenda(token, fazendaForm);
+      setFazendaForm({ nome: "", hectaresTotais: 0, hectaresProdutivos: 0, produtividadeTonHa: 0, localizacao: "" });
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel criar a fazenda.");
+    }
+  }
+
+  async function criarTalhao(event: React.FormEvent) {
+    event.preventDefault();
+    if (!fazendaId) return;
+    try {
+      await api.criarTalhao(token, fazendaId, talhaoForm);
+      setTalhaoForm((form) => ({ ...form, nome: "", hectares: 0 }));
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel criar o talhao.");
+    }
+  }
+
+  return (
+    <section>
+      <Header title="Fazendas" subtitle="Cadastre fazendas e pelo menos um talhao por fazenda." />
+      {erro && <p className="error">{erro}</p>}
+      <div className="two-columns">
+        <form className="panel form-grid" onSubmit={criarFazenda}>
+          <h2>Nova fazenda</h2>
+          <Input label="Nome" value={fazendaForm.nome} onChange={(nome) => setFazendaForm({ ...fazendaForm, nome })} />
+          <NumberInput label="Hectares totais" value={fazendaForm.hectaresTotais} onChange={(hectaresTotais) => setFazendaForm({ ...fazendaForm, hectaresTotais })} />
+          <NumberInput label="Hectares produtivos" value={fazendaForm.hectaresProdutivos} onChange={(hectaresProdutivos) => setFazendaForm({ ...fazendaForm, hectaresProdutivos })} />
+          <NumberInput label="Produtividade (t/ha)" value={fazendaForm.produtividadeTonHa} onChange={(produtividadeTonHa) => setFazendaForm({ ...fazendaForm, produtividadeTonHa })} />
+          <Input label="Localizacao" value={fazendaForm.localizacao} onChange={(localizacao) => setFazendaForm({ ...fazendaForm, localizacao })} />
+          <button className="primary-button">Salvar fazenda</button>
+        </form>
+        <form className="panel form-grid" onSubmit={criarTalhao}>
+          <h2>Novo talhao</h2>
+          <label>
+            <span>Fazenda</span>
+            <select value={fazendaId} onChange={(event) => setFazendaId(event.target.value)} required>
+              <option value="">Selecione</option>
+              {fazendas.map((fazenda) => <option key={fazenda.id} value={fazenda.id}>{fazenda.nome}</option>)}
+            </select>
+          </label>
+          <Input label="Nome" value={talhaoForm.nome} onChange={(nome) => setTalhaoForm({ ...talhaoForm, nome })} />
+          <NumberInput label="Hectares" value={talhaoForm.hectares} onChange={(hectares) => setTalhaoForm({ ...talhaoForm, hectares })} />
+          <label>
+            <span>Cultura atual</span>
+            <select value={talhaoForm.culturaId} onChange={(event) => setTalhaoForm({ ...talhaoForm, culturaId: event.target.value })} required>
+              {culturas.map((cultura) => <option key={cultura.id} value={cultura.id}>{cultura.nome}</option>)}
+            </select>
+          </label>
+          <button className="primary-button" disabled={!fazendaId}>Salvar talhao</button>
+        </form>
+      </div>
+      <div className="panel">
+        <h2>Cadastros ativos</h2>
+        <div className="table-list">
+          {fazendas.map((fazenda) => (
+            <article key={fazenda.id}>
+              <strong>{fazenda.nome}</strong>
+              <span>{fazenda.hectaresProdutivos} ha produtivos | {fazenda.produtividadeTonHa} t/ha</span>
+              <small>{talhoes.filter((talhao) => talhao.fazendaId === fazenda.id).map((talhao) => talhao.nome).join(", ") || "Sem talhoes"}</small>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; onChange: () => Promise<void> }) {
+  const [talhaoId, setTalhaoId] = useState("");
+  const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
+  const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
+  const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
+  const [respostas, setRespostas] = useState<Record<string, number>>({});
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    if (!talhaoId && talhoes[0]) setTalhaoId(talhoes[0].id);
+  }, [talhoes]);
+
+  async function iniciar() {
+    if (!talhaoId) return;
+    try {
+      setErro("");
+      const questionario = await api.questionario(token, talhaoId);
+      const novoCadastro = await api.criarCadastro(token, { talhaoId, dataReferencia });
+      setPerguntas(questionario.perguntas);
+      setCadastro(novoCadastro);
+      setRespostas({});
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
+    }
+  }
+
+  async function salvar(calcular: boolean) {
+    if (!cadastro) return;
+    try {
+      setErro("");
+      const salvo = await api.salvarRespostas(token, cadastro.id, respostas);
+      const atualizado = calcular ? await api.calcular(token, salvo.id) : salvo;
+      setCadastro(atualizado);
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel salvar as emissoes.");
+    }
+  }
+
+  const talhoesDisponiveis = talhoes.filter((talhao) => fazendas.some((fazenda) => fazenda.id === talhao.fazendaId));
+
+  return (
+    <section>
+      <Header title="Emissoes" subtitle="Inicie um cadastro, preencha os dados e calcule o resultado." />
+      {erro && <p className="error">{erro}</p>}
+      {talhoesDisponiveis.length === 0 ? (
+        <div className="empty">Crie uma fazenda e pelo menos um talhao antes de iniciar emissoes.</div>
+      ) : (
+        <div className="panel form-grid">
+          <h2>Iniciar cadastro</h2>
+          <label>
+            <span>Talhao</span>
+            <select value={talhaoId} onChange={(event) => setTalhaoId(event.target.value)}>
+              {talhoesDisponiveis.map((talhao) => <option key={talhao.id} value={talhao.id}>{talhao.nome} | {talhao.culturaNome}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Data de referencia</span>
+            <input type="date" value={dataReferencia} onChange={(event) => setDataReferencia(event.target.value)} />
+          </label>
+          <button className="primary-button" type="button" onClick={iniciar}>Iniciar cadastro</button>
+        </div>
+      )}
+
+      {cadastro && perguntas.length > 0 && (
+        <div className="panel">
+          <h2>Dados do cadastro</h2>
+          <div className="question-grid">
+            {perguntas.map((pergunta) => (
+              <label key={pergunta.chave}>
+                <span>{pergunta.rotulo} <small>{pergunta.unidade}</small></span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={respostas[pergunta.chave] ?? ""}
+                  placeholder={pergunta.valorPadrao == null ? "" : String(pergunta.valorPadrao)}
+                  onChange={(event) => setRespostas({ ...respostas, [pergunta.chave]: Number(event.target.value) })}
+                  required={pergunta.obrigatoria}
+                />
+                <small>{pergunta.ajuda}</small>
+              </label>
+            ))}
+          </div>
+          <div className="actions">
+            <button className="ghost-button" onClick={() => salvar(false)}>Salvar rascunho</button>
+            <button className="primary-button" onClick={() => salvar(true)}>Calcular</button>
+          </div>
+        </div>
+      )}
+
+      <div className="panel">
+        <h2>Resultados</h2>
+        <div className="table-list">
+          {cadastros.map((item) => (
+            <article key={item.id}>
+              <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
+              <span>{item.dataReferencia} | {item.estado}</span>
+              {item.resultado ? (
+                <small>
+                  Total: {formatNumber(item.resultado.emissaoTotalKgCo2e)} kg CO2e | ha: {formatNumber(item.resultado.emissaoPorHectareKgCo2e)} | t: {formatNumber(item.resultado.emissaoPorToneladaKgCo2e)}
+                </small>
+              ) : (
+                <small>Sem resultado calculado</small>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DashboardsView({ semestral, anual }: { semestral: IndicadorPeriodo[]; anual: IndicadorPeriodo[] }) {
+  return (
+    <section>
+      <Header title="Dashboards" subtitle="Comparacao por semestre e por ano." />
+      <div className="two-columns">
+        <DashboardList title="Semestre a semestre" data={semestral} />
+        <DashboardList title="Ano a ano" data={anual} />
+      </div>
+    </section>
+  );
+}
+
+function AdminView({ token }: { token: string }) {
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [form, setForm] = useState({ nome: "", email: "", senhaTemporaria: "", papel: "USUARIO" });
+  const [erro, setErro] = useState("");
+
+  async function carregar() {
+    setUsuarios(await api.listarUsuarios(token));
+  }
+
+  useEffect(() => {
+    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Nao foi possivel carregar usuarios."));
+  }, [token]);
+
+  async function criar(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      await api.criarUsuario(token, form);
+      setForm({ nome: "", email: "", senhaTemporaria: "", papel: "USUARIO" });
+      await carregar();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel criar usuario.");
+    }
+  }
+
+  return (
+    <section>
+      <Header title="Administracao" subtitle="Crie e acompanhe usuarios do sistema." />
+      {erro && <p className="error">{erro}</p>}
+      <form className="panel form-grid" onSubmit={criar}>
+        <h2>Novo usuario</h2>
+        <Input label="Nome" value={form.nome} onChange={(nome) => setForm({ ...form, nome })} />
+        <Input label="E-mail" value={form.email} onChange={(email) => setForm({ ...form, email })} />
+        <Input label="Senha temporaria" value={form.senhaTemporaria} onChange={(senhaTemporaria) => setForm({ ...form, senhaTemporaria })} />
+        <label>
+          <span>Papel</span>
+          <select value={form.papel} onChange={(event) => setForm({ ...form, papel: event.target.value })}>
+            <option value="USUARIO">Usuario</option>
+            <option value="ADMINISTRADOR">Administrador</option>
+          </select>
+        </label>
+        <button className="primary-button">Criar usuario</button>
+      </form>
+      <div className="panel table-list">
+        {usuarios.map((item) => (
+          <article key={item.id}>
+            <strong>{item.nome}</strong>
+            <span>{item.email}</span>
+            <small>{item.papel} | {item.status} | {item.senhaTemporaria ? "senha temporaria" : "senha definida"}</small>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DashboardList({ title, data }: { title: string; data: IndicadorPeriodo[] }) {
+  return (
+    <div className="panel">
+      <h2>{title}</h2>
+      <div className="table-list">
+        {data.length === 0 && <span className="muted">Sem dados calculados.</span>}
+        {data.map((item) => (
+          <article key={item.rotulo}>
+            <strong>{item.rotulo}</strong>
+            <span>Total: {formatNumber(item.emissaoTotalKgCo2e)} kg CO2e</span>
+            <small>ha: {formatNumber(item.emissaoPorHectareKgCo2e)} | t: {formatNumber(item.emissaoPorToneladaKgCo2e)} | cadastros: {item.cadastros}</small>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Header({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <header className="page-header">
+      <p className="eyebrow">P0.3</p>
+      <h1>{title}</h1>
+      <p>{subtitle}</p>
+    </header>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="kpi">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function Input({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} required />
+    </label>
+  );
+}
+
+function NumberInput({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required />
+    </label>
+  );
+}
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+}
+
+export default App;

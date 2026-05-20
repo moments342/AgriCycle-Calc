@@ -1,7 +1,0 @@
-ADJUVANT|kg|Mineral oil
-ADJUVANT|kg|Vegetable oil
-ADJUVANT|kg|Graphite
-ADJUVANT|kg|Fluil BpH
-ADJUVANT|kg|Poliflex active
-ADJUVANT|kg|Protac AD Nortox
-ADJUVANT|kg|Silkon

@@ -1,4 +1,0 @@
-SUGARCANE_RESIDUE|kg|Ashes, kg
-SUGARCANE_RESIDUE|kg|Filter cake, kg
-SUGARCANE_RESIDUE|m3|Vinasse, m3
-SUGARCANE_RESIDUE|%|Sugarcane agro-industrial residues, %

@@ -1,3 +1,0 @@
-PACKAGING|kg|Packaging for pesticide
-PACKAGING|kg|Packaging for fertilizer
-PACKAGING|kg|Other packaging
