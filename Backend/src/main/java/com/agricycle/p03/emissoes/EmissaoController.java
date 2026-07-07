@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes;
 
+import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -11,13 +12,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -32,15 +30,6 @@ public class EmissaoController {
         this.acessoProduto = acessoProduto;
     }
 
-    @GetMapping("/questionario")
-    public EmissaoService.QuestionarioResponse questionario(
-            @AuthenticationPrincipal UsuarioAutenticado usuario,
-            @RequestParam UUID talhaoId
-    ) {
-        acessoProduto.exigirUsuario(usuario);
-        return emissaoService.questionario(usuario.id(), talhaoId);
-    }
-
     @GetMapping("/cadastros")
     public List<EmissaoService.CadastroResponse> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         acessoProduto.exigirUsuario(usuario);
@@ -53,14 +42,14 @@ public class EmissaoController {
         return emissaoService.criar(usuario.id(), request.talhaoId(), request.dataReferencia());
     }
 
-    @PutMapping("/cadastros/{id}/respostas")
-    public EmissaoService.CadastroResponse salvarRespostas(
+    @PutMapping("/cadastros/{id}/entrada-amonia")
+    public EmissaoService.CadastroResponse salvarEntradaAmonia(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable UUID id,
-            @Valid @RequestBody RespostasRequest request
+            @Valid @RequestBody EntradaAmoniaRequest request
     ) {
         acessoProduto.exigirUsuario(usuario);
-        return emissaoService.salvarRespostas(usuario.id(), id, request.respostas());
+        return emissaoService.salvarEntradaAmonia(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/calcular")
@@ -84,6 +73,4 @@ public class EmissaoController {
     public record CriarCadastroRequest(@NotNull UUID talhaoId, @NotNull LocalDate dataReferencia) {
     }
 
-    public record RespostasRequest(@NotNull Map<String, BigDecimal> respostas) {
-    }
 }

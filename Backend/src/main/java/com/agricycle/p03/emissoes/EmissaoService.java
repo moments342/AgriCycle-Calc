@@ -2,55 +2,50 @@ package com.agricycle.p03.emissoes;
 
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.comum.StatusRegistro;
+import com.agricycle.p03.emissoes.amonia.AmoniaComponentes;
+import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
+import com.agricycle.p03.emissoes.amonia.DetalheCalculoAmonia;
+import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
+import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
 import com.agricycle.p03.usuarios.Usuario;
 import com.agricycle.p03.usuarios.UsuarioRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class EmissaoService {
 
     private final CadastroEmissaoRepository cadastroRepository;
-    private final RespostaEmissaoRepository respostaRepository;
     private final ResultadoEmissaoRepository resultadoRepository;
     private final UsuarioRepository usuarioRepository;
     private final TalhaoService talhaoService;
-    private final MotorCanaEmissoes motor;
+    private final MotorAmoniaBr motor;
+    private final ObjectMapper objectMapper;
 
     public EmissaoService(
             CadastroEmissaoRepository cadastroRepository,
-            RespostaEmissaoRepository respostaRepository,
             ResultadoEmissaoRepository resultadoRepository,
             UsuarioRepository usuarioRepository,
             TalhaoService talhaoService,
-            MotorCanaEmissoes motor
+            MotorAmoniaBr motor,
+            ObjectMapper objectMapper
     ) {
         this.cadastroRepository = cadastroRepository;
-        this.respostaRepository = respostaRepository;
         this.resultadoRepository = resultadoRepository;
         this.usuarioRepository = usuarioRepository;
         this.talhaoService = talhaoService;
         this.motor = motor;
-    }
-
-    @Transactional(readOnly = true)
-    public QuestionarioResponse questionario(UUID usuarioId, UUID talhaoId) {
-        Talhao talhao = talhaoService.buscarDoUsuario(usuarioId, talhaoId);
-        if (talhao.getStatus() != StatusRegistro.ATIVO || talhao.getFazenda().getStatus() != StatusRegistro.ATIVO) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione uma fazenda e um talhao ativos.");
-        }
-        return new QuestionarioResponse(MotorCanaEmissoes.VERSAO, PerguntaEmissao.canaEssencial());
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -80,40 +75,31 @@ public class EmissaoService {
     }
 
     @Transactional
-    public CadastroResponse salvarRespostas(UUID usuarioId, UUID cadastroId, Map<String, BigDecimal> respostas) {
+    public CadastroResponse salvarEntradaAmonia(UUID usuarioId, UUID cadastroId, EntradaAmoniaRequest entrada) {
         CadastroEmissao cadastro = buscarCadastro(usuarioId, cadastroId);
-        validarChaves(respostas);
-        respostaRepository.deleteAllByCadastroId(cadastroId);
-        respostaRepository.flush();
-        respostas.forEach((chave, valor) -> PerguntaEmissao.porChave(chave).ifPresent(pergunta ->
-                respostaRepository.save(new RespostaEmissao(cadastro, chave, valor, pergunta.unidade()))));
-        List<RespostaEmissao> salvas = respostaRepository.findAllByCadastroId(cadastroId);
-        List<String> ausentes = motor.obrigatoriosAusentes(motor.normalizar(salvas));
-        if (ausentes.isEmpty()) {
-            cadastro.definirEstado(cadastro.getEstado() == EstadoCadastroEmissao.CALCULADO
-                    ? EstadoCadastroEmissao.CALCULADO
-                    : EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
-            cadastroRepository.save(cadastro);
-            if (cadastro.getEstado() == EstadoCadastroEmissao.CALCULADO) {
-                calcularInterno(cadastro, salvas);
-            }
-        } else {
-            cadastro.definirEstado(EstadoCadastroEmissao.RASCUNHO);
-            cadastroRepository.save(cadastro);
-        }
-        return toResponse(cadastro);
+        validarEntradaContraMotor(cadastro, entrada);
+        cadastro.salvarEntradaJson(toJson(entrada));
+        cadastro.definirEstado(EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
+        desativarResultados(cadastro.getId());
+        return toResponse(cadastroRepository.save(cadastro));
     }
 
     @Transactional
     public CadastroResponse calcular(UUID usuarioId, UUID cadastroId) {
         CadastroEmissao cadastro = buscarCadastro(usuarioId, cadastroId);
-        List<RespostaEmissao> respostas = respostaRepository.findAllByCadastroId(cadastroId);
-        List<String> ausentes = motor.obrigatoriosAusentes(motor.normalizar(respostas));
-        if (!ausentes.isEmpty()) {
+        EntradaAmoniaRequest entrada = entradaDoCadastro(cadastro);
+        if (entrada == null) {
             cadastro.definirEstado(EstadoCadastroEmissao.ERRO);
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Preencha os campos obrigatorios: " + String.join(", ", ausentes));
+            cadastroRepository.save(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a entrada estruturada de amonia antes de calcular.");
         }
-        calcularInterno(cadastro, respostas);
+        try {
+            calcularInterno(cadastro, entrada);
+        } catch (IllegalArgumentException exception) {
+            cadastro.definirEstado(EstadoCadastroEmissao.ERRO);
+            cadastroRepository.save(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
         cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
         return toResponse(cadastroRepository.save(cadastro));
     }
@@ -125,12 +111,51 @@ public class EmissaoService {
         return toResponse(cadastroRepository.save(cadastro));
     }
 
-    private void calcularInterno(CadastroEmissao cadastro, List<RespostaEmissao> respostas) {
-        resultadoRepository.findAllByCadastroIdAndAtivoTrue(cadastro.getId()).forEach(resultado -> {
+    private void validarEntradaContraMotor(CadastroEmissao cadastro, EntradaAmoniaRequest entrada) {
+        try {
+            motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
+    private void calcularInterno(CadastroEmissao cadastro, EntradaAmoniaRequest entrada) {
+        desativarResultados(cadastro.getId());
+        AmoniaResultado resultado = motor.calcular(
+                entrada,
+                cadastro.getTalhao().getHectares(),
+                cadastro.getFazenda().getProdutividadeTonHa()
+        );
+        ResultadoGerado gerado = new ResultadoGerado(
+                resultado.versaoMotor(),
+                cadastro.getDataReferencia(),
+                cadastro.getFazenda().getId(),
+                cadastro.getFazenda().getNome(),
+                cadastro.getTalhao().getId(),
+                cadastro.getTalhao().getNome(),
+                cadastro.getTalhao().getCultura().getId(),
+                cadastro.getTalhao().getCultura().getNome(),
+                cadastro.getTalhao().getHectares(),
+                cadastro.getFazenda().getProdutividadeTonHa(),
+                cadastro.getEntradaJson(),
+                toJson(resultado),
+                resultado.componentes().fertilizantesMineraisKgNh3Ha(),
+                resultado.componentes().vinhacaKgNh3Ha(),
+                resultado.componentes().manureKgNh3Ha(),
+                resultado.totalKgNh3Ha(),
+                resultado.totalKgNh3Talhao(),
+                resultado.porToneladaKgNh3(),
+                "CALCULADO",
+                String.join(", ", resultado.alertas())
+        );
+        resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
+    }
+
+    private void desativarResultados(UUID cadastroId) {
+        resultadoRepository.findAllByCadastroIdAndAtivoTrue(cadastroId).forEach(resultado -> {
             resultado.desativar();
             resultadoRepository.save(resultado);
         });
-        resultadoRepository.save(new ResultadoEmissao(cadastro, motor.calcular(cadastro, respostas)));
     }
 
     private CadastroEmissao buscarCadastro(UUID usuarioId, UUID cadastroId) {
@@ -138,18 +163,9 @@ public class EmissaoService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cadastro de emissao nao encontrado."));
     }
 
-    private void validarChaves(Map<String, BigDecimal> respostas) {
-        respostas.keySet().forEach(chave -> {
-            if (PerguntaEmissao.porChave(chave).isEmpty()) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Entrada de emissao desconhecida: " + chave);
-            }
-        });
-    }
-
     private CadastroResponse toResponse(CadastroEmissao cadastro) {
-        List<RespostaEmissao> respostas = respostaRepository.findAllByCadastroId(cadastro.getId());
         ResultadoResponse resultado = resultadoRepository.findFirstByCadastroIdAndAtivoTrue(cadastro.getId())
-                .map(ResultadoResponse::from)
+                .map(this::toResultadoResponse)
                 .orElse(null);
         return new CadastroResponse(
                 cadastro.getId().toString(),
@@ -160,12 +176,47 @@ public class EmissaoService {
                 cadastro.getDataReferencia(),
                 cadastro.getEstado().name(),
                 cadastro.getStatus().name(),
-                respostas.stream().collect(LinkedHashMap::new, (map, resposta) -> map.put(resposta.getChave(), resposta.getValor()), LinkedHashMap::putAll),
+                entradaDoCadastro(cadastro),
                 resultado
         );
     }
 
-    public record QuestionarioResponse(String versaoMotor, List<PerguntaEmissao> perguntas) {
+    private ResultadoResponse toResultadoResponse(ResultadoEmissao resultado) {
+        AmoniaResultado dados = fromJson(resultado.getResultadoJson(), AmoniaResultado.class);
+        return new ResultadoResponse(
+                resultado.getId().toString(),
+                dados.versaoMotor(),
+                dados.componentes(),
+                dados.totalKgNh3Ha(),
+                dados.totalKgNh3Talhao(),
+                dados.porToneladaKgNh3(),
+                resultado.getStatusCalculo(),
+                dados.detalhes(),
+                dados.alertas()
+        );
+    }
+
+    private EntradaAmoniaRequest entradaDoCadastro(CadastroEmissao cadastro) {
+        if (cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
+            return null;
+        }
+        return fromJson(cadastro.getEntradaJson(), EntradaAmoniaRequest.class);
+    }
+
+    private String toJson(Object valor) {
+        try {
+            return objectMapper.writeValueAsString(valor);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Nao foi possivel registrar os dados de amonia.", exception);
+        }
+    }
+
+    private <T> T fromJson(String json, Class<T> tipo) {
+        try {
+            return objectMapper.readValue(json, tipo);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Nao foi possivel ler os dados de amonia.", exception);
+        }
     }
 
     public record CadastroResponse(
@@ -177,7 +228,7 @@ public class EmissaoService {
             LocalDate dataReferencia,
             String estado,
             String status,
-            Map<String, BigDecimal> respostas,
+            EntradaAmoniaRequest entradaAmonia,
             ResultadoResponse resultado
     ) {
     }
@@ -185,24 +236,13 @@ public class EmissaoService {
     public record ResultadoResponse(
             String id,
             String versaoMotor,
-            BigDecimal emissaoTotalKgCo2e,
-            BigDecimal emissaoPorHectareKgCo2e,
-            BigDecimal emissaoPorToneladaKgCo2e,
+            AmoniaComponentes componentes,
+            java.math.BigDecimal totalKgNh3Ha,
+            java.math.BigDecimal totalKgNh3Talhao,
+            java.math.BigDecimal porToneladaKgNh3,
             String statusCalculo,
-            String alertas,
-            String valoresPadrao
+            List<DetalheCalculoAmonia> detalhes,
+            List<String> alertas
     ) {
-        static ResultadoResponse from(ResultadoEmissao resultado) {
-            return new ResultadoResponse(
-                    resultado.getId().toString(),
-                    resultado.getVersaoMotor(),
-                    resultado.getEmissaoTotalKgCo2e(),
-                    resultado.getEmissaoPorHectareKgCo2e(),
-                    resultado.getEmissaoPorToneladaKgCo2e(),
-                    resultado.getStatusCalculo(),
-                    resultado.getAlertas(),
-                    resultado.getValoresPadrao()
-            );
-        }
     }
 }

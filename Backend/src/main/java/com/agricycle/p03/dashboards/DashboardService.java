@@ -61,7 +61,7 @@ public class DashboardService {
         }
 
         IndicadorPeriodo toIndicador() {
-            BigDecimal total = resultados.stream().map(ResultadoEmissao::getEmissaoTotalKgCo2e).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal total = resultados.stream().map(ResultadoEmissao::getTotalKgNh3Talhao).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal hectares = resultados.stream().map(ResultadoEmissao::getHectaresTalhaoSnapshot).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal toneladas = resultados.stream()
                     .map(resultado -> resultado.getHectaresTalhaoSnapshot().multiply(resultado.getProdutividadeTonHaSnapshot()))
@@ -80,9 +80,9 @@ public class DashboardService {
             String rotulo,
             int ano,
             Integer semestre,
-            BigDecimal emissaoTotalKgCo2e,
-            BigDecimal emissaoPorHectareKgCo2e,
-            BigDecimal emissaoPorToneladaKgCo2e,
+            BigDecimal totalKgNh3Talhao,
+            BigDecimal totalKgNh3Ha,
+            BigDecimal porToneladaKgNh3,
             int cadastros
     ) {
     }

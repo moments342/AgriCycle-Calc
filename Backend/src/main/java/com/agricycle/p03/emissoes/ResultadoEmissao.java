@@ -55,25 +55,34 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "produtividade_ton_ha_snapshot", nullable = false)
     private BigDecimal produtividadeTonHaSnapshot;
 
-    @Column(name = "respostas_snapshot", nullable = false)
-    private String respostasSnapshot;
+    @Column(name = "entrada_snapshot", nullable = false)
+    private String entradaSnapshot;
 
-    @Column(name = "emissao_total_kg_co2e", nullable = false)
-    private BigDecimal emissaoTotalKgCo2e;
+    @Column(name = "resultado_json", nullable = false)
+    private String resultadoJson;
 
-    @Column(name = "emissao_por_hectare_kg_co2e", nullable = false)
-    private BigDecimal emissaoPorHectareKgCo2e;
+    @Column(name = "fertilizantes_minerais_kg_nh3_ha", nullable = false)
+    private BigDecimal fertilizantesMineraisKgNh3Ha;
 
-    @Column(name = "emissao_por_tonelada_kg_co2e", nullable = false)
-    private BigDecimal emissaoPorToneladaKgCo2e;
+    @Column(name = "vinhaca_kg_nh3_ha", nullable = false)
+    private BigDecimal vinhacaKgNh3Ha;
+
+    @Column(name = "manure_kg_nh3_ha", nullable = false)
+    private BigDecimal manureKgNh3Ha;
+
+    @Column(name = "total_kg_nh3_ha", nullable = false)
+    private BigDecimal totalKgNh3Ha;
+
+    @Column(name = "total_kg_nh3_talhao", nullable = false)
+    private BigDecimal totalKgNh3Talhao;
+
+    @Column(name = "por_tonelada_kg_nh3", nullable = false)
+    private BigDecimal porToneladaKgNh3;
 
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
     private String alertas;
-
-    @Column(name = "valores_padrao")
-    private String valoresPadrao;
 
     @Column(name = "criado_em", nullable = false)
     private LocalDateTime criadoEm;
@@ -94,13 +103,16 @@ public class ResultadoEmissao extends EntidadeComId {
         this.culturaNomeSnapshot = resultado.culturaNomeSnapshot();
         this.hectaresTalhaoSnapshot = resultado.hectaresTalhaoSnapshot();
         this.produtividadeTonHaSnapshot = resultado.produtividadeTonHaSnapshot();
-        this.respostasSnapshot = resultado.respostasSnapshot();
-        this.emissaoTotalKgCo2e = resultado.emissaoTotalKgCo2e();
-        this.emissaoPorHectareKgCo2e = resultado.emissaoPorHectareKgCo2e();
-        this.emissaoPorToneladaKgCo2e = resultado.emissaoPorToneladaKgCo2e();
+        this.entradaSnapshot = resultado.entradaSnapshot();
+        this.resultadoJson = resultado.resultadoJson();
+        this.fertilizantesMineraisKgNh3Ha = resultado.fertilizantesMineraisKgNh3Ha();
+        this.vinhacaKgNh3Ha = resultado.vinhacaKgNh3Ha();
+        this.manureKgNh3Ha = resultado.manureKgNh3Ha();
+        this.totalKgNh3Ha = resultado.totalKgNh3Ha();
+        this.totalKgNh3Talhao = resultado.totalKgNh3Talhao();
+        this.porToneladaKgNh3 = resultado.porToneladaKgNh3();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
-        this.valoresPadrao = resultado.valoresPadrao();
         this.criadoEm = Tempo.agora();
     }
 
@@ -140,16 +152,32 @@ public class ResultadoEmissao extends EntidadeComId {
         return produtividadeTonHaSnapshot;
     }
 
-    public BigDecimal getEmissaoTotalKgCo2e() {
-        return emissaoTotalKgCo2e;
+    public String getResultadoJson() {
+        return resultadoJson;
     }
 
-    public BigDecimal getEmissaoPorHectareKgCo2e() {
-        return emissaoPorHectareKgCo2e;
+    public BigDecimal getFertilizantesMineraisKgNh3Ha() {
+        return fertilizantesMineraisKgNh3Ha;
     }
 
-    public BigDecimal getEmissaoPorToneladaKgCo2e() {
-        return emissaoPorToneladaKgCo2e;
+    public BigDecimal getVinhacaKgNh3Ha() {
+        return vinhacaKgNh3Ha;
+    }
+
+    public BigDecimal getManureKgNh3Ha() {
+        return manureKgNh3Ha;
+    }
+
+    public BigDecimal getTotalKgNh3Ha() {
+        return totalKgNh3Ha;
+    }
+
+    public BigDecimal getTotalKgNh3Talhao() {
+        return totalKgNh3Talhao;
+    }
+
+    public BigDecimal getPorToneladaKgNh3() {
+        return porToneladaKgNh3;
     }
 
     public String getVersaoMotor() {
@@ -162,9 +190,5 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public String getAlertas() {
         return alertas;
-    }
-
-    public String getValoresPadrao() {
-        return valoresPadrao;
     }
 }

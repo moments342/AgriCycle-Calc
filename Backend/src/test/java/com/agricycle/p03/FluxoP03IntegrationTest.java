@@ -15,6 +15,7 @@ import org.springframework.test.annotation.DirtiesContext;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,31 +92,24 @@ class FluxoP03IntegrationTest {
         )), String.class);
         assertThat(talhaoExcedente.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
-        JsonNode questionario = get("/api/emissoes/questionario?talhaoId=" + talhao.get("id").asText(), tokenUsuario);
-        assertThat(questionario.get("versaoMotor").asText()).isEqualTo("cana-emissoes-v1");
-        assertThat(questionario.get("perguntas").get(0).get("unidade").asText()).isEqualTo("kg/ha");
-
         JsonNode cadastro = post("/api/emissoes/cadastros", tokenUsuario, Map.of(
                 "talhaoId", talhao.get("id").asText(),
                 "dataReferencia", LocalDate.of(2026, 5, 10).toString()
         ));
         assertThat(cadastro.get("estado").asText()).isEqualTo("RASCUNHO");
 
-        JsonNode comRespostas = put("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/respostas", tokenUsuario, Map.of(
-                "respostas", Map.of(
-                        "fertilizanteNitrogenadoKgHa", 45,
-                        "vinhacaM3Ha", 12,
-                        "dieselLitros", 140,
-                        "defensivoKgHa", 1.5,
-                        "residuoBiomassaKgHa", 350
-                )
-        ));
-        assertThat(comRespostas.get("estado").asText()).isEqualTo("PRONTO_PARA_CALCULO");
+        JsonNode comEntradaAmonia = put("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", tokenUsuario, entradaAmoniaCompleta());
+        assertThat(comEntradaAmonia.get("estado").asText()).isEqualTo("PRONTO_PARA_CALCULO");
+        assertThat(comEntradaAmonia.get("entradaAmonia").get("fertilizantesMinerais")).hasSize(1);
 
         JsonNode calculado = post("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", tokenUsuario, Map.of());
         assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
-        assertThat(calculado.get("resultado").get("emissaoTotalKgCo2e").decimalValue()).isGreaterThan(BigDecimal.ZERO);
-        BigDecimal porToneladaOriginal = calculado.get("resultado").get("emissaoPorToneladaKgCo2e").decimalValue();
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
+        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(calculado.get("resultado").get("componentes").get("vinhacaKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isGreaterThan(BigDecimal.ZERO);
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isGreaterThan(BigDecimal.ZERO);
+        BigDecimal porToneladaOriginal = calculado.get("resultado").get("porToneladaKgNh3").decimalValue();
 
         put("/api/fazendas/" + fazenda.get("id").asText(), tokenUsuario, Map.of(
                 "nome", "Fazenda P03 Editada",
@@ -125,13 +119,15 @@ class FluxoP03IntegrationTest {
                 "localizacao", "Linha rural"
         ));
         JsonNode historico = get("/api/emissoes/cadastros/" + cadastro.get("id").asText(), tokenUsuario);
-        assertThat(historico.get("resultado").get("emissaoPorToneladaKgCo2e").decimalValue()).isEqualByComparingTo(porToneladaOriginal);
+        assertThat(historico.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(porToneladaOriginal);
 
-        JsonNode recalculado = put("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/respostas", tokenUsuario, Map.of(
-                "respostas", Map.of("fertilizanteNitrogenadoKgHa", 50)
-        ));
+        JsonNode novaEntrada = put("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", tokenUsuario, entradaAmoniaSomenteVinhaca());
+        assertThat(novaEntrada.get("estado").asText()).isEqualTo("PRONTO_PARA_CALCULO");
+        assertThat(novaEntrada.get("resultado").isNull()).isTrue();
+
+        JsonNode recalculado = post("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", tokenUsuario, Map.of());
         assertThat(recalculado.get("estado").asText()).isEqualTo("CALCULADO");
-        assertThat(recalculado.get("resultado").get("valoresPadrao").asText()).contains("Vinhaca");
+        assertThat(recalculado.get("resultado").get("alertas").get(0).asText()).contains("0.38");
 
         JsonNode semestral = get("/api/dashboards/semestral", tokenUsuario);
         JsonNode anual = get("/api/dashboards/anual", tokenUsuario);
@@ -140,6 +136,44 @@ class FluxoP03IntegrationTest {
 
         post("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/arquivar", tokenUsuario, Map.of());
         assertThat(get("/api/emissoes/cadastros", tokenUsuario)).hasSize(0);
+    }
+
+    private Map<String, Object> entradaAmoniaCompleta() {
+        return Map.of(
+                "contexto", Map.of(
+                        "condicaoClimatica", "WARM",
+                        "phSolo", 7.2
+                ),
+                "fertilizantesMinerais", List.of(Map.of(
+                        "fertilizante", "UREA",
+                        "grupoCalculo", "UREA",
+                        "quantidade", 100,
+                        "unidade", "KG_HA",
+                        "percentualN", 46
+                )),
+                "manures", List.of(Map.of(
+                        "grupoAnimal", "CATTLE",
+                        "tipo", "STAPLE_MANURE",
+                        "quantidade", 1,
+                        "unidade", "TON_HA",
+                        "fatorSazonalPercentual", 100
+                )),
+                "vinhacas", List.of(Map.of(
+                        "volume", 120,
+                        "unidade", "M3_HA"
+                ))
+        );
+    }
+
+    private Map<String, Object> entradaAmoniaSomenteVinhaca() {
+        return Map.of(
+                "fertilizantesMinerais", List.of(),
+                "manures", List.of(),
+                "vinhacas", List.of(Map.of(
+                        "volume", 50,
+                        "unidade", "M3_HA"
+                ))
+        );
     }
 
     private JsonNode entrar(String email, String senha) throws Exception {

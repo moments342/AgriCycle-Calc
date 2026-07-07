@@ -37,6 +37,9 @@ public class CadastroEmissao extends EntidadeComId {
     @Column(name = "data_referencia", nullable = false)
     private LocalDate dataReferencia;
 
+    @Column(name = "entrada_json", columnDefinition = "text")
+    private String entradaJson;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EstadoCadastroEmissao estado;
@@ -70,6 +73,11 @@ public class CadastroEmissao extends EntidadeComId {
         this.atualizadoEm = Tempo.agora();
     }
 
+    public void salvarEntradaJson(String entradaJson) {
+        this.entradaJson = entradaJson;
+        this.atualizadoEm = Tempo.agora();
+    }
+
     public void arquivar() {
         this.status = StatusRegistro.ARQUIVADO;
         this.atualizadoEm = Tempo.agora();
@@ -89,6 +97,10 @@ public class CadastroEmissao extends EntidadeComId {
 
     public LocalDate getDataReferencia() {
         return dataReferencia;
+    }
+
+    public String getEntradaJson() {
+        return entradaJson;
     }
 
     public EstadoCadastroEmissao getEstado() {

@@ -367,16 +367,16 @@ Os coeficientes usados no `S` vem da tabela tecnica do bloco de manure/vinhaca.
 
 | Fonte | Coeficiente usado |
 | --- | ---: |
-| Cattle liquid manure | `E786 = 2.8` |
-| Cattle slurry | `E786 = 2.8` |
-| Cattle staple manure | `E788 = 1.1` |
-| Cattle manure form loose housing | `E789 = 1.1` |
-| Litter from laying hens | `E794 = 10.0` |
+| Cattle liquid manure | `E786 = 2.3` |
+| Cattle slurry | `E786 = 2.3` |
+| Cattle staple manure | `E788 = 0.8` |
+| Cattle manure form loose housing | `E789 = 1.3` |
+| Litter from laying hens | `E794 = 7.0` |
 | Litter from broilers | `E792 = 10.0` |
-| Manure from laying hens | `E793 = 7.0` |
+| Manure from laying hens | `E793 = 6.3` |
 | Pig liquid manure | `E790 = 4.2` |
 | Pig solid manure | `E791 = 2.3` |
-| Litter from pullets | `E795 = 0.6` |
+| Litter from pullets | `E795 = 9.0` |
 | Filter cake | `C811 = 0.6` |
 | Vinhaca | `C811 = 0.6` |
 

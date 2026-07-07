@@ -1,0 +1,15 @@
+package com.agricycle.p03.emissoes.amonia;
+
+public enum GrupoFertilizante {
+    ANHYDROUS_AMMONIA,
+    AMMONIUM_NITRATE_AN,
+    AMMONIUM_PHOSPHATE_AP,
+    AMMONIUM_SULPHATE_AS,
+    CALCIUM_AMMONIUM_NITRATE_CAN,
+    NK_FERTILIZER,
+    NPK_FERTILIZER,
+    NP_FERTILIZER,
+    N_SOLUTIONS,
+    OTHER_STRAIGHT_COMPOUNDS,
+    UREA
+}

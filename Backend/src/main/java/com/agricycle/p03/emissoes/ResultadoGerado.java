@@ -15,12 +15,15 @@ public record ResultadoGerado(
         String culturaNomeSnapshot,
         BigDecimal hectaresTalhaoSnapshot,
         BigDecimal produtividadeTonHaSnapshot,
-        String respostasSnapshot,
-        BigDecimal emissaoTotalKgCo2e,
-        BigDecimal emissaoPorHectareKgCo2e,
-        BigDecimal emissaoPorToneladaKgCo2e,
+        String entradaSnapshot,
+        String resultadoJson,
+        BigDecimal fertilizantesMineraisKgNh3Ha,
+        BigDecimal vinhacaKgNh3Ha,
+        BigDecimal manureKgNh3Ha,
+        BigDecimal totalKgNh3Ha,
+        BigDecimal totalKgNh3Talhao,
+        BigDecimal porToneladaKgNh3,
         String statusCalculo,
-        String alertas,
-        String valoresPadrao
+        String alertas
 ) {
 }

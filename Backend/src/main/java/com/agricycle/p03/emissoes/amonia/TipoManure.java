@@ -1,0 +1,14 @@
+package com.agricycle.p03.emissoes.amonia;
+
+public enum TipoManure {
+    LIQUID_MANURE,
+    LOW_EXCREMENT_LIQUID_MANURE,
+    STAPLE_MANURE,
+    SOLID_MANURE_FORM_LOOSE_HOUSING,
+    SOLID_MANURE,
+    BROILER_MANURE,
+    LAYING_HEN_MANURE,
+    LAYING_HEN_LITTER,
+    DRIED_POULTRY_LITTER,
+    CATTLE_SLURRY
+}
