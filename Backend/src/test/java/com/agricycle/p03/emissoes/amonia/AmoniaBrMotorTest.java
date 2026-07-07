@@ -47,8 +47,48 @@ class AmoniaBrMotorTest {
     }
 
     @Test
-    void calculaManureSolidoLiquidoPoultryEPercentualZero() {
-        AmoniaResultado comSolido = calcular(new EntradaAmoniaRequest(
+    void calculaUreiaComPhSeteComoNormal() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
+                new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("7.0")),
+                List.of(new FertilizanteMineralEntrada(
+                        "UREA",
+                        GrupoFertilizante.UREA,
+                        new BigDecimal("100"),
+                        UnidadeAplicacao.KG_HA,
+                        null,
+                        new BigDecimal("46")
+                )),
+                List.of(),
+                List.of()
+        ));
+
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.108000"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.108000"));
+    }
+
+    @Test
+    void calculaFertilizanteLiquidoConvertendoLitrosParaKgPorHectare() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
+                new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("7.1")),
+                List.of(new FertilizanteMineralEntrada(
+                        "AMMONIUM_NITRATE_AN",
+                        GrupoFertilizante.AMMONIUM_NITRATE_AN,
+                        new BigDecimal("150"),
+                        UnidadeAplicacao.L_HA,
+                        new BigDecimal("1200"),
+                        new BigDecimal("32")
+                )),
+                List.of(),
+                List.of()
+        ));
+
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("2.361600"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("2.361600"));
+    }
+
+    @Test
+    void calculaManureCattleStapleComValorDoMd() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
                 null,
                 List.of(),
                 List.of(new ManureEntrada(
@@ -61,9 +101,14 @@ class AmoniaBrMotorTest {
                 )),
                 List.of()
         ));
-        assertThat(comSolido.componentes().manureKgNh3Ha()).isGreaterThan(BigDecimal.ZERO);
 
-        AmoniaResultado comLiquido = calcular(new EntradaAmoniaRequest(
+        assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(new BigDecimal("0.683886"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("0.683886"));
+    }
+
+    @Test
+    void calculaManureLiquidoDePigsComDensidade() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
                 null,
                 List.of(),
                 List.of(new ManureEntrada(
@@ -76,9 +121,14 @@ class AmoniaBrMotorTest {
                 )),
                 List.of()
         ));
-        assertThat(comLiquido.componentes().manureKgNh3Ha()).isGreaterThan(BigDecimal.ZERO);
 
-        AmoniaResultado comPoultry = calcular(new EntradaAmoniaRequest(
+        assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(new BigDecimal("3.048935"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("3.048935"));
+    }
+
+    @Test
+    void calculaManureDePoultryComValorDoMd() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
                 null,
                 List.of(),
                 List.of(new ManureEntrada(
@@ -91,9 +141,14 @@ class AmoniaBrMotorTest {
                 )),
                 List.of()
         ));
-        assertThat(comPoultry.componentes().manureKgNh3Ha()).isGreaterThan(BigDecimal.ZERO);
 
-        AmoniaResultado comPercentualZero = calcular(new EntradaAmoniaRequest(
+        assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(new BigDecimal("6.472143"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("6.472143"));
+    }
+
+    @Test
+    void zeraManureQuandoFatorSazonalPercentualZero() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
                 null,
                 List.of(),
                 List.of(new ManureEntrada(
@@ -106,7 +161,59 @@ class AmoniaBrMotorTest {
                 )),
                 List.of()
         ));
-        assertThat(comPercentualZero.componentes().manureKgNh3Ha()).isEqualByComparingTo(BigDecimal.ZERO);
+
+        assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void converteVinhacaDeLitrosEMilimetrosParaMetroCubicoPorHectare() {
+        AmoniaResultado porLitros = calcular(new EntradaAmoniaRequest(
+                null,
+                List.of(),
+                List.of(),
+                List.of(new VinhacaEntrada(new BigDecimal("120000"), UnidadeAplicacao.L_HA, null))
+        ));
+        AmoniaResultado porMilimetros = calcular(new EntradaAmoniaRequest(
+                null,
+                List.of(),
+                List.of(),
+                List.of(new VinhacaEntrada(new BigDecimal("12"), UnidadeAplicacao.MM_LAMINA, null))
+        ));
+
+        assertThat(porLitros.componentes().vinhacaKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(porMilimetros.componentes().vinhacaKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
+    }
+
+    @Test
+    void somaComponentesECalculaTotaisPorTalhaoEPorTonelada() {
+        AmoniaResultado resultado = motor.calcular(new EntradaAmoniaRequest(
+                new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("7.1")),
+                List.of(new FertilizanteMineralEntrada(
+                        "UREA",
+                        GrupoFertilizante.UREA,
+                        new BigDecimal("100"),
+                        UnidadeAplicacao.KG_HA,
+                        null,
+                        new BigDecimal("46")
+                )),
+                List.of(new ManureEntrada(
+                        GrupoAnimal.CATTLE,
+                        TipoManure.STAPLE_MANURE,
+                        new BigDecimal("1"),
+                        UnidadeAplicacao.TON_HA,
+                        null,
+                        new BigDecimal("100")
+                )),
+                List.of(new VinhacaEntrada(new BigDecimal("120"), UnidadeAplicacao.M3_HA, null))
+        ), new BigDecimal("30"), new BigDecimal("72"));
+
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(resultado.componentes().vinhacaKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(new BigDecimal("0.683886"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("26.955315"));
+        assertThat(resultado.totalKgNh3Talhao()).isEqualByComparingTo(new BigDecimal("808.659450"));
+        assertThat(resultado.porToneladaKgNh3()).isEqualByComparingTo(new BigDecimal("0.374379"));
     }
 
     @Test

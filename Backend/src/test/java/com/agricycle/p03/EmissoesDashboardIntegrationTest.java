@@ -1,0 +1,108 @@
+package com.agricycle.p03;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
+
+    @Test
+    void calculoDeAmoniaUsaEntradaEstruturadaEPreservaSnapshotDoResultado() throws Exception {
+        String token = tokenUsuario("emissoes@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Emissoes", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("30"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode comEntrada = putOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, entradaAmoniaCompleta());
+        assertThat(comEntrada.get("estado").asText()).isEqualTo("PRONTO_PARA_CALCULO");
+        assertThat(comEntrada.get("entradaAmonia").get("vinhacas").get(0).get("volume").decimalValue()).isEqualByComparingTo(new BigDecimal("120"));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", token, null);
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
+        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(calculado.get("resultado").get("componentes").get("vinhacaKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(calculado.get("resultado").get("componentes").get("manureKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("0.683886"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.955315"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
+        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+
+        putOk("/api/fazendas/" + fazenda.get("id").asText(), token, java.util.Map.of(
+                "nome", "Fazenda Emissoes Editada",
+                "hectaresTotais", new BigDecimal("120"),
+                "hectaresProdutivos", new BigDecimal("90"),
+                "produtividadeTonHa", new BigDecimal("90"),
+                "localizacao", "Linha rural"
+        ));
+
+        JsonNode historico = getOk("/api/emissoes/cadastros/" + cadastro.get("id").asText(), token);
+        assertThat(historico.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+    }
+
+    @Test
+    void dashboardsAgregamResultadosAtivosPorPeriodoEAplicamFiltros() throws Exception {
+        String token = tokenUsuario("dashboard@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Dashboard", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhaoA = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("10"), culturaId);
+        JsonNode talhaoB = criarTalhao(token, fazenda.get("id").asText(), "Talhao B", new BigDecimal("20"), culturaId);
+
+        calcularVinhaca(token, talhaoA.get("id").asText(), LocalDate.of(2026, 2, 10), new BigDecimal("120"));
+        calcularVinhaca(token, talhaoB.get("id").asText(), LocalDate.of(2026, 8, 10), new BigDecimal("120"));
+
+        JsonNode semestral = getOk("/api/dashboards/semestral", token);
+        assertThat(semestral).hasSize(2);
+        assertThat(semestral.get(0).get("rotulo").asText()).isEqualTo("2026 - 1 semestre");
+        assertThat(semestral.get(0).get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("166.114290"));
+        assertThat(semestral.get(0).get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(semestral.get(0).get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.230714"));
+        assertThat(semestral.get(0).get("cadastros").asInt()).isEqualTo(1);
+        assertThat(semestral.get(1).get("rotulo").asText()).isEqualTo("2026 - 2 semestre");
+        assertThat(semestral.get(1).get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("332.228580"));
+
+        JsonNode anual = getOk("/api/dashboards/anual", token);
+        assertThat(anual).hasSize(1);
+        assertThat(anual.get(0).get("rotulo").asText()).isEqualTo("2026");
+        assertThat(anual.get(0).get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("498.342870"));
+        assertThat(anual.get(0).get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
+        assertThat(anual.get(0).get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.230714"));
+        assertThat(anual.get(0).get("cadastros").asInt()).isEqualTo(2);
+
+        JsonNode filtradoPorTalhao = getOk("/api/dashboards/anual?talhaoId=" + talhaoA.get("id").asText(), token);
+        assertThat(filtradoPorTalhao).hasSize(1);
+        assertThat(filtradoPorTalhao.get(0).get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("166.114290"));
+        assertThat(filtradoPorTalhao.get(0).get("cadastros").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void recalcularCadastroSubstituiResultadoAtivoNoDashboard() throws Exception {
+        String token = tokenUsuario("recalculo@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Recalculo", new BigDecimal("100"), new BigDecimal("80"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 3, 10));
+
+        putOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, entradaAmoniaSomenteVinhaca(new BigDecimal("120")));
+        postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", token, null);
+
+        putOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, entradaAmoniaSomenteVinhaca(new BigDecimal("50")));
+        JsonNode recalculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", token, null);
+        assertThat(recalculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("6.921429"));
+
+        JsonNode anual = getOk("/api/dashboards/anual", token);
+        assertThat(anual).hasSize(1);
+        assertThat(anual.get(0).get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("69.214290"));
+        assertThat(anual.get(0).get("cadastros").asInt()).isEqualTo(1);
+    }
+
+    private void calcularVinhaca(String token, String talhaoId, LocalDate dataReferencia, BigDecimal volumeM3Ha) throws Exception {
+        JsonNode cadastro = criarCadastro(token, talhaoId, dataReferencia);
+        putOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, entradaAmoniaSomenteVinhaca(volumeM3Ha));
+        postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", token, null);
+    }
+}
