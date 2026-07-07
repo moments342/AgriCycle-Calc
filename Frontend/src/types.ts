@@ -1,3 +1,5 @@
+import type { EntradaAmoniaRequest } from "./amoniaIntake";
+
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
 
@@ -43,29 +45,29 @@ export type Talhao = {
   status: string;
 };
 
-export type Pergunta = {
-  chave: string;
-  rotulo: string;
-  unidade: string;
-  obrigatoria: boolean;
-  valorPadrao?: number | null;
-  ajuda: string;
+export type AmoniaComponentes = {
+  fertilizantesMineraisKgNh3Ha: number;
+  vinhacaKgNh3Ha: number;
+  manureKgNh3Ha: number;
 };
 
-export type Questionario = {
-  versaoMotor: string;
-  perguntas: Pergunta[];
+export type DetalheCalculoAmonia = {
+  componente: string;
+  item: string;
+  emissaoKgNh3Ha: number;
+  valores: Record<string, number>;
 };
 
 export type Resultado = {
   id: string;
   versaoMotor: string;
-  emissaoTotalKgCo2e: number;
-  emissaoPorHectareKgCo2e: number;
-  emissaoPorToneladaKgCo2e: number;
+  componentes: AmoniaComponentes;
+  totalKgNh3Ha: number;
+  totalKgNh3Talhao: number;
+  porToneladaKgNh3: number;
   statusCalculo: string;
-  alertas?: string;
-  valoresPadrao?: string;
+  detalhes: DetalheCalculoAmonia[];
+  alertas: string[];
 };
 
 export type CadastroEmissao = {
@@ -77,7 +79,7 @@ export type CadastroEmissao = {
   dataReferencia: string;
   estado: string;
   status: string;
-  respostas: Record<string, number>;
+  entradaAmonia?: EntradaAmoniaRequest | null;
   resultado?: Resultado | null;
 };
 
@@ -85,8 +87,8 @@ export type IndicadorPeriodo = {
   rotulo: string;
   ano: number;
   semestre?: number | null;
-  emissaoTotalKgCo2e: number;
-  emissaoPorHectareKgCo2e: number;
-  emissaoPorToneladaKgCo2e: number;
+  totalKgNh3Talhao: number;
+  totalKgNh3Ha: number;
+  porToneladaKgNh3: number;
   cadastros: number;
 };

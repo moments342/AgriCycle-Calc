@@ -1,8 +1,111 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Pergunta, Talhao, Usuario } from "./types";
+import { toEntradaAmoniaRequest } from "./amoniaIntake";
+import type {
+  AmoniaIntake,
+  CondicaoClimatica,
+  GrupoAnimal,
+  GrupoFertilizante,
+  TipoManure,
+  UnidadeAplicacao,
+} from "./amoniaIntake";
+import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
+type SelectOption<T extends string> = { value: T; label: string };
+
+const CONDICOES_CLIMATICAS: SelectOption<CondicaoClimatica>[] = [
+  { value: "COOL", label: "Frio" },
+  { value: "TEMPERATE", label: "Temperado" },
+  { value: "WARM", label: "Quente" },
+];
+
+const GRUPOS_FERTILIZANTE: SelectOption<GrupoFertilizante>[] = [
+  { value: "UREA", label: "Ureia" },
+  { value: "AMMONIUM_NITRATE_AN", label: "Nitrato de amonio" },
+  { value: "AMMONIUM_PHOSPHATE_AP", label: "Fosfato de amonio" },
+  { value: "AMMONIUM_SULPHATE_AS", label: "Sulfato de amonio" },
+  { value: "CALCIUM_AMMONIUM_NITRATE_CAN", label: "Nitrato de calcio e amonio" },
+  { value: "NPK_FERTILIZER", label: "NPK" },
+  { value: "NP_FERTILIZER", label: "NP" },
+  { value: "NK_FERTILIZER", label: "NK" },
+  { value: "N_SOLUTIONS", label: "Solucoes nitrogenadas" },
+  { value: "ANHYDROUS_AMMONIA", label: "Amonia anidra" },
+  { value: "OTHER_STRAIGHT_COMPOUNDS", label: "Outros compostos" },
+];
+
+const UNIDADES_FERTILIZANTE: SelectOption<UnidadeAplicacao>[] = [
+  { value: "KG_HA", label: "kg/ha" },
+  { value: "L_HA", label: "L/ha" },
+];
+
+const GRUPOS_ANIMAIS: SelectOption<GrupoAnimal>[] = [
+  { value: "CATTLE", label: "Bovinos" },
+  { value: "PIGS", label: "Suinos" },
+  { value: "POULTRY", label: "Aves" },
+];
+
+const TIPOS_MANURE: Array<SelectOption<TipoManure> & { grupoAnimal: GrupoAnimal }> = [
+  { grupoAnimal: "CATTLE", value: "LIQUID_MANURE", label: "Dejeto liquido" },
+  { grupoAnimal: "CATTLE", value: "LOW_EXCREMENT_LIQUID_MANURE", label: "Dejeto liquido baixo excremento" },
+  { grupoAnimal: "CATTLE", value: "STAPLE_MANURE", label: "Esterco empilhado" },
+  { grupoAnimal: "CATTLE", value: "SOLID_MANURE_FORM_LOOSE_HOUSING", label: "Esterco solido alojamento livre" },
+  { grupoAnimal: "PIGS", value: "LIQUID_MANURE", label: "Dejeto liquido" },
+  { grupoAnimal: "PIGS", value: "SOLID_MANURE", label: "Esterco solido" },
+  { grupoAnimal: "POULTRY", value: "BROILER_MANURE", label: "Cama de frango" },
+  { grupoAnimal: "POULTRY", value: "LAYING_HEN_MANURE", label: "Dejeto de poedeiras" },
+  { grupoAnimal: "POULTRY", value: "LAYING_HEN_LITTER", label: "Cama de poedeiras" },
+  { grupoAnimal: "POULTRY", value: "DRIED_POULTRY_LITTER", label: "Cama de aves seca" },
+];
+
+const UNIDADES_MANURE: SelectOption<UnidadeAplicacao>[] = [
+  { value: "KG_HA", label: "kg/ha" },
+  { value: "TON_HA", label: "t/ha" },
+  { value: "L_HA", label: "L/ha" },
+  { value: "M3_HA", label: "m3/ha" },
+];
+
+const UNIDADES_VINHACA: SelectOption<UnidadeAplicacao>[] = [
+  { value: "M3_HA", label: "m3/ha" },
+  { value: "L_HA", label: "L/ha" },
+  { value: "MM_LAMINA", label: "mm lamina" },
+];
+
+function criarAmoniaIntakeInicial(): AmoniaIntake {
+  return {
+    contexto: {
+      condicaoClimatica: "WARM",
+      phSolo: 7,
+    },
+    fertilizantesMinerais: [
+      {
+        fertilizante: "Ureia",
+        grupoCalculo: "UREA",
+        quantidade: 0,
+        unidade: "KG_HA",
+        densidadeKgM3: null,
+        percentualN: 45,
+      },
+    ],
+    dejetosAnimais: [
+      {
+        grupoAnimal: "CATTLE",
+        tipo: "LIQUID_MANURE",
+        quantidade: 0,
+        unidade: "M3_HA",
+        densidadeKgM3: 1000,
+        fatorSazonalPercentual: 100,
+      },
+    ],
+    vinhacas: [
+      {
+        volume: 0,
+        unidade: "M3_HA",
+        nitrogenioTotalKgNM3: null,
+      },
+    ],
+  };
+}
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("agricycle-p03-token") ?? "");
@@ -296,8 +399,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [talhaoId, setTalhaoId] = useState("");
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
   const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
-  const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
-  const [respostas, setRespostas] = useState<Record<string, number>>({});
+  const [intake, setIntake] = useState<AmoniaIntake>(() => criarAmoniaIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -308,35 +410,43 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
     if (!talhaoId) return;
     try {
       setErro("");
-      const questionario = await api.questionario(token, talhaoId);
       const novoCadastro = await api.criarCadastro(token, { talhaoId, dataReferencia });
-      setPerguntas(questionario.perguntas);
       setCadastro(novoCadastro);
-      setRespostas({});
+      setIntake(criarAmoniaIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
     }
   }
 
-  async function salvar(calcular: boolean) {
+  async function salvarECalcular(event: React.FormEvent) {
+    event.preventDefault();
     if (!cadastro) return;
     try {
       setErro("");
-      const salvo = await api.salvarRespostas(token, cadastro.id, respostas);
-      const atualizado = calcular ? await api.calcular(token, salvo.id) : salvo;
+      const entrada = toEntradaAmoniaRequest(intake);
+      if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
+        setErro("Informe pelo menos uma aplicacao para calcular amonia.");
+        return;
+      }
+      const salvo = await api.salvarEntradaAmonia(token, cadastro.id, entrada);
+      const atualizado = await api.calcular(token, salvo.id);
       setCadastro(atualizado);
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel salvar as emissoes.");
+      setErro(error instanceof Error ? error.message : "Nao foi possivel calcular a amonia.");
     }
   }
 
   const talhoesDisponiveis = talhoes.filter((talhao) => fazendas.some((fazenda) => fazenda.id === talhao.fazendaId));
+  const fertilizante = intake.fertilizantesMinerais[0];
+  const dejeto = intake.dejetosAnimais[0];
+  const vinhaca = intake.vinhacas[0];
+  const tiposManureDisponiveis = TIPOS_MANURE.filter((option) => option.grupoAnimal === dejeto.grupoAnimal);
 
   return (
     <section>
-      <Header title="Emissoes" subtitle="Inicie um cadastro, preencha os dados e calcule o resultado." />
+      <Header title="Emissoes de amonia" subtitle="Inicie um cadastro, informe aplicacoes agricolas e calcule NH3." />
       {erro && <p className="error">{erro}</p>}
       {talhoesDisponiveis.length === 0 ? (
         <div className="empty">Crie uma fazenda e pelo menos um talhao antes de iniciar emissoes.</div>
@@ -357,30 +467,227 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         </div>
       )}
 
-      {cadastro && perguntas.length > 0 && (
-        <div className="panel">
-          <h2>Dados do cadastro</h2>
+      {cadastro && (
+        <form className="panel" onSubmit={salvarECalcular}>
+          <h2>Entrada de amonia</h2>
           <div className="question-grid">
-            {perguntas.map((pergunta) => (
-              <label key={pergunta.chave}>
-                <span>{pergunta.rotulo} <small>{pergunta.unidade}</small></span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={respostas[pergunta.chave] ?? ""}
-                  placeholder={pergunta.valorPadrao == null ? "" : String(pergunta.valorPadrao)}
-                  onChange={(event) => setRespostas({ ...respostas, [pergunta.chave]: Number(event.target.value) })}
-                  required={pergunta.obrigatoria}
-                />
-                <small>{pergunta.ajuda}</small>
-              </label>
-            ))}
+            <label>
+              <span>Condicao climatica</span>
+              <select
+                value={intake.contexto.condicaoClimatica}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    contexto: { ...state.contexto, condicaoClimatica: event.target.value as CondicaoClimatica },
+                  }))
+                }
+              >
+                {CONDICOES_CLIMATICAS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="pH do solo"
+              value={intake.contexto.phSolo}
+              onChange={(phSolo) => setIntake((state) => ({ ...state, contexto: { ...state.contexto, phSolo } }))}
+            />
+          </div>
+
+          <h3>Fertilizantes minerais</h3>
+          <div className="question-grid">
+            <Input
+              label="Fertilizante aplicado"
+              value={fertilizante.fertilizante}
+              onChange={(fertilizanteAplicado) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], fertilizante: fertilizanteAplicado }],
+                }))
+              }
+            />
+            <label>
+              <span>Grupo de calculo</span>
+              <select
+                value={fertilizante.grupoCalculo}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], grupoCalculo: event.target.value as GrupoFertilizante }],
+                  }))
+                }
+              >
+                {GRUPOS_FERTILIZANTE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="Quantidade"
+              value={fertilizante.quantidade}
+              required={false}
+              onChange={(quantidade) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], quantidade }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={fertilizante.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_FERTILIZANTE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="N (%)"
+              value={fertilizante.percentualN ?? 0}
+              onChange={(percentualN) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], percentualN }],
+                }))
+              }
+            />
+            <OptionalNumberInput
+              label="Densidade se L/ha (kg/m3)"
+              value={fertilizante.densidadeKgM3}
+              onChange={(densidadeKgM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], densidadeKgM3 }],
+                }))
+              }
+            />
+          </div>
+
+          <h3>Dejetos animais</h3>
+          <div className="question-grid">
+            <label>
+              <span>Grupo animal</span>
+              <select
+                value={dejeto.grupoAnimal}
+                onChange={(event) =>
+                  setIntake((state) => {
+                    const grupoAnimal = event.target.value as GrupoAnimal;
+                    const tipo = TIPOS_MANURE.find((option) => option.grupoAnimal === grupoAnimal)?.value ?? state.dejetosAnimais[0].tipo;
+                    return {
+                      ...state,
+                      dejetosAnimais: [{ ...state.dejetosAnimais[0], grupoAnimal, tipo }],
+                    };
+                  })
+                }
+              >
+                {GRUPOS_ANIMAIS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>Tipo</span>
+              <select
+                value={dejeto.tipo}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    dejetosAnimais: [{ ...state.dejetosAnimais[0], tipo: event.target.value as TipoManure }],
+                  }))
+                }
+              >
+                {tiposManureDisponiveis.map((option) => <option key={`${option.grupoAnimal}-${option.value}`} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="Quantidade"
+              value={dejeto.quantidade}
+              required={false}
+              onChange={(quantidade) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], quantidade }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={dejeto.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    dejetosAnimais: [{ ...state.dejetosAnimais[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_MANURE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <OptionalNumberInput
+              label="Densidade (kg/m3)"
+              value={dejeto.densidadeKgM3}
+              onChange={(densidadeKgM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], densidadeKgM3 }],
+                }))
+              }
+            />
+            <NumberInput
+              label="Fator sazonal (%)"
+              value={dejeto.fatorSazonalPercentual ?? 100}
+              onChange={(fatorSazonalPercentual) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], fatorSazonalPercentual }],
+                }))
+              }
+            />
+          </div>
+
+          <h3>Vinhaca</h3>
+          <div className="question-grid">
+            <NumberInput
+              label="Volume"
+              value={vinhaca.volume}
+              required={false}
+              onChange={(volume) =>
+                setIntake((state) => ({
+                  ...state,
+                  vinhacas: [{ ...state.vinhacas[0], volume }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={vinhaca.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    vinhacas: [{ ...state.vinhacas[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_VINHACA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <OptionalNumberInput
+              label="N total opcional (kg N/m3)"
+              value={vinhaca.nitrogenioTotalKgNM3}
+              onChange={(nitrogenioTotalKgNM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  vinhacas: [{ ...state.vinhacas[0], nitrogenioTotalKgNM3 }],
+                }))
+              }
+            />
           </div>
           <div className="actions">
-            <button className="ghost-button" onClick={() => salvar(false)}>Salvar rascunho</button>
-            <button className="primary-button" onClick={() => salvar(true)}>Calcular</button>
+            <button className="primary-button">Salvar e calcular amonia</button>
           </div>
-        </div>
+        </form>
       )}
 
       <div className="panel">
@@ -391,9 +698,14 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
               <span>{item.dataReferencia} | {item.estado}</span>
               {item.resultado ? (
-                <small>
-                  Total: {formatNumber(item.resultado.emissaoTotalKgCo2e)} kg CO2e | ha: {formatNumber(item.resultado.emissaoPorHectareKgCo2e)} | t: {formatNumber(item.resultado.emissaoPorToneladaKgCo2e)}
-                </small>
+                <>
+                  <small>
+                    Total: {formatNumber(item.resultado.totalKgNh3Talhao)} kg NH3 | ha: {formatNumber(item.resultado.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(item.resultado.porToneladaKgNh3)} kg NH3/t
+                  </small>
+                  <small>
+                    Componentes: fertilizantes {formatNumber(item.resultado.componentes.fertilizantesMineraisKgNh3Ha)} | vinhaca {formatNumber(item.resultado.componentes.vinhacaKgNh3Ha)} | dejetos {formatNumber(item.resultado.componentes.manureKgNh3Ha)} kg NH3/ha
+                  </small>
+                </>
               ) : (
                 <small>Sem resultado calculado</small>
               )}
@@ -481,8 +793,8 @@ function DashboardList({ title, data }: { title: string; data: IndicadorPeriodo[
         {data.map((item) => (
           <article key={item.rotulo}>
             <strong>{item.rotulo}</strong>
-            <span>Total: {formatNumber(item.emissaoTotalKgCo2e)} kg CO2e</span>
-            <small>ha: {formatNumber(item.emissaoPorHectareKgCo2e)} | t: {formatNumber(item.emissaoPorToneladaKgCo2e)} | cadastros: {item.cadastros}</small>
+            <span>Total: {formatNumber(item.totalKgNh3Talhao)} kg NH3</span>
+            <small>ha: {formatNumber(item.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(item.porToneladaKgNh3)} kg NH3/t | cadastros: {item.cadastros}</small>
           </article>
         ))}
       </div>
@@ -518,11 +830,25 @@ function Input({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-function NumberInput({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function NumberInput({ label, value, onChange, required = true }: { label: string; value: number; onChange: (value: number) => void; required?: boolean }) {
   return (
     <label>
       <span>{label}</span>
-      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required />
+      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required={required} />
+    </label>
+  );
+}
+
+function OptionalNumberInput({ label, value, onChange }: { label: string; value: number | null; onChange: (value: number | null) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        step="0.01"
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
+      />
     </label>
   );
 }

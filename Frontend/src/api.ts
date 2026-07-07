@@ -4,10 +4,10 @@ import type {
   EntradaResponse,
   Fazenda,
   IndicadorPeriodo,
-  Questionario,
   Talhao,
   Usuario,
 } from "./types";
+import type { EntradaAmoniaRequest } from "./amoniaIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -57,15 +57,14 @@ export const api = {
   listarTalhoes: (token: string, fazendaId: string) => request<Talhao[]>(`/api/fazendas/${fazendaId}/talhoes`, { token }),
   criarTalhao: (token: string, fazendaId: string, input: { nome: string; hectares: number; culturaId: string }) =>
     request<Talhao>(`/api/fazendas/${fazendaId}/talhoes`, { method: "POST", token, body: JSON.stringify(input) }),
-  questionario: (token: string, talhaoId: string) => request<Questionario>(`/api/emissoes/questionario?talhaoId=${talhaoId}`, { token }),
   listarCadastros: (token: string) => request<CadastroEmissao[]>("/api/emissoes/cadastros", { token }),
   criarCadastro: (token: string, input: { talhaoId: string; dataReferencia: string }) =>
     request<CadastroEmissao>("/api/emissoes/cadastros", { method: "POST", token, body: JSON.stringify(input) }),
-  salvarRespostas: (token: string, id: string, respostas: Record<string, number>) =>
-    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/respostas`, {
+  salvarEntradaAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-amonia`, {
       method: "PUT",
       token,
-      body: JSON.stringify({ respostas }),
+      body: JSON.stringify(entrada),
     }),
   calcular: (token: string, id: string) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular`, { method: "POST", token, body: JSON.stringify({}) }),

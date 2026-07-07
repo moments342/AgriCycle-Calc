@@ -1,0 +1,38 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api, API_URL } from "./api";
+import type { EntradaAmoniaRequest } from "./amoniaIntake";
+
+describe("api de emissoes", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: "cadastro-1", estado: "PRONTO_PARA_CALCULO" }),
+      }),
+    );
+  });
+
+  it("salva entrada estruturada de amonia no endpoint atual do backend", async () => {
+    const entrada: EntradaAmoniaRequest = {
+      contexto: { condicaoClimatica: "WARM", phSolo: 7 },
+      fertilizantesMinerais: [],
+      manures: [],
+      vinhacas: [{ volume: 50, unidade: "M3_HA", nitrogenioTotalKgNM3: null }],
+    };
+
+    await api.salvarEntradaAmonia("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/entrada-amonia`);
+    expect(options).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+});
