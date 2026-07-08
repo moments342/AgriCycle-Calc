@@ -127,6 +127,15 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "fosforo_agua_por_tonelada_kg_p", nullable = false)
     private BigDecimal fosforoAguaPorToneladaKgP;
 
+    @Column(name = "luc_brluc_co2_kg_ha_ano", nullable = false)
+    private BigDecimal lucBrlucCo2KgHaAno;
+
+    @Column(name = "luc_brluc_co2_kg_talhao_ano", nullable = false)
+    private BigDecimal lucBrlucCo2KgTalhaoAno;
+
+    @Column(name = "luc_brluc_co2_por_tonelada_kg", nullable = false)
+    private BigDecimal lucBrlucCo2PorToneladaKg;
+
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
@@ -174,6 +183,9 @@ public class ResultadoEmissao extends EntidadeComId {
         this.fosforoAguaKgPHaAno = resultado.fosforoAguaKgPHaAno();
         this.fosforoAguaKgPTalhaoAno = resultado.fosforoAguaKgPTalhaoAno();
         this.fosforoAguaPorToneladaKgP = resultado.fosforoAguaPorToneladaKgP();
+        this.lucBrlucCo2KgHaAno = resultado.lucBrlucCo2KgHaAno();
+        this.lucBrlucCo2KgTalhaoAno = resultado.lucBrlucCo2KgTalhaoAno();
+        this.lucBrlucCo2PorToneladaKg = resultado.lucBrlucCo2PorToneladaKg();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
         this.criadoEm = Tempo.agora();
@@ -301,6 +313,18 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public BigDecimal getFosforoAguaPorToneladaKgP() {
         return fosforoAguaPorToneladaKgP;
+    }
+
+    public BigDecimal getLucBrlucCo2KgHaAno() {
+        return lucBrlucCo2KgHaAno;
+    }
+
+    public BigDecimal getLucBrlucCo2KgTalhaoAno() {
+        return lucBrlucCo2KgTalhaoAno;
+    }
+
+    public BigDecimal getLucBrlucCo2PorToneladaKg() {
+        return lucBrlucCo2PorToneladaKg;
     }
 
     public String getVersaoMotor() {

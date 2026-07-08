@@ -3,10 +3,11 @@ import type { CategoriaFatorEmissaoBiomassa, EntradaBiomassaQueimadaRequest, Tip
 import type { CulturaFcrCarbonUptake, EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
+import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC";
 
 export type Usuario = {
   id: string;
@@ -184,6 +185,26 @@ export type FosforoAguaResultado = {
   alertas: string[];
 };
 
+export type DetalheCalculoLucBrluc = {
+  item: string;
+  emissaoKgCo2HaAno: number;
+  valores: Record<string, number>;
+};
+
+export type LucBrlucResultado = {
+  versaoMotor: string;
+  emissaoLucTco2HaAno: number;
+  fonteLuc?: string | null;
+  periodoBrluc?: string | null;
+  produtoAgricola?: string | null;
+  geografiaBrluc?: string | null;
+  co2LucKgHaAno: number;
+  co2LucKgTalhaoAno: number;
+  porToneladaKgCo2: number;
+  detalhes: DetalheCalculoLucBrluc[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -210,12 +231,17 @@ export type Resultado = {
   fosforoAguaKgPHaAno?: number | null;
   fosforoAguaKgPTalhaoAno?: number | null;
   fosforoAguaPorToneladaKgP?: number | null;
+  lucBrluc?: LucBrlucResultado | null;
+  lucBrlucCo2KgHaAno?: number | null;
+  lucBrlucCo2KgTalhaoAno?: number | null;
+  lucBrlucCo2PorToneladaKg?: number | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
   detalhesCo2Fossil?: DetalheCalculoCo2Fossil[];
   detalhesBiomassaQueimada?: DetalheCalculoBiomassaQueimada[];
   detalhesFosforoAgua?: DetalheCalculoFosforoAgua[];
+  detalhesLucBrluc?: DetalheCalculoLucBrluc[];
   alertas: string[];
 };
 
@@ -234,6 +260,7 @@ export type CadastroEmissao = {
   entradaCo2Fossil?: EntradaCo2FossilRequest | null;
   entradaBiomassaQueimada?: EntradaBiomassaQueimadaRequest | null;
   entradaFosforoAgua?: EntradaFosforoAguaRequest | null;
+  entradaLucBrluc?: EntradaLucBrlucRequest | null;
   resultado?: Resultado | null;
 };
 

@@ -16,6 +16,9 @@ import com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil;
 import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.emissoes.fosforoagua.FosforoAguaResultado;
 import com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua;
+import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
+import com.agricycle.p03.emissoes.lucbrluc.LucBrlucResultado;
+import com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -34,6 +37,7 @@ class EmissaoWorkflow {
     private final MotorCo2Fossil motorCo2Fossil;
     private final MotorBiomassaQueimada motorBiomassaQueimada;
     private final MotorFosforoAgua motorFosforoAgua;
+    private final MotorLucBrluc motorLucBrluc;
     private final ObjectMapper objectMapper;
 
     EmissaoWorkflow(
@@ -44,6 +48,7 @@ class EmissaoWorkflow {
             MotorCo2Fossil motorCo2Fossil,
             MotorBiomassaQueimada motorBiomassaQueimada,
             MotorFosforoAgua motorFosforoAgua,
+            MotorLucBrluc motorLucBrluc,
             ObjectMapper objectMapper
     ) {
         this.cadastroRepository = cadastroRepository;
@@ -53,6 +58,7 @@ class EmissaoWorkflow {
         this.motorCo2Fossil = motorCo2Fossil;
         this.motorBiomassaQueimada = motorBiomassaQueimada;
         this.motorFosforoAgua = motorFosforoAgua;
+        this.motorLucBrluc = motorLucBrluc;
         this.objectMapper = objectMapper;
     }
 
@@ -116,6 +122,18 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarEntradaLucBrluc(CadastroEmissao cadastro, EntradaLucBrlucRequest entrada) {
+        try {
+            calcularResultadoLucBrluc(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.LUC_BRLUC);
+            cadastro.definirEstado(EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
+            desativarResultados(cadastro);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao calcular(CadastroEmissao cadastro) {
         return switch (cadastro.getTipoCalculo()) {
             case AMONIA_BR -> calcularAmonia(cadastro);
@@ -123,6 +141,7 @@ class EmissaoWorkflow {
             case CO2_FOSSIL -> calcularCo2Fossil(cadastro);
             case BIOMASSA_QUEIMADA -> calcularBiomassaQueimada(cadastro);
             case FOSFORO_AGUA -> calcularFosforoAgua(cadastro);
+            case LUC_BRLUC -> calcularLucBrluc(cadastro);
         };
     }
 
@@ -211,6 +230,23 @@ class EmissaoWorkflow {
         }
     }
 
+    private CadastroEmissao calcularLucBrluc(CadastroEmissao cadastro) {
+        EntradaLucBrlucRequest entrada = entradaLucBrlucDoCadastro(cadastro);
+        if (entrada == null) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a entrada estruturada de LUC BRLUC antes de calcular.");
+        }
+        try {
+            LucBrlucResultado resultado = calcularResultadoLucBrluc(cadastro, entrada);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao salvarECalcularAmonia(CadastroEmissao cadastro, EntradaAmoniaRequest entrada) {
         try {
             AmoniaResultado resultado = calcularResultadoAmonia(cadastro, entrada);
@@ -276,6 +312,19 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarECalcularLucBrluc(CadastroEmissao cadastro, EntradaLucBrlucRequest entrada) {
+        try {
+            LucBrlucResultado resultado = calcularResultadoLucBrluc(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.LUC_BRLUC);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissaoResponse toResponse(CadastroEmissao cadastro) {
         ResultadoEmissaoResponse resultado = resultadoRepository.findFirstByCadastroIdAndAtivoTrue(cadastro.getId())
                 .map(this::toResultadoResponse)
@@ -295,11 +344,54 @@ class EmissaoWorkflow {
                 entradaCo2FossilDoCadastro(cadastro),
                 entradaBiomassaQueimadaDoCadastro(cadastro),
                 entradaFosforoAguaDoCadastro(cadastro),
+                entradaLucBrlucDoCadastro(cadastro),
                 resultado
         );
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {
+        if (resultado.getTipoCalculo() == TipoCalculoEmissao.LUC_BRLUC) {
+            LucBrlucResultado dados = fromJson(resultado.getResultadoJson(), LucBrlucResultado.class);
+            return new ResultadoEmissaoResponse(
+                    resultado.getId().toString(),
+                    resultado.getTipoCalculo().name(),
+                    dados.versaoMotor(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    dados,
+                    dados.co2LucKgHaAno(),
+                    dados.co2LucKgTalhaoAno(),
+                    dados.porToneladaKgCo2(),
+                    resultado.getStatusCalculo(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    dados.detalhes(),
+                    dados.alertas()
+            );
+        }
         if (resultado.getTipoCalculo() == TipoCalculoEmissao.FOSFORO_AGUA) {
             FosforoAguaResultado dados = fromJson(resultado.getResultadoJson(), FosforoAguaResultado.class);
             return new ResultadoEmissaoResponse(
@@ -328,12 +420,17 @@ class EmissaoWorkflow {
                     dados.fosforoAguaKgPHaAno(),
                     dados.fosforoAguaKgPTalhaoAno(),
                     dados.porToneladaKgP(),
+                    null,
+                    null,
+                    null,
+                    null,
                     resultado.getStatusCalculo(),
                     List.of(),
                     List.of(),
                     List.of(),
                     List.of(),
                     dados.detalhes(),
+                    List.of(),
                     dados.alertas()
             );
         }
@@ -365,11 +462,16 @@ class EmissaoWorkflow {
                     null,
                     null,
                     null,
+                    null,
+                    null,
+                    null,
+                    null,
                     resultado.getStatusCalculo(),
                     List.of(),
                     List.of(),
                     List.of(),
                     dados.detalhes(),
+                    List.of(),
                     List.of(),
                     dados.alertas()
             );
@@ -402,10 +504,15 @@ class EmissaoWorkflow {
                     null,
                     null,
                     null,
+                    null,
+                    null,
+                    null,
+                    null,
                     resultado.getStatusCalculo(),
                     List.of(),
                     List.of(),
                     dados.detalhes(),
+                    List.of(),
                     List.of(),
                     List.of(),
                     dados.alertas()
@@ -439,9 +546,14 @@ class EmissaoWorkflow {
                     null,
                     null,
                     null,
+                    null,
+                    null,
+                    null,
+                    null,
                     resultado.getStatusCalculo(),
                     List.of(),
                     dados.detalhes(),
+                    List.of(),
                     List.of(),
                     List.of(),
                     List.of(),
@@ -475,8 +587,13 @@ class EmissaoWorkflow {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
+                null,
                 resultado.getStatusCalculo(),
                 dados.detalhes(),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -505,6 +622,10 @@ class EmissaoWorkflow {
         return motorFosforoAgua.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
     }
 
+    private LucBrlucResultado calcularResultadoLucBrluc(CadastroEmissao cadastro, EntradaLucBrlucRequest entrada) {
+        return motorLucBrluc.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
+    }
+
     private void registrarResultado(CadastroEmissao cadastro, AmoniaResultado resultado) {
         desativarResultados(cadastro);
         ResultadoGerado gerado = new ResultadoGerado(
@@ -527,6 +648,9 @@ class EmissaoWorkflow {
                 resultado.totalKgNh3Ha(),
                 resultado.totalKgNh3Talhao(),
                 resultado.porToneladaKgNh3(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -583,6 +707,9 @@ class EmissaoWorkflow {
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 "CALCULADO",
                 String.join(", ", resultado.alertas())
         );
@@ -617,6 +744,9 @@ class EmissaoWorkflow {
                 resultado.co2FossilKg(),
                 resultado.co2FossilKgHa(),
                 resultado.porToneladaKgCo2(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -667,6 +797,9 @@ class EmissaoWorkflow {
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 "CALCULADO",
                 String.join(", ", resultado.alertas())
         );
@@ -709,6 +842,54 @@ class EmissaoWorkflow {
                 resultado.fosforoAguaKgPHaAno(),
                 resultado.fosforoAguaKgPTalhaoAno(),
                 resultado.porToneladaKgP(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                "CALCULADO",
+                String.join(", ", resultado.alertas())
+        );
+        resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
+    }
+
+    private void registrarResultado(CadastroEmissao cadastro, LucBrlucResultado resultado) {
+        desativarResultados(cadastro);
+        ResultadoGerado gerado = new ResultadoGerado(
+                TipoCalculoEmissao.LUC_BRLUC,
+                resultado.versaoMotor(),
+                cadastro.getDataReferencia(),
+                cadastro.getFazenda().getId(),
+                cadastro.getFazenda().getNome(),
+                cadastro.getTalhao().getId(),
+                cadastro.getTalhao().getNome(),
+                cadastro.getTalhao().getCultura().getId(),
+                cadastro.getTalhao().getCultura().getNome(),
+                cadastro.getTalhao().getHectares(),
+                cadastro.getFazenda().getProdutividadeTonHa(),
+                cadastro.getEntradaJson(),
+                toJson(resultado),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                resultado.co2LucKgHaAno(),
+                resultado.co2LucKgTalhaoAno(),
+                resultado.porToneladaKgCo2(),
                 "CALCULADO",
                 String.join(", ", resultado.alertas())
         );
@@ -755,6 +936,13 @@ class EmissaoWorkflow {
             return null;
         }
         return fromJson(cadastro.getEntradaJson(), EntradaFosforoAguaRequest.class);
+    }
+
+    private EntradaLucBrlucRequest entradaLucBrlucDoCadastro(CadastroEmissao cadastro) {
+        if (cadastro.getTipoCalculo() != TipoCalculoEmissao.LUC_BRLUC || cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
+            return null;
+        }
+        return fromJson(cadastro.getEntradaJson(), EntradaLucBrlucRequest.class);
     }
 
     private void marcarErro(CadastroEmissao cadastro) {

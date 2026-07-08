@@ -5,5 +5,6 @@ public enum TipoCalculoEmissao {
     CARBON_UPTAKE,
     CO2_FOSSIL,
     BIOMASSA_QUEIMADA,
-    FOSFORO_AGUA
+    FOSFORO_AGUA,
+    LUC_BRLUC
 }

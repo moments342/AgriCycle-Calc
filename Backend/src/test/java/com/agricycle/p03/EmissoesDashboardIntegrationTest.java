@@ -147,6 +147,35 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularLucBrlucComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("luc-brluc@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda LUC", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao LUC", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-luc-brluc", token, Map.of(
+                "emissaoLucTco2HaAno", new BigDecimal("1.23"),
+                "fonteLuc", "BRLUC",
+                "periodoBrluc", "2020-2040",
+                "produtoAgricola", "Cana-de-acucar",
+                "geografiaBrluc", "Ribeirao Preto/SP"
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("LUC_BRLUC");
+        assertThat(calculado.get("entradaLucBrluc").get("fonteLuc").asText()).isEqualTo("BRLUC");
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("LUC_BRLUC");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("luc-brluc-v1");
+        assertThat(calculado.get("resultado").get("lucBrluc").get("emissaoLucTco2HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("1.230000"));
+        assertThat(calculado.get("resultado").get("lucBrlucCo2KgHaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("1230.000000"));
+        assertThat(calculado.get("resultado").get("lucBrlucCo2KgTalhaoAno").decimalValue()).isEqualByComparingTo(new BigDecimal("12300.000000"));
+        assertThat(calculado.get("resultado").get("lucBrlucCo2PorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("17.083333"));
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

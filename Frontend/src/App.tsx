@@ -20,6 +20,10 @@ import {
   criarFosforoAguaIntakeInicial,
   toEntradaFosforoAguaRequest,
 } from "./fosforoAguaIntake";
+import {
+  criarLucBrlucIntakeInicial,
+  toEntradaLucBrlucRequest,
+} from "./lucBrlucIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -32,6 +36,7 @@ import type { BiomassaQueimadaIntake, CategoriaFatorEmissaoBiomassa, TipoResiduo
 import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
 import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { FosforoAguaIntake } from "./fosforoAguaIntake";
+import type { LucBrlucIntake } from "./lucBrlucIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
@@ -100,6 +105,7 @@ const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "CO2_FOSSIL", label: "CO2 fossil" },
   { value: "BIOMASSA_QUEIMADA", label: "Biomassa queimada" },
   { value: "FOSFORO_AGUA", label: "Fosforo agua" },
+  { value: "LUC_BRLUC", label: "LUC BRLUC" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -436,6 +442,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [co2FossilIntake, setCo2FossilIntake] = useState<Co2FossilIntake>(() => criarCo2FossilIntakeInicial());
   const [biomassaQueimadaIntake, setBiomassaQueimadaIntake] = useState<BiomassaQueimadaIntake>(() => criarBiomassaQueimadaIntakeInicial());
   const [fosforoAguaIntake, setFosforoAguaIntake] = useState<FosforoAguaIntake>(() => criarFosforoAguaIntakeInicial());
+  const [lucBrlucIntake, setLucBrlucIntake] = useState<LucBrlucIntake>(() => criarLucBrlucIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -453,6 +460,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setCo2FossilIntake(criarCo2FossilIntakeInicial());
       setBiomassaQueimadaIntake(criarBiomassaQueimadaIntakeInicial());
       setFosforoAguaIntake(criarFosforoAguaIntakeInicial());
+      setLucBrlucIntake(criarLucBrlucIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -521,6 +529,23 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "LUC_BRLUC") {
+        const entradaLucBrluc = toEntradaLucBrlucRequest(lucBrlucIntake);
+        const taxaLuc = entradaLucBrluc.emissaoLucTco2HaAno ?? 0;
+        if (taxaLuc < 0) {
+          setErro("Informe uma taxa de LUC maior ou igual a zero.");
+          return;
+        }
+        if (taxaLuc > 0 && (!entradaLucBrluc.fonteLuc || !entradaLucBrluc.periodoBrluc || !entradaLucBrluc.produtoAgricola || !entradaLucBrluc.geografiaBrluc)) {
+          setErro("Informe fonte, periodo, produto e geografia usados para obter a taxa LUC.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularLucBrluc(token, cadastro.id, entradaLucBrluc);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -548,7 +573,9 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
           ? "CO2 fossil"
           : tipoCalculo === "BIOMASSA_QUEIMADA"
             ? "biomassa queimada"
-            : "Fosforo agua";
+            : tipoCalculo === "FOSFORO_AGUA"
+              ? "Fosforo agua"
+              : "LUC BRLUC";
 
   return (
     <section>
@@ -920,7 +947,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 </label>
               </div>
             </>
-          ) : (
+          ) : tipoCalculo === "FOSFORO_AGUA" ? (
             <>
               <div className="question-grid">
                 <OptionalNumberInput
@@ -995,6 +1022,46 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
+          ) : (
+            <>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Taxa LUC (tCO2/ha*ano)"
+                  value={lucBrlucIntake.emissaoLucTco2HaAno}
+                  onChange={(emissaoLucTco2HaAno) =>
+                    setLucBrlucIntake((state) => ({ ...state, emissaoLucTco2HaAno }))
+                  }
+                />
+                <label>
+                  <span>Fonte LUC</span>
+                  <input
+                    value={lucBrlucIntake.fonteLuc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, fonteLuc: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Periodo BRLUC</span>
+                  <input
+                    value={lucBrlucIntake.periodoBrluc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, periodoBrluc: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Produto agricola</span>
+                  <input
+                    value={lucBrlucIntake.produtoAgricola}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, produtoAgricola: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Geografia BRLUC</span>
+                  <input
+                    value={lucBrlucIntake.geografiaBrluc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, geografiaBrluc: event.target.value }))}
+                  />
+                </label>
+              </div>
+            </>
           )}
           <div className="actions">
             <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
@@ -1026,6 +1093,15 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                     </small>
                     <small>
                       Solo erodido: {formatNumber(item.resultado.fosforoAgua?.soloErodidoKgHaAno)} kg/ha*ano | origem: {item.resultado.fosforoAgua?.origemSoloErodido ?? "-"}
+                    </small>
+                  </>
+                ) : item.resultado.tipoCalculo === "LUC_BRLUC" ? (
+                  <>
+                    <small>
+                      LUC: {formatNumber(item.resultado.lucBrlucCo2KgHaAno)} kg CO2/ha*ano | talhao: {formatNumber(item.resultado.lucBrlucCo2KgTalhaoAno)} kg CO2/ano | t: {formatNumber(item.resultado.lucBrlucCo2PorToneladaKg)} kg CO2/t
+                    </small>
+                    <small>
+                      Fonte: {item.resultado.lucBrluc?.fonteLuc ?? "-"} | geografia: {item.resultado.lucBrluc?.geografiaBrluc ?? "-"}
                     </small>
                   </>
                 ) : item.resultado.tipoCalculo === "CO2_FOSSIL" ? (

@@ -5,6 +5,7 @@ import com.agricycle.p03.emissoes.biomassaqueimada.EntradaBiomassaQueimadaReques
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
 import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
+import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -96,6 +97,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaFosforoAgua(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-luc-brluc")
+    public CadastroEmissaoResponse salvarEntradaLucBrluc(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaLucBrlucRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaLucBrluc(usuario.id(), id, request);
+    }
+
     @PostMapping("/cadastros/{id}/calcular")
     public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
@@ -150,6 +161,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularFosforoAgua(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-luc-brluc")
+    public CadastroEmissaoResponse salvarECalcularLucBrluc(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaLucBrlucRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularLucBrluc(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")

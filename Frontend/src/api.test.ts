@@ -5,6 +5,7 @@ import type { EntradaBiomassaQueimadaRequest } from "./biomassaQueimadaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
+import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -144,6 +145,28 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-fosforo-agua`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula luc brluc com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaLucBrlucRequest = {
+      emissaoLucTco2HaAno: 1.23,
+      fonteLuc: "BRLUC",
+      periodoBrluc: "2020-2040",
+      produtoAgricola: "Cana-de-acucar",
+      geografiaBrluc: "Ribeirao Preto/SP",
+    };
+
+    await api.salvarECalcularLucBrluc("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-luc-brluc`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

@@ -38,6 +38,9 @@ public record ResultadoGerado(
         BigDecimal fosforoAguaKgPHaAno,
         BigDecimal fosforoAguaKgPTalhaoAno,
         BigDecimal fosforoAguaPorToneladaKgP,
+        BigDecimal lucBrlucCo2KgHaAno,
+        BigDecimal lucBrlucCo2KgTalhaoAno,
+        BigDecimal lucBrlucCo2PorToneladaKg,
         String statusCalculo,
         String alertas
 ) {
