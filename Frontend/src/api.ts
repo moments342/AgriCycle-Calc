@@ -66,6 +66,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   calcular: (token: string, id: string) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular`, { method: "POST", token, body: JSON.stringify({}) }),
   dashboardSemestral: (token: string) => request<IndicadorPeriodo[]>("/api/dashboards/semestral", { token }),

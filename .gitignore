@@ -2,6 +2,7 @@
 /Planilhas/
 *.xlsx
 /P0.2/
+/CONTEXT.md
 
 # Segredos e configuracoes locais
 .env

@@ -31,19 +31,19 @@ public class EmissaoController {
     }
 
     @GetMapping("/cadastros")
-    public List<EmissaoService.CadastroResponse> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+    public List<CadastroEmissaoResponse> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.listar(usuario.id());
     }
 
     @PostMapping("/cadastros")
-    public EmissaoService.CadastroResponse criar(@AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody CriarCadastroRequest request) {
+    public CadastroEmissaoResponse criar(@AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody CriarCadastroRequest request) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.criar(usuario.id(), request.talhaoId(), request.dataReferencia());
     }
 
     @PutMapping("/cadastros/{id}/entrada-amonia")
-    public EmissaoService.CadastroResponse salvarEntradaAmonia(
+    public CadastroEmissaoResponse salvarEntradaAmonia(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable UUID id,
             @Valid @RequestBody EntradaAmoniaRequest request
@@ -53,19 +53,29 @@ public class EmissaoController {
     }
 
     @PostMapping("/cadastros/{id}/calcular")
-    public EmissaoService.CadastroResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
+    public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.calcular(usuario.id(), id);
     }
 
+    @PostMapping("/cadastros/{id}/calcular-amonia")
+    public CadastroEmissaoResponse salvarECalcularAmonia(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaAmoniaRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularAmonia(usuario.id(), id, request);
+    }
+
     @PostMapping("/cadastros/{id}/arquivar")
-    public EmissaoService.CadastroResponse arquivar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
+    public CadastroEmissaoResponse arquivar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.arquivar(usuario.id(), id);
     }
 
     @GetMapping("/cadastros/{id}")
-    public EmissaoService.CadastroResponse buscar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
+    public CadastroEmissaoResponse buscar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.buscar(usuario.id(), id);
     }

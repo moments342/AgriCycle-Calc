@@ -35,4 +35,25 @@ describe("api de emissoes", () => {
     expect(headers.get("Authorization")).toBe("Bearer token-123");
     expect(headers.get("Content-Type")).toBe("application/json");
   });
+
+  it("calcula amonia com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaAmoniaRequest = {
+      contexto: { condicaoClimatica: "WARM", phSolo: 7 },
+      fertilizantesMinerais: [],
+      manures: [],
+      vinhacas: [{ volume: 120, unidade: "M3_HA", nitrogenioTotalKgNM3: null }],
+    };
+
+    await api.salvarECalcularAmonia("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-amonia`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
 });

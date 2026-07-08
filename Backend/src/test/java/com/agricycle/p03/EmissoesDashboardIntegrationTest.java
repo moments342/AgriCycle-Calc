@@ -2,13 +2,59 @@ package com.agricycle.p03;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
+
+    @Test
+    void calcularAmoniaComEntradaExecutaWorkflowEmUmaChamada() throws Exception {
+        String token = tokenUsuario("workflow@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Workflow", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("30"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-amonia", token, entradaAmoniaCompleta());
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("entradaAmonia").get("vinhacas").get(0).get("volume").decimalValue()).isEqualByComparingTo(new BigDecimal("120"));
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.955315"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
+        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+    }
+
+    @Test
+    void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
+        String token = tokenUsuario("entrada-invalida@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Entrada Invalida", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("30"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        ResponseEntity<String> response = putResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, Map.of(
+                "contexto", Map.of("condicaoClimatica", "WARM", "phSolo", new BigDecimal("7.2")),
+                "fertilizantesMinerais", List.of(Map.of(
+                        "fertilizante", "UREA",
+                        "grupoCalculo", "UREA",
+                        "quantidade", new BigDecimal("100"),
+                        "unidade", "KG_HA"
+                )),
+                "manures", List.of(),
+                "vinhacas", List.of()
+        ));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(body(response).get("message").asText()).contains("percentualN");
+    }
 
     @Test
     void calculoDeAmoniaUsaEntradaEstruturadaEPreservaSnapshotDoResultado() throws Exception {
@@ -32,7 +78,7 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
         assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
 
-        putOk("/api/fazendas/" + fazenda.get("id").asText(), token, java.util.Map.of(
+        putOk("/api/fazendas/" + fazenda.get("id").asText(), token, Map.of(
                 "nome", "Fazenda Emissoes Editada",
                 "hectaresTotais", new BigDecimal("120"),
                 "hectaresProdutivos", new BigDecimal("90"),

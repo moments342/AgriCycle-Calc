@@ -429,8 +429,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
         return;
       }
-      const salvo = await api.salvarEntradaAmonia(token, cadastro.id, entrada);
-      const atualizado = await api.calcular(token, salvo.id);
+      const atualizado = await api.salvarECalcularAmonia(token, cadastro.id, entrada);
       setCadastro(atualizado);
       await onChange();
     } catch (error) {
