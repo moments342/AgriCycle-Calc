@@ -24,6 +24,11 @@ import {
   criarLucBrlucIntakeInicial,
   toEntradaLucBrlucRequest,
 } from "./lucBrlucIntake";
+import {
+  criarMetaisPesadosIntakeInicial,
+  somaMetaisPesadosValores,
+  toEntradaMetaisPesadosRequest,
+} from "./metaisPesadosIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -37,6 +42,7 @@ import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeI
 import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { FosforoAguaIntake } from "./fosforoAguaIntake";
 import type { LucBrlucIntake } from "./lucBrlucIntake";
+import type { MetaisPesadosIntake, MetaisPesadosValoresIntake } from "./metaisPesadosIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
@@ -106,6 +112,16 @@ const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "BIOMASSA_QUEIMADA", label: "Biomassa queimada" },
   { value: "FOSFORO_AGUA", label: "Fosforo agua" },
   { value: "LUC_BRLUC", label: "LUC BRLUC" },
+  { value: "METAIS_PESADOS", label: "Metais Pesados" },
+];
+
+const METAIS_PESADOS_CAMPOS: Array<{ key: keyof MetaisPesadosValoresIntake; label: string }> = [
+  { key: "cd", label: "Cd" },
+  { key: "cu", label: "Cu" },
+  { key: "pb", label: "Pb" },
+  { key: "cr", label: "Cr" },
+  { key: "hg", label: "Hg" },
+  { key: "as", label: "As" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -443,6 +459,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [biomassaQueimadaIntake, setBiomassaQueimadaIntake] = useState<BiomassaQueimadaIntake>(() => criarBiomassaQueimadaIntakeInicial());
   const [fosforoAguaIntake, setFosforoAguaIntake] = useState<FosforoAguaIntake>(() => criarFosforoAguaIntakeInicial());
   const [lucBrlucIntake, setLucBrlucIntake] = useState<LucBrlucIntake>(() => criarLucBrlucIntakeInicial());
+  const [metaisPesadosIntake, setMetaisPesadosIntake] = useState<MetaisPesadosIntake>(() => criarMetaisPesadosIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -461,6 +478,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setBiomassaQueimadaIntake(criarBiomassaQueimadaIntakeInicial());
       setFosforoAguaIntake(criarFosforoAguaIntakeInicial());
       setLucBrlucIntake(criarLucBrlucIntakeInicial());
+      setMetaisPesadosIntake(criarMetaisPesadosIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -546,6 +564,30 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "METAIS_PESADOS") {
+        const entradaMetaisPesados = toEntradaMetaisPesadosRequest(metaisPesadosIntake);
+        const temSoloMedido = entradaMetaisPesados.soloErodidoMedidoKgHaAno !== null && entradaMetaisPesados.soloErodidoMedidoKgHaAno > 0;
+        const temFatoresErosao = [
+          entradaMetaisPesados.kErodibilidade,
+          entradaMetaisPesados.lsDeclividade,
+          entradaMetaisPesados.c1FatorCultura,
+          entradaMetaisPesados.c2FatorPreparoSolo,
+          entradaMetaisPesados.rErosividade,
+        ].every((valor) => valor !== null && valor > 0);
+        const somaEntradasSolo =
+          somaMetaisPesadosValores(entradaMetaisPesados.entradaMineralMgHaAno) +
+          somaMetaisPesadosValores(entradaMetaisPesados.entradaManureMgHaAno) +
+          somaMetaisPesadosValores(entradaMetaisPesados.teorCropMgKgMateriaSeca);
+        if (!temSoloMedido && !temFatoresErosao && somaEntradasSolo <= 0) {
+          setErro("Informe solo erodido/fatores de erosao ou valores agregados por metal para calcular Metais Pesados.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularMetaisPesados(token, cadastro.id, entradaMetaisPesados);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -575,7 +617,9 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
             ? "biomassa queimada"
             : tipoCalculo === "FOSFORO_AGUA"
               ? "Fosforo agua"
-              : "LUC BRLUC";
+              : tipoCalculo === "LUC_BRLUC"
+                ? "LUC BRLUC"
+                : "Metais Pesados";
 
   return (
     <section>
@@ -1022,7 +1066,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
-          ) : (
+          ) : tipoCalculo === "LUC_BRLUC" ? (
             <>
               <div className="question-grid">
                 <OptionalNumberInput
@@ -1062,6 +1106,114 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 </label>
               </div>
             </>
+          ) : (
+            <>
+              <h3>Erosao para agua superficial</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Solo erodido medido (kg/ha*ano)"
+                  value={metaisPesadosIntake.soloErodidoMedidoKgHaAno}
+                  onChange={(soloErodidoMedidoKgHaAno) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, soloErodidoMedidoKgHaAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator acumulacao a"
+                  value={metaisPesadosIntake.fatorAcumulacao}
+                  onChange={(fatorAcumulacao) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorAcumulacao }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator erosao ate agua"
+                  value={metaisPesadosIntake.fatorErosaoAteAgua}
+                  onChange={(fatorErosaoAteAgua) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorErosaoAteAgua }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="K erodibilidade"
+                  value={metaisPesadosIntake.kErodibilidade}
+                  onChange={(kErodibilidade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, kErodibilidade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="LS declividade"
+                  value={metaisPesadosIntake.lsDeclividade}
+                  onChange={(lsDeclividade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, lsDeclividade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C1 cultura"
+                  value={metaisPesadosIntake.c1FatorCultura}
+                  onChange={(c1FatorCultura) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, c1FatorCultura }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C2 preparo solo"
+                  value={metaisPesadosIntake.c2FatorPreparoSolo}
+                  onChange={(c2FatorPreparoSolo) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, c2FatorPreparoSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Pratica conservacionista"
+                  value={metaisPesadosIntake.fatorPraticaConservacionista}
+                  onChange={(fatorPraticaConservacionista) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorPraticaConservacionista }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="R erosividade"
+                  value={metaisPesadosIntake.rErosividade}
+                  onChange={(rErosividade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, rErosividade }))
+                  }
+                />
+              </div>
+
+              <MetaisPesadosValoresInputs
+                title="Entrada mineral agregada (mg/ha*ano)"
+                values={metaisPesadosIntake.entradaMineralMgHaAno}
+                onChange={(entradaMineralMgHaAno) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, entradaMineralMgHaAno }))
+                }
+              />
+              <MetaisPesadosValoresInputs
+                title="Entrada por dejetos agregada (mg/ha*ano)"
+                values={metaisPesadosIntake.entradaManureMgHaAno}
+                onChange={(entradaManureMgHaAno) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, entradaManureMgHaAno }))
+                }
+              />
+              <h3>Retirada pela colheita</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Rendimento materia seca (kg/ha*ano)"
+                  value={metaisPesadosIntake.rendimentoMateriaSecaKgHaAno}
+                  onChange={(rendimentoMateriaSecaKgHaAno) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, rendimentoMateriaSecaKgHaAno }))
+                  }
+                />
+                <label>
+                  <span>Origem teor crop</span>
+                  <input
+                    value={metaisPesadosIntake.origemTeorCrop}
+                    onChange={(event) => setMetaisPesadosIntake((state) => ({ ...state, origemTeorCrop: event.target.value }))}
+                  />
+                </label>
+              </div>
+              <MetaisPesadosValoresInputs
+                title="Teor no crop (mg/kg MS)"
+                values={metaisPesadosIntake.teorCropMgKgMateriaSeca}
+                onChange={(teorCropMgKgMateriaSeca) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, teorCropMgKgMateriaSeca }))
+                }
+              />
+            </>
           )}
           <div className="actions">
             <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
@@ -1093,6 +1245,18 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                     </small>
                     <small>
                       Solo erodido: {formatNumber(item.resultado.fosforoAgua?.soloErodidoKgHaAno)} kg/ha*ano | origem: {item.resultado.fosforoAgua?.origemSoloErodido ?? "-"}
+                    </small>
+                  </>
+                ) : item.resultado.tipoCalculo === "METAIS_PESADOS" ? (
+                  <>
+                    <small>
+                      Agua kg/ha*ano: {formatMetalValues(item.resultado.metaisPesados?.erosaoAguaSuperficialKgHaAno)}
+                    </small>
+                    <small>
+                      Solo kg/ha*ano: {formatMetalValues(item.resultado.metaisPesados?.soloAgricolaKgHaAno)}
+                    </small>
+                    <small>
+                      Solo erodido: {formatNumber(item.resultado.metaisPesados?.soloErodidoKgHaAno)} kg/ha*ano | origem: {item.resultado.metaisPesados?.origemSoloErodido ?? "-"}
                     </small>
                   </>
                 ) : item.resultado.tipoCalculo === "LUC_BRLUC" ? (
@@ -1283,9 +1447,45 @@ function OptionalNumberInput({ label, value, onChange }: { label: string; value:
   );
 }
 
+function MetaisPesadosValoresInputs({
+  title,
+  values,
+  onChange,
+}: {
+  title: string;
+  values: MetaisPesadosValoresIntake;
+  onChange: (values: MetaisPesadosValoresIntake) => void;
+}) {
+  return (
+    <>
+      <h3>{title}</h3>
+      <div className="question-grid">
+        {METAIS_PESADOS_CAMPOS.map((metal) => (
+          <OptionalNumberInput
+            key={metal.key}
+            label={metal.label}
+            value={values[metal.key]}
+            onChange={(value) => onChange({ ...values, [metal.key]: value })}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
 function formatNumber(value?: number | null) {
   if (value === null || value === undefined) return "-";
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+}
+
+function formatTraceNumber(value?: number | null) {
+  if (value === null || value === undefined) return "-";
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(value);
+}
+
+function formatMetalValues(values?: MetaisPesadosValoresIntake | null) {
+  if (!values) return "-";
+  return METAIS_PESADOS_CAMPOS.map((metal) => `${metal.label} ${formatTraceNumber(values[metal.key])}`).join(" | ");
 }
 
 export default App;

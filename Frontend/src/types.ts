@@ -4,10 +4,11 @@ import type { CulturaFcrCarbonUptake, EntradaCarbonUptakeRequest } from "./carbo
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
+import type { EntradaMetaisPesadosRequest, MetaisPesadosValoresRequest } from "./metaisPesadosIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS";
 
 export type Usuario = {
   id: string;
@@ -205,6 +206,45 @@ export type LucBrlucResultado = {
   alertas: string[];
 };
 
+export type DetalheCalculoMetaisPesados = {
+  nome: string;
+  resultadoKgHaAno: MetaisPesadosValoresRequest;
+  parametros: Record<string, unknown>;
+};
+
+export type MetaisPesadosResultado = {
+  versaoMotor: string;
+  soloErodidoKgHaAno: number;
+  origemSoloErodido: string;
+  fatorAcumulacao: number;
+  origemFatorAcumulacao: string;
+  fatorErosaoAteAgua: number;
+  origemFatorErosaoAteAgua: string;
+  fatorPraticaConservacionista: number;
+  rErosividade: number;
+  kErodibilidade: number;
+  lsDeclividade: number;
+  c1FatorCultura: number;
+  c2FatorPreparoSolo: number;
+  teorSoloMgKg: MetaisPesadosValoresRequest;
+  erosaoAguaSuperficialMgHaAno: MetaisPesadosValoresRequest;
+  erosaoAguaSuperficialKgHaAno: MetaisPesadosValoresRequest;
+  erosaoAguaSuperficialKgTalhaoAno: MetaisPesadosValoresRequest;
+  erosaoAguaSuperficialPorToneladaKg: MetaisPesadosValoresRequest;
+  entradaMineralMgHaAno: MetaisPesadosValoresRequest;
+  entradaManureMgHaAno: MetaisPesadosValoresRequest;
+  rendimentoMateriaSecaKgHaAno: number;
+  teorCropMgKgMateriaSeca: MetaisPesadosValoresRequest;
+  origemTeorCrop?: string | null;
+  retiradaColheitaMgHaAno: MetaisPesadosValoresRequest;
+  soloAgricolaMgHaAno: MetaisPesadosValoresRequest;
+  soloAgricolaKgHaAno: MetaisPesadosValoresRequest;
+  soloAgricolaKgTalhaoAno: MetaisPesadosValoresRequest;
+  soloAgricolaPorToneladaKg: MetaisPesadosValoresRequest;
+  detalhes: DetalheCalculoMetaisPesados[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -235,6 +275,7 @@ export type Resultado = {
   lucBrlucCo2KgHaAno?: number | null;
   lucBrlucCo2KgTalhaoAno?: number | null;
   lucBrlucCo2PorToneladaKg?: number | null;
+  metaisPesados?: MetaisPesadosResultado | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
@@ -242,6 +283,7 @@ export type Resultado = {
   detalhesBiomassaQueimada?: DetalheCalculoBiomassaQueimada[];
   detalhesFosforoAgua?: DetalheCalculoFosforoAgua[];
   detalhesLucBrluc?: DetalheCalculoLucBrluc[];
+  detalhesMetaisPesados?: DetalheCalculoMetaisPesados[];
   alertas: string[];
 };
 
@@ -261,6 +303,7 @@ export type CadastroEmissao = {
   entradaBiomassaQueimada?: EntradaBiomassaQueimadaRequest | null;
   entradaFosforoAgua?: EntradaFosforoAguaRequest | null;
   entradaLucBrluc?: EntradaLucBrlucRequest | null;
+  entradaMetaisPesados?: EntradaMetaisPesadosRequest | null;
   resultado?: Resultado | null;
 };
 

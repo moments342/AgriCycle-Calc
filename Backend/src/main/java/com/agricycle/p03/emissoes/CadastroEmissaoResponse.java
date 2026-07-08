@@ -6,6 +6,7 @@ import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
 import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
+import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 
 import java.time.LocalDate;
 
@@ -25,6 +26,7 @@ public record CadastroEmissaoResponse(
         EntradaBiomassaQueimadaRequest entradaBiomassaQueimada,
         EntradaFosforoAguaRequest entradaFosforoAgua,
         EntradaLucBrlucRequest entradaLucBrluc,
+        EntradaMetaisPesadosRequest entradaMetaisPesados,
         ResultadoEmissaoResponse resultado
 ) {
 }

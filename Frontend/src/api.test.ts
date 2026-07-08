@@ -6,6 +6,7 @@ import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
+import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -167,6 +168,37 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-luc-brluc`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula metais pesados com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaMetaisPesadosRequest = {
+      soloErodidoMedidoKgHaAno: 1000,
+      kErodibilidade: null,
+      lsDeclividade: null,
+      c1FatorCultura: null,
+      c2FatorPreparoSolo: null,
+      fatorPraticaConservacionista: null,
+      rErosividade: null,
+      fatorAcumulacao: null,
+      fatorErosaoAteAgua: null,
+      entradaMineralMgHaAno: { cd: 10, cu: 20, pb: null, cr: null, hg: null, as: null },
+      entradaManureMgHaAno: { cd: null, cu: null, pb: null, cr: null, hg: null, as: null },
+      rendimentoMateriaSecaKgHaAno: null,
+      teorCropMgKgMateriaSeca: { cd: null, cu: null, pb: null, cr: null, hg: null, as: null },
+      origemTeorCrop: null,
+    };
+
+    await api.salvarECalcularMetaisPesados("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-metais-pesados`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

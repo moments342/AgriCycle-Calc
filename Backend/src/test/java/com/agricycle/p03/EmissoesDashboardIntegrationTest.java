@@ -176,6 +176,58 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularMetaisPesadosComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("metais-pesados@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Metais", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Metais", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-metais-pesados", token, Map.ofEntries(
+                Map.entry("soloErodidoMedidoKgHaAno", new BigDecimal("1000")),
+                Map.entry("entradaMineralMgHaAno", Map.of(
+                        "cd", new BigDecimal("10"),
+                        "cu", new BigDecimal("20"),
+                        "pb", new BigDecimal("30"),
+                        "cr", new BigDecimal("40"),
+                        "hg", new BigDecimal("5"),
+                        "as", new BigDecimal("8")
+                )),
+                Map.entry("entradaManureMgHaAno", Map.of(
+                        "cd", new BigDecimal("5"),
+                        "cu", new BigDecimal("7"),
+                        "pb", new BigDecimal("3"),
+                        "cr", new BigDecimal("2"),
+                        "hg", BigDecimal.ONE,
+                        "as", BigDecimal.ZERO
+                )),
+                Map.entry("rendimentoMateriaSecaKgHaAno", new BigDecimal("100")),
+                Map.entry("teorCropMgKgMateriaSeca", Map.of(
+                        "cd", new BigDecimal("0.10"),
+                        "cu", new BigDecimal("1.50"),
+                        "pb", new BigDecimal("0.20"),
+                        "cr", new BigDecimal("0.05"),
+                        "hg", new BigDecimal("0.01"),
+                        "as", BigDecimal.ZERO
+                )),
+                Map.entry("origemTeorCrop", "Analise de tecido vegetal")
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("METAIS_PESADOS");
+        assertThat(calculado.get("entradaMetaisPesados").get("entradaMineralMgHaAno").get("cd").decimalValue()).isEqualByComparingTo(new BigDecimal("10"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("METAIS_PESADOS");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("metais-pesados-salca-wfldb-br");
+        assertThat(calculado.get("resultado").get("metaisPesados").get("origemSoloErodido").asText()).isEqualTo("MEDIDO");
+        assertThat(calculado.get("resultado").get("metaisPesados").get("erosaoAguaSuperficialKgHaAno").get("cu").decimalValue()).isEqualByComparingTo(new BigDecimal("0.016405"));
+        assertThat(calculado.get("resultado").get("metaisPesados").get("erosaoAguaSuperficialKgTalhaoAno").get("cu").decimalValue()).isEqualByComparingTo(new BigDecimal("0.164052"));
+        assertThat(calculado.get("resultado").get("metaisPesados").get("soloAgricolaKgHaAno").get("cu").decimalValue()).isEqualByComparingTo(new BigDecimal("-0.000123"));
+        assertThat(calculado.get("resultado").get("detalhesMetaisPesados")).hasSize(2);
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

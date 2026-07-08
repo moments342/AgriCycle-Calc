@@ -8,6 +8,7 @@ import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
 import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
+import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
@@ -98,6 +99,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaMetaisPesados(UUID usuarioId, UUID cadastroId, EntradaMetaisPesadosRequest entrada) {
+        return workflow.toResponse(workflow.salvarEntradaMetaisPesados(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -130,6 +136,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularLucBrluc(UUID usuarioId, UUID cadastroId, EntradaLucBrlucRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularLucBrluc(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularMetaisPesados(UUID usuarioId, UUID cadastroId, EntradaMetaisPesadosRequest entrada) {
+        return workflow.toResponse(workflow.salvarECalcularMetaisPesados(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

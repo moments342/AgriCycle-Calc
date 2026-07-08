@@ -6,5 +6,6 @@ public enum TipoCalculoEmissao {
     CO2_FOSSIL,
     BIOMASSA_QUEIMADA,
     FOSFORO_AGUA,
-    LUC_BRLUC
+    LUC_BRLUC,
+    METAIS_PESADOS
 }
