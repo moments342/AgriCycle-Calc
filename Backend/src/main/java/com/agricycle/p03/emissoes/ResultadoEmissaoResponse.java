@@ -8,6 +8,8 @@ import com.agricycle.p03.emissoes.carbonouptake.CarbonUptakeResultado;
 import com.agricycle.p03.emissoes.carbonouptake.DetalheCalculoCarbonUptake;
 import com.agricycle.p03.emissoes.co2fossil.Co2FossilResultado;
 import com.agricycle.p03.emissoes.co2fossil.DetalheCalculoCo2Fossil;
+import com.agricycle.p03.emissoes.fosforoagua.DetalheCalculoFosforoAgua;
+import com.agricycle.p03.emissoes.fosforoagua.FosforoAguaResultado;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,11 +36,16 @@ public record ResultadoEmissaoResponse(
         BigDecimal biomassaQueimadaCh4Kg,
         BigDecimal biomassaQueimadaN2oKg,
         BigDecimal biomassaQueimadaNoxKg,
+        FosforoAguaResultado fosforoAgua,
+        BigDecimal fosforoAguaKgPHaAno,
+        BigDecimal fosforoAguaKgPTalhaoAno,
+        BigDecimal fosforoAguaPorToneladaKgP,
         String statusCalculo,
         List<DetalheCalculoAmonia> detalhes,
         List<DetalheCalculoCarbonUptake> detalhesCarbonUptake,
         List<DetalheCalculoCo2Fossil> detalhesCo2Fossil,
         List<DetalheCalculoBiomassaQueimada> detalhesBiomassaQueimada,
+        List<DetalheCalculoFosforoAgua> detalhesFosforoAgua,
         List<String> alertas
 ) {
 }

@@ -121,6 +121,32 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularFosforoAguaComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("fosforo-agua@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Fosforo", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Fosforo", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-fosforo-agua", token, Map.of(
+                "soloErodidoMedidoKgHaAno", new BigDecimal("1000")
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("FOSFORO_AGUA");
+        assertThat(calculado.get("entradaFosforoAgua").get("soloErodidoMedidoKgHaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("1000"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("FOSFORO_AGUA");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("fosforo-agua-wfldb-br");
+        assertThat(calculado.get("resultado").get("fosforoAgua").get("origemSoloErodido").asText()).isEqualTo("MEDIDO");
+        assertThat(calculado.get("resultado").get("fosforoAgua").get("fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("0.204600"));
+        assertThat(calculado.get("resultado").get("fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("0.204600"));
+        assertThat(calculado.get("resultado").get("fosforoAguaKgPTalhaoAno").decimalValue()).isEqualByComparingTo(new BigDecimal("2.046000"));
+        assertThat(calculado.get("resultado").get("fosforoAguaPorToneladaKgP").decimalValue()).isEqualByComparingTo(new BigDecimal("0.002842"));
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

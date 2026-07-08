@@ -16,6 +16,10 @@ import {
   criarCo2FossilIntakeInicial,
   toEntradaCo2FossilRequest,
 } from "./co2FossilIntake";
+import {
+  criarFosforoAguaIntakeInicial,
+  toEntradaFosforoAguaRequest,
+} from "./fosforoAguaIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -27,6 +31,7 @@ import type {
 import type { BiomassaQueimadaIntake, CategoriaFatorEmissaoBiomassa, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
 import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
 import type { Co2FossilIntake } from "./co2FossilIntake";
+import type { FosforoAguaIntake } from "./fosforoAguaIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
@@ -94,6 +99,7 @@ const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "CARBON_UPTAKE", label: "Carbon Uptake" },
   { value: "CO2_FOSSIL", label: "CO2 fossil" },
   { value: "BIOMASSA_QUEIMADA", label: "Biomassa queimada" },
+  { value: "FOSFORO_AGUA", label: "Fosforo agua" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -429,6 +435,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [carbonIntake, setCarbonIntake] = useState<CarbonUptakeIntake>(() => criarCarbonUptakeIntakeInicial());
   const [co2FossilIntake, setCo2FossilIntake] = useState<Co2FossilIntake>(() => criarCo2FossilIntakeInicial());
   const [biomassaQueimadaIntake, setBiomassaQueimadaIntake] = useState<BiomassaQueimadaIntake>(() => criarBiomassaQueimadaIntakeInicial());
+  const [fosforoAguaIntake, setFosforoAguaIntake] = useState<FosforoAguaIntake>(() => criarFosforoAguaIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -445,6 +452,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setCarbonIntake(criarCarbonUptakeIntakeInicial());
       setCo2FossilIntake(criarCo2FossilIntakeInicial());
       setBiomassaQueimadaIntake(criarBiomassaQueimadaIntakeInicial());
+      setFosforoAguaIntake(criarFosforoAguaIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -493,6 +501,26 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "FOSFORO_AGUA") {
+        const entradaFosforoAgua = toEntradaFosforoAguaRequest(fosforoAguaIntake);
+        const temSoloMedido = entradaFosforoAgua.soloErodidoMedidoKgHaAno !== null && entradaFosforoAgua.soloErodidoMedidoKgHaAno > 0;
+        const temFatoresErosao = [
+          entradaFosforoAgua.kErodibilidade,
+          entradaFosforoAgua.lsDeclividade,
+          entradaFosforoAgua.c1FatorCultura,
+          entradaFosforoAgua.c2FatorPreparoSolo,
+          entradaFosforoAgua.rErosividade,
+        ].every((valor) => valor !== null && valor > 0);
+        if (!temSoloMedido && !temFatoresErosao) {
+          setErro("Informe solo erodido medido ou os fatores de erosao para calcular fosforo.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularFosforoAgua(token, cadastro.id, entradaFosforoAgua);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -518,7 +546,9 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         ? "Carbon Uptake"
         : tipoCalculo === "CO2_FOSSIL"
           ? "CO2 fossil"
-          : "biomassa queimada";
+          : tipoCalculo === "BIOMASSA_QUEIMADA"
+            ? "biomassa queimada"
+            : "Fosforo agua";
 
   return (
     <section>
@@ -843,7 +873,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
-          ) : (
+          ) : tipoCalculo === "BIOMASSA_QUEIMADA" ? (
             <>
               <div className="question-grid">
                 <NumberInput
@@ -890,6 +920,81 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 </label>
               </div>
             </>
+          ) : (
+            <>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Solo erodido medido (kg/ha*ano)"
+                  value={fosforoAguaIntake.soloErodidoMedidoKgHaAno}
+                  onChange={(soloErodidoMedidoKgHaAno) =>
+                    setFosforoAguaIntake((state) => ({ ...state, soloErodidoMedidoKgHaAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Teor P topsoil (kg P/kg solo)"
+                  value={fosforoAguaIntake.teorFosforoTopsoilKgPKgSolo}
+                  onChange={(teorFosforoTopsoilKgPKgSolo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, teorFosforoTopsoilKgPKgSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator enriquecimento P"
+                  value={fosforoAguaIntake.fatorEnriquecimentoFosforo}
+                  onChange={(fatorEnriquecimentoFosforo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fatorEnriquecimentoFosforo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao chega ao rio"
+                  value={fosforoAguaIntake.fracaoSoloErodidoChegaRio}
+                  onChange={(fracaoSoloErodidoChegaRio) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fracaoSoloErodidoChegaRio }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="K erodibilidade"
+                  value={fosforoAguaIntake.kErodibilidade}
+                  onChange={(kErodibilidade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, kErodibilidade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="LS declividade"
+                  value={fosforoAguaIntake.lsDeclividade}
+                  onChange={(lsDeclividade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, lsDeclividade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C1 cultura"
+                  value={fosforoAguaIntake.c1FatorCultura}
+                  onChange={(c1FatorCultura) =>
+                    setFosforoAguaIntake((state) => ({ ...state, c1FatorCultura }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C2 preparo solo"
+                  value={fosforoAguaIntake.c2FatorPreparoSolo}
+                  onChange={(c2FatorPreparoSolo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, c2FatorPreparoSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Pratica conservacionista"
+                  value={fosforoAguaIntake.fatorPraticaConservacionista}
+                  onChange={(fatorPraticaConservacionista) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fatorPraticaConservacionista }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="R erosividade"
+                  value={fosforoAguaIntake.rErosividade}
+                  onChange={(rErosividade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, rErosividade }))
+                  }
+                />
+              </div>
+            </>
           )}
           <div className="actions">
             <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
@@ -912,6 +1017,15 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                     </small>
                     <small>
                       CH4: {formatNumber(item.resultado.biomassaQueimadaCh4Kg)} kg | N2O: {formatNumber(item.resultado.biomassaQueimadaN2oKg)} kg | NOx: {formatNumber(item.resultado.biomassaQueimadaNoxKg)} kg
+                    </small>
+                  </>
+                ) : item.resultado.tipoCalculo === "FOSFORO_AGUA" ? (
+                  <>
+                    <small>
+                      Fosforo: {formatNumber(item.resultado.fosforoAguaKgPHaAno)} kg P/ha*ano | talhao: {formatNumber(item.resultado.fosforoAguaKgPTalhaoAno)} kg P/ano | t: {formatNumber(item.resultado.fosforoAguaPorToneladaKgP)} kg P/t
+                    </small>
+                    <small>
+                      Solo erodido: {formatNumber(item.resultado.fosforoAgua?.soloErodidoKgHaAno)} kg/ha*ano | origem: {item.resultado.fosforoAgua?.origemSoloErodido ?? "-"}
                     </small>
                   </>
                 ) : item.resultado.tipoCalculo === "CO2_FOSSIL" ? (
@@ -1085,7 +1199,7 @@ function OptionalNumberInput({ label, value, onChange }: { label: string; value:
       <span>{label}</span>
       <input
         type="number"
-        step="0.01"
+        step="any"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
       />

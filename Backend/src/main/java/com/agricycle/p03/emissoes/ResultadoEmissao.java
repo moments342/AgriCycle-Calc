@@ -118,6 +118,15 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "biomassa_queimada_nox_kg", nullable = false)
     private BigDecimal biomassaQueimadaNoxKg;
 
+    @Column(name = "fosforo_agua_kg_p_ha_ano", nullable = false)
+    private BigDecimal fosforoAguaKgPHaAno;
+
+    @Column(name = "fosforo_agua_kg_p_talhao_ano", nullable = false)
+    private BigDecimal fosforoAguaKgPTalhaoAno;
+
+    @Column(name = "fosforo_agua_por_tonelada_kg_p", nullable = false)
+    private BigDecimal fosforoAguaPorToneladaKgP;
+
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
@@ -162,6 +171,9 @@ public class ResultadoEmissao extends EntidadeComId {
         this.biomassaQueimadaCh4Kg = resultado.biomassaQueimadaCh4Kg();
         this.biomassaQueimadaN2oKg = resultado.biomassaQueimadaN2oKg();
         this.biomassaQueimadaNoxKg = resultado.biomassaQueimadaNoxKg();
+        this.fosforoAguaKgPHaAno = resultado.fosforoAguaKgPHaAno();
+        this.fosforoAguaKgPTalhaoAno = resultado.fosforoAguaKgPTalhaoAno();
+        this.fosforoAguaPorToneladaKgP = resultado.fosforoAguaPorToneladaKgP();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
         this.criadoEm = Tempo.agora();
@@ -277,6 +289,18 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public BigDecimal getBiomassaQueimadaNoxKg() {
         return biomassaQueimadaNoxKg;
+    }
+
+    public BigDecimal getFosforoAguaKgPHaAno() {
+        return fosforoAguaKgPHaAno;
+    }
+
+    public BigDecimal getFosforoAguaKgPTalhaoAno() {
+        return fosforoAguaKgPTalhaoAno;
+    }
+
+    public BigDecimal getFosforoAguaPorToneladaKgP() {
+        return fosforoAguaPorToneladaKgP;
     }
 
     public String getVersaoMotor() {

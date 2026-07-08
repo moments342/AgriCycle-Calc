@@ -11,6 +11,7 @@ import type { EntradaAmoniaRequest } from "./amoniaIntake";
 import type { EntradaBiomassaQueimadaRequest } from "./biomassaQueimadaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
+import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -87,6 +88,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaFosforoAgua: (token: string, id: string, entrada: EntradaFosforoAguaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-fosforo-agua`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -107,6 +114,12 @@ export const api = {
     }),
   salvarECalcularBiomassaQueimada: (token: string, id: string, entrada: EntradaBiomassaQueimadaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-biomassa-queimada`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularFosforoAgua: (token: string, id: string, entrada: EntradaFosforoAguaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-fosforo-agua`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

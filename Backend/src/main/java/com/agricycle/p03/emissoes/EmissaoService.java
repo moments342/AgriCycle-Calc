@@ -6,6 +6,7 @@ import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
 import com.agricycle.p03.emissoes.biomassaqueimada.EntradaBiomassaQueimadaRequest;
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
+import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
@@ -86,6 +87,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaFosforoAgua(UUID usuarioId, UUID cadastroId, EntradaFosforoAguaRequest entrada) {
+        return workflow.toResponse(workflow.salvarEntradaFosforoAgua(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -108,6 +114,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularBiomassaQueimada(UUID usuarioId, UUID cadastroId, EntradaBiomassaQueimadaRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularBiomassaQueimada(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularFosforoAgua(UUID usuarioId, UUID cadastroId, EntradaFosforoAguaRequest entrada) {
+        return workflow.toResponse(workflow.salvarECalcularFosforoAgua(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

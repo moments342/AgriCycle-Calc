@@ -2,10 +2,11 @@ import type { EntradaAmoniaRequest } from "./amoniaIntake";
 import type { CategoriaFatorEmissaoBiomassa, EntradaBiomassaQueimadaRequest, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
 import type { CulturaFcrCarbonUptake, EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
+import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA";
 
 export type Usuario = {
   id: string;
@@ -154,6 +155,35 @@ export type BiomassaQueimadaResultado = {
   alertas: string[];
 };
 
+export type DetalheCalculoFosforoAgua = {
+  item: string;
+  resultadoKgPHaAno: number;
+  valores: Record<string, number>;
+};
+
+export type FosforoAguaResultado = {
+  versaoMotor: string;
+  soloErodidoKgHaAno: number;
+  origemSoloErodido: string;
+  teorFosforoTopsoilKgPKgSolo: number;
+  origemTeorFosforoTopsoil: string;
+  fatorEnriquecimentoFosforo: number;
+  origemFatorEnriquecimentoFosforo: string;
+  fracaoSoloErodidoChegaRio: number;
+  origemFracaoSoloErodidoChegaRio: string;
+  kErodibilidade: number;
+  lsDeclividade: number;
+  c1FatorCultura: number;
+  c2FatorPreparoSolo: number;
+  fatorPraticaConservacionista: number;
+  rErosividade: number;
+  fosforoAguaKgPHaAno: number;
+  fosforoAguaKgPTalhaoAno: number;
+  porToneladaKgP: number;
+  detalhes: DetalheCalculoFosforoAgua[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -176,11 +206,16 @@ export type Resultado = {
   biomassaQueimadaCh4Kg?: number | null;
   biomassaQueimadaN2oKg?: number | null;
   biomassaQueimadaNoxKg?: number | null;
+  fosforoAgua?: FosforoAguaResultado | null;
+  fosforoAguaKgPHaAno?: number | null;
+  fosforoAguaKgPTalhaoAno?: number | null;
+  fosforoAguaPorToneladaKgP?: number | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
   detalhesCo2Fossil?: DetalheCalculoCo2Fossil[];
   detalhesBiomassaQueimada?: DetalheCalculoBiomassaQueimada[];
+  detalhesFosforoAgua?: DetalheCalculoFosforoAgua[];
   alertas: string[];
 };
 
@@ -198,6 +233,7 @@ export type CadastroEmissao = {
   entradaCarbonUptake?: EntradaCarbonUptakeRequest | null;
   entradaCo2Fossil?: EntradaCo2FossilRequest | null;
   entradaBiomassaQueimada?: EntradaBiomassaQueimadaRequest | null;
+  entradaFosforoAgua?: EntradaFosforoAguaRequest | null;
   resultado?: Resultado | null;
 };
 

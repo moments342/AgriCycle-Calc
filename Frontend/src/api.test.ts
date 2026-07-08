@@ -4,6 +4,7 @@ import type { EntradaAmoniaRequest } from "./amoniaIntake";
 import type { EntradaBiomassaQueimadaRequest } from "./biomassaQueimadaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
+import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -116,6 +117,33 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-biomassa-queimada`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula fosforo agua com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaFosforoAguaRequest = {
+      soloErodidoMedidoKgHaAno: 1000,
+      teorFosforoTopsoilKgPKgSolo: null,
+      fatorEnriquecimentoFosforo: null,
+      fracaoSoloErodidoChegaRio: null,
+      kErodibilidade: null,
+      lsDeclividade: null,
+      c1FatorCultura: null,
+      c2FatorPreparoSolo: null,
+      fatorPraticaConservacionista: null,
+      rErosividade: null,
+    };
+
+    await api.salvarECalcularFosforoAgua("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-fosforo-agua`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

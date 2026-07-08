@@ -35,6 +35,9 @@ public record ResultadoGerado(
         BigDecimal biomassaQueimadaCh4Kg,
         BigDecimal biomassaQueimadaN2oKg,
         BigDecimal biomassaQueimadaNoxKg,
+        BigDecimal fosforoAguaKgPHaAno,
+        BigDecimal fosforoAguaKgPTalhaoAno,
+        BigDecimal fosforoAguaPorToneladaKgP,
         String statusCalculo,
         String alertas
 ) {
