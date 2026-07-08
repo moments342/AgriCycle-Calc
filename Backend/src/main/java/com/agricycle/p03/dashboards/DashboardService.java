@@ -2,6 +2,7 @@ package com.agricycle.p03.dashboards;
 
 import com.agricycle.p03.emissoes.ResultadoEmissao;
 import com.agricycle.p03.emissoes.ResultadoEmissaoRepository;
+import com.agricycle.p03.emissoes.TipoCalculoEmissao;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ public class DashboardService {
 
     private List<ResultadoEmissao> resultados(UUID usuarioId, Filtros filtros) {
         return resultadoRepository.findAllByCadastro_Usuario_IdAndAtivoTrue(usuarioId).stream()
+                .filter(resultado -> resultado.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR)
                 .filter(resultado -> filtros.fazendaId() == null || resultado.getFazendaIdSnapshot().equals(filtros.fazendaId()))
                 .filter(resultado -> filtros.talhaoId() == null || resultado.getTalhaoIdSnapshot().equals(filtros.talhaoId()))
                 .filter(resultado -> filtros.culturaId() == null || resultado.getCulturaIdSnapshot().equals(filtros.culturaId()))

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 public record ResultadoGerado(
+        TipoCalculoEmissao tipoCalculo,
         String versaoMotor,
         LocalDate dataReferencia,
         UUID fazendaIdSnapshot,
@@ -23,6 +24,9 @@ public record ResultadoGerado(
         BigDecimal totalKgNh3Ha,
         BigDecimal totalKgNh3Talhao,
         BigDecimal porToneladaKgNh3,
+        BigDecimal co2CapturadoKgHa,
+        BigDecimal co2CapturadoKgTalhao,
+        BigDecimal porToneladaKgCo2,
         String statusCalculo,
         String alertas
 ) {

@@ -3,6 +3,7 @@ package com.agricycle.p03.emissoes;
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.comum.StatusRegistro;
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
+import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
@@ -68,6 +69,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaCarbonUptake(UUID usuarioId, UUID cadastroId, EntradaCarbonUptakeRequest entrada) {
+        return workflow.toResponse(workflow.salvarEntradaCarbonUptake(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -75,6 +81,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularAmonia(UUID usuarioId, UUID cadastroId, EntradaAmoniaRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularAmonia(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularCarbonUptake(UUID usuarioId, UUID cadastroId, EntradaCarbonUptakeRequest entrada) {
+        return workflow.toResponse(workflow.salvarECalcularCarbonUptake(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

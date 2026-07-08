@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { toEntradaAmoniaRequest } from "./amoniaIntake";
+import {
+  CULTURAS_FCR_CARBON_UPTAKE,
+  criarCarbonUptakeIntakeInicial,
+  toEntradaCarbonUptakeRequest,
+} from "./carbonUptakeIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -9,7 +14,8 @@ import type {
   TipoManure,
   UnidadeAplicacao,
 } from "./amoniaIntake";
-import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
+import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
+import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
 type SelectOption<T extends string> = { value: T; label: string };
@@ -69,6 +75,11 @@ const UNIDADES_VINHACA: SelectOption<UnidadeAplicacao>[] = [
   { value: "M3_HA", label: "m3/ha" },
   { value: "L_HA", label: "L/ha" },
   { value: "MM_LAMINA", label: "mm lamina" },
+];
+
+const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
+  { value: "AMONIA_BR", label: "Amonia BR" },
+  { value: "CARBON_UPTAKE", label: "Carbon Uptake" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -398,8 +409,10 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
 function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; onChange: () => Promise<void> }) {
   const [talhaoId, setTalhaoId] = useState("");
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>("AMONIA_BR");
   const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
   const [intake, setIntake] = useState<AmoniaIntake>(() => criarAmoniaIntakeInicial());
+  const [carbonIntake, setCarbonIntake] = useState<CarbonUptakeIntake>(() => criarCarbonUptakeIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -413,6 +426,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       const novoCadastro = await api.criarCadastro(token, { talhaoId, dataReferencia });
       setCadastro(novoCadastro);
       setIntake(criarAmoniaIntakeInicial());
+      setCarbonIntake(criarCarbonUptakeIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -424,6 +438,18 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
     if (!cadastro) return;
     try {
       setErro("");
+      if (tipoCalculo === "CARBON_UPTAKE") {
+        const entradaCarbonUptake = toEntradaCarbonUptakeRequest(carbonIntake);
+        if (!entradaCarbonUptake.culturaFcr && !entradaCarbonUptake.fracaoMateriaSecaManual) {
+          setErro("Informe uma cultura FCR ou a fracao de materia seca manual.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularCarbonUptake(token, cadastro.id, entradaCarbonUptake);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -433,7 +459,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setCadastro(atualizado);
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel calcular a amonia.");
+      setErro(error instanceof Error ? error.message : "Nao foi possivel calcular.");
     }
   }
 
@@ -445,7 +471,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
 
   return (
     <section>
-      <Header title="Emissoes de amonia" subtitle="Inicie um cadastro, informe aplicacoes agricolas e calcule NH3." />
+      <Header title="Calculos ambientais" subtitle="Inicie um cadastro e calcule o bloco ambiental desejado." />
       {erro && <p className="error">{erro}</p>}
       {talhoesDisponiveis.length === 0 ? (
         <div className="empty">Crie uma fazenda e pelo menos um talhao antes de iniciar emissoes.</div>
@@ -462,13 +488,21 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
             <span>Data de referencia</span>
             <input type="date" value={dataReferencia} onChange={(event) => setDataReferencia(event.target.value)} />
           </label>
+          <label>
+            <span>Calculo</span>
+            <select value={tipoCalculo} onChange={(event) => setTipoCalculo(event.target.value as TipoCalculoEmissao)}>
+              {TIPOS_CALCULO_EMISSAO.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
           <button className="primary-button" type="button" onClick={iniciar}>Iniciar cadastro</button>
         </div>
       )}
 
       {cadastro && (
         <form className="panel" onSubmit={salvarECalcular}>
-          <h2>Entrada de amonia</h2>
+          <h2>{tipoCalculo === "AMONIA_BR" ? "Entrada de amonia" : "Entrada de Carbon Uptake"}</h2>
+          {tipoCalculo === "AMONIA_BR" ? (
+            <>
           <div className="question-grid">
             <label>
               <span>Condicao climatica</span>
@@ -683,8 +717,45 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               }
             />
           </div>
+            </>
+          ) : (
+            <>
+              <div className="question-grid">
+                <label>
+                  <span>Cultura FCR</span>
+                  <select
+                    value={carbonIntake.culturaFcr ?? ""}
+                    onChange={(event) =>
+                      setCarbonIntake((state) => ({
+                        ...state,
+                        culturaFcr: event.target.value === "" ? null : event.target.value as CulturaFcrCarbonUptake,
+                      }))
+                    }
+                  >
+                    <option value="">Usar fracao manual</option>
+                    {CULTURAS_FCR_CARBON_UPTAKE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <NumberInput
+                  label="Rendimento fresco (kg/ha)"
+                  value={carbonIntake.rendimentoFrescoKgHa}
+                  onChange={(rendimentoFrescoKgHa) => setCarbonIntake((state) => ({ ...state, rendimentoFrescoKgHa }))}
+                />
+                <OptionalNumberInput
+                  label="Fracao materia seca"
+                  value={carbonIntake.fracaoMateriaSecaManual}
+                  onChange={(fracaoMateriaSecaManual) => setCarbonIntake((state) => ({ ...state, fracaoMateriaSecaManual }))}
+                />
+                <OptionalNumberInput
+                  label="Fracao carbono"
+                  value={carbonIntake.fracaoCarbonoMateriaSeca}
+                  onChange={(fracaoCarbonoMateriaSeca) => setCarbonIntake((state) => ({ ...state, fracaoCarbonoMateriaSeca }))}
+                />
+              </div>
+            </>
+          )}
           <div className="actions">
-            <button className="primary-button">Salvar e calcular amonia</button>
+            <button className="primary-button">Salvar e calcular {tipoCalculo === "AMONIA_BR" ? "amonia" : "Carbon Uptake"}</button>
           </div>
         </form>
       )}
@@ -697,14 +768,27 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
               <span>{item.dataReferencia} | {item.estado}</span>
               {item.resultado ? (
-                <>
-                  <small>
-                    Total: {formatNumber(item.resultado.totalKgNh3Talhao)} kg NH3 | ha: {formatNumber(item.resultado.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(item.resultado.porToneladaKgNh3)} kg NH3/t
-                  </small>
-                  <small>
-                    Componentes: fertilizantes {formatNumber(item.resultado.componentes.fertilizantesMineraisKgNh3Ha)} | vinhaca {formatNumber(item.resultado.componentes.vinhacaKgNh3Ha)} | dejetos {formatNumber(item.resultado.componentes.manureKgNh3Ha)} kg NH3/ha
-                  </small>
-                </>
+                item.resultado.tipoCalculo === "CARBON_UPTAKE" ? (
+                  <>
+                    <small>
+                      Captura: {formatNumber(item.resultado.co2CapturadoKgTalhao)} kg CO2 | ha: {formatNumber(item.resultado.co2CapturadoKgHa)} kg CO2/ha | t: {formatNumber(item.resultado.porToneladaKgCo2)} kg CO2/t
+                    </small>
+                    <small>
+                      Materia seca: {formatNumber(item.resultado.carbonUptake?.rendimentoMateriaSecaKgHa)} kg/ha | carbono: {formatNumber(item.resultado.carbonUptake?.carbonoMateriaSecaKgHa)} kg C/ha
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <small>
+                      Total: {formatNumber(item.resultado.totalKgNh3Talhao)} kg NH3 | ha: {formatNumber(item.resultado.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(item.resultado.porToneladaKgNh3)} kg NH3/t
+                    </small>
+                    {item.resultado.componentes && (
+                      <small>
+                        Componentes: fertilizantes {formatNumber(item.resultado.componentes.fertilizantesMineraisKgNh3Ha)} | vinhaca {formatNumber(item.resultado.componentes.vinhacaKgNh3Ha)} | dejetos {formatNumber(item.resultado.componentes.manureKgNh3Ha)} kg NH3/ha
+                      </small>
+                    )}
+                  </>
+                )
               ) : (
                 <small>Sem resultado calculado</small>
               )}
@@ -852,7 +936,8 @@ function OptionalNumberInput({ label, value, onChange }: { label: string; value:
   );
 }
 
-function formatNumber(value: number) {
+function formatNumber(value?: number | null) {
+  if (value === null || value === undefined) return "-";
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
 }
 

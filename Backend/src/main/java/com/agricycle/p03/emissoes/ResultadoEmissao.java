@@ -4,6 +4,8 @@ import com.agricycle.p03.comum.EntidadeComId;
 import com.agricycle.p03.comum.Tempo;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -27,6 +29,10 @@ public class ResultadoEmissao extends EntidadeComId {
 
     @Column(name = "versao_motor", nullable = false)
     private String versaoMotor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_calculo", nullable = false)
+    private TipoCalculoEmissao tipoCalculo;
 
     @Column(name = "data_referencia", nullable = false)
     private LocalDate dataReferencia;
@@ -79,6 +85,15 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "por_tonelada_kg_nh3", nullable = false)
     private BigDecimal porToneladaKgNh3;
 
+    @Column(name = "co2_capturado_kg_ha", nullable = false)
+    private BigDecimal co2CapturadoKgHa;
+
+    @Column(name = "co2_capturado_kg_talhao", nullable = false)
+    private BigDecimal co2CapturadoKgTalhao;
+
+    @Column(name = "por_tonelada_kg_co2", nullable = false)
+    private BigDecimal porToneladaKgCo2;
+
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
@@ -93,6 +108,7 @@ public class ResultadoEmissao extends EntidadeComId {
     public ResultadoEmissao(CadastroEmissao cadastro, ResultadoGerado resultado) {
         this.cadastro = cadastro;
         this.ativo = true;
+        this.tipoCalculo = resultado.tipoCalculo();
         this.versaoMotor = resultado.versaoMotor();
         this.dataReferencia = resultado.dataReferencia();
         this.fazendaIdSnapshot = resultado.fazendaIdSnapshot();
@@ -111,6 +127,9 @@ public class ResultadoEmissao extends EntidadeComId {
         this.totalKgNh3Ha = resultado.totalKgNh3Ha();
         this.totalKgNh3Talhao = resultado.totalKgNh3Talhao();
         this.porToneladaKgNh3 = resultado.porToneladaKgNh3();
+        this.co2CapturadoKgHa = resultado.co2CapturadoKgHa();
+        this.co2CapturadoKgTalhao = resultado.co2CapturadoKgTalhao();
+        this.porToneladaKgCo2 = resultado.porToneladaKgCo2();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
         this.criadoEm = Tempo.agora();
@@ -156,6 +175,10 @@ public class ResultadoEmissao extends EntidadeComId {
         return resultadoJson;
     }
 
+    public TipoCalculoEmissao getTipoCalculo() {
+        return tipoCalculo;
+    }
+
     public BigDecimal getFertilizantesMineraisKgNh3Ha() {
         return fertilizantesMineraisKgNh3Ha;
     }
@@ -178,6 +201,18 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public BigDecimal getPorToneladaKgNh3() {
         return porToneladaKgNh3;
+    }
+
+    public BigDecimal getCo2CapturadoKgHa() {
+        return co2CapturadoKgHa;
+    }
+
+    public BigDecimal getCo2CapturadoKgTalhao() {
+        return co2CapturadoKgTalhao;
+    }
+
+    public BigDecimal getPorToneladaKgCo2() {
+        return porToneladaKgCo2;
     }
 
     public String getVersaoMotor() {

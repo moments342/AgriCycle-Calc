@@ -41,6 +41,10 @@ public class CadastroEmissao extends EntidadeComId {
     private String entradaJson;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_calculo", nullable = false)
+    private TipoCalculoEmissao tipoCalculo;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EstadoCadastroEmissao estado;
 
@@ -62,6 +66,7 @@ public class CadastroEmissao extends EntidadeComId {
         this.fazenda = fazenda;
         this.talhao = talhao;
         this.dataReferencia = dataReferencia;
+        this.tipoCalculo = TipoCalculoEmissao.AMONIA_BR;
         this.estado = EstadoCadastroEmissao.RASCUNHO;
         this.status = StatusRegistro.ATIVO;
         this.criadoEm = Tempo.agora();
@@ -73,8 +78,9 @@ public class CadastroEmissao extends EntidadeComId {
         this.atualizadoEm = Tempo.agora();
     }
 
-    public void salvarEntradaJson(String entradaJson) {
+    public void salvarEntradaJson(String entradaJson, TipoCalculoEmissao tipoCalculo) {
         this.entradaJson = entradaJson;
+        this.tipoCalculo = tipoCalculo;
         this.atualizadoEm = Tempo.agora();
     }
 
@@ -101,6 +107,10 @@ public class CadastroEmissao extends EntidadeComId {
 
     public String getEntradaJson() {
         return entradaJson;
+    }
+
+    public TipoCalculoEmissao getTipoCalculo() {
+        return tipoCalculo;
     }
 
     public EstadoCadastroEmissao getEstado() {

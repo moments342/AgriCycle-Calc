@@ -1,7 +1,9 @@
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
+import type { CulturaFcrCarbonUptake, EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE";
 
 export type Usuario = {
   id: string;
@@ -58,15 +60,45 @@ export type DetalheCalculoAmonia = {
   valores: Record<string, number>;
 };
 
+export type DetalheCalculoCarbonUptake = {
+  componente: string;
+  capturaKgCo2Ha: number;
+  valores: Record<string, number>;
+};
+
+export type CarbonUptakeResultado = {
+  versaoMotor: string;
+  culturaFcr?: CulturaFcrCarbonUptake | null;
+  nomeCulturaFcr?: string | null;
+  rendimentoFrescoKgHa: number;
+  fracaoMateriaSeca: number;
+  fracaoMateriaSecaOrigem: string;
+  rendimentoMateriaSecaKgHa: number;
+  fracaoCarbonoMateriaSeca: number;
+  fracaoCarbonoOrigem: string;
+  carbonoMateriaSecaKgHa: number;
+  co2CapturadoKgHa: number;
+  co2CapturadoKgTalhao: number;
+  porToneladaKgCo2: number;
+  detalhes: DetalheCalculoCarbonUptake[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
+  tipoCalculo: TipoCalculoEmissao;
   versaoMotor: string;
-  componentes: AmoniaComponentes;
-  totalKgNh3Ha: number;
-  totalKgNh3Talhao: number;
-  porToneladaKgNh3: number;
+  componentes?: AmoniaComponentes | null;
+  totalKgNh3Ha?: number | null;
+  totalKgNh3Talhao?: number | null;
+  porToneladaKgNh3?: number | null;
+  carbonUptake?: CarbonUptakeResultado | null;
+  co2CapturadoKgHa?: number | null;
+  co2CapturadoKgTalhao?: number | null;
+  porToneladaKgCo2?: number | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
+  detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
   alertas: string[];
 };
 
@@ -77,9 +109,11 @@ export type CadastroEmissao = {
   talhaoId: string;
   talhaoNome: string;
   dataReferencia: string;
+  tipoCalculo: TipoCalculoEmissao;
   estado: string;
   status: string;
   entradaAmonia?: EntradaAmoniaRequest | null;
+  entradaCarbonUptake?: EntradaCarbonUptakeRequest | null;
   resultado?: Resultado | null;
 };
 

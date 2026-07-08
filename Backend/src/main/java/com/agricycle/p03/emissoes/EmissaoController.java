@@ -1,6 +1,7 @@
 package com.agricycle.p03.emissoes;
 
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
+import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -52,6 +53,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaAmonia(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-carbon-uptake")
+    public CadastroEmissaoResponse salvarEntradaCarbonUptake(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaCarbonUptakeRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaCarbonUptake(usuario.id(), id, request);
+    }
+
     @PostMapping("/cadastros/{id}/calcular")
     public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
@@ -66,6 +77,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularAmonia(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-carbon-uptake")
+    public CadastroEmissaoResponse salvarECalcularCarbonUptake(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaCarbonUptakeRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularCarbonUptake(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")

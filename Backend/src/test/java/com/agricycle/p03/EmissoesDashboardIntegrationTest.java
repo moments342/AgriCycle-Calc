@@ -33,6 +33,34 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularCarbonUptakeComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("carbon-uptake@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Carbon Uptake", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Carbono", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-carbon-uptake", token, Map.of(
+                "culturaFcr", "MAIZE",
+                "rendimentoFrescoKgHa", new BigDecimal("10000")
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("CARBON_UPTAKE");
+        assertThat(calculado.get("entradaAmonia").isNull()).isTrue();
+        assertThat(calculado.get("entradaCarbonUptake").get("culturaFcr").asText()).isEqualTo("MAIZE");
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("CARBON_UPTAKE");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("carbon-uptake-wfldb-2019");
+        assertThat(calculado.get("resultado").get("co2CapturadoKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("15152.500000"));
+        assertThat(calculado.get("resultado").get("co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo(new BigDecimal("151525.000000"));
+        assertThat(calculado.get("resultado").get("porToneladaKgCo2").decimalValue()).isEqualByComparingTo(new BigDecimal("210.451389"));
+        assertThat(calculado.get("resultado").get("carbonUptake").get("fracaoMateriaSecaOrigem").asText()).isEqualTo("FCR_DATA");
+        assertThat(calculado.get("resultado").get("carbonUptake").get("fracaoCarbonoOrigem").asText()).isEqualTo("PADRAO_WFLDB_2019");
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

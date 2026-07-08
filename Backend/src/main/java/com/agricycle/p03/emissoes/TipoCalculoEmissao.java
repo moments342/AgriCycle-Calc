@@ -1,0 +1,6 @@
+package com.agricycle.p03.emissoes;
+
+public enum TipoCalculoEmissao {
+    AMONIA_BR,
+    CARBON_UPTAKE
+}
