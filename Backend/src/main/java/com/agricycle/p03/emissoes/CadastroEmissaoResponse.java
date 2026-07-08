@@ -2,6 +2,7 @@ package com.agricycle.p03.emissoes;
 
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
+import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
 
 import java.time.LocalDate;
 
@@ -17,6 +18,7 @@ public record CadastroEmissaoResponse(
         String status,
         EntradaAmoniaRequest entradaAmonia,
         EntradaCarbonUptakeRequest entradaCarbonUptake,
+        EntradaCo2FossilRequest entradaCo2Fossil,
         ResultadoEmissaoResponse resultado
 ) {
 }

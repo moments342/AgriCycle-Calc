@@ -61,6 +61,35 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularCo2FossilComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("co2-fossil@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda CO2 Fossil", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao CO2", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-co2-fossil", token, Map.of(
+                "calcarioNaoDolomiticoKg", new BigDecimal("1000"),
+                "calcarioDolomiticoKg", new BigDecimal("100"),
+                "ureiaKg", new BigDecimal("50"),
+                "uanKg", new BigDecimal("138.08"),
+                "uasKg", new BigDecimal("192.2")
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("CO2_FOSSIL");
+        assertThat(calculado.get("entradaCo2Fossil").get("ureiaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("50"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("CO2_FOSSIL");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("co2-fossil-ipcc-2006");
+        assertThat(calculado.get("resultado").get("co2FossilKg").decimalValue()).isEqualByComparingTo(new BigDecimal("612.333333"));
+        assertThat(calculado.get("resultado").get("co2FossilKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("61.233333"));
+        assertThat(calculado.get("resultado").get("co2FossilPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.850463"));
+        assertThat(calculado.get("resultado").get("co2Fossil").get("componentes").get("uanKgCo2").decimalValue()).isEqualByComparingTo(new BigDecimal("44.000000"));
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

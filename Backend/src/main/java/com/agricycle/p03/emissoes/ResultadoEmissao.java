@@ -94,6 +94,15 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "por_tonelada_kg_co2", nullable = false)
     private BigDecimal porToneladaKgCo2;
 
+    @Column(name = "co2_fossil_kg", nullable = false)
+    private BigDecimal co2FossilKg;
+
+    @Column(name = "co2_fossil_kg_ha", nullable = false)
+    private BigDecimal co2FossilKgHa;
+
+    @Column(name = "co2_fossil_por_tonelada_kg", nullable = false)
+    private BigDecimal co2FossilPorToneladaKg;
+
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
@@ -130,6 +139,9 @@ public class ResultadoEmissao extends EntidadeComId {
         this.co2CapturadoKgHa = resultado.co2CapturadoKgHa();
         this.co2CapturadoKgTalhao = resultado.co2CapturadoKgTalhao();
         this.porToneladaKgCo2 = resultado.porToneladaKgCo2();
+        this.co2FossilKg = resultado.co2FossilKg();
+        this.co2FossilKgHa = resultado.co2FossilKgHa();
+        this.co2FossilPorToneladaKg = resultado.co2FossilPorToneladaKg();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
         this.criadoEm = Tempo.agora();
@@ -213,6 +225,18 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public BigDecimal getPorToneladaKgCo2() {
         return porToneladaKgCo2;
+    }
+
+    public BigDecimal getCo2FossilKg() {
+        return co2FossilKg;
+    }
+
+    public BigDecimal getCo2FossilKgHa() {
+        return co2FossilKgHa;
+    }
+
+    public BigDecimal getCo2FossilPorToneladaKg() {
+        return co2FossilPorToneladaKg;
     }
 
     public String getVersaoMotor() {

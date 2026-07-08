@@ -6,6 +6,10 @@ import {
   criarCarbonUptakeIntakeInicial,
   toEntradaCarbonUptakeRequest,
 } from "./carbonUptakeIntake";
+import {
+  criarCo2FossilIntakeInicial,
+  toEntradaCo2FossilRequest,
+} from "./co2FossilIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -15,6 +19,7 @@ import type {
   UnidadeAplicacao,
 } from "./amoniaIntake";
 import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
+import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
@@ -80,6 +85,7 @@ const UNIDADES_VINHACA: SelectOption<UnidadeAplicacao>[] = [
 const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "AMONIA_BR", label: "Amonia BR" },
   { value: "CARBON_UPTAKE", label: "Carbon Uptake" },
+  { value: "CO2_FOSSIL", label: "CO2 fossil" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -413,6 +419,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
   const [intake, setIntake] = useState<AmoniaIntake>(() => criarAmoniaIntakeInicial());
   const [carbonIntake, setCarbonIntake] = useState<CarbonUptakeIntake>(() => criarCarbonUptakeIntakeInicial());
+  const [co2FossilIntake, setCo2FossilIntake] = useState<Co2FossilIntake>(() => criarCo2FossilIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -427,6 +434,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setCadastro(novoCadastro);
       setIntake(criarAmoniaIntakeInicial());
       setCarbonIntake(criarCarbonUptakeIntakeInicial());
+      setCo2FossilIntake(criarCo2FossilIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -450,6 +458,19 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "CO2_FOSSIL") {
+        const entradaCo2Fossil = toEntradaCo2FossilRequest(co2FossilIntake);
+        const totalAplicado = Object.values(entradaCo2Fossil).reduce((total, valor) => total + valor, 0);
+        if (totalAplicado <= 0) {
+          setErro("Informe pelo menos uma aplicacao para calcular CO2 fossil.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularCo2Fossil(token, cadastro.id, entradaCo2Fossil);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -468,6 +489,8 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const dejeto = intake.dejetosAnimais[0];
   const vinhaca = intake.vinhacas[0];
   const tiposManureDisponiveis = TIPOS_MANURE.filter((option) => option.grupoAnimal === dejeto.grupoAnimal);
+  const nomeCalculoSelecionado =
+    tipoCalculo === "AMONIA_BR" ? "amonia" : tipoCalculo === "CARBON_UPTAKE" ? "Carbon Uptake" : "CO2 fossil";
 
   return (
     <section>
@@ -500,7 +523,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
 
       {cadastro && (
         <form className="panel" onSubmit={salvarECalcular}>
-          <h2>{tipoCalculo === "AMONIA_BR" ? "Entrada de amonia" : "Entrada de Carbon Uptake"}</h2>
+          <h2>Entrada de {nomeCalculoSelecionado}</h2>
           {tipoCalculo === "AMONIA_BR" ? (
             <>
           <div className="question-grid">
@@ -718,7 +741,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
             />
           </div>
             </>
-          ) : (
+          ) : tipoCalculo === "CARBON_UPTAKE" ? (
             <>
               <div className="question-grid">
                 <label>
@@ -753,9 +776,48 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
+          ) : (
+            <>
+              <div className="question-grid">
+                <NumberInput
+                  label="Calcario nao dolomitico (kg)"
+                  value={co2FossilIntake.calcarioNaoDolomiticoKg}
+                  required={false}
+                  onChange={(calcarioNaoDolomiticoKg) =>
+                    setCo2FossilIntake((state) => ({ ...state, calcarioNaoDolomiticoKg }))
+                  }
+                />
+                <NumberInput
+                  label="Calcario dolomitico (kg)"
+                  value={co2FossilIntake.calcarioDolomiticoKg}
+                  required={false}
+                  onChange={(calcarioDolomiticoKg) =>
+                    setCo2FossilIntake((state) => ({ ...state, calcarioDolomiticoKg }))
+                  }
+                />
+                <NumberInput
+                  label="Ureia (kg)"
+                  value={co2FossilIntake.ureiaKg}
+                  required={false}
+                  onChange={(ureiaKg) => setCo2FossilIntake((state) => ({ ...state, ureiaKg }))}
+                />
+                <NumberInput
+                  label="UAN (kg)"
+                  value={co2FossilIntake.uanKg}
+                  required={false}
+                  onChange={(uanKg) => setCo2FossilIntake((state) => ({ ...state, uanKg }))}
+                />
+                <NumberInput
+                  label="UAS (kg)"
+                  value={co2FossilIntake.uasKg}
+                  required={false}
+                  onChange={(uasKg) => setCo2FossilIntake((state) => ({ ...state, uasKg }))}
+                />
+              </div>
+            </>
           )}
           <div className="actions">
-            <button className="primary-button">Salvar e calcular {tipoCalculo === "AMONIA_BR" ? "amonia" : "Carbon Uptake"}</button>
+            <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
           </div>
         </form>
       )}
@@ -768,7 +830,18 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
               <span>{item.dataReferencia} | {item.estado}</span>
               {item.resultado ? (
-                item.resultado.tipoCalculo === "CARBON_UPTAKE" ? (
+                item.resultado.tipoCalculo === "CO2_FOSSIL" ? (
+                  <>
+                    <small>
+                      Emissao: {formatNumber(item.resultado.co2FossilKg)} kg CO2 | ha: {formatNumber(item.resultado.co2FossilKgHa)} kg CO2/ha | t: {formatNumber(item.resultado.co2FossilPorToneladaKg)} kg CO2/t
+                    </small>
+                    {item.resultado.co2Fossil?.componentes && (
+                      <small>
+                        Componentes: calcario {formatNumber(item.resultado.co2Fossil.componentes.calcarioNaoDolomiticoKgCo2)} | dolomitico {formatNumber(item.resultado.co2Fossil.componentes.calcarioDolomiticoKgCo2)} | ureia {formatNumber(item.resultado.co2Fossil.componentes.ureiaKgCo2)} | UAN {formatNumber(item.resultado.co2Fossil.componentes.uanKgCo2)} | UAS {formatNumber(item.resultado.co2Fossil.componentes.uasKgCo2)} kg CO2
+                      </small>
+                    )}
+                  </>
+                ) : item.resultado.tipoCalculo === "CARBON_UPTAKE" ? (
                   <>
                     <small>
                       Captura: {formatNumber(item.resultado.co2CapturadoKgTalhao)} kg CO2 | ha: {formatNumber(item.resultado.co2CapturadoKgHa)} kg CO2/ha | t: {formatNumber(item.resultado.porToneladaKgCo2)} kg CO2/t

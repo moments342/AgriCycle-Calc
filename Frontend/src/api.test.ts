@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, API_URL } from "./api";
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
+import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -71,6 +72,28 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-carbon-uptake`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula co2 fossil com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaCo2FossilRequest = {
+      calcarioNaoDolomiticoKg: 1000,
+      calcarioDolomiticoKg: 100,
+      ureiaKg: 50,
+      uanKg: 138.08,
+      uasKg: 192.2,
+    };
+
+    await api.salvarECalcularCo2Fossil("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-co2-fossil`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

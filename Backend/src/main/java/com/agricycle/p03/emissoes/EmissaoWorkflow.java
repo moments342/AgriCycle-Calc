@@ -7,6 +7,9 @@ import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
 import com.agricycle.p03.emissoes.carbonouptake.CarbonUptakeResultado;
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.carbonouptake.MotorCarbonUptake;
+import com.agricycle.p03.emissoes.co2fossil.Co2FossilResultado;
+import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
+import com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -22,6 +25,7 @@ class EmissaoWorkflow {
     private final ResultadoEmissaoRepository resultadoRepository;
     private final MotorAmoniaBr motorAmonia;
     private final MotorCarbonUptake motorCarbonUptake;
+    private final MotorCo2Fossil motorCo2Fossil;
     private final ObjectMapper objectMapper;
 
     EmissaoWorkflow(
@@ -29,12 +33,14 @@ class EmissaoWorkflow {
             ResultadoEmissaoRepository resultadoRepository,
             MotorAmoniaBr motorAmonia,
             MotorCarbonUptake motorCarbonUptake,
+            MotorCo2Fossil motorCo2Fossil,
             ObjectMapper objectMapper
     ) {
         this.cadastroRepository = cadastroRepository;
         this.resultadoRepository = resultadoRepository;
         this.motorAmonia = motorAmonia;
         this.motorCarbonUptake = motorCarbonUptake;
+        this.motorCo2Fossil = motorCo2Fossil;
         this.objectMapper = objectMapper;
     }
 
@@ -62,10 +68,23 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarEntradaCo2Fossil(CadastroEmissao cadastro, EntradaCo2FossilRequest entrada) {
+        try {
+            calcularResultadoCo2Fossil(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.CO2_FOSSIL);
+            cadastro.definirEstado(EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
+            desativarResultados(cadastro);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao calcular(CadastroEmissao cadastro) {
         return switch (cadastro.getTipoCalculo()) {
             case AMONIA_BR -> calcularAmonia(cadastro);
             case CARBON_UPTAKE -> calcularCarbonUptake(cadastro);
+            case CO2_FOSSIL -> calcularCo2Fossil(cadastro);
         };
     }
 
@@ -103,6 +122,23 @@ class EmissaoWorkflow {
         }
     }
 
+    private CadastroEmissao calcularCo2Fossil(CadastroEmissao cadastro) {
+        EntradaCo2FossilRequest entrada = entradaCo2FossilDoCadastro(cadastro);
+        if (entrada == null) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a entrada estruturada de CO2 fossil antes de calcular.");
+        }
+        try {
+            Co2FossilResultado resultado = calcularResultadoCo2Fossil(cadastro, entrada);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao salvarECalcularAmonia(CadastroEmissao cadastro, EntradaAmoniaRequest entrada) {
         try {
             AmoniaResultado resultado = calcularResultadoAmonia(cadastro, entrada);
@@ -129,6 +165,19 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarECalcularCo2Fossil(CadastroEmissao cadastro, EntradaCo2FossilRequest entrada) {
+        try {
+            Co2FossilResultado resultado = calcularResultadoCo2Fossil(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.CO2_FOSSIL);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissaoResponse toResponse(CadastroEmissao cadastro) {
         ResultadoEmissaoResponse resultado = resultadoRepository.findFirstByCadastroIdAndAtivoTrue(cadastro.getId())
                 .map(this::toResultadoResponse)
@@ -145,11 +194,37 @@ class EmissaoWorkflow {
                 cadastro.getStatus().name(),
                 entradaAmoniaDoCadastro(cadastro),
                 entradaCarbonUptakeDoCadastro(cadastro),
+                entradaCo2FossilDoCadastro(cadastro),
                 resultado
         );
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {
+        if (resultado.getTipoCalculo() == TipoCalculoEmissao.CO2_FOSSIL) {
+            Co2FossilResultado dados = fromJson(resultado.getResultadoJson(), Co2FossilResultado.class);
+            return new ResultadoEmissaoResponse(
+                    resultado.getId().toString(),
+                    resultado.getTipoCalculo().name(),
+                    dados.versaoMotor(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    dados,
+                    dados.co2FossilKg(),
+                    dados.co2FossilKgHa(),
+                    dados.porToneladaKgCo2(),
+                    resultado.getStatusCalculo(),
+                    List.of(),
+                    List.of(),
+                    dados.detalhes(),
+                    dados.alertas()
+            );
+        }
         if (resultado.getTipoCalculo() == TipoCalculoEmissao.CARBON_UPTAKE) {
             CarbonUptakeResultado dados = fromJson(resultado.getResultadoJson(), CarbonUptakeResultado.class);
             return new ResultadoEmissaoResponse(
@@ -164,9 +239,14 @@ class EmissaoWorkflow {
                     dados.co2CapturadoKgHa(),
                     dados.co2CapturadoKgTalhao(),
                     dados.porToneladaKgCo2(),
+                    null,
+                    null,
+                    null,
+                    null,
                     resultado.getStatusCalculo(),
                     List.of(),
                     dados.detalhes(),
+                    List.of(),
                     dados.alertas()
             );
         }
@@ -183,8 +263,13 @@ class EmissaoWorkflow {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
+                null,
                 resultado.getStatusCalculo(),
                 dados.detalhes(),
+                List.of(),
                 List.of(),
                 dados.alertas()
         );
@@ -196,6 +281,10 @@ class EmissaoWorkflow {
 
     private CarbonUptakeResultado calcularResultadoCarbonUptake(CadastroEmissao cadastro, EntradaCarbonUptakeRequest entrada) {
         return motorCarbonUptake.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
+    }
+
+    private Co2FossilResultado calcularResultadoCo2Fossil(CadastroEmissao cadastro, EntradaCo2FossilRequest entrada) {
+        return motorCo2Fossil.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
     }
 
     private void registrarResultado(CadastroEmissao cadastro, AmoniaResultado resultado) {
@@ -220,6 +309,9 @@ class EmissaoWorkflow {
                 resultado.totalKgNh3Ha(),
                 resultado.totalKgNh3Talhao(),
                 resultado.porToneladaKgNh3(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -254,6 +346,43 @@ class EmissaoWorkflow {
                 resultado.co2CapturadoKgHa(),
                 resultado.co2CapturadoKgTalhao(),
                 resultado.porToneladaKgCo2(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                "CALCULADO",
+                String.join(", ", resultado.alertas())
+        );
+        resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
+    }
+
+    private void registrarResultado(CadastroEmissao cadastro, Co2FossilResultado resultado) {
+        desativarResultados(cadastro);
+        ResultadoGerado gerado = new ResultadoGerado(
+                TipoCalculoEmissao.CO2_FOSSIL,
+                resultado.versaoMotor(),
+                cadastro.getDataReferencia(),
+                cadastro.getFazenda().getId(),
+                cadastro.getFazenda().getNome(),
+                cadastro.getTalhao().getId(),
+                cadastro.getTalhao().getNome(),
+                cadastro.getTalhao().getCultura().getId(),
+                cadastro.getTalhao().getCultura().getNome(),
+                cadastro.getTalhao().getHectares(),
+                cadastro.getFazenda().getProdutividadeTonHa(),
+                cadastro.getEntradaJson(),
+                toJson(resultado),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                resultado.co2FossilKg(),
+                resultado.co2FossilKgHa(),
+                resultado.porToneladaKgCo2(),
                 "CALCULADO",
                 String.join(", ", resultado.alertas())
         );
@@ -279,6 +408,13 @@ class EmissaoWorkflow {
             return null;
         }
         return fromJson(cadastro.getEntradaJson(), EntradaCarbonUptakeRequest.class);
+    }
+
+    private EntradaCo2FossilRequest entradaCo2FossilDoCadastro(CadastroEmissao cadastro) {
+        if (cadastro.getTipoCalculo() != TipoCalculoEmissao.CO2_FOSSIL || cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
+            return null;
+        }
+        return fromJson(cadastro.getEntradaJson(), EntradaCo2FossilRequest.class);
     }
 
     private void marcarErro(CadastroEmissao cadastro) {

@@ -4,6 +4,8 @@ import com.agricycle.p03.emissoes.amonia.AmoniaComponentes;
 import com.agricycle.p03.emissoes.amonia.DetalheCalculoAmonia;
 import com.agricycle.p03.emissoes.carbonouptake.CarbonUptakeResultado;
 import com.agricycle.p03.emissoes.carbonouptake.DetalheCalculoCarbonUptake;
+import com.agricycle.p03.emissoes.co2fossil.Co2FossilResultado;
+import com.agricycle.p03.emissoes.co2fossil.DetalheCalculoCo2Fossil;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -20,9 +22,14 @@ public record ResultadoEmissaoResponse(
         BigDecimal co2CapturadoKgHa,
         BigDecimal co2CapturadoKgTalhao,
         BigDecimal porToneladaKgCo2,
+        Co2FossilResultado co2Fossil,
+        BigDecimal co2FossilKg,
+        BigDecimal co2FossilKgHa,
+        BigDecimal co2FossilPorToneladaKg,
         String statusCalculo,
         List<DetalheCalculoAmonia> detalhes,
         List<DetalheCalculoCarbonUptake> detalhesCarbonUptake,
+        List<DetalheCalculoCo2Fossil> detalhesCo2Fossil,
         List<String> alertas
 ) {
 }

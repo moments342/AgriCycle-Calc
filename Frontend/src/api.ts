@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
+import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -73,6 +74,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaCo2Fossil: (token: string, id: string, entrada: EntradaCo2FossilRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-co2-fossil`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -81,6 +88,12 @@ export const api = {
     }),
   salvarECalcularCarbonUptake: (token: string, id: string, entrada: EntradaCarbonUptakeRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-carbon-uptake`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularCo2Fossil: (token: string, id: string, entrada: EntradaCo2FossilRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-co2-fossil`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

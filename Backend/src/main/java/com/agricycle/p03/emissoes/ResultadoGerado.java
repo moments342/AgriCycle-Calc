@@ -27,6 +27,9 @@ public record ResultadoGerado(
         BigDecimal co2CapturadoKgHa,
         BigDecimal co2CapturadoKgTalhao,
         BigDecimal porToneladaKgCo2,
+        BigDecimal co2FossilKg,
+        BigDecimal co2FossilKgHa,
+        BigDecimal co2FossilPorToneladaKg,
         String statusCalculo,
         String alertas
 ) {
