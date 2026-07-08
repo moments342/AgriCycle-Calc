@@ -1,10 +1,11 @@
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
+import type { CategoriaFatorEmissaoBiomassa, EntradaBiomassaQueimadaRequest, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
 import type { CulturaFcrCarbonUptake, EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA";
 
 export type Usuario = {
   id: string;
@@ -115,6 +116,44 @@ export type Co2FossilResultado = {
   alertas: string[];
 };
 
+export type BiomassaQueimadaFatoresEmissao = {
+  co2GKg: number;
+  coGKg: number;
+  ch4GKg: number;
+  n2oGKg: number;
+  noxGKg: number;
+};
+
+export type BiomassaQueimadaEmissoes = {
+  co2BiogenicoKg: number;
+  coKg: number;
+  ch4Kg: number;
+  n2oKg: number;
+  noxKg: number;
+};
+
+export type DetalheCalculoBiomassaQueimada = {
+  gas: string;
+  emissaoKg: number;
+  valores: Record<string, number>;
+};
+
+export type BiomassaQueimadaResultado = {
+  versaoMotor: string;
+  areaQueimadaHa: number;
+  massaCombustivelKgHa: number;
+  tipoResiduo: TipoResiduoBiomassa;
+  nomeTipoResiduo: string;
+  categoriaFatorEmissao: CategoriaFatorEmissaoBiomassa;
+  nomeCategoriaFatorEmissao: string;
+  fatorCombustao: number;
+  fatoresEmissao: BiomassaQueimadaFatoresEmissao;
+  massaQueimadaKg: number;
+  emissoes: BiomassaQueimadaEmissoes;
+  detalhes: DetalheCalculoBiomassaQueimada[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -131,10 +170,17 @@ export type Resultado = {
   co2FossilKg?: number | null;
   co2FossilKgHa?: number | null;
   co2FossilPorToneladaKg?: number | null;
+  biomassaQueimada?: BiomassaQueimadaResultado | null;
+  biomassaQueimadaCo2BiogenicoKg?: number | null;
+  biomassaQueimadaCoKg?: number | null;
+  biomassaQueimadaCh4Kg?: number | null;
+  biomassaQueimadaN2oKg?: number | null;
+  biomassaQueimadaNoxKg?: number | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
   detalhesCo2Fossil?: DetalheCalculoCo2Fossil[];
+  detalhesBiomassaQueimada?: DetalheCalculoBiomassaQueimada[];
   alertas: string[];
 };
 
@@ -151,6 +197,7 @@ export type CadastroEmissao = {
   entradaAmonia?: EntradaAmoniaRequest | null;
   entradaCarbonUptake?: EntradaCarbonUptakeRequest | null;
   entradaCo2Fossil?: EntradaCo2FossilRequest | null;
+  entradaBiomassaQueimada?: EntradaBiomassaQueimadaRequest | null;
   resultado?: Resultado | null;
 };
 

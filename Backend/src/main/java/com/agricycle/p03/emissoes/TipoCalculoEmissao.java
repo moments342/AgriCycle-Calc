@@ -3,5 +3,6 @@ package com.agricycle.p03.emissoes;
 public enum TipoCalculoEmissao {
     AMONIA_BR,
     CARBON_UPTAKE,
-    CO2_FOSSIL
+    CO2_FOSSIL,
+    BIOMASSA_QUEIMADA
 }

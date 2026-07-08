@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { toEntradaAmoniaRequest } from "./amoniaIntake";
 import {
+  CATEGORIAS_FATOR_EMISSAO_BIOMASSA,
+  criarBiomassaQueimadaIntakeInicial,
+  TIPOS_RESIDUO_BIOMASSA,
+  toEntradaBiomassaQueimadaRequest,
+} from "./biomassaQueimadaIntake";
+import {
   CULTURAS_FCR_CARBON_UPTAKE,
   criarCarbonUptakeIntakeInicial,
   toEntradaCarbonUptakeRequest,
@@ -18,6 +24,7 @@ import type {
   TipoManure,
   UnidadeAplicacao,
 } from "./amoniaIntake";
+import type { BiomassaQueimadaIntake, CategoriaFatorEmissaoBiomassa, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
 import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
 import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
@@ -86,6 +93,7 @@ const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "AMONIA_BR", label: "Amonia BR" },
   { value: "CARBON_UPTAKE", label: "Carbon Uptake" },
   { value: "CO2_FOSSIL", label: "CO2 fossil" },
+  { value: "BIOMASSA_QUEIMADA", label: "Biomassa queimada" },
 ];
 
 function criarAmoniaIntakeInicial(): AmoniaIntake {
@@ -420,6 +428,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [intake, setIntake] = useState<AmoniaIntake>(() => criarAmoniaIntakeInicial());
   const [carbonIntake, setCarbonIntake] = useState<CarbonUptakeIntake>(() => criarCarbonUptakeIntakeInicial());
   const [co2FossilIntake, setCo2FossilIntake] = useState<Co2FossilIntake>(() => criarCo2FossilIntakeInicial());
+  const [biomassaQueimadaIntake, setBiomassaQueimadaIntake] = useState<BiomassaQueimadaIntake>(() => criarBiomassaQueimadaIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -435,6 +444,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setIntake(criarAmoniaIntakeInicial());
       setCarbonIntake(criarCarbonUptakeIntakeInicial());
       setCo2FossilIntake(criarCo2FossilIntakeInicial());
+      setBiomassaQueimadaIntake(criarBiomassaQueimadaIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -471,6 +481,18 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "BIOMASSA_QUEIMADA") {
+        const entradaBiomassaQueimada = toEntradaBiomassaQueimadaRequest(biomassaQueimadaIntake);
+        if (entradaBiomassaQueimada.areaQueimadaHa <= 0 || entradaBiomassaQueimada.massaCombustivelKgHa <= 0) {
+          setErro("Informe area queimada e massa seca disponivel para calcular biomassa queimada.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularBiomassaQueimada(token, cadastro.id, entradaBiomassaQueimada);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -490,7 +512,13 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const vinhaca = intake.vinhacas[0];
   const tiposManureDisponiveis = TIPOS_MANURE.filter((option) => option.grupoAnimal === dejeto.grupoAnimal);
   const nomeCalculoSelecionado =
-    tipoCalculo === "AMONIA_BR" ? "amonia" : tipoCalculo === "CARBON_UPTAKE" ? "Carbon Uptake" : "CO2 fossil";
+    tipoCalculo === "AMONIA_BR"
+      ? "amonia"
+      : tipoCalculo === "CARBON_UPTAKE"
+        ? "Carbon Uptake"
+        : tipoCalculo === "CO2_FOSSIL"
+          ? "CO2 fossil"
+          : "biomassa queimada";
 
   return (
     <section>
@@ -776,7 +804,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
-          ) : (
+          ) : tipoCalculo === "CO2_FOSSIL" ? (
             <>
               <div className="question-grid">
                 <NumberInput
@@ -815,6 +843,53 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 />
               </div>
             </>
+          ) : (
+            <>
+              <div className="question-grid">
+                <NumberInput
+                  label="Area queimada (ha)"
+                  value={biomassaQueimadaIntake.areaQueimadaHa}
+                  onChange={(areaQueimadaHa) =>
+                    setBiomassaQueimadaIntake((state) => ({ ...state, areaQueimadaHa }))
+                  }
+                />
+                <NumberInput
+                  label="Massa seca disponivel (kg/ha)"
+                  value={biomassaQueimadaIntake.massaCombustivelKgHa}
+                  onChange={(massaCombustivelKgHa) =>
+                    setBiomassaQueimadaIntake((state) => ({ ...state, massaCombustivelKgHa }))
+                  }
+                />
+                <label>
+                  <span>Tipo de residuo</span>
+                  <select
+                    value={biomassaQueimadaIntake.tipoResiduo}
+                    onChange={(event) =>
+                      setBiomassaQueimadaIntake((state) => ({
+                        ...state,
+                        tipoResiduo: event.target.value as TipoResiduoBiomassa,
+                      }))
+                    }
+                  >
+                    {TIPOS_RESIDUO_BIOMASSA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Categoria de fator</span>
+                  <select
+                    value={biomassaQueimadaIntake.categoriaFatorEmissao}
+                    onChange={(event) =>
+                      setBiomassaQueimadaIntake((state) => ({
+                        ...state,
+                        categoriaFatorEmissao: event.target.value as CategoriaFatorEmissaoBiomassa,
+                      }))
+                    }
+                  >
+                    {CATEGORIAS_FATOR_EMISSAO_BIOMASSA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </>
           )}
           <div className="actions">
             <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
@@ -830,7 +905,16 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
               <span>{item.dataReferencia} | {item.estado}</span>
               {item.resultado ? (
-                item.resultado.tipoCalculo === "CO2_FOSSIL" ? (
+                item.resultado.tipoCalculo === "BIOMASSA_QUEIMADA" ? (
+                  <>
+                    <small>
+                      Queima: {formatNumber(item.resultado.biomassaQueimada?.massaQueimadaKg)} kg biomassa | CO2 bio: {formatNumber(item.resultado.biomassaQueimadaCo2BiogenicoKg)} kg | CO: {formatNumber(item.resultado.biomassaQueimadaCoKg)} kg
+                    </small>
+                    <small>
+                      CH4: {formatNumber(item.resultado.biomassaQueimadaCh4Kg)} kg | N2O: {formatNumber(item.resultado.biomassaQueimadaN2oKg)} kg | NOx: {formatNumber(item.resultado.biomassaQueimadaNoxKg)} kg
+                    </small>
+                  </>
+                ) : item.resultado.tipoCalculo === "CO2_FOSSIL" ? (
                   <>
                     <small>
                       Emissao: {formatNumber(item.resultado.co2FossilKg)} kg CO2 | ha: {formatNumber(item.resultado.co2FossilKgHa)} kg CO2/ha | t: {formatNumber(item.resultado.co2FossilPorToneladaKg)} kg CO2/t

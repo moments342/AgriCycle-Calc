@@ -90,6 +90,37 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularBiomassaQueimadaComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("biomassa-queimada@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Biomassa", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Biomassa", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-biomassa-queimada", token, Map.of(
+                "areaQueimadaHa", new BigDecimal("10"),
+                "massaCombustivelKgHa", new BigDecimal("1000"),
+                "tipoResiduo", "SUGARCANE",
+                "categoriaFatorEmissao", "AGRICULTURAL_RESIDUES"
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("BIOMASSA_QUEIMADA");
+        assertThat(calculado.get("entradaBiomassaQueimada").get("tipoResiduo").asText()).isEqualTo("SUGARCANE");
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("BIOMASSA_QUEIMADA");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("biomassa-queimada-ipcc-2006-2019");
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("massaQueimadaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("8000.000000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("emissoes").get("co2BiogenicoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.000000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("emissoes").get("coKg").decimalValue()).isEqualByComparingTo(new BigDecimal("736.000000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("emissoes").get("ch4Kg").decimalValue()).isEqualByComparingTo(new BigDecimal("21.600000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("emissoes").get("n2oKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.560000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimada").get("emissoes").get("noxKg").decimalValue()).isEqualByComparingTo(new BigDecimal("20.000000"));
+        assertThat(calculado.get("resultado").get("biomassaQueimadaCoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("736.000000"));
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

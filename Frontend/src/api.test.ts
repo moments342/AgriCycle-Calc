@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, API_URL } from "./api";
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
+import type { EntradaBiomassaQueimadaRequest } from "./biomassaQueimadaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 
@@ -94,6 +95,27 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-co2-fossil`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula biomassa queimada com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaBiomassaQueimadaRequest = {
+      areaQueimadaHa: 10,
+      massaCombustivelKgHa: 1000,
+      tipoResiduo: "SUGARCANE",
+      categoriaFatorEmissao: "AGRICULTURAL_RESIDUES",
+    };
+
+    await api.salvarECalcularBiomassaQueimada("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-biomassa-queimada`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

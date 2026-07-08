@@ -103,6 +103,21 @@ public class ResultadoEmissao extends EntidadeComId {
     @Column(name = "co2_fossil_por_tonelada_kg", nullable = false)
     private BigDecimal co2FossilPorToneladaKg;
 
+    @Column(name = "biomassa_queimada_co2_biogenico_kg", nullable = false)
+    private BigDecimal biomassaQueimadaCo2BiogenicoKg;
+
+    @Column(name = "biomassa_queimada_co_kg", nullable = false)
+    private BigDecimal biomassaQueimadaCoKg;
+
+    @Column(name = "biomassa_queimada_ch4_kg", nullable = false)
+    private BigDecimal biomassaQueimadaCh4Kg;
+
+    @Column(name = "biomassa_queimada_n2o_kg", nullable = false)
+    private BigDecimal biomassaQueimadaN2oKg;
+
+    @Column(name = "biomassa_queimada_nox_kg", nullable = false)
+    private BigDecimal biomassaQueimadaNoxKg;
+
     @Column(name = "status_calculo", nullable = false)
     private String statusCalculo;
 
@@ -142,6 +157,11 @@ public class ResultadoEmissao extends EntidadeComId {
         this.co2FossilKg = resultado.co2FossilKg();
         this.co2FossilKgHa = resultado.co2FossilKgHa();
         this.co2FossilPorToneladaKg = resultado.co2FossilPorToneladaKg();
+        this.biomassaQueimadaCo2BiogenicoKg = resultado.biomassaQueimadaCo2BiogenicoKg();
+        this.biomassaQueimadaCoKg = resultado.biomassaQueimadaCoKg();
+        this.biomassaQueimadaCh4Kg = resultado.biomassaQueimadaCh4Kg();
+        this.biomassaQueimadaN2oKg = resultado.biomassaQueimadaN2oKg();
+        this.biomassaQueimadaNoxKg = resultado.biomassaQueimadaNoxKg();
         this.statusCalculo = resultado.statusCalculo();
         this.alertas = resultado.alertas();
         this.criadoEm = Tempo.agora();
@@ -237,6 +257,26 @@ public class ResultadoEmissao extends EntidadeComId {
 
     public BigDecimal getCo2FossilPorToneladaKg() {
         return co2FossilPorToneladaKg;
+    }
+
+    public BigDecimal getBiomassaQueimadaCo2BiogenicoKg() {
+        return biomassaQueimadaCo2BiogenicoKg;
+    }
+
+    public BigDecimal getBiomassaQueimadaCoKg() {
+        return biomassaQueimadaCoKg;
+    }
+
+    public BigDecimal getBiomassaQueimadaCh4Kg() {
+        return biomassaQueimadaCh4Kg;
+    }
+
+    public BigDecimal getBiomassaQueimadaN2oKg() {
+        return biomassaQueimadaN2oKg;
+    }
+
+    public BigDecimal getBiomassaQueimadaNoxKg() {
+        return biomassaQueimadaNoxKg;
     }
 
     public String getVersaoMotor() {

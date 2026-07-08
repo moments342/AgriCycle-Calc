@@ -3,6 +3,7 @@ package com.agricycle.p03.emissoes;
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.comum.StatusRegistro;
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
+import com.agricycle.p03.emissoes.biomassaqueimada.EntradaBiomassaQueimadaRequest;
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
 import com.agricycle.p03.fazendas.Fazenda;
@@ -80,6 +81,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaBiomassaQueimada(UUID usuarioId, UUID cadastroId, EntradaBiomassaQueimadaRequest entrada) {
+        return workflow.toResponse(workflow.salvarEntradaBiomassaQueimada(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -97,6 +103,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularCo2Fossil(UUID usuarioId, UUID cadastroId, EntradaCo2FossilRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularCo2Fossil(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularBiomassaQueimada(UUID usuarioId, UUID cadastroId, EntradaBiomassaQueimadaRequest entrada) {
+        return workflow.toResponse(workflow.salvarECalcularBiomassaQueimada(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

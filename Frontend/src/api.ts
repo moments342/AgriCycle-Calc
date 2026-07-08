@@ -8,6 +8,7 @@ import type {
   Usuario,
 } from "./types";
 import type { EntradaAmoniaRequest } from "./amoniaIntake";
+import type { EntradaBiomassaQueimadaRequest } from "./biomassaQueimadaIntake";
 import type { EntradaCarbonUptakeRequest } from "./carbonUptakeIntake";
 import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 
@@ -80,6 +81,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaBiomassaQueimada: (token: string, id: string, entrada: EntradaBiomassaQueimadaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-biomassa-queimada`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -94,6 +101,12 @@ export const api = {
     }),
   salvarECalcularCo2Fossil: (token: string, id: string, entrada: EntradaCo2FossilRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-co2-fossil`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularBiomassaQueimada: (token: string, id: string, entrada: EntradaBiomassaQueimadaRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-biomassa-queimada`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

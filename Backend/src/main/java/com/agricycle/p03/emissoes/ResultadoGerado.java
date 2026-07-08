@@ -30,6 +30,11 @@ public record ResultadoGerado(
         BigDecimal co2FossilKg,
         BigDecimal co2FossilKgHa,
         BigDecimal co2FossilPorToneladaKg,
+        BigDecimal biomassaQueimadaCo2BiogenicoKg,
+        BigDecimal biomassaQueimadaCoKg,
+        BigDecimal biomassaQueimadaCh4Kg,
+        BigDecimal biomassaQueimadaN2oKg,
+        BigDecimal biomassaQueimadaNoxKg,
         String statusCalculo,
         String alertas
 ) {
