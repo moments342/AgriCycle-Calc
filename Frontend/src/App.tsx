@@ -29,6 +29,14 @@ import {
   somaMetaisPesadosValores,
   toEntradaMetaisPesadosRequest,
 } from "./metaisPesadosIntake";
+import {
+  CULTURAS_FCR_N2O_AR,
+  criarN2OArIntakeInicial,
+  somaCamposNumericosN2OAr,
+  TIPOS_RESIDUO_COMBUSTAO_N2O_AR,
+  TIPOS_SOLO_ORGANICO_N2O_AR,
+  toEntradaN2OArRequest,
+} from "./n2oArIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -43,6 +51,7 @@ import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { FosforoAguaIntake } from "./fosforoAguaIntake";
 import type { LucBrlucIntake } from "./lucBrlucIntake";
 import type { MetaisPesadosIntake, MetaisPesadosValoresIntake } from "./metaisPesadosIntake";
+import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr, TipoSoloOrganicoN2OAr } from "./n2oArIntake";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, TipoCalculoEmissao, Usuario } from "./types";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
@@ -113,6 +122,7 @@ const TIPOS_CALCULO_EMISSAO: SelectOption<TipoCalculoEmissao>[] = [
   { value: "FOSFORO_AGUA", label: "Fosforo agua" },
   { value: "LUC_BRLUC", label: "LUC BRLUC" },
   { value: "METAIS_PESADOS", label: "Metais Pesados" },
+  { value: "N2O_AR", label: "N2O Ar" },
 ];
 
 const METAIS_PESADOS_CAMPOS: Array<{ key: keyof MetaisPesadosValoresIntake; label: string }> = [
@@ -460,6 +470,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [fosforoAguaIntake, setFosforoAguaIntake] = useState<FosforoAguaIntake>(() => criarFosforoAguaIntakeInicial());
   const [lucBrlucIntake, setLucBrlucIntake] = useState<LucBrlucIntake>(() => criarLucBrlucIntakeInicial());
   const [metaisPesadosIntake, setMetaisPesadosIntake] = useState<MetaisPesadosIntake>(() => criarMetaisPesadosIntakeInicial());
+  const [n2oArIntake, setN2OArIntake] = useState<N2OArIntake>(() => criarN2OArIntakeInicial());
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -479,6 +490,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       setFosforoAguaIntake(criarFosforoAguaIntakeInicial());
       setLucBrlucIntake(criarLucBrlucIntakeInicial());
       setMetaisPesadosIntake(criarMetaisPesadosIntakeInicial());
+      setN2OArIntake(criarN2OArIntakeInicial());
       await onChange();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
@@ -588,6 +600,21 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
         return;
       }
 
+      if (tipoCalculo === "N2O_AR") {
+        const entradaN2OAr = toEntradaN2OArRequest(n2oArIntake);
+        const temFcrCalculavel = entradaN2OAr.culturaFcr !== null
+          && entradaN2OAr.rendimentoFrescoKgHa !== null
+          && entradaN2OAr.rendimentoFrescoKgHa > 0;
+        if (somaCamposNumericosN2OAr(entradaN2OAr) <= 0 && !temFcrCalculavel) {
+          setErro("Informe pelo menos uma entrada de nitrogenio, FCR, NH3 ou nitrato para calcular N2O Ar.");
+          return;
+        }
+        const atualizado = await api.salvarECalcularN2OAr(token, cadastro.id, entradaN2OAr);
+        setCadastro(atualizado);
+        await onChange();
+        return;
+      }
+
       const entrada = toEntradaAmoniaRequest(intake);
       if (entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0) {
         setErro("Informe pelo menos uma aplicacao para calcular amonia.");
@@ -619,7 +646,9 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
               ? "Fosforo agua"
               : tipoCalculo === "LUC_BRLUC"
                 ? "LUC BRLUC"
-                : "Metais Pesados";
+                : tipoCalculo === "METAIS_PESADOS"
+                  ? "Metais Pesados"
+                  : "N2O Ar";
 
   return (
     <section>
@@ -1106,6 +1135,194 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                 </label>
               </div>
             </>
+          ) : tipoCalculo === "N2O_AR" ? (
+            <>
+              <h3>Nitrogenio aplicado e residuos</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="N fertilizantes minerais (kg N)"
+                  value={n2oArIntake.nitrogenioFertilizantesMineraisKgN}
+                  onChange={(nitrogenioFertilizantesMineraisKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioFertilizantesMineraisKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N fontes organicas (kg N)"
+                  value={n2oArIntake.nitrogenioFontesOrganicasKgN}
+                  onChange={(nitrogenioFontesOrganicasKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioFontesOrganicasKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N residuos cultura direto (kg N)"
+                  value={n2oArIntake.nitrogenioResiduosCulturaKgN}
+                  onChange={(nitrogenioResiduosCulturaKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioResiduosCulturaKgN }))
+                  }
+                />
+                <label>
+                  <span>Cultura FCR</span>
+                  <select
+                    value={n2oArIntake.culturaFcr ?? ""}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({
+                        ...state,
+                        culturaFcr: event.target.value === "" ? null : (event.target.value as CulturaFcrN2OAr),
+                      }))
+                    }
+                  >
+                    <option value="">Nao calcular FCR</option>
+                    {CULTURAS_FCR_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Rendimento fresco (kg/ha)"
+                  value={n2oArIntake.rendimentoFrescoKgHa}
+                  onChange={(rendimentoFrescoKgHa) =>
+                    setN2OArIntake((state) => ({ ...state, rendimentoFrescoKgHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao materia seca manual"
+                  value={n2oArIntake.fracaoMateriaSecaManual}
+                  onChange={(fracaoMateriaSecaManual) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoMateriaSecaManual }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao residuos removida"
+                  value={n2oArIntake.fracaoResiduosRemovida}
+                  onChange={(fracaoResiduosRemovida) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoResiduosRemovida }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Area queimada (ha)"
+                  value={n2oArIntake.areaQueimadaHa}
+                  onChange={(areaQueimadaHa) =>
+                    setN2OArIntake((state) => ({ ...state, areaQueimadaHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Hectares produtivos"
+                  value={n2oArIntake.hectaresProdutivos}
+                  onChange={(hectaresProdutivos) =>
+                    setN2OArIntake((state) => ({ ...state, hectaresProdutivos }))
+                  }
+                />
+                <label>
+                  <span>Residuo queimado</span>
+                  <select
+                    value={n2oArIntake.tipoResiduoQueimado ?? ""}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({
+                        ...state,
+                        tipoResiduoQueimado: event.target.value === "" ? null : (event.target.value as TipoResiduoCombustaoN2OAr),
+                      }))
+                    }
+                  >
+                    <option value="">Sem queima no FCR</option>
+                    {TIPOS_RESIDUO_COMBUSTAO_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Fracao area renovada"
+                  value={n2oArIntake.fracaoAreaRenovadaAnualmente}
+                  onChange={(fracaoAreaRenovadaAnualmente) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoAreaRenovadaAnualmente }))
+                  }
+                />
+              </div>
+
+              <h3>Solo organico, FSOM e pastejo</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Perda carbono solo (t C)"
+                  value={n2oArIntake.perdaCarbonoSoloTC}
+                  onChange={(perdaCarbonoSoloTC) =>
+                    setN2OArIntake((state) => ({ ...state, perdaCarbonoSoloTC }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Relacao C/N materia organica"
+                  value={n2oArIntake.relacaoCnMateriaOrganicaSolo}
+                  onChange={(relacaoCnMateriaOrganicaSolo) =>
+                    setN2OArIntake((state) => ({ ...state, relacaoCnMateriaOrganicaSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Area solo organico (ha)"
+                  value={n2oArIntake.areaSoloOrganicoHa}
+                  onChange={(areaSoloOrganicoHa) =>
+                    setN2OArIntake((state) => ({ ...state, areaSoloOrganicoHa }))
+                  }
+                />
+                <label>
+                  <span>Tipo solo organico</span>
+                  <select
+                    value={n2oArIntake.tipoSoloOrganico ?? "SELECT"}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({ ...state, tipoSoloOrganico: event.target.value as TipoSoloOrganicoN2OAr }))
+                    }
+                  >
+                    {TIPOS_SOLO_ORGANICO_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="N pastejo CPP (kg N)"
+                  value={n2oArIntake.nitrogenioUrinaEstercoCppKgN}
+                  onChange={(nitrogenioUrinaEstercoCppKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoCppKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N pastejo SO (kg N)"
+                  value={n2oArIntake.nitrogenioUrinaEstercoSoKgN}
+                  onChange={(nitrogenioUrinaEstercoSoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoSoKgN }))
+                  }
+                />
+              </div>
+
+              <h3>Emissao indireta</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="NH3 mineral (kg NH3)"
+                  value={n2oArIntake.emissaoNh3MineralKg}
+                  onChange={(emissaoNh3MineralKg) =>
+                    setN2OArIntake((state) => ({ ...state, emissaoNh3MineralKg }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="NH3 organico/vinhaca (kg NH3)"
+                  value={n2oArIntake.emissaoNh3OrganicoVinhacaKg}
+                  onChange={(emissaoNh3OrganicoVinhacaKg) =>
+                    setN2OArIntake((state) => ({ ...state, emissaoNh3OrganicoVinhacaKg }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N organico volatilizacao (kg N)"
+                  value={n2oArIntake.nitrogenioOrganicoAplicadoParaVolatilizacaoKgN}
+                  onChange={(nitrogenioOrganicoAplicadoParaVolatilizacaoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioOrganicoAplicadoParaVolatilizacaoKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N pastejo indireto (kg N)"
+                  value={n2oArIntake.nitrogenioPastejoIndiretoKgN}
+                  onChange={(nitrogenioPastejoIndiretoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioPastejoIndiretoKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Nitrato lixiviado total (kg NO3)"
+                  value={n2oArIntake.nitratoLixiviadoTotalKgNo3}
+                  onChange={(nitratoLixiviadoTotalKgNo3) =>
+                    setN2OArIntake((state) => ({ ...state, nitratoLixiviadoTotalKgNo3 }))
+                  }
+                />
+              </div>
+            </>
           ) : (
             <>
               <h3>Erosao para agua superficial</h3>
@@ -1257,6 +1474,15 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
                     </small>
                     <small>
                       Solo erodido: {formatNumber(item.resultado.metaisPesados?.soloErodidoKgHaAno)} kg/ha*ano | origem: {item.resultado.metaisPesados?.origemSoloErodido ?? "-"}
+                    </small>
+                  </>
+                ) : item.resultado.tipoCalculo === "N2O_AR" ? (
+                  <>
+                    <small>
+                      N2O total: {formatNumber(item.resultado.n2oAr?.n2oTotalKg)} kg | ha: {formatNumber(item.resultado.n2oAr?.n2oTotalKgHa)} kg/ha | t: {formatNumber(item.resultado.n2oAr?.n2oPorToneladaKg)} kg/t
+                    </small>
+                    <small>
+                      Direto: {formatNumber(item.resultado.n2oAr?.n2oDiretoKg)} kg | indireto: {formatNumber(item.resultado.n2oAr?.n2oIndiretoKg)} kg | FCR: {item.resultado.n2oAr?.origemNitrogenioResiduosCultura ?? "-"}
                     </small>
                   </>
                 ) : item.resultado.tipoCalculo === "LUC_BRLUC" ? (

@@ -228,6 +228,46 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularN2OArComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("n2o-ar@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda N2O", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao N2O", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-n2o-ar", token, Map.ofEntries(
+                Map.entry("nitrogenioFertilizantesMineraisKgN", new BigDecimal("1000")),
+                Map.entry("nitrogenioFontesOrganicasKgN", new BigDecimal("200")),
+                Map.entry("nitrogenioResiduosCulturaKgN", new BigDecimal("50")),
+                Map.entry("perdaCarbonoSoloTC", new BigDecimal("1.5")),
+                Map.entry("relacaoCnMateriaOrganicaSolo", new BigDecimal("10")),
+                Map.entry("areaSoloOrganicoHa", new BigDecimal("2")),
+                Map.entry("tipoSoloOrganico", "GRASSLAND"),
+                Map.entry("nitrogenioUrinaEstercoCppKgN", new BigDecimal("100")),
+                Map.entry("nitrogenioUrinaEstercoSoKgN", new BigDecimal("50")),
+                Map.entry("emissaoNh3MineralKg", new BigDecimal("34")),
+                Map.entry("emissaoNh3OrganicoVinhacaKg", new BigDecimal("17")),
+                Map.entry("nitrogenioOrganicoAplicadoParaVolatilizacaoKgN", new BigDecimal("200")),
+                Map.entry("nitratoLixiviadoTotalKgNo3", new BigDecimal("620"))
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("N2O_AR");
+        assertThat(calculado.get("entradaN2OAr").get("tipoSoloOrganico").asText()).isEqualTo("GRASSLAND");
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("N2O_AR");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado");
+        assertThat(calculado.get("resultado").get("n2oAr").get("origemNitrogenioResiduosCultura").asText()).isEqualTo("INFORMADO");
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oDiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("38.578571"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oIndiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("24.459286"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKg").decimalValue()).isEqualByComparingTo(new BigDecimal("63.037857"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("6.303786"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.087553"));
+        assertThat(calculado.get("resultado").get("detalhesN2OAr")).hasSize(3);
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

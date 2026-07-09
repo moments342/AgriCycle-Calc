@@ -14,6 +14,7 @@ import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
+import type { EntradaN2OArRequest } from "./n2oArIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -108,6 +109,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaN2OAr: (token: string, id: string, entrada: EntradaN2OArRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-n2o-ar`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -146,6 +153,12 @@ export const api = {
     }),
   salvarECalcularMetaisPesados: (token: string, id: string, entrada: EntradaMetaisPesadosRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-metais-pesados`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularN2OAr: (token: string, id: string, entrada: EntradaN2OArRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-n2o-ar`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

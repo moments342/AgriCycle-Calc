@@ -22,6 +22,9 @@ import com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc;
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.metaispesados.MetaisPesadosResultado;
 import com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados;
+import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
+import com.agricycle.p03.emissoes.n2oar.MotorN2OAr;
+import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -42,6 +45,7 @@ class EmissaoWorkflow {
     private final MotorFosforoAgua motorFosforoAgua;
     private final MotorLucBrluc motorLucBrluc;
     private final MotorMetaisPesados motorMetaisPesados;
+    private final MotorN2OAr motorN2OAr;
     private final ObjectMapper objectMapper;
 
     EmissaoWorkflow(
@@ -54,6 +58,7 @@ class EmissaoWorkflow {
             MotorFosforoAgua motorFosforoAgua,
             MotorLucBrluc motorLucBrluc,
             MotorMetaisPesados motorMetaisPesados,
+            MotorN2OAr motorN2OAr,
             ObjectMapper objectMapper
     ) {
         this.cadastroRepository = cadastroRepository;
@@ -65,6 +70,7 @@ class EmissaoWorkflow {
         this.motorFosforoAgua = motorFosforoAgua;
         this.motorLucBrluc = motorLucBrluc;
         this.motorMetaisPesados = motorMetaisPesados;
+        this.motorN2OAr = motorN2OAr;
         this.objectMapper = objectMapper;
     }
 
@@ -152,6 +158,18 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarEntradaN2OAr(CadastroEmissao cadastro, EntradaN2OArRequest entrada) {
+        try {
+            calcularResultadoN2OAr(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.N2O_AR);
+            cadastro.definirEstado(EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
+            desativarResultados(cadastro);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao calcular(CadastroEmissao cadastro) {
         return switch (cadastro.getTipoCalculo()) {
             case AMONIA_BR -> calcularAmonia(cadastro);
@@ -161,6 +179,7 @@ class EmissaoWorkflow {
             case FOSFORO_AGUA -> calcularFosforoAgua(cadastro);
             case LUC_BRLUC -> calcularLucBrluc(cadastro);
             case METAIS_PESADOS -> calcularMetaisPesados(cadastro);
+            case N2O_AR -> calcularN2OAr(cadastro);
         };
     }
 
@@ -283,6 +302,23 @@ class EmissaoWorkflow {
         }
     }
 
+    private CadastroEmissao calcularN2OAr(CadastroEmissao cadastro) {
+        EntradaN2OArRequest entrada = entradaN2OArDoCadastro(cadastro);
+        if (entrada == null) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a entrada estruturada de N2O Ar antes de calcular.");
+        }
+        try {
+            N2OArResultado resultado = calcularResultadoN2OAr(cadastro, entrada);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissao salvarECalcularAmonia(CadastroEmissao cadastro, EntradaAmoniaRequest entrada) {
         try {
             AmoniaResultado resultado = calcularResultadoAmonia(cadastro, entrada);
@@ -374,6 +410,19 @@ class EmissaoWorkflow {
         }
     }
 
+    CadastroEmissao salvarECalcularN2OAr(CadastroEmissao cadastro, EntradaN2OArRequest entrada) {
+        try {
+            N2OArResultado resultado = calcularResultadoN2OAr(cadastro, entrada);
+            cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.N2O_AR);
+            registrarResultado(cadastro, resultado);
+            cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);
+            return cadastroRepository.save(cadastro);
+        } catch (IllegalArgumentException exception) {
+            marcarErro(cadastro);
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     CadastroEmissaoResponse toResponse(CadastroEmissao cadastro) {
         ResultadoEmissaoResponse resultado = resultadoRepository.findFirstByCadastroIdAndAtivoTrue(cadastro.getId())
                 .map(this::toResultadoResponse)
@@ -395,11 +444,21 @@ class EmissaoWorkflow {
                 entradaFosforoAguaDoCadastro(cadastro),
                 entradaLucBrlucDoCadastro(cadastro),
                 entradaMetaisPesadosDoCadastro(cadastro),
+                entradaN2OArDoCadastro(cadastro),
                 resultado
         );
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {
+        if (resultado.getTipoCalculo() == TipoCalculoEmissao.N2O_AR) {
+            N2OArResultado dados = fromJson(resultado.getResultadoJson(), N2OArResultado.class);
+            return ResultadoEmissaoResponse.paraN2OAr(
+                    resultado.getId().toString(),
+                    resultado.getTipoCalculo().name(),
+                    dados,
+                    resultado.getStatusCalculo()
+            );
+        }
         if (resultado.getTipoCalculo() == TipoCalculoEmissao.METAIS_PESADOS) {
             MetaisPesadosResultado dados = fromJson(resultado.getResultadoJson(), MetaisPesadosResultado.class);
             return ResultadoEmissaoResponse.paraMetaisPesados(
@@ -687,6 +746,10 @@ class EmissaoWorkflow {
 
     private MetaisPesadosResultado calcularResultadoMetaisPesados(CadastroEmissao cadastro, EntradaMetaisPesadosRequest entrada) {
         return motorMetaisPesados.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
+    }
+
+    private N2OArResultado calcularResultadoN2OAr(CadastroEmissao cadastro, EntradaN2OArRequest entrada) {
+        return motorN2OAr.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa());
     }
 
     private void registrarResultado(CadastroEmissao cadastro, AmoniaResultado resultado) {
@@ -1004,6 +1067,51 @@ class EmissaoWorkflow {
         resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
     }
 
+    private void registrarResultado(CadastroEmissao cadastro, N2OArResultado resultado) {
+        desativarResultados(cadastro);
+        ResultadoGerado gerado = new ResultadoGerado(
+                TipoCalculoEmissao.N2O_AR,
+                resultado.versaoMotor(),
+                cadastro.getDataReferencia(),
+                cadastro.getFazenda().getId(),
+                cadastro.getFazenda().getNome(),
+                cadastro.getTalhao().getId(),
+                cadastro.getTalhao().getNome(),
+                cadastro.getTalhao().getCultura().getId(),
+                cadastro.getTalhao().getCultura().getNome(),
+                cadastro.getTalhao().getHectares(),
+                cadastro.getFazenda().getProdutividadeTonHa(),
+                cadastro.getEntradaJson(),
+                toJson(resultado),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                "CALCULADO",
+                String.join(", ", resultado.alertas())
+        );
+        resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
+    }
+
     private void desativarResultados(CadastroEmissao cadastro) {
         resultadoRepository.findAllByCadastroIdAndAtivoTrue(cadastro.getId()).forEach(resultado -> {
             resultado.desativar();
@@ -1058,6 +1166,13 @@ class EmissaoWorkflow {
             return null;
         }
         return fromJson(cadastro.getEntradaJson(), EntradaMetaisPesadosRequest.class);
+    }
+
+    private EntradaN2OArRequest entradaN2OArDoCadastro(CadastroEmissao cadastro) {
+        if (cadastro.getTipoCalculo() != TipoCalculoEmissao.N2O_AR || cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
+            return null;
+        }
+        return fromJson(cadastro.getEntradaJson(), EntradaN2OArRequest.class);
     }
 
     private void marcarErro(CadastroEmissao cadastro) {

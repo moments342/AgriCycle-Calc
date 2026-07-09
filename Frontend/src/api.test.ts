@@ -7,6 +7,7 @@ import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
+import type { EntradaN2OArRequest } from "./n2oArIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -199,6 +200,45 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-metais-pesados`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula n2o ar com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaN2OArRequest = {
+      nitrogenioFertilizantesMineraisKgN: 1000,
+      nitrogenioFontesOrganicasKgN: 200,
+      nitrogenioResiduosCulturaKgN: 50,
+      culturaFcr: null,
+      rendimentoFrescoKgHa: null,
+      fracaoMateriaSecaManual: null,
+      fracaoResiduosRemovida: null,
+      areaQueimadaHa: null,
+      hectaresProdutivos: null,
+      tipoResiduoQueimado: null,
+      fracaoAreaRenovadaAnualmente: null,
+      perdaCarbonoSoloTC: null,
+      relacaoCnMateriaOrganicaSolo: null,
+      areaSoloOrganicoHa: null,
+      tipoSoloOrganico: "SELECT",
+      nitrogenioUrinaEstercoCppKgN: null,
+      nitrogenioUrinaEstercoSoKgN: null,
+      emissaoNh3MineralKg: null,
+      emissaoNh3OrganicoVinhacaKg: null,
+      nitrogenioOrganicoAplicadoParaVolatilizacaoKgN: null,
+      nitrogenioPastejoIndiretoKgN: null,
+      nitratoLixiviadoTotalKgNo3: null,
+    };
+
+    await api.salvarECalcularN2OAr("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-n2o-ar`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

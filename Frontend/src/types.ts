@@ -5,10 +5,11 @@ import type { EntradaCo2FossilRequest } from "./co2FossilIntake";
 import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest, MetaisPesadosValoresRequest } from "./metaisPesadosIntake";
+import type { EntradaN2OArRequest } from "./n2oArIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR";
 
 export type Usuario = {
   id: string;
@@ -245,6 +246,39 @@ export type MetaisPesadosResultado = {
   alertas: string[];
 };
 
+export type DetalheCalculoN2OAr = {
+  item: string;
+  resultado: number;
+  valores: Record<string, number>;
+};
+
+export type N2OArResultado = {
+  versaoMotor: string;
+  nitrogenioFertilizantesMineraisKgN: number;
+  nitrogenioFontesOrganicasKgN: number;
+  nitrogenioResiduosCulturaKgN: number;
+  origemNitrogenioResiduosCultura: string;
+  nitrogenioMineralizadoSoloKgN: number;
+  n2oNInsumosKg: number;
+  n2oNSolosOrganicosKg: number;
+  fatorEmissaoSoloOrganico: number;
+  n2oNPastejoKg: number;
+  n2oDiretoKg: number;
+  fracGasf: number;
+  fracGasm: number;
+  nitrogenioPastejoIndiretoKgN: number;
+  n2oNDeposicaoAtmosfericaKg: number;
+  n2oNLixiviacaoEscoamentoKg: number;
+  n2oIndiretoKg: number;
+  n2oTotalKg: number;
+  n2oTotalKgHa: number;
+  n2oPorToneladaKg: number;
+  hectaresTalhao: number;
+  produtividadeTonHa: number;
+  detalhes: DetalheCalculoN2OAr[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -276,6 +310,7 @@ export type Resultado = {
   lucBrlucCo2KgTalhaoAno?: number | null;
   lucBrlucCo2PorToneladaKg?: number | null;
   metaisPesados?: MetaisPesadosResultado | null;
+  n2oAr?: N2OArResultado | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
@@ -284,6 +319,7 @@ export type Resultado = {
   detalhesFosforoAgua?: DetalheCalculoFosforoAgua[];
   detalhesLucBrluc?: DetalheCalculoLucBrluc[];
   detalhesMetaisPesados?: DetalheCalculoMetaisPesados[];
+  detalhesN2OAr?: DetalheCalculoN2OAr[];
   alertas: string[];
 };
 
@@ -304,6 +340,7 @@ export type CadastroEmissao = {
   entradaFosforoAgua?: EntradaFosforoAguaRequest | null;
   entradaLucBrluc?: EntradaLucBrlucRequest | null;
   entradaMetaisPesados?: EntradaMetaisPesadosRequest | null;
+  entradaN2OAr?: EntradaN2OArRequest | null;
   resultado?: Resultado | null;
 };
 
