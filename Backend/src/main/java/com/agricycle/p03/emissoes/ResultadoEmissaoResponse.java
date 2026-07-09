@@ -18,6 +18,8 @@ import com.agricycle.p03.emissoes.n2oar.DetalheCalculoN2OAr;
 import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
 import com.agricycle.p03.emissoes.nitrateleaching.DetalheCalculoNitrateLeaching;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
+import com.agricycle.p03.emissoes.no2.DetalheCalculoNo2;
+import com.agricycle.p03.emissoes.no2.No2Resultado;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -55,6 +57,7 @@ public record ResultadoEmissaoResponse(
         MetaisPesadosResultado metaisPesados,
         N2OArResultado n2oAr,
         NitrateLeachingResultado nitrateLeaching,
+        No2Resultado no2,
         String statusCalculo,
         List<DetalheCalculoAmonia> detalhes,
         List<DetalheCalculoCarbonUptake> detalhesCarbonUptake,
@@ -65,6 +68,7 @@ public record ResultadoEmissaoResponse(
         List<DetalheCalculoMetaisPesados> detalhesMetaisPesados,
         List<DetalheCalculoN2OAr> detalhesN2OAr,
         List<DetalheCalculoNitrateLeaching> detalhesNitrateLeaching,
+        List<DetalheCalculoNo2> detalhesNo2,
         List<String> alertas
 ) {
     public ResultadoEmissaoResponse(
@@ -139,6 +143,7 @@ public record ResultadoEmissaoResponse(
                 null,
                 null,
                 null,
+                null,
                 statusCalculo,
                 detalhes,
                 detalhesCarbonUptake,
@@ -146,6 +151,7 @@ public record ResultadoEmissaoResponse(
                 detalhesBiomassaQueimada,
                 detalhesFosforoAgua,
                 detalhesLucBrluc,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -192,6 +198,7 @@ public record ResultadoEmissaoResponse(
                 dados,
                 null,
                 null,
+                null,
                 statusCalculo,
                 List.of(),
                 List.of(),
@@ -200,6 +207,7 @@ public record ResultadoEmissaoResponse(
                 List.of(),
                 List.of(),
                 dados.detalhes(),
+                List.of(),
                 List.of(),
                 List.of(),
                 dados.alertas()
@@ -245,6 +253,7 @@ public record ResultadoEmissaoResponse(
                 null,
                 dados,
                 null,
+                null,
                 statusCalculo,
                 List.of(),
                 List.of(),
@@ -254,6 +263,7 @@ public record ResultadoEmissaoResponse(
                 List.of(),
                 List.of(),
                 dados.detalhes(),
+                List.of(),
                 List.of(),
                 dados.alertas()
         );
@@ -298,7 +308,64 @@ public record ResultadoEmissaoResponse(
                 null,
                 null,
                 dados,
+                null,
                 statusCalculo,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                dados.detalhes(),
+                List.of(),
+                dados.alertas()
+        );
+    }
+
+    public static ResultadoEmissaoResponse paraNo2(
+            String id,
+            String tipoCalculo,
+            No2Resultado dados,
+            String statusCalculo
+    ) {
+        return new ResultadoEmissaoResponse(
+                id,
+                tipoCalculo,
+                dados.versaoMotor(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                dados,
+                statusCalculo,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

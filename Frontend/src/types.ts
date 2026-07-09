@@ -7,10 +7,11 @@ import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest, MetaisPesadosValoresRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
+import type { EntradaNo2Request } from "./no2Intake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2";
 
 export type Usuario = {
   id: string;
@@ -316,6 +317,37 @@ export type NitrateLeachingResultado = {
   alertas: string[];
 };
 
+export type DetalheCalculoNo2 = {
+  item: string;
+  resultado: number;
+  valores: Record<string, number>;
+};
+
+export type No2Resultado = {
+  versaoMotor: string;
+  nitrogenioMineralKgNHa: number;
+  nitrogenioOrganicoKgNHa: number;
+  nitrogenioVinhacaKgNHa: number;
+  origemNitrogenioVinhaca: string;
+  nitrogenioAplicadoTotalKgNHa: number;
+  amoniaMineralKgNh3Ha: number;
+  amoniaManureKgNh3Ha: number;
+  amoniaVinhacaKgNh3Ha: number;
+  amoniaTotalKgNh3Ha: number;
+  nitrogenioVolatilizadoComoNh3NKgNHa: number;
+  nitrogenioBaseNo2KgNHa: number;
+  fatorEmissaoNoxN: number;
+  emissaoNoxNKgNHa: number;
+  conversaoNoxNParaNo2: number;
+  emissaoNo2KgHa: number;
+  emissaoNo2KgTalhao: number;
+  emissaoNo2PorToneladaKg: number;
+  hectaresTalhao: number;
+  produtividadeTonHa: number;
+  detalhes: DetalheCalculoNo2[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -349,6 +381,7 @@ export type Resultado = {
   metaisPesados?: MetaisPesadosResultado | null;
   n2oAr?: N2OArResultado | null;
   nitrateLeaching?: NitrateLeachingResultado | null;
+  no2?: No2Resultado | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
@@ -359,6 +392,7 @@ export type Resultado = {
   detalhesMetaisPesados?: DetalheCalculoMetaisPesados[];
   detalhesN2OAr?: DetalheCalculoN2OAr[];
   detalhesNitrateLeaching?: DetalheCalculoNitrateLeaching[];
+  detalhesNo2?: DetalheCalculoNo2[];
   alertas: string[];
 };
 
@@ -381,6 +415,7 @@ export type CadastroEmissao = {
   entradaMetaisPesados?: EntradaMetaisPesadosRequest | null;
   entradaN2OAr?: EntradaN2OArRequest | null;
   entradaNitrateLeaching?: EntradaNitrateLeachingRequest | null;
+  entradaNo2?: EntradaNo2Request | null;
   resultado?: Resultado | null;
 };
 

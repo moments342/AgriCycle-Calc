@@ -311,6 +311,41 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularNo2ComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("no2@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda NO2", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao NO2", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-no2", token, Map.ofEntries(
+                Map.entry("nitrogenioMineralKgNHa", new BigDecimal("100")),
+                Map.entry("cattleLiquidManureKgNHa", new BigDecimal("10")),
+                Map.entry("cattleSlurryKgNHa", new BigDecimal("5")),
+                Map.entry("filterCakeKgNHa", new BigDecimal("20")),
+                Map.entry("volumeVinhacaM3Ha", new BigDecimal("100")),
+                Map.entry("amoniaMineralKgNh3Ha", new BigDecimal("10")),
+                Map.entry("amoniaManureKgNh3Ha", new BigDecimal("5")),
+                Map.entry("amoniaVinhacaKgNh3Ha", new BigDecimal("3"))
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("NO2");
+        assertThat(calculado.get("entradaNo2").get("volumeVinhacaM3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("100"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("NO2");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("no2-wfldb-2019-br");
+        assertThat(calculado.get("resultado").get("no2").get("origemNitrogenioVinhaca").asText()).isEqualTo("VOLUME_TEORE_PADRAO");
+        assertThat(calculado.get("resultado").get("no2").get("nitrogenioAplicadoTotalKgNHa").decimalValue()).isEqualByComparingTo(new BigDecimal("173.000000"));
+        assertThat(calculado.get("resultado").get("no2").get("nitrogenioVolatilizadoComoNh3NKgNHa").decimalValue()).isEqualByComparingTo(new BigDecimal("14.823529"));
+        assertThat(calculado.get("resultado").get("no2").get("emissaoNo2KgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("6.236672"));
+        assertThat(calculado.get("resultado").get("no2").get("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo(new BigDecimal("62.366723"));
+        assertThat(calculado.get("resultado").get("no2").get("emissaoNo2PorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.086620"));
+        assertThat(calculado.get("resultado").get("detalhesNo2")).hasSize(3);
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

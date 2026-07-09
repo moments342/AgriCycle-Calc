@@ -11,6 +11,7 @@ import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
+import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
@@ -116,6 +117,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaNo2(UUID usuarioId, UUID cadastroId, EntradaNo2Request entrada) {
+        return workflow.toResponse(workflow.salvarEntradaNo2(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -163,6 +169,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularNitrateLeaching(UUID usuarioId, UUID cadastroId, EntradaNitrateLeachingRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularNitrateLeaching(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularNo2(UUID usuarioId, UUID cadastroId, EntradaNo2Request entrada) {
+        return workflow.toResponse(workflow.salvarECalcularNo2(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

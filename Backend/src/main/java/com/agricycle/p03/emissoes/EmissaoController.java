@@ -9,6 +9,7 @@ import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
+import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -140,6 +141,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaNitrateLeaching(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-no2")
+    public CadastroEmissaoResponse salvarEntradaNo2(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaNo2Request request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaNo2(usuario.id(), id, request);
+    }
+
     @PostMapping("/cadastros/{id}/calcular")
     public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
@@ -234,6 +245,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularNitrateLeaching(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-no2")
+    public CadastroEmissaoResponse salvarECalcularNo2(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaNo2Request request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularNo2(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")
