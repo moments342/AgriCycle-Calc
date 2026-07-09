@@ -346,6 +346,70 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularPorCatalogoGenericoUsaTipoDoPath() throws Exception {
+        String token = tokenUsuario("catalogo-no2@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Catalogo NO2", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Catalogo NO2", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+        Map<String, BigDecimal> entradaNo2 = Map.ofEntries(
+                Map.entry("nitrogenioMineralKgNHa", new BigDecimal("100")),
+                Map.entry("cattleLiquidManureKgNHa", new BigDecimal("10")),
+                Map.entry("cattleSlurryKgNHa", new BigDecimal("5")),
+                Map.entry("filterCakeKgNHa", new BigDecimal("20")),
+                Map.entry("volumeVinhacaM3Ha", new BigDecimal("100")),
+                Map.entry("amoniaMineralKgNh3Ha", new BigDecimal("10")),
+                Map.entry("amoniaManureKgNh3Ha", new BigDecimal("5")),
+                Map.entry("amoniaVinhacaKgNh3Ha", new BigDecimal("3"))
+        );
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calculos/NO2", token, entradaNo2);
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("NO2");
+        assertThat(calculado.get("entradaNo2").get("volumeVinhacaM3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("100"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("NO2");
+        assertThat(calculado.get("resultado").get("no2").get("emissaoNo2KgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("6.236672"));
+
+        JsonNode cadastroComEntrada = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 11));
+        JsonNode salvo = putOk("/api/emissoes/cadastros/" + cadastroComEntrada.get("id").asText() + "/entradas/NO2", token, entradaNo2);
+        assertThat(salvo.get("estado").asText()).isEqualTo("PRONTO_PARA_CALCULO");
+        assertThat(salvo.get("tipoCalculo").asText()).isEqualTo("NO2");
+        assertThat(salvo.get("entradaNo2").get("volumeVinhacaM3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("100"));
+
+        JsonNode calculadoDaEntradaSalva = postOk("/api/emissoes/cadastros/" + cadastroComEntrada.get("id").asText() + "/calcular", token, null);
+        assertThat(calculadoDaEntradaSalva.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculadoDaEntradaSalva.get("resultado").get("no2").get("emissaoNo2KgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("6.236672"));
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
+    void catalogoGenericoRetornaBadRequestParaTipoOuEntradaInvalidos() throws Exception {
+        String token = tokenUsuario("catalogo-invalido@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Catalogo Invalido", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Catalogo Invalido", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 12));
+
+        ResponseEntity<String> tipoInvalido = postResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calculos/FOO", token, Map.of());
+        assertThat(tipoInvalido.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(body(tipoInvalido).get("message").asText())
+                .contains("tipoCalculo")
+                .contains("NO2");
+
+        ResponseEntity<String> entradaAusente = postResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calculos/NO2", token, null);
+        assertThat(entradaAusente.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(body(entradaAusente).get("message").asText()).contains("Corpo da requisicao");
+
+        ResponseEntity<String> entradaInvalida = putResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entradas/NO2", token, Map.of(
+                "nitrogenioMineralKgNHa", new BigDecimal("-1")
+        ));
+        assertThat(entradaInvalida.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(body(entradaInvalida).get("message").asText()).contains("nitrogenioMineralKgNHa");
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

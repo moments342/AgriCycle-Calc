@@ -12,6 +12,7 @@ import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -151,6 +152,17 @@ public class EmissaoController {
         return emissaoService.salvarEntradaNo2(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entradas/{tipoCalculo}")
+    public CadastroEmissaoResponse salvarEntrada(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @PathVariable TipoCalculoEmissao tipoCalculo,
+            @RequestBody JsonNode request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntrada(usuario.id(), id, tipoCalculo, request);
+    }
+
     @PostMapping("/cadastros/{id}/calcular")
     public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
@@ -255,6 +267,17 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularNo2(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calculos/{tipoCalculo}")
+    public CadastroEmissaoResponse salvarECalcular(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @PathVariable TipoCalculoEmissao tipoCalculo,
+            @RequestBody JsonNode request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcular(usuario.id(), id, tipoCalculo, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")

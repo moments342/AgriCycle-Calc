@@ -17,6 +17,7 @@ import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.talhoes.TalhaoService;
 import com.agricycle.p03.usuarios.Usuario;
 import com.agricycle.p03.usuarios.UsuarioRepository;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -122,6 +123,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntrada(UUID usuarioId, UUID cadastroId, TipoCalculoEmissao tipoCalculo, JsonNode entrada) {
+        return workflow.toResponse(workflow.salvarEntrada(buscarCadastro(usuarioId, cadastroId), tipoCalculo, entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse calcular(UUID usuarioId, UUID cadastroId) {
         return workflow.toResponse(workflow.calcular(buscarCadastro(usuarioId, cadastroId)));
     }
@@ -174,6 +180,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularNo2(UUID usuarioId, UUID cadastroId, EntradaNo2Request entrada) {
         return workflow.toResponse(workflow.salvarECalcularNo2(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcular(UUID usuarioId, UUID cadastroId, TipoCalculoEmissao tipoCalculo, JsonNode entrada) {
+        return workflow.toResponse(workflow.salvarECalcular(buscarCadastro(usuarioId, cadastroId), tipoCalculo, entrada));
     }
 
     @Transactional
