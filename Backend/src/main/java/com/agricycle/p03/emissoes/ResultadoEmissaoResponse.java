@@ -16,6 +16,8 @@ import com.agricycle.p03.emissoes.metaispesados.DetalheCalculoMetaisPesados;
 import com.agricycle.p03.emissoes.metaispesados.MetaisPesadosResultado;
 import com.agricycle.p03.emissoes.n2oar.DetalheCalculoN2OAr;
 import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
+import com.agricycle.p03.emissoes.nitrateleaching.DetalheCalculoNitrateLeaching;
+import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -52,6 +54,7 @@ public record ResultadoEmissaoResponse(
         BigDecimal lucBrlucCo2PorToneladaKg,
         MetaisPesadosResultado metaisPesados,
         N2OArResultado n2oAr,
+        NitrateLeachingResultado nitrateLeaching,
         String statusCalculo,
         List<DetalheCalculoAmonia> detalhes,
         List<DetalheCalculoCarbonUptake> detalhesCarbonUptake,
@@ -61,6 +64,7 @@ public record ResultadoEmissaoResponse(
         List<DetalheCalculoLucBrluc> detalhesLucBrluc,
         List<DetalheCalculoMetaisPesados> detalhesMetaisPesados,
         List<DetalheCalculoN2OAr> detalhesN2OAr,
+        List<DetalheCalculoNitrateLeaching> detalhesNitrateLeaching,
         List<String> alertas
 ) {
     public ResultadoEmissaoResponse(
@@ -134,6 +138,7 @@ public record ResultadoEmissaoResponse(
                 lucBrlucCo2PorToneladaKg,
                 null,
                 null,
+                null,
                 statusCalculo,
                 detalhes,
                 detalhesCarbonUptake,
@@ -141,6 +146,7 @@ public record ResultadoEmissaoResponse(
                 detalhesBiomassaQueimada,
                 detalhesFosforoAgua,
                 detalhesLucBrluc,
+                List.of(),
                 List.of(),
                 List.of(),
                 alertas
@@ -185,6 +191,7 @@ public record ResultadoEmissaoResponse(
                 null,
                 dados,
                 null,
+                null,
                 statusCalculo,
                 List.of(),
                 List.of(),
@@ -193,6 +200,7 @@ public record ResultadoEmissaoResponse(
                 List.of(),
                 List.of(),
                 dados.detalhes(),
+                List.of(),
                 List.of(),
                 dados.alertas()
         );
@@ -236,7 +244,62 @@ public record ResultadoEmissaoResponse(
                 null,
                 null,
                 dados,
+                null,
                 statusCalculo,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                dados.detalhes(),
+                List.of(),
+                dados.alertas()
+        );
+    }
+
+    public static ResultadoEmissaoResponse paraNitrateLeaching(
+            String id,
+            String tipoCalculo,
+            NitrateLeachingResultado dados,
+            String statusCalculo
+    ) {
+        return new ResultadoEmissaoResponse(
+                id,
+                tipoCalculo,
+                dados.versaoMotor(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                dados,
+                statusCalculo,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

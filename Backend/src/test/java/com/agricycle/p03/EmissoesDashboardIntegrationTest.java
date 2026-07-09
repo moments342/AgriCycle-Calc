@@ -268,6 +268,49 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calcularNitrateLeachingComEntradaExecutaWorkflowSemPoluirDashboardNh3() throws Exception {
+        String token = tokenUsuario("nitrate-leaching@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Nitrate", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Nitrate", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 5, 10));
+
+        JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-nitrate-leaching", token, Map.ofEntries(
+                Map.entry("irrigacaoMmAno", new BigDecimal("100")),
+                Map.entry("precipitacaoMmAno", new BigDecimal("900")),
+                Map.entry("teorArgilaPercentual", new BigDecimal("20")),
+                Map.entry("profundidadeRaizM", new BigDecimal("1.5")),
+                Map.entry("carbonoOrganicoSolo", new BigDecimal("39")),
+                Map.entry("nitrogenioAbsorvidoCulturaKgNHa", new BigDecimal("80")),
+                Map.entry("nitrogenioMineralKgNHa", new BigDecimal("100")),
+                Map.entry("cattleLiquidManureKgNHa", new BigDecimal("10")),
+                Map.entry("cattleStapleManureKgNHa", new BigDecimal("5")),
+                Map.entry("filterCakeKgNHa", new BigDecimal("20")),
+                Map.entry("vinhacaKgNHa", new BigDecimal("30")),
+                Map.entry("nitrogenioPastejoKgNHa", new BigDecimal("100")),
+                Map.entry("nitrogenioResiduosCulturaKgNHa", new BigDecimal("50")),
+                Map.entry("perdaCarbonoSoloTC", new BigDecimal("1.5")),
+                Map.entry("relacaoCnMateriaOrganicaSolo", new BigDecimal("10"))
+        ));
+
+        assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
+        assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("NITRATE_LEACHING");
+        assertThat(calculado.get("entradaNitrateLeaching").get("teorArgilaPercentual").decimalValue()).isEqualByComparingTo(new BigDecimal("20"));
+        assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("NITRATE_LEACHING");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("nitrate-leaching-sqcb-no3-wfldb-br");
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("origemSuprimentoNitrogenio").asText()).isEqualTo("INSUMOS_PONDERADOS");
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoLixiviadoDiretoKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("174.162675"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoResiduosSoloKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("318.857143"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("493.019817"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoLciKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("174.162675"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo(new BigDecimal("4930.198175"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoPorToneladaKgNo3").decimalValue()).isEqualByComparingTo(new BigDecimal("6.847497"));
+        assertThat(calculado.get("resultado").get("detalhesNitrateLeaching")).hasSize(3);
+
+        assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
+    }
+
+    @Test
     void entradaAmoniaInvalidaRetornaBadRequest() throws Exception {
         String token = tokenUsuario("entrada-invalida@agricycle.local");
         String culturaId = primeiraCultura(token).get("id").asText();

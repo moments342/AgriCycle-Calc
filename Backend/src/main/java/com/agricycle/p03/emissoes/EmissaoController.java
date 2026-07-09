@@ -8,6 +8,7 @@ import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
+import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -129,6 +130,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaN2OAr(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-nitrate-leaching")
+    public CadastroEmissaoResponse salvarEntradaNitrateLeaching(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaNitrateLeachingRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaNitrateLeaching(usuario.id(), id, request);
+    }
+
     @PostMapping("/cadastros/{id}/calcular")
     public CadastroEmissaoResponse calcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         acessoProduto.exigirUsuario(usuario);
@@ -213,6 +224,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularN2OAr(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-nitrate-leaching")
+    public CadastroEmissaoResponse salvarECalcularNitrateLeaching(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaNitrateLeachingRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularNitrateLeaching(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")

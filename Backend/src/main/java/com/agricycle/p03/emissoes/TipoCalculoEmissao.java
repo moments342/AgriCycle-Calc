@@ -8,5 +8,6 @@ public enum TipoCalculoEmissao {
     FOSFORO_AGUA,
     LUC_BRLUC,
     METAIS_PESADOS,
-    N2O_AR
+    N2O_AR,
+    NITRATE_LEACHING
 }

@@ -15,6 +15,7 @@ import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
+import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -115,6 +116,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaNitrateLeaching: (token: string, id: string, entrada: EntradaNitrateLeachingRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-nitrate-leaching`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -159,6 +166,12 @@ export const api = {
     }),
   salvarECalcularN2OAr: (token: string, id: string, entrada: EntradaN2OArRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-n2o-ar`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularNitrateLeaching: (token: string, id: string, entrada: EntradaNitrateLeachingRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-nitrate-leaching`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

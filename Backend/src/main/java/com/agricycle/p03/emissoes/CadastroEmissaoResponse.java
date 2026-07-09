@@ -8,6 +8,7 @@ import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
+import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 
 import java.time.LocalDate;
 
@@ -29,6 +30,7 @@ public record CadastroEmissaoResponse(
         EntradaLucBrlucRequest entradaLucBrluc,
         EntradaMetaisPesadosRequest entradaMetaisPesados,
         EntradaN2OArRequest entradaN2OAr,
+        EntradaNitrateLeachingRequest entradaNitrateLeaching,
         ResultadoEmissaoResponse resultado
 ) {
 }

@@ -8,6 +8,7 @@ import type { EntradaFosforoAguaRequest } from "./fosforoAguaIntake";
 import type { EntradaLucBrlucRequest } from "./lucBrlucIntake";
 import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
+import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -239,6 +240,55 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-n2o-ar`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula nitrate leaching com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaNitrateLeachingRequest = {
+      irrigacaoMmAno: 100,
+      precipitacaoMmAno: 900,
+      teorArgilaPercentual: 20,
+      profundidadeRaizM: 1.5,
+      carbonoOrganicoSolo: 39,
+      nitrogenioAbsorvidoCulturaKgNHa: 80,
+      suprimentoNitrogenioManualKgNHa: null,
+      nitrogenioMineralKgNHa: 100,
+      cattleLiquidManureKgNHa: 10,
+      cattleSlurryKgNHa: null,
+      cattleStapleManureKgNHa: 5,
+      cattleLooseHousingManureKgNHa: null,
+      layingHenLitterKgNHa: null,
+      broilerLitterKgNHa: null,
+      layingHenManureKgNHa: null,
+      pigLiquidManureKgNHa: null,
+      pigSolidManureKgNHa: null,
+      pulletLitterKgNHa: null,
+      filterCakeKgNHa: 20,
+      vinhacaKgNHa: 30,
+      nitrogenioPastejoKgNHa: 100,
+      nitrogenioResiduosCulturaKgNHa: 50,
+      culturaFcr: null,
+      rendimentoFrescoKgHa: null,
+      fracaoMateriaSecaManual: null,
+      fracaoResiduosRemovida: null,
+      areaQueimadaHa: null,
+      hectaresProdutivos: null,
+      tipoResiduoQueimado: null,
+      fracaoAreaRenovadaAnualmente: null,
+      perdaCarbonoSoloTC: 1.5,
+      relacaoCnMateriaOrganicaSolo: 10,
+    };
+
+    await api.salvarECalcularNitrateLeaching("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-nitrate-leaching`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),
