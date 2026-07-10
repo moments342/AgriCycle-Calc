@@ -109,6 +109,53 @@ class MotorNitrateLeachingTest {
     }
 
     @Test
+    void usaPrecipitacaoArgilaECarbonoOrganicoRegionaisQuandoEntradasManuaisEstaoVazias() {
+        NitrateLeachingResultado resultado = motor.calcular(new EntradaNitrateLeachingRequest(
+                new BigDecimal("100"),
+                null,
+                null,
+                new BigDecimal("1.5"),
+                null,
+                new BigDecimal("80"),
+                new BigDecimal("157"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "AGRESTE ALAGOANO"
+        ), new BigDecimal("10"), new BigDecimal("72"));
+
+        assertThat(resultado.precipitacaoMmAno()).isEqualByComparingTo(new BigDecimal("877.526316"));
+        assertThat(resultado.aguaAnualMmAno()).isEqualByComparingTo(new BigDecimal("977.526316"));
+        assertThat(resultado.teorArgilaPercentual()).isEqualByComparingTo(new BigDecimal("34.222222"));
+        assertThat(resultado.carbonoOrganicoSolo()).isEqualByComparingTo(new BigDecimal("30.240471"));
+        assertThat(resultado.carbonoOrganicoPercentual()).isEqualByComparingTo(new BigDecimal("0.775397"));
+        assertThat(resultado.nitrogenioOrganicoSoloKgNHa()).isEqualByComparingTo(new BigDecimal("3192.049768"));
+        assertThat(resultado.nitratoLixiviadoDiretoKgNo3HaAno()).isEqualByComparingTo(new BigDecimal("135.382942"));
+    }
+
+    @Test
     void rejeitaEntradaNegativa() {
         assertThatThrownBy(() -> motor.calcular(new EntradaNitrateLeachingRequest(
                 new BigDecimal("-1"),

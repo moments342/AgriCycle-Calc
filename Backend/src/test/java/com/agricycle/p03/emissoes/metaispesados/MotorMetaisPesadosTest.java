@@ -126,6 +126,37 @@ class MotorMetaisPesadosTest {
     }
 
     @Test
+    void calculaErosaoComFatoresRegionaisQuandoFatoresManuaisEstaoVazios() {
+        MetaisPesadosResultado resultado = motor.calcular(new EntradaMetaisPesadosRequest(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "AGRESTE ALAGOANO"
+        ), new BigDecimal("10"), new BigDecimal("72"));
+
+        assertThat(resultado.origemSoloErodido()).isEqualTo("FATORES_EROSAO_REGIONAL");
+        assertThat(resultado.soloErodidoKgHaAno()).isEqualByComparingTo(new BigDecimal("246.886241"));
+        assertThat(resultado.kErodibilidade()).isEqualByComparingTo(new BigDecimal("0.018070"));
+        assertThat(resultado.lsDeclividade()).isEqualByComparingTo(new BigDecimal("0.906953"));
+        assertThat(resultado.c1FatorCultura()).isEqualByComparingTo(new BigDecimal("0.103631"));
+        assertThat(resultado.c2FatorPreparoSolo()).isEqualByComparingTo(new BigDecimal("0.103631"));
+        assertThat(resultado.rErosividade()).isEqualByComparingTo(new BigDecimal("2805.432721"));
+        assertThat(resultado.erosaoAguaSuperficialKgHaAno().cd()).isEqualByComparingTo(new BigDecimal("0.000040"));
+        assertThat(resultado.erosaoAguaSuperficialKgHaAno().cu()).isEqualByComparingTo(new BigDecimal("0.004050"));
+    }
+
+    @Test
     void rejeitaEntradaNegativaMesmoQuandoResultadoNoSoloPoderiaSerNegativo() {
         assertThatThrownBy(() -> motor.calcular(new EntradaMetaisPesadosRequest(
                 new BigDecimal("-1"),

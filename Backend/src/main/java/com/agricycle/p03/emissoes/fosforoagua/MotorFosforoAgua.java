@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.fosforoagua;
 
+import com.agricycle.p03.emissoes.territorializacao.CatalogoFatoresRegionais;
+import com.agricycle.p03.emissoes.territorializacao.FatorRegional;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -13,6 +15,18 @@ public class MotorFosforoAgua {
     public static final String VERSAO = "fosforo-agua-wfldb-br";
     private static final String PADRAO = "PADRAO_WFLDB_BR";
     private static final String MANUAL = "MANUAL";
+    private static final String FATORES_EROSAO = "FATORES_EROSAO";
+    private static final String FATORES_EROSAO_REGIONAL = "FATORES_EROSAO_REGIONAL";
+
+    private final CatalogoFatoresRegionais catalogoFatoresRegionais;
+
+    public MotorFosforoAgua() {
+        this(CatalogoFatoresRegionais.padrao());
+    }
+
+    MotorFosforoAgua(CatalogoFatoresRegionais catalogoFatoresRegionais) {
+        this.catalogoFatoresRegionais = catalogoFatoresRegionais;
+    }
 
     public FosforoAguaResultado calcular(
             EntradaFosforoAguaRequest entrada,
@@ -27,7 +41,8 @@ public class MotorFosforoAgua {
 
         validarNaoNegativos(entrada);
 
-        ValorComOrigem soloErodido = soloErodido(entrada);
+        FatoresErosao fatoresErosao = fatoresErosao(entrada);
+        ValorComOrigem soloErodido = soloErodido(entrada, fatoresErosao);
         ValorComOrigem teorFosforo = padraoQuandoNulo(
                 entrada.teorFosforoTopsoilKgPKgSolo(),
                 FosforoAguaMath.TEOR_FOSFORO_TOPSOIL_PADRAO
@@ -75,12 +90,12 @@ public class MotorFosforoAgua {
                 fatorEnriquecimento.origem(),
                 FosforoAguaMath.escala(fracaoChegaRio.valor()),
                 fracaoChegaRio.origem(),
-                FosforoAguaMath.escala(FosforoAguaMath.zeroSeNulo(entrada.kErodibilidade())),
-                FosforoAguaMath.escala(FosforoAguaMath.zeroSeNulo(entrada.lsDeclividade())),
-                FosforoAguaMath.escala(FosforoAguaMath.zeroSeNulo(entrada.c1FatorCultura())),
-                FosforoAguaMath.escala(FosforoAguaMath.zeroSeNulo(entrada.c2FatorPreparoSolo())),
+                FosforoAguaMath.escala(fatoresErosao.kErodibilidade()),
+                FosforoAguaMath.escala(fatoresErosao.lsDeclividade()),
+                FosforoAguaMath.escala(fatoresErosao.c1FatorCultura()),
+                FosforoAguaMath.escala(fatoresErosao.c2FatorPreparoSolo()),
                 FosforoAguaMath.escala(fatorPratica),
-                FosforoAguaMath.escala(FosforoAguaMath.zeroSeNulo(entrada.rErosividade())),
+                FosforoAguaMath.escala(fatoresErosao.rErosividade()),
                 FosforoAguaMath.escala(fosforoAguaHa),
                 FosforoAguaMath.escala(fosforoAguaTalhao),
                 FosforoAguaMath.escala(porTonelada),
@@ -102,25 +117,52 @@ public class MotorFosforoAgua {
         FosforoAguaMath.exigirNaoNegativo(entrada.rErosividade(), "rErosividade");
     }
 
-    private ValorComOrigem soloErodido(EntradaFosforoAguaRequest entrada) {
+    private ValorComOrigem soloErodido(EntradaFosforoAguaRequest entrada, FatoresErosao fatores) {
         if (entrada.soloErodidoMedidoKgHaAno() != null) {
             return new ValorComOrigem(entrada.soloErodidoMedidoKgHaAno(), "MEDIDO");
         }
-        BigDecimal k = FosforoAguaMath.zeroSeNulo(entrada.kErodibilidade());
+        BigDecimal k = fatores.kErodibilidade();
         if (k.compareTo(FosforoAguaMath.ZERO) == 0) {
-            return new ValorComOrigem(FosforoAguaMath.ZERO, "FATORES_EROSAO");
+            return new ValorComOrigem(FosforoAguaMath.ZERO, fatores.origem());
         }
         BigDecimal fatorPratica = entrada.fatorPraticaConservacionista() == null
                 ? FosforoAguaMath.FATOR_PRATICA_CONSERVACIONISTA_PADRAO
                 : entrada.fatorPraticaConservacionista();
         BigDecimal soloErodido = FosforoAguaMath.MIL
-                .multiply(FosforoAguaMath.zeroSeNulo(entrada.rErosividade()))
+                .multiply(fatores.rErosividade())
                 .multiply(k)
-                .multiply(FosforoAguaMath.zeroSeNulo(entrada.lsDeclividade()))
-                .multiply(FosforoAguaMath.zeroSeNulo(entrada.c1FatorCultura()))
-                .multiply(FosforoAguaMath.zeroSeNulo(entrada.c2FatorPreparoSolo()))
+                .multiply(fatores.lsDeclividade())
+                .multiply(fatores.c1FatorCultura())
+                .multiply(fatores.c2FatorPreparoSolo())
                 .multiply(fatorPratica);
-        return new ValorComOrigem(soloErodido, "FATORES_EROSAO");
+        return new ValorComOrigem(soloErodido, fatores.origem());
+    }
+
+    private FatoresErosao fatoresErosao(EntradaFosforoAguaRequest entrada) {
+        FatorResolvido k = fator(entrada.kErodibilidade(), entrada.unidadeTerritorialRegional(), FatorRegional.ERODIBILITY_FACTOR);
+        FatorResolvido ls = fator(entrada.lsDeclividade(), entrada.unidadeTerritorialRegional(), FatorRegional.SLOPE_FACTOR);
+        FatorResolvido c1 = fator(entrada.c1FatorCultura(), entrada.unidadeTerritorialRegional(), FatorRegional.CROP_FACTOR);
+        FatorResolvido c2 = fator(entrada.c2FatorPreparoSolo(), entrada.unidadeTerritorialRegional(), FatorRegional.TILLAGE_FACTOR);
+        FatorResolvido r = fator(entrada.rErosividade(), entrada.unidadeTerritorialRegional(), FatorRegional.EROSIVITY_FACTOR);
+        boolean usaRegional = k.regional() || ls.regional() || c1.regional() || c2.regional() || r.regional();
+        return new FatoresErosao(
+                k.valor(),
+                ls.valor(),
+                c1.valor(),
+                c2.valor(),
+                r.valor(),
+                usaRegional ? FATORES_EROSAO_REGIONAL : FATORES_EROSAO
+        );
+    }
+
+    private FatorResolvido fator(BigDecimal manual, String unidadeTerritorial, FatorRegional fator) {
+        if (manual != null) {
+            return new FatorResolvido(manual, false);
+        }
+        if (temUnidadeRegional(unidadeTerritorial)) {
+            return new FatorResolvido(catalogoFatoresRegionais.exigirFator(unidadeTerritorial, fator), true);
+        }
+        return new FatorResolvido(FosforoAguaMath.ZERO, false);
     }
 
     private ValorComOrigem padraoQuandoNulo(BigDecimal valor, BigDecimal padrao) {
@@ -131,5 +173,24 @@ public class MotorFosforoAgua {
     }
 
     private record ValorComOrigem(BigDecimal valor, String origem) {
+    }
+
+    private record FatoresErosao(
+            BigDecimal kErodibilidade,
+            BigDecimal lsDeclividade,
+            BigDecimal c1FatorCultura,
+            BigDecimal c2FatorPreparoSolo,
+            BigDecimal rErosividade,
+            String origem
+    ) {
+    }
+
+    private record FatorResolvido(BigDecimal valor, boolean regional) {
+    }
+
+    private boolean temUnidadeRegional(String unidadeTerritorial) {
+        return unidadeTerritorial != null
+                && !unidadeTerritorial.isBlank()
+                && !"[Select]".equalsIgnoreCase(unidadeTerritorial.trim());
     }
 }

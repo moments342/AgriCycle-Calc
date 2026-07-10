@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.metaispesados;
 
+import com.agricycle.p03.emissoes.territorializacao.CatalogoFatoresRegionais;
+import com.agricycle.p03.emissoes.territorializacao.FatorRegional;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -14,6 +16,18 @@ public class MotorMetaisPesados {
     public static final String VERSAO = "metais-pesados-salca-wfldb-br";
     private static final String PADRAO = "PADRAO_WFLDB_BR";
     private static final String MANUAL = "MANUAL";
+    private static final String FATORES_EROSAO = "FATORES_EROSAO";
+    private static final String FATORES_EROSAO_REGIONAL = "FATORES_EROSAO_REGIONAL";
+
+    private final CatalogoFatoresRegionais catalogoFatoresRegionais;
+
+    public MotorMetaisPesados() {
+        this(CatalogoFatoresRegionais.padrao());
+    }
+
+    MotorMetaisPesados(CatalogoFatoresRegionais catalogoFatoresRegionais) {
+        this.catalogoFatoresRegionais = catalogoFatoresRegionais;
+    }
 
     public MetaisPesadosResultado calcular(
             EntradaMetaisPesadosRequest entrada,
@@ -27,7 +41,8 @@ public class MotorMetaisPesados {
         BigDecimal produtividade = MetaisPesadosMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
         validarNaoNegativos(entrada);
 
-        ValorComOrigem soloErodido = soloErodido(entrada);
+        FatoresErosao fatoresErosao = fatoresErosao(entrada);
+        ValorComOrigem soloErodido = soloErodido(entrada, fatoresErosao);
         ValorComOrigem fatorAcumulacao = padraoQuandoNulo(
                 entrada.fatorAcumulacao(),
                 MetaisPesadosMath.FATOR_ACUMULACAO_PADRAO
@@ -96,11 +111,11 @@ public class MotorMetaisPesados {
                 MetaisPesadosMath.escala(fatorErosao.valor()),
                 fatorErosao.origem(),
                 MetaisPesadosMath.escala(fatorPratica),
-                MetaisPesadosMath.escala(MetaisPesadosMath.zeroSeNulo(entrada.rErosividade())),
-                MetaisPesadosMath.escala(MetaisPesadosMath.zeroSeNulo(entrada.kErodibilidade())),
-                MetaisPesadosMath.escala(MetaisPesadosMath.zeroSeNulo(entrada.lsDeclividade())),
-                MetaisPesadosMath.escala(MetaisPesadosMath.zeroSeNulo(entrada.c1FatorCultura())),
-                MetaisPesadosMath.escala(MetaisPesadosMath.zeroSeNulo(entrada.c2FatorPreparoSolo())),
+                MetaisPesadosMath.escala(fatoresErosao.rErosividade()),
+                MetaisPesadosMath.escala(fatoresErosao.kErodibilidade()),
+                MetaisPesadosMath.escala(fatoresErosao.lsDeclividade()),
+                MetaisPesadosMath.escala(fatoresErosao.c1FatorCultura()),
+                MetaisPesadosMath.escala(fatoresErosao.c2FatorPreparoSolo()),
                 MetaisPesadosMath.escala(MetaisPesadosMath.TEOR_SOLO_PADRAO_MG_KG),
                 MetaisPesadosMath.escala(erosaoMgHa),
                 MetaisPesadosMath.escala(erosaoKgHa),
@@ -145,25 +160,52 @@ public class MotorMetaisPesados {
         MetaisPesadosMath.exigirNaoNegativo(entrada.teorCropMgKgMateriaSeca(), "teorCropMgKgMateriaSeca");
     }
 
-    private ValorComOrigem soloErodido(EntradaMetaisPesadosRequest entrada) {
+    private ValorComOrigem soloErodido(EntradaMetaisPesadosRequest entrada, FatoresErosao fatores) {
         if (entrada.soloErodidoMedidoKgHaAno() != null) {
             return new ValorComOrigem(entrada.soloErodidoMedidoKgHaAno(), "MEDIDO");
         }
-        BigDecimal k = MetaisPesadosMath.zeroSeNulo(entrada.kErodibilidade());
+        BigDecimal k = fatores.kErodibilidade();
         if (k.compareTo(MetaisPesadosMath.ZERO) == 0) {
-            return new ValorComOrigem(MetaisPesadosMath.ZERO, "FATORES_EROSAO");
+            return new ValorComOrigem(MetaisPesadosMath.ZERO, fatores.origem());
         }
         BigDecimal fatorPratica = entrada.fatorPraticaConservacionista() == null
                 ? MetaisPesadosMath.FATOR_PRATICA_CONSERVACIONISTA_PADRAO
                 : entrada.fatorPraticaConservacionista();
         BigDecimal soloErodido = MetaisPesadosMath.MIL
-                .multiply(MetaisPesadosMath.zeroSeNulo(entrada.rErosividade()))
+                .multiply(fatores.rErosividade())
                 .multiply(k)
-                .multiply(MetaisPesadosMath.zeroSeNulo(entrada.lsDeclividade()))
-                .multiply(MetaisPesadosMath.zeroSeNulo(entrada.c1FatorCultura()))
-                .multiply(MetaisPesadosMath.zeroSeNulo(entrada.c2FatorPreparoSolo()))
+                .multiply(fatores.lsDeclividade())
+                .multiply(fatores.c1FatorCultura())
+                .multiply(fatores.c2FatorPreparoSolo())
                 .multiply(fatorPratica);
-        return new ValorComOrigem(soloErodido, "FATORES_EROSAO");
+        return new ValorComOrigem(soloErodido, fatores.origem());
+    }
+
+    private FatoresErosao fatoresErosao(EntradaMetaisPesadosRequest entrada) {
+        FatorResolvido k = fator(entrada.kErodibilidade(), entrada.unidadeTerritorialRegional(), FatorRegional.ERODIBILITY_FACTOR);
+        FatorResolvido ls = fator(entrada.lsDeclividade(), entrada.unidadeTerritorialRegional(), FatorRegional.SLOPE_FACTOR);
+        FatorResolvido c1 = fator(entrada.c1FatorCultura(), entrada.unidadeTerritorialRegional(), FatorRegional.CROP_FACTOR);
+        FatorResolvido c2 = fator(entrada.c2FatorPreparoSolo(), entrada.unidadeTerritorialRegional(), FatorRegional.TILLAGE_FACTOR);
+        FatorResolvido r = fator(entrada.rErosividade(), entrada.unidadeTerritorialRegional(), FatorRegional.EROSIVITY_FACTOR);
+        boolean usaRegional = k.regional() || ls.regional() || c1.regional() || c2.regional() || r.regional();
+        return new FatoresErosao(
+                k.valor(),
+                ls.valor(),
+                c1.valor(),
+                c2.valor(),
+                r.valor(),
+                usaRegional ? FATORES_EROSAO_REGIONAL : FATORES_EROSAO
+        );
+    }
+
+    private FatorResolvido fator(BigDecimal manual, String unidadeTerritorial, FatorRegional fator) {
+        if (manual != null) {
+            return new FatorResolvido(manual, false);
+        }
+        if (temUnidadeRegional(unidadeTerritorial)) {
+            return new FatorResolvido(catalogoFatoresRegionais.exigirFator(unidadeTerritorial, fator), true);
+        }
+        return new FatorResolvido(MetaisPesadosMath.ZERO, false);
     }
 
     private ValorComOrigem padraoQuandoNulo(BigDecimal valor, BigDecimal padrao) {
@@ -201,5 +243,24 @@ public class MotorMetaisPesados {
     }
 
     private record ValorComOrigem(BigDecimal valor, String origem) {
+    }
+
+    private record FatoresErosao(
+            BigDecimal kErodibilidade,
+            BigDecimal lsDeclividade,
+            BigDecimal c1FatorCultura,
+            BigDecimal c2FatorPreparoSolo,
+            BigDecimal rErosividade,
+            String origem
+    ) {
+    }
+
+    private record FatorResolvido(BigDecimal valor, boolean regional) {
+    }
+
+    private boolean temUnidadeRegional(String unidadeTerritorial) {
+        return unidadeTerritorial != null
+                && !unidadeTerritorial.isBlank()
+                && !"[Select]".equalsIgnoreCase(unidadeTerritorial.trim());
     }
 }

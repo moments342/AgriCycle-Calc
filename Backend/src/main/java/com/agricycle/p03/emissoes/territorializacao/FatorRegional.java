@@ -1,0 +1,17 @@
+package com.agricycle.p03.emissoes.territorializacao;
+
+public enum FatorRegional {
+    CARBON_CONTENT_UPPER_30CM,
+    CROP_FACTOR,
+    TILLAGE_FACTOR,
+    ERODIBILITY_FACTOR,
+    PRECIPITATION_FACTOR,
+    EROSIVITY_FACTOR,
+    SLOPE_FACTOR,
+    CLAY_CONTENT,
+    SOIL_PH,
+    CORG,
+    AGRICULTURAL_SOIL_FACTOR,
+    NATURAL_VEGETATION_FACTOR,
+    WATER_FACTOR
+}

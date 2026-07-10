@@ -14,6 +14,7 @@ describe("fosforo agua intake", () => {
       c2FatorPreparoSolo: null,
       fatorPraticaConservacionista: null,
       rErosividade: null,
+      unidadeTerritorialRegional: "",
     });
   });
 
@@ -29,8 +30,12 @@ describe("fosforo agua intake", () => {
       c2FatorPreparoSolo: null,
       fatorPraticaConservacionista: null,
       rErosividade: null,
+      unidadeTerritorialRegional: " AGRESTE ALAGOANO ",
     };
 
-    expect(toEntradaFosforoAguaRequest(intake)).toEqual(intake);
+    expect(toEntradaFosforoAguaRequest(intake)).toEqual({
+      ...intake,
+      unidadeTerritorialRegional: "AGRESTE ALAGOANO",
+    });
   });
 });

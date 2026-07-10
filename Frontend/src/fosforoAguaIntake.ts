@@ -9,9 +9,12 @@ export type FosforoAguaIntake = {
   c2FatorPreparoSolo: number | null;
   fatorPraticaConservacionista: number | null;
   rErosividade: number | null;
+  unidadeTerritorialRegional: string;
 };
 
-export type EntradaFosforoAguaRequest = FosforoAguaIntake;
+export type EntradaFosforoAguaRequest = Omit<FosforoAguaIntake, "unidadeTerritorialRegional"> & {
+  unidadeTerritorialRegional: string | null;
+};
 
 export function criarFosforoAguaIntakeInicial(): FosforoAguaIntake {
   return {
@@ -25,6 +28,7 @@ export function criarFosforoAguaIntakeInicial(): FosforoAguaIntake {
     c2FatorPreparoSolo: null,
     fatorPraticaConservacionista: null,
     rErosividade: null,
+    unidadeTerritorialRegional: "",
   };
 }
 
@@ -40,5 +44,11 @@ export function toEntradaFosforoAguaRequest(intake: FosforoAguaIntake): EntradaF
     c2FatorPreparoSolo: intake.c2FatorPreparoSolo,
     fatorPraticaConservacionista: intake.fatorPraticaConservacionista,
     rErosividade: intake.rErosividade,
+    unidadeTerritorialRegional: textoOuNulo(intake.unidadeTerritorialRegional),
   };
+}
+
+function textoOuNulo(valor: string): string | null {
+  const normalizado = valor.trim();
+  return normalizado === "" ? null : normalizado;
 }

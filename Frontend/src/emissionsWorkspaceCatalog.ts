@@ -239,6 +239,7 @@ function temSoloMedidoOuFatoresErosao(entrada: {
   c1FatorCultura: number | null;
   c2FatorPreparoSolo: number | null;
   rErosividade: number | null;
+  unidadeTerritorialRegional?: string | null;
 }) {
   const temSoloMedido = entrada.soloErodidoMedidoKgHaAno !== null && entrada.soloErodidoMedidoKgHaAno > 0;
   const temFatoresErosao = [
@@ -248,5 +249,8 @@ function temSoloMedidoOuFatoresErosao(entrada: {
     entrada.c2FatorPreparoSolo,
     entrada.rErosividade,
   ].every((valor) => valor !== null && valor > 0);
-  return temSoloMedido || temFatoresErosao;
+  const temFatoresRegionais = entrada.unidadeTerritorialRegional !== undefined
+    && entrada.unidadeTerritorialRegional !== null
+    && entrada.unidadeTerritorialRegional.trim() !== "";
+  return temSoloMedido || temFatoresErosao || temFatoresRegionais;
 }

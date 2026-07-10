@@ -32,11 +32,13 @@ describe("metaisPesadosIntake", () => {
       as: null,
     };
     intake.origemTeorCrop = "  Analise vegetal  ";
+    intake.unidadeTerritorialRegional = " AGRESTE ALAGOANO ";
 
     const request = toEntradaMetaisPesadosRequest(intake);
 
     expect(request.soloErodidoMedidoKgHaAno).toBe(1000);
     expect(request.origemTeorCrop).toBe("Analise vegetal");
+    expect(request.unidadeTerritorialRegional).toBe("AGRESTE ALAGOANO");
     expect(somaMetaisPesadosValores(request.entradaMineralMgHaAno)).toBe(30);
   });
 });

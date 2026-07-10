@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.nitrateleaching;
 
+import com.agricycle.p03.emissoes.territorializacao.CatalogoFatoresRegionais;
+import com.agricycle.p03.emissoes.territorializacao.FatorRegional;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -15,6 +17,16 @@ public class MotorNitrateLeaching {
     private static final String MANUAL = "MANUAL";
     private static final String INSUMOS_PONDERADOS = "INSUMOS_PONDERADOS";
 
+    private final CatalogoFatoresRegionais catalogoFatoresRegionais;
+
+    public MotorNitrateLeaching() {
+        this(CatalogoFatoresRegionais.padrao());
+    }
+
+    MotorNitrateLeaching(CatalogoFatoresRegionais catalogoFatoresRegionais) {
+        this.catalogoFatoresRegionais = catalogoFatoresRegionais;
+    }
+
     public NitrateLeachingResultado calcular(
             EntradaNitrateLeachingRequest entrada,
             BigDecimal hectaresTalhao,
@@ -27,12 +39,15 @@ public class MotorNitrateLeaching {
         BigDecimal produtividade = NitrateLeachingMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
         validarNaoNegativos(entrada);
 
+        FatorResolvido precipitacao = fator(entrada.precipitacaoMmAno(), entrada.unidadeTerritorialRegional(), FatorRegional.PRECIPITATION_FACTOR);
+        FatorResolvido argilaResolvida = fator(entrada.teorArgilaPercentual(), entrada.unidadeTerritorialRegional(), FatorRegional.CLAY_CONTENT);
+        FatorResolvido carbonoOrganicoSoloResolvido = fator(entrada.carbonoOrganicoSolo(), entrada.unidadeTerritorialRegional(), FatorRegional.CORG);
         BigDecimal aguaAnual = NitrateLeachingMath.zeroSeNulo(entrada.irrigacaoMmAno())
-                .add(NitrateLeachingMath.zeroSeNulo(entrada.precipitacaoMmAno()));
-        BigDecimal argila = NitrateLeachingMath.zeroSeNulo(entrada.teorArgilaPercentual());
+                .add(precipitacao.valor());
+        BigDecimal argila = argilaResolvida.valor();
         BigDecimal profundidadeRaiz = NitrateLeachingMath.zeroSeNulo(entrada.profundidadeRaizM());
         ValorComOrigem suprimentoNitrogenio = suprimentoNitrogenio(entrada);
-        BigDecimal carbonoOrganicoPercentual = carbonoOrganicoPercentual(entrada);
+        BigDecimal carbonoOrganicoPercentual = carbonoOrganicoPercentual(carbonoOrganicoSoloResolvido.valor());
         BigDecimal nitrogenioOrganicoSolo = nitrogenioOrganicoSolo(carbonoOrganicoPercentual);
         BigDecimal nitrogenioAbsorvido = NitrateLeachingMath.zeroSeNulo(entrada.nitrogenioAbsorvidoCulturaKgNHa());
 
@@ -91,13 +106,13 @@ public class MotorNitrateLeaching {
         return new NitrateLeachingResultado(
                 VERSAO,
                 NitrateLeachingMath.escala(NitrateLeachingMath.zeroSeNulo(entrada.irrigacaoMmAno())),
-                NitrateLeachingMath.escala(NitrateLeachingMath.zeroSeNulo(entrada.precipitacaoMmAno())),
+                NitrateLeachingMath.escala(precipitacao.valor()),
                 NitrateLeachingMath.escala(aguaAnual),
                 NitrateLeachingMath.escala(argila),
                 NitrateLeachingMath.escala(profundidadeRaiz),
                 NitrateLeachingMath.escala(suprimentoNitrogenio.valor()),
                 suprimentoNitrogenio.origem(),
-                NitrateLeachingMath.escala(NitrateLeachingMath.zeroSeNulo(entrada.carbonoOrganicoSolo())),
+                NitrateLeachingMath.escala(carbonoOrganicoSoloResolvido.valor()),
                 NitrateLeachingMath.escala(carbonoOrganicoPercentual),
                 NitrateLeachingMath.escala(nitrogenioOrganicoSolo),
                 NitrateLeachingMath.escala(nitrogenioAbsorvido),
@@ -158,8 +173,8 @@ public class MotorNitrateLeaching {
         return new ValorComOrigem(valor, INSUMOS_PONDERADOS);
     }
 
-    private BigDecimal carbonoOrganicoPercentual(EntradaNitrateLeachingRequest entrada) {
-        return NitrateLeachingMath.zeroSeNulo(entrada.carbonoOrganicoSolo())
+    private BigDecimal carbonoOrganicoPercentual(BigDecimal carbonoOrganicoSolo) {
+        return carbonoOrganicoSolo
                 .divide(NitrateLeachingMath.TRES_MIL, 12, RoundingMode.HALF_UP)
                 .multiply(NitrateLeachingMath.CEM)
                 .multiply(NitrateLeachingMath.UM_SOBRE_UM_TRES);
@@ -285,6 +300,25 @@ public class MotorNitrateLeaching {
         return alertas;
     }
 
+    private FatorResolvido fator(BigDecimal manual, String unidadeTerritorial, FatorRegional fator) {
+        if (manual != null) {
+            return new FatorResolvido(manual, false);
+        }
+        if (temUnidadeRegional(unidadeTerritorial)) {
+            return new FatorResolvido(catalogoFatoresRegionais.exigirFator(unidadeTerritorial, fator), true);
+        }
+        return new FatorResolvido(NitrateLeachingMath.ZERO, false);
+    }
+
     private record ValorComOrigem(BigDecimal valor, String origem) {
+    }
+
+    private record FatorResolvido(BigDecimal valor, boolean regional) {
+    }
+
+    private boolean temUnidadeRegional(String unidadeTerritorial) {
+        return unidadeTerritorial != null
+                && !unidadeTerritorial.isBlank()
+                && !"[Select]".equalsIgnoreCase(unidadeTerritorial.trim());
     }
 }

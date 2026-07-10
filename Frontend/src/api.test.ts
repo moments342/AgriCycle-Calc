@@ -142,6 +142,7 @@ describe("api de emissoes", () => {
       c2FatorPreparoSolo: null,
       fatorPraticaConservacionista: null,
       rErosividade: null,
+      unidadeTerritorialRegional: null,
     };
 
     await api.salvarECalcularFosforoAgua("token-123", "cadastro-1", entrada);
@@ -195,6 +196,7 @@ describe("api de emissoes", () => {
       rendimentoMateriaSecaKgHaAno: null,
       teorCropMgKgMateriaSeca: { cd: null, cu: null, pb: null, cr: null, hg: null, as: null },
       origemTeorCrop: null,
+      unidadeTerritorialRegional: null,
     };
 
     await api.salvarECalcularMetaisPesados("token-123", "cadastro-1", entrada);
@@ -283,6 +285,7 @@ describe("api de emissoes", () => {
       fracaoAreaRenovadaAnualmente: null,
       perdaCarbonoSoloTC: 1.5,
       relacaoCnMateriaOrganicaSolo: 10,
+      unidadeTerritorialRegional: null,
     };
 
     await api.salvarECalcularNitrateLeaching("token-123", "cadastro-1", entrada);

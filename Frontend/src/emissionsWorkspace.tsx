@@ -644,6 +644,15 @@ function renderFosforoAguaForm(fosforoAguaIntake: FosforoAguaIntake, setFosforoA
                     setFosforoAguaIntake((state) => ({ ...state, fracaoSoloErodidoChegaRio }))
                   }
                 />
+                <label>
+                  <span>Mesorregiao</span>
+                  <input
+                    value={fosforoAguaIntake.unidadeTerritorialRegional}
+                    onChange={(event) =>
+                      setFosforoAguaIntake((state) => ({ ...state, unidadeTerritorialRegional: event.target.value }))
+                    }
+                  />
+                </label>
                 <OptionalNumberInput
                   label="K erodibilidade"
                   value={fosforoAguaIntake.kErodibilidade}
@@ -946,6 +955,15 @@ function renderNitrateLeachingForm(nitrateLeachingIntake: NitrateLeachingIntake,
                     setNitrateLeachingIntake((state) => ({ ...state, precipitacaoMmAno }))
                   }
                 />
+                <label>
+                  <span>Mesorregiao</span>
+                  <input
+                    value={nitrateLeachingIntake.unidadeTerritorialRegional}
+                    onChange={(event) =>
+                      setNitrateLeachingIntake((state) => ({ ...state, unidadeTerritorialRegional: event.target.value }))
+                    }
+                  />
+                </label>
                 <OptionalNumberInput
                   label="Argila (%)"
                   value={nitrateLeachingIntake.teorArgilaPercentual}
@@ -1359,6 +1377,15 @@ function renderMetaisPesadosForm(metaisPesadosIntake: MetaisPesadosIntake, setMe
                     setMetaisPesadosIntake((state) => ({ ...state, fatorErosaoAteAgua }))
                   }
                 />
+                <label>
+                  <span>Mesorregiao</span>
+                  <input
+                    value={metaisPesadosIntake.unidadeTerritorialRegional}
+                    onChange={(event) =>
+                      setMetaisPesadosIntake((state) => ({ ...state, unidadeTerritorialRegional: event.target.value }))
+                    }
+                  />
+                </label>
                 <OptionalNumberInput
                   label="K erodibilidade"
                   value={metaisPesadosIntake.kErodibilidade}

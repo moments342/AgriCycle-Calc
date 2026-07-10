@@ -22,12 +22,14 @@ export type MetaisPesadosIntake = {
   rendimentoMateriaSecaKgHaAno: number | null;
   teorCropMgKgMateriaSeca: MetaisPesadosValoresIntake;
   origemTeorCrop: string;
+  unidadeTerritorialRegional: string;
 };
 
 export type MetaisPesadosValoresRequest = MetaisPesadosValoresIntake;
 
-export type EntradaMetaisPesadosRequest = Omit<MetaisPesadosIntake, "origemTeorCrop"> & {
+export type EntradaMetaisPesadosRequest = Omit<MetaisPesadosIntake, "origemTeorCrop" | "unidadeTerritorialRegional"> & {
   origemTeorCrop: string | null;
+  unidadeTerritorialRegional: string | null;
 };
 
 export function criarMetaisPesadosValoresInicial(): MetaisPesadosValoresIntake {
@@ -57,6 +59,7 @@ export function criarMetaisPesadosIntakeInicial(): MetaisPesadosIntake {
     rendimentoMateriaSecaKgHaAno: null,
     teorCropMgKgMateriaSeca: criarMetaisPesadosValoresInicial(),
     origemTeorCrop: "",
+    unidadeTerritorialRegional: "",
   };
 }
 
@@ -76,6 +79,7 @@ export function toEntradaMetaisPesadosRequest(intake: MetaisPesadosIntake): Entr
     rendimentoMateriaSecaKgHaAno: intake.rendimentoMateriaSecaKgHaAno,
     teorCropMgKgMateriaSeca: intake.teorCropMgKgMateriaSeca,
     origemTeorCrop: textoOuNulo(intake.origemTeorCrop),
+    unidadeTerritorialRegional: textoOuNulo(intake.unidadeTerritorialRegional),
   };
 }
 

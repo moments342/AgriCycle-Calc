@@ -61,9 +61,12 @@ export type NitrateLeachingIntake = {
   fracaoAreaRenovadaAnualmente: number | null;
   perdaCarbonoSoloTC: number | null;
   relacaoCnMateriaOrganicaSolo: number | null;
+  unidadeTerritorialRegional: string;
 };
 
-export type EntradaNitrateLeachingRequest = NitrateLeachingIntake;
+export type EntradaNitrateLeachingRequest = Omit<NitrateLeachingIntake, "unidadeTerritorialRegional"> & {
+  unidadeTerritorialRegional: string | null;
+};
 
 export const CULTURAS_FCR_NITRATE_LEACHING: Array<{ value: CulturaFcrNitrateLeaching; label: string }> = [
   { value: "ALFAFA", label: "Alfafa" },
@@ -131,15 +134,24 @@ export function criarNitrateLeachingIntakeInicial(): NitrateLeachingIntake {
     fracaoAreaRenovadaAnualmente: null,
     perdaCarbonoSoloTC: null,
     relacaoCnMateriaOrganicaSolo: null,
+    unidadeTerritorialRegional: "",
   };
 }
 
 export function toEntradaNitrateLeachingRequest(intake: NitrateLeachingIntake): EntradaNitrateLeachingRequest {
-  return { ...intake };
+  return {
+    ...intake,
+    unidadeTerritorialRegional: textoOuNulo(intake.unidadeTerritorialRegional),
+  };
 }
 
 export function somaCamposNumericosNitrateLeaching(intake: EntradaNitrateLeachingRequest): number {
   return Object.values(intake).reduce<number>((total, valor) => {
     return total + (typeof valor === "number" ? valor : 0);
   }, 0);
+}
+
+function textoOuNulo(valor: string): string | null {
+  const normalizado = valor.trim();
+  return normalizado === "" ? null : normalizado;
 }
