@@ -1,0 +1,1709 @@
+import { useEffect, useState, type SetStateAction } from "react";
+import { api } from "./api";
+import {
+  CATEGORIAS_FATOR_EMISSAO_BIOMASSA,
+  TIPOS_RESIDUO_BIOMASSA,
+} from "./biomassaQueimadaIntake";
+import {
+  CULTURAS_FCR_CARBON_UPTAKE,
+} from "./carbonUptakeIntake";
+import { createInitialEmissionIntakes, EMISSION_CALCULATION_MODULES, getEmissionCalculationModule, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
+import type { EmissionIntakes } from "./emissionsWorkspaceCatalog";
+import type { Co2FossilIntake } from "./co2FossilIntake";
+import type { FosforoAguaIntake } from "./fosforoAguaIntake";
+import type { LucBrlucIntake } from "./lucBrlucIntake";
+import type { MetaisPesadosIntake, MetaisPesadosValoresIntake } from "./metaisPesadosIntake";
+import {
+  CULTURAS_FCR_N2O_AR,
+  TIPOS_RESIDUO_COMBUSTAO_N2O_AR,
+  TIPOS_SOLO_ORGANICO_N2O_AR,
+} from "./n2oArIntake";
+import {
+  CULTURAS_FCR_NITRATE_LEACHING,
+  TIPOS_RESIDUO_COMBUSTAO_NITRATE_LEACHING,
+} from "./nitrateLeachingIntake";
+import type {
+  AmoniaIntake,
+  CondicaoClimatica,
+  GrupoAnimal,
+  GrupoFertilizante,
+  TipoManure,
+  UnidadeAplicacao,
+} from "./amoniaIntake";
+import type { BiomassaQueimadaIntake, CategoriaFatorEmissaoBiomassa, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
+import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
+import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr, TipoSoloOrganicoN2OAr } from "./n2oArIntake";
+import type { CulturaFcrNitrateLeaching, NitrateLeachingIntake, TipoResiduoCombustaoNitrateLeaching } from "./nitrateLeachingIntake";
+import type { No2Intake } from "./no2Intake";
+import type { CadastroEmissao, Fazenda, Talhao, TipoCalculoEmissao } from "./types";
+
+type SelectOption<T extends string> = { value: T; label: string };
+
+const CONDICOES_CLIMATICAS: SelectOption<CondicaoClimatica>[] = [
+  { value: "COOL", label: "Frio" },
+  { value: "TEMPERATE", label: "Temperado" },
+  { value: "WARM", label: "Quente" },
+];
+
+const GRUPOS_FERTILIZANTE: SelectOption<GrupoFertilizante>[] = [
+  { value: "UREA", label: "Ureia" },
+  { value: "AMMONIUM_NITRATE_AN", label: "Nitrato de amonio" },
+  { value: "AMMONIUM_PHOSPHATE_AP", label: "Fosfato de amonio" },
+  { value: "AMMONIUM_SULPHATE_AS", label: "Sulfato de amonio" },
+  { value: "CALCIUM_AMMONIUM_NITRATE_CAN", label: "Nitrato de calcio e amonio" },
+  { value: "NPK_FERTILIZER", label: "NPK" },
+  { value: "NP_FERTILIZER", label: "NP" },
+  { value: "NK_FERTILIZER", label: "NK" },
+  { value: "N_SOLUTIONS", label: "Solucoes nitrogenadas" },
+  { value: "ANHYDROUS_AMMONIA", label: "Amonia anidra" },
+  { value: "OTHER_STRAIGHT_COMPOUNDS", label: "Outros compostos" },
+];
+
+const UNIDADES_FERTILIZANTE: SelectOption<UnidadeAplicacao>[] = [
+  { value: "KG_HA", label: "kg/ha" },
+  { value: "L_HA", label: "L/ha" },
+];
+
+const GRUPOS_ANIMAIS: SelectOption<GrupoAnimal>[] = [
+  { value: "CATTLE", label: "Bovinos" },
+  { value: "PIGS", label: "Suinos" },
+  { value: "POULTRY", label: "Aves" },
+];
+
+const TIPOS_MANURE: Array<SelectOption<TipoManure> & { grupoAnimal: GrupoAnimal }> = [
+  { grupoAnimal: "CATTLE", value: "LIQUID_MANURE", label: "Dejeto liquido" },
+  { grupoAnimal: "CATTLE", value: "LOW_EXCREMENT_LIQUID_MANURE", label: "Dejeto liquido baixo excremento" },
+  { grupoAnimal: "CATTLE", value: "STAPLE_MANURE", label: "Esterco empilhado" },
+  { grupoAnimal: "CATTLE", value: "SOLID_MANURE_FORM_LOOSE_HOUSING", label: "Esterco solido alojamento livre" },
+  { grupoAnimal: "PIGS", value: "LIQUID_MANURE", label: "Dejeto liquido" },
+  { grupoAnimal: "PIGS", value: "SOLID_MANURE", label: "Esterco solido" },
+  { grupoAnimal: "POULTRY", value: "BROILER_MANURE", label: "Cama de frango" },
+  { grupoAnimal: "POULTRY", value: "LAYING_HEN_MANURE", label: "Dejeto de poedeiras" },
+  { grupoAnimal: "POULTRY", value: "LAYING_HEN_LITTER", label: "Cama de poedeiras" },
+  { grupoAnimal: "POULTRY", value: "DRIED_POULTRY_LITTER", label: "Cama de aves seca" },
+];
+
+const UNIDADES_MANURE: SelectOption<UnidadeAplicacao>[] = [
+  { value: "KG_HA", label: "kg/ha" },
+  { value: "TON_HA", label: "t/ha" },
+  { value: "L_HA", label: "L/ha" },
+  { value: "M3_HA", label: "m3/ha" },
+];
+
+const UNIDADES_VINHACA: SelectOption<UnidadeAplicacao>[] = [
+  { value: "M3_HA", label: "m3/ha" },
+  { value: "L_HA", label: "L/ha" },
+  { value: "MM_LAMINA", label: "mm lamina" },
+];
+
+const METAIS_PESADOS_CAMPOS: Array<{ key: keyof MetaisPesadosValoresIntake; label: string }> = [
+  { key: "cd", label: "Cd" },
+  { key: "cu", label: "Cu" },
+  { key: "pb", label: "Pb" },
+  { key: "cr", label: "Cr" },
+  { key: "hg", label: "Hg" },
+  { key: "as", label: "As" },
+];
+
+function updateEmissionIntake<T extends TipoCalculoEmissao>(
+  setIntakes: React.Dispatch<SetStateAction<EmissionIntakes>>,
+  tipo: T,
+) {
+  return (update: SetStateAction<EmissionIntakes[T]>) => {
+    setIntakes((state) => ({
+      ...state,
+      [tipo]: typeof update === "function"
+        ? (update as (current: EmissionIntakes[T]) => EmissionIntakes[T])(state[tipo])
+        : update,
+    }));
+  };
+}
+
+function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; onChange: () => Promise<void> }) {
+  const [talhaoId, setTalhaoId] = useState("");
+  const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>("AMONIA_BR");
+  const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
+  const [intakes, setIntakes] = useState<EmissionIntakes>(() => createInitialEmissionIntakes());
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    if (!talhaoId && talhoes[0]) setTalhaoId(talhoes[0].id);
+  }, [talhoes]);
+
+  async function iniciar() {
+    if (!talhaoId) return;
+    try {
+      setErro("");
+      const novoCadastro = await api.criarCadastro(token, { talhaoId, dataReferencia });
+      setCadastro(novoCadastro);
+      setIntakes(createInitialEmissionIntakes());
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
+    }
+  }
+
+  async function salvarECalcular(event: React.FormEvent) {
+    event.preventDefault();
+    if (!cadastro) return;
+    try {
+      setErro("");
+      const resultado = await submitEmissionCalculation(token, cadastro.id, tipoCalculo, intakes);
+      if (!resultado.ok) {
+        setErro(resultado.error);
+        return;
+      }
+      setCadastro(resultado.cadastro);
+      await onChange();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Nao foi possivel calcular.");
+    }
+  }
+
+  const talhoesDisponiveis = talhoes.filter((talhao) => fazendas.some((fazenda) => fazenda.id === talhao.fazendaId));
+  const nomeCalculoSelecionado = getEmissionCalculationModule(tipoCalculo).label;
+
+  return (
+    <section>
+      <Header title="Calculos ambientais" subtitle="Inicie um cadastro e calcule o bloco ambiental desejado." />
+      {erro && <p className="error">{erro}</p>}
+      {talhoesDisponiveis.length === 0 ? (
+        <div className="empty">Crie uma fazenda e pelo menos um talhao antes de iniciar emissoes.</div>
+      ) : (
+        <div className="panel form-grid">
+          <h2>Iniciar cadastro</h2>
+          <label>
+            <span>Talhao</span>
+            <select value={talhaoId} onChange={(event) => setTalhaoId(event.target.value)}>
+              {talhoesDisponiveis.map((talhao) => <option key={talhao.id} value={talhao.id}>{talhao.nome} | {talhao.culturaNome}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Data de referencia</span>
+            <input type="date" value={dataReferencia} onChange={(event) => setDataReferencia(event.target.value)} />
+          </label>
+          <label>
+            <span>Calculo</span>
+            <select value={tipoCalculo} onChange={(event) => setTipoCalculo(event.target.value as TipoCalculoEmissao)}>
+              {EMISSION_CALCULATION_MODULES.map((module) => <option key={module.tipo} value={module.tipo}>{module.label}</option>)}
+            </select>
+          </label>
+          <button className="primary-button" type="button" onClick={iniciar}>Iniciar cadastro</button>
+        </div>
+      )}
+
+      {cadastro && (
+        <form className="panel" onSubmit={salvarECalcular}>
+          <h2>Entrada de {nomeCalculoSelecionado}</h2>
+          <EmissionCalculationForm tipoCalculo={tipoCalculo} intakes={intakes} setIntakes={setIntakes} />
+          <div className="actions">
+            <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
+          </div>
+        </form>
+      )}
+
+      <div className="panel">
+        <h2>Resultados</h2>
+        <div className="table-list">
+          {cadastros.map((item) => (
+            <article key={item.id}>
+              <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
+              <span>{item.dataReferencia} | {item.estado}</span>
+              <EmissionResultSummary resultado={item.resultado} />
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type EmissionCalculationFormProps = {
+  tipoCalculo: TipoCalculoEmissao;
+  intakes: EmissionIntakes;
+  setIntakes: React.Dispatch<SetStateAction<EmissionIntakes>>;
+};
+
+type EmissionIntakeSetter<T extends TipoCalculoEmissao> = React.Dispatch<SetStateAction<EmissionIntakes[T]>>;
+
+type EmissionFormModule<T extends TipoCalculoEmissao> = {
+  render: (intake: EmissionIntakes[T], setIntake: EmissionIntakeSetter<T>) => React.ReactNode;
+};
+
+const EMISSION_FORM_MODULES = {
+  AMONIA_BR: { render: renderAmoniaForm },
+  CARBON_UPTAKE: { render: renderCarbonUptakeForm },
+  CO2_FOSSIL: { render: renderCo2FossilForm },
+  BIOMASSA_QUEIMADA: { render: renderBiomassaQueimadaForm },
+  FOSFORO_AGUA: { render: renderFosforoAguaForm },
+  LUC_BRLUC: { render: renderLucBrlucForm },
+  N2O_AR: { render: renderN2OArForm },
+  NITRATE_LEACHING: { render: renderNitrateLeachingForm },
+  NO2: { render: renderNo2Form },
+  METAIS_PESADOS: { render: renderMetaisPesadosForm },
+} satisfies { [T in TipoCalculoEmissao]: EmissionFormModule<T> };
+
+function EmissionCalculationForm({ tipoCalculo, intakes, setIntakes }: EmissionCalculationFormProps) {
+  const render = EMISSION_FORM_MODULES[tipoCalculo].render as unknown as (
+    intake: never,
+    setIntake: React.Dispatch<SetStateAction<never>>,
+  ) => React.ReactNode;
+  const setIntake = updateEmissionIntake(setIntakes, tipoCalculo) as unknown as React.Dispatch<SetStateAction<never>>;
+
+  return <>{render(intakes[tipoCalculo] as never, setIntake)}</>;
+}
+
+function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetStateAction<AmoniaIntake>>) {
+  const fertilizante = intake.fertilizantesMinerais[0];
+  const dejeto = intake.dejetosAnimais[0];
+  const vinhaca = intake.vinhacas[0];
+  const tiposManureDisponiveis = TIPOS_MANURE.filter((option) => option.grupoAnimal === dejeto.grupoAnimal);
+  return (
+    <>
+          <div className="question-grid">
+            <label>
+              <span>Condicao climatica</span>
+              <select
+                value={intake.contexto.condicaoClimatica}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    contexto: { ...state.contexto, condicaoClimatica: event.target.value as CondicaoClimatica },
+                  }))
+                }
+              >
+                {CONDICOES_CLIMATICAS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="pH do solo"
+              value={intake.contexto.phSolo}
+              onChange={(phSolo) => setIntake((state) => ({ ...state, contexto: { ...state.contexto, phSolo } }))}
+            />
+          </div>
+
+          <h3>Fertilizantes minerais</h3>
+          <div className="question-grid">
+            <Input
+              label="Fertilizante aplicado"
+              value={fertilizante.fertilizante}
+              onChange={(fertilizanteAplicado) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], fertilizante: fertilizanteAplicado }],
+                }))
+              }
+            />
+            <label>
+              <span>Grupo de calculo</span>
+              <select
+                value={fertilizante.grupoCalculo}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], grupoCalculo: event.target.value as GrupoFertilizante }],
+                  }))
+                }
+              >
+                {GRUPOS_FERTILIZANTE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="Quantidade"
+              value={fertilizante.quantidade}
+              required={false}
+              onChange={(quantidade) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], quantidade }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={fertilizante.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_FERTILIZANTE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="N (%)"
+              value={fertilizante.percentualN ?? 0}
+              onChange={(percentualN) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], percentualN }],
+                }))
+              }
+            />
+            <OptionalNumberInput
+              label="Densidade se L/ha (kg/m3)"
+              value={fertilizante.densidadeKgM3}
+              onChange={(densidadeKgM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], densidadeKgM3 }],
+                }))
+              }
+            />
+          </div>
+
+          <h3>Dejetos animais</h3>
+          <div className="question-grid">
+            <label>
+              <span>Grupo animal</span>
+              <select
+                value={dejeto.grupoAnimal}
+                onChange={(event) =>
+                  setIntake((state) => {
+                    const grupoAnimal = event.target.value as GrupoAnimal;
+                    const tipo = TIPOS_MANURE.find((option) => option.grupoAnimal === grupoAnimal)?.value ?? state.dejetosAnimais[0].tipo;
+                    return {
+                      ...state,
+                      dejetosAnimais: [{ ...state.dejetosAnimais[0], grupoAnimal, tipo }],
+                    };
+                  })
+                }
+              >
+                {GRUPOS_ANIMAIS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>Tipo</span>
+              <select
+                value={dejeto.tipo}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    dejetosAnimais: [{ ...state.dejetosAnimais[0], tipo: event.target.value as TipoManure }],
+                  }))
+                }
+              >
+                {tiposManureDisponiveis.map((option) => <option key={`${option.grupoAnimal}-${option.value}`} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <NumberInput
+              label="Quantidade"
+              value={dejeto.quantidade}
+              required={false}
+              onChange={(quantidade) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], quantidade }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={dejeto.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    dejetosAnimais: [{ ...state.dejetosAnimais[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_MANURE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <OptionalNumberInput
+              label="Densidade (kg/m3)"
+              value={dejeto.densidadeKgM3}
+              onChange={(densidadeKgM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], densidadeKgM3 }],
+                }))
+              }
+            />
+            <NumberInput
+              label="Fator sazonal (%)"
+              value={dejeto.fatorSazonalPercentual ?? 100}
+              onChange={(fatorSazonalPercentual) =>
+                setIntake((state) => ({
+                  ...state,
+                  dejetosAnimais: [{ ...state.dejetosAnimais[0], fatorSazonalPercentual }],
+                }))
+              }
+            />
+          </div>
+
+          <h3>Vinhaca</h3>
+          <div className="question-grid">
+            <NumberInput
+              label="Volume"
+              value={vinhaca.volume}
+              required={false}
+              onChange={(volume) =>
+                setIntake((state) => ({
+                  ...state,
+                  vinhacas: [{ ...state.vinhacas[0], volume }],
+                }))
+              }
+            />
+            <label>
+              <span>Unidade</span>
+              <select
+                value={vinhaca.unidade}
+                onChange={(event) =>
+                  setIntake((state) => ({
+                    ...state,
+                    vinhacas: [{ ...state.vinhacas[0], unidade: event.target.value as UnidadeAplicacao }],
+                  }))
+                }
+              >
+                {UNIDADES_VINHACA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <OptionalNumberInput
+              label="N total opcional (kg N/m3)"
+              value={vinhaca.nitrogenioTotalKgNM3}
+              onChange={(nitrogenioTotalKgNM3) =>
+                setIntake((state) => ({
+                  ...state,
+                  vinhacas: [{ ...state.vinhacas[0], nitrogenioTotalKgNM3 }],
+                }))
+              }
+            />
+          </div>
+    </>
+  );
+}
+
+function renderCarbonUptakeForm(carbonIntake: CarbonUptakeIntake, setCarbonIntake: React.Dispatch<SetStateAction<CarbonUptakeIntake>>) {
+  return (
+    <>
+              <div className="question-grid">
+                <label>
+                  <span>Cultura FCR</span>
+                  <select
+                    value={carbonIntake.culturaFcr ?? ""}
+                    onChange={(event) =>
+                      setCarbonIntake((state) => ({
+                        ...state,
+                        culturaFcr: event.target.value === "" ? null : event.target.value as CulturaFcrCarbonUptake,
+                      }))
+                    }
+                  >
+                    <option value="">Usar fracao manual</option>
+                    {CULTURAS_FCR_CARBON_UPTAKE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <NumberInput
+                  label="Rendimento fresco (kg/ha)"
+                  value={carbonIntake.rendimentoFrescoKgHa}
+                  onChange={(rendimentoFrescoKgHa) => setCarbonIntake((state) => ({ ...state, rendimentoFrescoKgHa }))}
+                />
+                <OptionalNumberInput
+                  label="Fracao materia seca"
+                  value={carbonIntake.fracaoMateriaSecaManual}
+                  onChange={(fracaoMateriaSecaManual) => setCarbonIntake((state) => ({ ...state, fracaoMateriaSecaManual }))}
+                />
+                <OptionalNumberInput
+                  label="Fracao carbono"
+                  value={carbonIntake.fracaoCarbonoMateriaSeca}
+                  onChange={(fracaoCarbonoMateriaSeca) => setCarbonIntake((state) => ({ ...state, fracaoCarbonoMateriaSeca }))}
+                />
+              </div>
+    </>
+  );
+}
+
+function renderCo2FossilForm(co2FossilIntake: Co2FossilIntake, setCo2FossilIntake: React.Dispatch<SetStateAction<Co2FossilIntake>>) {
+  return (
+    <>
+              <div className="question-grid">
+                <NumberInput
+                  label="Calcario nao dolomitico (kg)"
+                  value={co2FossilIntake.calcarioNaoDolomiticoKg}
+                  required={false}
+                  onChange={(calcarioNaoDolomiticoKg) =>
+                    setCo2FossilIntake((state) => ({ ...state, calcarioNaoDolomiticoKg }))
+                  }
+                />
+                <NumberInput
+                  label="Calcario dolomitico (kg)"
+                  value={co2FossilIntake.calcarioDolomiticoKg}
+                  required={false}
+                  onChange={(calcarioDolomiticoKg) =>
+                    setCo2FossilIntake((state) => ({ ...state, calcarioDolomiticoKg }))
+                  }
+                />
+                <NumberInput
+                  label="Ureia (kg)"
+                  value={co2FossilIntake.ureiaKg}
+                  required={false}
+                  onChange={(ureiaKg) => setCo2FossilIntake((state) => ({ ...state, ureiaKg }))}
+                />
+                <NumberInput
+                  label="UAN (kg)"
+                  value={co2FossilIntake.uanKg}
+                  required={false}
+                  onChange={(uanKg) => setCo2FossilIntake((state) => ({ ...state, uanKg }))}
+                />
+                <NumberInput
+                  label="UAS (kg)"
+                  value={co2FossilIntake.uasKg}
+                  required={false}
+                  onChange={(uasKg) => setCo2FossilIntake((state) => ({ ...state, uasKg }))}
+                />
+              </div>
+    </>
+  );
+}
+
+function renderBiomassaQueimadaForm(biomassaQueimadaIntake: BiomassaQueimadaIntake, setBiomassaQueimadaIntake: React.Dispatch<SetStateAction<BiomassaQueimadaIntake>>) {
+  return (
+    <>
+              <div className="question-grid">
+                <NumberInput
+                  label="Area queimada (ha)"
+                  value={biomassaQueimadaIntake.areaQueimadaHa}
+                  onChange={(areaQueimadaHa) =>
+                    setBiomassaQueimadaIntake((state) => ({ ...state, areaQueimadaHa }))
+                  }
+                />
+                <NumberInput
+                  label="Massa seca disponivel (kg/ha)"
+                  value={biomassaQueimadaIntake.massaCombustivelKgHa}
+                  onChange={(massaCombustivelKgHa) =>
+                    setBiomassaQueimadaIntake((state) => ({ ...state, massaCombustivelKgHa }))
+                  }
+                />
+                <label>
+                  <span>Tipo de residuo</span>
+                  <select
+                    value={biomassaQueimadaIntake.tipoResiduo}
+                    onChange={(event) =>
+                      setBiomassaQueimadaIntake((state) => ({
+                        ...state,
+                        tipoResiduo: event.target.value as TipoResiduoBiomassa,
+                      }))
+                    }
+                  >
+                    {TIPOS_RESIDUO_BIOMASSA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Categoria de fator</span>
+                  <select
+                    value={biomassaQueimadaIntake.categoriaFatorEmissao}
+                    onChange={(event) =>
+                      setBiomassaQueimadaIntake((state) => ({
+                        ...state,
+                        categoriaFatorEmissao: event.target.value as CategoriaFatorEmissaoBiomassa,
+                      }))
+                    }
+                  >
+                    {CATEGORIAS_FATOR_EMISSAO_BIOMASSA.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+              </div>
+    </>
+  );
+}
+
+function renderFosforoAguaForm(fosforoAguaIntake: FosforoAguaIntake, setFosforoAguaIntake: React.Dispatch<SetStateAction<FosforoAguaIntake>>) {
+  return (
+    <>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Solo erodido medido (kg/ha*ano)"
+                  value={fosforoAguaIntake.soloErodidoMedidoKgHaAno}
+                  onChange={(soloErodidoMedidoKgHaAno) =>
+                    setFosforoAguaIntake((state) => ({ ...state, soloErodidoMedidoKgHaAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Teor P topsoil (kg P/kg solo)"
+                  value={fosforoAguaIntake.teorFosforoTopsoilKgPKgSolo}
+                  onChange={(teorFosforoTopsoilKgPKgSolo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, teorFosforoTopsoilKgPKgSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator enriquecimento P"
+                  value={fosforoAguaIntake.fatorEnriquecimentoFosforo}
+                  onChange={(fatorEnriquecimentoFosforo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fatorEnriquecimentoFosforo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao chega ao rio"
+                  value={fosforoAguaIntake.fracaoSoloErodidoChegaRio}
+                  onChange={(fracaoSoloErodidoChegaRio) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fracaoSoloErodidoChegaRio }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="K erodibilidade"
+                  value={fosforoAguaIntake.kErodibilidade}
+                  onChange={(kErodibilidade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, kErodibilidade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="LS declividade"
+                  value={fosforoAguaIntake.lsDeclividade}
+                  onChange={(lsDeclividade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, lsDeclividade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C1 cultura"
+                  value={fosforoAguaIntake.c1FatorCultura}
+                  onChange={(c1FatorCultura) =>
+                    setFosforoAguaIntake((state) => ({ ...state, c1FatorCultura }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C2 preparo solo"
+                  value={fosforoAguaIntake.c2FatorPreparoSolo}
+                  onChange={(c2FatorPreparoSolo) =>
+                    setFosforoAguaIntake((state) => ({ ...state, c2FatorPreparoSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Pratica conservacionista"
+                  value={fosforoAguaIntake.fatorPraticaConservacionista}
+                  onChange={(fatorPraticaConservacionista) =>
+                    setFosforoAguaIntake((state) => ({ ...state, fatorPraticaConservacionista }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="R erosividade"
+                  value={fosforoAguaIntake.rErosividade}
+                  onChange={(rErosividade) =>
+                    setFosforoAguaIntake((state) => ({ ...state, rErosividade }))
+                  }
+                />
+              </div>
+    </>
+  );
+}
+
+function renderLucBrlucForm(lucBrlucIntake: LucBrlucIntake, setLucBrlucIntake: React.Dispatch<SetStateAction<LucBrlucIntake>>) {
+  return (
+    <>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Taxa LUC (tCO2/ha*ano)"
+                  value={lucBrlucIntake.emissaoLucTco2HaAno}
+                  onChange={(emissaoLucTco2HaAno) =>
+                    setLucBrlucIntake((state) => ({ ...state, emissaoLucTco2HaAno }))
+                  }
+                />
+                <label>
+                  <span>Fonte LUC</span>
+                  <input
+                    value={lucBrlucIntake.fonteLuc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, fonteLuc: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Periodo BRLUC</span>
+                  <input
+                    value={lucBrlucIntake.periodoBrluc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, periodoBrluc: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Produto agricola</span>
+                  <input
+                    value={lucBrlucIntake.produtoAgricola}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, produtoAgricola: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Geografia BRLUC</span>
+                  <input
+                    value={lucBrlucIntake.geografiaBrluc}
+                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, geografiaBrluc: event.target.value }))}
+                  />
+                </label>
+              </div>
+    </>
+  );
+}
+
+function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatch<SetStateAction<N2OArIntake>>) {
+  return (
+    <>
+              <h3>Nitrogenio aplicado e residuos</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="N fertilizantes minerais (kg N)"
+                  value={n2oArIntake.nitrogenioFertilizantesMineraisKgN}
+                  onChange={(nitrogenioFertilizantesMineraisKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioFertilizantesMineraisKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N fontes organicas (kg N)"
+                  value={n2oArIntake.nitrogenioFontesOrganicasKgN}
+                  onChange={(nitrogenioFontesOrganicasKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioFontesOrganicasKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N residuos cultura direto (kg N)"
+                  value={n2oArIntake.nitrogenioResiduosCulturaKgN}
+                  onChange={(nitrogenioResiduosCulturaKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioResiduosCulturaKgN }))
+                  }
+                />
+                <label>
+                  <span>Cultura FCR</span>
+                  <select
+                    value={n2oArIntake.culturaFcr ?? ""}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({
+                        ...state,
+                        culturaFcr: event.target.value === "" ? null : (event.target.value as CulturaFcrN2OAr),
+                      }))
+                    }
+                  >
+                    <option value="">Nao calcular FCR</option>
+                    {CULTURAS_FCR_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Rendimento fresco (kg/ha)"
+                  value={n2oArIntake.rendimentoFrescoKgHa}
+                  onChange={(rendimentoFrescoKgHa) =>
+                    setN2OArIntake((state) => ({ ...state, rendimentoFrescoKgHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao materia seca manual"
+                  value={n2oArIntake.fracaoMateriaSecaManual}
+                  onChange={(fracaoMateriaSecaManual) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoMateriaSecaManual }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao residuos removida"
+                  value={n2oArIntake.fracaoResiduosRemovida}
+                  onChange={(fracaoResiduosRemovida) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoResiduosRemovida }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Area queimada (ha)"
+                  value={n2oArIntake.areaQueimadaHa}
+                  onChange={(areaQueimadaHa) =>
+                    setN2OArIntake((state) => ({ ...state, areaQueimadaHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Hectares produtivos"
+                  value={n2oArIntake.hectaresProdutivos}
+                  onChange={(hectaresProdutivos) =>
+                    setN2OArIntake((state) => ({ ...state, hectaresProdutivos }))
+                  }
+                />
+                <label>
+                  <span>Residuo queimado</span>
+                  <select
+                    value={n2oArIntake.tipoResiduoQueimado ?? ""}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({
+                        ...state,
+                        tipoResiduoQueimado: event.target.value === "" ? null : (event.target.value as TipoResiduoCombustaoN2OAr),
+                      }))
+                    }
+                  >
+                    <option value="">Sem queima no FCR</option>
+                    {TIPOS_RESIDUO_COMBUSTAO_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Fracao area renovada"
+                  value={n2oArIntake.fracaoAreaRenovadaAnualmente}
+                  onChange={(fracaoAreaRenovadaAnualmente) =>
+                    setN2OArIntake((state) => ({ ...state, fracaoAreaRenovadaAnualmente }))
+                  }
+                />
+              </div>
+
+              <h3>Solo organico, FSOM e pastejo</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Perda carbono solo (t C)"
+                  value={n2oArIntake.perdaCarbonoSoloTC}
+                  onChange={(perdaCarbonoSoloTC) =>
+                    setN2OArIntake((state) => ({ ...state, perdaCarbonoSoloTC }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Relacao C/N materia organica"
+                  value={n2oArIntake.relacaoCnMateriaOrganicaSolo}
+                  onChange={(relacaoCnMateriaOrganicaSolo) =>
+                    setN2OArIntake((state) => ({ ...state, relacaoCnMateriaOrganicaSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Area solo organico (ha)"
+                  value={n2oArIntake.areaSoloOrganicoHa}
+                  onChange={(areaSoloOrganicoHa) =>
+                    setN2OArIntake((state) => ({ ...state, areaSoloOrganicoHa }))
+                  }
+                />
+                <label>
+                  <span>Tipo solo organico</span>
+                  <select
+                    value={n2oArIntake.tipoSoloOrganico ?? "SELECT"}
+                    onChange={(event) =>
+                      setN2OArIntake((state) => ({ ...state, tipoSoloOrganico: event.target.value as TipoSoloOrganicoN2OAr }))
+                    }
+                  >
+                    {TIPOS_SOLO_ORGANICO_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="N pastejo CPP (kg N)"
+                  value={n2oArIntake.nitrogenioUrinaEstercoCppKgN}
+                  onChange={(nitrogenioUrinaEstercoCppKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoCppKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N pastejo SO (kg N)"
+                  value={n2oArIntake.nitrogenioUrinaEstercoSoKgN}
+                  onChange={(nitrogenioUrinaEstercoSoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoSoKgN }))
+                  }
+                />
+              </div>
+
+              <h3>Emissao indireta</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="NH3 mineral (kg NH3)"
+                  value={n2oArIntake.emissaoNh3MineralKg}
+                  onChange={(emissaoNh3MineralKg) =>
+                    setN2OArIntake((state) => ({ ...state, emissaoNh3MineralKg }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="NH3 organico/vinhaca (kg NH3)"
+                  value={n2oArIntake.emissaoNh3OrganicoVinhacaKg}
+                  onChange={(emissaoNh3OrganicoVinhacaKg) =>
+                    setN2OArIntake((state) => ({ ...state, emissaoNh3OrganicoVinhacaKg }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N organico volatilizacao (kg N)"
+                  value={n2oArIntake.nitrogenioOrganicoAplicadoParaVolatilizacaoKgN}
+                  onChange={(nitrogenioOrganicoAplicadoParaVolatilizacaoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioOrganicoAplicadoParaVolatilizacaoKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N pastejo indireto (kg N)"
+                  value={n2oArIntake.nitrogenioPastejoIndiretoKgN}
+                  onChange={(nitrogenioPastejoIndiretoKgN) =>
+                    setN2OArIntake((state) => ({ ...state, nitrogenioPastejoIndiretoKgN }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Nitrato lixiviado total (kg NO3)"
+                  value={n2oArIntake.nitratoLixiviadoTotalKgNo3}
+                  onChange={(nitratoLixiviadoTotalKgNo3) =>
+                    setN2OArIntake((state) => ({ ...state, nitratoLixiviadoTotalKgNo3 }))
+                  }
+                />
+              </div>
+    </>
+  );
+}
+
+function renderNitrateLeachingForm(nitrateLeachingIntake: NitrateLeachingIntake, setNitrateLeachingIntake: React.Dispatch<SetStateAction<NitrateLeachingIntake>>) {
+  return (
+    <>
+              <h3>Lixiviacao direta</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Irrigacao (mm/ano)"
+                  value={nitrateLeachingIntake.irrigacaoMmAno}
+                  onChange={(irrigacaoMmAno) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, irrigacaoMmAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Precipitacao (mm/ano)"
+                  value={nitrateLeachingIntake.precipitacaoMmAno}
+                  onChange={(precipitacaoMmAno) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, precipitacaoMmAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Argila (%)"
+                  value={nitrateLeachingIntake.teorArgilaPercentual}
+                  onChange={(teorArgilaPercentual) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, teorArgilaPercentual }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Profundidade raiz (m)"
+                  value={nitrateLeachingIntake.profundidadeRaizM}
+                  onChange={(profundidadeRaizM) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, profundidadeRaizM }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C organico solo"
+                  value={nitrateLeachingIntake.carbonoOrganicoSolo}
+                  onChange={(carbonoOrganicoSolo) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, carbonoOrganicoSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N absorvido cultura (kg N/ha)"
+                  value={nitrateLeachingIntake.nitrogenioAbsorvidoCulturaKgNHa}
+                  onChange={(nitrogenioAbsorvidoCulturaKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, nitrogenioAbsorvidoCulturaKgNHa }))
+                  }
+                />
+              </div>
+
+              <h3>Suprimento de nitrogenio</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="S manual (kg N/ha)"
+                  value={nitrateLeachingIntake.suprimentoNitrogenioManualKgNHa}
+                  onChange={(suprimentoNitrogenioManualKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, suprimentoNitrogenioManualKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N mineral (kg N/ha)"
+                  value={nitrateLeachingIntake.nitrogenioMineralKgNHa}
+                  onChange={(nitrogenioMineralKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, nitrogenioMineralKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino liquido (kg N/ha)"
+                  value={nitrateLeachingIntake.cattleLiquidManureKgNHa}
+                  onChange={(cattleLiquidManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, cattleLiquidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino slurry (kg N/ha)"
+                  value={nitrateLeachingIntake.cattleSlurryKgNHa}
+                  onChange={(cattleSlurryKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, cattleSlurryKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino empilhado (kg N/ha)"
+                  value={nitrateLeachingIntake.cattleStapleManureKgNHa}
+                  onChange={(cattleStapleManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, cattleStapleManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino loose housing (kg N/ha)"
+                  value={nitrateLeachingIntake.cattleLooseHousingManureKgNHa}
+                  onChange={(cattleLooseHousingManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, cattleLooseHousingManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama poedeiras (kg N/ha)"
+                  value={nitrateLeachingIntake.layingHenLitterKgNHa}
+                  onChange={(layingHenLitterKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, layingHenLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama frango (kg N/ha)"
+                  value={nitrateLeachingIntake.broilerLitterKgNHa}
+                  onChange={(broilerLitterKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, broilerLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Dejeto poedeiras (kg N/ha)"
+                  value={nitrateLeachingIntake.layingHenManureKgNHa}
+                  onChange={(layingHenManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, layingHenManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Suino liquido (kg N/ha)"
+                  value={nitrateLeachingIntake.pigLiquidManureKgNHa}
+                  onChange={(pigLiquidManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, pigLiquidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Suino solido (kg N/ha)"
+                  value={nitrateLeachingIntake.pigSolidManureKgNHa}
+                  onChange={(pigSolidManureKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, pigSolidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama pullets (kg N/ha)"
+                  value={nitrateLeachingIntake.pulletLitterKgNHa}
+                  onChange={(pulletLitterKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, pulletLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Filter cake (kg N/ha)"
+                  value={nitrateLeachingIntake.filterCakeKgNHa}
+                  onChange={(filterCakeKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, filterCakeKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Vinhaca (kg N/ha)"
+                  value={nitrateLeachingIntake.vinhacaKgNHa}
+                  onChange={(vinhacaKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, vinhacaKgNHa }))
+                  }
+                />
+              </div>
+
+              <h3>Residuos, pastejo e solo</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="N pastejo (kg N/ha)"
+                  value={nitrateLeachingIntake.nitrogenioPastejoKgNHa}
+                  onChange={(nitrogenioPastejoKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, nitrogenioPastejoKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N residuos cultura direto (kg N/ha)"
+                  value={nitrateLeachingIntake.nitrogenioResiduosCulturaKgNHa}
+                  onChange={(nitrogenioResiduosCulturaKgNHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, nitrogenioResiduosCulturaKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Perda carbono solo (t C)"
+                  value={nitrateLeachingIntake.perdaCarbonoSoloTC}
+                  onChange={(perdaCarbonoSoloTC) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, perdaCarbonoSoloTC }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Relacao C/N materia organica"
+                  value={nitrateLeachingIntake.relacaoCnMateriaOrganicaSolo}
+                  onChange={(relacaoCnMateriaOrganicaSolo) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, relacaoCnMateriaOrganicaSolo }))
+                  }
+                />
+              </div>
+
+              <h3>Residuos de cultura calculados</h3>
+              <div className="question-grid">
+                <label>
+                  <span>Cultura para residuos</span>
+                  <select
+                    value={nitrateLeachingIntake.culturaFcr ?? ""}
+                    onChange={(event) =>
+                      setNitrateLeachingIntake((state) => ({
+                        ...state,
+                        culturaFcr: event.target.value === "" ? null : (event.target.value as CulturaFcrNitrateLeaching),
+                      }))
+                    }
+                  >
+                    <option value="">Nao calcular residuos por cultura</option>
+                    {CULTURAS_FCR_NITRATE_LEACHING.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Rendimento fresco (kg/ha)"
+                  value={nitrateLeachingIntake.rendimentoFrescoKgHa}
+                  onChange={(rendimentoFrescoKgHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, rendimentoFrescoKgHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao materia seca manual"
+                  value={nitrateLeachingIntake.fracaoMateriaSecaManual}
+                  onChange={(fracaoMateriaSecaManual) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, fracaoMateriaSecaManual }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fracao residuos removida"
+                  value={nitrateLeachingIntake.fracaoResiduosRemovida}
+                  onChange={(fracaoResiduosRemovida) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, fracaoResiduosRemovida }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Area queimada (ha)"
+                  value={nitrateLeachingIntake.areaQueimadaHa}
+                  onChange={(areaQueimadaHa) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, areaQueimadaHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Hectares produtivos"
+                  value={nitrateLeachingIntake.hectaresProdutivos}
+                  onChange={(hectaresProdutivos) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, hectaresProdutivos }))
+                  }
+                />
+                <label>
+                  <span>Residuo queimado</span>
+                  <select
+                    value={nitrateLeachingIntake.tipoResiduoQueimado ?? ""}
+                    onChange={(event) =>
+                      setNitrateLeachingIntake((state) => ({
+                        ...state,
+                        tipoResiduoQueimado: event.target.value === "" ? null : (event.target.value as TipoResiduoCombustaoNitrateLeaching),
+                      }))
+                    }
+                  >
+                    <option value="">Sem queima nos residuos</option>
+                    {TIPOS_RESIDUO_COMBUSTAO_NITRATE_LEACHING.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Fracao area renovada"
+                  value={nitrateLeachingIntake.fracaoAreaRenovadaAnualmente}
+                  onChange={(fracaoAreaRenovadaAnualmente) =>
+                    setNitrateLeachingIntake((state) => ({ ...state, fracaoAreaRenovadaAnualmente }))
+                  }
+                />
+              </div>
+    </>
+  );
+}
+
+function renderNo2Form(no2Intake: No2Intake, setNo2Intake: React.Dispatch<SetStateAction<No2Intake>>) {
+  return (
+    <>
+              <h3>N aplicado no campo</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="N mineral (kg N/ha)"
+                  value={no2Intake.nitrogenioMineralKgNHa}
+                  onChange={(nitrogenioMineralKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, nitrogenioMineralKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino liquido (kg N/ha)"
+                  value={no2Intake.cattleLiquidManureKgNHa}
+                  onChange={(cattleLiquidManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, cattleLiquidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino slurry (kg N/ha)"
+                  value={no2Intake.cattleSlurryKgNHa}
+                  onChange={(cattleSlurryKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, cattleSlurryKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino empilhado (kg N/ha)"
+                  value={no2Intake.cattleStapleManureKgNHa}
+                  onChange={(cattleStapleManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, cattleStapleManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Bovino loose housing (kg N/ha)"
+                  value={no2Intake.cattleLooseHousingManureKgNHa}
+                  onChange={(cattleLooseHousingManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, cattleLooseHousingManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama poedeiras (kg N/ha)"
+                  value={no2Intake.layingHenLitterKgNHa}
+                  onChange={(layingHenLitterKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, layingHenLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama frango (kg N/ha)"
+                  value={no2Intake.broilerLitterKgNHa}
+                  onChange={(broilerLitterKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, broilerLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Dejeto poedeiras (kg N/ha)"
+                  value={no2Intake.layingHenManureKgNHa}
+                  onChange={(layingHenManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, layingHenManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Suino liquido (kg N/ha)"
+                  value={no2Intake.pigLiquidManureKgNHa}
+                  onChange={(pigLiquidManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, pigLiquidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Suino solido (kg N/ha)"
+                  value={no2Intake.pigSolidManureKgNHa}
+                  onChange={(pigSolidManureKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, pigSolidManureKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Cama pullets (kg N/ha)"
+                  value={no2Intake.pulletLitterKgNHa}
+                  onChange={(pulletLitterKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, pulletLitterKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Filter cake (kg N/ha)"
+                  value={no2Intake.filterCakeKgNHa}
+                  onChange={(filterCakeKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, filterCakeKgNHa }))
+                  }
+                />
+              </div>
+
+              <h3>Vinhaca</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="N vinhaca direto (kg N/ha)"
+                  value={no2Intake.nitrogenioVinhacaKgNHa}
+                  onChange={(nitrogenioVinhacaKgNHa) =>
+                    setNo2Intake((state) => ({ ...state, nitrogenioVinhacaKgNHa }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Volume vinhaca (m3/ha)"
+                  value={no2Intake.volumeVinhacaM3Ha}
+                  onChange={(volumeVinhacaM3Ha) =>
+                    setNo2Intake((state) => ({ ...state, volumeVinhacaM3Ha }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="N total vinhaca (kg N/m3)"
+                  value={no2Intake.nitrogenioTotalVinhacaKgNM3}
+                  onChange={(nitrogenioTotalVinhacaKgNM3) =>
+                    setNo2Intake((state) => ({ ...state, nitrogenioTotalVinhacaKgNM3 }))
+                  }
+                />
+              </div>
+
+              <h3>Amonia ja emitida</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="NH3 mineral (kg NH3/ha)"
+                  value={no2Intake.amoniaMineralKgNh3Ha}
+                  onChange={(amoniaMineralKgNh3Ha) =>
+                    setNo2Intake((state) => ({ ...state, amoniaMineralKgNh3Ha }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="NH3 dejetos (kg NH3/ha)"
+                  value={no2Intake.amoniaManureKgNh3Ha}
+                  onChange={(amoniaManureKgNh3Ha) =>
+                    setNo2Intake((state) => ({ ...state, amoniaManureKgNh3Ha }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="NH3 vinhaca (kg NH3/ha)"
+                  value={no2Intake.amoniaVinhacaKgNh3Ha}
+                  onChange={(amoniaVinhacaKgNh3Ha) =>
+                    setNo2Intake((state) => ({ ...state, amoniaVinhacaKgNh3Ha }))
+                  }
+                />
+              </div>
+    </>
+  );
+}
+
+function renderMetaisPesadosForm(metaisPesadosIntake: MetaisPesadosIntake, setMetaisPesadosIntake: React.Dispatch<SetStateAction<MetaisPesadosIntake>>) {
+  return (
+    <>
+              <h3>Erosao para agua superficial</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Solo erodido medido (kg/ha*ano)"
+                  value={metaisPesadosIntake.soloErodidoMedidoKgHaAno}
+                  onChange={(soloErodidoMedidoKgHaAno) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, soloErodidoMedidoKgHaAno }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator acumulacao a"
+                  value={metaisPesadosIntake.fatorAcumulacao}
+                  onChange={(fatorAcumulacao) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorAcumulacao }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Fator erosao ate agua"
+                  value={metaisPesadosIntake.fatorErosaoAteAgua}
+                  onChange={(fatorErosaoAteAgua) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorErosaoAteAgua }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="K erodibilidade"
+                  value={metaisPesadosIntake.kErodibilidade}
+                  onChange={(kErodibilidade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, kErodibilidade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="LS declividade"
+                  value={metaisPesadosIntake.lsDeclividade}
+                  onChange={(lsDeclividade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, lsDeclividade }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C1 cultura"
+                  value={metaisPesadosIntake.c1FatorCultura}
+                  onChange={(c1FatorCultura) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, c1FatorCultura }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="C2 preparo solo"
+                  value={metaisPesadosIntake.c2FatorPreparoSolo}
+                  onChange={(c2FatorPreparoSolo) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, c2FatorPreparoSolo }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="Pratica conservacionista"
+                  value={metaisPesadosIntake.fatorPraticaConservacionista}
+                  onChange={(fatorPraticaConservacionista) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, fatorPraticaConservacionista }))
+                  }
+                />
+                <OptionalNumberInput
+                  label="R erosividade"
+                  value={metaisPesadosIntake.rErosividade}
+                  onChange={(rErosividade) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, rErosividade }))
+                  }
+                />
+              </div>
+
+              <MetaisPesadosValoresInputs
+                title="Entrada mineral agregada (mg/ha*ano)"
+                values={metaisPesadosIntake.entradaMineralMgHaAno}
+                onChange={(entradaMineralMgHaAno) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, entradaMineralMgHaAno }))
+                }
+              />
+              <MetaisPesadosValoresInputs
+                title="Entrada por dejetos agregada (mg/ha*ano)"
+                values={metaisPesadosIntake.entradaManureMgHaAno}
+                onChange={(entradaManureMgHaAno) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, entradaManureMgHaAno }))
+                }
+              />
+              <h3>Retirada pela colheita</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Rendimento materia seca (kg/ha*ano)"
+                  value={metaisPesadosIntake.rendimentoMateriaSecaKgHaAno}
+                  onChange={(rendimentoMateriaSecaKgHaAno) =>
+                    setMetaisPesadosIntake((state) => ({ ...state, rendimentoMateriaSecaKgHaAno }))
+                  }
+                />
+                <label>
+                  <span>Origem teor crop</span>
+                  <input
+                    value={metaisPesadosIntake.origemTeorCrop}
+                    onChange={(event) => setMetaisPesadosIntake((state) => ({ ...state, origemTeorCrop: event.target.value }))}
+                  />
+                </label>
+              </div>
+              <MetaisPesadosValoresInputs
+                title="Teor no crop (mg/kg MS)"
+                values={metaisPesadosIntake.teorCropMgKgMateriaSeca}
+                onChange={(teorCropMgKgMateriaSeca) =>
+                  setMetaisPesadosIntake((state) => ({ ...state, teorCropMgKgMateriaSeca }))
+                }
+              />
+    </>
+  );
+}
+
+type EmissionResult = NonNullable<CadastroEmissao["resultado"]>;
+type EmissionResultRenderer = (resultado: EmissionResult) => React.ReactNode;
+
+const EMISSION_RESULT_RENDERERS = {
+  BIOMASSA_QUEIMADA: renderBiomassaQueimadaResult,
+  FOSFORO_AGUA: renderFosforoAguaResult,
+  METAIS_PESADOS: renderMetaisPesadosResult,
+  N2O_AR: renderN2OArResult,
+  NITRATE_LEACHING: renderNitrateLeachingResult,
+  NO2: renderNo2Result,
+  LUC_BRLUC: renderLucBrlucResult,
+  CO2_FOSSIL: renderCo2FossilResult,
+  CARBON_UPTAKE: renderCarbonUptakeResult,
+  AMONIA_BR: renderAmoniaResult,
+} satisfies Record<TipoCalculoEmissao, EmissionResultRenderer>;
+
+function EmissionResultSummary({ resultado }: { resultado: CadastroEmissao["resultado"] }) {
+  if (!resultado) return <small>Sem resultado calculado</small>;
+
+  return <>{EMISSION_RESULT_RENDERERS[resultado.tipoCalculo](resultado)}</>;
+}
+
+function renderBiomassaQueimadaResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Queima: {formatNumber(resultado.biomassaQueimada?.massaQueimadaKg)} kg biomassa | CO2 bio: {formatNumber(resultado.biomassaQueimadaCo2BiogenicoKg)} kg | CO: {formatNumber(resultado.biomassaQueimadaCoKg)} kg
+                    </small>
+                    <small>
+                      CH4: {formatNumber(resultado.biomassaQueimadaCh4Kg)} kg | N2O: {formatNumber(resultado.biomassaQueimadaN2oKg)} kg | NOx: {formatNumber(resultado.biomassaQueimadaNoxKg)} kg
+                    </small>
+    </>
+  );
+}
+
+function renderFosforoAguaResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Fosforo: {formatNumber(resultado.fosforoAguaKgPHaAno)} kg P/ha*ano | talhao: {formatNumber(resultado.fosforoAguaKgPTalhaoAno)} kg P/ano | t: {formatNumber(resultado.fosforoAguaPorToneladaKgP)} kg P/t
+                    </small>
+                    <small>
+                      Solo erodido: {formatNumber(resultado.fosforoAgua?.soloErodidoKgHaAno)} kg/ha*ano | origem: {resultado.fosforoAgua?.origemSoloErodido ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderMetaisPesadosResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Agua kg/ha*ano: {formatMetalValues(resultado.metaisPesados?.erosaoAguaSuperficialKgHaAno)}
+                    </small>
+                    <small>
+                      Solo kg/ha*ano: {formatMetalValues(resultado.metaisPesados?.soloAgricolaKgHaAno)}
+                    </small>
+                    <small>
+                      Solo erodido: {formatNumber(resultado.metaisPesados?.soloErodidoKgHaAno)} kg/ha*ano | origem: {resultado.metaisPesados?.origemSoloErodido ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderN2OArResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      N2O total: {formatNumber(resultado.n2oAr?.n2oTotalKg)} kg | ha: {formatNumber(resultado.n2oAr?.n2oTotalKgHa)} kg/ha | t: {formatNumber(resultado.n2oAr?.n2oPorToneladaKg)} kg/t
+                    </small>
+                    <small>
+                      Direto: {formatNumber(resultado.n2oAr?.n2oDiretoKg)} kg | indireto: {formatNumber(resultado.n2oAr?.n2oIndiretoKg)} kg | FCR: {resultado.n2oAr?.origemNitrogenioResiduosCultura ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderNitrateLeachingResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Nitrato tecnico: {formatNumber(resultado.nitrateLeaching?.nitratoTotalTecnicoKgNo3HaAno)} kg NO3/ha*ano | talhao: {formatNumber(resultado.nitrateLeaching?.nitratoTotalTecnicoKgNo3TalhaoAno)} kg NO3/ano | t: {formatNumber(resultado.nitrateLeaching?.nitratoTotalTecnicoPorToneladaKgNo3)} kg NO3/t
+                    </small>
+                    <small>
+                      LCI direto: {formatNumber(resultado.nitrateLeaching?.nitratoLciKgNo3HaAno)} kg NO3/ha*ano | residuos/solo: {formatNumber(resultado.nitrateLeaching?.nitratoResiduosSoloKgNo3HaAno)} kg NO3/ha*ano | origem residuos: {resultado.nitrateLeaching?.origemNitrogenioResiduosCultura ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderNo2Result(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      NO2: {formatNumber(resultado.no2?.emissaoNo2KgHa)} kg/ha | talhao: {formatNumber(resultado.no2?.emissaoNo2KgTalhao)} kg | t: {formatNumber(resultado.no2?.emissaoNo2PorToneladaKg)} kg/t
+                    </small>
+                    <small>
+                      N aplicado: {formatNumber(resultado.no2?.nitrogenioAplicadoTotalKgNHa)} kg N/ha | NH3 subtraido: {formatNumber(resultado.no2?.nitrogenioVolatilizadoComoNh3NKgNHa)} kg N/ha | vinhaca: {resultado.no2?.origemNitrogenioVinhaca ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderLucBrlucResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      LUC: {formatNumber(resultado.lucBrlucCo2KgHaAno)} kg CO2/ha*ano | talhao: {formatNumber(resultado.lucBrlucCo2KgTalhaoAno)} kg CO2/ano | t: {formatNumber(resultado.lucBrlucCo2PorToneladaKg)} kg CO2/t
+                    </small>
+                    <small>
+                      Fonte: {resultado.lucBrluc?.fonteLuc ?? "-"} | geografia: {resultado.lucBrluc?.geografiaBrluc ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderCo2FossilResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Emissao: {formatNumber(resultado.co2FossilKg)} kg CO2 | ha: {formatNumber(resultado.co2FossilKgHa)} kg CO2/ha | t: {formatNumber(resultado.co2FossilPorToneladaKg)} kg CO2/t
+                    </small>
+                    {resultado.co2Fossil?.componentes && (
+                      <small>
+                        Componentes: calcario {formatNumber(resultado.co2Fossil.componentes.calcarioNaoDolomiticoKgCo2)} | dolomitico {formatNumber(resultado.co2Fossil.componentes.calcarioDolomiticoKgCo2)} | ureia {formatNumber(resultado.co2Fossil.componentes.ureiaKgCo2)} | UAN {formatNumber(resultado.co2Fossil.componentes.uanKgCo2)} | UAS {formatNumber(resultado.co2Fossil.componentes.uasKgCo2)} kg CO2
+                      </small>
+                    )}
+    </>
+  );
+}
+
+function renderCarbonUptakeResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Captura: {formatNumber(resultado.co2CapturadoKgTalhao)} kg CO2 | ha: {formatNumber(resultado.co2CapturadoKgHa)} kg CO2/ha | t: {formatNumber(resultado.porToneladaKgCo2)} kg CO2/t
+                    </small>
+                    <small>
+                      Materia seca: {formatNumber(resultado.carbonUptake?.rendimentoMateriaSecaKgHa)} kg/ha | carbono: {formatNumber(resultado.carbonUptake?.carbonoMateriaSecaKgHa)} kg C/ha
+                    </small>
+    </>
+  );
+}
+
+function renderAmoniaResult(resultado: EmissionResult) {
+
+  return (
+    <>
+                    <small>
+                      Total: {formatNumber(resultado.totalKgNh3Talhao)} kg NH3 | ha: {formatNumber(resultado.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(resultado.porToneladaKgNh3)} kg NH3/t
+                    </small>
+                    {resultado.componentes && (
+                      <small>
+                        Componentes: fertilizantes {formatNumber(resultado.componentes.fertilizantesMineraisKgNh3Ha)} | vinhaca {formatNumber(resultado.componentes.vinhacaKgNh3Ha)} | dejetos {formatNumber(resultado.componentes.manureKgNh3Ha)} kg NH3/ha
+                      </small>
+                    )}
+    </>
+  );
+}
+
+function Header({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <header className="page-header">
+      <p className="eyebrow">P0.3</p>
+      <h1>{title}</h1>
+      <p>{subtitle}</p>
+    </header>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="kpi">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function Input({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} required />
+    </label>
+  );
+}
+
+function NumberInput({ label, value, onChange, required = true }: { label: string; value: number; onChange: (value: number) => void; required?: boolean }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required={required} />
+    </label>
+  );
+}
+
+function OptionalNumberInput({ label, value, onChange }: { label: string; value: number | null; onChange: (value: number | null) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        step="any"
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
+      />
+    </label>
+  );
+}
+
+function MetaisPesadosValoresInputs({
+  title,
+  values,
+  onChange,
+}: {
+  title: string;
+  values: MetaisPesadosValoresIntake;
+  onChange: (values: MetaisPesadosValoresIntake) => void;
+}) {
+  return (
+    <>
+      <h3>{title}</h3>
+      <div className="question-grid">
+        {METAIS_PESADOS_CAMPOS.map((metal) => (
+          <OptionalNumberInput
+            key={metal.key}
+            label={metal.label}
+            value={values[metal.key]}
+            onChange={(value) => onChange({ ...values, [metal.key]: value })}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function formatNumber(value?: number | null) {
+  if (value === null || value === undefined) return "-";
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+}
+
+function formatTraceNumber(value?: number | null) {
+  if (value === null || value === undefined) return "-";
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(value);
+}
+
+function formatMetalValues(values?: MetaisPesadosValoresIntake | null) {
+  if (!values) return "-";
+  return METAIS_PESADOS_CAMPOS.map((metal) => `${metal.label} ${formatTraceNumber(values[metal.key])}`).join(" | ");
+}
+
+export { EmissoesView };
