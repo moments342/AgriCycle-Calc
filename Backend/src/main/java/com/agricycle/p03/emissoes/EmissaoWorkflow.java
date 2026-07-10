@@ -22,17 +22,20 @@ class EmissaoWorkflow {
     private final CadastroEmissaoRepository cadastroRepository;
     private final ResultadoEmissaoRepository resultadoRepository;
     private final CatalogoCalculosEmissao catalogo;
+    private final ResultadoEmissaoProjector resultadoProjector;
     private final ObjectMapper objectMapper;
 
     EmissaoWorkflow(
             CadastroEmissaoRepository cadastroRepository,
             ResultadoEmissaoRepository resultadoRepository,
             CatalogoCalculosEmissao catalogo,
+            ResultadoEmissaoProjector resultadoProjector,
             ObjectMapper objectMapper
     ) {
         this.cadastroRepository = cadastroRepository;
         this.resultadoRepository = resultadoRepository;
         this.catalogo = catalogo;
+        this.resultadoProjector = resultadoProjector;
         this.objectMapper = objectMapper;
     }
 
@@ -191,14 +194,12 @@ class EmissaoWorkflow {
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {
-        return catalogo.toResultadoResponse(resultado, objectMapper);
+        return resultadoProjector.project(resultado);
     }
 
     private void registrarResultado(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object resultado) {
         desativarResultados(cadastro);
-        String resultadoJson = toJson(resultado);
-        ResultadoGerado gerado = catalogo.toResultadoGerado(cadastro, tipoCalculo, resultado, resultadoJson);
-        resultadoRepository.save(new ResultadoEmissao(cadastro, gerado));
+        resultadoRepository.save(resultadoProjector.snapshot(cadastro, tipoCalculo, resultado));
     }
 
     private void desativarResultados(CadastroEmissao cadastro) {

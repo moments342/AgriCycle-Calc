@@ -1,6 +1,7 @@
 package com.agricycle.p03.emissoes;
 
 import com.agricycle.p03.emissoes.amonia.AmoniaComponentes;
+import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.emissoes.amonia.DetalheCalculoAmonia;
 import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaResultado;
 import com.agricycle.p03.emissoes.biomassaqueimada.DetalheCalculoBiomassaQueimada;
@@ -71,92 +72,96 @@ public record ResultadoEmissaoResponse(
         List<DetalheCalculoNo2> detalhesNo2,
         List<String> alertas
 ) {
-    public ResultadoEmissaoResponse(
+    public static ResultadoEmissaoResponse paraAmonia(
             String id,
             String tipoCalculo,
-            String versaoMotor,
-            AmoniaComponentes componentes,
-            BigDecimal totalKgNh3Ha,
-            BigDecimal totalKgNh3Talhao,
-            BigDecimal porToneladaKgNh3,
-            CarbonUptakeResultado carbonUptake,
-            BigDecimal co2CapturadoKgHa,
-            BigDecimal co2CapturadoKgTalhao,
-            BigDecimal porToneladaKgCo2,
-            Co2FossilResultado co2Fossil,
-            BigDecimal co2FossilKg,
-            BigDecimal co2FossilKgHa,
-            BigDecimal co2FossilPorToneladaKg,
-            BiomassaQueimadaResultado biomassaQueimada,
-            BigDecimal biomassaQueimadaCo2BiogenicoKg,
-            BigDecimal biomassaQueimadaCoKg,
-            BigDecimal biomassaQueimadaCh4Kg,
-            BigDecimal biomassaQueimadaN2oKg,
-            BigDecimal biomassaQueimadaNoxKg,
-            FosforoAguaResultado fosforoAgua,
-            BigDecimal fosforoAguaKgPHaAno,
-            BigDecimal fosforoAguaKgPTalhaoAno,
-            BigDecimal fosforoAguaPorToneladaKgP,
-            LucBrlucResultado lucBrluc,
-            BigDecimal lucBrlucCo2KgHaAno,
-            BigDecimal lucBrlucCo2KgTalhaoAno,
-            BigDecimal lucBrlucCo2PorToneladaKg,
-            String statusCalculo,
-            List<DetalheCalculoAmonia> detalhes,
-            List<DetalheCalculoCarbonUptake> detalhesCarbonUptake,
-            List<DetalheCalculoCo2Fossil> detalhesCo2Fossil,
-            List<DetalheCalculoBiomassaQueimada> detalhesBiomassaQueimada,
-            List<DetalheCalculoFosforoAgua> detalhesFosforoAgua,
-            List<DetalheCalculoLucBrluc> detalhesLucBrluc,
-            List<String> alertas
+            AmoniaResultado dados,
+            String statusCalculo
     ) {
-        this(
-                id,
-                tipoCalculo,
-                versaoMotor,
-                componentes,
-                totalKgNh3Ha,
-                totalKgNh3Talhao,
-                porToneladaKgNh3,
-                carbonUptake,
-                co2CapturadoKgHa,
-                co2CapturadoKgTalhao,
-                porToneladaKgCo2,
-                co2Fossil,
-                co2FossilKg,
-                co2FossilKgHa,
-                co2FossilPorToneladaKg,
-                biomassaQueimada,
-                biomassaQueimadaCo2BiogenicoKg,
-                biomassaQueimadaCoKg,
-                biomassaQueimadaCh4Kg,
-                biomassaQueimadaN2oKg,
-                biomassaQueimadaNoxKg,
-                fosforoAgua,
-                fosforoAguaKgPHaAno,
-                fosforoAguaKgPTalhaoAno,
-                fosforoAguaPorToneladaKgP,
-                lucBrluc,
-                lucBrlucCo2KgHaAno,
-                lucBrlucCo2KgTalhaoAno,
-                lucBrlucCo2PorToneladaKg,
-                null,
-                null,
-                null,
-                null,
-                statusCalculo,
-                detalhes,
-                detalhesCarbonUptake,
-                detalhesCo2Fossil,
-                detalhesBiomassaQueimada,
-                detalhesFosforoAgua,
-                detalhesLucBrluc,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                alertas
-        );
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.componentes = dados.componentes();
+        response.totalKgNh3Ha = dados.totalKgNh3Ha();
+        response.totalKgNh3Talhao = dados.totalKgNh3Talhao();
+        response.porToneladaKgNh3 = dados.porToneladaKgNh3();
+        response.detalhes = dados.detalhes();
+        return response.build();
+    }
+
+    public static ResultadoEmissaoResponse paraCarbonUptake(
+            String id,
+            String tipoCalculo,
+            CarbonUptakeResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.carbonUptake = dados;
+        response.co2CapturadoKgHa = dados.co2CapturadoKgHa();
+        response.co2CapturadoKgTalhao = dados.co2CapturadoKgTalhao();
+        response.porToneladaKgCo2 = dados.porToneladaKgCo2();
+        response.detalhesCarbonUptake = dados.detalhes();
+        return response.build();
+    }
+
+    public static ResultadoEmissaoResponse paraCo2Fossil(
+            String id,
+            String tipoCalculo,
+            Co2FossilResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.co2Fossil = dados;
+        response.co2FossilKg = dados.co2FossilKg();
+        response.co2FossilKgHa = dados.co2FossilKgHa();
+        response.co2FossilPorToneladaKg = dados.porToneladaKgCo2();
+        response.detalhesCo2Fossil = dados.detalhes();
+        return response.build();
+    }
+
+    public static ResultadoEmissaoResponse paraBiomassaQueimada(
+            String id,
+            String tipoCalculo,
+            BiomassaQueimadaResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.biomassaQueimada = dados;
+        response.biomassaQueimadaCo2BiogenicoKg = dados.emissoes().co2BiogenicoKg();
+        response.biomassaQueimadaCoKg = dados.emissoes().coKg();
+        response.biomassaQueimadaCh4Kg = dados.emissoes().ch4Kg();
+        response.biomassaQueimadaN2oKg = dados.emissoes().n2oKg();
+        response.biomassaQueimadaNoxKg = dados.emissoes().noxKg();
+        response.detalhesBiomassaQueimada = dados.detalhes();
+        return response.build();
+    }
+
+    public static ResultadoEmissaoResponse paraFosforoAgua(
+            String id,
+            String tipoCalculo,
+            FosforoAguaResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.fosforoAgua = dados;
+        response.fosforoAguaKgPHaAno = dados.fosforoAguaKgPHaAno();
+        response.fosforoAguaKgPTalhaoAno = dados.fosforoAguaKgPTalhaoAno();
+        response.fosforoAguaPorToneladaKgP = dados.porToneladaKgP();
+        response.detalhesFosforoAgua = dados.detalhes();
+        return response.build();
+    }
+
+    public static ResultadoEmissaoResponse paraLucBrluc(
+            String id,
+            String tipoCalculo,
+            LucBrlucResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.lucBrluc = dados;
+        response.lucBrlucCo2KgHaAno = dados.co2LucKgHaAno();
+        response.lucBrlucCo2KgTalhaoAno = dados.co2LucKgTalhaoAno();
+        response.lucBrlucCo2PorToneladaKg = dados.porToneladaKgCo2();
+        response.detalhesLucBrluc = dados.detalhes();
+        return response.build();
     }
 
     public static ResultadoEmissaoResponse paraMetaisPesados(
@@ -165,53 +170,10 @@ public record ResultadoEmissaoResponse(
             MetaisPesadosResultado dados,
             String statusCalculo
     ) {
-        return new ResultadoEmissaoResponse(
-                id,
-                tipoCalculo,
-                dados.versaoMotor(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                dados,
-                null,
-                null,
-                null,
-                statusCalculo,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                dados.detalhes(),
-                List.of(),
-                List.of(),
-                List.of(),
-                dados.alertas()
-        );
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.metaisPesados = dados;
+        response.detalhesMetaisPesados = dados.detalhes();
+        return response.build();
     }
 
     public static ResultadoEmissaoResponse paraN2OAr(
@@ -220,53 +182,10 @@ public record ResultadoEmissaoResponse(
             N2OArResultado dados,
             String statusCalculo
     ) {
-        return new ResultadoEmissaoResponse(
-                id,
-                tipoCalculo,
-                dados.versaoMotor(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                dados,
-                null,
-                null,
-                statusCalculo,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                dados.detalhes(),
-                List.of(),
-                List.of(),
-                dados.alertas()
-        );
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.n2oAr = dados;
+        response.detalhesN2OAr = dados.detalhes();
+        return response.build();
     }
 
     public static ResultadoEmissaoResponse paraNitrateLeaching(
@@ -275,53 +194,10 @@ public record ResultadoEmissaoResponse(
             NitrateLeachingResultado dados,
             String statusCalculo
     ) {
-        return new ResultadoEmissaoResponse(
-                id,
-                tipoCalculo,
-                dados.versaoMotor(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                dados,
-                null,
-                statusCalculo,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                dados.detalhes(),
-                List.of(),
-                dados.alertas()
-        );
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.nitrateLeaching = dados;
+        response.detalhesNitrateLeaching = dados.detalhes();
+        return response.build();
     }
 
     public static ResultadoEmissaoResponse paraNo2(
@@ -330,52 +206,132 @@ public record ResultadoEmissaoResponse(
             No2Resultado dados,
             String statusCalculo
     ) {
-        return new ResultadoEmissaoResponse(
-                id,
-                tipoCalculo,
-                dados.versaoMotor(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                dados,
-                statusCalculo,
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                dados.detalhes(),
-                dados.alertas()
-        );
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.no2 = dados;
+        response.detalhesNo2 = dados.detalhes();
+        return response.build();
+    }
+
+    private static Builder base(
+            String id,
+            String tipoCalculo,
+            String versaoMotor,
+            String statusCalculo,
+            List<String> alertas
+    ) {
+        return new Builder(id, tipoCalculo, versaoMotor, statusCalculo, alertas);
+    }
+
+    private static final class Builder {
+        private final String id;
+        private final String tipoCalculo;
+        private final String versaoMotor;
+        private final String statusCalculo;
+        private final List<String> alertas;
+
+        private AmoniaComponentes componentes;
+        private BigDecimal totalKgNh3Ha;
+        private BigDecimal totalKgNh3Talhao;
+        private BigDecimal porToneladaKgNh3;
+        private CarbonUptakeResultado carbonUptake;
+        private BigDecimal co2CapturadoKgHa;
+        private BigDecimal co2CapturadoKgTalhao;
+        private BigDecimal porToneladaKgCo2;
+        private Co2FossilResultado co2Fossil;
+        private BigDecimal co2FossilKg;
+        private BigDecimal co2FossilKgHa;
+        private BigDecimal co2FossilPorToneladaKg;
+        private BiomassaQueimadaResultado biomassaQueimada;
+        private BigDecimal biomassaQueimadaCo2BiogenicoKg;
+        private BigDecimal biomassaQueimadaCoKg;
+        private BigDecimal biomassaQueimadaCh4Kg;
+        private BigDecimal biomassaQueimadaN2oKg;
+        private BigDecimal biomassaQueimadaNoxKg;
+        private FosforoAguaResultado fosforoAgua;
+        private BigDecimal fosforoAguaKgPHaAno;
+        private BigDecimal fosforoAguaKgPTalhaoAno;
+        private BigDecimal fosforoAguaPorToneladaKgP;
+        private LucBrlucResultado lucBrluc;
+        private BigDecimal lucBrlucCo2KgHaAno;
+        private BigDecimal lucBrlucCo2KgTalhaoAno;
+        private BigDecimal lucBrlucCo2PorToneladaKg;
+        private MetaisPesadosResultado metaisPesados;
+        private N2OArResultado n2oAr;
+        private NitrateLeachingResultado nitrateLeaching;
+        private No2Resultado no2;
+        private List<DetalheCalculoAmonia> detalhes = List.of();
+        private List<DetalheCalculoCarbonUptake> detalhesCarbonUptake = List.of();
+        private List<DetalheCalculoCo2Fossil> detalhesCo2Fossil = List.of();
+        private List<DetalheCalculoBiomassaQueimada> detalhesBiomassaQueimada = List.of();
+        private List<DetalheCalculoFosforoAgua> detalhesFosforoAgua = List.of();
+        private List<DetalheCalculoLucBrluc> detalhesLucBrluc = List.of();
+        private List<DetalheCalculoMetaisPesados> detalhesMetaisPesados = List.of();
+        private List<DetalheCalculoN2OAr> detalhesN2OAr = List.of();
+        private List<DetalheCalculoNitrateLeaching> detalhesNitrateLeaching = List.of();
+        private List<DetalheCalculoNo2> detalhesNo2 = List.of();
+
+        private Builder(
+                String id,
+                String tipoCalculo,
+                String versaoMotor,
+                String statusCalculo,
+                List<String> alertas
+        ) {
+            this.id = id;
+            this.tipoCalculo = tipoCalculo;
+            this.versaoMotor = versaoMotor;
+            this.statusCalculo = statusCalculo;
+            this.alertas = alertas == null ? List.of() : alertas;
+        }
+
+        private ResultadoEmissaoResponse build() {
+            return new ResultadoEmissaoResponse(
+                    id,
+                    tipoCalculo,
+                    versaoMotor,
+                    componentes,
+                    totalKgNh3Ha,
+                    totalKgNh3Talhao,
+                    porToneladaKgNh3,
+                    carbonUptake,
+                    co2CapturadoKgHa,
+                    co2CapturadoKgTalhao,
+                    porToneladaKgCo2,
+                    co2Fossil,
+                    co2FossilKg,
+                    co2FossilKgHa,
+                    co2FossilPorToneladaKg,
+                    biomassaQueimada,
+                    biomassaQueimadaCo2BiogenicoKg,
+                    biomassaQueimadaCoKg,
+                    biomassaQueimadaCh4Kg,
+                    biomassaQueimadaN2oKg,
+                    biomassaQueimadaNoxKg,
+                    fosforoAgua,
+                    fosforoAguaKgPHaAno,
+                    fosforoAguaKgPTalhaoAno,
+                    fosforoAguaPorToneladaKgP,
+                    lucBrluc,
+                    lucBrlucCo2KgHaAno,
+                    lucBrlucCo2KgTalhaoAno,
+                    lucBrlucCo2PorToneladaKg,
+                    metaisPesados,
+                    n2oAr,
+                    nitrateLeaching,
+                    no2,
+                    statusCalculo,
+                    detalhes,
+                    detalhesCarbonUptake,
+                    detalhesCo2Fossil,
+                    detalhesBiomassaQueimada,
+                    detalhesFosforoAgua,
+                    detalhesLucBrluc,
+                    detalhesMetaisPesados,
+                    detalhesN2OAr,
+                    detalhesNitrateLeaching,
+                    detalhesNo2,
+                    alertas
+            );
+        }
     }
 }

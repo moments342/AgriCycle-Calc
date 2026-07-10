@@ -147,7 +147,7 @@ public class ResultadoEmissao extends EntidadeComId {
     protected ResultadoEmissao() {
     }
 
-    public ResultadoEmissao(CadastroEmissao cadastro, ResultadoGerado resultado) {
+    ResultadoEmissao(CadastroEmissao cadastro, ResultadoGerado resultado) {
         this.cadastro = cadastro;
         this.ativo = true;
         this.tipoCalculo = resultado.tipoCalculo();
