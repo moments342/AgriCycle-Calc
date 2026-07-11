@@ -15,7 +15,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -42,7 +41,7 @@ class ResultadoEmissaoProjector {
                 Map.entry(TipoCalculoEmissao.NO2, no2()),
                 Map.entry(TipoCalculoEmissao.PESTICIDAS_PESTLCI, pesticidasPestLci())
         );
-        if (!projecoes.keySet().equals(EnumSet.allOf(TipoCalculoEmissao.class))) {
+        if (!projecoes.keySet().equals(TipoCalculoEmissao.tiposCalculaveis())) {
             throw new IllegalStateException("Catalogo de projecoes de resultado incompleto.");
         }
     }

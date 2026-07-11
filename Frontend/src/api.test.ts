@@ -11,6 +11,7 @@ import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
 import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
+import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -378,5 +379,23 @@ describe("api de emissoes", () => {
     });
     expect(headers.get("Authorization")).toBe("Bearer token-123");
     expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("registra residuos solidos sem chamar endpoint de calculo", async () => {
+    const entrada: EntradaResiduosSolidosRequest = {
+      tipoResiduo: "Embalagens contaminadas",
+      quantidadeKgHa: 12.5,
+      tratamentoOuDestino: "Logistica reversa",
+      observacoes: null,
+    };
+
+    await api.salvarEntradaResiduosSolidos("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/entrada-residuos-solidos`);
+    expect(options).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify(entrada),
+    });
   });
 });

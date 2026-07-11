@@ -9,10 +9,12 @@ import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
 import type { EntradaPesticidasPestLciRequest, TipoCatalogoPesticidaPestLci } from "./pesticidasPestLciIntake";
+import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "PESTICIDAS_PESTLCI";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "PESTICIDAS_PESTLCI" | "RESIDUOS_SOLIDOS";
+export type TipoResultadoEmissao = Exclude<TipoCalculoEmissao, "RESIDUOS_SOLIDOS">;
 
 export type Usuario = {
   id: string;
@@ -404,7 +406,7 @@ export type PesticidasPestLciResultado = {
 
 export type Resultado = {
   id: string;
-  tipoCalculo: TipoCalculoEmissao;
+  tipoCalculo: TipoResultadoEmissao;
   versaoMotor: string;
   componentes?: AmoniaComponentes | null;
   totalKgNh3Ha?: number | null;
@@ -473,6 +475,7 @@ export type CadastroEmissao = {
   entradaNitrateLeaching?: EntradaNitrateLeachingRequest | null;
   entradaNo2?: EntradaNo2Request | null;
   entradaPesticidasPestLci?: EntradaPesticidasPestLciRequest | null;
+  entradaResiduosSolidos?: EntradaResiduosSolidosRequest | null;
   resultado?: Resultado | null;
 };
 

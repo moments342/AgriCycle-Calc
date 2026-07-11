@@ -11,6 +11,7 @@ import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
+import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -161,6 +162,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarEntradaPesticidasPestLci(usuario.id(), id, request);
+    }
+
+    @PutMapping("/cadastros/{id}/entrada-residuos-solidos")
+    public CadastroEmissaoResponse salvarEntradaResiduosSolidos(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaResiduosSolidosRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaResiduosSolidos(usuario.id(), id, request);
     }
 
     @PutMapping("/cadastros/{id}/entradas/{tipoCalculo}")

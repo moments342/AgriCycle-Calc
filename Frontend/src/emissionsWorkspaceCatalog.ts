@@ -10,6 +10,7 @@ import { criarN2OArIntakeInicial, somaCamposNumericosN2OAr, toEntradaN2OArReques
 import { criarNitrateLeachingIntakeInicial, somaCamposNumericosNitrateLeaching, toEntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import { criarNo2IntakeInicial, somaCamposNumericosNo2, toEntradaNo2Request } from "./no2Intake";
 import { criarPesticidasPestLciIntakeInicial, temValoresPestLciInformados, toEntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
+import { AVISO_RESIDUOS_SOLIDOS, criarResiduosSolidosIntakeInicial, toEntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 import type { AmoniaIntake } from "./amoniaIntake";
 import type { BiomassaQueimadaIntake } from "./biomassaQueimadaIntake";
 import type { CarbonUptakeIntake } from "./carbonUptakeIntake";
@@ -21,6 +22,7 @@ import type { N2OArIntake } from "./n2oArIntake";
 import type { NitrateLeachingIntake } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
 import type { PesticidasPestLciIntake } from "./pesticidasPestLciIntake";
+import type { ResiduosSolidosIntake } from "./residuosSolidosIntake";
 import type { CadastroEmissao, TipoCalculoEmissao } from "./types";
 
 export type EmissionIntakes = {
@@ -35,6 +37,7 @@ export type EmissionIntakes = {
   NITRATE_LEACHING: NitrateLeachingIntake;
   NO2: No2Intake;
   PESTICIDAS_PESTLCI: PesticidasPestLciIntake;
+  RESIDUOS_SOLIDOS: ResiduosSolidosIntake;
 };
 
 export type EmissionSubmitResult =
@@ -44,6 +47,8 @@ export type EmissionSubmitResult =
 type EmissionCalculationModule<T extends TipoCalculoEmissao> = {
   tipo: T;
   label: string;
+  actionLabel?: string;
+  emptyResultLabel?: string;
   createInitialIntake: () => EmissionIntakes[T];
   submit: (token: string, cadastroId: string, intake: EmissionIntakes[T]) => Promise<CadastroEmissao>;
   validate: (intake: EmissionIntakes[T]) => string | null;
@@ -183,6 +188,20 @@ export const EMISSION_CALCULATION_MODULES = [
       const entrada = toEntradaPesticidasPestLciRequest(intake);
       if (!entrada.unidadeTerritorialRegional) return "Informe a unidade territorial regional para aplicar fatores PestLCI.";
       return temValoresPestLciInformados(entrada) ? null : "Informe ou importe pelo menos um valor PestLCI para calcular pesticidas.";
+    },
+  },
+  {
+    tipo: "RESIDUOS_SOLIDOS",
+    label: "Residuos solidos",
+    actionLabel: "Registrar dado de residuos solidos",
+    emptyResultLabel: AVISO_RESIDUOS_SOLIDOS,
+    createInitialIntake: criarResiduosSolidosIntakeInicial,
+    submit: (token, cadastroId, intake) => api.salvarEntradaResiduosSolidos(token, cadastroId, toEntradaResiduosSolidosRequest(intake)),
+    validate: (intake) => {
+      const entrada = toEntradaResiduosSolidosRequest(intake);
+      if (!entrada.tipoResiduo) return "Informe o tipo de residuo solido.";
+      if (entrada.quantidadeKgHa <= 0) return "Informe a quantidade de residuo solido em kg/ha maior que zero.";
+      return entrada.tratamentoOuDestino ? null : "Informe o tratamento ou destino do residuo solido.";
     },
   },
 ] satisfies { [K in TipoCalculoEmissao]: EmissionCalculationModule<K> }[TipoCalculoEmissao][];

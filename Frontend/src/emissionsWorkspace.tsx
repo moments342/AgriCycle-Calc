@@ -47,6 +47,7 @@ import type {
   PesticidasPestLciIntake,
   TipoCatalogoPesticidaPestLci,
 } from "./pesticidasPestLciIntake";
+import { AVISO_RESIDUOS_SOLIDOS, type ResiduosSolidosIntake } from "./residuosSolidosIntake";
 import type { CadastroEmissao, Fazenda, Talhao, TipoCalculoEmissao } from "./types";
 
 type SelectOption<T extends string> = { value: T; label: string };
@@ -132,10 +133,11 @@ function updateEmissionIntake<T extends TipoCalculoEmissao>(
 }
 
 function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; onChange: () => Promise<void> }) {
+  const cadastroInicial = cadastros[0] ?? null;
   const [talhaoId, setTalhaoId] = useState("");
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
-  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>("AMONIA_BR");
-  const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastros[0] ?? null);
+  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>(cadastroInicial?.tipoCalculo ?? "AMONIA_BR");
+  const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastroInicial);
   const [intakes, setIntakes] = useState<EmissionIntakes>(() => createInitialEmissionIntakes());
   const [erro, setErro] = useState("");
 
@@ -174,7 +176,8 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   }
 
   const talhoesDisponiveis = talhoes.filter((talhao) => fazendas.some((fazenda) => fazenda.id === talhao.fazendaId));
-  const nomeCalculoSelecionado = getEmissionCalculationModule(tipoCalculo).label;
+  const moduloSelecionado = getEmissionCalculationModule(tipoCalculo);
+  const nomeCalculoSelecionado = moduloSelecionado.label;
 
   return (
     <section>
@@ -210,7 +213,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
           <h2>Entrada de {nomeCalculoSelecionado}</h2>
           <EmissionCalculationForm tipoCalculo={tipoCalculo} intakes={intakes} setIntakes={setIntakes} />
           <div className="actions">
-            <button className="primary-button">Salvar e calcular {nomeCalculoSelecionado}</button>
+            <button className="primary-button">{moduloSelecionado.actionLabel ?? `Salvar e calcular ${nomeCalculoSelecionado}`}</button>
           </div>
         </form>
       )}
@@ -222,7 +225,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
             <article key={item.id}>
               <strong>{item.fazendaNome} | {item.talhaoNome}</strong>
               <span>{item.dataReferencia} | {item.estado}</span>
-              <EmissionResultSummary resultado={item.resultado} />
+              <EmissionResultSummary cadastro={item} />
             </article>
           ))}
         </div>
@@ -254,6 +257,7 @@ const EMISSION_FORM_MODULES = {
   NITRATE_LEACHING: { render: renderNitrateLeachingForm },
   NO2: { render: renderNo2Form },
   PESTICIDAS_PESTLCI: { render: renderPesticidasPestLciForm },
+  RESIDUOS_SOLIDOS: { render: renderResiduosSolidosForm },
   METAIS_PESADOS: { render: renderMetaisPesadosForm },
 } satisfies { [T in TipoCalculoEmissao]: EmissionFormModule<T> };
 
@@ -488,6 +492,40 @@ function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetSta
               }
             />
           </div>
+    </>
+  );
+}
+
+function renderResiduosSolidosForm(
+  intake: ResiduosSolidosIntake,
+  setIntake: React.Dispatch<SetStateAction<ResiduosSolidosIntake>>,
+) {
+  return (
+    <>
+      <div className="question-grid">
+        <Input
+          label="Tipo de residuo solido"
+          value={intake.tipoResiduo}
+          onChange={(tipoResiduo) => setIntake((state) => ({ ...state, tipoResiduo }))}
+        />
+        <NumberInput
+          label="Quantidade (kg/ha)"
+          value={intake.quantidadeKgHa}
+          onChange={(quantidadeKgHa) => setIntake((state) => ({ ...state, quantidadeKgHa }))}
+        />
+        <Input
+          label="Destino ou tratamento"
+          value={intake.tratamentoOuDestino}
+          onChange={(tratamentoOuDestino) => setIntake((state) => ({ ...state, tratamentoOuDestino }))}
+        />
+        <Input
+          label="Observacao tecnica"
+          value={intake.observacoes}
+          onChange={(observacoes) => setIntake((state) => ({ ...state, observacoes }))}
+          required={false}
+        />
+      </div>
+      <p className="empty">{AVISO_RESIDUOS_SOLIDOS}</p>
     </>
   );
 }
@@ -1678,25 +1716,44 @@ function renderMetaisPesadosForm(metaisPesadosIntake: MetaisPesadosIntake, setMe
 
 type EmissionResult = NonNullable<CadastroEmissao["resultado"]>;
 type EmissionResultRenderer = (resultado: EmissionResult) => React.ReactNode;
+type EmissionRecordSummaryRenderer = (cadastro: CadastroEmissao) => React.ReactNode;
 
 const EMISSION_RESULT_RENDERERS = {
-  BIOMASSA_QUEIMADA: renderBiomassaQueimadaResult,
-  FOSFORO_AGUA: renderFosforoAguaResult,
-  METAIS_PESADOS: renderMetaisPesadosResult,
-  N2O_AR: renderN2OArResult,
-  NITRATE_LEACHING: renderNitrateLeachingResult,
-  NO2: renderNo2Result,
-  PESTICIDAS_PESTLCI: renderPesticidasPestLciResult,
-  LUC_BRLUC: renderLucBrlucResult,
-  CO2_FOSSIL: renderCo2FossilResult,
-  CARBON_UPTAKE: renderCarbonUptakeResult,
-  AMONIA_BR: renderAmoniaResult,
-} satisfies Record<TipoCalculoEmissao, EmissionResultRenderer>;
+  BIOMASSA_QUEIMADA: renderResultadoCalculado(renderBiomassaQueimadaResult),
+  FOSFORO_AGUA: renderResultadoCalculado(renderFosforoAguaResult),
+  METAIS_PESADOS: renderResultadoCalculado(renderMetaisPesadosResult),
+  N2O_AR: renderResultadoCalculado(renderN2OArResult),
+  NITRATE_LEACHING: renderResultadoCalculado(renderNitrateLeachingResult),
+  NO2: renderResultadoCalculado(renderNo2Result),
+  PESTICIDAS_PESTLCI: renderResultadoCalculado(renderPesticidasPestLciResult),
+  LUC_BRLUC: renderResultadoCalculado(renderLucBrlucResult),
+  CO2_FOSSIL: renderResultadoCalculado(renderCo2FossilResult),
+  CARBON_UPTAKE: renderResultadoCalculado(renderCarbonUptakeResult),
+  AMONIA_BR: renderResultadoCalculado(renderAmoniaResult),
+  RESIDUOS_SOLIDOS: renderResiduosSolidosSummary,
+} satisfies Record<TipoCalculoEmissao, EmissionRecordSummaryRenderer>;
 
-function EmissionResultSummary({ resultado }: { resultado: CadastroEmissao["resultado"] }) {
-  if (!resultado) return <small>Sem resultado calculado</small>;
+function EmissionResultSummary({ cadastro }: { cadastro: CadastroEmissao }) {
+  return <>{EMISSION_RESULT_RENDERERS[cadastro.tipoCalculo](cadastro)}</>;
+}
 
-  return <>{EMISSION_RESULT_RENDERERS[resultado.tipoCalculo](resultado)}</>;
+function renderResultadoCalculado(renderer: EmissionResultRenderer): EmissionRecordSummaryRenderer {
+  return (cadastro) => cadastro.resultado
+    ? renderer(cadastro.resultado)
+    : <small>Sem resultado calculado</small>;
+}
+
+function renderResiduosSolidosSummary(cadastro: CadastroEmissao) {
+  const entrada = cadastro.entradaResiduosSolidos;
+  if (!entrada) return <small>Dado de residuos solidos ainda nao registrado.</small>;
+  return (
+    <>
+      <small>
+        {entrada.tipoResiduo}: {formatNumber(entrada.quantidadeKgHa)} kg/ha | destino: {entrada.tratamentoOuDestino}
+      </small>
+      <small>{getEmissionCalculationModule(cadastro.tipoCalculo).emptyResultLabel}</small>
+    </>
+  );
 }
 
 function renderBiomassaQueimadaResult(resultado: EmissionResult) {
@@ -1881,11 +1938,11 @@ function Kpi({ label, value }: { label: string; value: number }) {
   );
 }
 
-function Input({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Input({ label, value, onChange, required = true }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
   return (
     <label>
       <span>{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} required />
+      <input value={value} onChange={(event) => onChange(event.target.value)} required={required} />
     </label>
   );
 }

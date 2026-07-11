@@ -12,6 +12,7 @@ import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
+import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 class EmissaoWorkflow {
+
+    private static final String AVISO_RESIDUOS_SOLIDOS =
+            "Este dado esta registrado para inventario, mas ainda nao gera emissao calculada.";
 
     private final CadastroEmissaoRepository cadastroRepository;
     private final ResultadoEmissaoRepository resultadoRepository;
@@ -84,6 +88,13 @@ class EmissaoWorkflow {
         return salvarEntrada(cadastro, TipoCalculoEmissao.PESTICIDAS_PESTLCI, entrada);
     }
 
+    CadastroEmissao salvarEntradaResiduosSolidos(CadastroEmissao cadastro, EntradaResiduosSolidosRequest entrada) {
+        cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.RESIDUOS_SOLIDOS);
+        cadastro.definirEstado(EstadoCadastroEmissao.DADO_DECLARADO);
+        desativarResultados(cadastro);
+        return cadastroRepository.save(cadastro);
+    }
+
     CadastroEmissao salvarEntrada(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
         try {
             Object entradaTipada = catalogo.normalizarEntrada(tipoCalculo, entrada, objectMapper);
@@ -99,6 +110,7 @@ class EmissaoWorkflow {
 
     CadastroEmissao calcular(CadastroEmissao cadastro) {
         TipoCalculoEmissao tipoCalculo = cadastro.getTipoCalculo();
+        exigirCalculavel(tipoCalculo);
         Object entrada = catalogo.entradaDoCadastro(cadastro, objectMapper);
         if (entrada == null) {
             marcarErro(cadastro);
@@ -160,6 +172,7 @@ class EmissaoWorkflow {
     }
 
     CadastroEmissao salvarECalcular(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
+        exigirCalculavel(tipoCalculo);
         try {
             Object entradaTipada = catalogo.normalizarEntrada(tipoCalculo, entrada, objectMapper);
             Object resultado = catalogo.calcular(cadastro, tipoCalculo, entradaTipada);
@@ -177,7 +190,12 @@ class EmissaoWorkflow {
         ResultadoEmissaoResponse resultado = resultadoRepository.findFirstByCadastroIdAndAtivoTrue(cadastro.getId())
                 .map(this::toResultadoResponse)
                 .orElse(null);
-        EntradasCalculoEmissao entradas = catalogo.entradasDoCadastro(cadastro, objectMapper);
+        EntradasCalculoEmissao entradas = cadastro.getTipoCalculo().calculavel()
+                ? catalogo.entradasDoCadastro(cadastro, objectMapper)
+                : EntradasCalculoEmissao.vazias();
+        EntradaResiduosSolidosRequest entradaResiduosSolidos = cadastro.getTipoCalculo() == TipoCalculoEmissao.RESIDUOS_SOLIDOS
+                ? lerEntradaResiduosSolidos(cadastro)
+                : null;
         return new CadastroEmissaoResponse(
                 cadastro.getId().toString(),
                 cadastro.getFazenda().getId().toString(),
@@ -199,8 +217,26 @@ class EmissaoWorkflow {
                 entradas.nitrateLeaching(),
                 entradas.no2(),
                 entradas.pesticidasPestLci(),
+                entradaResiduosSolidos,
                 resultado
         );
+    }
+
+    private EntradaResiduosSolidosRequest lerEntradaResiduosSolidos(CadastroEmissao cadastro) {
+        if (cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(cadastro.getEntradaJson(), EntradaResiduosSolidosRequest.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Nao foi possivel ler o dado declarado de residuos solidos.", exception);
+        }
+    }
+
+    private void exigirCalculavel(TipoCalculoEmissao tipoCalculo) {
+        if (!tipoCalculo.calculavel()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, AVISO_RESIDUOS_SOLIDOS);
+        }
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {
