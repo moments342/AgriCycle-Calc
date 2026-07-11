@@ -153,6 +153,126 @@ class MotorPesticidasPestLciTest {
     }
 
     @Test
+    void somaMultiplasAplicacoesEAgregaTotais() {
+        EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
+                "AGRESTE ALAGOANO",
+                List.of(
+                        new PesticidaPestLciAplicacaoRequest(
+                                "Herbicida A",
+                                "Atrazine",
+                                TipoCatalogoPesticidaPestLci.INVENTORIED,
+                                null,
+                                null,
+                                null,
+                                new PestLciDistribuicaoInicialRequest(new BigDecimal("1"), null, null, null),
+                                null
+                        ),
+                        new PesticidaPestLciAplicacaoRequest(
+                                "Herbicida B",
+                                "Glyphosate",
+                                TipoCatalogoPesticidaPestLci.NON_INVENTORIED,
+                                null,
+                                null,
+                                null,
+                                null,
+                                new PestLciEmissoesSecundariasRequest(new BigDecimal("2"), null, null, null, null, null, null)
+                        )
+                )
+        );
+
+        PesticidasPestLciResultado resultado = motor.calcular(entrada, new BigDecimal("3"), new BigDecimal("10"));
+
+        assertThat(resultado.aplicacoes()).hasSize(2);
+        assertThat(resultado.aplicacoes().get(0).totalKgHa()).isEqualByComparingTo(new BigDecimal("0.833798813155"));
+        assertThat(resultado.aplicacoes().get(1).totalKgHa()).isEqualByComparingTo(new BigDecimal("1.667597626310"));
+        assertThat(resultado.totalKgHa()).isEqualByComparingTo(new BigDecimal("2.501396439465"));
+        assertThat(resultado.totalKgTalhao()).isEqualByComparingTo(new BigDecimal("7.504189318395"));
+        assertThat(resultado.totalKgPorKgProduto()).isEqualByComparingTo(new BigDecimal("0.000250139644"));
+    }
+
+    @Test
+    void rejeitaUnidadeTerritorialRegionalDesconhecida() {
+        EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
+                "REGIAO QUE NAO EXISTE",
+                List.of(new PesticidaPestLciAplicacaoRequest(
+                        "Herbicida A",
+                        "Atrazine",
+                        TipoCatalogoPesticidaPestLci.INVENTORIED,
+                        null,
+                        null,
+                        null,
+                        new PestLciDistribuicaoInicialRequest(new BigDecimal("1"), null, null, null),
+                        null
+                ))
+        );
+
+        assertThatThrownBy(() -> motor.calcular(entrada, new BigDecimal("10"), new BigDecimal("50")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unidade territorial regional nao encontrada: REGIAO QUE NAO EXISTE");
+    }
+
+    @Test
+    void usaEmissoesSecundariasEmTodosCompartimentosQuandoDistribuicaoInicialVazia() {
+        EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
+                "AGRESTE ALAGOANO",
+                List.of(new PesticidaPestLciAplicacaoRequest(
+                        "Pesticida secundario",
+                        "Substancia secundaria",
+                        TipoCatalogoPesticidaPestLci.OTHER,
+                        null,
+                        null,
+                        null,
+                        null,
+                        new PestLciEmissoesSecundariasRequest(
+                                new BigDecimal("1"),
+                                new BigDecimal("2"),
+                                new BigDecimal("3"),
+                                new BigDecimal("4"),
+                                new BigDecimal("5"),
+                                new BigDecimal("6"),
+                                new BigDecimal("7")
+                        )
+                ))
+        );
+
+        PesticidasPestLciResultado resultado = motor.calcular(entrada, BigDecimal.ONE, new BigDecimal("40"));
+
+        PesticidaPestLciResultado aplicacao = resultado.aplicacoes().getFirst();
+        assertThat(aplicacao.totalKgHa()).isEqualByComparingTo(new BigDecimal("28.681562020966"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.AIR, "EMISSAO_SECUNDARIA", new BigDecimal("1"), new BigDecimal("0.833798813155"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.FIELD_SOIL_SURFACE, "EMISSAO_SECUNDARIA_CAMPO_MAIS_OFF_FIELD", new BigDecimal("8"), new BigDecimal("7.002792878931"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.LEAF_SURFACE, "EMISSAO_SECUNDARIA", new BigDecimal("3"), new BigDecimal("2.501396439466"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.LEAF_UPTAKE, "EMISSAO_SECUNDARIA", new BigDecimal("4"), new BigDecimal("3.335195252621"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.GROUNDWATER, "EMISSAO_SECUNDARIA", new BigDecimal("5"), new BigDecimal("4.168994065776"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.OFF_FIELD_SURFACE, "EMISSAO_SECUNDARIA", new BigDecimal("6"), new BigDecimal("5.002792878931"));
+        assertCompartimento(aplicacao, CompartimentoPestLci.FIELD_SOIL_AND_CROP_DEGRADATION, "EMISSAO_SECUNDARIA", new BigDecimal("7"), new BigDecimal("5.836591692086"));
+    }
+
+    @Test
+    void zeroInicialEmSoloOffFieldNaoAcionaFallbackSecundario() {
+        EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
+                "AGRESTE ALAGOANO",
+                List.of(new PesticidaPestLciAplicacaoRequest(
+                        "Pesticida zero",
+                        "Substancia zero",
+                        TipoCatalogoPesticidaPestLci.OTHER,
+                        null,
+                        null,
+                        null,
+                        new PestLciDistribuicaoInicialRequest(null, null, null, BigDecimal.ZERO),
+                        new PestLciEmissoesSecundariasRequest(null, new BigDecimal("20"), null, null, null, new BigDecimal("30"), null)
+                ))
+        );
+
+        PesticidasPestLciResultado resultado = motor.calcular(entrada, BigDecimal.ONE, new BigDecimal("10"));
+
+        PesticidaPestLciResultado aplicacao = resultado.aplicacoes().getFirst();
+        assertThat(aplicacao.totalKgHa()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertCompartimento(aplicacao, CompartimentoPestLci.FIELD_SOIL_SURFACE, "DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD", BigDecimal.ZERO, BigDecimal.ZERO);
+        assertCompartimento(aplicacao, CompartimentoPestLci.OFF_FIELD_SURFACE, "DISTRIBUICAO_INICIAL", BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    @Test
     void rejeitaValoresPestLciNegativos() {
         EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
                 "AGRESTE ALAGOANO",

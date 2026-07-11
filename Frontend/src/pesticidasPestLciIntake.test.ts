@@ -64,4 +64,24 @@ describe("pesticidas PestLCI intake", () => {
     expect(preservada.aplicacoes).toHaveLength(1);
     expect(preservada.aplicacoes[0].substancia).toBe("Glyphosate");
   });
+
+  it("serializa todas as aplicacoes sem enviar identificadores de UI", () => {
+    const intake = adicionarAplicacaoPestLci(criarPesticidasPestLciIntakeInicial());
+    intake.unidadeTerritorialRegional = "AGRESTE ALAGOANO";
+    intake.aplicacoes[0].produto = "Herbicida A";
+    intake.aplicacoes[0].substancia = "Atrazine";
+    intake.aplicacoes[0].distribuicaoInicial.airKgHa = 1;
+    intake.aplicacoes[1].produto = "Herbicida B";
+    intake.aplicacoes[1].substancia = "Glyphosate";
+    intake.aplicacoes[1].emissoesSecundarias.airKgHa = 2;
+
+    const entrada = toEntradaPesticidasPestLciRequest(intake);
+
+    expect(entrada.aplicacoes).toHaveLength(2);
+    expect(entrada.aplicacoes[0].produto).toBe("Herbicida A");
+    expect(entrada.aplicacoes[1].substancia).toBe("Glyphosate");
+    expect(entrada.aplicacoes.every((aplicacao) => !("clientId" in aplicacao))).toBe(true);
+    expect(somaValoresPestLci(entrada)).toBe(3);
+    expect(temValoresPestLciInformados(entrada)).toBe(true);
+  });
 });
