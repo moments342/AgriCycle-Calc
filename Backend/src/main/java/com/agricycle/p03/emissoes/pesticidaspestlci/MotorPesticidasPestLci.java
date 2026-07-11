@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +19,8 @@ public class MotorPesticidasPestLci {
     private static final String SEM_UNIDADE_TERRITORIAL = "SEM_UNIDADE_TERRITORIAL";
     private static final String DISTRIBUICAO_INICIAL = "DISTRIBUICAO_INICIAL";
     private static final String EMISSAO_SECUNDARIA = "EMISSAO_SECUNDARIA";
+    private static final String DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD = "DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD";
+    private static final String EMISSAO_SECUNDARIA_CAMPO_MAIS_OFF_FIELD = "EMISSAO_SECUNDARIA_CAMPO_MAIS_OFF_FIELD";
     private static final String NAO_INFORMADO = "NAO_INFORMADO";
 
     private final CatalogoFatoresRegionais catalogoFatoresRegionais;
@@ -100,32 +103,45 @@ public class MotorPesticidasPestLci {
             BigDecimal produtividadeKgHa,
             List<DetalheCalculoPesticidasPestLci> detalhes
     ) {
-        List<PestLciCompartimentoResultado> compartimentos = List.of(
+        List<CompartimentoCalculado> calculados = List.of(
                 compartimento(CompartimentoPestLci.AIR, inicial(aplicacao).airKgHa(), secundaria(aplicacao).airKgHa(), fatorRegional, hectares, produtividadeKgHa),
-                compartimento(CompartimentoPestLci.FIELD_SOIL_SURFACE, inicial(aplicacao).fieldSoilSurfaceKgHa(), secundaria(aplicacao).fieldSoilKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimentoSoloCampoComOffField(
+                        inicial(aplicacao).fieldSoilSurfaceKgHa(),
+                        inicial(aplicacao).offFieldSurfaceKgHa(),
+                        secundaria(aplicacao).fieldSoilKgHa(),
+                        secundaria(aplicacao).offFieldSurfacesKgHa(),
+                        fatorRegional,
+                        hectares,
+                        produtividadeKgHa
+                ),
                 compartimento(CompartimentoPestLci.LEAF_SURFACE, inicial(aplicacao).leafSurfaceKgHa(), secundaria(aplicacao).fieldCropLeafSurfacesKgHa(), fatorRegional, hectares, produtividadeKgHa),
                 compartimento(CompartimentoPestLci.OFF_FIELD_SURFACE, inicial(aplicacao).offFieldSurfaceKgHa(), secundaria(aplicacao).offFieldSurfacesKgHa(), fatorRegional, hectares, produtividadeKgHa),
                 compartimento(CompartimentoPestLci.GROUNDWATER, null, secundaria(aplicacao).groundwaterKgHa(), fatorRegional, hectares, produtividadeKgHa),
                 compartimento(CompartimentoPestLci.LEAF_UPTAKE, null, secundaria(aplicacao).leafUptakeKgHa(), fatorRegional, hectares, produtividadeKgHa),
                 compartimento(CompartimentoPestLci.FIELD_SOIL_AND_CROP_DEGRADATION, null, secundaria(aplicacao).fieldSoilAndCropDegradationKgHa(), fatorRegional, hectares, produtividadeKgHa)
         );
+        List<PestLciCompartimentoResultado> compartimentos = calculados.stream()
+                .map(CompartimentoCalculado::resultado)
+                .toList();
         BigDecimal totalKgHa = compartimentos.stream()
                 .map(PestLciCompartimentoResultado::emissaoKgHa)
                 .reduce(PesticidasPestLciMath.ZERO, BigDecimal::add);
         BigDecimal totalKgTalhao = totalKgHa.multiply(hectares);
         BigDecimal totalKgPorKgProduto = totalKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
 
-        for (PestLciCompartimentoResultado compartimento : compartimentos) {
+        for (CompartimentoCalculado calculado : calculados) {
+            PestLciCompartimentoResultado compartimento = calculado.resultado();
             if (compartimento.valorBaseKgHa().compareTo(PesticidasPestLciMath.ZERO) > 0) {
+                Map<String, Object> valores = new LinkedHashMap<>();
+                valores.put("valorBaseKgHa", compartimento.valorBaseKgHa());
+                valores.put("fatorRegional", compartimento.fatorRegional());
+                valores.put("emissaoKgTalhao", compartimento.emissaoKgTalhao());
+                valores.put("emissaoKgPorKgProduto", compartimento.emissaoKgPorKgProduto());
+                valores.putAll(calculado.valoresAdicionais());
                 detalhes.add(new DetalheCalculoPesticidasPestLci(
                         nomePesticida(aplicacao) + ":" + compartimento.compartimento().name(),
                         compartimento.emissaoKgHa(),
-                        Map.of(
-                                "valorBaseKgHa", compartimento.valorBaseKgHa(),
-                                "fatorRegional", compartimento.fatorRegional(),
-                                "emissaoKgTalhao", compartimento.emissaoKgTalhao(),
-                                "emissaoKgPorKgProduto", compartimento.emissaoKgPorKgProduto()
-                        )
+                        valores
                 ));
             }
         }
@@ -144,7 +160,7 @@ public class MotorPesticidasPestLci {
         );
     }
 
-    private PestLciCompartimentoResultado compartimento(
+    private CompartimentoCalculado compartimento(
             CompartimentoPestLci compartimento,
             BigDecimal inicial,
             BigDecimal secundaria,
@@ -156,14 +172,55 @@ public class MotorPesticidasPestLci {
         BigDecimal emissaoKgHa = valorBase.valor().multiply(fatorRegional);
         BigDecimal emissaoKgTalhao = emissaoKgHa.multiply(hectares);
         BigDecimal emissaoKgPorKgProduto = emissaoKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
-        return new PestLciCompartimentoResultado(
-                compartimento,
-                PesticidasPestLciMath.escala(valorBase.valor()),
-                valorBase.origem(),
-                PesticidasPestLciMath.escala(fatorRegional),
-                PesticidasPestLciMath.escala(emissaoKgHa),
-                PesticidasPestLciMath.escala(emissaoKgTalhao),
-                PesticidasPestLciMath.escala(emissaoKgPorKgProduto)
+        return new CompartimentoCalculado(
+                new PestLciCompartimentoResultado(
+                        compartimento,
+                        PesticidasPestLciMath.escala(valorBase.valor()),
+                        valorBase.origem(),
+                        PesticidasPestLciMath.escala(fatorRegional),
+                        PesticidasPestLciMath.escala(emissaoKgHa),
+                        PesticidasPestLciMath.escala(emissaoKgTalhao),
+                        PesticidasPestLciMath.escala(emissaoKgPorKgProduto)
+                ),
+                Map.of()
+        );
+    }
+
+    private CompartimentoCalculado compartimentoSoloCampoComOffField(
+            BigDecimal campoInicial,
+            BigDecimal offFieldInicial,
+            BigDecimal campoSecundario,
+            BigDecimal offFieldSecundario,
+            BigDecimal fatorRegional,
+            BigDecimal hectares,
+            BigDecimal produtividadeKgHa
+    ) {
+        ValoresCampoOffField valores = valoresCampoOffField(campoInicial, offFieldInicial, campoSecundario, offFieldSecundario);
+        BigDecimal campoDiretoKgHa = PesticidasPestLciMath.zeroSeNulo(valores.campoDiretoKgHa());
+        BigDecimal offFieldKgHa = PesticidasPestLciMath.zeroSeNulo(valores.offFieldKgHa());
+        BigDecimal offFieldRegionalizadoKgHa = offFieldKgHa.multiply(fatorRegional);
+        BigDecimal emissaoKgHa = campoDiretoKgHa.add(offFieldRegionalizadoKgHa);
+        BigDecimal emissaoKgTalhao = emissaoKgHa.multiply(hectares);
+        BigDecimal emissaoKgPorKgProduto = emissaoKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
+        BigDecimal valorBaseKgHa = campoDiretoKgHa.add(offFieldKgHa);
+
+        Map<String, Object> valoresAdicionais = new LinkedHashMap<>();
+        valoresAdicionais.put("formula", "campoDiretoKgHa + offFieldKgHa * fatorRegional");
+        valoresAdicionais.put("campoDiretoKgHa", PesticidasPestLciMath.escala(campoDiretoKgHa));
+        valoresAdicionais.put("offFieldKgHa", PesticidasPestLciMath.escala(offFieldKgHa));
+        valoresAdicionais.put("offFieldRegionalizadoKgHa", PesticidasPestLciMath.escala(offFieldRegionalizadoKgHa));
+
+        return new CompartimentoCalculado(
+                new PestLciCompartimentoResultado(
+                        CompartimentoPestLci.FIELD_SOIL_SURFACE,
+                        PesticidasPestLciMath.escala(valorBaseKgHa),
+                        valores.origem(),
+                        PesticidasPestLciMath.escala(fatorRegional),
+                        PesticidasPestLciMath.escala(emissaoKgHa),
+                        PesticidasPestLciMath.escala(emissaoKgTalhao),
+                        PesticidasPestLciMath.escala(emissaoKgPorKgProduto)
+                ),
+                valoresAdicionais
         );
     }
 
@@ -175,6 +232,21 @@ public class MotorPesticidasPestLci {
             return new ValorComOrigem(secundaria, EMISSAO_SECUNDARIA);
         }
         return new ValorComOrigem(PesticidasPestLciMath.ZERO, NAO_INFORMADO);
+    }
+
+    private ValoresCampoOffField valoresCampoOffField(
+            BigDecimal campoInicial,
+            BigDecimal offFieldInicial,
+            BigDecimal campoSecundario,
+            BigDecimal offFieldSecundario
+    ) {
+        if (campoInicial != null || offFieldInicial != null) {
+            return new ValoresCampoOffField(campoInicial, offFieldInicial, DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD);
+        }
+        if (campoSecundario != null || offFieldSecundario != null) {
+            return new ValoresCampoOffField(campoSecundario, offFieldSecundario, EMISSAO_SECUNDARIA_CAMPO_MAIS_OFF_FIELD);
+        }
+        return new ValoresCampoOffField(PesticidasPestLciMath.ZERO, PesticidasPestLciMath.ZERO, NAO_INFORMADO);
     }
 
     private BigDecimal fatorRegional(String unidadeTerritorialRegional) {
@@ -246,5 +318,14 @@ public class MotorPesticidasPestLci {
     }
 
     private record ValorComOrigem(BigDecimal valor, String origem) {
+    }
+
+    private record ValoresCampoOffField(BigDecimal campoDiretoKgHa, BigDecimal offFieldKgHa, String origem) {
+    }
+
+    private record CompartimentoCalculado(
+            PestLciCompartimentoResultado resultado,
+            Map<String, Object> valoresAdicionais
+    ) {
     }
 }

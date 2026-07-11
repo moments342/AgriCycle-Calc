@@ -23,6 +23,11 @@ import {
   TIPOS_RESIDUO_COMBUSTAO_NITRATE_LEACHING,
 } from "./nitrateLeachingIntake";
 import {
+  adicionarAplicacaoPestLci,
+  atualizarAplicacaoPestLci,
+  atualizarDistribuicaoInicialPestLci,
+  atualizarEmissoesSecundariasPestLci,
+  removerAplicacaoPestLci,
   TIPOS_CATALOGO_PESTICIDA_PESTLCI,
 } from "./pesticidasPestLciIntake";
 import type {
@@ -40,8 +45,6 @@ import type { CulturaFcrNitrateLeaching, NitrateLeachingIntake, TipoResiduoCombu
 import type { No2Intake } from "./no2Intake";
 import type {
   PesticidasPestLciIntake,
-  PestLciDistribuicaoInicialIntake,
-  PestLciEmissoesSecundariasIntake,
   TipoCatalogoPesticidaPestLci,
 } from "./pesticidasPestLciIntake";
 import type { CadastroEmissao, Fazenda, Talhao, TipoCalculoEmissao } from "./types";
@@ -1365,38 +1368,9 @@ function renderPesticidasPestLciForm(
   pestLciIntake: PesticidasPestLciIntake,
   setPestLciIntake: React.Dispatch<SetStateAction<PesticidasPestLciIntake>>,
 ) {
-  const aplicacao = pestLciIntake.aplicacoes[0];
-
-  function updateAplicacao(update: Partial<typeof aplicacao>) {
-    setPestLciIntake((state) => ({
-      ...state,
-      aplicacoes: [{ ...state.aplicacoes[0], ...update }],
-    }));
-  }
-
-  function updateDistribuicaoInicial(key: keyof PestLciDistribuicaoInicialIntake, value: number | null) {
-    setPestLciIntake((state) => ({
-      ...state,
-      aplicacoes: [{
-        ...state.aplicacoes[0],
-        distribuicaoInicial: { ...state.aplicacoes[0].distribuicaoInicial, [key]: value },
-      }],
-    }));
-  }
-
-  function updateEmissoesSecundarias(key: keyof PestLciEmissoesSecundariasIntake, value: number | null) {
-    setPestLciIntake((state) => ({
-      ...state,
-      aplicacoes: [{
-        ...state.aplicacoes[0],
-        emissoesSecundarias: { ...state.aplicacoes[0].emissoesSecundarias, [key]: value },
-      }],
-    }));
-  }
-
   return (
     <>
-              <h3>Identificacao</h3>
+              <h3>Territorializacao</h3>
               <div className="question-grid">
                 <label>
                   <span>Mesorregiao</span>
@@ -1407,99 +1381,175 @@ function renderPesticidasPestLciForm(
                     }
                   />
                 </label>
-                <label>
-                  <span>Produto</span>
-                  <input value={aplicacao.produto} onChange={(event) => updateAplicacao({ produto: event.target.value })} />
-                </label>
-                <label>
-                  <span>Principio ativo</span>
-                  <input value={aplicacao.substancia} onChange={(event) => updateAplicacao({ substancia: event.target.value })} />
-                </label>
-                <label>
-                  <span>Catalogo</span>
-                  <select
-                    value={aplicacao.tipoCatalogo}
-                    onChange={(event) => updateAplicacao({ tipoCatalogo: event.target.value as TipoCatalogoPesticidaPestLci })}
-                  >
-                    {TIPOS_CATALOGO_PESTICIDA_PESTLCI.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                </label>
-                <OptionalNumberInput
-                  label="Quantidade aplicada"
-                  value={aplicacao.quantidadeAplicada}
-                  onChange={(quantidadeAplicada) => updateAplicacao({ quantidadeAplicada })}
-                />
-                <label>
-                  <span>Unidade quantidade</span>
-                  <input value={aplicacao.unidadeQuantidade} onChange={(event) => updateAplicacao({ unidadeQuantidade: event.target.value })} />
-                </label>
-                <label>
-                  <span>Fonte PestLCI</span>
-                  <input value={aplicacao.fonteValoresPestLci} onChange={(event) => updateAplicacao({ fonteValoresPestLci: event.target.value })} />
-                </label>
               </div>
 
-              <h3>Distribuicao inicial (kg/ha)</h3>
-              <div className="question-grid">
-                <OptionalNumberInput
-                  label="Ar"
-                  value={aplicacao.distribuicaoInicial.airKgHa}
-                  onChange={(value) => updateDistribuicaoInicial("airKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Solo campo"
-                  value={aplicacao.distribuicaoInicial.fieldSoilSurfaceKgHa}
-                  onChange={(value) => updateDistribuicaoInicial("fieldSoilSurfaceKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Folha"
-                  value={aplicacao.distribuicaoInicial.leafSurfaceKgHa}
-                  onChange={(value) => updateDistribuicaoInicial("leafSurfaceKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Off-field"
-                  value={aplicacao.distribuicaoInicial.offFieldSurfaceKgHa}
-                  onChange={(value) => updateDistribuicaoInicial("offFieldSurfaceKgHa", value)}
-                />
-              </div>
+              {pestLciIntake.aplicacoes.map((aplicacao, index) => (
+                <section className="form-subsection" key={aplicacao.clientId}>
+                  <div className="subsection-header">
+                    <h3>Pesticida {index + 1}</h3>
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      onClick={() => setPestLciIntake((state) => removerAplicacaoPestLci(state, aplicacao.clientId))}
+                      disabled={pestLciIntake.aplicacoes.length === 1}
+                    >
+                      Remover
+                    </button>
+                  </div>
+                  <div className="question-grid">
+                    <label>
+                      <span>Produto</span>
+                      <input
+                        value={aplicacao.produto}
+                        onChange={(event) =>
+                          setPestLciIntake((state) => atualizarAplicacaoPestLci(state, aplicacao.clientId, { produto: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Principio ativo</span>
+                      <input
+                        value={aplicacao.substancia}
+                        onChange={(event) =>
+                          setPestLciIntake((state) => atualizarAplicacaoPestLci(state, aplicacao.clientId, { substancia: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Catalogo</span>
+                      <select
+                        value={aplicacao.tipoCatalogo}
+                        onChange={(event) =>
+                          setPestLciIntake((state) =>
+                            atualizarAplicacaoPestLci(state, aplicacao.clientId, { tipoCatalogo: event.target.value as TipoCatalogoPesticidaPestLci })
+                          )
+                        }
+                      >
+                        {TIPOS_CATALOGO_PESTICIDA_PESTLCI.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    </label>
+                    <OptionalNumberInput
+                      label="Quantidade aplicada"
+                      value={aplicacao.quantidadeAplicada}
+                      onChange={(quantidadeAplicada) =>
+                        setPestLciIntake((state) => atualizarAplicacaoPestLci(state, aplicacao.clientId, { quantidadeAplicada }))
+                      }
+                    />
+                    <label>
+                      <span>Unidade quantidade</span>
+                      <input
+                        value={aplicacao.unidadeQuantidade}
+                        onChange={(event) =>
+                          setPestLciIntake((state) => atualizarAplicacaoPestLci(state, aplicacao.clientId, { unidadeQuantidade: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Fonte PestLCI</span>
+                      <input
+                        value={aplicacao.fonteValoresPestLci}
+                        onChange={(event) =>
+                          setPestLciIntake((state) => atualizarAplicacaoPestLci(state, aplicacao.clientId, { fonteValoresPestLci: event.target.value }))
+                        }
+                      />
+                    </label>
+                  </div>
 
-              <h3>Emissoes secundarias (kg/ha)</h3>
-              <div className="question-grid">
-                <OptionalNumberInput
-                  label="Ar"
-                  value={aplicacao.emissoesSecundarias.airKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("airKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Solo campo"
-                  value={aplicacao.emissoesSecundarias.fieldSoilKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("fieldSoilKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Folha crop"
-                  value={aplicacao.emissoesSecundarias.fieldCropLeafSurfacesKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("fieldCropLeafSurfacesKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Leaf uptake"
-                  value={aplicacao.emissoesSecundarias.leafUptakeKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("leafUptakeKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Groundwater"
-                  value={aplicacao.emissoesSecundarias.groundwaterKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("groundwaterKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Off-field"
-                  value={aplicacao.emissoesSecundarias.offFieldSurfacesKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("offFieldSurfacesKgHa", value)}
-                />
-                <OptionalNumberInput
-                  label="Degradacao solo/crop"
-                  value={aplicacao.emissoesSecundarias.fieldSoilAndCropDegradationKgHa}
-                  onChange={(value) => updateEmissoesSecundarias("fieldSoilAndCropDegradationKgHa", value)}
-                />
+                  <h3>Distribuicao inicial (kg/ha)</h3>
+                  <div className="question-grid">
+                    <OptionalNumberInput
+                      label="Ar"
+                      value={aplicacao.distribuicaoInicial.airKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarDistribuicaoInicialPestLci(state, aplicacao.clientId, "airKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Solo campo"
+                      value={aplicacao.distribuicaoInicial.fieldSoilSurfaceKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarDistribuicaoInicialPestLci(state, aplicacao.clientId, "fieldSoilSurfaceKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Folha"
+                      value={aplicacao.distribuicaoInicial.leafSurfaceKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarDistribuicaoInicialPestLci(state, aplicacao.clientId, "leafSurfaceKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Off-field"
+                      value={aplicacao.distribuicaoInicial.offFieldSurfaceKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarDistribuicaoInicialPestLci(state, aplicacao.clientId, "offFieldSurfaceKgHa", value))
+                      }
+                    />
+                  </div>
+
+                  <h3>Emissoes secundarias (kg/ha)</h3>
+                  <div className="question-grid">
+                    <OptionalNumberInput
+                      label="Ar"
+                      value={aplicacao.emissoesSecundarias.airKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "airKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Solo campo"
+                      value={aplicacao.emissoesSecundarias.fieldSoilKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "fieldSoilKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Folha crop"
+                      value={aplicacao.emissoesSecundarias.fieldCropLeafSurfacesKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "fieldCropLeafSurfacesKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Leaf uptake"
+                      value={aplicacao.emissoesSecundarias.leafUptakeKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "leafUptakeKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Groundwater"
+                      value={aplicacao.emissoesSecundarias.groundwaterKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "groundwaterKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Off-field"
+                      value={aplicacao.emissoesSecundarias.offFieldSurfacesKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "offFieldSurfacesKgHa", value))
+                      }
+                    />
+                    <OptionalNumberInput
+                      label="Degradacao solo/crop"
+                      value={aplicacao.emissoesSecundarias.fieldSoilAndCropDegradationKgHa}
+                      onChange={(value) =>
+                        setPestLciIntake((state) => atualizarEmissoesSecundariasPestLci(state, aplicacao.clientId, "fieldSoilAndCropDegradationKgHa", value))
+                      }
+                    />
+                  </div>
+                </section>
+              ))}
+
+              <div className="actions">
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => setPestLciIntake((state) => adicionarAplicacaoPestLci(state))}
+                >
+                  Adicionar pesticida
+                </button>
               </div>
     </>
   );

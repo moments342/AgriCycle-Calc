@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  adicionarAplicacaoPestLci,
   criarPesticidasPestLciIntakeInicial,
+  removerAplicacaoPestLci,
   somaValoresPestLci,
   temValoresPestLciInformados,
   toEntradaPesticidasPestLciRequest,
@@ -28,6 +30,7 @@ describe("pesticidas PestLCI intake", () => {
 
     expect(entrada.unidadeTerritorialRegional).toBe("AGRESTE ALAGOANO");
     expect(entrada.aplicacoes[0].substancia).toBe("Atrazine");
+    expect(entrada.aplicacoes[0]).not.toHaveProperty("clientId");
     expect(entrada.aplicacoes[0].fonteValoresPestLci).toBeNull();
     expect(entrada.aplicacoes[0].distribuicaoInicial.leafSurfaceKgHa).toBe(0);
     expect(somaValoresPestLci(entrada)).toBe(0.3);
@@ -39,5 +42,26 @@ describe("pesticidas PestLCI intake", () => {
     intake.aplicacoes[0].distribuicaoInicial.airKgHa = 0;
 
     expect(temValoresPestLciInformados(toEntradaPesticidasPestLciRequest(intake))).toBe(true);
+  });
+
+  it("adiciona e remove aplicacoes mantendo ao menos uma linha editavel", () => {
+    const intake = criarPesticidasPestLciIntakeInicial();
+    intake.aplicacoes[0].substancia = "Atrazine";
+
+    const comDuasAplicacoes = adicionarAplicacaoPestLci(intake);
+    comDuasAplicacoes.aplicacoes[1].substancia = "Glyphosate";
+
+    expect(comDuasAplicacoes.aplicacoes).toHaveLength(2);
+    expect(comDuasAplicacoes.aplicacoes[0].clientId).not.toBe(comDuasAplicacoes.aplicacoes[1].clientId);
+    expect(comDuasAplicacoes.aplicacoes[0].substancia).toBe("Atrazine");
+    expect(comDuasAplicacoes.aplicacoes[1].tipoCatalogo).toBe("INVENTORIED");
+
+    const semPrimeira = removerAplicacaoPestLci(comDuasAplicacoes, comDuasAplicacoes.aplicacoes[0].clientId);
+    expect(semPrimeira.aplicacoes).toHaveLength(1);
+    expect(semPrimeira.aplicacoes[0].substancia).toBe("Glyphosate");
+
+    const preservada = removerAplicacaoPestLci(semPrimeira, semPrimeira.aplicacoes[0].clientId);
+    expect(preservada.aplicacoes).toHaveLength(1);
+    expect(preservada.aplicacoes[0].substancia).toBe("Glyphosate");
   });
 });

@@ -24,6 +24,7 @@ export type PestLciEmissoesSecundariasIntake = {
 };
 
 export type PesticidaPestLciAplicacaoIntake = {
+  clientId: string;
   produto: string;
   substancia: string;
   tipoCatalogo: TipoCatalogoPesticidaPestLci;
@@ -41,7 +42,7 @@ export type PesticidasPestLciIntake = {
 
 export type EntradaPesticidasPestLciRequest = {
   unidadeTerritorialRegional: string | null;
-  aplicacoes: Array<Omit<PesticidaPestLciAplicacaoIntake, "produto" | "substancia" | "unidadeQuantidade" | "fonteValoresPestLci"> & {
+  aplicacoes: Array<Omit<PesticidaPestLciAplicacaoIntake, "clientId" | "produto" | "substancia" | "unidadeQuantidade" | "fonteValoresPestLci"> & {
     produto: string | null;
     substancia: string | null;
     unidadeQuantidade: string | null;
@@ -70,8 +71,17 @@ export function criarEmissoesSecundariasPestLci(): PestLciEmissoesSecundariasInt
   };
 }
 
+let nextPestLciClientId = 1;
+
+function criarPestLciClientId(): string {
+  const clientId = `pestlci-${nextPestLciClientId}`;
+  nextPestLciClientId += 1;
+  return clientId;
+}
+
 export function criarAplicacaoPestLciInicial(): PesticidaPestLciAplicacaoIntake {
   return {
+    clientId: criarPestLciClientId(),
     produto: "",
     substancia: "",
     tipoCatalogo: "INVENTORIED",
@@ -88,6 +98,68 @@ export function criarPesticidasPestLciIntakeInicial(): PesticidasPestLciIntake {
     unidadeTerritorialRegional: "",
     aplicacoes: [criarAplicacaoPestLciInicial()],
   };
+}
+
+export function adicionarAplicacaoPestLci(intake: PesticidasPestLciIntake): PesticidasPestLciIntake {
+  return {
+    ...intake,
+    aplicacoes: [...intake.aplicacoes, criarAplicacaoPestLciInicial()],
+  };
+}
+
+export function removerAplicacaoPestLci(intake: PesticidasPestLciIntake, clientId: string): PesticidasPestLciIntake {
+  if (intake.aplicacoes.length <= 1 || !intake.aplicacoes.some((aplicacao) => aplicacao.clientId === clientId)) {
+    return intake;
+  }
+  return {
+    ...intake,
+    aplicacoes: intake.aplicacoes.filter((aplicacao) => aplicacao.clientId !== clientId),
+  };
+}
+
+export function atualizarAplicacaoPestLci(
+  intake: PesticidasPestLciIntake,
+  clientId: string,
+  update: Partial<PesticidaPestLciAplicacaoIntake>,
+): PesticidasPestLciIntake {
+  return {
+    ...intake,
+    aplicacoes: intake.aplicacoes.map((aplicacao) => (
+      aplicacao.clientId === clientId ? { ...aplicacao, ...update, clientId: aplicacao.clientId } : aplicacao
+    )),
+  };
+}
+
+export function atualizarDistribuicaoInicialPestLci(
+  intake: PesticidasPestLciIntake,
+  clientId: string,
+  key: keyof PestLciDistribuicaoInicialIntake,
+  value: number | null,
+): PesticidasPestLciIntake {
+  const aplicacao = intake.aplicacoes.find((item) => item.clientId === clientId);
+  if (!aplicacao) return intake;
+  return atualizarAplicacaoPestLci(intake, clientId, {
+    distribuicaoInicial: {
+      ...aplicacao.distribuicaoInicial,
+      [key]: value,
+    },
+  });
+}
+
+export function atualizarEmissoesSecundariasPestLci(
+  intake: PesticidasPestLciIntake,
+  clientId: string,
+  key: keyof PestLciEmissoesSecundariasIntake,
+  value: number | null,
+): PesticidasPestLciIntake {
+  const aplicacao = intake.aplicacoes.find((item) => item.clientId === clientId);
+  if (!aplicacao) return intake;
+  return atualizarAplicacaoPestLci(intake, clientId, {
+    emissoesSecundarias: {
+      ...aplicacao.emissoesSecundarias,
+      [key]: value,
+    },
+  });
 }
 
 export function toEntradaPesticidasPestLciRequest(intake: PesticidasPestLciIntake): EntradaPesticidasPestLciRequest {

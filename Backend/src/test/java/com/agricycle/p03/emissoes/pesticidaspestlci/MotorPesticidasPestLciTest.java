@@ -54,9 +54,9 @@ class MotorPesticidasPestLciTest {
 
         PesticidaPestLciResultado aplicacao = resultado.aplicacoes().getFirst();
         assertThat(aplicacao.substancia()).isEqualTo("Atrazine");
-        assertThat(aplicacao.totalKgHa()).isEqualByComparingTo(new BigDecimal("1.876047329600"));
-        assertThat(aplicacao.totalKgTalhao()).isEqualByComparingTo(new BigDecimal("18.760473296000"));
-        assertThat(aplicacao.totalKgPorKgProduto()).isEqualByComparingTo(new BigDecimal("0.000037520947"));
+        assertThat(aplicacao.totalKgHa()).isEqualByComparingTo(new BigDecimal("2.409008279076"));
+        assertThat(aplicacao.totalKgTalhao()).isEqualByComparingTo(new BigDecimal("24.090082790760"));
+        assertThat(aplicacao.totalKgPorKgProduto()).isEqualByComparingTo(new BigDecimal("0.000048180166"));
 
         assertCompartimento(
                 aplicacao,
@@ -68,9 +68,9 @@ class MotorPesticidasPestLciTest {
         assertCompartimento(
                 aplicacao,
                 CompartimentoPestLci.FIELD_SOIL_SURFACE,
-                "DISTRIBUICAO_INICIAL",
-                new BigDecimal("1.2"),
-                new BigDecimal("1.000558575786")
+                "DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD",
+                new BigDecimal("1.6"),
+                new BigDecimal("1.533519525262")
         );
         assertCompartimento(
                 aplicacao,
@@ -109,6 +109,47 @@ class MotorPesticidasPestLciTest {
         assertThat(resultado.fatorRegional()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(resultado.totalKgHa()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(resultado.alertas()).contains("Unidade territorial regional nao informada; fator PestLCI regional ficou zero como no [Select] da planilha.");
+    }
+
+    @Test
+    void calculaSoloComoCampoDiretoMaisOffFieldRegionalizado() {
+        EntradaPesticidasPestLciRequest entrada = new EntradaPesticidasPestLciRequest(
+                "AGRESTE ALAGOANO",
+                List.of(new PesticidaPestLciAplicacaoRequest(
+                        "Herbicida C",
+                        "Substancia C",
+                        TipoCatalogoPesticidaPestLci.OTHER,
+                        null,
+                        null,
+                        null,
+                        new PestLciDistribuicaoInicialRequest(
+                                null,
+                                new BigDecimal("2"),
+                                null,
+                                new BigDecimal("3")
+                        ),
+                        new PestLciEmissoesSecundariasRequest(
+                                null,
+                                new BigDecimal("20"),
+                                null,
+                                null,
+                                null,
+                                new BigDecimal("30"),
+                                null
+                        )
+                ))
+        );
+
+        PesticidasPestLciResultado resultado = motor.calcular(entrada, new BigDecimal("1"), new BigDecimal("10"));
+
+        PesticidaPestLciResultado aplicacao = resultado.aplicacoes().getFirst();
+        assertCompartimento(
+                aplicacao,
+                CompartimentoPestLci.FIELD_SOIL_SURFACE,
+                "DISTRIBUICAO_INICIAL_CAMPO_MAIS_OFF_FIELD",
+                new BigDecimal("5"),
+                new BigDecimal("4.501396439466")
+        );
     }
 
     @Test
