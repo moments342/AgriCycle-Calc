@@ -9,6 +9,7 @@ import { criarMetaisPesadosIntakeInicial, somaMetaisPesadosValores, toEntradaMet
 import { criarN2OArIntakeInicial, somaCamposNumericosN2OAr, toEntradaN2OArRequest } from "./n2oArIntake";
 import { criarNitrateLeachingIntakeInicial, somaCamposNumericosNitrateLeaching, toEntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import { criarNo2IntakeInicial, somaCamposNumericosNo2, toEntradaNo2Request } from "./no2Intake";
+import { criarPesticidasPestLciIntakeInicial, temValoresPestLciInformados, toEntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 import type { AmoniaIntake } from "./amoniaIntake";
 import type { BiomassaQueimadaIntake } from "./biomassaQueimadaIntake";
 import type { CarbonUptakeIntake } from "./carbonUptakeIntake";
@@ -19,6 +20,7 @@ import type { MetaisPesadosIntake } from "./metaisPesadosIntake";
 import type { N2OArIntake } from "./n2oArIntake";
 import type { NitrateLeachingIntake } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
+import type { PesticidasPestLciIntake } from "./pesticidasPestLciIntake";
 import type { CadastroEmissao, TipoCalculoEmissao } from "./types";
 
 export type EmissionIntakes = {
@@ -32,6 +34,7 @@ export type EmissionIntakes = {
   N2O_AR: N2OArIntake;
   NITRATE_LEACHING: NitrateLeachingIntake;
   NO2: No2Intake;
+  PESTICIDAS_PESTLCI: PesticidasPestLciIntake;
 };
 
 export type EmissionSubmitResult =
@@ -169,6 +172,17 @@ export const EMISSION_CALCULATION_MODULES = [
     validate: (intake) => {
       const entrada = toEntradaNo2Request(intake);
       return somaCamposNumericosNo2(entrada) <= 0 ? "Informe fontes de nitrogenio ou emissoes de amonia para calcular NO2." : null;
+    },
+  },
+  {
+    tipo: "PESTICIDAS_PESTLCI",
+    label: "Pesticidas PestLCI",
+    createInitialIntake: criarPesticidasPestLciIntakeInicial,
+    submit: (token, cadastroId, intake) => api.salvarECalcularPesticidasPestLci(token, cadastroId, toEntradaPesticidasPestLciRequest(intake)),
+    validate: (intake) => {
+      const entrada = toEntradaPesticidasPestLciRequest(intake);
+      if (!entrada.unidadeTerritorialRegional) return "Informe a unidade territorial regional para aplicar fatores PestLCI.";
+      return temValoresPestLciInformados(entrada) ? null : "Informe ou importe pelo menos um valor PestLCI para calcular pesticidas.";
     },
   },
 ] satisfies { [K in TipoCalculoEmissao]: EmissionCalculationModule<K> }[TipoCalculoEmissao][];

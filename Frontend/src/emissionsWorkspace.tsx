@@ -22,6 +22,9 @@ import {
   CULTURAS_FCR_NITRATE_LEACHING,
   TIPOS_RESIDUO_COMBUSTAO_NITRATE_LEACHING,
 } from "./nitrateLeachingIntake";
+import {
+  TIPOS_CATALOGO_PESTICIDA_PESTLCI,
+} from "./pesticidasPestLciIntake";
 import type {
   AmoniaIntake,
   CondicaoClimatica,
@@ -35,6 +38,12 @@ import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeI
 import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr, TipoSoloOrganicoN2OAr } from "./n2oArIntake";
 import type { CulturaFcrNitrateLeaching, NitrateLeachingIntake, TipoResiduoCombustaoNitrateLeaching } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
+import type {
+  PesticidasPestLciIntake,
+  PestLciDistribuicaoInicialIntake,
+  PestLciEmissoesSecundariasIntake,
+  TipoCatalogoPesticidaPestLci,
+} from "./pesticidasPestLciIntake";
 import type { CadastroEmissao, Fazenda, Talhao, TipoCalculoEmissao } from "./types";
 
 type SelectOption<T extends string> = { value: T; label: string };
@@ -241,6 +250,7 @@ const EMISSION_FORM_MODULES = {
   N2O_AR: { render: renderN2OArForm },
   NITRATE_LEACHING: { render: renderNitrateLeachingForm },
   NO2: { render: renderNo2Form },
+  PESTICIDAS_PESTLCI: { render: renderPesticidasPestLciForm },
   METAIS_PESADOS: { render: renderMetaisPesadosForm },
 } satisfies { [T in TipoCalculoEmissao]: EmissionFormModule<T> };
 
@@ -1351,6 +1361,150 @@ function renderNo2Form(no2Intake: No2Intake, setNo2Intake: React.Dispatch<SetSta
   );
 }
 
+function renderPesticidasPestLciForm(
+  pestLciIntake: PesticidasPestLciIntake,
+  setPestLciIntake: React.Dispatch<SetStateAction<PesticidasPestLciIntake>>,
+) {
+  const aplicacao = pestLciIntake.aplicacoes[0];
+
+  function updateAplicacao(update: Partial<typeof aplicacao>) {
+    setPestLciIntake((state) => ({
+      ...state,
+      aplicacoes: [{ ...state.aplicacoes[0], ...update }],
+    }));
+  }
+
+  function updateDistribuicaoInicial(key: keyof PestLciDistribuicaoInicialIntake, value: number | null) {
+    setPestLciIntake((state) => ({
+      ...state,
+      aplicacoes: [{
+        ...state.aplicacoes[0],
+        distribuicaoInicial: { ...state.aplicacoes[0].distribuicaoInicial, [key]: value },
+      }],
+    }));
+  }
+
+  function updateEmissoesSecundarias(key: keyof PestLciEmissoesSecundariasIntake, value: number | null) {
+    setPestLciIntake((state) => ({
+      ...state,
+      aplicacoes: [{
+        ...state.aplicacoes[0],
+        emissoesSecundarias: { ...state.aplicacoes[0].emissoesSecundarias, [key]: value },
+      }],
+    }));
+  }
+
+  return (
+    <>
+              <h3>Identificacao</h3>
+              <div className="question-grid">
+                <label>
+                  <span>Mesorregiao</span>
+                  <input
+                    value={pestLciIntake.unidadeTerritorialRegional}
+                    onChange={(event) =>
+                      setPestLciIntake((state) => ({ ...state, unidadeTerritorialRegional: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Produto</span>
+                  <input value={aplicacao.produto} onChange={(event) => updateAplicacao({ produto: event.target.value })} />
+                </label>
+                <label>
+                  <span>Principio ativo</span>
+                  <input value={aplicacao.substancia} onChange={(event) => updateAplicacao({ substancia: event.target.value })} />
+                </label>
+                <label>
+                  <span>Catalogo</span>
+                  <select
+                    value={aplicacao.tipoCatalogo}
+                    onChange={(event) => updateAplicacao({ tipoCatalogo: event.target.value as TipoCatalogoPesticidaPestLci })}
+                  >
+                    {TIPOS_CATALOGO_PESTICIDA_PESTLCI.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Quantidade aplicada"
+                  value={aplicacao.quantidadeAplicada}
+                  onChange={(quantidadeAplicada) => updateAplicacao({ quantidadeAplicada })}
+                />
+                <label>
+                  <span>Unidade quantidade</span>
+                  <input value={aplicacao.unidadeQuantidade} onChange={(event) => updateAplicacao({ unidadeQuantidade: event.target.value })} />
+                </label>
+                <label>
+                  <span>Fonte PestLCI</span>
+                  <input value={aplicacao.fonteValoresPestLci} onChange={(event) => updateAplicacao({ fonteValoresPestLci: event.target.value })} />
+                </label>
+              </div>
+
+              <h3>Distribuicao inicial (kg/ha)</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Ar"
+                  value={aplicacao.distribuicaoInicial.airKgHa}
+                  onChange={(value) => updateDistribuicaoInicial("airKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Solo campo"
+                  value={aplicacao.distribuicaoInicial.fieldSoilSurfaceKgHa}
+                  onChange={(value) => updateDistribuicaoInicial("fieldSoilSurfaceKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Folha"
+                  value={aplicacao.distribuicaoInicial.leafSurfaceKgHa}
+                  onChange={(value) => updateDistribuicaoInicial("leafSurfaceKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Off-field"
+                  value={aplicacao.distribuicaoInicial.offFieldSurfaceKgHa}
+                  onChange={(value) => updateDistribuicaoInicial("offFieldSurfaceKgHa", value)}
+                />
+              </div>
+
+              <h3>Emissoes secundarias (kg/ha)</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Ar"
+                  value={aplicacao.emissoesSecundarias.airKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("airKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Solo campo"
+                  value={aplicacao.emissoesSecundarias.fieldSoilKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("fieldSoilKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Folha crop"
+                  value={aplicacao.emissoesSecundarias.fieldCropLeafSurfacesKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("fieldCropLeafSurfacesKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Leaf uptake"
+                  value={aplicacao.emissoesSecundarias.leafUptakeKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("leafUptakeKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Groundwater"
+                  value={aplicacao.emissoesSecundarias.groundwaterKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("groundwaterKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Off-field"
+                  value={aplicacao.emissoesSecundarias.offFieldSurfacesKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("offFieldSurfacesKgHa", value)}
+                />
+                <OptionalNumberInput
+                  label="Degradacao solo/crop"
+                  value={aplicacao.emissoesSecundarias.fieldSoilAndCropDegradationKgHa}
+                  onChange={(value) => updateEmissoesSecundarias("fieldSoilAndCropDegradationKgHa", value)}
+                />
+              </div>
+    </>
+  );
+}
+
 function renderMetaisPesadosForm(metaisPesadosIntake: MetaisPesadosIntake, setMetaisPesadosIntake: React.Dispatch<SetStateAction<MetaisPesadosIntake>>) {
   return (
     <>
@@ -1482,6 +1636,7 @@ const EMISSION_RESULT_RENDERERS = {
   N2O_AR: renderN2OArResult,
   NITRATE_LEACHING: renderNitrateLeachingResult,
   NO2: renderNo2Result,
+  PESTICIDAS_PESTLCI: renderPesticidasPestLciResult,
   LUC_BRLUC: renderLucBrlucResult,
   CO2_FOSSIL: renderCo2FossilResult,
   CARBON_UPTAKE: renderCarbonUptakeResult,
@@ -1576,6 +1731,22 @@ function renderNo2Result(resultado: EmissionResult) {
                     </small>
                     <small>
                       N aplicado: {formatNumber(resultado.no2?.nitrogenioAplicadoTotalKgNHa)} kg N/ha | NH3 subtraido: {formatNumber(resultado.no2?.nitrogenioVolatilizadoComoNh3NKgNHa)} kg N/ha | vinhaca: {resultado.no2?.origemNitrogenioVinhaca ?? "-"}
+                    </small>
+    </>
+  );
+}
+
+function renderPesticidasPestLciResult(resultado: EmissionResult) {
+  const pestLci = resultado.pesticidasPestLci;
+  const primeiraAplicacao = pestLci?.aplicacoes[0];
+
+  return (
+    <>
+                    <small>
+                      PestLCI: {formatTraceNumber(pestLci?.totalKgHa)} kg/ha | talhao: {formatTraceNumber(pestLci?.totalKgTalhao)} kg | kg produto: {formatTraceNumber(pestLci?.totalKgPorKgProduto)}
+                    </small>
+                    <small>
+                      Regiao: {pestLci?.unidadeTerritorialRegional ?? "-"} | fator: {formatTraceNumber(pestLci?.fatorRegional)} | substancia: {primeiraAplicacao?.substancia ?? "-"}
                     </small>
     </>
   );

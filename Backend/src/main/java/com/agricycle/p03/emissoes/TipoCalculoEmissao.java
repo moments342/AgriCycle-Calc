@@ -10,5 +10,6 @@ public enum TipoCalculoEmissao {
     METAIS_PESADOS,
     N2O_AR,
     NITRATE_LEACHING,
-    NO2
+    NO2,
+    PESTICIDAS_PESTLCI
 }

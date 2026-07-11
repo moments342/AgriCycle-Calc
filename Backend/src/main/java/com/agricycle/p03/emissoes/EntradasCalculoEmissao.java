@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 
 record EntradasCalculoEmissao(
         EntradaAmoniaRequest amonia,
@@ -21,7 +22,8 @@ record EntradasCalculoEmissao(
         EntradaMetaisPesadosRequest metaisPesados,
         EntradaN2OArRequest n2oAr,
         EntradaNitrateLeachingRequest nitrateLeaching,
-        EntradaNo2Request no2
+        EntradaNo2Request no2,
+        EntradaPesticidasPestLciRequest pesticidasPestLci
 ) {
     static EntradasCalculoEmissao vazias() {
         return new Builder().build();
@@ -87,6 +89,12 @@ record EntradasCalculoEmissao(
         return builder.build();
     }
 
+    static EntradasCalculoEmissao pesticidasPestLci(EntradaPesticidasPestLciRequest entrada) {
+        Builder builder = new Builder();
+        builder.pesticidasPestLci = entrada;
+        return builder.build();
+    }
+
     private static final class Builder {
         private EntradaAmoniaRequest amonia;
         private EntradaCarbonUptakeRequest carbonUptake;
@@ -98,6 +106,7 @@ record EntradasCalculoEmissao(
         private EntradaN2OArRequest n2oAr;
         private EntradaNitrateLeachingRequest nitrateLeaching;
         private EntradaNo2Request no2;
+        private EntradaPesticidasPestLciRequest pesticidasPestLci;
 
         private EntradasCalculoEmissao build() {
             return new EntradasCalculoEmissao(
@@ -110,7 +119,8 @@ record EntradasCalculoEmissao(
                     metaisPesados,
                     n2oAr,
                     nitrateLeaching,
-                    no2
+                    no2,
+                    pesticidasPestLci
             );
         }
     }

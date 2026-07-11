@@ -10,6 +10,7 @@ import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 
 describe("api de emissoes", () => {
   beforeEach(() => {
@@ -328,6 +329,49 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-no2`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula pesticidas PestLCI com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaPesticidasPestLciRequest = {
+      unidadeTerritorialRegional: "AGRESTE ALAGOANO",
+      aplicacoes: [
+        {
+          produto: "Herbicida A",
+          substancia: "Atrazine",
+          tipoCatalogo: "INVENTORIED",
+          quantidadeAplicada: 2.5,
+          unidadeQuantidade: "kg/ha",
+          fonteValoresPestLci: "PestLCI importado",
+          distribuicaoInicial: {
+            airKgHa: null,
+            fieldSoilSurfaceKgHa: 1.2,
+            leafSurfaceKgHa: 0,
+            offFieldSurfaceKgHa: 0.4,
+          },
+          emissoesSecundarias: {
+            airKgHa: 0.3,
+            fieldSoilKgHa: 9,
+            fieldCropLeafSurfacesKgHa: 8,
+            leafUptakeKgHa: 0.2,
+            groundwaterKgHa: 0.1,
+            offFieldSurfacesKgHa: 7,
+            fieldSoilAndCropDegradationKgHa: 0.05,
+          },
+        },
+      ],
+    };
+
+    await api.salvarECalcularPesticidasPestLci("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-pesticidas-pestlci`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

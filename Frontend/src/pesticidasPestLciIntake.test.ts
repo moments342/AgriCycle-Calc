@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import {
+  criarPesticidasPestLciIntakeInicial,
+  somaValoresPestLci,
+  temValoresPestLciInformados,
+  toEntradaPesticidasPestLciRequest,
+} from "./pesticidasPestLciIntake";
+
+describe("pesticidas PestLCI intake", () => {
+  it("cria uma aplicacao inicial vazia para o workspace", () => {
+    const intake = criarPesticidasPestLciIntakeInicial();
+
+    expect(intake.unidadeTerritorialRegional).toBe("");
+    expect(intake.aplicacoes).toHaveLength(1);
+    expect(intake.aplicacoes[0].tipoCatalogo).toBe("INVENTORIED");
+    expect(intake.aplicacoes[0].distribuicaoInicial.airKgHa).toBeNull();
+  });
+
+  it("normaliza textos vazios para null e preserva zeros PestLCI", () => {
+    const intake = criarPesticidasPestLciIntakeInicial();
+    intake.unidadeTerritorialRegional = " AGRESTE ALAGOANO ";
+    intake.aplicacoes[0].substancia = " Atrazine ";
+    intake.aplicacoes[0].fonteValoresPestLci = "";
+    intake.aplicacoes[0].distribuicaoInicial.leafSurfaceKgHa = 0;
+    intake.aplicacoes[0].emissoesSecundarias.airKgHa = 0.3;
+
+    const entrada = toEntradaPesticidasPestLciRequest(intake);
+
+    expect(entrada.unidadeTerritorialRegional).toBe("AGRESTE ALAGOANO");
+    expect(entrada.aplicacoes[0].substancia).toBe("Atrazine");
+    expect(entrada.aplicacoes[0].fonteValoresPestLci).toBeNull();
+    expect(entrada.aplicacoes[0].distribuicaoInicial.leafSurfaceKgHa).toBe(0);
+    expect(somaValoresPestLci(entrada)).toBe(0.3);
+    expect(temValoresPestLciInformados(entrada)).toBe(true);
+  });
+
+  it("trata zero como valor PestLCI informado", () => {
+    const intake = criarPesticidasPestLciIntakeInicial();
+    intake.aplicacoes[0].distribuicaoInicial.airKgHa = 0;
+
+    expect(temValoresPestLciInformados(toEntradaPesticidasPestLciRequest(intake))).toBe(true);
+  });
+});

@@ -17,6 +17,7 @@ import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -129,6 +130,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaPesticidasPestLci: (token: string, id: string, entrada: EntradaPesticidasPestLciRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-pesticidas-pestlci`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarECalcularAmonia: (token: string, id: string, entrada: EntradaAmoniaRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-amonia`, {
       method: "POST",
@@ -185,6 +192,12 @@ export const api = {
     }),
   salvarECalcularNo2: (token: string, id: string, entrada: EntradaNo2Request) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-no2`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularPesticidasPestLci: (token: string, id: string, entrada: EntradaPesticidasPestLciRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-pesticidas-pestlci`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

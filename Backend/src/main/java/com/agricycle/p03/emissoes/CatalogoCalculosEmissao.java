@@ -20,6 +20,8 @@ import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.MotorNitrateLeaching;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.emissoes.no2.MotorNo2;
+import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
+import com.agricycle.p03.emissoes.pesticidaspestlci.MotorPesticidasPestLci;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,7 +47,8 @@ class CatalogoCalculosEmissao {
             MotorMetaisPesados motorMetaisPesados,
             MotorN2OAr motorN2OAr,
             MotorNitrateLeaching motorNitrateLeaching,
-            MotorNo2 motorNo2
+            MotorNo2 motorNo2,
+            MotorPesticidasPestLci motorPesticidasPestLci
     ) {
         this.calculos = Map.ofEntries(
                 Map.entry(TipoCalculoEmissao.AMONIA_BR, amonia(motorAmonia)),
@@ -57,7 +60,8 @@ class CatalogoCalculosEmissao {
                 Map.entry(TipoCalculoEmissao.METAIS_PESADOS, metaisPesados(motorMetaisPesados)),
                 Map.entry(TipoCalculoEmissao.N2O_AR, n2oAr(motorN2OAr)),
                 Map.entry(TipoCalculoEmissao.NITRATE_LEACHING, nitrateLeaching(motorNitrateLeaching)),
-                Map.entry(TipoCalculoEmissao.NO2, no2(motorNo2))
+                Map.entry(TipoCalculoEmissao.NO2, no2(motorNo2)),
+                Map.entry(TipoCalculoEmissao.PESTICIDAS_PESTLCI, pesticidasPestLci(motorPesticidasPestLci))
         );
         if (!calculos.keySet().equals(EnumSet.allOf(TipoCalculoEmissao.class))) {
             throw new IllegalStateException("Catalogo de calculos de emissao incompleto.");
@@ -188,6 +192,16 @@ class CatalogoCalculosEmissao {
                 EntradaNo2Request.class,
                 EntradasCalculoEmissao::no2,
                 "Informe a entrada estruturada de NO2 antes de calcular.",
+                (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
+        );
+    }
+
+    private Calculo<EntradaPesticidasPestLciRequest> pesticidasPestLci(MotorPesticidasPestLci motor) {
+        return new Calculo<>(
+                TipoCalculoEmissao.PESTICIDAS_PESTLCI,
+                EntradaPesticidasPestLciRequest.class,
+                EntradasCalculoEmissao::pesticidasPestLci,
+                "Informe a entrada estruturada de Pesticidas PestLCI antes de calcular.",
                 (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
         );
     }

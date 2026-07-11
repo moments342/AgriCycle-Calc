@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -152,6 +153,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaNo2(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-pesticidas-pestlci")
+    public CadastroEmissaoResponse salvarEntradaPesticidasPestLci(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaPesticidasPestLciRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaPesticidasPestLci(usuario.id(), id, request);
+    }
+
     @PutMapping("/cadastros/{id}/entradas/{tipoCalculo}")
     public CadastroEmissaoResponse salvarEntrada(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -267,6 +278,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcularNo2(usuario.id(), id, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-pesticidas-pestlci")
+    public CadastroEmissaoResponse salvarECalcularPesticidasPestLci(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaPesticidasPestLciRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularPesticidasPestLci(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/calculos/{tipoCalculo}")

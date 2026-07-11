@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.MetaisPesadosResultado;
 import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
+import com.agricycle.p03.emissoes.pesticidaspestlci.PesticidasPestLciResultado;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -38,7 +39,8 @@ class ResultadoEmissaoProjector {
                 Map.entry(TipoCalculoEmissao.METAIS_PESADOS, metaisPesados()),
                 Map.entry(TipoCalculoEmissao.N2O_AR, n2oAr()),
                 Map.entry(TipoCalculoEmissao.NITRATE_LEACHING, nitrateLeaching()),
-                Map.entry(TipoCalculoEmissao.NO2, no2())
+                Map.entry(TipoCalculoEmissao.NO2, no2()),
+                Map.entry(TipoCalculoEmissao.PESTICIDAS_PESTLCI, pesticidasPestLci())
         );
         if (!projecoes.keySet().equals(EnumSet.allOf(TipoCalculoEmissao.class))) {
             throw new IllegalStateException("Catalogo de projecoes de resultado incompleto.");
@@ -189,6 +191,17 @@ class ResultadoEmissaoProjector {
                 No2Resultado::alertas,
                 semMetricas(),
                 (entidade, dados) -> ResultadoEmissaoResponse.paraNo2(id(entidade), entidade.getTipoCalculo().name(), dados, entidade.getStatusCalculo())
+        );
+    }
+
+    private Projecao<PesticidasPestLciResultado> pesticidasPestLci() {
+        return new Projecao<>(
+                TipoCalculoEmissao.PESTICIDAS_PESTLCI,
+                PesticidasPestLciResultado.class,
+                PesticidasPestLciResultado::versaoMotor,
+                PesticidasPestLciResultado::alertas,
+                semMetricas(),
+                (entidade, dados) -> ResultadoEmissaoResponse.paraPesticidasPestLci(id(entidade), entidade.getTipoCalculo().name(), dados, entidade.getStatusCalculo())
         );
     }
 

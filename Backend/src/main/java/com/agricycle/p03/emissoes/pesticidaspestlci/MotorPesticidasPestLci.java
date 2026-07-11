@@ -1,0 +1,250 @@
+package com.agricycle.p03.emissoes.pesticidaspestlci;
+
+import com.agricycle.p03.emissoes.territorializacao.CatalogoFatoresRegionais;
+import com.agricycle.p03.emissoes.territorializacao.FatorRegional;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class MotorPesticidasPestLci {
+
+    public static final String VERSAO = "pesticidas-pestlci-br";
+    private static final String ORIGEM_FATOR_REGIONAL = "BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR";
+    private static final String SEM_UNIDADE_TERRITORIAL = "SEM_UNIDADE_TERRITORIAL";
+    private static final String DISTRIBUICAO_INICIAL = "DISTRIBUICAO_INICIAL";
+    private static final String EMISSAO_SECUNDARIA = "EMISSAO_SECUNDARIA";
+    private static final String NAO_INFORMADO = "NAO_INFORMADO";
+
+    private final CatalogoFatoresRegionais catalogoFatoresRegionais;
+
+    public MotorPesticidasPestLci() {
+        this(CatalogoFatoresRegionais.padrao());
+    }
+
+    MotorPesticidasPestLci(CatalogoFatoresRegionais catalogoFatoresRegionais) {
+        this.catalogoFatoresRegionais = catalogoFatoresRegionais;
+    }
+
+    public PesticidasPestLciResultado calcular(
+            EntradaPesticidasPestLciRequest entrada,
+            BigDecimal hectaresTalhao,
+            BigDecimal produtividadeTonHa
+    ) {
+        if (entrada == null) {
+            throw new IllegalArgumentException("Entrada de Pesticidas PestLCI nao foi informada.");
+        }
+        BigDecimal hectares = PesticidasPestLciMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
+        BigDecimal produtividadeTon = PesticidasPestLciMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
+        BigDecimal produtividadeKgHa = produtividadeTon.multiply(PesticidasPestLciMath.MIL);
+        List<PesticidaPestLciAplicacaoRequest> aplicacoesEntrada = entrada.aplicacoes() == null
+                ? List.of()
+                : entrada.aplicacoes();
+        if (aplicacoesEntrada.isEmpty()) {
+            throw new IllegalArgumentException("Informe pelo menos uma aplicacao de pesticida para calcular PestLCI.");
+        }
+        validarNaoNegativos(aplicacoesEntrada);
+
+        BigDecimal fatorRegional = fatorRegional(entrada.unidadeTerritorialRegional());
+        List<String> alertas = new ArrayList<>();
+        if (!temUnidadeRegional(entrada.unidadeTerritorialRegional())) {
+            alertas.add("Unidade territorial regional nao informada; fator PestLCI regional ficou zero como no [Select] da planilha.");
+        }
+
+        List<PesticidaPestLciResultado> aplicacoes = new ArrayList<>();
+        List<DetalheCalculoPesticidasPestLci> detalhes = new ArrayList<>();
+        for (PesticidaPestLciAplicacaoRequest aplicacao : aplicacoesEntrada) {
+            PesticidaPestLciResultado resultadoAplicacao = calcularAplicacao(
+                    aplicacao,
+                    fatorRegional,
+                    hectares,
+                    produtividadeKgHa,
+                    detalhes
+            );
+            aplicacoes.add(resultadoAplicacao);
+            if (resultadoAplicacao.totalKgHa().compareTo(PesticidasPestLciMath.ZERO) == 0) {
+                alertas.add("Pesticida " + nomePesticida(aplicacao) + " resultou zero; verifique unidade territorial e valores PestLCI importados.");
+            }
+        }
+
+        BigDecimal totalKgHa = aplicacoes.stream()
+                .map(PesticidaPestLciResultado::totalKgHa)
+                .reduce(PesticidasPestLciMath.ZERO, BigDecimal::add);
+        BigDecimal totalKgTalhao = totalKgHa.multiply(hectares);
+        BigDecimal totalKgPorKgProduto = totalKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
+
+        return new PesticidasPestLciResultado(
+                VERSAO,
+                textoOuNulo(entrada.unidadeTerritorialRegional()),
+                PesticidasPestLciMath.escala(fatorRegional),
+                temUnidadeRegional(entrada.unidadeTerritorialRegional()) ? ORIGEM_FATOR_REGIONAL : SEM_UNIDADE_TERRITORIAL,
+                PesticidasPestLciMath.escala(totalKgHa),
+                PesticidasPestLciMath.escala(totalKgTalhao),
+                PesticidasPestLciMath.escala(totalKgPorKgProduto),
+                PesticidasPestLciMath.escala(hectares),
+                PesticidasPestLciMath.escala(produtividadeKgHa),
+                aplicacoes,
+                detalhes,
+                alertas
+        );
+    }
+
+    private PesticidaPestLciResultado calcularAplicacao(
+            PesticidaPestLciAplicacaoRequest aplicacao,
+            BigDecimal fatorRegional,
+            BigDecimal hectares,
+            BigDecimal produtividadeKgHa,
+            List<DetalheCalculoPesticidasPestLci> detalhes
+    ) {
+        List<PestLciCompartimentoResultado> compartimentos = List.of(
+                compartimento(CompartimentoPestLci.AIR, inicial(aplicacao).airKgHa(), secundaria(aplicacao).airKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.FIELD_SOIL_SURFACE, inicial(aplicacao).fieldSoilSurfaceKgHa(), secundaria(aplicacao).fieldSoilKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.LEAF_SURFACE, inicial(aplicacao).leafSurfaceKgHa(), secundaria(aplicacao).fieldCropLeafSurfacesKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.OFF_FIELD_SURFACE, inicial(aplicacao).offFieldSurfaceKgHa(), secundaria(aplicacao).offFieldSurfacesKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.GROUNDWATER, null, secundaria(aplicacao).groundwaterKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.LEAF_UPTAKE, null, secundaria(aplicacao).leafUptakeKgHa(), fatorRegional, hectares, produtividadeKgHa),
+                compartimento(CompartimentoPestLci.FIELD_SOIL_AND_CROP_DEGRADATION, null, secundaria(aplicacao).fieldSoilAndCropDegradationKgHa(), fatorRegional, hectares, produtividadeKgHa)
+        );
+        BigDecimal totalKgHa = compartimentos.stream()
+                .map(PestLciCompartimentoResultado::emissaoKgHa)
+                .reduce(PesticidasPestLciMath.ZERO, BigDecimal::add);
+        BigDecimal totalKgTalhao = totalKgHa.multiply(hectares);
+        BigDecimal totalKgPorKgProduto = totalKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
+
+        for (PestLciCompartimentoResultado compartimento : compartimentos) {
+            if (compartimento.valorBaseKgHa().compareTo(PesticidasPestLciMath.ZERO) > 0) {
+                detalhes.add(new DetalheCalculoPesticidasPestLci(
+                        nomePesticida(aplicacao) + ":" + compartimento.compartimento().name(),
+                        compartimento.emissaoKgHa(),
+                        Map.of(
+                                "valorBaseKgHa", compartimento.valorBaseKgHa(),
+                                "fatorRegional", compartimento.fatorRegional(),
+                                "emissaoKgTalhao", compartimento.emissaoKgTalhao(),
+                                "emissaoKgPorKgProduto", compartimento.emissaoKgPorKgProduto()
+                        )
+                ));
+            }
+        }
+
+        return new PesticidaPestLciResultado(
+                textoOuNulo(aplicacao.produto()),
+                textoOuNulo(aplicacao.substancia()),
+                aplicacao.tipoCatalogo(),
+                PesticidasPestLciMath.escala(PesticidasPestLciMath.zeroSeNulo(aplicacao.quantidadeAplicada())),
+                textoOuNulo(aplicacao.unidadeQuantidade()),
+                textoOuNulo(aplicacao.fonteValoresPestLci()),
+                compartimentos,
+                PesticidasPestLciMath.escala(totalKgHa),
+                PesticidasPestLciMath.escala(totalKgTalhao),
+                PesticidasPestLciMath.escala(totalKgPorKgProduto)
+        );
+    }
+
+    private PestLciCompartimentoResultado compartimento(
+            CompartimentoPestLci compartimento,
+            BigDecimal inicial,
+            BigDecimal secundaria,
+            BigDecimal fatorRegional,
+            BigDecimal hectares,
+            BigDecimal produtividadeKgHa
+    ) {
+        ValorComOrigem valorBase = valorBase(inicial, secundaria);
+        BigDecimal emissaoKgHa = valorBase.valor().multiply(fatorRegional);
+        BigDecimal emissaoKgTalhao = emissaoKgHa.multiply(hectares);
+        BigDecimal emissaoKgPorKgProduto = emissaoKgHa.divide(produtividadeKgHa, PesticidasPestLciMath.SCALE, RoundingMode.HALF_UP);
+        return new PestLciCompartimentoResultado(
+                compartimento,
+                PesticidasPestLciMath.escala(valorBase.valor()),
+                valorBase.origem(),
+                PesticidasPestLciMath.escala(fatorRegional),
+                PesticidasPestLciMath.escala(emissaoKgHa),
+                PesticidasPestLciMath.escala(emissaoKgTalhao),
+                PesticidasPestLciMath.escala(emissaoKgPorKgProduto)
+        );
+    }
+
+    private ValorComOrigem valorBase(BigDecimal inicial, BigDecimal secundaria) {
+        if (inicial != null) {
+            return new ValorComOrigem(inicial, DISTRIBUICAO_INICIAL);
+        }
+        if (secundaria != null) {
+            return new ValorComOrigem(secundaria, EMISSAO_SECUNDARIA);
+        }
+        return new ValorComOrigem(PesticidasPestLciMath.ZERO, NAO_INFORMADO);
+    }
+
+    private BigDecimal fatorRegional(String unidadeTerritorialRegional) {
+        if (!temUnidadeRegional(unidadeTerritorialRegional)) {
+            return PesticidasPestLciMath.ZERO;
+        }
+        return catalogoFatoresRegionais.exigirFator(
+                unidadeTerritorialRegional,
+                FatorRegional.AGRICULTURAL_SOIL_FACTOR
+        );
+    }
+
+    private void validarNaoNegativos(List<PesticidaPestLciAplicacaoRequest> aplicacoes) {
+        for (int index = 0; index < aplicacoes.size(); index++) {
+            PesticidaPestLciAplicacaoRequest aplicacao = aplicacoes.get(index);
+            String prefixo = "aplicacoes[" + index + "].";
+            PesticidasPestLciMath.exigirNaoNegativo(aplicacao.quantidadeAplicada(), prefixo + "quantidadeAplicada");
+            PestLciDistribuicaoInicialRequest inicial = inicial(aplicacao);
+            PestLciEmissoesSecundariasRequest secundaria = secundaria(aplicacao);
+            PesticidasPestLciMath.exigirNaoNegativo(inicial.airKgHa(), prefixo + "distribuicaoInicial.airKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(inicial.fieldSoilSurfaceKgHa(), prefixo + "distribuicaoInicial.fieldSoilSurfaceKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(inicial.leafSurfaceKgHa(), prefixo + "distribuicaoInicial.leafSurfaceKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(inicial.offFieldSurfaceKgHa(), prefixo + "distribuicaoInicial.offFieldSurfaceKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.airKgHa(), prefixo + "emissoesSecundarias.airKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.fieldSoilKgHa(), prefixo + "emissoesSecundarias.fieldSoilKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.fieldCropLeafSurfacesKgHa(), prefixo + "emissoesSecundarias.fieldCropLeafSurfacesKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.leafUptakeKgHa(), prefixo + "emissoesSecundarias.leafUptakeKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.groundwaterKgHa(), prefixo + "emissoesSecundarias.groundwaterKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.offFieldSurfacesKgHa(), prefixo + "emissoesSecundarias.offFieldSurfacesKgHa");
+            PesticidasPestLciMath.exigirNaoNegativo(secundaria.fieldSoilAndCropDegradationKgHa(), prefixo + "emissoesSecundarias.fieldSoilAndCropDegradationKgHa");
+        }
+    }
+
+    private PestLciDistribuicaoInicialRequest inicial(PesticidaPestLciAplicacaoRequest aplicacao) {
+        if (aplicacao.distribuicaoInicial() == null) {
+            return new PestLciDistribuicaoInicialRequest(null, null, null, null);
+        }
+        return aplicacao.distribuicaoInicial();
+    }
+
+    private PestLciEmissoesSecundariasRequest secundaria(PesticidaPestLciAplicacaoRequest aplicacao) {
+        if (aplicacao.emissoesSecundarias() == null) {
+            return new PestLciEmissoesSecundariasRequest(null, null, null, null, null, null, null);
+        }
+        return aplicacao.emissoesSecundarias();
+    }
+
+    private boolean temUnidadeRegional(String unidadeTerritorialRegional) {
+        return unidadeTerritorialRegional != null
+                && !unidadeTerritorialRegional.isBlank()
+                && !"[Select]".equalsIgnoreCase(unidadeTerritorialRegional.trim());
+    }
+
+    private String nomePesticida(PesticidaPestLciAplicacaoRequest aplicacao) {
+        if (aplicacao.substancia() != null && !aplicacao.substancia().isBlank()) {
+            return aplicacao.substancia().trim();
+        }
+        if (aplicacao.produto() != null && !aplicacao.produto().isBlank()) {
+            return aplicacao.produto().trim();
+        }
+        return "sem nome";
+    }
+
+    private String textoOuNulo(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim();
+    }
+
+    private record ValorComOrigem(BigDecimal valor, String origem) {
+    }
+}

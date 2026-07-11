@@ -26,6 +26,12 @@ import com.agricycle.p03.emissoes.nitrateleaching.DetalheCalculoNitrateLeaching;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import com.agricycle.p03.emissoes.no2.DetalheCalculoNo2;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
+import com.agricycle.p03.emissoes.pesticidaspestlci.CompartimentoPestLci;
+import com.agricycle.p03.emissoes.pesticidaspestlci.DetalheCalculoPesticidasPestLci;
+import com.agricycle.p03.emissoes.pesticidaspestlci.PestLciCompartimentoResultado;
+import com.agricycle.p03.emissoes.pesticidaspestlci.PesticidaPestLciResultado;
+import com.agricycle.p03.emissoes.pesticidaspestlci.PesticidasPestLciResultado;
+import com.agricycle.p03.emissoes.pesticidaspestlci.TipoCatalogoPesticidaPestLci;
 import com.agricycle.p03.fazendas.Fazenda;
 import com.agricycle.p03.talhoes.Talhao;
 import com.agricycle.p03.usuarios.PapelUsuario;
@@ -182,6 +188,16 @@ class ResultadoEmissaoProjectorTest {
                 response -> {
                     assertThat(response.no2().emissaoNo2KgHa()).isEqualByComparingTo(b("6.236672"));
                     assertThat(response.detalhesNo2()).hasSize(1);
+                }
+        );
+
+        assertProjection(
+                TipoCalculoEmissao.PESTICIDAS_PESTLCI,
+                pesticidasPestLci(),
+                snapshot -> assertThat(snapshot.getTotalKgNh3Ha()).isEqualByComparingTo(BigDecimal.ZERO),
+                response -> {
+                    assertThat(response.pesticidasPestLci().totalKgHa()).isEqualByComparingTo(b("1.8760473296"));
+                    assertThat(response.detalhesPesticidasPestLci()).hasSize(1);
                 }
         );
     }
@@ -436,6 +452,43 @@ class ResultadoEmissaoProjectorTest {
                 b("72"),
                 List.of(new DetalheCalculoNo2("no2", b("6.236672"), valores())),
                 alertas(TipoCalculoEmissao.NO2)
+        );
+    }
+
+    private PesticidasPestLciResultado pesticidasPestLci() {
+        PestLciCompartimentoResultado compartimento = new PestLciCompartimentoResultado(
+                CompartimentoPestLci.AIR,
+                b("0.3"),
+                "EMISSAO_SECUNDARIA",
+                b("0.833798813155"),
+                b("0.250139643947"),
+                b("2.50139643947"),
+                b("0.000005002793")
+        );
+        return new PesticidasPestLciResultado(
+                "pesticidas-pestlci-br",
+                "AGRESTE ALAGOANO",
+                b("0.833798813155"),
+                "BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR",
+                b("1.8760473296"),
+                b("18.760473296"),
+                b("0.000037520947"),
+                b("10"),
+                b("50000"),
+                List.of(new PesticidaPestLciResultado(
+                        "Herbicida A",
+                        "Atrazine",
+                        TipoCatalogoPesticidaPestLci.INVENTORIED,
+                        b("2.5"),
+                        "kg/ha",
+                        "PestLCI importado",
+                        List.of(compartimento),
+                        b("1.8760473296"),
+                        b("18.760473296"),
+                        b("0.000037520947")
+                )),
+                List.of(new DetalheCalculoPesticidasPestLci("Atrazine:AIR", b("0.250139643947"), Map.of("valor", b("1")))),
+                alertas(TipoCalculoEmissao.PESTICIDAS_PESTLCI)
         );
     }
 

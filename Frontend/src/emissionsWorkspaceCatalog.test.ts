@@ -14,6 +14,7 @@ const TODOS_OS_TIPOS: TipoCalculoEmissao[] = [
   "N2O_AR",
   "NITRATE_LEACHING",
   "NO2",
+  "PESTICIDAS_PESTLCI",
 ];
 
 describe("catalogo do workspace de emissoes", () => {
@@ -30,6 +31,7 @@ describe("catalogo do workspace de emissoes", () => {
       "N2O Ar",
       "Nitrate Leaching",
       "NO2 Ar",
+      "Pesticidas PestLCI",
     ]);
   });
 
@@ -39,6 +41,7 @@ describe("catalogo do workspace de emissoes", () => {
     expect(Object.keys(intakes)).toEqual(TODOS_OS_TIPOS);
     expect(intakes.AMONIA_BR.contexto.condicaoClimatica).toBe("WARM");
     expect(intakes.NO2.amoniaMineralKgNh3Ha).toBeNull();
+    expect(intakes.PESTICIDAS_PESTLCI.aplicacoes[0].tipoCatalogo).toBe("INVENTORIED");
   });
 
   it("valida e roteia a submissao pelo modulo selecionado", async () => {

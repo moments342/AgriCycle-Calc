@@ -8,10 +8,11 @@ import type { EntradaMetaisPesadosRequest, MetaisPesadosValoresRequest } from ".
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaPesticidasPestLciRequest, TipoCatalogoPesticidaPestLci } from "./pesticidasPestLciIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "PESTICIDAS_PESTLCI";
 
 export type Usuario = {
   id: string;
@@ -348,6 +349,59 @@ export type No2Resultado = {
   alertas: string[];
 };
 
+export type CompartimentoPestLci =
+  | "AIR"
+  | "FIELD_SOIL_SURFACE"
+  | "LEAF_SURFACE"
+  | "OFF_FIELD_SURFACE"
+  | "GROUNDWATER"
+  | "LEAF_UPTAKE"
+  | "FIELD_SOIL_AND_CROP_DEGRADATION";
+
+export type PestLciCompartimentoResultado = {
+  compartimento: CompartimentoPestLci;
+  valorBaseKgHa: number;
+  origemValorBase: string;
+  fatorRegional: number;
+  emissaoKgHa: number;
+  emissaoKgTalhao: number;
+  emissaoKgPorKgProduto: number;
+};
+
+export type PesticidaPestLciResultado = {
+  produto?: string | null;
+  substancia?: string | null;
+  tipoCatalogo?: TipoCatalogoPesticidaPestLci | null;
+  quantidadeAplicada: number;
+  unidadeQuantidade?: string | null;
+  fonteValoresPestLci?: string | null;
+  compartimentos: PestLciCompartimentoResultado[];
+  totalKgHa: number;
+  totalKgTalhao: number;
+  totalKgPorKgProduto: number;
+};
+
+export type DetalheCalculoPesticidasPestLci = {
+  item: string;
+  resultadoKgHa: number;
+  valores: Record<string, unknown>;
+};
+
+export type PesticidasPestLciResultado = {
+  versaoMotor: string;
+  unidadeTerritorialRegional?: string | null;
+  fatorRegional: number;
+  origemFatorRegional: string;
+  totalKgHa: number;
+  totalKgTalhao: number;
+  totalKgPorKgProduto: number;
+  hectaresTalhao: number;
+  produtividadeKgHa: number;
+  aplicacoes: PesticidaPestLciResultado[];
+  detalhes: DetalheCalculoPesticidasPestLci[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoCalculoEmissao;
@@ -382,6 +436,7 @@ export type Resultado = {
   n2oAr?: N2OArResultado | null;
   nitrateLeaching?: NitrateLeachingResultado | null;
   no2?: No2Resultado | null;
+  pesticidasPestLci?: PesticidasPestLciResultado | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
   detalhesCarbonUptake?: DetalheCalculoCarbonUptake[];
@@ -393,6 +448,7 @@ export type Resultado = {
   detalhesN2OAr?: DetalheCalculoN2OAr[];
   detalhesNitrateLeaching?: DetalheCalculoNitrateLeaching[];
   detalhesNo2?: DetalheCalculoNo2[];
+  detalhesPesticidasPestLci?: DetalheCalculoPesticidasPestLci[];
   alertas: string[];
 };
 
@@ -416,6 +472,7 @@ export type CadastroEmissao = {
   entradaN2OAr?: EntradaN2OArRequest | null;
   entradaNitrateLeaching?: EntradaNitrateLeachingRequest | null;
   entradaNo2?: EntradaNo2Request | null;
+  entradaPesticidasPestLci?: EntradaPesticidasPestLciRequest | null;
   resultado?: Resultado | null;
 };
 
