@@ -1,4 +1,4 @@
-package com.agricycle.p03.emissoes.operacoesagricolas;
+package com.agricycle.p03.alocacao;
 
 public enum TratamentoCargaAlocacao {
     DONATE_LOADS,

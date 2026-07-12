@@ -1,5 +1,9 @@
 package com.agricycle.p03.emissoes.operacoesagricolas;
 
+import com.agricycle.p03.alocacao.CalculadoraAlocacaoCulturas;
+import com.agricycle.p03.alocacao.LinhaAlocacaoCulturaRequest;
+import com.agricycle.p03.alocacao.SistemaAlocacaoCulturasRequest;
+import com.agricycle.p03.alocacao.TratamentoCargaAlocacao;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -14,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MotorOperacoesAgricolasTest {
 
-    private final MotorOperacoesAgricolas motor = new MotorOperacoesAgricolas();
+    private final MotorOperacoesAgricolas motor = new MotorOperacoesAgricolas(new CalculadoraAlocacaoCulturas());
 
     @Test
     void calculaModoResumidoComDensidadesEFatoresRastreadosDaPlanilha() {

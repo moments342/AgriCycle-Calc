@@ -1,15 +1,21 @@
-package com.agricycle.p03.emissoes.operacoesagricolas;
+package com.agricycle.p03.alocacao;
+
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.Normalizer;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
+@Component
 public class CalculadoraAlocacaoCulturas {
 
+    private static final int ESCALA = 12;
     private static final BigDecimal DIAS_ANO = new BigDecimal("365");
 
     public ResultadoAlocacaoCulturas calcular(SistemaAlocacaoCulturasRequest sistema) {
@@ -17,7 +23,7 @@ public class CalculadoraAlocacaoCulturas {
             throw new IllegalArgumentException("Sistema de alocacao nao foi informado.");
         }
         BigDecimal diasTotais = diasTotais(sistema);
-        BigDecimal anosTotais = diasTotais.divide(DIAS_ANO, OperacoesAgricolasMath.SCALE, RoundingMode.HALF_UP);
+        BigDecimal anosTotais = diasTotais.divide(DIAS_ANO, ESCALA, RoundingMode.HALF_UP);
         List<LinhaAlocacaoCulturaRequest> linhas = sistema.culturas() == null ? List.of() : sistema.culturas();
         if (linhas.isEmpty()) {
             throw new IllegalArgumentException("Informe pelo menos uma cultura no sistema de alocacao.");
@@ -32,66 +38,72 @@ public class CalculadoraAlocacaoCulturas {
                 throw new IllegalArgumentException(prefixo + ".nomeCultura deve ser informado.");
             }
             String nome = linha.nomeCultura().trim();
-            if (!nomes.add(nome.toLowerCase())) {
+            if (!nomes.add(nome.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Cultura repetida no sistema de alocacao: " + nome);
             }
-            BigDecimal area = OperacoesAgricolasMath.fracao(linha.fracaoArea(), prefixo + ".fracaoArea");
+            BigDecimal area = fracao(linha.fracaoArea(), prefixo + ".fracaoArea");
             BigDecimal dias = linha.diasInformados() != null ? linha.diasInformados() : linha.diasPadrao();
-            dias = OperacoesAgricolasMath.exigirPositivo(dias, prefixo + ".dias");
+            if (dias == null) {
+                dias = diasPadrao(nome, anosTotais);
+            }
+            dias = naoNegativo(dias, prefixo + ".dias");
             if (linha.tratamento() == null) {
                 throw new IllegalArgumentException(prefixo + ".tratamento deve ser informado.");
             }
-            BigDecimal carga = area.multiply(dias).divide(
-                    diasTotais,
-                    OperacoesAgricolasMath.SCALE,
-                    RoundingMode.HALF_UP
-            );
+            BigDecimal carga = diasTotais.signum() == 0
+                    ? BigDecimal.ZERO
+                    : area.multiply(dias).divide(diasTotais, ESCALA, RoundingMode.HALF_UP);
             cargas.add(new CargaCultura(nome, carga, linha.tratamento()));
         }
 
         BigDecimal somaCargas = cargas.stream().map(CargaCultura::carga).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (somaCargas.compareTo(BigDecimal.ONE) > 0) {
-            throw new IllegalArgumentException("A soma das cargas das culturas nao pode ultrapassar um.");
-        }
         BigDecimal intercrop = BigDecimal.ONE.subtract(somaCargas);
         BigDecimal cargasDoadas = somar(cargas, TratamentoCargaAlocacao.DONATE_LOADS);
         BigDecimal cargasReceptoras = somar(cargas, TratamentoCargaAlocacao.RECEIVE_LOADS);
         BigDecimal redistribuicao = intercrop.add(cargasDoadas);
         List<ResultadoAlocacaoCultura> resultados = cargas.stream().map(carga -> {
-            BigDecimal fator = switch (carga.tratamento()) {
+            BigDecimal fator = diasTotais.signum() == 0
+                    ? BigDecimal.ZERO
+                    : switch (carga.tratamento()) {
                 case DONATE_LOADS -> BigDecimal.ZERO;
                 case NEUTRAL -> carga.carga();
                 case RECEIVE_LOADS -> carga.carga()
-                        .divide(cargasReceptoras, OperacoesAgricolasMath.SCALE, RoundingMode.HALF_UP)
+                        .divide(cargasReceptoras, ESCALA, RoundingMode.HALF_UP)
                         .multiply(redistribuicao)
                         .add(carga.carga());
-            };
-            return new ResultadoAlocacaoCultura(
-                    carga.nome(),
-                    OperacoesAgricolasMath.escala(carga.carga()),
-                    OperacoesAgricolasMath.escala(fator)
-            );
+                    };
+            return new ResultadoAlocacaoCultura(carga.nome(), escala(carga.carga()), escala(fator));
         }).toList();
 
-        return new ResultadoAlocacaoCulturas(
-                OperacoesAgricolasMath.escala(anosTotais),
-                resultados
-        );
+        return new ResultadoAlocacaoCulturas(escala(anosTotais), resultados);
     }
 
     private BigDecimal diasTotais(SistemaAlocacaoCulturasRequest sistema) {
-        if (sistema.anosSistema() != null) {
-            return OperacoesAgricolasMath.exigirPositivo(sistema.anosSistema(), "alocacao.anosSistema")
-                    .multiply(DIAS_ANO);
+        BigDecimal anosSistema = sistema.anosSistema();
+        if (anosSistema != null) {
+            naoNegativo(anosSistema, "alocacao.anosSistema");
+            if (anosSistema.signum() != 0) {
+                return anosSistema.multiply(DIAS_ANO);
+            }
         }
-        if (sistema.dataPlantioPrimeiraCultura() == null || sistema.dataColheitaUltimaCultura() == null) {
+        if (sistema.dataPlantioPrimeiraCultura() != null && sistema.dataColheitaUltimaCultura() != null) {
+            long dias = ChronoUnit.DAYS.between(sistema.dataPlantioPrimeiraCultura(), sistema.dataColheitaUltimaCultura());
+            return naoNegativo(BigDecimal.valueOf(dias), "alocacao.diasTotais");
+        }
+        if (anosSistema == null) {
             throw new IllegalArgumentException("Informe anosSistema ou as datas inicial e final do sistema de alocacao.");
         }
-        long dias = ChronoUnit.DAYS.between(
-                sistema.dataPlantioPrimeiraCultura(),
-                sistema.dataColheitaUltimaCultura()
-        );
-        return OperacoesAgricolasMath.exigirPositivo(BigDecimal.valueOf(dias), "alocacao.diasTotais");
+        return BigDecimal.ZERO;
+    }
+
+    private BigDecimal diasPadrao(String nomeCultura, BigDecimal anosTotais) {
+        String nome = Normalizer.normalize(nomeCultura, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toUpperCase(Locale.ROOT);
+        if (nome.equals("PASTURE") || nome.equals("PASTAGEM") || nome.equals("FALLOW") || nome.equals("POUSIO")) {
+            return anosTotais.multiply(new BigDecimal("240"));
+        }
+        return new BigDecimal("125");
     }
 
     private BigDecimal somar(List<CargaCultura> cargas, TratamentoCargaAlocacao tratamento) {
@@ -99,6 +111,24 @@ public class CalculadoraAlocacaoCulturas {
                 .filter(carga -> carga.tratamento() == tratamento)
                 .map(CargaCultura::carga)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal naoNegativo(BigDecimal valor, String campo) {
+        if (valor == null || valor.signum() < 0) {
+            throw new IllegalArgumentException(campo + " deve ser maior ou igual a zero.");
+        }
+        return valor;
+    }
+
+    private BigDecimal fracao(BigDecimal valor, String campo) {
+        if (valor == null || valor.signum() < 0 || valor.compareTo(BigDecimal.ONE) > 0) {
+            throw new IllegalArgumentException(campo + " deve estar entre zero e um.");
+        }
+        return valor;
+    }
+
+    private BigDecimal escala(BigDecimal valor) {
+        return valor.setScale(ESCALA, RoundingMode.HALF_UP);
     }
 
     private record CargaCultura(String nome, BigDecimal carga, TratamentoCargaAlocacao tratamento) {

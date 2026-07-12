@@ -26,6 +26,7 @@ describe("operacoesAgricolasIntake", () => {
   it("serializa o modo detalhado sem expor clientId no contrato HTTP", () => {
     const intake = adicionarOperacaoAgricola(criarOperacoesAgricolasIntakeInicial());
     intake.modo = "DETALHADO";
+    intake.modoAlocacao = "MANUAL";
     intake.operacoes[0] = {
       ...intake.operacoes[0],
       nomeOperacao: "Plantio",
@@ -62,6 +63,14 @@ describe("operacoesAgricolasIntake", () => {
       alocacao: null,
     });
     expect(entrada.operacoes[0]).not.toHaveProperty("clientId");
+  });
+
+  it("forca fator unitario no modo simples de uma unica cultura", () => {
+    const intake = adicionarOperacaoAgricola(criarOperacoesAgricolasIntakeInicial());
+    intake.modo = "DETALHADO";
+    intake.operacoes[0].fatorAlocacao = 0.25;
+
+    expect(toEntradaOperacoesAgricolasRequest(intake).operacoes[0].fatorAlocacao).toBe(1);
   });
 
   it("adiciona, atualiza e remove linhas pelo identificador apenas da UI", () => {
@@ -115,7 +124,7 @@ describe("operacoesAgricolasIntake", () => {
   it("serializa alocacao avancada com alvo e ajuste temporal da operacao", () => {
     const intake = adicionarOperacaoAgricola(criarOperacoesAgricolasIntakeInicial());
     intake.modo = "DETALHADO";
-    intake.usarAlocacaoAvancada = true;
+    intake.modoAlocacao = "AVANCADA";
     Object.assign(intake.operacoes[0], {
       nomeOperacao: "Plantio",
       consumoCombustivel: 10,

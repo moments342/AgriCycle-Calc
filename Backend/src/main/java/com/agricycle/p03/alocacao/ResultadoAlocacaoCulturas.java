@@ -1,4 +1,4 @@
-package com.agricycle.p03.emissoes.operacoesagricolas;
+package com.agricycle.p03.alocacao;
 
 import java.math.BigDecimal;
 import java.util.List;

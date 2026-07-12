@@ -222,4 +222,48 @@ describe("workspace de emissoes", () => {
     act(() => unidadeConsumo?.props.onChange({ target: { value: "L_H" } }));
     expect(renderer.root.findAllByType("span").some((span) => span.children.join("") === "Rendimento operacional")).toBe(true);
   });
+
+  it("ativa o modo avancado e gerencia culturas da alocacao", () => {
+    const cadastro: CadastroEmissao = {
+      id: "cadastro-alocacao",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-13",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "RASCUNHO",
+      status: "ATIVO",
+      resultado: null,
+    };
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(createElement(EmissoesView, {
+        token: "token",
+        fazendas: [],
+        talhoes: [],
+        cadastros: [cadastro],
+        onChange: async () => undefined,
+      }));
+    });
+
+    const selecionar = (valorAtual: string, novoValor: string) => {
+      const select = renderer.root.findAllByType("select").find((item) => item.props.value === valorAtual);
+      act(() => select?.props.onChange({ target: { value: novoValor } }));
+    };
+    selecionar("RESUMIDO", "DETALHADO");
+    selecionar("SIMPLES", "AVANCADA");
+
+    const textos = renderer.root.findAllByType("span").map((span) => span.children.join(""));
+    expect(textos).toContain("Anos do sistema");
+    expect(textos).toContain("Tratamento da carga");
+    expect(textos).toContain("Cultura de alocacao");
+
+    const botoes = () => renderer.root.findAllByType("button");
+    const botao = (texto: string) => botoes().find((item) => item.children.join("") === texto);
+    act(() => botao("Adicionar cultura")?.props.onClick());
+    expect(botoes().filter((item) => item.children.join("") === "Remover cultura")).toHaveLength(2);
+    act(() => botao("Remover cultura")?.props.onClick());
+    expect(botoes().filter((item) => item.children.join("") === "Remover cultura")).toHaveLength(1);
+  });
 });

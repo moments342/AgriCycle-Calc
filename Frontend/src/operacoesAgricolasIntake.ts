@@ -1,25 +1,28 @@
+import {
+  adicionarLinhaAlocacao as adicionarLinhaAoSistema,
+  atualizarLinhaAlocacao as atualizarLinhaDoSistema,
+  criarSistemaAlocacaoInicial,
+  fromSistemaAlocacaoCulturasRequest,
+  removerLinhaAlocacao as removerLinhaDoSistema,
+  toSistemaAlocacaoCulturasRequest,
+  type LinhaAlocacaoCulturaIntake,
+  type SistemaAlocacaoCulturasIntake,
+  type SistemaAlocacaoCulturasRequest,
+} from "./alocacaoIntake";
+
+export type {
+  LinhaAlocacaoCulturaIntake,
+  LinhaAlocacaoCulturaRequest,
+  SistemaAlocacaoCulturasIntake,
+  SistemaAlocacaoCulturasRequest,
+  TratamentoCargaAlocacao,
+} from "./alocacaoIntake";
+
 export type ModoEntradaOperacoesAgricolas = "RESUMIDO" | "DETALHADO";
+export type ModoAlocacaoOperacoes = "SIMPLES" | "MANUAL" | "AVANCADA";
 export type TierOperacaoAgricola = "TIER_2" | "TIER_3";
 export type UnidadeConsumoCombustivel = "L_HA" | "L_H" | "KG_HA";
 export type UnidadeRendimentoOperacional = "HA_H" | "T_H";
-export type TratamentoCargaAlocacao = "DONATE_LOADS" | "NEUTRAL" | "RECEIVE_LOADS";
-
-export type LinhaAlocacaoCulturaIntake = {
-  clientId: string;
-  nomeCultura: string;
-  fracaoAreaPercentual: number;
-  diasInformados: number | null;
-  diasPadrao: number | null;
-  tratamento: TratamentoCargaAlocacao;
-};
-
-export type SistemaAlocacaoCulturasIntake = {
-  anosSistema: number | null;
-  dataPlantioPrimeiraCultura: string;
-  dataColheitaUltimaCultura: string;
-  culturas: LinhaAlocacaoCulturaIntake[];
-};
-
 export type OperacaoAgricolaIntake = {
   clientId: string;
   nomeOperacao: string;
@@ -40,7 +43,7 @@ export type OperacoesAgricolasIntake = {
   combustivelTotalLHa: number | null;
   fracaoBiodieselPercentual: number;
   operacoes: OperacaoAgricolaIntake[];
-  usarAlocacaoAvancada: boolean;
+  modoAlocacao: ModoAlocacaoOperacoes;
   alocacao: SistemaAlocacaoCulturasIntake;
 };
 
@@ -58,21 +61,6 @@ export type OperacaoAgricolaRequest = {
   equipamento: string | null;
 };
 
-export type LinhaAlocacaoCulturaRequest = {
-  nomeCultura: string;
-  fracaoArea: number;
-  diasInformados: number | null;
-  diasPadrao: number | null;
-  tratamento: TratamentoCargaAlocacao;
-};
-
-export type SistemaAlocacaoCulturasRequest = {
-  anosSistema: number | null;
-  dataPlantioPrimeiraCultura: string | null;
-  dataColheitaUltimaCultura: string | null;
-  culturas: LinhaAlocacaoCulturaRequest[];
-};
-
 export type EntradaOperacoesAgricolasRequest = {
   combustivelTotalLHa: number | null;
   fracaoBiodiesel: number | null;
@@ -81,17 +69,10 @@ export type EntradaOperacoesAgricolasRequest = {
 };
 
 let nextOperacaoClientId = 1;
-let nextAlocacaoClientId = 1;
 
 function criarOperacaoClientId(): string {
   const clientId = `operacao-agricola-${nextOperacaoClientId}`;
   nextOperacaoClientId += 1;
-  return clientId;
-}
-
-function criarAlocacaoClientId(): string {
-  const clientId = `alocacao-cultura-${nextAlocacaoClientId}`;
-  nextAlocacaoClientId += 1;
   return clientId;
 }
 
@@ -118,28 +99,8 @@ export function criarOperacoesAgricolasIntakeInicial(): OperacoesAgricolasIntake
     combustivelTotalLHa: null,
     fracaoBiodieselPercentual: 0,
     operacoes: [],
-    usarAlocacaoAvancada: false,
+    modoAlocacao: "SIMPLES",
     alocacao: criarSistemaAlocacaoInicial(),
-  };
-}
-
-export function criarLinhaAlocacaoCulturaInicial(): LinhaAlocacaoCulturaIntake {
-  return {
-    clientId: criarAlocacaoClientId(),
-    nomeCultura: "",
-    fracaoAreaPercentual: 100,
-    diasInformados: null,
-    diasPadrao: 125,
-    tratamento: "NEUTRAL",
-  };
-}
-
-export function criarSistemaAlocacaoInicial(): SistemaAlocacaoCulturasIntake {
-  return {
-    anosSistema: 1,
-    dataPlantioPrimeiraCultura: "",
-    dataColheitaUltimaCultura: "",
-    culturas: [criarLinhaAlocacaoCulturaInicial()],
   };
 }
 
@@ -168,26 +129,14 @@ export function atualizarOperacaoAgricola(
 }
 
 export function adicionarLinhaAlocacao(intake: OperacoesAgricolasIntake): OperacoesAgricolasIntake {
-  return {
-    ...intake,
-    alocacao: {
-      ...intake.alocacao,
-      culturas: [...intake.alocacao.culturas, criarLinhaAlocacaoCulturaInicial()],
-    },
-  };
+  return { ...intake, alocacao: adicionarLinhaAoSistema(intake.alocacao) };
 }
 
 export function removerLinhaAlocacao(
   intake: OperacoesAgricolasIntake,
   clientId: string,
 ): OperacoesAgricolasIntake {
-  return {
-    ...intake,
-    alocacao: {
-      ...intake.alocacao,
-      culturas: intake.alocacao.culturas.filter((cultura) => cultura.clientId !== clientId),
-    },
-  };
+  return { ...intake, alocacao: removerLinhaDoSistema(intake.alocacao, clientId) };
 }
 
 export function atualizarLinhaAlocacao(
@@ -195,15 +144,7 @@ export function atualizarLinhaAlocacao(
   clientId: string,
   update: Partial<LinhaAlocacaoCulturaIntake>,
 ): OperacoesAgricolasIntake {
-  return {
-    ...intake,
-    alocacao: {
-      ...intake.alocacao,
-      culturas: intake.alocacao.culturas.map((cultura) => (
-        cultura.clientId === clientId ? { ...cultura, ...update, clientId: cultura.clientId } : cultura
-      )),
-    },
-  };
+  return { ...intake, alocacao: atualizarLinhaDoSistema(intake.alocacao, clientId, update) };
 }
 
 export function toEntradaOperacoesAgricolasRequest(
@@ -224,19 +165,12 @@ export function toEntradaOperacoesAgricolasRequest(
       ...operacao,
       unidadeRendimento: operacao.unidadeConsumo === "L_H" ? operacao.unidadeRendimento : null,
       fracaoBiodiesel: percentualParaFracao(fracaoBiodieselPercentual),
-      alvoAlocacao: textoOuNulo(alvoAlocacao),
+      fatorAlocacao: intake.modoAlocacao === "SIMPLES" ? 1 : operacao.fatorAlocacao,
+      alvoAlocacao: intake.modoAlocacao === "AVANCADA" ? textoOuNulo(alvoAlocacao) : null,
+      anosOperacao: intake.modoAlocacao === "AVANCADA" ? operacao.anosOperacao : null,
       equipamento: textoOuNulo(equipamento),
     })),
-    alocacao: intake.usarAlocacaoAvancada ? {
-      anosSistema: intake.alocacao.anosSistema,
-      dataPlantioPrimeiraCultura: textoOuNulo(intake.alocacao.dataPlantioPrimeiraCultura),
-      dataColheitaUltimaCultura: textoOuNulo(intake.alocacao.dataColheitaUltimaCultura),
-      culturas: intake.alocacao.culturas.map(({ clientId: _clientId, fracaoAreaPercentual, ...cultura }) => ({
-        ...cultura,
-        nomeCultura: cultura.nomeCultura.trim(),
-        fracaoArea: percentualParaFracao(fracaoAreaPercentual),
-      })),
-    } : null,
+    alocacao: intake.modoAlocacao === "AVANCADA" ? toSistemaAlocacaoCulturasRequest(intake.alocacao) : null,
   };
 }
 
@@ -262,20 +196,14 @@ export function fromEntradaOperacoesAgricolasRequest(
       anosOperacao: operacao.anosOperacao,
       equipamento: operacao.equipamento ?? "",
     })),
-    usarAlocacaoAvancada: entrada.alocacao !== null,
-    alocacao: entrada.alocacao ? {
-      anosSistema: entrada.alocacao.anosSistema,
-      dataPlantioPrimeiraCultura: entrada.alocacao.dataPlantioPrimeiraCultura ?? "",
-      dataColheitaUltimaCultura: entrada.alocacao.dataColheitaUltimaCultura ?? "",
-      culturas: entrada.alocacao.culturas.map((cultura) => ({
-        clientId: criarAlocacaoClientId(),
-        nomeCultura: cultura.nomeCultura,
-        fracaoAreaPercentual: cultura.fracaoArea * 100,
-        diasInformados: cultura.diasInformados,
-        diasPadrao: cultura.diasPadrao,
-        tratamento: cultura.tratamento,
-      })),
-    } : criarSistemaAlocacaoInicial(),
+    modoAlocacao: entrada.alocacao !== null
+      ? "AVANCADA"
+      : entrada.operacoes.some((operacao) => operacao.fatorAlocacao !== null && operacao.fatorAlocacao !== 1)
+        ? "MANUAL"
+        : "SIMPLES",
+    alocacao: entrada.alocacao
+      ? fromSistemaAlocacaoCulturasRequest(entrada.alocacao)
+      : criarSistemaAlocacaoInicial(),
   };
 }
 

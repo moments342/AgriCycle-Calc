@@ -151,12 +151,46 @@ describe("catalogo do workspace de emissoes", () => {
       error: "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.",
     });
     operacao.fracaoBiodieselPercentual = 20;
+    intakes.OPERACOES_AGRICOLAS.modoAlocacao = "MANUAL";
     operacao.fatorAlocacao = -0.1;
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe um fator de alocacao maior ou igual a zero.",
     });
     expect(salvarECalcularOperacoesAgricolas).not.toHaveBeenCalled();
+  });
+
+  it("aceita sistema de alocacao com zero dias para preservar o IFERROR da planilha", async () => {
+    const intakes = createInitialEmissionIntakes();
+    const salvar = vi.spyOn(api, "salvarECalcularOperacoesAgricolas").mockResolvedValue({
+      id: "cadastro-1",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "CALCULADO",
+      status: "ATIVO",
+      resultado: null,
+    });
+    intakes.OPERACOES_AGRICOLAS = adicionarOperacaoAgricola(intakes.OPERACOES_AGRICOLAS);
+    Object.assign(intakes.OPERACOES_AGRICOLAS, { modo: "DETALHADO", modoAlocacao: "AVANCADA" });
+    Object.assign(intakes.OPERACOES_AGRICOLAS.operacoes[0], {
+      nomeOperacao: "Plantio",
+      consumoCombustivel: 10,
+      alvoAlocacao: "Soja",
+      anosOperacao: 1,
+    });
+    Object.assign(intakes.OPERACOES_AGRICOLAS.alocacao, { anosSistema: 0 });
+    Object.assign(intakes.OPERACOES_AGRICOLAS.alocacao.culturas[0], { nomeCultura: "Soja" });
+
+    const resultado = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+
+    expect(resultado.ok).toBe(true);
+    expect(salvar).toHaveBeenCalledWith("token", "cadastro-1", expect.objectContaining({
+      alocacao: expect.objectContaining({ anosSistema: 0 }),
+    }));
   });
 
   it("valida e roteia a submissao pelo modulo selecionado", async () => {

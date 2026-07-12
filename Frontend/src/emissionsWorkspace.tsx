@@ -54,6 +54,7 @@ import {
 } from "./operacoesAgricolasIntake";
 import type {
   ModoEntradaOperacoesAgricolas,
+  ModoAlocacaoOperacoes,
   OperacoesAgricolasIntake,
   TierOperacaoAgricola,
   TratamentoCargaAlocacao,
@@ -1714,19 +1715,20 @@ function renderOperacoesAgricolasForm(
             <label>
               <span>Alocacao de culturas</span>
               <select
-                value={intake.usarAlocacaoAvancada ? "AVANCADA" : "SIMPLES"}
+                value={intake.modoAlocacao}
                 onChange={(event) => setIntake((state) => ({
                   ...state,
-                  usarAlocacaoAvancada: event.target.value === "AVANCADA",
+                  modoAlocacao: event.target.value as ModoAlocacaoOperacoes,
                 }))}
               >
-                <option value="SIMPLES">Fator informado por operacao</option>
+                <option value="SIMPLES">Uma cultura (fator 1)</option>
+                <option value="MANUAL">Fator informado por operacao</option>
                 <option value="AVANCADA">Donate / Neutral / Receive</option>
               </select>
             </label>
           </div>
 
-          {intake.usarAlocacaoAvancada && (
+          {intake.modoAlocacao === "AVANCADA" && (
             <section className="form-subsection">
               <h3>Sistema de culturas</h3>
               <div className="question-grid">
@@ -1804,7 +1806,7 @@ function renderOperacoesAgricolasForm(
                       ))}
                     />
                     <OptionalNumberInput
-                      label="Dias padrao"
+                      label="Dias padrao (automatico se vazio)"
                       value={cultura.diasPadrao}
                       onChange={(diasPadrao) => setIntake((state) => atualizarLinhaAlocacao(
                         state,
@@ -1935,7 +1937,7 @@ function renderOperacoesAgricolasForm(
                   ))}
                   required={false}
                 />
-                {intake.usarAlocacaoAvancada ? (
+                {intake.modoAlocacao === "AVANCADA" ? (
                   <>
                     <label>
                       <span>Cultura de alocacao</span>
@@ -1958,7 +1960,7 @@ function renderOperacoesAgricolasForm(
                       ))}
                     />
                   </>
-                ) : (
+                ) : intake.modoAlocacao === "MANUAL" ? (
                   <NumberInput
                     label="Fator de alocacao"
                     value={operacao.fatorAlocacao}
@@ -1969,7 +1971,7 @@ function renderOperacoesAgricolasForm(
                     ))}
                     required={false}
                   />
-                )}
+                ) : null}
                 <label>
                   <span>Equipamento</span>
                   <input

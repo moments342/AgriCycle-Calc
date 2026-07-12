@@ -332,18 +332,18 @@ function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | n
     if (operacao.fracaoBiodieselPercentual < 0 || operacao.fracaoBiodieselPercentual > 100) {
       return "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.";
     }
-    if (!intake.usarAlocacaoAvancada && operacao.fatorAlocacao < 0) {
+    if (intake.modoAlocacao === "MANUAL" && operacao.fatorAlocacao < 0) {
       return "Informe um fator de alocacao maior ou igual a zero.";
     }
     if (operacao.unidadeConsumo === "L_H" && (operacao.rendimentoOperacional === null || operacao.rendimentoOperacional <= 0)) {
       return "Informe o rendimento operacional para consumos em L/h.";
     }
-    if (intake.usarAlocacaoAvancada && (!operacao.alvoAlocacao.trim() || operacao.anosOperacao === null || operacao.anosOperacao <= 0)) {
+    if (intake.modoAlocacao === "AVANCADA" && (!operacao.alvoAlocacao.trim() || operacao.anosOperacao === null || operacao.anosOperacao <= 0)) {
       return "Informe a cultura de alocacao e os anos da operacao.";
     }
   }
-  if (intake.usarAlocacaoAvancada) {
-    const temPeriodo = (intake.alocacao.anosSistema !== null && intake.alocacao.anosSistema > 0)
+  if (intake.modoAlocacao === "AVANCADA") {
+    const temPeriodo = (intake.alocacao.anosSistema !== null && intake.alocacao.anosSistema >= 0)
       || Boolean(intake.alocacao.dataPlantioPrimeiraCultura && intake.alocacao.dataColheitaUltimaCultura);
     if (!temPeriodo) return "Informe os anos do sistema ou as datas inicial e final da alocacao.";
     if (intake.alocacao.culturas.length === 0) return "Adicione pelo menos uma cultura para alocacao.";
@@ -352,8 +352,9 @@ function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | n
       if (cultura.fracaoAreaPercentual < 0 || cultura.fracaoAreaPercentual > 100) {
         return "Informe a area de cada cultura entre 0% e 100%.";
       }
-      if ((cultura.diasInformados ?? cultura.diasPadrao ?? 0) <= 0) {
-        return "Informe os dias da cultura na alocacao.";
+      const diasCultura = cultura.diasInformados ?? cultura.diasPadrao;
+      if (diasCultura !== null && diasCultura < 0) {
+        return "Informe os dias da cultura maior ou igual a zero.";
       }
     }
   }

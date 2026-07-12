@@ -1,5 +1,8 @@
 package com.agricycle.p03.emissoes.operacoesagricolas;
 
+import com.agricycle.p03.alocacao.CalculadoraAlocacaoCulturas;
+import com.agricycle.p03.alocacao.ResultadoAlocacaoCultura;
+import com.agricycle.p03.alocacao.ResultadoAlocacaoCulturas;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -13,7 +16,11 @@ import java.util.Map;
 public class MotorOperacoesAgricolas {
 
     public static final String VERSAO = "operacoes-agricolas-br-v1";
-    private final CalculadoraAlocacaoCulturas calculadoraAlocacao = new CalculadoraAlocacaoCulturas();
+    private final CalculadoraAlocacaoCulturas calculadoraAlocacao;
+
+    public MotorOperacoesAgricolas(CalculadoraAlocacaoCulturas calculadoraAlocacao) {
+        this.calculadoraAlocacao = calculadoraAlocacao;
+    }
     public OperacoesAgricolasResultado calcular(
             EntradaOperacoesAgricolasRequest entrada,
             BigDecimal produtividadeTonHa

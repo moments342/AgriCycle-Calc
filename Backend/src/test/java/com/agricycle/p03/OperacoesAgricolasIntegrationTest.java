@@ -5,11 +5,60 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class OperacoesAgricolasIntegrationTest extends IntegrationTestSupport {
+
+    @Test
+    void calculaOperacaoComAlocacaoCompartilhadaEPreservaContratoJson() throws Exception {
+        String token = tokenUsuario("alocacao-operacoes@agricycle.local");
+        String culturaId = primeiraCultura(token).get("id").asText();
+        JsonNode fazenda = criarFazenda(token, "Fazenda Alocacao", new BigDecimal("20"), new BigDecimal("20"), new BigDecimal("10"));
+        JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao Alocacao", new BigDecimal("10"), culturaId);
+        JsonNode cadastro = criarCadastro(token, talhao.get("id").asText(), LocalDate.of(2026, 7, 13));
+
+        JsonNode calculado = postOk(
+                "/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular-operacoes-agricolas",
+                token,
+                Map.ofEntries(
+                        Map.entry("operacoes", List.of(Map.ofEntries(
+                                Map.entry("nomeOperacao", "Plantio compartilhado"),
+                                Map.entry("tier", "TIER_2"),
+                                Map.entry("consumoCombustivel", new BigDecimal("10")),
+                                Map.entry("unidadeConsumo", "L_HA"),
+                                Map.entry("fracaoBiodiesel", BigDecimal.ZERO),
+                                Map.entry("alvoAlocacao", "Soja"),
+                                Map.entry("anosOperacao", BigDecimal.ONE)
+                        ))),
+                        Map.entry("alocacao", Map.of(
+                                "anosSistema", new BigDecimal("2"),
+                                "culturas", List.of(
+                                        Map.of(
+                                                "nomeCultura", "Cobertura",
+                                                "fracaoArea", new BigDecimal("0.5"),
+                                                "diasInformados", new BigDecimal("365"),
+                                                "tratamento", "DONATE_LOADS"
+                                        ),
+                                        Map.of(
+                                                "nomeCultura", "Soja",
+                                                "fracaoArea", new BigDecimal("0.5"),
+                                                "diasInformados", new BigDecimal("365"),
+                                                "tratamento", "RECEIVE_LOADS"
+                                        )
+                                )
+                        ))
+                )
+        );
+
+        assertThat(calculado.get("entradaOperacoesAgricolas").get("alocacao").get("culturas")).hasSize(2);
+        assertThat(calculado.get("resultado").get("operacoesAgricolas").get("consumos").get(0).get("fatorAlocacao").decimalValue())
+                .isEqualByComparingTo("2.000000000000");
+        assertThat(calculado.get("resultado").get("operacoesAgricolas").get("dieselKgHa").decimalValue())
+                .isEqualByComparingTo("17.000000000000");
+    }
 
     @Test
     void calculaOperacoesAgricolasEPreservaEntradaEResultadoAoReabrirCadastro() throws Exception {
