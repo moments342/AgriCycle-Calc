@@ -43,6 +43,22 @@ import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeI
 import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr, TipoSoloOrganicoN2OAr } from "./n2oArIntake";
 import type { CulturaFcrNitrateLeaching, NitrateLeachingIntake, TipoResiduoCombustaoNitrateLeaching } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
+import {
+  adicionarLinhaAlocacao,
+  adicionarOperacaoAgricola,
+  atualizarLinhaAlocacao,
+  atualizarOperacaoAgricola,
+  removerLinhaAlocacao,
+  removerOperacaoAgricola,
+} from "./operacoesAgricolasIntake";
+import type {
+  ModoEntradaOperacoesAgricolas,
+  OperacoesAgricolasIntake,
+  TierOperacaoAgricola,
+  TratamentoCargaAlocacao,
+  UnidadeConsumoCombustivel,
+  UnidadeRendimentoOperacional,
+} from "./operacoesAgricolasIntake";
 import type {
   PesticidasPestLciIntake,
   TipoCatalogoPesticidaPestLci,
@@ -138,7 +154,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
   const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>(cadastroInicial?.tipoCalculo ?? "AMONIA_BR");
   const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastroInicial);
-  const [intakes, setIntakes] = useState<EmissionIntakes>(() => createInitialEmissionIntakes());
+  const [intakes, setIntakes] = useState<EmissionIntakes>(() => createInitialEmissionIntakes(cadastroInicial));
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -256,6 +272,7 @@ const EMISSION_FORM_MODULES = {
   N2O_AR: { render: renderN2OArForm },
   NITRATE_LEACHING: { render: renderNitrateLeachingForm },
   NO2: { render: renderNo2Form },
+  OPERACOES_AGRICOLAS: { render: renderOperacoesAgricolasForm },
   PESTICIDAS_PESTLCI: { render: renderPesticidasPestLciForm },
   RESIDUOS_SOLIDOS: { render: renderResiduosSolidosForm },
   METAIS_PESADOS: { render: renderMetaisPesadosForm },
@@ -1593,6 +1610,332 @@ function renderPesticidasPestLciForm(
   );
 }
 
+function renderOperacoesAgricolasForm(
+  intake: OperacoesAgricolasIntake,
+  setIntake: React.Dispatch<SetStateAction<OperacoesAgricolasIntake>>,
+) {
+  return (
+    <>
+      <div className="question-grid">
+        <label>
+          <span>Modo de entrada</span>
+          <select
+            value={intake.modo}
+            onChange={(event) => {
+              const modo = event.target.value as ModoEntradaOperacoesAgricolas;
+              setIntake((state) => {
+                const atualizado = modo === "DETALHADO" && state.operacoes.length === 0
+                  ? adicionarOperacaoAgricola(state)
+                  : state;
+                return { ...atualizado, modo };
+              });
+            }}
+          >
+            <option value="RESUMIDO">Resumido por consumo total</option>
+            <option value="DETALHADO">Detalhado por operacao</option>
+          </select>
+        </label>
+      </div>
+
+      {intake.modo === "RESUMIDO" ? (
+        <div className="question-grid">
+          <OptionalNumberInput
+            label="Consumo total de combustivel (L/ha)"
+            value={intake.combustivelTotalLHa}
+            onChange={(combustivelTotalLHa) => setIntake((state) => ({ ...state, combustivelTotalLHa }))}
+          />
+          <NumberInput
+            label="Mistura de biodiesel (%)"
+            value={intake.fracaoBiodieselPercentual}
+            onChange={(fracaoBiodieselPercentual) => setIntake((state) => ({ ...state, fracaoBiodieselPercentual }))}
+            required={false}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="question-grid">
+            <label>
+              <span>Alocacao de culturas</span>
+              <select
+                value={intake.usarAlocacaoAvancada ? "AVANCADA" : "SIMPLES"}
+                onChange={(event) => setIntake((state) => ({
+                  ...state,
+                  usarAlocacaoAvancada: event.target.value === "AVANCADA",
+                }))}
+              >
+                <option value="SIMPLES">Fator informado por operacao</option>
+                <option value="AVANCADA">Donate / Neutral / Receive</option>
+              </select>
+            </label>
+          </div>
+
+          {intake.usarAlocacaoAvancada && (
+            <section className="form-subsection">
+              <h3>Sistema de culturas</h3>
+              <div className="question-grid">
+                <OptionalNumberInput
+                  label="Anos do sistema"
+                  value={intake.alocacao.anosSistema}
+                  onChange={(anosSistema) => setIntake((state) => ({
+                    ...state,
+                    alocacao: { ...state.alocacao, anosSistema },
+                  }))}
+                />
+                <label>
+                  <span>Plantio da primeira cultura</span>
+                  <input
+                    type="date"
+                    value={intake.alocacao.dataPlantioPrimeiraCultura}
+                    onChange={(event) => setIntake((state) => ({
+                      ...state,
+                      alocacao: { ...state.alocacao, dataPlantioPrimeiraCultura: event.target.value },
+                    }))}
+                  />
+                </label>
+                <label>
+                  <span>Colheita da ultima cultura</span>
+                  <input
+                    type="date"
+                    value={intake.alocacao.dataColheitaUltimaCultura}
+                    onChange={(event) => setIntake((state) => ({
+                      ...state,
+                      alocacao: { ...state.alocacao, dataColheitaUltimaCultura: event.target.value },
+                    }))}
+                  />
+                </label>
+              </div>
+              {intake.alocacao.culturas.map((cultura, index) => (
+                <section className="form-subsection" key={cultura.clientId}>
+                  <div className="subsection-header">
+                    <h3>Cultura {index + 1}</h3>
+                    <button
+                      className="ghost-button"
+                      type="button"
+                      onClick={() => setIntake((state) => removerLinhaAlocacao(state, cultura.clientId))}
+                    >
+                      Remover cultura
+                    </button>
+                  </div>
+                  <div className="question-grid">
+                    <label>
+                      <span>Nome da cultura</span>
+                      <input
+                        value={cultura.nomeCultura}
+                        onChange={(event) => setIntake((state) => atualizarLinhaAlocacao(
+                          state,
+                          cultura.clientId,
+                          { nomeCultura: event.target.value },
+                        ))}
+                      />
+                    </label>
+                    <NumberInput
+                      label="Area da cultura (%)"
+                      value={cultura.fracaoAreaPercentual}
+                      onChange={(fracaoAreaPercentual) => setIntake((state) => atualizarLinhaAlocacao(
+                        state,
+                        cultura.clientId,
+                        { fracaoAreaPercentual },
+                      ))}
+                    />
+                    <OptionalNumberInput
+                      label="Dias informados"
+                      value={cultura.diasInformados}
+                      onChange={(diasInformados) => setIntake((state) => atualizarLinhaAlocacao(
+                        state,
+                        cultura.clientId,
+                        { diasInformados },
+                      ))}
+                    />
+                    <OptionalNumberInput
+                      label="Dias padrao"
+                      value={cultura.diasPadrao}
+                      onChange={(diasPadrao) => setIntake((state) => atualizarLinhaAlocacao(
+                        state,
+                        cultura.clientId,
+                        { diasPadrao },
+                      ))}
+                    />
+                    <label>
+                      <span>Tratamento da carga</span>
+                      <select
+                        value={cultura.tratamento}
+                        onChange={(event) => setIntake((state) => atualizarLinhaAlocacao(
+                          state,
+                          cultura.clientId,
+                          { tratamento: event.target.value as TratamentoCargaAlocacao },
+                        ))}
+                      >
+                        <option value="DONATE_LOADS">Donate Loads</option>
+                        <option value="NEUTRAL">Neutral</option>
+                        <option value="RECEIVE_LOADS">Receive Loads</option>
+                      </select>
+                    </label>
+                  </div>
+                </section>
+              ))}
+              <button className="ghost-button" type="button" onClick={() => setIntake(adicionarLinhaAlocacao)}>
+                Adicionar cultura
+              </button>
+            </section>
+          )}
+
+          {intake.operacoes.map((operacao, index) => (
+            <section className="form-subsection" key={operacao.clientId}>
+              <div className="subsection-header">
+                <h3>Operacao {index + 1}</h3>
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => setIntake((state) => removerOperacaoAgricola(state, operacao.clientId))}
+                >
+                  Remover
+                </button>
+              </div>
+              <div className="question-grid">
+                <label>
+                  <span>Nome da operacao</span>
+                  <input
+                    value={operacao.nomeOperacao}
+                    onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                      state,
+                      operacao.clientId,
+                      { nomeOperacao: event.target.value },
+                    ))}
+                  />
+                </label>
+                <label>
+                  <span>Tier de origem</span>
+                  <select
+                    value={operacao.tier}
+                    onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                      state,
+                      operacao.clientId,
+                      { tier: event.target.value as TierOperacaoAgricola },
+                    ))}
+                  >
+                    <option value="TIER_2">Tier 2</option>
+                    <option value="TIER_3">Tier 3</option>
+                  </select>
+                </label>
+                <OptionalNumberInput
+                  label="Consumo de combustivel"
+                  value={operacao.consumoCombustivel}
+                  onChange={(consumoCombustivel) => setIntake((state) => atualizarOperacaoAgricola(
+                    state,
+                    operacao.clientId,
+                    { consumoCombustivel },
+                  ))}
+                />
+                <label>
+                  <span>Unidade do consumo</span>
+                  <select
+                    value={operacao.unidadeConsumo}
+                    onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                      state,
+                      operacao.clientId,
+                      { unidadeConsumo: event.target.value as UnidadeConsumoCombustivel },
+                    ))}
+                  >
+                    <option value="L_HA">L/ha</option>
+                    <option value="L_H">L/h</option>
+                    <option value="KG_HA">kg/ha</option>
+                  </select>
+                </label>
+                {operacao.unidadeConsumo === "L_H" && (
+                  <>
+                    <OptionalNumberInput
+                      label="Rendimento operacional"
+                      value={operacao.rendimentoOperacional}
+                      onChange={(rendimentoOperacional) => setIntake((state) => atualizarOperacaoAgricola(
+                        state,
+                        operacao.clientId,
+                        { rendimentoOperacional },
+                      ))}
+                    />
+                    <label>
+                      <span>Unidade do rendimento</span>
+                      <select
+                        value={operacao.unidadeRendimento}
+                        onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                          state,
+                          operacao.clientId,
+                          { unidadeRendimento: event.target.value as UnidadeRendimentoOperacional },
+                        ))}
+                      >
+                        <option value="HA_H">ha/h</option>
+                        <option value="T_H">t/h</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+                <NumberInput
+                  label="Mistura de biodiesel (%)"
+                  value={operacao.fracaoBiodieselPercentual}
+                  onChange={(fracaoBiodieselPercentual) => setIntake((state) => atualizarOperacaoAgricola(
+                    state,
+                    operacao.clientId,
+                    { fracaoBiodieselPercentual },
+                  ))}
+                  required={false}
+                />
+                {intake.usarAlocacaoAvancada ? (
+                  <>
+                    <label>
+                      <span>Cultura de alocacao</span>
+                      <input
+                        value={operacao.alvoAlocacao}
+                        onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                          state,
+                          operacao.clientId,
+                          { alvoAlocacao: event.target.value },
+                        ))}
+                      />
+                    </label>
+                    <OptionalNumberInput
+                      label="Anos da operacao"
+                      value={operacao.anosOperacao}
+                      onChange={(anosOperacao) => setIntake((state) => atualizarOperacaoAgricola(
+                        state,
+                        operacao.clientId,
+                        { anosOperacao },
+                      ))}
+                    />
+                  </>
+                ) : (
+                  <NumberInput
+                    label="Fator de alocacao"
+                    value={operacao.fatorAlocacao}
+                    onChange={(fatorAlocacao) => setIntake((state) => atualizarOperacaoAgricola(
+                      state,
+                      operacao.clientId,
+                      { fatorAlocacao },
+                    ))}
+                    required={false}
+                  />
+                )}
+                <label>
+                  <span>Equipamento</span>
+                  <input
+                    value={operacao.equipamento}
+                    onChange={(event) => setIntake((state) => atualizarOperacaoAgricola(
+                      state,
+                      operacao.clientId,
+                      { equipamento: event.target.value },
+                    ))}
+                  />
+                </label>
+              </div>
+            </section>
+          ))}
+          <button className="ghost-button" type="button" onClick={() => setIntake(adicionarOperacaoAgricola)}>
+            Adicionar operacao
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
 function renderMetaisPesadosForm(metaisPesadosIntake: MetaisPesadosIntake, setMetaisPesadosIntake: React.Dispatch<SetStateAction<MetaisPesadosIntake>>) {
   return (
     <>
@@ -1725,6 +2068,7 @@ const EMISSION_RESULT_RENDERERS = {
   N2O_AR: renderResultadoCalculado(renderN2OArResult),
   NITRATE_LEACHING: renderResultadoCalculado(renderNitrateLeachingResult),
   NO2: renderResultadoCalculado(renderNo2Result),
+  OPERACOES_AGRICOLAS: renderResultadoCalculado(renderOperacoesAgricolasResult),
   PESTICIDAS_PESTLCI: renderResultadoCalculado(renderPesticidasPestLciResult),
   LUC_BRLUC: renderResultadoCalculado(renderLucBrlucResult),
   CO2_FOSSIL: renderResultadoCalculado(renderCo2FossilResult),
@@ -1855,6 +2199,20 @@ function renderPesticidasPestLciResult(resultado: EmissionResult) {
                     <small>
                       Regiao: {pestLci?.unidadeTerritorialRegional ?? "-"} | fator: {formatTraceNumber(pestLci?.fatorRegional)} | substancia: {primeiraAplicacao?.substancia ?? "-"}
                     </small>
+    </>
+  );
+}
+
+function renderOperacoesAgricolasResult(resultado: EmissionResult) {
+  const operacoes = resultado.operacoesAgricolas;
+  return (
+    <>
+      <small>
+        Diesel: {formatTraceNumber(operacoes?.dieselKgHa)} kg/ha | Biodiesel: {formatTraceNumber(operacoes?.biodieselKgHa)} kg/ha
+      </small>
+      <small>
+        Por kg de produto: diesel {formatTraceNumber(operacoes?.dieselKgPorKgProduto)} kg | biodiesel {formatTraceNumber(operacoes?.biodieselKgPorKgProduto)} kg | modo: {operacoes?.modoEntrada ?? "-"}
+      </small>
     </>
   );
 }

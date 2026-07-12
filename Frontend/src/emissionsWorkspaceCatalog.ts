@@ -9,6 +9,7 @@ import { criarMetaisPesadosIntakeInicial, somaMetaisPesadosValores, toEntradaMet
 import { criarN2OArIntakeInicial, somaCamposNumericosN2OAr, toEntradaN2OArRequest } from "./n2oArIntake";
 import { criarNitrateLeachingIntakeInicial, somaCamposNumericosNitrateLeaching, toEntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import { criarNo2IntakeInicial, somaCamposNumericosNo2, toEntradaNo2Request } from "./no2Intake";
+import { criarOperacoesAgricolasIntakeInicial, fromEntradaOperacoesAgricolasRequest, toEntradaOperacoesAgricolasRequest } from "./operacoesAgricolasIntake";
 import { criarPesticidasPestLciIntakeInicial, temValoresPestLciInformados, toEntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 import { AVISO_RESIDUOS_SOLIDOS, criarResiduosSolidosIntakeInicial, toEntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 import type { AmoniaIntake } from "./amoniaIntake";
@@ -21,6 +22,7 @@ import type { MetaisPesadosIntake } from "./metaisPesadosIntake";
 import type { N2OArIntake } from "./n2oArIntake";
 import type { NitrateLeachingIntake } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
+import type { OperacoesAgricolasIntake } from "./operacoesAgricolasIntake";
 import type { PesticidasPestLciIntake } from "./pesticidasPestLciIntake";
 import type { ResiduosSolidosIntake } from "./residuosSolidosIntake";
 import type { CadastroEmissao, TipoCalculoEmissao } from "./types";
@@ -36,6 +38,7 @@ export type EmissionIntakes = {
   N2O_AR: N2OArIntake;
   NITRATE_LEACHING: NitrateLeachingIntake;
   NO2: No2Intake;
+  OPERACOES_AGRICOLAS: OperacoesAgricolasIntake;
   PESTICIDAS_PESTLCI: PesticidasPestLciIntake;
   RESIDUOS_SOLIDOS: ResiduosSolidosIntake;
 };
@@ -50,6 +53,7 @@ type EmissionCalculationModule<T extends TipoCalculoEmissao> = {
   actionLabel?: string;
   emptyResultLabel?: string;
   createInitialIntake: () => EmissionIntakes[T];
+  createIntakeFromCadastro?: (cadastro: CadastroEmissao) => EmissionIntakes[T];
   submit: (token: string, cadastroId: string, intake: EmissionIntakes[T]) => Promise<CadastroEmissao>;
   validate: (intake: EmissionIntakes[T]) => string | null;
 };
@@ -180,6 +184,20 @@ export const EMISSION_CALCULATION_MODULES = [
     },
   },
   {
+    tipo: "OPERACOES_AGRICOLAS",
+    label: "Operacoes agricolas",
+    createInitialIntake: criarOperacoesAgricolasIntakeInicial,
+    createIntakeFromCadastro: (cadastro) => cadastro.entradaOperacoesAgricolas
+      ? fromEntradaOperacoesAgricolasRequest(cadastro.entradaOperacoesAgricolas)
+      : criarOperacoesAgricolasIntakeInicial(),
+    submit: (token, cadastroId, intake) => api.salvarECalcularOperacoesAgricolas(
+      token,
+      cadastroId,
+      toEntradaOperacoesAgricolasRequest(intake),
+    ),
+    validate: validarOperacoesAgricolas,
+  },
+  {
     tipo: "PESTICIDAS_PESTLCI",
     label: "Pesticidas PestLCI",
     createInitialIntake: criarPesticidasPestLciIntakeInicial,
@@ -206,9 +224,15 @@ export const EMISSION_CALCULATION_MODULES = [
   },
 ] satisfies { [K in TipoCalculoEmissao]: EmissionCalculationModule<K> }[TipoCalculoEmissao][];
 
-export function createInitialEmissionIntakes(): EmissionIntakes {
+export function createInitialEmissionIntakes(cadastro?: CadastroEmissao | null): EmissionIntakes {
   return Object.fromEntries(
-    EMISSION_CALCULATION_MODULES.map((module) => [module.tipo, module.createInitialIntake()]),
+    EMISSION_CALCULATION_MODULES.map((module) => {
+      const typedModule = module as EmissionCalculationModule<TipoCalculoEmissao>;
+      const intake = cadastro?.tipoCalculo === typedModule.tipo && typedModule.createIntakeFromCadastro
+        ? typedModule.createIntakeFromCadastro(cadastro)
+        : typedModule.createInitialIntake();
+      return [typedModule.tipo, intake];
+    }),
   ) as EmissionIntakes;
 }
 
@@ -286,4 +310,50 @@ function temSoloMedidoOuFatoresErosao(entrada: {
     && entrada.unidadeTerritorialRegional !== null
     && entrada.unidadeTerritorialRegional.trim() !== "";
   return temSoloMedido || temFatoresErosao || temFatoresRegionais;
+}
+
+function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | null {
+  if (intake.modo === "RESUMIDO") {
+    if (intake.fracaoBiodieselPercentual < 0 || intake.fracaoBiodieselPercentual > 100) {
+      return "Informe a mistura de biodiesel entre 0% e 100%.";
+    }
+    return intake.combustivelTotalLHa !== null && intake.combustivelTotalLHa > 0
+      ? null
+      : "Informe o consumo total de combustivel em L/ha.";
+  }
+  if (intake.operacoes.length === 0) return "Adicione pelo menos uma operacao agricola.";
+  for (const operacao of intake.operacoes) {
+    if (!operacao.nomeOperacao.trim()) return "Informe o nome de todas as operacoes agricolas.";
+    if (operacao.consumoCombustivel === null || operacao.consumoCombustivel <= 0) {
+      return "Informe um consumo de combustivel maior que zero em todas as operacoes.";
+    }
+    if (operacao.fracaoBiodieselPercentual < 0 || operacao.fracaoBiodieselPercentual > 100) {
+      return "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.";
+    }
+    if (!intake.usarAlocacaoAvancada && operacao.fatorAlocacao < 0) {
+      return "Informe um fator de alocacao maior ou igual a zero.";
+    }
+    if (operacao.unidadeConsumo === "L_H" && (operacao.rendimentoOperacional === null || operacao.rendimentoOperacional <= 0)) {
+      return "Informe o rendimento operacional para consumos em L/h.";
+    }
+    if (intake.usarAlocacaoAvancada && (!operacao.alvoAlocacao.trim() || operacao.anosOperacao === null || operacao.anosOperacao <= 0)) {
+      return "Informe a cultura de alocacao e os anos da operacao.";
+    }
+  }
+  if (intake.usarAlocacaoAvancada) {
+    const temPeriodo = (intake.alocacao.anosSistema !== null && intake.alocacao.anosSistema > 0)
+      || Boolean(intake.alocacao.dataPlantioPrimeiraCultura && intake.alocacao.dataColheitaUltimaCultura);
+    if (!temPeriodo) return "Informe os anos do sistema ou as datas inicial e final da alocacao.";
+    if (intake.alocacao.culturas.length === 0) return "Adicione pelo menos uma cultura para alocacao.";
+    for (const cultura of intake.alocacao.culturas) {
+      if (!cultura.nomeCultura.trim()) return "Informe o nome de todas as culturas da alocacao.";
+      if (cultura.fracaoAreaPercentual < 0 || cultura.fracaoAreaPercentual > 100) {
+        return "Informe a area de cada cultura entre 0% e 100%.";
+      }
+      if ((cultura.diasInformados ?? cultura.diasPadrao ?? 0) <= 0) {
+        return "Informe os dias da cultura na alocacao.";
+      }
+    }
+  }
+  return null;
 }

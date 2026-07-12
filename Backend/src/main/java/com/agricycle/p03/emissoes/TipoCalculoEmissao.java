@@ -13,6 +13,7 @@ public enum TipoCalculoEmissao {
     N2O_AR(true),
     NITRATE_LEACHING(true),
     NO2(true),
+    OPERACOES_AGRICOLAS(true),
     PESTICIDAS_PESTLCI(true),
     RESIDUOS_SOLIDOS(false);
 

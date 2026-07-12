@@ -8,12 +8,13 @@ import type { EntradaMetaisPesadosRequest, MetaisPesadosValoresRequest } from ".
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaOperacoesAgricolasRequest } from "./operacoesAgricolasIntake";
 import type { EntradaPesticidasPestLciRequest, TipoCatalogoPesticidaPestLci } from "./pesticidasPestLciIntake";
 import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
-export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "PESTICIDAS_PESTLCI" | "RESIDUOS_SOLIDOS";
+export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "OPERACOES_AGRICOLAS" | "PESTICIDAS_PESTLCI" | "RESIDUOS_SOLIDOS";
 export type TipoResultadoEmissao = Exclude<TipoCalculoEmissao, "RESIDUOS_SOLIDOS">;
 
 export type Usuario = {
@@ -404,6 +405,47 @@ export type PesticidasPestLciResultado = {
   alertas: string[];
 };
 
+export type ConsumoCombustivelOperacao = {
+  operacao: string;
+  equipamento?: string | null;
+  tierOrigem: string;
+  volumeNormalizadoLHa?: number | null;
+  massaTotalNormalizadaKgHa?: number | null;
+  dieselKgHa: number;
+  biodieselKgHa: number;
+  fracaoBiodiesel: number;
+  fatorAlocacao: number;
+};
+
+export type EmissaoOperacaoAgricola = {
+  operacaoOuCombustivel: string;
+  poluente: string;
+  emissaoKgHa: number;
+  emissaoKgPorKgProduto: number;
+  tierOrigem: string;
+  tipoCombustivel: "DIESEL" | "BIODIESEL";
+};
+
+export type DetalheCalculoOperacoesAgricolas = {
+  item: string;
+  resultadoKgHa: number;
+  valores: Record<string, unknown>;
+};
+
+export type OperacoesAgricolasResultado = {
+  versaoMotor: string;
+  modoEntrada: "RESUMIDO" | "DETALHADO";
+  dieselKgHa: number;
+  biodieselKgHa: number;
+  dieselKgPorKgProduto: number;
+  biodieselKgPorKgProduto: number;
+  produtividadeKgHa: number;
+  consumos: ConsumoCombustivelOperacao[];
+  emissoes: EmissaoOperacaoAgricola[];
+  detalhes: DetalheCalculoOperacoesAgricolas[];
+  alertas: string[];
+};
+
 export type Resultado = {
   id: string;
   tipoCalculo: TipoResultadoEmissao;
@@ -438,6 +480,7 @@ export type Resultado = {
   n2oAr?: N2OArResultado | null;
   nitrateLeaching?: NitrateLeachingResultado | null;
   no2?: No2Resultado | null;
+  operacoesAgricolas?: OperacoesAgricolasResultado | null;
   pesticidasPestLci?: PesticidasPestLciResultado | null;
   statusCalculo: string;
   detalhes: DetalheCalculoAmonia[];
@@ -450,6 +493,7 @@ export type Resultado = {
   detalhesN2OAr?: DetalheCalculoN2OAr[];
   detalhesNitrateLeaching?: DetalheCalculoNitrateLeaching[];
   detalhesNo2?: DetalheCalculoNo2[];
+  detalhesOperacoesAgricolas?: DetalheCalculoOperacoesAgricolas[];
   detalhesPesticidasPestLci?: DetalheCalculoPesticidasPestLci[];
   alertas: string[];
 };
@@ -474,6 +518,7 @@ export type CadastroEmissao = {
   entradaN2OAr?: EntradaN2OArRequest | null;
   entradaNitrateLeaching?: EntradaNitrateLeachingRequest | null;
   entradaNo2?: EntradaNo2Request | null;
+  entradaOperacoesAgricolas?: EntradaOperacoesAgricolasRequest | null;
   entradaPesticidasPestLci?: EntradaPesticidasPestLciRequest | null;
   entradaResiduosSolidos?: EntradaResiduosSolidosRequest | null;
   resultado?: Resultado | null;

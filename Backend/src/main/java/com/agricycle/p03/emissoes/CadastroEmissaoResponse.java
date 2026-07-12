@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 
@@ -35,6 +36,7 @@ public record CadastroEmissaoResponse(
         EntradaN2OArRequest entradaN2OAr,
         EntradaNitrateLeachingRequest entradaNitrateLeaching,
         EntradaNo2Request entradaNo2,
+        EntradaOperacoesAgricolasRequest entradaOperacoesAgricolas,
         EntradaPesticidasPestLciRequest entradaPesticidasPestLci,
         EntradaResiduosSolidosRequest entradaResiduosSolidos,
         ResultadoEmissaoResponse resultado

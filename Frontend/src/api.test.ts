@@ -10,6 +10,7 @@ import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaOperacoesAgricolasRequest } from "./operacoesAgricolasIntake";
 import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
@@ -373,6 +374,27 @@ describe("api de emissoes", () => {
     const [url, options] = vi.mocked(fetch).mock.calls[0];
     const headers = options?.headers as Headers;
     expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-pesticidas-pestlci`);
+    expect(options).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(entrada),
+    });
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("calcula operacoes agricolas com entrada estruturada em uma unica chamada de workflow", async () => {
+    const entrada: EntradaOperacoesAgricolasRequest = {
+      combustivelTotalLHa: 100,
+      fracaoBiodiesel: 0.2,
+      operacoes: [],
+      alocacao: null,
+    };
+
+    await api.salvarECalcularOperacoesAgricolas("token-123", "cadastro-1", entrada);
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/emissoes/cadastros/cadastro-1/calcular-operacoes-agricolas`);
     expect(options).toMatchObject({
       method: "POST",
       body: JSON.stringify(entrada),

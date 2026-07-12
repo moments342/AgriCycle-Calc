@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { EmissoesView } from "./emissionsWorkspace";
 import { AVISO_RESIDUOS_SOLIDOS } from "./residuosSolidosIntake";
@@ -42,5 +43,148 @@ describe("workspace de emissoes", () => {
     expect(html).toContain("Registrar dado de residuos solidos");
     expect(html).toContain("Embalagens contaminadas");
     expect(html).toContain(AVISO_RESIDUOS_SOLIDOS);
+  });
+
+  it("renderiza formulario e inventario calculado de operacoes agricolas", () => {
+    const cadastro: CadastroEmissao = {
+      id: "cadastro-operacoes",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "CALCULADO",
+      status: "ATIVO",
+      resultado: {
+        id: "resultado-1",
+        tipoCalculo: "OPERACOES_AGRICOLAS",
+        versaoMotor: "operacoes-agricolas-br-v1",
+        operacoesAgricolas: {
+          versaoMotor: "operacoes-agricolas-br-v1",
+          modoEntrada: "RESUMIDO",
+          dieselKgHa: 68,
+          biodieselKgHa: 17.6,
+          dieselKgPorKgProduto: 0.0068,
+          biodieselKgPorKgProduto: 0.00176,
+          produtividadeKgHa: 10000,
+          consumos: [],
+          emissoes: [],
+          detalhes: [],
+          alertas: [],
+        },
+        statusCalculo: "CALCULADO",
+        detalhes: [],
+        alertas: [],
+      },
+    };
+    const html = renderToStaticMarkup(
+      createElement(EmissoesView, {
+        token: "token",
+        fazendas: [],
+        talhoes: [],
+        cadastros: [cadastro],
+        onChange: async () => undefined,
+      }),
+    );
+
+    expect(html).toContain("Modo de entrada");
+    expect(html).toContain("Consumo total de combustivel (L/ha)");
+    expect(html).toContain("Mistura de biodiesel (%)");
+    expect(html).toContain("Diesel: 68 kg/ha");
+    expect(html).toContain("Biodiesel: 17,6 kg/ha");
+  });
+
+  it("renderiza controles condicionais e acoes do modo detalhado", () => {
+    const cadastro: CadastroEmissao = {
+      id: "cadastro-detalhado",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "PRONTO_PARA_CALCULO",
+      status: "ATIVO",
+      entradaOperacoesAgricolas: {
+        combustivelTotalLHa: null,
+        fracaoBiodiesel: null,
+        operacoes: [
+          {
+            nomeOperacao: "Plantio",
+            tier: "TIER_2",
+            consumoCombustivel: 20,
+            unidadeConsumo: "L_H",
+            rendimentoOperacional: 2,
+            unidadeRendimento: "HA_H",
+            fracaoBiodiesel: 0.15,
+            fatorAlocacao: 1,
+            alvoAlocacao: null,
+            anosOperacao: null,
+            equipamento: null,
+          },
+        ],
+        alocacao: null,
+      },
+      resultado: null,
+    };
+    const html = renderToStaticMarkup(
+      createElement(EmissoesView, {
+        token: "token",
+        fazendas: [],
+        talhoes: [],
+        cadastros: [cadastro],
+        onChange: async () => undefined,
+      }),
+    );
+
+    expect(html).toContain("Detalhado por operacao");
+    expect(html).toContain("Nome da operacao");
+    expect(html).toContain("Rendimento operacional");
+    expect(html).toContain("Unidade do rendimento");
+    expect(html).toContain("Adicionar operacao");
+    expect(html).toContain("Remover");
+  });
+
+  it("troca o modo e adiciona, remove e configura operacoes pela EmissoesView", () => {
+    const cadastro: CadastroEmissao = {
+      id: "cadastro-interativo",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "RASCUNHO",
+      status: "ATIVO",
+      resultado: null,
+    };
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(createElement(EmissoesView, {
+        token: "token",
+        fazendas: [],
+        talhoes: [],
+        cadastros: [cadastro],
+        onChange: async () => undefined,
+      }));
+    });
+
+    const modo = renderer.root.findAllByType("select").find((select) => select.props.value === "RESUMIDO");
+    act(() => modo?.props.onChange({ target: { value: "DETALHADO" } }));
+
+    const botao = (texto: string) => renderer.root.findAllByType("button")
+      .find((item) => item.children.join("") === texto);
+    expect(renderer.root.findAllByType("button").filter((item) => item.children.join("") === "Remover")).toHaveLength(1);
+
+    act(() => botao("Adicionar operacao")?.props.onClick());
+    expect(renderer.root.findAllByType("button").filter((item) => item.children.join("") === "Remover")).toHaveLength(2);
+
+    act(() => botao("Remover")?.props.onClick());
+    expect(renderer.root.findAllByType("button").filter((item) => item.children.join("") === "Remover")).toHaveLength(1);
+
+    const unidadeConsumo = renderer.root.findAllByType("select").find((select) => select.props.value === "L_HA");
+    act(() => unidadeConsumo?.props.onChange({ target: { value: "L_H" } }));
+    expect(renderer.root.findAllByType("span").some((span) => span.children.join("") === "Rendimento operacional")).toBe(true);
   });
 });

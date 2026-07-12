@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 import com.agricycle.p03.seguranca.AcessoProduto;
@@ -174,6 +175,16 @@ public class EmissaoController {
         return emissaoService.salvarEntradaResiduosSolidos(usuario.id(), id, request);
     }
 
+    @PutMapping("/cadastros/{id}/entrada-operacoes-agricolas")
+    public CadastroEmissaoResponse salvarEntradaOperacoesAgricolas(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaOperacoesAgricolasRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarEntradaOperacoesAgricolas(usuario.id(), id, request);
+    }
+
     @PutMapping("/cadastros/{id}/entradas/{tipoCalculo}")
     public CadastroEmissaoResponse salvarEntrada(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -310,6 +321,16 @@ public class EmissaoController {
     ) {
         acessoProduto.exigirUsuario(usuario);
         return emissaoService.salvarECalcular(usuario.id(), id, tipoCalculo, request);
+    }
+
+    @PostMapping("/cadastros/{id}/calcular-operacoes-agricolas")
+    public CadastroEmissaoResponse salvarECalcularOperacoesAgricolas(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID id,
+            @Valid @RequestBody EntradaOperacoesAgricolasRequest request
+    ) {
+        acessoProduto.exigirUsuario(usuario);
+        return emissaoService.salvarECalcularOperacoesAgricolas(usuario.id(), id, request);
     }
 
     @PostMapping("/cadastros/{id}/arquivar")

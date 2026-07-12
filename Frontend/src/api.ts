@@ -17,6 +17,7 @@ import type { EntradaMetaisPesadosRequest } from "./metaisPesadosIntake";
 import type { EntradaN2OArRequest } from "./n2oArIntake";
 import type { EntradaNitrateLeachingRequest } from "./nitrateLeachingIntake";
 import type { EntradaNo2Request } from "./no2Intake";
+import type { EntradaOperacoesAgricolasRequest } from "./operacoesAgricolasIntake";
 import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
@@ -137,6 +138,12 @@ export const api = {
       token,
       body: JSON.stringify(entrada),
     }),
+  salvarEntradaOperacoesAgricolas: (token: string, id: string, entrada: EntradaOperacoesAgricolasRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-operacoes-agricolas`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(entrada),
+    }),
   salvarEntradaResiduosSolidos: (token: string, id: string, entrada: EntradaResiduosSolidosRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/entrada-residuos-solidos`, {
       method: "PUT",
@@ -205,6 +212,12 @@ export const api = {
     }),
   salvarECalcularPesticidasPestLci: (token: string, id: string, entrada: EntradaPesticidasPestLciRequest) =>
     request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-pesticidas-pestlci`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(entrada),
+    }),
+  salvarECalcularOperacoesAgricolas: (token: string, id: string, entrada: EntradaOperacoesAgricolasRequest) =>
+    request<CadastroEmissao>(`/api/emissoes/cadastros/${id}/calcular-operacoes-agricolas`, {
       method: "POST",
       token,
       body: JSON.stringify(entrada),

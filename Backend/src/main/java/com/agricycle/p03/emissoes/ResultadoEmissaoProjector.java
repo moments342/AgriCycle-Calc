@@ -10,6 +10,7 @@ import com.agricycle.p03.emissoes.metaispesados.MetaisPesadosResultado;
 import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
+import com.agricycle.p03.emissoes.operacoesagricolas.OperacoesAgricolasResultado;
 import com.agricycle.p03.emissoes.pesticidaspestlci.PesticidasPestLciResultado;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,6 +40,7 @@ class ResultadoEmissaoProjector {
                 Map.entry(TipoCalculoEmissao.N2O_AR, n2oAr()),
                 Map.entry(TipoCalculoEmissao.NITRATE_LEACHING, nitrateLeaching()),
                 Map.entry(TipoCalculoEmissao.NO2, no2()),
+                Map.entry(TipoCalculoEmissao.OPERACOES_AGRICOLAS, operacoesAgricolas()),
                 Map.entry(TipoCalculoEmissao.PESTICIDAS_PESTLCI, pesticidasPestLci())
         );
         if (!projecoes.keySet().equals(TipoCalculoEmissao.tiposCalculaveis())) {
@@ -201,6 +203,17 @@ class ResultadoEmissaoProjector {
                 PesticidasPestLciResultado::alertas,
                 semMetricas(),
                 (entidade, dados) -> ResultadoEmissaoResponse.paraPesticidasPestLci(id(entidade), entidade.getTipoCalculo().name(), dados, entidade.getStatusCalculo())
+        );
+    }
+
+    private Projecao<OperacoesAgricolasResultado> operacoesAgricolas() {
+        return new Projecao<>(
+                TipoCalculoEmissao.OPERACOES_AGRICOLAS,
+                OperacoesAgricolasResultado.class,
+                OperacoesAgricolasResultado::versaoMotor,
+                OperacoesAgricolasResultado::alertas,
+                semMetricas(),
+                (entidade, dados) -> ResultadoEmissaoResponse.paraOperacoesAgricolas(id(entidade), entidade.getTipoCalculo().name(), dados, entidade.getStatusCalculo())
         );
     }
 

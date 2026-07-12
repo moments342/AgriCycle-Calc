@@ -11,6 +11,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -86,6 +87,10 @@ class EmissaoWorkflow {
 
     CadastroEmissao salvarEntradaPesticidasPestLci(CadastroEmissao cadastro, EntradaPesticidasPestLciRequest entrada) {
         return salvarEntrada(cadastro, TipoCalculoEmissao.PESTICIDAS_PESTLCI, entrada);
+    }
+
+    CadastroEmissao salvarEntradaOperacoesAgricolas(CadastroEmissao cadastro, EntradaOperacoesAgricolasRequest entrada) {
+        return salvarEntrada(cadastro, TipoCalculoEmissao.OPERACOES_AGRICOLAS, entrada);
     }
 
     CadastroEmissao salvarEntradaResiduosSolidos(CadastroEmissao cadastro, EntradaResiduosSolidosRequest entrada) {
@@ -171,6 +176,10 @@ class EmissaoWorkflow {
         return salvarECalcular(cadastro, TipoCalculoEmissao.PESTICIDAS_PESTLCI, entrada);
     }
 
+    CadastroEmissao salvarECalcularOperacoesAgricolas(CadastroEmissao cadastro, EntradaOperacoesAgricolasRequest entrada) {
+        return salvarECalcular(cadastro, TipoCalculoEmissao.OPERACOES_AGRICOLAS, entrada);
+    }
+
     CadastroEmissao salvarECalcular(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
         exigirCalculavel(tipoCalculo);
         try {
@@ -216,6 +225,7 @@ class EmissaoWorkflow {
                 entradas.n2oAr(),
                 entradas.nitrateLeaching(),
                 entradas.no2(),
+                entradas.operacoesAgricolas(),
                 entradas.pesticidasPestLci(),
                 entradaResiduosSolidos,
                 resultado

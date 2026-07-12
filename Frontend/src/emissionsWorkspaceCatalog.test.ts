@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
 import { createInitialEmissionIntakes, EMISSION_CALCULATION_MODULES, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
+import { adicionarOperacaoAgricola } from "./operacoesAgricolasIntake";
 import type { TipoCalculoEmissao } from "./types";
 
 const TODOS_OS_TIPOS: TipoCalculoEmissao[] = [
@@ -14,6 +15,7 @@ const TODOS_OS_TIPOS: TipoCalculoEmissao[] = [
   "N2O_AR",
   "NITRATE_LEACHING",
   "NO2",
+  "OPERACOES_AGRICOLAS",
   "PESTICIDAS_PESTLCI",
   "RESIDUOS_SOLIDOS",
 ];
@@ -36,6 +38,7 @@ describe("catalogo do workspace de emissoes", () => {
       "N2O Ar",
       "Nitrate Leaching",
       "NO2 Ar",
+      "Operacoes agricolas",
       "Pesticidas PestLCI",
       "Residuos solidos",
     ]);
@@ -47,8 +50,113 @@ describe("catalogo do workspace de emissoes", () => {
     expect(Object.keys(intakes)).toEqual(TODOS_OS_TIPOS);
     expect(intakes.AMONIA_BR.contexto.condicaoClimatica).toBe("WARM");
     expect(intakes.NO2.amoniaMineralKgNh3Ha).toBeNull();
+    expect(intakes.OPERACOES_AGRICOLAS.modo).toBe("RESUMIDO");
     expect(intakes.PESTICIDAS_PESTLCI.aplicacoes[0].tipoCatalogo).toBe("INVENTORIED");
     expect(intakes.RESIDUOS_SOLIDOS.quantidadeKgHa).toBe(0);
+  });
+
+  it("valida e roteia operacoes agricolas pelo contrato resumido", async () => {
+    const intakes = createInitialEmissionIntakes();
+    const salvarECalcularOperacoesAgricolas = vi.spyOn(api, "salvarECalcularOperacoesAgricolas").mockResolvedValue({
+      id: "cadastro-1",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "CALCULADO",
+      status: "ATIVO",
+      resultado: null,
+    });
+
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe o consumo total de combustivel em L/ha.",
+    });
+
+    intakes.OPERACOES_AGRICOLAS.combustivelTotalLHa = 100;
+    intakes.OPERACOES_AGRICOLAS.fracaoBiodieselPercentual = 20;
+    const result = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+
+    expect(result.ok).toBe(true);
+    expect(salvarECalcularOperacoesAgricolas).toHaveBeenCalledWith("token", "cadastro-1", {
+      combustivelTotalLHa: 100,
+      fracaoBiodiesel: 0.2,
+      operacoes: [],
+      alocacao: null,
+    });
+  });
+
+  it("exige rendimento no modo detalhado e ignora campos resumidos inativos", async () => {
+    const intakes = createInitialEmissionIntakes();
+    const salvarECalcularOperacoesAgricolas = vi.spyOn(api, "salvarECalcularOperacoesAgricolas").mockResolvedValue({
+      id: "cadastro-1",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "OPERACOES_AGRICOLAS",
+      estado: "CALCULADO",
+      status: "ATIVO",
+      resultado: null,
+    });
+    intakes.OPERACOES_AGRICOLAS = adicionarOperacaoAgricola(intakes.OPERACOES_AGRICOLAS);
+    intakes.OPERACOES_AGRICOLAS.modo = "DETALHADO";
+    intakes.OPERACOES_AGRICOLAS.combustivelTotalLHa = 100;
+    intakes.OPERACOES_AGRICOLAS.fracaoBiodieselPercentual = 150;
+    Object.assign(intakes.OPERACOES_AGRICOLAS.operacoes[0], {
+      nomeOperacao: "Plantio",
+      consumoCombustivel: 20,
+      unidadeConsumo: "L_H",
+    });
+
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe o rendimento operacional para consumos em L/h.",
+    });
+
+    intakes.OPERACOES_AGRICOLAS.operacoes[0].rendimentoOperacional = 2;
+    const result = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+
+    expect(result.ok).toBe(true);
+    expect(salvarECalcularOperacoesAgricolas).toHaveBeenCalledWith(
+      "token",
+      "cadastro-1",
+      expect.objectContaining({ combustivelTotalLHa: null, fracaoBiodiesel: null }),
+    );
+  });
+
+  it("valida nome, consumo, mistura e alocacao de cada operacao detalhada", async () => {
+    const intakes = createInitialEmissionIntakes();
+    const salvarECalcularOperacoesAgricolas = vi.spyOn(api, "salvarECalcularOperacoesAgricolas");
+    intakes.OPERACOES_AGRICOLAS = adicionarOperacaoAgricola(intakes.OPERACOES_AGRICOLAS);
+    intakes.OPERACOES_AGRICOLAS.modo = "DETALHADO";
+    const operacao = intakes.OPERACOES_AGRICOLAS.operacoes[0];
+
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe o nome de todas as operacoes agricolas.",
+    });
+    operacao.nomeOperacao = "Plantio";
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe um consumo de combustivel maior que zero em todas as operacoes.",
+    });
+    operacao.consumoCombustivel = 20;
+    operacao.fracaoBiodieselPercentual = 101;
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.",
+    });
+    operacao.fracaoBiodieselPercentual = 20;
+    operacao.fatorAlocacao = -0.1;
+    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+      ok: false,
+      error: "Informe um fator de alocacao maior ou igual a zero.",
+    });
+    expect(salvarECalcularOperacoesAgricolas).not.toHaveBeenCalled();
   });
 
   it("valida e roteia a submissao pelo modulo selecionado", async () => {

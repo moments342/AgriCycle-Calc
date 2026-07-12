@@ -12,6 +12,7 @@ import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.emissoes.n2oar.EntradaN2OArRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
+import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.emissoes.residuossolidos.EntradaResiduosSolidosRequest;
 import com.agricycle.p03.fazendas.Fazenda;
@@ -130,6 +131,11 @@ public class EmissaoService {
     }
 
     @Transactional
+    public CadastroEmissaoResponse salvarEntradaOperacoesAgricolas(UUID usuarioId, UUID cadastroId, EntradaOperacoesAgricolasRequest entrada) {
+        return workflow.toResponse(workflow.salvarEntradaOperacoesAgricolas(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
     public CadastroEmissaoResponse salvarEntradaResiduosSolidos(UUID usuarioId, UUID cadastroId, EntradaResiduosSolidosRequest entrada) {
         return workflow.toResponse(workflow.salvarEntradaResiduosSolidos(buscarCadastro(usuarioId, cadastroId), entrada));
     }
@@ -197,6 +203,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse salvarECalcularPesticidasPestLci(UUID usuarioId, UUID cadastroId, EntradaPesticidasPestLciRequest entrada) {
         return workflow.toResponse(workflow.salvarECalcularPesticidasPestLci(buscarCadastro(usuarioId, cadastroId), entrada));
+    }
+
+    @Transactional
+    public CadastroEmissaoResponse salvarECalcularOperacoesAgricolas(UUID usuarioId, UUID cadastroId, EntradaOperacoesAgricolasRequest entrada) {
+        return workflow.toResponse(workflow.salvarECalcularOperacoesAgricolas(buscarCadastro(usuarioId, cadastroId), entrada));
     }
 
     @Transactional

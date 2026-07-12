@@ -20,6 +20,8 @@ import com.agricycle.p03.emissoes.nitrateleaching.EntradaNitrateLeachingRequest;
 import com.agricycle.p03.emissoes.nitrateleaching.MotorNitrateLeaching;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.agricycle.p03.emissoes.no2.MotorNo2;
+import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
+import com.agricycle.p03.emissoes.operacoesagricolas.MotorOperacoesAgricolas;
 import com.agricycle.p03.emissoes.pesticidaspestlci.EntradaPesticidasPestLciRequest;
 import com.agricycle.p03.emissoes.pesticidaspestlci.MotorPesticidasPestLci;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -47,6 +49,7 @@ class CatalogoCalculosEmissao {
             MotorN2OAr motorN2OAr,
             MotorNitrateLeaching motorNitrateLeaching,
             MotorNo2 motorNo2,
+            MotorOperacoesAgricolas motorOperacoesAgricolas,
             MotorPesticidasPestLci motorPesticidasPestLci
     ) {
         this.calculos = Map.ofEntries(
@@ -60,6 +63,7 @@ class CatalogoCalculosEmissao {
                 Map.entry(TipoCalculoEmissao.N2O_AR, n2oAr(motorN2OAr)),
                 Map.entry(TipoCalculoEmissao.NITRATE_LEACHING, nitrateLeaching(motorNitrateLeaching)),
                 Map.entry(TipoCalculoEmissao.NO2, no2(motorNo2)),
+                Map.entry(TipoCalculoEmissao.OPERACOES_AGRICOLAS, operacoesAgricolas(motorOperacoesAgricolas)),
                 Map.entry(TipoCalculoEmissao.PESTICIDAS_PESTLCI, pesticidasPestLci(motorPesticidasPestLci))
         );
         if (!calculos.keySet().equals(TipoCalculoEmissao.tiposCalculaveis())) {
@@ -202,6 +206,16 @@ class CatalogoCalculosEmissao {
                 EntradasCalculoEmissao::pesticidasPestLci,
                 "Informe a entrada estruturada de Pesticidas PestLCI antes de calcular.",
                 (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
+        );
+    }
+
+    private Calculo<EntradaOperacoesAgricolasRequest> operacoesAgricolas(MotorOperacoesAgricolas motor) {
+        return new Calculo<>(
+                TipoCalculoEmissao.OPERACOES_AGRICOLAS,
+                EntradaOperacoesAgricolasRequest.class,
+                EntradasCalculoEmissao::operacoesAgricolas,
+                "Informe a entrada estruturada de Operacoes Agricolas antes de calcular.",
+                (cadastro, entrada) -> motor.calcular(entrada, cadastro.getFazenda().getProdutividadeTonHa())
         );
     }
 

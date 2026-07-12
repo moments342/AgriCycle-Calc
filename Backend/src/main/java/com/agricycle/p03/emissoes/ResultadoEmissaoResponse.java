@@ -21,6 +21,8 @@ import com.agricycle.p03.emissoes.nitrateleaching.DetalheCalculoNitrateLeaching;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import com.agricycle.p03.emissoes.no2.DetalheCalculoNo2;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
+import com.agricycle.p03.emissoes.operacoesagricolas.DetalheCalculoOperacoesAgricolas;
+import com.agricycle.p03.emissoes.operacoesagricolas.OperacoesAgricolasResultado;
 import com.agricycle.p03.emissoes.pesticidaspestlci.DetalheCalculoPesticidasPestLci;
 import com.agricycle.p03.emissoes.pesticidaspestlci.PesticidasPestLciResultado;
 
@@ -61,6 +63,7 @@ public record ResultadoEmissaoResponse(
         N2OArResultado n2oAr,
         NitrateLeachingResultado nitrateLeaching,
         No2Resultado no2,
+        OperacoesAgricolasResultado operacoesAgricolas,
         PesticidasPestLciResultado pesticidasPestLci,
         String statusCalculo,
         List<DetalheCalculoAmonia> detalhes,
@@ -73,6 +76,7 @@ public record ResultadoEmissaoResponse(
         List<DetalheCalculoN2OAr> detalhesN2OAr,
         List<DetalheCalculoNitrateLeaching> detalhesNitrateLeaching,
         List<DetalheCalculoNo2> detalhesNo2,
+        List<DetalheCalculoOperacoesAgricolas> detalhesOperacoesAgricolas,
         List<DetalheCalculoPesticidasPestLci> detalhesPesticidasPestLci,
         List<String> alertas
 ) {
@@ -228,6 +232,18 @@ public record ResultadoEmissaoResponse(
         return response.build();
     }
 
+    public static ResultadoEmissaoResponse paraOperacoesAgricolas(
+            String id,
+            String tipoCalculo,
+            OperacoesAgricolasResultado dados,
+            String statusCalculo
+    ) {
+        Builder response = base(id, tipoCalculo, dados.versaoMotor(), statusCalculo, dados.alertas());
+        response.operacoesAgricolas = dados;
+        response.detalhesOperacoesAgricolas = dados.detalhes();
+        return response.build();
+    }
+
     private static Builder base(
             String id,
             String tipoCalculo,
@@ -275,6 +291,7 @@ public record ResultadoEmissaoResponse(
         private N2OArResultado n2oAr;
         private NitrateLeachingResultado nitrateLeaching;
         private No2Resultado no2;
+        private OperacoesAgricolasResultado operacoesAgricolas;
         private PesticidasPestLciResultado pesticidasPestLci;
         private List<DetalheCalculoAmonia> detalhes = List.of();
         private List<DetalheCalculoCarbonUptake> detalhesCarbonUptake = List.of();
@@ -286,6 +303,7 @@ public record ResultadoEmissaoResponse(
         private List<DetalheCalculoN2OAr> detalhesN2OAr = List.of();
         private List<DetalheCalculoNitrateLeaching> detalhesNitrateLeaching = List.of();
         private List<DetalheCalculoNo2> detalhesNo2 = List.of();
+        private List<DetalheCalculoOperacoesAgricolas> detalhesOperacoesAgricolas = List.of();
         private List<DetalheCalculoPesticidasPestLci> detalhesPesticidasPestLci = List.of();
 
         private Builder(
@@ -337,6 +355,7 @@ public record ResultadoEmissaoResponse(
                     n2oAr,
                     nitrateLeaching,
                     no2,
+                    operacoesAgricolas,
                     pesticidasPestLci,
                     statusCalculo,
                     detalhes,
@@ -349,6 +368,7 @@ public record ResultadoEmissaoResponse(
                     detalhesN2OAr,
                     detalhesNitrateLeaching,
                     detalhesNo2,
+                    detalhesOperacoesAgricolas,
                     detalhesPesticidasPestLci,
                     alertas
             );
