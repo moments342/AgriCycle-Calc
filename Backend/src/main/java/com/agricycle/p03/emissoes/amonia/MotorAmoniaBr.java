@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.amonia;
 
+import com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -12,9 +13,13 @@ public class MotorAmoniaBr {
 
     public static final String VERSAO = "amonia-br-v1";
 
-    private final FertilizanteMineralAmoniaCalculator fertilizanteCalculator = new FertilizanteMineralAmoniaCalculator();
+    private final FertilizanteMineralAmoniaCalculator fertilizanteCalculator;
     private final ManureAmoniaCalculator manureCalculator = new ManureAmoniaCalculator();
     private final VinhacaAmoniaCalculator vinhacaCalculator = new VinhacaAmoniaCalculator();
+
+    public MotorAmoniaBr(NormalizadorNutrientesFertilizante normalizador) {
+        this.fertilizanteCalculator = new FertilizanteMineralAmoniaCalculator(normalizador);
+    }
 
     public AmoniaResultado calcular(EntradaAmoniaRequest entrada, BigDecimal hectaresTalhao, BigDecimal produtividadeTonHa) {
         if (entrada == null) {

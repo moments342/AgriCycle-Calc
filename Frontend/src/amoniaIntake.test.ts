@@ -16,6 +16,8 @@ describe("amonia intake mapper", () => {
           unidade: "KG_HA",
           densidadeKgM3: null,
           percentualN: 45,
+          percentualP2o5: 0,
+          percentualK2o: 0,
         },
       ],
       dejetosAnimais: [
@@ -50,6 +52,8 @@ describe("amonia intake mapper", () => {
           unidade: "KG_HA",
           densidadeKgM3: null,
           percentualN: 45,
+          percentualP2o5: 0,
+          percentualK2o: 0,
         },
       ],
       manures: [
@@ -86,6 +90,8 @@ describe("amonia intake mapper", () => {
           unidade: "KG_HA",
           densidadeKgM3: null,
           percentualN: 45,
+          percentualP2o5: 0,
+          percentualK2o: 0,
         },
       ],
       dejetosAnimais: [

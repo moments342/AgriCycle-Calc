@@ -267,6 +267,8 @@ function criarAmoniaIntakeInicial(): AmoniaIntake {
         unidade: "KG_HA",
         densidadeKgM3: null,
         percentualN: 45,
+        percentualP2o5: 0,
+        percentualK2o: 0,
       },
     ],
     dejetosAnimais: [

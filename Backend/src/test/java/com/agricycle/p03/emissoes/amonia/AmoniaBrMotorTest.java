@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.amonia;
 
+import com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes;
+import com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -10,7 +12,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AmoniaBrMotorTest {
 
-    private final MotorAmoniaBr motor = new MotorAmoniaBr();
+    private final MotorAmoniaBr motor = new MotorAmoniaBr(
+            new NormalizadorNutrientesFertilizante(new CatalogoComposicaoFertilizantes())
+    );
 
     @Test
     void calculaVinhacaComDefaultBr() {
@@ -27,7 +31,7 @@ class AmoniaBrMotorTest {
     }
 
     @Test
-    void calculaUreiaWarmHigh() {
+    void calculaUreiaWarmHighComNitrogenioDoCatalogoMesmoSemPercentualManual() {
         AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
                 new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("7.1")),
                 List.of(new FertilizanteMineralEntrada(
@@ -36,14 +40,20 @@ class AmoniaBrMotorTest {
                         new BigDecimal("100"),
                         UnidadeAplicacao.KG_HA,
                         null,
-                        new BigDecimal("46")
+                        null,
+                        null,
+                        null
                 )),
                 List.of(),
                 List.of()
         ));
 
-        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.660000"));
-        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.450000"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.450000"));
+        assertThat(resultado.detalhes()).singleElement().satisfies(detalhe -> {
+            assertThat(detalhe.valores().get("fracaoNitrogenio")).isEqualByComparingTo("0.45");
+            assertThat(detalhe.valores().get("kgNHa")).isEqualByComparingTo("45.000000");
+        });
     }
 
     @Test
@@ -56,14 +66,16 @@ class AmoniaBrMotorTest {
                         new BigDecimal("100"),
                         UnidadeAplicacao.KG_HA,
                         null,
-                        new BigDecimal("46")
+                        new BigDecimal("46"),
+                        null,
+                        null
                 )),
                 List.of(),
                 List.of()
         ));
 
-        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.108000"));
-        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.108000"));
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("8.910000"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("8.910000"));
     }
 
     @Test
@@ -76,7 +88,9 @@ class AmoniaBrMotorTest {
                         new BigDecimal("150"),
                         UnidadeAplicacao.L_HA,
                         new BigDecimal("1200"),
-                        new BigDecimal("32")
+                        new BigDecimal("32"),
+                        null,
+                        null
                 )),
                 List.of(),
                 List.of()
@@ -84,6 +98,32 @@ class AmoniaBrMotorTest {
 
         assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("2.361600"));
         assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("2.361600"));
+    }
+
+    @Test
+    void calculaFormulaNpkCustomizadaSomenteDepoisDaComposicaoManualCompleta() {
+        AmoniaResultado resultado = calcular(new EntradaAmoniaRequest(
+                new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("7.1")),
+                List.of(new FertilizanteMineralEntrada(
+                        "NPK customizado",
+                        GrupoFertilizante.NPK_FERTILIZER,
+                        new BigDecimal("100"),
+                        UnidadeAplicacao.KG_HA,
+                        null,
+                        new BigDecimal("10"),
+                        new BigDecimal("20"),
+                        new BigDecimal("30")
+                )),
+                List.of(),
+                List.of()
+        ));
+
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo("1.170000");
+        assertThat(resultado.detalhes()).singleElement().satisfies(detalhe -> {
+            assertThat(detalhe.valores().get("fracaoNitrogenio")).isEqualByComparingTo("0.10");
+            assertThat(detalhe.valores().get("fracaoP2o5")).isEqualByComparingTo("0.20");
+            assertThat(detalhe.valores().get("fracaoK2o")).isEqualByComparingTo("0.30");
+        });
     }
 
     @Test
@@ -195,7 +235,9 @@ class AmoniaBrMotorTest {
                         new BigDecimal("100"),
                         UnidadeAplicacao.KG_HA,
                         null,
-                        new BigDecimal("46")
+                        new BigDecimal("46"),
+                        null,
+                        null
                 )),
                 List.of(new ManureEntrada(
                         GrupoAnimal.CATTLE,
@@ -208,29 +250,29 @@ class AmoniaBrMotorTest {
                 List.of(new VinhacaEntrada(new BigDecimal("120"), UnidadeAplicacao.M3_HA, null))
         ), new BigDecimal("30"), new BigDecimal("72"));
 
-        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(resultado.componentes().fertilizantesMineraisKgNh3Ha()).isEqualByComparingTo(new BigDecimal("9.450000"));
         assertThat(resultado.componentes().vinhacaKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
         assertThat(resultado.componentes().manureKgNh3Ha()).isEqualByComparingTo(new BigDecimal("0.683886"));
-        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("26.955315"));
-        assertThat(resultado.totalKgNh3Talhao()).isEqualByComparingTo(new BigDecimal("808.659450"));
-        assertThat(resultado.porToneladaKgNh3()).isEqualByComparingTo(new BigDecimal("0.374379"));
+        assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("26.745315"));
+        assertThat(resultado.totalKgNh3Talhao()).isEqualByComparingTo(new BigDecimal("802.359450"));
+        assertThat(resultado.porToneladaKgNh3()).isEqualByComparingTo(new BigDecimal("0.371463"));
     }
 
     @Test
     void validaCamposObrigatoriosEEntradasInvalidas() {
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 null,
-                List.of(new FertilizanteMineralEntrada("UREA", GrupoFertilizante.UREA, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("46"))),
+                List.of(new FertilizanteMineralEntrada("UREA", GrupoFertilizante.UREA, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("46"), null, null)),
                 List.of(),
                 List.of()
         ))).hasMessageContaining("Condicao climatica");
 
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("6.5")),
-                List.of(new FertilizanteMineralEntrada("UREA", GrupoFertilizante.UREA, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("101"))),
+                List.of(new FertilizanteMineralEntrada("NPK customizado", GrupoFertilizante.NPK_FERTILIZER, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("101"), BigDecimal.ZERO, BigDecimal.ZERO)),
                 List.of(),
                 List.of()
-        ))).hasMessageContaining("percentual");
+        ))).hasMessageContaining("entre 0 e 1");
 
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 null,
@@ -248,7 +290,7 @@ class AmoniaBrMotorTest {
 
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("6.5")),
-                List.of(new FertilizanteMineralEntrada("POTASSIUM_NITRATE", null, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("13"))),
+                List.of(new FertilizanteMineralEntrada("POTASSIUM_NITRATE", null, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("13"), null, null)),
                 List.of(),
                 List.of()
         ))).hasMessageContaining("Potassium Nitrate");

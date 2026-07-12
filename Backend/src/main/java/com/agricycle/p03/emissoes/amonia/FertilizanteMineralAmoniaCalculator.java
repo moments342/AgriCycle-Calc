@@ -1,5 +1,9 @@
 package com.agricycle.p03.emissoes.amonia;
 
+import com.agricycle.p03.fertilizantes.AplicacaoFertilizante;
+import com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante;
+import com.agricycle.p03.fertilizantes.NutrientesFertilizanteResultado;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -7,6 +11,12 @@ import java.util.List;
 import java.util.Map;
 
 final class FertilizanteMineralAmoniaCalculator {
+
+    private final NormalizadorNutrientesFertilizante normalizador;
+
+    FertilizanteMineralAmoniaCalculator(NormalizadorNutrientesFertilizante normalizador) {
+        this.normalizador = normalizador;
+    }
 
     ResultadoParcialAmonia calcular(ContextoAmonia contexto, List<FertilizanteMineralEntrada> entradas) {
         List<FertilizanteMineralEntrada> fertilizantes = AmoniaMath.lista(entradas);
@@ -24,13 +34,17 @@ final class FertilizanteMineralAmoniaCalculator {
         for (FertilizanteMineralEntrada entrada : fertilizantes) {
             validarEntrada(entrada);
             BigDecimal doseKgHa = doseKgHa(entrada);
-            BigDecimal kgNHa = doseKgHa.multiply(entrada.percentualN()).divide(AmoniaMath.CEM);
+            NutrientesFertilizanteResultado nutrientes = normalizar(entrada, doseKgHa);
+            BigDecimal kgNHa = nutrientes.nitrogenioKgHa();
             BigDecimal fator = fator(entrada.grupoCalculo(), contexto.condicaoClimatica(), phAlto);
             BigDecimal emissao = kgNHa.multiply(fator).divide(AmoniaMath.MIL);
             total = total.add(emissao);
 
             Map<String, BigDecimal> valores = new LinkedHashMap<>();
             valores.put("doseKgHa", AmoniaMath.escala(doseKgHa));
+            valores.put("fracaoNitrogenio", nutrientes.fracaoNitrogenio());
+            valores.put("fracaoP2o5", nutrientes.fracaoP2o5());
+            valores.put("fracaoK2o", nutrientes.fracaoK2o());
             valores.put("kgNHa", AmoniaMath.escala(kgNHa));
             valores.put("fatorGNh3PorKgN", fator);
             detalhes.add(new DetalheCalculoAmonia(
@@ -58,10 +72,23 @@ final class FertilizanteMineralAmoniaCalculator {
             throw new IllegalArgumentException("Unidade invalida para fertilizante mineral: " + entrada.unidade());
         }
         AmoniaMath.exigirNaoNegativo(entrada.quantidade(), "fertilizantesMinerais.quantidade");
-        AmoniaMath.exigirPercentual(entrada.percentualN(), "fertilizantesMinerais.percentualN");
         if (entrada.unidade() == UnidadeAplicacao.L_HA) {
             AmoniaMath.exigirPositivo(entrada.densidadeKgM3(), "fertilizantesMinerais.densidadeKgM3");
         }
+    }
+
+    private NutrientesFertilizanteResultado normalizar(FertilizanteMineralEntrada entrada, BigDecimal doseKgHa) {
+        return normalizador.normalizar(new AplicacaoFertilizante(
+                entrada.fertilizante(),
+                doseKgHa,
+                fracao(entrada.percentualN()),
+                fracao(entrada.percentualP2o5()),
+                fracao(entrada.percentualK2o())
+        ));
+    }
+
+    private BigDecimal fracao(BigDecimal percentual) {
+        return percentual == null ? null : percentual.divide(AmoniaMath.CEM);
     }
 
     private BigDecimal doseKgHa(FertilizanteMineralEntrada entrada) {

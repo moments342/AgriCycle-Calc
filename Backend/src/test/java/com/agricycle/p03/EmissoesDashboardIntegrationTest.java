@@ -27,9 +27,9 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
         assertThat(calculado.get("entradaAmonia").get("vinhacas").get(0).get("volume").decimalValue()).isEqualByComparingTo(new BigDecimal("120"));
         assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
-        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.955315"));
-        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
-        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.745315"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("802.359450"));
+        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.371463"));
     }
 
     @Test
@@ -420,8 +420,8 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         ResponseEntity<String> response = putResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entrada-amonia", token, Map.of(
                 "contexto", Map.of("condicaoClimatica", "WARM", "phSolo", new BigDecimal("7.2")),
                 "fertilizantesMinerais", List.of(Map.of(
-                        "fertilizante", "UREA",
-                        "grupoCalculo", "UREA",
+                        "fertilizante", "NPK customizado",
+                        "grupoCalculo", "NPK_FERTILIZER",
                         "quantidade", new BigDecimal("100"),
                         "unidade", "KG_HA"
                 )),
@@ -430,7 +430,7 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         ));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(response).get("message").asText()).contains("percentualN");
+        assertThat(body(response).get("message").asText()).contains("composicao manual");
     }
 
     @Test
@@ -448,12 +448,12 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         JsonNode calculado = postOk("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", token, null);
         assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
         assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
-        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.450000"));
         assertThat(calculado.get("resultado").get("componentes").get("vinhacaKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
         assertThat(calculado.get("resultado").get("componentes").get("manureKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("0.683886"));
-        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.955315"));
-        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
-        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.745315"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("802.359450"));
+        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.371463"));
 
         putOk("/api/fazendas/" + fazenda.get("id").asText(), token, Map.of(
                 "nome", "Fazenda Emissoes Editada",
@@ -464,7 +464,7 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         ));
 
         JsonNode historico = getOk("/api/emissoes/cadastros/" + cadastro.get("id").asText(), token);
-        assertThat(historico.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+        assertThat(historico.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.371463"));
     }
 
     @Test

@@ -37,6 +37,8 @@ export type FertilizanteMineralIntake = {
   unidade: UnidadeAplicacao;
   densidadeKgM3: number | null;
   percentualN: number | null;
+  percentualP2o5: number | null;
+  percentualK2o: number | null;
 };
 
 export type DejetoAnimalIntake = {

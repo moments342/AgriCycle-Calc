@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { EmissoesView } from "./emissionsWorkspace";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
+import type { ComposicaoFertilizante } from "./fertilizantesCatalog";
 
 type View = "painel" | "fazendas" | "emissoes" | "dashboards" | "admin";
 function App() {
@@ -131,6 +132,7 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
   const [fazendas, setFazendas] = useState<Fazenda[]>([]);
   const [talhoes, setTalhoes] = useState<Talhao[]>([]);
   const [culturas, setCulturas] = useState<Cultura[]>([]);
+  const [fertilizantes, setFertilizantes] = useState<ComposicaoFertilizante[]>([]);
   const [cadastros, setCadastros] = useState<CadastroEmissao[]>([]);
   const [semestral, setSemestral] = useState<IndicadorPeriodo[]>([]);
   const [anual, setAnual] = useState<IndicadorPeriodo[]>([]);
@@ -142,12 +144,14 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
     if (isAdmin) return;
     const novasFazendas = await api.listarFazendas(token);
     const novasCulturas = await api.listarCulturas(token);
+    const novosFertilizantes = await api.listarFertilizantes(token);
     const novosTalhoes = (await Promise.all(novasFazendas.map((fazenda) => api.listarTalhoes(token, fazenda.id)))).flat();
     const novosCadastros = await api.listarCadastros(token);
     const dashSemestral = await api.dashboardSemestral(token);
     const dashAnual = await api.dashboardAnual(token);
     setFazendas(novasFazendas);
     setCulturas(novasCulturas);
+    setFertilizantes(novosFertilizantes);
     setTalhoes(novosTalhoes);
     setCadastros(novosCadastros);
     setSemestral(dashSemestral);
@@ -188,7 +192,7 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
         {view === "admin" && <AdminView token={token} />}
         {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
         {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
-        {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} onChange={carregar} />}
+        {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} fertilizantes={fertilizantes} onChange={carregar} />}
         {view === "dashboards" && <DashboardsView semestral={semestral} anual={anual} />}
       </section>
     </main>

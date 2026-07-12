@@ -105,12 +105,12 @@ class FluxoP03IntegrationTest {
         JsonNode calculado = post("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", tokenUsuario, Map.of());
         assertThat(calculado.get("estado").asText()).isEqualTo("CALCULADO");
         assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("amonia-br-v1");
-        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.660000"));
+        assertThat(calculado.get("resultado").get("componentes").get("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("9.450000"));
         assertThat(calculado.get("resultado").get("componentes").get("vinhacaKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("16.611429"));
         assertThat(calculado.get("resultado").get("componentes").get("manureKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("0.683886"));
-        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.955315"));
-        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("808.659450"));
-        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.374379"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(new BigDecimal("26.745315"));
+        assertThat(calculado.get("resultado").get("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo(new BigDecimal("802.359450"));
+        assertThat(calculado.get("resultado").get("porToneladaKgNh3").decimalValue()).isEqualByComparingTo(new BigDecimal("0.371463"));
         BigDecimal porToneladaOriginal = calculado.get("resultado").get("porToneladaKgNh3").decimalValue();
 
         put("/api/fazendas/" + fazenda.get("id").asText(), tokenUsuario, Map.of(

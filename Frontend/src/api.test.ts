@@ -27,6 +27,15 @@ describe("api de emissoes", () => {
     );
   });
 
+  it("consulta o catalogo autenticado de fertilizantes", async () => {
+    await api.listarFertilizantes("token-123");
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    const headers = options?.headers as Headers;
+    expect(url).toBe(`${API_URL}/api/fertilizantes`);
+    expect(headers.get("Authorization")).toBe("Bearer token-123");
+  });
+
   it("salva entrada estruturada de amonia no endpoint atual do backend", async () => {
     const entrada: EntradaAmoniaRequest = {
       contexto: { condicaoClimatica: "WARM", phSolo: 7 },

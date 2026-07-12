@@ -7,6 +7,41 @@ import { AVISO_RESIDUOS_SOLIDOS } from "./residuosSolidosIntake";
 import type { CadastroEmissao } from "./types";
 
 describe("workspace de emissoes", () => {
+  it("usa o catalogo compartilhado no formulario de amonia", () => {
+    const cadastro: CadastroEmissao = {
+      id: "cadastro-amonia",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao",
+      dataReferencia: "2026-07-12",
+      tipoCalculo: "AMONIA_BR",
+      estado: "PRONTO_PARA_CALCULO",
+      status: "ATIVO",
+      resultado: null,
+    };
+
+    const html = renderToStaticMarkup(createElement(EmissoesView, {
+      token: "token",
+      fazendas: [],
+      talhoes: [],
+      cadastros: [cadastro],
+      fertilizantes: [
+        { nome: "Urea", fracaoNitrogenio: 0.45, fracaoP2o5: 0, fracaoK2o: 0, fonte: "MAPA" },
+        { nome: "Di-Ammonium Phosphate (DAP)", fracaoNitrogenio: 0.17, fracaoP2o5: 0.45, fracaoK2o: 0, fonte: "MAPA" },
+      ],
+      onChange: async () => undefined,
+    }));
+
+    expect(html).toContain("Di-Ammonium Phosphate (DAP)");
+    expect(html).toContain("Unspecified / composicao manual");
+    expect(html).toContain("N (%) do catalogo");
+    expect(html).toContain("P2O5 (%) do catalogo");
+    expect(html).toContain("K2O (%) do catalogo");
+    expect(html).toContain("readonly");
+    expect(html).toContain('readonly="" value="0"');
+  });
+
   it("renderiza o formulario declarado e o aviso de que nao ha calculo LCI", () => {
     const cadastro: CadastroEmissao = {
       id: "cadastro-1",

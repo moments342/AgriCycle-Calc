@@ -20,6 +20,7 @@ import type { EntradaNo2Request } from "./no2Intake";
 import type { EntradaOperacoesAgricolasRequest } from "./operacoesAgricolasIntake";
 import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake";
 import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
+import type { ComposicaoFertilizante } from "./fertilizantesCatalog";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
@@ -61,6 +62,7 @@ export const api = {
   atualizarUsuario: (token: string, id: string, input: { papel: string; status: string }) =>
     request<Usuario>(`/api/admin/usuarios/${id}`, { method: "PUT", token, body: JSON.stringify(input) }),
   listarCulturas: (token: string) => request<Cultura[]>("/api/culturas", { token }),
+  listarFertilizantes: (token: string) => request<ComposicaoFertilizante[]>("/api/fertilizantes", { token }),
   listarFazendas: (token: string) => request<Fazenda[]>("/api/fazendas", { token }),
   criarFazenda: (token: string, input: Omit<Fazenda, "id" | "status">) =>
     request<Fazenda>("/api/fazendas", { method: "POST", token, body: JSON.stringify(input) }),

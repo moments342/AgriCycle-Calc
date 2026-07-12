@@ -8,6 +8,8 @@ public record FertilizanteMineralEntrada(
         BigDecimal quantidade,
         UnidadeAplicacao unidade,
         BigDecimal densidadeKgM3,
-        BigDecimal percentualN
+        BigDecimal percentualN,
+        BigDecimal percentualP2o5,
+        BigDecimal percentualK2o
 ) {
 }

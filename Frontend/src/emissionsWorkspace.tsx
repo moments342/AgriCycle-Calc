@@ -1,5 +1,6 @@
 import { useEffect, useState, type SetStateAction } from "react";
 import { api } from "./api";
+import { aplicarComposicaoCatalogada, encontrarComposicaoCatalogada, type ComposicaoFertilizante } from "./fertilizantesCatalog";
 import {
   CATEGORIAS_FATOR_EMISSAO_BIOMASSA,
   TIPOS_RESIDUO_BIOMASSA,
@@ -148,7 +149,7 @@ function updateEmissionIntake<T extends TipoCalculoEmissao>(
   };
 }
 
-function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; onChange: () => Promise<void> }) {
+function EmissoesView({ token, fazendas, talhoes, cadastros, fertilizantes = [], onChange }: { token: string; fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[]; fertilizantes?: ComposicaoFertilizante[]; onChange: () => Promise<void> }) {
   const cadastroInicial = cadastros[0] ?? null;
   const [talhaoId, setTalhaoId] = useState("");
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
@@ -227,7 +228,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, onChange }: { token
       {cadastro && (
         <form className="panel" onSubmit={salvarECalcular}>
           <h2>Entrada de {nomeCalculoSelecionado}</h2>
-          <EmissionCalculationForm tipoCalculo={tipoCalculo} intakes={intakes} setIntakes={setIntakes} />
+          <EmissionCalculationForm tipoCalculo={tipoCalculo} intakes={intakes} setIntakes={setIntakes} fertilizantes={fertilizantes} />
           <div className="actions">
             <button className="primary-button">{moduloSelecionado.actionLabel ?? `Salvar e calcular ${nomeCalculoSelecionado}`}</button>
           </div>
@@ -254,12 +255,13 @@ type EmissionCalculationFormProps = {
   tipoCalculo: TipoCalculoEmissao;
   intakes: EmissionIntakes;
   setIntakes: React.Dispatch<SetStateAction<EmissionIntakes>>;
+  fertilizantes: ComposicaoFertilizante[];
 };
 
 type EmissionIntakeSetter<T extends TipoCalculoEmissao> = React.Dispatch<SetStateAction<EmissionIntakes[T]>>;
 
 type EmissionFormModule<T extends TipoCalculoEmissao> = {
-  render: (intake: EmissionIntakes[T], setIntake: EmissionIntakeSetter<T>) => React.ReactNode;
+  render: (intake: EmissionIntakes[T], setIntake: EmissionIntakeSetter<T>, fertilizantes: ComposicaoFertilizante[]) => React.ReactNode;
 };
 
 const EMISSION_FORM_MODULES = {
@@ -278,18 +280,20 @@ const EMISSION_FORM_MODULES = {
   METAIS_PESADOS: { render: renderMetaisPesadosForm },
 } satisfies { [T in TipoCalculoEmissao]: EmissionFormModule<T> };
 
-function EmissionCalculationForm({ tipoCalculo, intakes, setIntakes }: EmissionCalculationFormProps) {
+function EmissionCalculationForm({ tipoCalculo, intakes, setIntakes, fertilizantes }: EmissionCalculationFormProps) {
   const render = EMISSION_FORM_MODULES[tipoCalculo].render as unknown as (
     intake: never,
     setIntake: React.Dispatch<SetStateAction<never>>,
+    fertilizantes: ComposicaoFertilizante[],
   ) => React.ReactNode;
   const setIntake = updateEmissionIntake(setIntakes, tipoCalculo) as unknown as React.Dispatch<SetStateAction<never>>;
 
-  return <>{render(intakes[tipoCalculo] as never, setIntake)}</>;
+  return <>{render(intakes[tipoCalculo] as never, setIntake, fertilizantes)}</>;
 }
 
-function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetStateAction<AmoniaIntake>>) {
+function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetStateAction<AmoniaIntake>>, fertilizantes: ComposicaoFertilizante[]) {
   const fertilizante = intake.fertilizantesMinerais[0];
+  const composicaoFertilizante = encontrarComposicaoCatalogada(fertilizantes, fertilizante.fertilizante);
   const dejeto = intake.dejetosAnimais[0];
   const vinhaca = intake.vinhacas[0];
   const tiposManureDisponiveis = TIPOS_MANURE.filter((option) => option.grupoAnimal === dejeto.grupoAnimal);
@@ -319,16 +323,46 @@ function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetSta
 
           <h3>Fertilizantes minerais</h3>
           <div className="question-grid">
-            <Input
-              label="Fertilizante aplicado"
-              value={fertilizante.fertilizante}
-              onChange={(fertilizanteAplicado) =>
-                setIntake((state) => ({
-                  ...state,
-                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], fertilizante: fertilizanteAplicado }],
-                }))
-              }
-            />
+            {fertilizantes.length > 0 ? (
+              <label>
+                <span>Fertilizante aplicado</span>
+                <select
+                  value={composicaoFertilizante?.nome ?? "__CUSTOM__"}
+                  onChange={(event) =>
+                    setIntake((state) => {
+                      const atual = state.fertilizantesMinerais[0];
+                      const composicao = fertilizantes.find((item) => item.nome === event.target.value);
+                      return {
+                        ...state,
+                        fertilizantesMinerais: [composicao
+                          ? aplicarComposicaoCatalogada(atual, composicao)
+                          : {
+                              ...atual,
+                              fertilizante: "Unspecified",
+                              percentualN: null,
+                              percentualP2o5: null,
+                              percentualK2o: null,
+                            }],
+                      };
+                    })
+                  }
+                >
+                  {fertilizantes.map((item) => <option key={item.nome} value={item.nome}>{item.nome}</option>)}
+                  <option value="__CUSTOM__">Unspecified / composicao manual</option>
+                </select>
+              </label>
+            ) : (
+              <Input
+                label="Fertilizante aplicado"
+                value={fertilizante.fertilizante}
+                onChange={(fertilizanteAplicado) =>
+                  setIntake((state) => ({
+                    ...state,
+                    fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], fertilizante: fertilizanteAplicado }],
+                  }))
+                }
+              />
+            )}
             <label>
               <span>Grupo de calculo</span>
               <select
@@ -369,12 +403,35 @@ function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetSta
               </select>
             </label>
             <NumberInput
-              label="N (%)"
+              label={composicaoFertilizante ? "N (%) do catalogo" : "N (%) da composicao manual"}
               value={fertilizante.percentualN ?? 0}
+              readOnly={Boolean(composicaoFertilizante)}
               onChange={(percentualN) =>
                 setIntake((state) => ({
                   ...state,
                   fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], percentualN }],
+                }))
+              }
+            />
+            <NumberInput
+              label={composicaoFertilizante ? "P2O5 (%) do catalogo" : "P2O5 (%) da composicao manual"}
+              value={fertilizante.percentualP2o5 ?? 0}
+              readOnly={Boolean(composicaoFertilizante)}
+              onChange={(percentualP2o5) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], percentualP2o5 }],
+                }))
+              }
+            />
+            <NumberInput
+              label={composicaoFertilizante ? "K2O (%) do catalogo" : "K2O (%) da composicao manual"}
+              value={fertilizante.percentualK2o ?? 0}
+              readOnly={Boolean(composicaoFertilizante)}
+              onChange={(percentualK2o) =>
+                setIntake((state) => ({
+                  ...state,
+                  fertilizantesMinerais: [{ ...state.fertilizantesMinerais[0], percentualK2o }],
                 }))
               }
             />
@@ -2305,11 +2362,11 @@ function Input({ label, value, onChange, required = true }: { label: string; val
   );
 }
 
-function NumberInput({ label, value, onChange, required = true }: { label: string; value: number; onChange: (value: number) => void; required?: boolean }) {
+function NumberInput({ label, value, onChange, required = true, readOnly = false }: { label: string; value: number; onChange: (value: number) => void; required?: boolean; readOnly?: boolean }) {
   return (
     <label>
       <span>{label}</span>
-      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required={required} />
+      <input type="number" step="0.01" value={Number.isFinite(value) ? value : ""} onChange={(event) => onChange(Number(event.target.value))} required={required} readOnly={readOnly} />
     </label>
   );
 }
