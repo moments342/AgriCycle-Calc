@@ -22,7 +22,9 @@ import type { EntradaPesticidasPestLciRequest } from "./pesticidasPestLciIntake"
 import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 import type { ComposicaoFertilizante } from "./fertilizantesCatalog";
 
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+const API_HOST = import.meta.env.VITE_API_HOST;
+
+export const API_URL = import.meta.env.VITE_API_URL ?? (API_HOST ? `https://${API_HOST}` : "http://localhost:8080");
 
 async function request<T>(path: string, options: RequestInit & { token?: string } = {}): Promise<T> {
   const headers = new Headers(options.headers);

@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: agricycle-api-moments342
+    runtime: docker
+    plan: free
+    rootDir: Backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agricycle-db-moments342
+          property: connectionString
+      - key: DB_USERNAME
+        fromDatabase:
+          name: agricycle-db-moments342
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: agricycle-db-moments342
+          property: password
+      - key: APP_CORS_ORIGENS
+        fromService:
+          type: web
+          name: agricycle-web-moments342
+          property: host
+      - key: APP_ADMIN_EMAIL
+        value: demo@agricycle.com.br
+      - key: APP_ADMIN_SENHA
+        sync: false
+      - key: APP_ADMIN_NOME
+        value: Demonstracao Agricycle
+      - key: JAVA_TOOL_OPTIONS
+        value: -Xms128m -Xmx384m
+
+  - type: web
+    name: agricycle-web-moments342
+    runtime: static
+    rootDir: Frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_HOST
+        fromService:
+          type: web
+          name: agricycle-api-moments342
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: agricycle-db-moments342
+    plan: free
+    databaseName: agricycle
+    user: agricycle

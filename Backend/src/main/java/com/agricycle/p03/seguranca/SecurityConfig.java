@@ -47,12 +47,20 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource(@Value("${app.seguranca.cors-origens:}") String origens) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(origens.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList());
+        configuration.setAllowedOrigins(Arrays.stream(origens.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .map(SecurityConfig::normalizarOrigem)
+                .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    static String normalizarOrigem(String origem) {
+        return origem.contains("://") ? origem : "https://" + origem;
     }
 }
