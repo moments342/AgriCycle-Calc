@@ -2339,7 +2339,6 @@ function renderAmoniaResult(resultado: EmissionResult) {
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <header className="page-header">
-      <p className="eyebrow">P0.3</p>
       <h1>{title}</h1>
       <p>{subtitle}</p>
     </header>

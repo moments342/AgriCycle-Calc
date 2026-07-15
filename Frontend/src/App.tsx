@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import agricycleLogo from "../../agricycle-logo.svg";
 import { api } from "./api";
 import { EmissoesView } from "./emissionsWorkspace";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
@@ -66,11 +67,19 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
 
   return (
     <main className="login-page">
+      <div className="login-landscape" aria-hidden="true">
+        <span>solo</span>
+        <span>ciclo</span>
+        <span>resultado</span>
+      </div>
       <section className="login-panel">
-        <div>
-          <p className="eyebrow">AgriCycle P0.3</p>
-          <h1>Entrar</h1>
-          <p className="muted">Acesso criado pela administracao.</p>
+        <div className="login-brand">
+          <img src={agricycleLogo} alt="AgriCycle" />
+          <span>Gestão ambiental agrícola</span>
+        </div>
+        <div className="login-intro">
+          <h1>Entre para acompanhar sua operação.</h1>
+          <p>Dados do campo, cálculos ambientais e indicadores reunidos em um só lugar.</p>
         </div>
         <form className="form-grid" onSubmit={submit}>
           <label>
@@ -84,6 +93,7 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
           {erro && <p className="error">{erro}</p>}
           <button className="primary-button" disabled={carregando}>{carregando ? "Entrando..." : "Entrar"}</button>
         </form>
+        <p className="login-footnote">O acesso é criado pela administração da sua operação.</p>
       </section>
     </main>
   );
@@ -106,9 +116,20 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
 
   return (
     <main className="login-page">
+      <div className="login-landscape" aria-hidden="true">
+        <span>acesso</span>
+        <span>segurança</span>
+        <span>continuidade</span>
+      </div>
       <section className="login-panel">
-        <p className="eyebrow">Primeiro acesso</p>
-        <h1>Trocar senha</h1>
+        <div className="login-brand">
+          <img src={agricycleLogo} alt="AgriCycle" />
+          <span>Primeiro acesso</span>
+        </div>
+        <div className="login-intro">
+          <h1>Proteja seu acesso.</h1>
+          <p>Defina uma senha pessoal para continuar até o painel da sua operação.</p>
+        </div>
         <form className="form-grid" onSubmit={submit}>
           <label>
             <span>Senha temporaria</span>
@@ -174,39 +195,89 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div>
-          <strong>AgriCycle</strong>
-          <small>{usuario.nome}</small>
+        <div className="sidebar-brand">
+          <img src={agricycleLogo} alt="AgriCycle" />
+          <p>Inteligência ambiental para decisões no campo.</p>
         </div>
-        <nav>
-          {nav.map((item) => (
-            <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>
-              {item.label}
+        <nav aria-label="Navegação principal">
+          {nav.map((item, index) => (
+            <button
+              key={item.id}
+              className={view === item.id ? "active" : ""}
+              onClick={() => setView(item.id)}
+              aria-current={view === item.id ? "page" : undefined}
+            >
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <strong>{item.label}</strong>
             </button>
           ))}
         </nav>
-        <button className="ghost-button" onClick={onLogout}>Sair</button>
+        <div className="sidebar-account">
+          <div>
+            <span>Conta ativa</span>
+            <strong>{usuario.nome}</strong>
+            <small>{isAdmin ? "Administrador" : "Operação agrícola"}</small>
+          </div>
+          <button className="ghost-button" onClick={onLogout}>Encerrar sessão</button>
+        </div>
       </aside>
       <section className="content">
-        {erro && <p className="error">{erro}</p>}
-        {view === "admin" && <AdminView token={token} />}
-        {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
-        {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
-        {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} fertilizantes={fertilizantes} onChange={carregar} />}
-        {view === "dashboards" && <DashboardsView semestral={semestral} anual={anual} />}
+        <div className="content-frame">
+          {erro && <p className="error">{erro}</p>}
+          {view === "admin" && <AdminView token={token} />}
+          {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
+          {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
+          {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} fertilizantes={fertilizantes} onChange={carregar} />}
+          {view === "dashboards" && <DashboardsView semestral={semestral} anual={anual} />}
+        </div>
       </section>
     </main>
   );
 }
 
 function Painel({ fazendas, talhoes, cadastros }: { fazendas: Fazenda[]; talhoes: Talhao[]; cadastros: CadastroEmissao[] }) {
+  const calculados = cadastros.filter((cadastro) => cadastro.estado === "CALCULADO").length;
+  const percentualCalculado = cadastros.length === 0 ? 0 : Math.round((calculados / cadastros.length) * 100);
+  const hectaresProdutivos = fazendas.reduce((total, fazenda) => total + fazenda.hectaresProdutivos, 0);
+  const recentes = cadastros.slice(0, 4);
+
   return (
-    <section>
-      <Header title="Painel" subtitle="Resumo operacional do P0.3" />
+    <section className="page-view">
+      <Header title="Visão geral" subtitle="Uma leitura direta da sua operação ambiental." />
+      <div className="overview-board">
+        <div className="overview-copy">
+          <p>{fazendas.length > 0 ? `${formatNumber(hectaresProdutivos)} hectares produtivos monitorados` : "Sua operação começa aqui"}</p>
+          <h2>{fazendas.length > 0 ? "Do campo ao indicador." : "Seu inventário começa no campo."}</h2>
+          <span>{cadastros.length > 0 ? `${calculados} de ${cadastros.length} cadastros ambientais já foram calculados.` : "Os resultados aparecerão aqui conforme os cadastros forem calculados."}</span>
+        </div>
+        <div className="calculation-progress" style={{ "--progress": `${percentualCalculado * 3.6}deg` } as React.CSSProperties}>
+          <strong>{percentualCalculado}%</strong>
+          <span>processado</span>
+        </div>
+      </div>
       <div className="kpi-grid">
-        <Kpi label="Fazendas" value={fazendas.length} />
-        <Kpi label="Talhoes" value={talhoes.length} />
-        <Kpi label="Cadastros calculados" value={cadastros.filter((cadastro) => cadastro.estado === "CALCULADO").length} />
+        <Kpi index="01" label="Fazendas" value={fazendas.length} note="unidades acompanhadas" />
+        <Kpi index="02" label="Talhões" value={talhoes.length} note="áreas produtivas mapeadas" />
+        <Kpi index="03" label="Cálculos" value={calculados} note="cadastros concluídos" />
+      </div>
+      <div className="panel activity-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Atividade recente</h2>
+            <p>Últimos registros ambientais da operação.</p>
+          </div>
+          <span>{cadastros.length} registros</span>
+        </div>
+        <div className="table-list">
+          {recentes.length === 0 && <div className="empty-inline">Nenhum cadastro ambiental registrado até agora.</div>}
+          {recentes.map((cadastro) => (
+            <article key={cadastro.id}>
+              <strong>{cadastro.fazendaNome} · {cadastro.talhaoNome}</strong>
+              <span>{cadastro.dataReferencia} · {cadastro.tipoCalculo.replace(/_/g, " ")}</span>
+              <small>{cadastro.estado === "CALCULADO" ? "Resultado disponível" : "Aguardando cálculo"}</small>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -364,16 +435,23 @@ function AdminView({ token }: { token: string }) {
 }
 
 function DashboardList({ title, data }: { title: string; data: IndicadorPeriodo[] }) {
+  const maiorTotal = Math.max(...data.map((item) => item.totalKgNh3Talhao), 0);
+
   return (
-    <div className="panel">
+    <div className="panel dashboard-panel">
       <h2>{title}</h2>
       <div className="table-list">
         {data.length === 0 && <span className="muted">Sem dados calculados.</span>}
         {data.map((item) => (
-          <article key={item.rotulo}>
-            <strong>{item.rotulo}</strong>
-            <span>Total: {formatNumber(item.totalKgNh3Talhao)} kg NH3</span>
-            <small>ha: {formatNumber(item.totalKgNh3Ha)} kg NH3/ha | t: {formatNumber(item.porToneladaKgNh3)} kg NH3/t | cadastros: {item.cadastros}</small>
+          <article className="dashboard-row" key={item.rotulo}>
+            <div>
+              <strong>{item.rotulo}</strong>
+              <span>{formatNumber(item.totalKgNh3Talhao)} kg NH3</span>
+            </div>
+            <div className="data-track" aria-hidden="true">
+              <i style={{ width: `${maiorTotal > 0 ? Math.max((item.totalKgNh3Talhao / maiorTotal) * 100, 3) : 0}%` }} />
+            </div>
+            <small>{formatNumber(item.totalKgNh3Ha)} kg NH3/ha · {formatNumber(item.porToneladaKgNh3)} kg NH3/t · {item.cadastros} cadastros</small>
           </article>
         ))}
       </div>
@@ -384,18 +462,21 @@ function DashboardList({ title, data }: { title: string; data: IndicadorPeriodo[
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <header className="page-header">
-      <p className="eyebrow">P0.3</p>
       <h1>{title}</h1>
       <p>{subtitle}</p>
     </header>
   );
 }
 
-function Kpi({ label, value }: { label: string; value: number }) {
+function Kpi({ index, label, value, note }: { index: string; label: string; value: number; note: string }) {
   return (
     <div className="kpi">
-      <span>{label}</span>
-      <strong>{value}</strong>
+      <span className="kpi-index">{index}</span>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{note}</small>
+      </div>
     </div>
   );
 }
