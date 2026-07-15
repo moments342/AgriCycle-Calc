@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.n2oar;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -136,18 +137,18 @@ public class MotorN2OAr {
         if (entrada.culturaFcr() == null || entrada.rendimentoFrescoKgHa() == null) {
             return new ValorComOrigem(N2OArMath.ZERO, "NAO_INFORMADO");
         }
-        CulturaFcrN2OAr cultura = entrada.culturaFcr();
+        PerfilFcrCultura cultura = entrada.culturaFcr();
         BigDecimal fracaoMateriaSeca = entrada.fracaoMateriaSecaManual() == null
                 || entrada.fracaoMateriaSecaManual().compareTo(N2OArMath.ZERO) == 0
-                ? cultura.fracaoMateriaSeca()
+                ? cultura.getFracaoMateriaSeca()
                 : entrada.fracaoMateriaSecaManual();
         BigDecimal rendimentoMateriaSeca = entrada.rendimentoFrescoKgHa().multiply(fracaoMateriaSeca);
-        BigDecimal biomassaResiduoAcimaSolo = rendimentoMateriaSeca.multiply(cultura.razaoResiduoAcimaSolo());
+        BigDecimal biomassaResiduoAcimaSolo = rendimentoMateriaSeca.multiply(cultura.getRazaoResiduoAcimaSolo());
         BigDecimal biomassaAcimaSoloTotal = rendimentoMateriaSeca.add(
-                cultura.razaoResiduoAcimaSolo().multiply(rendimentoMateriaSeca)
+                cultura.getRazaoResiduoAcimaSolo().multiply(rendimentoMateriaSeca)
         );
         BigDecimal biomassaAbaixoSolo = biomassaAcimaSoloTotal
-                .multiply(cultura.razaoBiomassaAbaixoSolo())
+                .multiply(cultura.getRazaoBiomassaAbaixoSolo())
                 .multiply(fracaoAreaRenovada(entrada));
         BigDecimal fracaoQueimada = N2OArMath.dividirOuZero(
                 N2OArMath.zeroSeNulo(entrada.areaQueimadaHa()),
@@ -160,9 +161,9 @@ public class MotorN2OAr {
                 .subtract(N2OArMath.zeroSeNulo(entrada.fracaoResiduosRemovida()))
                 .subtract(fracaoQueimada.multiply(fatorCombustao));
         BigDecimal nitrogenioAcimaSolo = biomassaResiduoAcimaSolo
-                .multiply(cultura.nitrogenioAcimaSolo())
+                .multiply(cultura.getNitrogenioAcimaSolo())
                 .multiply(fracaoDisponivelAcimaSolo);
-        BigDecimal nitrogenioAbaixoSolo = biomassaAbaixoSolo.multiply(cultura.nitrogenioAbaixoSolo());
+        BigDecimal nitrogenioAbaixoSolo = biomassaAbaixoSolo.multiply(cultura.getNitrogenioAbaixoSolo());
         return new ValorComOrigem(nitrogenioAcimaSolo.add(nitrogenioAbaixoSolo), "FCR_DATA");
     }
 

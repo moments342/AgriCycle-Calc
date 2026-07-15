@@ -1,11 +1,13 @@
 package com.agricycle.p03.emissoes.carbonouptake;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
+
 import java.math.BigDecimal;
 import java.util.List;
 
 public record CarbonUptakeResultado(
         String versaoMotor,
-        CulturaFcrCarbonUptake culturaFcr,
+        PerfilFcrCultura culturaFcr,
         String nomeCulturaFcr,
         BigDecimal rendimentoFrescoKgHa,
         BigDecimal fracaoMateriaSeca,

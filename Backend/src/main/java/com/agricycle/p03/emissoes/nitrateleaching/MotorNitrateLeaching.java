@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.nitrateleaching;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.agricycle.p03.emissoes.territorializacao.CatalogoFatoresRegionais;
 import com.agricycle.p03.emissoes.territorializacao.FatorRegional;
 import org.springframework.stereotype.Component;
@@ -195,18 +196,18 @@ public class MotorNitrateLeaching {
         if (entrada.culturaFcr() == null || entrada.rendimentoFrescoKgHa() == null) {
             return new ValorComOrigem(NitrateLeachingMath.ZERO, "NAO_INFORMADO");
         }
-        CulturaFcrNitrateLeaching cultura = entrada.culturaFcr();
+        PerfilFcrCultura cultura = entrada.culturaFcr();
         BigDecimal fracaoMateriaSeca = entrada.fracaoMateriaSecaManual() == null
                 || entrada.fracaoMateriaSecaManual().compareTo(NitrateLeachingMath.ZERO) == 0
-                ? cultura.fracaoMateriaSeca()
+                ? cultura.getFracaoMateriaSeca()
                 : entrada.fracaoMateriaSecaManual();
         BigDecimal rendimentoMateriaSeca = entrada.rendimentoFrescoKgHa().multiply(fracaoMateriaSeca);
-        BigDecimal biomassaResiduoAcimaSolo = rendimentoMateriaSeca.multiply(cultura.razaoResiduoAcimaSolo());
+        BigDecimal biomassaResiduoAcimaSolo = rendimentoMateriaSeca.multiply(cultura.getRazaoResiduoAcimaSolo());
         BigDecimal biomassaAcimaSoloTotal = rendimentoMateriaSeca.add(
-                cultura.razaoResiduoAcimaSolo().multiply(rendimentoMateriaSeca)
+                cultura.getRazaoResiduoAcimaSolo().multiply(rendimentoMateriaSeca)
         );
         BigDecimal biomassaAbaixoSolo = biomassaAcimaSoloTotal
-                .multiply(cultura.razaoBiomassaAbaixoSolo())
+                .multiply(cultura.getRazaoBiomassaAbaixoSolo())
                 .multiply(fracaoAreaRenovada(entrada));
         BigDecimal fracaoQueimada = NitrateLeachingMath.dividirOuZero(
                 NitrateLeachingMath.zeroSeNulo(entrada.areaQueimadaHa()),
@@ -219,9 +220,9 @@ public class MotorNitrateLeaching {
                 .subtract(NitrateLeachingMath.zeroSeNulo(entrada.fracaoResiduosRemovida()))
                 .subtract(fracaoQueimada.multiply(fatorCombustao));
         BigDecimal nitrogenioAcimaSolo = biomassaResiduoAcimaSolo
-                .multiply(cultura.nitrogenioAcimaSolo())
+                .multiply(cultura.getNitrogenioAcimaSolo())
                 .multiply(fracaoDisponivelAcimaSolo);
-        BigDecimal nitrogenioAbaixoSolo = biomassaAbaixoSolo.multiply(cultura.nitrogenioAbaixoSolo());
+        BigDecimal nitrogenioAbaixoSolo = biomassaAbaixoSolo.multiply(cultura.getNitrogenioAbaixoSolo());
         return new ValorComOrigem(nitrogenioAcimaSolo.add(nitrogenioAbaixoSolo), "FCR_DATA");
     }
 

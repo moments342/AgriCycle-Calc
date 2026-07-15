@@ -37,6 +37,16 @@ export type Cultura = {
   id: string;
   codigo: string;
   nome: string;
+  perfilFcr: PerfilFcrCultura | null;
+};
+
+export type PerfilFcrCultura = {
+  codigo: CulturaFcrCarbonUptake;
+  nitrogenioAcimaSolo: number;
+  nitrogenioAbaixoSolo: number;
+  razaoResiduoAcimaSolo: number;
+  razaoBiomassaAbaixoSolo: number;
+  fracaoMateriaSeca: number;
 };
 
 export type Fazenda = {

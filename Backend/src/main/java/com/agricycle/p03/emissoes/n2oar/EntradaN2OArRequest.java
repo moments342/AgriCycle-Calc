@@ -1,12 +1,14 @@
 package com.agricycle.p03.emissoes.n2oar;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
+
 import java.math.BigDecimal;
 
 public record EntradaN2OArRequest(
         BigDecimal nitrogenioFertilizantesMineraisKgN,
         BigDecimal nitrogenioFontesOrganicasKgN,
         BigDecimal nitrogenioResiduosCulturaKgN,
-        CulturaFcrN2OAr culturaFcr,
+        PerfilFcrCultura culturaFcr,
         BigDecimal rendimentoFrescoKgHa,
         BigDecimal fracaoMateriaSecaManual,
         BigDecimal fracaoResiduosRemovida,
@@ -26,4 +28,33 @@ public record EntradaN2OArRequest(
         BigDecimal nitrogenioPastejoIndiretoKgN,
         BigDecimal nitratoLixiviadoTotalKgNo3
 ) {
+    public EntradaN2OArRequest comCulturaDoTalhao(PerfilFcrCultura perfilFcrTalhao) {
+        if (culturaFcr != null || perfilFcrTalhao == null) {
+            return this;
+        }
+        return new EntradaN2OArRequest(
+                nitrogenioFertilizantesMineraisKgN,
+                nitrogenioFontesOrganicasKgN,
+                nitrogenioResiduosCulturaKgN,
+                perfilFcrTalhao,
+                rendimentoFrescoKgHa,
+                fracaoMateriaSecaManual,
+                fracaoResiduosRemovida,
+                areaQueimadaHa,
+                hectaresProdutivos,
+                tipoResiduoQueimado,
+                fracaoAreaRenovadaAnualmente,
+                perdaCarbonoSoloTC,
+                relacaoCnMateriaOrganicaSolo,
+                areaSoloOrganicoHa,
+                tipoSoloOrganico,
+                nitrogenioUrinaEstercoCppKgN,
+                nitrogenioUrinaEstercoSoKgN,
+                emissaoNh3MineralKg,
+                emissaoNh3OrganicoVinhacaKg,
+                nitrogenioOrganicoAplicadoParaVolatilizacaoKgN,
+                nitrogenioPastejoIndiretoKgN,
+                nitratoLixiviadoTotalKgNo3
+        );
+    }
 }

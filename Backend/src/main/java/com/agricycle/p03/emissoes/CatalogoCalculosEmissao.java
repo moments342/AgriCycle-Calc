@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
 import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
 import com.agricycle.p03.emissoes.biomassaqueimada.EntradaBiomassaQueimadaRequest;
@@ -71,15 +72,17 @@ class CatalogoCalculosEmissao {
         }
     }
 
-    Object normalizarEntrada(TipoCalculoEmissao tipo, Object entrada, ObjectMapper objectMapper) {
-        return normalizarEntrada(exigir(tipo), entrada, objectMapper);
+    Object normalizarEntrada(CadastroEmissao cadastro, TipoCalculoEmissao tipo, Object entrada, ObjectMapper objectMapper) {
+        Calculo<?> calculo = exigir(tipo);
+        return prepararEntrada(calculo, cadastro, normalizarEntrada(calculo, entrada, objectMapper));
     }
 
     Object entradaDoCadastro(CadastroEmissao cadastro, ObjectMapper objectMapper) {
         if (cadastro.getEntradaJson() == null || cadastro.getEntradaJson().isBlank()) {
             return null;
         }
-        return lerEntrada(exigir(cadastro.getTipoCalculo()), cadastro.getEntradaJson(), objectMapper);
+        Calculo<?> calculo = exigir(cadastro.getTipoCalculo());
+        return prepararEntrada(calculo, cadastro, lerEntrada(calculo, cadastro.getEntradaJson(), objectMapper));
     }
 
     EntradasCalculoEmissao entradasDoCadastro(CadastroEmissao cadastro, ObjectMapper objectMapper) {
@@ -87,7 +90,7 @@ class CatalogoCalculosEmissao {
             return EntradasCalculoEmissao.vazias();
         }
         Calculo<?> calculo = exigir(cadastro.getTipoCalculo());
-        Object entrada = lerEntrada(calculo, cadastro.getEntradaJson(), objectMapper);
+        Object entrada = prepararEntrada(calculo, cadastro, lerEntrada(calculo, cadastro.getEntradaJson(), objectMapper));
         return toEntradas(calculo, entrada);
     }
 
@@ -115,6 +118,7 @@ class CatalogoCalculosEmissao {
                 EntradaCarbonUptakeRequest.class,
                 EntradasCalculoEmissao::carbonUptake,
                 "Informe a entrada estruturada de Carbon Uptake antes de calcular.",
+                (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
         );
     }
@@ -175,6 +179,7 @@ class CatalogoCalculosEmissao {
                 EntradaN2OArRequest.class,
                 EntradasCalculoEmissao::n2oAr,
                 "Informe a entrada estruturada de N2O Ar antes de calcular.",
+                (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
         );
     }
@@ -185,6 +190,7 @@ class CatalogoCalculosEmissao {
                 EntradaNitrateLeachingRequest.class,
                 EntradasCalculoEmissao::nitrateLeaching,
                 "Informe a entrada estruturada de Nitrate Leaching antes de calcular.",
+                (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (cadastro, entrada) -> motor.calcular(entrada, cadastro.getTalhao().getHectares(), cadastro.getFazenda().getProdutividadeTonHa())
         );
     }
@@ -256,6 +262,14 @@ class CatalogoCalculosEmissao {
         return calculo.toEntradas().apply(calculo.entradaClass().cast(entrada));
     }
 
+    private <E> E prepararEntrada(Calculo<E> calculo, CadastroEmissao cadastro, Object entrada) {
+        return calculo.prepararEntrada().apply(cadastro, calculo.entradaClass().cast(entrada));
+    }
+
+    private PerfilFcrCultura perfilFcrDoTalhao(CadastroEmissao cadastro) {
+        return cadastro.getTalhao().getCultura().getPerfilFcr();
+    }
+
     private <E> Object calcular(Calculo<E> calculo, CadastroEmissao cadastro, Object entrada) {
         return calculo.calcular().apply(cadastro, calculo.entradaClass().cast(entrada));
     }
@@ -265,7 +279,17 @@ class CatalogoCalculosEmissao {
             Class<E> entradaClass,
             Function<E, EntradasCalculoEmissao> toEntradas,
             String mensagemEntradaAusente,
+            BiFunction<CadastroEmissao, E, E> prepararEntrada,
             BiFunction<CadastroEmissao, E, Object> calcular
     ) {
+        private Calculo(
+                TipoCalculoEmissao tipo,
+                Class<E> entradaClass,
+                Function<E, EntradasCalculoEmissao> toEntradas,
+                String mensagemEntradaAusente,
+                BiFunction<CadastroEmissao, E, Object> calcular
+        ) {
+            this(tipo, entradaClass, toEntradas, mensagemEntradaAusente, (cadastro, entrada) -> entrada, calcular);
+        }
     }
 }

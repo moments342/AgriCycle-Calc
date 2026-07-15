@@ -19,5 +19,11 @@ public class CulturaSeed implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         culturaRepository.findByCodigo("cana-de-acucar")
                 .orElseGet(() -> culturaRepository.save(new Cultura("cana-de-acucar", "Cana-de-acucar")));
+        for (PerfilFcrCultura perfilFcr : PerfilFcrCultura.values()) {
+            Cultura cultura = culturaRepository.findByCodigo(perfilFcr.getCodigoCultura())
+                    .orElseGet(() -> new Cultura(perfilFcr));
+            cultura.sincronizar(perfilFcr);
+            culturaRepository.save(cultura);
+        }
     }
 }

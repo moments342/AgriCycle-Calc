@@ -620,7 +620,7 @@ function renderCarbonUptakeForm(carbonIntake: CarbonUptakeIntake, setCarbonIntak
                       }))
                     }
                   >
-                    <option value="">Usar fracao manual</option>
+                    <option value="">Usar cultura do talhao</option>
                     {CULTURAS_FCR_CARBON_UPTAKE.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
@@ -907,7 +907,7 @@ function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatc
                       }))
                     }
                   >
-                    <option value="">Nao calcular FCR</option>
+                    <option value="">Usar cultura do talhao</option>
                     {CULTURAS_FCR_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
@@ -1267,7 +1267,7 @@ function renderNitrateLeachingForm(nitrateLeachingIntake: NitrateLeachingIntake,
                       }))
                     }
                   >
-                    <option value="">Nao calcular residuos por cultura</option>
+                    <option value="">Usar cultura do talhao</option>
                     {CULTURAS_FCR_NITRATE_LEACHING.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>

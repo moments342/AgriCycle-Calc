@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.carbonouptake;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -14,7 +15,7 @@ class MotorCarbonUptakeTest {
     @Test
     void calculaCapturaComFracaoDryDaTabelaFcrECarbonoPadrao() {
         CarbonUptakeResultado resultado = motor.calcular(new EntradaCarbonUptakeRequest(
-                CulturaFcrCarbonUptake.MAIZE,
+                PerfilFcrCultura.MAIZE,
                 new BigDecimal("10000"),
                 null,
                 null

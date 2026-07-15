@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.n2oar;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -64,7 +65,7 @@ class MotorN2OArTest {
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 null,
-                CulturaFcrN2OAr.MAIZE,
+                PerfilFcrCultura.MAIZE,
                 new BigDecimal("10000"),
                 null,
                 new BigDecimal("0.2"),

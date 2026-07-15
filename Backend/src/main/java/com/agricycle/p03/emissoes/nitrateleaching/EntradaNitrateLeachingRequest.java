@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.nitrateleaching;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
+
 import java.math.BigDecimal;
 
 public record EntradaNitrateLeachingRequest(
@@ -25,7 +27,7 @@ public record EntradaNitrateLeachingRequest(
         BigDecimal vinhacaKgNHa,
         BigDecimal nitrogenioPastejoKgNHa,
         BigDecimal nitrogenioResiduosCulturaKgNHa,
-        CulturaFcrNitrateLeaching culturaFcr,
+        PerfilFcrCultura culturaFcr,
         BigDecimal rendimentoFrescoKgHa,
         BigDecimal fracaoMateriaSecaManual,
         BigDecimal fracaoResiduosRemovida,
@@ -37,6 +39,47 @@ public record EntradaNitrateLeachingRequest(
         BigDecimal relacaoCnMateriaOrganicaSolo,
         String unidadeTerritorialRegional
 ) {
+    public EntradaNitrateLeachingRequest comCulturaDoTalhao(PerfilFcrCultura perfilFcrTalhao) {
+        if (culturaFcr != null || perfilFcrTalhao == null) {
+            return this;
+        }
+        return new EntradaNitrateLeachingRequest(
+                irrigacaoMmAno,
+                precipitacaoMmAno,
+                teorArgilaPercentual,
+                profundidadeRaizM,
+                carbonoOrganicoSolo,
+                nitrogenioAbsorvidoCulturaKgNHa,
+                suprimentoNitrogenioManualKgNHa,
+                nitrogenioMineralKgNHa,
+                cattleLiquidManureKgNHa,
+                cattleSlurryKgNHa,
+                cattleStapleManureKgNHa,
+                cattleLooseHousingManureKgNHa,
+                layingHenLitterKgNHa,
+                broilerLitterKgNHa,
+                layingHenManureKgNHa,
+                pigLiquidManureKgNHa,
+                pigSolidManureKgNHa,
+                pulletLitterKgNHa,
+                filterCakeKgNHa,
+                vinhacaKgNHa,
+                nitrogenioPastejoKgNHa,
+                nitrogenioResiduosCulturaKgNHa,
+                perfilFcrTalhao,
+                rendimentoFrescoKgHa,
+                fracaoMateriaSecaManual,
+                fracaoResiduosRemovida,
+                areaQueimadaHa,
+                hectaresProdutivos,
+                tipoResiduoQueimado,
+                fracaoAreaRenovadaAnualmente,
+                perdaCarbonoSoloTC,
+                relacaoCnMateriaOrganicaSolo,
+                unidadeTerritorialRegional
+        );
+    }
+
     public EntradaNitrateLeachingRequest(
             BigDecimal irrigacaoMmAno,
             BigDecimal precipitacaoMmAno,
@@ -60,7 +103,7 @@ public record EntradaNitrateLeachingRequest(
             BigDecimal vinhacaKgNHa,
             BigDecimal nitrogenioPastejoKgNHa,
             BigDecimal nitrogenioResiduosCulturaKgNHa,
-            CulturaFcrNitrateLeaching culturaFcr,
+            PerfilFcrCultura culturaFcr,
             BigDecimal rendimentoFrescoKgHa,
             BigDecimal fracaoMateriaSecaManual,
             BigDecimal fracaoResiduosRemovida,

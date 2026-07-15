@@ -76,12 +76,7 @@ export const EMISSION_CALCULATION_MODULES = [
     label: "Carbon Uptake",
     createInitialIntake: criarCarbonUptakeIntakeInicial,
     submit: (token, cadastroId, intake) => api.salvarECalcularCarbonUptake(token, cadastroId, toEntradaCarbonUptakeRequest(intake)),
-    validate: (intake) => {
-      const entrada = toEntradaCarbonUptakeRequest(intake);
-      return !entrada.culturaFcr && !entrada.fracaoMateriaSecaManual
-        ? "Informe uma cultura FCR ou a fracao de materia seca manual."
-        : null;
-    },
+    validate: () => null,
   },
   {
     tipo: "CO2_FOSSIL",
@@ -154,7 +149,7 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarECalcularN2OAr(token, cadastroId, toEntradaN2OArRequest(intake)),
     validate: (intake) => {
       const entrada = toEntradaN2OArRequest(intake);
-      const temFcrCalculavel = entrada.culturaFcr !== null && entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
+      const temFcrCalculavel = entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
       return somaCamposNumericosN2OAr(entrada) <= 0 && !temFcrCalculavel
         ? "Informe pelo menos uma entrada de nitrogenio, FCR, NH3 ou nitrato para calcular N2O Ar."
         : null;
@@ -167,7 +162,7 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarECalcularNitrateLeaching(token, cadastroId, toEntradaNitrateLeachingRequest(intake)),
     validate: (intake) => {
       const entrada = toEntradaNitrateLeachingRequest(intake);
-      const temFcrCalculavel = entrada.culturaFcr !== null && entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
+      const temFcrCalculavel = entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
       return somaCamposNumericosNitrateLeaching(entrada) <= 0 && !temFcrCalculavel
         ? "Informe agua/solo/nitrogenio ou dados de residuos de cultura para calcular Nitrate Leaching."
         : null;

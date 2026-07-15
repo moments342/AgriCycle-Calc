@@ -56,7 +56,7 @@ export type EntradaCarbonUptakeRequest = CarbonUptakeIntake;
 
 export function criarCarbonUptakeIntakeInicial(): CarbonUptakeIntake {
   return {
-    culturaFcr: "MAIZE",
+    culturaFcr: null,
     rendimentoFrescoKgHa: 0,
     fracaoMateriaSecaManual: null,
     fracaoCarbonoMateriaSeca: null,

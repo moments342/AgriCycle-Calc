@@ -1,5 +1,6 @@
 package com.agricycle.p03.emissoes.nitrateleaching;
 
+import com.agricycle.p03.culturas.PerfilFcrCultura;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -89,7 +90,7 @@ class MotorNitrateLeachingTest {
                 null,
                 null,
                 null,
-                CulturaFcrNitrateLeaching.MAIZE,
+                PerfilFcrCultura.MAIZE,
                 new BigDecimal("10000"),
                 null,
                 new BigDecimal("0.2"),

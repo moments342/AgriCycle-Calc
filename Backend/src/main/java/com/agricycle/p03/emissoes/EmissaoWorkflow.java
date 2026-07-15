@@ -102,7 +102,7 @@ class EmissaoWorkflow {
 
     CadastroEmissao salvarEntrada(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
         try {
-            Object entradaTipada = catalogo.normalizarEntrada(tipoCalculo, entrada, objectMapper);
+            Object entradaTipada = catalogo.normalizarEntrada(cadastro, tipoCalculo, entrada, objectMapper);
             catalogo.calcular(cadastro, tipoCalculo, entradaTipada);
             cadastro.salvarEntradaJson(toJson(entradaTipada), tipoCalculo);
             cadastro.definirEstado(EstadoCadastroEmissao.PRONTO_PARA_CALCULO);
@@ -183,7 +183,7 @@ class EmissaoWorkflow {
     CadastroEmissao salvarECalcular(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
         exigirCalculavel(tipoCalculo);
         try {
-            Object entradaTipada = catalogo.normalizarEntrada(tipoCalculo, entrada, objectMapper);
+            Object entradaTipada = catalogo.normalizarEntrada(cadastro, tipoCalculo, entrada, objectMapper);
             Object resultado = catalogo.calcular(cadastro, tipoCalculo, entradaTipada);
             cadastro.salvarEntradaJson(toJson(entradaTipada), tipoCalculo);
             registrarResultado(cadastro, tipoCalculo, resultado);

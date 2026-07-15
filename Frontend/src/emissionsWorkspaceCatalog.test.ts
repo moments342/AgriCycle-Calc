@@ -49,10 +49,45 @@ describe("catalogo do workspace de emissoes", () => {
 
     expect(Object.keys(intakes)).toEqual(TODOS_OS_TIPOS);
     expect(intakes.AMONIA_BR.contexto.condicaoClimatica).toBe("WARM");
+    expect(intakes.CARBON_UPTAKE.culturaFcr).toBeNull();
     expect(intakes.NO2.amoniaMineralKgNh3Ha).toBeNull();
     expect(intakes.OPERACOES_AGRICOLAS.modo).toBe("RESUMIDO");
     expect(intakes.PESTICIDAS_PESTLCI.aplicacoes[0].tipoCatalogo).toBe("INVENTORIED");
     expect(intakes.RESIDUOS_SOLIDOS.quantidadeKgHa).toBe(0);
+  });
+
+  it("deixa o backend usar a cultura do talhao nos calculos FCR", async () => {
+    const intakes = createInitialEmissionIntakes();
+    const cadastroCalculado = {
+      id: "cadastro-1",
+      fazendaId: "fazenda-1",
+      fazendaNome: "Fazenda",
+      talhaoId: "talhao-1",
+      talhaoNome: "Talhao Milho",
+      dataReferencia: "2026-07-14",
+      tipoCalculo: "CARBON_UPTAKE" as const,
+      estado: "CALCULADO",
+      status: "ATIVO",
+      resultado: null,
+    };
+    const salvarCarbon = vi.spyOn(api, "salvarECalcularCarbonUptake").mockResolvedValue(cadastroCalculado);
+
+    intakes.CARBON_UPTAKE.culturaFcr = null;
+    expect((await submitEmissionCalculation("token", "cadastro-1", "CARBON_UPTAKE", intakes)).ok).toBe(true);
+    expect(salvarCarbon).toHaveBeenLastCalledWith("token", "cadastro-1", expect.objectContaining({
+      culturaFcr: null,
+      rendimentoFrescoKgHa: 0,
+    }));
+
+    intakes.CARBON_UPTAKE.rendimentoFrescoKgHa = 10_000;
+
+    const resultado = await submitEmissionCalculation("token", "cadastro-1", "CARBON_UPTAKE", intakes);
+
+    expect(resultado.ok).toBe(true);
+    expect(salvarCarbon).toHaveBeenCalledWith("token", "cadastro-1", expect.objectContaining({
+      culturaFcr: null,
+      rendimentoFrescoKgHa: 10_000,
+    }));
   });
 
   it("valida e roteia operacoes agricolas pelo contrato resumido", async () => {
