@@ -20,10 +20,7 @@ services:
           name: agricycle-db-moments342
           property: password
       - key: APP_CORS_ORIGENS
-        fromService:
-          type: web
-          name: agricycle-web-moments342
-          property: host
+        value: https://agricycle-web-moments342.onrender.com
       - key: APP_ADMIN_EMAIL
         value: demo@agricycle.com.br
       - key: APP_ADMIN_SENHA
