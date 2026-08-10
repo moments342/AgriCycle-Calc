@@ -143,21 +143,18 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function icon(name, size = 20) {
+function agriMark(name, size = 20) {
   const paths = {
-    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
-    chevron: '<path d="m9 6 6 6-6 6"/>',
-    farm: '<path d="M3 20V9l9-5 9 5v11"/><path d="M8 20v-6h8v6M3 10h18"/>',
+    farm: '<path d="M4 16c3-5 8-8 16-9M4 11c4-3 9-5 15-5"/><path d="M5 20c3-3 8-5 15-5"/>',
     field: '<path d="M3 18c4-5 8-7 18-8M3 13c5-4 10-6 18-6M4 7c4-2 9-3 15-3"/>',
-    folder: '<path d="M3 6h7l2 2h9v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-    inventory: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
-    file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/>',
-    person: '<circle cx="12" cy="8" r="4"/><path d="M5 21c.6-4 3-6 7-6s6.4 2 7 6"/>',
-    close: '<path d="m6 6 12 12M18 6 6 18"/>',
-    check: '<path d="m5 12 4 4 10-10"/>',
-    pin: '<path d="M12 21s6-5.5 6-11a6 6 0 1 0-12 0c0 5.5 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>',
+    inventory: '<path d="M7 3h10l2 3v15H7z"/><path d="M10 9c2-2 4-2 6-2-1 3-3 5-6 5M10 16h6"/>',
+    document: '<path d="M7 3h8l3 4v14H7z"/><path d="M15 3v5h4M10 13c2-2 4-2 6-2-1 3-3 4-6 4"/>',
   };
-  return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? paths.field}</svg>`;
+  return `<svg class="agri-mark" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? paths.field}</svg>`;
+}
+
+function directionMark() {
+  return '<span class="direction-mark" aria-hidden="true">↗</span>';
 }
 
 function currentProject() {
@@ -191,14 +188,14 @@ function navigate({ projectId = null, farmId = null, tab = "overview" }, replace
 
 function showToast(message) {
   const region = document.querySelector("#toast-region");
-  region.innerHTML = `<div class="toast">${icon("check", 17)}<span>${message}</span></div>`;
+  region.innerHTML = `<div class="toast"><span>${message}</span></div>`;
   window.clearTimeout(showToast.timeout);
   showToast.timeout = window.setTimeout(() => { region.innerHTML = ""; }, 2600);
 }
 
-function status(status) {
-  const tone = status === "Finalizado" ? "done" : status === "Pronto para revisar" ? "review" : "active";
-  return `<span class="status status-${tone}">${status}</span>`;
+function renderStatusBadge(inventoryStatus) {
+  const tone = inventoryStatus === "Finalizado" ? "done" : inventoryStatus === "Pronto para revisar" ? "review" : "active";
+  return `<span class="status status-${tone}">${inventoryStatus}</span>`;
 }
 
 function header() {
@@ -209,7 +206,7 @@ function header() {
     </button>
     <div class="header-context">${state.farmId ? `<span>Ambiente da Fazenda</span><strong>${currentFarm()?.name ?? "Fazenda"}</strong>` : state.projectId ? `<span>Projeto atual</span><strong>${currentProject()?.name ?? "Projeto"}</strong>` : `<span>Área de trabalho</span><strong>Projetos do Assistente técnico</strong>`}</div>
     <div class="header-actions">
-      <button class="plain-icon-button" data-action="toggle-search" aria-label="Buscar">${icon("search")}</button>
+      <button class="search-button" data-action="toggle-search">Buscar</button>
       <button class="profile-button" data-action="toggle-profile" aria-expanded="${state.profileOpen}">
         <span class="avatar">MA</span><span><strong>Marina Alves</strong><small>Assistente técnico</small></span>
       </button>
@@ -226,14 +223,14 @@ function searchOverlay() {
     ...project.farms.map((farm) => ({ type: "Fazenda", name: farm.name, projectId: project.id, farmId: farm.id })),
   ]).filter((item) => !term || item.name.toLocaleLowerCase("pt-BR").includes(term));
   return `<section class="search-drawer" aria-label="Busca local">
-    <div class="search-head"><div>${icon("search")}<input id="global-search" value="${escapeHtml(state.searchTerm)}" placeholder="Buscar Projeto ou Fazenda" autocomplete="off" autofocus /></div><button class="plain-icon-button" data-action="toggle-search" aria-label="Fechar busca">${icon("close")}</button></div>
+    <div class="search-head"><div><input id="global-search" value="${escapeHtml(state.searchTerm)}" placeholder="Buscar Projeto ou Fazenda" autocomplete="off" autofocus /></div><button class="search-close-button" data-action="toggle-search">Fechar</button></div>
     <p>A busca usa somente os dados simulados deste protótipo.</p>
-    <div class="search-results">${matches.slice(0, 6).map((item) => `<button data-search-project="${item.projectId}" ${item.farmId ? `data-search-farm="${item.farmId}"` : ""}><small>${item.type}</small><strong>${item.name}</strong>${icon("chevron", 17)}</button>`).join("") || `<span>Nenhum resultado encontrado.</span>`}</div>
+    <div class="search-results">${matches.slice(0, 6).map((item) => `<button data-search-project="${item.projectId}" ${item.farmId ? `data-search-farm="${item.farmId}"` : ""}><small>${item.type}</small><strong>${item.name}</strong>${directionMark()}</button>`).join("") || `<span>Nenhum resultado encontrado.</span>`}</div>
   </section>`;
 }
 
 function breadcrumb(items) {
-  return `<nav class="breadcrumbs" aria-label="Caminho atual">${items.map((item, index) => `${index ? `<span aria-hidden="true">${icon("chevron", 13)}</span>` : ""}${item.route ? `<button data-route="${item.route}" ${item.projectId ? `data-breadcrumb-project="${item.projectId}"` : ""}>${item.label}</button>` : `<strong aria-current="page">${item.label}</strong>`}`).join("")}</nav>`;
+  return `<nav class="breadcrumbs" aria-label="Caminho atual">${items.map((item, index) => `${index ? '<span aria-hidden="true">/</span>' : ""}${item.route ? `<button data-route="${item.route}" ${item.projectId ? `data-breadcrumb-project="${item.projectId}"` : ""}>${item.label}</button>` : `<strong aria-current="page">${item.label}</strong>`}`).join("")}</nav>`;
 }
 
 function projectsScreen() {
@@ -241,15 +238,15 @@ function projectsScreen() {
     ${breadcrumb([{ label: "Projetos" }])}
     <section class="projects-intro">
       <div class="intro-copy"><h1>Projetos que você acompanha</h1><p>Cada Projeto organiza as Fazendas sob sua responsabilidade. Os dados agrícolas continuam separados em cada ambiente.</p></div>
-      <div class="field-ledger" aria-hidden="true"><span></span><span></span><span></span><b>MT</b></div>
+      <div class="project-register"><strong>03</strong><span>Projetos em Mato Grosso</span><ol><li>Médio-norte</li><li>Oeste</li><li>Araguaia</li></ol></div>
     </section>
     <div class="section-heading"><h2>Pastas de Fazendas</h2><p>${projects.length} Projetos ativos</p></div>
     <section class="project-list" aria-label="Projetos">
       ${projects.map((project, index) => `<article class="project-row">
         <div class="project-index">0${index + 1}</div>
         <div class="project-name"><small>${project.region}</small><h3>${project.name}</h3><span>${project.farms.length} ${project.farms.length === 1 ? "Fazenda" : "Fazendas"} sob sua responsabilidade</span></div>
-        <div class="project-owner">${icon("person", 18)}<span><small>Assistente técnico</small><strong>${project.coordinator}</strong></span></div>
-        <button class="open-button" data-project-id="${project.id}">Abrir Projeto ${icon("chevron", 17)}</button>
+        <div class="project-owner"><span><small>Assistente técnico</small><strong>${project.coordinator}</strong></span></div>
+        <button class="open-button" data-project-id="${project.id}">Abrir Projeto ${directionMark()}</button>
       </article>`).join("")}
     </section>
     <aside class="scope-note"><strong>O que um Projeto faz</strong><p>Organiza acesso e retomada. Área, produção, inventários e resultados nunca são somados entre Fazendas aqui.</p></aside>
@@ -269,10 +266,10 @@ function projectScreen(project) {
         <div class="farm-monogram">${farm.name.split(" ").slice(-1)[0].slice(0, 2).toUpperCase()}</div>
         <div class="farm-primary"><small>${farm.location}</small><h3>${farm.name}</h3><span>Produtor: ${farm.producer}</span></div>
         <div class="farm-facts"><span><small>Perfil produtivo</small><strong>${farm.crops}</strong></span><span><small>Última atividade</small><strong>${farm.updated}</strong></span></div>
-        <button class="open-button" data-farm-id="${farm.id}">Entrar na Fazenda ${icon("chevron", 17)}</button>
+        <button class="open-button" data-farm-id="${farm.id}">Entrar na Fazenda ${directionMark()}</button>
       </article>`).join("")}
     </section>
-    <aside class="project-boundary">${icon("folder", 22)}<div><strong>Nenhuma consolidação agrícola neste nível</strong><p>Os detalhes exibidos servem somente para localizar a Fazenda correta. Cálculos e entregas começam dentro dela.</p></div></aside>
+    <aside class="project-boundary"><div><strong>Nenhuma consolidação agrícola neste nível</strong><p>Os detalhes exibidos servem somente para localizar a Fazenda correta. Cálculos e entregas começam dentro dela.</p></div></aside>
   </main>`;
 }
 
@@ -286,7 +283,7 @@ const tabs = [
 function farmNav(farm) {
   return `<aside class="farm-nav">
     <div class="farm-identity"><div class="farm-contour" aria-hidden="true"><span></span></div><small>Ambiente da Fazenda</small><strong>${farm.name}</strong><span>${farm.location}</span></div>
-    <nav aria-label="Áreas da Fazenda">${tabs.map(([key, label]) => `<button class="${state.tab === key ? "active" : ""}" data-tab="${key}" ${state.tab === key ? 'aria-current="page"' : ""}>${icon(key === "overview" ? "farm" : key === "inventories" ? "inventory" : key === "plots" ? "field" : "file", 19)}<span>${label}</span></button>`).join("")}</nav>
+    <nav aria-label="Áreas da Fazenda">${tabs.map(([key, label]) => `<button class="${state.tab === key ? "active" : ""}" data-tab="${key}" ${state.tab === key ? 'aria-current="page"' : ""}>${agriMark(key === "overview" ? "farm" : key === "inventories" ? "inventory" : key === "plots" ? "field" : "document", 19)}<span>${label}</span></button>`).join("")}</nav>
     <div class="isolation-card"><span>Dados desta Fazenda</span><strong>Ambiente isolado</strong><p>Nenhuma informação de outras Fazendas entra nesta área.</p></div>
   </aside>`;
 }
@@ -303,8 +300,8 @@ function overviewTab(farm) {
     </section>
     <div class="overview-grid">
       <article class="resume-panel">
-        <div class="panel-heading"><div>${icon("inventory", 22)}<span><small>Retomar trabalho</small><h2>${current?.name ?? "Nenhum Inventário iniciado"}</h2></span></div>${current ? status(current.status) : ""}</div>
-        ${current ? `<div class="inventory-route"><span><small>Período</small><strong>${current.period}</strong></span><span><small>Abrangência</small><strong>${current.scope}</strong></span><span><small>Versão</small><strong>${current.version}</strong></span></div><div class="resume-footer"><p>Último ponto simulado: preparação do escopo territorial.</p><button class="primary-action" data-action="future-inventory">Continuar Inventário ${icon("chevron", 17)}</button></div>` : `<p>Esta Fazenda ainda não possui Inventários. A criação será demonstrada no próximo ticket.</p>`}
+        <div class="panel-heading"><div>${agriMark("inventory", 22)}<span><small>Retomar trabalho</small><h2>${current?.name ?? "Nenhum Inventário iniciado"}</h2></span></div>${current ? renderStatusBadge(current.status) : ""}</div>
+        ${current ? `<div class="inventory-route"><span><small>Período</small><strong>${current.period}</strong></span><span><small>Abrangência</small><strong>${current.scope}</strong></span><span><small>Versão</small><strong>${current.version}</strong></span></div><div class="resume-footer"><p>Último ponto simulado: preparação do escopo territorial.</p><button class="primary-action" data-action="future-inventory">Continuar Inventário ${directionMark()}</button></div>` : `<p>Esta Fazenda ainda não possui Inventários. A criação será demonstrada no próximo ticket.</p>`}
       </article>
       <article class="farm-record">
         <div class="record-heading"><span>Ficha da Fazenda</span><strong>Cadastro permanente</strong></div>
@@ -319,32 +316,34 @@ function inventoriesTab(farm) {
     <div class="farm-page-heading"><div><span class="context-label">Inventários</span><h1 id="farm-page-title">Avaliações independentes no tempo.</h1><p>Períodos podem se sobrepor sem misturar escopo, estado ou versão.</p></div><button class="primary-action" data-action="future-inventory">Novo Inventário</button></div>
     <div class="inventory-list">${farm.inventories.map((inventory) => `<article>
       <div><small>${inventory.version} · ${inventory.scope}</small><h2>${inventory.name}</h2><span>${inventory.period}</span></div>
-      <div>${status(inventory.status)}<button class="text-action" data-action="future-inventory">Abrir ${icon("chevron", 15)}</button></div>
+      <div>${renderStatusBadge(inventory.status)}<button class="text-action" data-action="future-inventory">Abrir ${directionMark()}</button></div>
     </article>`).join("") || `<div class="empty-state"><strong>Nenhum Inventário nesta Fazenda</strong><p>Crie a primeira avaliação quando a preparação do próximo ticket estiver disponível.</p></div>`}</div>
   </section>`;
 }
 
 function plotsTab(farm) {
   const selected = farm.plots.find((plot) => plot.code === state.selectedPlot);
+  const mapPlots = farm.plots.slice(0, 3);
   return `<section class="farm-content" aria-labelledby="farm-page-title">
     <div class="farm-page-heading"><div><span class="context-label">Talhões</span><h1 id="farm-page-title">O território permanente da Fazenda.</h1><p>Talhões pertencem à Fazenda e poderão ser reutilizados em diferentes Inventários.</p></div><button class="primary-action" data-action="future-plot">Cadastrar Talhão</button></div>
     <div class="plots-layout">
-      <div class="plot-map" aria-label="Representação simulada dos Talhões"><span class="contour contour-a">A01</span><span class="contour contour-b">B02</span><span class="contour contour-c">C03</span><span class="map-caption">Croqui ilustrativo<br />sem geoprocessamento</span></div>
-      <div class="plot-list">${farm.plots.map((plot) => `<button class="${state.selectedPlot === plot.code ? "selected" : ""}" data-plot="${plot.code}"><span class="plot-code">${plot.code}</span><span><strong>${plot.name}</strong><small>${plot.crop}</small></span><em>${plot.area}</em>${icon("chevron", 16)}</button>`).join("")}</div>
+      <div class="plot-map" aria-label="Representação simulada dos Talhões">${mapPlots.map((plot, index) => `<span class="contour contour-${index + 1}">${plot.code}</span>`).join("")}<span class="map-caption">Croqui ilustrativo<br />sem geoprocessamento</span></div>
+      <div class="plot-list">${farm.plots.map((plot) => `<button class="${state.selectedPlot === plot.code ? "selected" : ""}" data-plot="${plot.code}"><span class="plot-code">${plot.code}</span><span><strong>${plot.name}</strong><small>${plot.crop}</small></span><em>${plot.area}</em>${directionMark()}</button>`).join("")}</div>
     </div>
     ${selected ? `<article class="plot-detail"><div><small>Talhão selecionado</small><h2>${selected.code} · ${selected.name}</h2></div><dl><div><dt>Área</dt><dd>${selected.area}</dd></div><div><dt>Solo informado</dt><dd>${selected.soil}</dd></div><div><dt>Culturas recentes</dt><dd>${selected.crop}</dd></div></dl></article>` : ""}
   </section>`;
 }
 
 function documentsTab(farm) {
+  const soilPlots = farm.plots.slice(0, 2).map((plot) => plot.code).join(" e ");
   return `<section class="farm-content" aria-labelledby="farm-page-title">
     <div class="farm-page-heading"><div><span class="context-label">Documentos</span><h1 id="farm-page-title">Referências ligadas à Fazenda.</h1><p>Arquivos demonstrativos apoiam o trabalho sem pertencer a um Projeto agregado.</p></div><button class="primary-action" data-action="future-document">Adicionar documento</button></div>
     <div class="document-list">
       ${[
         ["Mapa de uso do solo 2025.pdf", "Cartografia", "2,4 MB"],
-        ["Análise de solo - Talhões A01 e B02.pdf", "Laboratório", "860 KB"],
+        [`Análise de solo - ${soilPlots}.pdf`, "Laboratório", "860 KB"],
         ["Cadastro Ambiental Rural.pdf", "Regularização", "1,1 MB"],
-      ].map(([name, type, size]) => `<button data-action="open-document"><span>${icon("file", 20)}</span><span><small>${type}</small><strong>${name}</strong></span><em>${size}</em>${icon("chevron", 16)}</button>`).join("")}
+      ].map(([name, type, size]) => `<button data-action="open-document"><span>${agriMark("document", 20)}</span><span><small>${type}</small><strong>${name}</strong></span><em>${size}</em>${directionMark()}</button>`).join("")}
     </div>
   </section>`;
 }

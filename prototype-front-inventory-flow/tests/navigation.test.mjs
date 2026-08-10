@@ -3,31 +3,33 @@ import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { after, before, test } from "node:test";
 
 const HOST = "127.0.0.1";
-const PORT = 4182;
+const PORT = 4183;
 const BASE_URL = `http://${HOST}:${PORT}`;
 const CHROME_PATH = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-async function waitForHttp(url, attempts = 40) {
+let server;
+let browser;
+
+async function waitForHttp(url, attempts = 50) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetch(url);
       if (response.ok) return;
     } catch {
-      // O servidor ainda esta iniciando.
+      // O processo local ainda esta iniciando.
     }
     await delay(100);
   }
   throw new Error(`Servidor nao respondeu em ${url}`);
 }
 
-async function openBrowser(url) {
+async function openBrowser() {
   const profile = await mkdtemp(path.join(tmpdir(), "agricycle-inventory-prototype-"));
-  const debuggingPort = 9332;
+  const debuggingPort = 9333;
   const chrome = spawn(CHROME_PATH, [
     "--headless=new",
     "--disable-gpu",
@@ -39,7 +41,7 @@ async function openBrowser(url) {
 
   await waitForHttp(`http://${HOST}:${debuggingPort}/json/version`);
   const target = await fetch(
-    `http://${HOST}:${debuggingPort}/json/new?${encodeURIComponent(url)}`,
+    `http://${HOST}:${debuggingPort}/json/new?${encodeURIComponent(BASE_URL)}`,
     { method: "PUT" },
   ).then((response) => response.json());
   const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -68,8 +70,6 @@ async function openBrowser(url) {
 
   await command("Runtime.enable");
   await command("Page.enable");
-  await command("Page.navigate", { url });
-  await delay(250);
 
   async function evaluate(expression) {
     const result = await command("Runtime.evaluate", {
@@ -81,8 +81,37 @@ async function openBrowser(url) {
     return result.result.value;
   }
 
+  async function goto(pathname = "/") {
+    await command("Page.navigate", { url: new URL(pathname, BASE_URL).href });
+    await delay(140);
+  }
+
+  async function click(selector, index = 0) {
+    const point = await evaluate(`(() => {
+      const element = document.querySelectorAll(${JSON.stringify(selector)})[${index}];
+      if (!element) return null;
+      element.scrollIntoView({ block: "center", inline: "center" });
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    assert.ok(point, `controle nao encontrado: ${selector}[${index}]`);
+    await command("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    await command("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...point });
+    await command("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...point });
+    await delay(90);
+  }
+
+  async function type(selector, text) {
+    await click(selector);
+    await command("Input.insertText", { text });
+    await delay(90);
+  }
+
   return {
+    click,
     evaluate,
+    goto,
+    type,
     async resize(width, height) {
       await command("Emulation.setDeviceMetricsOverride", {
         width,
@@ -99,48 +128,122 @@ async function openBrowser(url) {
   };
 }
 
-test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", async (t) => {
-  const server = spawn(process.execPath, ["server.mjs"], {
+before(async () => {
+  server = spawn(process.execPath, ["server.mjs"], {
     cwd: path.resolve(import.meta.dirname, ".."),
     env: { ...process.env, HOST, PORT: String(PORT) },
     stdio: "ignore",
   });
-  t.after(() => server.kill());
-
   await waitForHttp(BASE_URL);
-  const browser = await openBrowser(BASE_URL);
-  t.after(() => browser.close());
+  browser = await openBrowser();
+});
 
+after(() => {
+  browser?.close();
+  server?.kill();
+});
+
+test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", async () => {
+  await browser.goto();
   assert.match(await browser.evaluate("document.body.innerText"), /Projetos/);
 
-  await browser.evaluate("document.querySelector('[data-project-id=\"cerrado-vivo\"]').click()");
-  await delay(100);
+  await browser.click('[data-project-id="cerrado-vivo"]');
   assert.match(await browser.evaluate("document.body.innerText"), /Fazendas do projeto/);
   assert.match(await browser.evaluate("document.body.innerText"), /Fazenda Horizonte/);
 
-  await browser.evaluate("document.querySelector('[data-farm-id=\"fazenda-horizonte\"]').click()");
-  await delay(100);
+  await browser.click('[data-farm-id="fazenda-horizonte"]');
   const farmText = await browser.evaluate("document.body.innerText");
-  assert.match(farmText, /Visao geral|Visão geral/);
-  assert.match(farmText, /Inventarios|Inventários/);
-  assert.match(farmText, /Talhoes|Talhões/);
+  assert.match(farmText, /Visão geral/);
+  assert.match(farmText, /Inventários/);
+  assert.match(farmText, /Talhões/);
   assert.match(farmText, /Cerrado Vivo/);
   assert.match(farmText, /Fazenda Horizonte/);
+});
 
-  for (const [tab, expectedText] of [
-    ["inventories", "Avaliações independentes no tempo"],
-    ["plots", "O território permanente da Fazenda"],
-    ["documents", "Referências ligadas à Fazenda"],
-    ["overview", "Bom trabalho começa pelo contexto certo"],
-  ]) {
-    await browser.evaluate(`document.querySelector('[data-tab="${tab}"]').click()`);
-    await delay(60);
-    assert.match(await browser.evaluate("document.body.innerText"), new RegExp(expectedText));
+test("cada Fazenda preserva seus proprios Talhoes e documentos simulados", async () => {
+  const scenarios = [
+    ["cerrado-vivo", "fazenda-horizonte", "A01"],
+    ["cerrado-vivo", "fazenda-boa-esperanca", "N01"],
+    ["cerrado-vivo", "sitio-santa-luzia", "T01"],
+    ["rota-do-algodao", "fazenda-canario", "P01"],
+    ["rota-do-algodao", "fazenda-aurora", "L01"],
+    ["campos-do-araguaia", "fazenda-ipora", "Q01"],
+  ];
+
+  for (const [projectId, farmId, firstPlot] of scenarios) {
+    await browser.goto(`/?project=${projectId}&farm=${farmId}&tab=plots`);
+    assert.match(await browser.evaluate("document.querySelector('.plot-map').innerText"), new RegExp(firstPlot));
+    await browser.click('.farm-nav [data-tab="documents"]');
+    assert.match(await browser.evaluate("document.querySelector('.document-list').innerText"), new RegExp(firstPlot));
+  }
+});
+
+test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 30_000 }, async () => {
+  const projectScenarios = [
+    ["cerrado-vivo", 3],
+    ["rota-do-algodao", 2],
+    ["campos-do-araguaia", 1],
+  ];
+
+  for (let index = 0; index < projectScenarios.length; index += 1) {
+    await browser.goto();
+    await browser.click("[data-project-id]", index);
+    assert.match(await browser.evaluate("location.search"), new RegExp(projectScenarios[index][0]));
   }
 
-  await browser.evaluate("document.querySelector('[data-action=\"future-inventory\"]').click()");
-  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
+  for (const [projectId, farmCount] of projectScenarios) {
+    for (let index = 0; index < farmCount; index += 1) {
+      await browser.goto(`/?project=${projectId}`);
+      await browser.click("[data-farm-id]", index);
+      assert.match(await browser.evaluate("location.search"), /farm=/);
+    }
+  }
 
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  await browser.click('[data-action="toggle-search"]');
+  await browser.type("#global-search", "Iporá");
+  await browser.click("[data-search-farm]");
+  assert.match(await browser.evaluate("location.search"), /fazenda-ipora/);
+
+  await browser.click('[data-action="toggle-profile"]');
+  assert.match(await browser.evaluate("document.querySelector('.profile-popover').innerText"), /Sessão simulada/);
+  await browser.click('[data-route="projects"]');
+  assert.equal(await browser.evaluate("location.search"), "");
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  await browser.click("[data-breadcrumb-project]");
+  assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('farm')"), false);
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  await browser.click('.farm-summary-strip [data-tab="plots"]');
+  assert.match(await browser.evaluate("location.search"), /tab=plots/);
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories');
+  for (let index = 0; index < 3; index += 1) {
+    await browser.click('.inventory-list [data-action="future-inventory"]', index);
+    assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
+  }
+  await browser.click('[data-action="future-inventory"]');
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=plots');
+  for (let index = 0; index < 4; index += 1) {
+    await browser.click(".plot-list [data-plot]", index);
+    assert.match(await browser.evaluate("document.querySelector('.plot-detail').innerText"), /Talhão selecionado/);
+  }
+  await browser.click('[data-action="future-plot"]');
+  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /Cadastro simulado/);
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=documents');
+  for (let index = 0; index < 3; index += 1) {
+    await browser.click('.document-list [data-action="open-document"]', index);
+    assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /Pré-visualização simulada/);
+  }
+  await browser.click('[data-action="future-document"]');
+  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /adicionado à fila local/);
+});
+
+test("shell permanece dentro do viewport amplo e reduzido", async () => {
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
   for (const [width, height] of [[1440, 1000], [760, 900]]) {
     await browser.resize(width, height);
     const layout = await browser.evaluate(`(() => {
@@ -148,16 +251,34 @@ test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", 
         const rect = button.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       });
+      const collisions = [];
+      for (let first = 0; first < visibleButtons.length; first += 1) {
+        for (let second = first + 1; second < visibleButtons.length; second += 1) {
+          const a = visibleButtons[first].getBoundingClientRect();
+          const b = visibleButtons[second].getBoundingClientRect();
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
+            collisions.push([visibleButtons[first].innerText, visibleButtons[second].innerText]);
+          }
+        }
+      }
       return {
         innerWidth: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
-        buttonsOutsideViewport: visibleButtons.filter((button) => {
+        controlsOutside: visibleButtons.filter((button) => {
           const rect = button.getBoundingClientRect();
           return rect.left < -1 || rect.right > window.innerWidth + 1;
-        }).map((button) => button.textContent.trim()),
+        }).map((button) => button.innerText),
+        collisions,
       };
     })()`);
     assert.equal(layout.scrollWidth <= layout.innerWidth, true, `overflow horizontal em ${width}px`);
-    assert.deepEqual(layout.buttonsOutsideViewport, [], `controles fora do viewport em ${width}px`);
+    assert.deepEqual(layout.controlsOutside, [], `controles fora do viewport em ${width}px`);
+    assert.deepEqual(layout.collisions, [], `controles sobrepostos em ${width}px`);
   }
+});
+
+test("execucao carrega somente recursos do servidor local", async () => {
+  await browser.goto();
+  const resourceOrigins = await browser.evaluate("performance.getEntriesByType('resource').map((entry) => new URL(entry.name).origin)");
+  assert.deepEqual([...new Set(resourceOrigins)], [BASE_URL]);
 });
