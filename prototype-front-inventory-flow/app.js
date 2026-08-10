@@ -1,4 +1,4 @@
-// PROTOTIPO THROWAWAY: uma unica hipotese de shell para validar Projeto > Fazenda.
+// PROTOTIPO THROWAWAY: uma unica hipotese para validar Projeto > Fazenda > Inventario > Ciclo.
 
 const projects = [
   {
@@ -121,15 +121,68 @@ const projects = [
 ];
 
 const params = new URLSearchParams(window.location.search);
+
+function createInventoryDraft(searchParams) {
+  const selectedPlots = (searchParams?.get("plots") ?? searchParams?.get("plot") ?? "").split(",").filter(Boolean);
+  const plotSoilAdjustments = Object.fromEntries(
+    [...(searchParams?.entries() ?? [])]
+      .filter(([key, value]) => key.startsWith("soil_") && value)
+      .map(([key, value]) => [key.slice(5), value]),
+  );
+  let customPlots = [];
+  try {
+    const parsed = JSON.parse(searchParams?.get("customPlots") ?? "[]");
+    if (Array.isArray(parsed)) {
+      customPlots = parsed.filter((plot) => plot && typeof plot.code === "string" && typeof plot.name === "string" && typeof plot.area === "string");
+    }
+  } catch {
+    customPlots = [];
+  }
+  return {
+    name: searchParams?.get("inventory") ?? "",
+    startDate: searchParams?.get("start") ?? "",
+    endDate: searchParams?.get("end") ?? "",
+    cropScope: searchParams?.get("scope") === "specific" ? "specific" : "all",
+    specificCrop: searchParams?.get("crop") ?? "",
+    territorialMode: searchParams?.get("mode") === "without-plots" ? "without-plots" : "with-plots",
+    selectedPlots,
+    adjustedPrecipitation: searchParams?.get("precipitation") ?? "",
+    adjustedSoilPh: searchParams?.get("soil") ?? "",
+    plotSoilAdjustments,
+    customPlots,
+  };
+}
+
 const state = {
   projectId: params.get("project"),
   farmId: params.get("farm"),
   tab: params.get("tab") ?? "overview",
+  screen: params.get("screen"),
+  preparationStep: params.get("step") ?? "identity",
   searchOpen: false,
   profileOpen: false,
   searchTerm: "",
   selectedPlot: null,
+  inventoryDraft: createInventoryDraft(params),
+  formErrors: [],
+  inlinePlotOpen: false,
+  newPlot: { code: "", name: "", area: "" },
+  environmentAdjustmentOpen: params.get("adjust") === "1",
+  dependentDataStarted: params.get("started") === "1",
+  pendingMode: null,
+  restartNotice: false,
 };
+
+function restoreCustomPlotsToFarm() {
+  const project = projects.find((item) => item.id === state.projectId);
+  const farm = project?.farms.find((item) => item.id === state.farmId);
+  if (!farm) return;
+  state.inventoryDraft.customPlots.forEach((plot) => {
+    if (!farm.plots.some((item) => item.code === plot.code)) farm.plots.push(plot);
+  });
+}
+
+restoreCustomPlotsToFarm();
 
 const app = document.querySelector("#app");
 
@@ -170,6 +223,24 @@ function updateUrl(replace = false) {
   if (state.projectId) next.set("project", state.projectId);
   if (state.farmId) next.set("farm", state.farmId);
   if (state.farmId && state.tab !== "overview") next.set("tab", state.tab);
+  if (state.screen) next.set("screen", state.screen);
+  if (state.screen === "inventory-preparation") next.set("step", state.preparationStep);
+  if (["inventory-preparation", "first-cycle"].includes(state.screen)) {
+    const draft = state.inventoryDraft;
+    if (draft.name) next.set("inventory", draft.name);
+    if (draft.startDate) next.set("start", draft.startDate);
+    if (draft.endDate) next.set("end", draft.endDate);
+    next.set("scope", draft.cropScope);
+    if (draft.cropScope === "specific" && draft.specificCrop) next.set("crop", draft.specificCrop);
+    next.set("mode", draft.territorialMode);
+    if (draft.selectedPlots.length) next.set("plots", draft.selectedPlots.join(","));
+    if (draft.adjustedPrecipitation) next.set("precipitation", draft.adjustedPrecipitation);
+    if (draft.adjustedSoilPh) next.set("soil", draft.adjustedSoilPh);
+    Object.entries(draft.plotSoilAdjustments).forEach(([code, value]) => { if (value) next.set(`soil_${code}`, value); });
+    if (draft.customPlots.length) next.set("customPlots", JSON.stringify(draft.customPlots));
+  }
+  if (state.screen === "inventory-preparation" && state.dependentDataStarted) next.set("started", "1");
+  if (state.screen === "inventory-preparation" && state.environmentAdjustmentOpen) next.set("adjust", "1");
   const url = next.size ? `?${next}` : window.location.pathname;
   history[replace ? "replaceState" : "pushState"](null, "", url);
 }
@@ -178,10 +249,27 @@ function navigate({ projectId = null, farmId = null, tab = "overview" }, replace
   state.projectId = projectId;
   state.farmId = farmId;
   state.tab = tab;
+  state.screen = null;
   state.searchOpen = false;
   state.profileOpen = false;
   state.selectedPlot = null;
   updateUrl(replace);
+  render();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+function openNewInventory() {
+  state.screen = "inventory-preparation";
+  state.preparationStep = "identity";
+  state.inventoryDraft = createInventoryDraft();
+  state.formErrors = [];
+  state.inlinePlotOpen = false;
+  state.newPlot = { code: "", name: "", area: "" };
+  state.environmentAdjustmentOpen = false;
+  state.dependentDataStarted = false;
+  state.pendingMode = null;
+  state.restartNotice = false;
+  updateUrl();
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -313,12 +401,194 @@ function overviewTab(farm) {
 
 function inventoriesTab(farm) {
   return `<section class="farm-content" aria-labelledby="farm-page-title">
-    <div class="farm-page-heading"><div><span class="context-label">Inventários</span><h1 id="farm-page-title">Avaliações independentes no tempo.</h1><p>Períodos podem se sobrepor sem misturar escopo, estado ou versão.</p></div><button class="primary-action" data-action="future-inventory">Novo Inventário</button></div>
+    <div class="farm-page-heading"><div><span class="context-label">Inventários</span><h1 id="farm-page-title">Avaliações independentes no tempo.</h1><p>Períodos podem se sobrepor sem misturar escopo, estado ou versão.</p></div><button class="primary-action" data-action="new-inventory">Novo Inventário</button></div>
     <div class="inventory-list">${farm.inventories.map((inventory) => `<article>
       <div><small>${inventory.version} · ${inventory.scope}</small><h2>${inventory.name}</h2><span>${inventory.period}</span></div>
       <div>${renderStatusBadge(inventory.status)}<button class="text-action" data-action="future-inventory">Abrir ${directionMark()}</button></div>
     </article>`).join("") || `<div class="empty-state"><strong>Nenhum Inventário nesta Fazenda</strong><p>Crie a primeira avaliação quando a preparação do próximo ticket estiver disponível.</p></div>`}</div>
   </section>`;
+}
+
+function preparationErrors() {
+  if (!state.formErrors.length) return "";
+  return `<div class="form-errors" role="alert"><strong>Revise os campos obrigatórios</strong><ul>${state.formErrors.map((error) => `<li>${error}</li>`).join("")}</ul></div>`;
+}
+
+function inventoryIdentityErrors() {
+  const errors = [];
+  if (!state.inventoryDraft.name.trim()) errors.push("Informe um nome para o Inventário.");
+  if (!state.inventoryDraft.startDate) errors.push("Informe a data inicial.");
+  if (!state.inventoryDraft.endDate) errors.push("Informe a data final.");
+  if (state.inventoryDraft.startDate && state.inventoryDraft.endDate && state.inventoryDraft.endDate < state.inventoryDraft.startDate) errors.push("A data final deve ser posterior à data inicial.");
+  return errors;
+}
+
+function focusFirstInvalidIdentityField() {
+  const selector = !state.inventoryDraft.name.trim()
+    ? "#inventory-name"
+    : !state.inventoryDraft.startDate ? "#inventory-start" : "#inventory-end";
+  document.querySelector(selector)?.focus();
+}
+
+function inventoryScopeErrors() {
+  const errors = [];
+  if (state.inventoryDraft.cropScope === "specific" && !state.inventoryDraft.specificCrop) errors.push("Selecione a cultura específica.");
+  if (state.inventoryDraft.territorialMode === "with-plots" && !state.inventoryDraft.selectedPlots.length) errors.push("Selecione ao menos um Talhão participante.");
+  const farm = currentFarm();
+  const unknownPlot = state.inventoryDraft.selectedPlots.find((code) => !farm?.plots.some((plot) => plot.code === code));
+  if (state.inventoryDraft.territorialMode === "with-plots" && unknownPlot) errors.push(`O Talhão ${unknownPlot} não pertence a esta Fazenda.`);
+  return errors;
+}
+
+function preparationIdentityStep() {
+  const { name, startDate, endDate } = state.inventoryDraft;
+  return `<div class="preparation-heading"><span>Etapa 1 de 3</span><h2 id="preparation-title">Qual avaliação você vai preparar?</h2><p>O nome ajuda na retomada. As datas definem o período exato do Inventário.</p></div>
+    ${preparationErrors()}
+    <div class="form-grid">
+      <label class="field field-wide" for="inventory-name"><span>Nome do Inventário</span><input id="inventory-name" data-inventory-field="name" value="${escapeHtml(name)}" placeholder="Ex.: Inventário 2025/26" autocomplete="off" required /></label>
+      <label class="field" for="inventory-start"><span>Data inicial</span><input id="inventory-start" data-inventory-field="startDate" type="date" value="${escapeHtml(startDate)}" required /></label>
+      <label class="field" for="inventory-end"><span>Data final</span><input id="inventory-end" data-inventory-field="endDate" type="date" value="${escapeHtml(endDate)}" required /></label>
+    </div>
+    <div class="preparation-actions"><button class="text-action" data-action="cancel-inventory-preparation">Cancelar</button><button class="primary-action" data-action="continue-inventory-identity">Continuar para o escopo ${directionMark()}</button></div>`;
+}
+
+function preparationScopeStep(farm) {
+  const draft = state.inventoryDraft;
+  return `<div class="preparation-heading"><span>Etapa 2 de 3</span><h2 id="preparation-title">Defina a abrangência e o modo territorial.</h2><p>As duas escolhas organizam o Inventário inteiro, sem montar os Ciclos antecipadamente.</p></div>
+    ${preparationErrors()}
+    <section class="choice-section" aria-labelledby="crop-scope-title">
+      <div class="choice-heading"><h3 id="crop-scope-title">Abrangência cultural</h3><p>Você pode avaliar todas as culturas do período ou uma cultura específica.</p></div>
+      <div class="choice-grid">
+        <button class="choice-card ${draft.cropScope === "all" ? "selected" : ""}" data-scope="all"><small>Escopo completo</small><strong>Todas as culturas</strong><span>O Inventário considera os Ciclos cadastrados no período.</span></button>
+        <button class="choice-card ${draft.cropScope === "specific" ? "selected" : ""}" data-scope="specific"><small>Recorte cultural</small><strong>Uma cultura específica</strong><span>Somente a cultura escolhida fará parte desta avaliação.</span></button>
+      </div>
+      ${draft.cropScope === "specific" ? `<label class="field specific-crop-field" for="specific-crop"><span>Cultura avaliada</span><select id="specific-crop" data-inventory-field="specificCrop"><option value="">Selecione</option>${["Soja", "Milho", "Braquiária", "Algodão"].map((crop) => `<option ${draft.specificCrop === crop ? "selected" : ""}>${crop}</option>`).join("")}</select></label>` : ""}
+    </section>
+    <section class="choice-section" aria-labelledby="territorial-mode-title">
+      <div class="choice-heading"><h3 id="territorial-mode-title">Modo territorial</h3><p>Escolha como os Ciclos produtivos serão organizados nesta Fazenda.</p></div>
+      <div class="choice-grid">
+        <button class="choice-card ${draft.territorialMode === "with-plots" ? "selected" : ""}" data-mode="with-plots"><small>Recorte permanente</small><strong>Com Talhões</strong><span>Selecione os Talhões já cadastrados na Fazenda.</span></button>
+        <button class="choice-card ${draft.territorialMode === "without-plots" ? "selected" : ""}" data-mode="without-plots"><small>Fluxo simplificado</small><strong>Sem Talhões</strong><span>Cada Ciclo será informado diretamente na Fazenda.</span></button>
+      </div>
+      ${state.restartNotice ? `<aside class="restart-notice" role="status"><strong>O conteúdo dependente foi reiniciado.</strong><p>O novo modo territorial está ativo e o Inventário pode ser organizado novamente.</p></aside>` : ""}
+      <div class="dependent-data-simulation"><div><strong>${state.dependentDataStarted ? "Dados dependentes simulados" : "Testar uma troca tardia"}</strong><span>${state.dependentDataStarted ? "A troca de modo agora exige confirmação." : "Simule o início dos dados para conferir a proteção contra perda de conteúdo."}</span></div><button class="text-action" data-action="${state.dependentDataStarted ? "clear-dependent-data" : "simulate-dependent-data"}">${state.dependentDataStarted ? "Remover simulação" : "Simular dados iniciados"}</button></div>
+      ${draft.territorialMode === "with-plots" ? `<div class="plot-selection">
+        <div class="choice-heading"><h3>Talhões participantes</h3><p>Estes cadastros permanecem na Fazenda e podem ser reutilizados em outros Inventários.</p></div>
+        ${farm.plots.map((plot) => `<button data-select-plot="${plot.code}" class="plot-choice ${draft.selectedPlots.includes(plot.code) ? "selected" : ""}"><span>${plot.code}</span><strong>${plot.name}</strong><small>${plot.area} · ${plot.crop}</small></button>`).join("")}
+        <button class="add-plot-button" data-action="add-plot-inline">+ Cadastrar Talhão ausente</button>
+        ${state.inlinePlotOpen ? `<div class="inline-plot-form">
+          <div class="choice-heading"><h3>Novo Talhão da Fazenda</h3><p>O cadastro ficará disponível para esta e outras avaliações simuladas.</p></div>
+          <label class="field" for="new-plot-code"><span>Código</span><input id="new-plot-code" data-new-plot-field="code" value="${escapeHtml(state.newPlot.code)}" placeholder="Ex.: E05" /></label>
+          <label class="field" for="new-plot-name"><span>Nome do Talhão</span><input id="new-plot-name" data-new-plot-field="name" value="${escapeHtml(state.newPlot.name)}" placeholder="Ex.: Capão novo" /></label>
+          <label class="field" for="new-plot-area"><span>Área (ha)</span><input id="new-plot-area" data-new-plot-field="area" value="${escapeHtml(state.newPlot.area)}" inputmode="decimal" /></label>
+          <div class="inline-plot-actions"><button class="text-action" data-action="cancel-plot-inline">Cancelar</button><button class="primary-action" data-action="save-plot-inline">Cadastrar e incluir</button></div>
+        </div>` : ""}
+      </div>` : `<aside class="without-plots-note"><strong>Preenchimento diretamente na Fazenda</strong><p>A seleção territorial não aparece. Cada cultura do período será detalhada em seu próprio Ciclo produtivo, sem rateio automático.</p></aside>`}
+    </section>
+    <div class="preparation-actions"><button class="text-action" data-action="back-to-inventory-identity">Voltar</button><button class="primary-action" data-action="continue-inventory-scope">Continuar para o contexto ${directionMark()}</button></div>`;
+}
+
+function preparationContextStep(farm) {
+  const draft = state.inventoryDraft;
+  const territory = draft.territorialMode === "with-plots"
+    ? `${draft.selectedPlots.length} Talhão${draft.selectedPlots.length === 1 ? "" : "ões"} selecionado${draft.selectedPlots.length === 1 ? "" : "s"}`
+    : "Sem Talhões · ciclos ligados diretamente à Fazenda";
+  return `<div class="preparation-heading"><span>Etapa 3 de 3</span><h2 id="preparation-title">Confira o contexto ambiental regional.</h2><p>Os fatores derivados da localização aparecem uma única vez no Inventário e não serão repetidos em cada Ciclo.</p></div>
+    <section class="regional-context" data-regional-context>
+      <div class="regional-context-heading"><span>Referência territorial simulada</span><h3>Contexto ambiental regional</h3><p>${farm.location} · ${territory}</p></div>
+      <dl class="regional-factors">
+        <div><dt>Clima predominante</dt><dd>Tropical sazonal</dd><span>Referência regional</span></div>
+        <div><dt>Precipitação anual</dt><dd>1.860 mm</dd><span>Referência regional</span></div>
+        <div><dt>Solo de referência</dt><dd>Latossolo vermelho</dd><span>Ajustável quando houver dado local</span></div>
+      </dl>
+      <button class="text-action context-adjust-action" data-action="toggle-environment-adjustment">${state.environmentAdjustmentOpen ? "Usar somente a referência regional" : "Ajustar com informação mais específica"}</button>
+      ${state.environmentAdjustmentOpen ? `<div class="environment-adjustment">
+        <div class="choice-heading"><h3>Ajustes opcionais</h3><p>Campos vazios continuam usando a referência regional. O ajuste é apenas demonstrativo.</p></div>
+        <label class="field" for="adjusted-precipitation"><span>Precipitação anual (mm)</span><input id="adjusted-precipitation" data-inventory-field="adjustedPrecipitation" inputmode="decimal" value="${escapeHtml(draft.adjustedPrecipitation)}" placeholder="1.860" /></label>
+        ${draft.territorialMode === "with-plots"
+          ? draft.selectedPlots.map((code) => {
+            const plot = farm.plots.find((item) => item.code === code);
+            return `<label class="field" for="adjusted-soil-ph-${code}"><span>pH do solo · ${code} ${plot?.name ?? "Talhão"}</span><input id="adjusted-soil-ph-${code}" data-plot-soil-field="${code}" inputmode="decimal" value="${escapeHtml(draft.plotSoilAdjustments[code] ?? "")}" placeholder="5,4" /></label>`;
+          }).join("")
+          : `<label class="field" for="adjusted-soil-ph"><span>pH do solo da Fazenda</span><input id="adjusted-soil-ph" data-inventory-field="adjustedSoilPh" inputmode="decimal" value="${escapeHtml(draft.adjustedSoilPh)}" placeholder="5,4" /></label>`}
+      </div>` : ""}
+    </section>
+    <aside class="preparation-summary"><span>Próximo passo</span><strong>Primeiro Ciclo produtivo</strong><p>A preparação termina aqui. Cultura, datas, área, produção e manejo serão informados dentro do Ciclo.</p></aside>
+    <div class="preparation-actions"><button class="text-action" data-action="back-to-inventory-scope">Voltar</button><button class="primary-action" data-action="finish-inventory-preparation">Iniciar primeiro Ciclo ${directionMark()}</button></div>`;
+}
+
+function modeChangeDialog() {
+  if (!state.pendingMode) return "";
+  const destination = state.pendingMode === "with-plots" ? "Com Talhões" : "Sem Talhões";
+  return `<div class="modal-backdrop"><section class="mode-dialog" role="dialog" aria-modal="true" aria-labelledby="mode-dialog-title">
+    <span class="context-label">Proteção do conteúdo</span>
+    <h2 id="mode-dialog-title">Trocar o modo territorial?</h2>
+    <p>Já existem dados dependentes deste recorte. Ao mudar para <strong>${destination}</strong>, esse conteúdo será reiniciado porque não há conversão segura entre os modos.</p>
+    <div class="mode-dialog-actions"><button class="text-action" data-action="cancel-mode-change">Manter modo atual</button><button class="primary-action" data-action="confirm-mode-change">Trocar e reiniciar</button></div>
+  </section></div>`;
+}
+
+function inventoryPreparationScreen(project, farm) {
+  const stepContent = state.preparationStep === "context"
+    ? preparationContextStep(farm)
+    : state.preparationStep === "scope" ? preparationScopeStep(farm) : preparationIdentityStep();
+  return `<main class="preparation-workspace">
+    ${breadcrumb([
+      { label: "Projetos", route: "projects" },
+      { label: project.name, route: "project", projectId: project.id },
+      { label: farm.name, route: "farm" },
+      { label: "Novo Inventário" },
+    ])}
+    <section class="preparation-shell">
+      <aside class="preparation-rail">
+        <span class="context-label">Preparação única</span>
+        <h1>Preparar novo Inventário</h1>
+        <p>Defina somente o que vale para toda a avaliação. Depois, você entra direto no primeiro Ciclo produtivo.</p>
+        <ol class="preparation-progress">
+          <li class="${state.preparationStep === "identity" ? "active" : "done"}"><span>01</span><strong>Identificação e período</strong></li>
+          <li class="${state.preparationStep === "scope" ? "active" : state.preparationStep === "context" ? "done" : ""}"><span>02</span><strong>Escopo territorial</strong></li>
+          <li class="${state.preparationStep === "context" ? "active" : ""}"><span>03</span><strong>Contexto ambiental</strong></li>
+        </ol>
+      </aside>
+      <section class="preparation-card" aria-labelledby="preparation-title">${stepContent}</section>
+    </section>
+    ${modeChangeDialog()}
+  </main>`;
+}
+
+function firstCycleScreen(project, farm) {
+  const draft = state.inventoryDraft;
+  const cycleCrops = draft.cropScope === "specific" ? [draft.specificCrop] : ["Soja", "Milho", "Braquiária", "Algodão"];
+  const firstPlot = farm.plots.find((plot) => draft.selectedPlots.includes(plot.code));
+  const cycleTerritory = draft.territorialMode === "with-plots"
+    ? `${firstPlot?.code ?? "A01"} · ${firstPlot?.name ?? "Primeiro Talhão selecionado"}`
+    : `${farm.name} · sem Talhões`;
+  return `<main class="cycle-workspace">
+    ${breadcrumb([
+      { label: "Projetos", route: "projects" },
+      { label: project.name, route: "project", projectId: project.id },
+      { label: farm.name, route: "farm" },
+      { label: draft.name || "Novo Inventário" },
+      { label: "Ciclo 01" },
+    ])}
+    <section class="inventory-header">
+      <div><span class="context-label">Inventário em preparação</span><h1>${escapeHtml(draft.name || "Inventário demonstrativo")}</h1><p>${draft.startDate || "01/01/2026"} a ${draft.endDate || "31/12/2026"} · ${draft.cropScope === "specific" ? draft.specificCrop : "Todas as culturas"}</p></div>
+      <div class="inventory-state"><span>Ciclo 01</span><strong>Não iniciado</strong></div>
+    </section>
+    <div class="inventory-local-nav" aria-label="Áreas do Inventário"><span>Visão geral</span><span>Escopo e contexto</span><strong>Ciclos produtivos</strong><span>Resultados</span><span>Exportações</span></div>
+    <section class="cycle-shell">
+      <div class="cycle-heading"><span>Montagem progressiva</span><h2>Primeiro Ciclo produtivo</h2><p>Comece pelo primeiro recorte. Os demais Ciclos serão adicionados conforme o preenchimento avançar.</p></div>
+      <aside class="cycle-territory"><small>${draft.territorialMode === "with-plots" ? "Talhão do Ciclo" : "Unidade de preenchimento"}</small><strong>${cycleTerritory}</strong><p>${draft.territorialMode === "with-plots" ? "O contexto de solo deste Talhão será reutilizado em seus Ciclos." : "O Ciclo pertence diretamente à Fazenda; nenhuma seleção territorial é necessária."}</p></aside>
+      <div class="cycle-form">
+        <label class="field" for="cycle-crop"><span>Cultura</span><select id="cycle-crop">${draft.cropScope === "all" ? "<option>Selecione a cultura</option>" : ""}${cycleCrops.map((crop) => `<option>${crop}</option>`).join("")}</select></label>
+        <label class="field" for="cycle-season"><span>Época ou identificação</span><input id="cycle-season" placeholder="Ex.: verão 2026" /></label>
+        <label class="field" for="cycle-start"><span>Data inicial</span><input id="cycle-start" type="date" /></label>
+        <label class="field" for="cycle-end"><span>Data final</span><input id="cycle-end" type="date" /></label>
+        <label class="field" for="cycle-area"><span>Área cultivada (ha)</span><input id="cycle-area" inputmode="decimal" /></label>
+      </div>
+      <div class="cycle-footer"><button class="text-action" data-action="review-inventory-preparation">Revisar preparação</button><span>Rascunho será salvo automaticamente durante o percurso.</span></div>
+    </section>
+  </main>`;
 }
 
 function plotsTab(farm) {
@@ -367,7 +637,24 @@ function render() {
     navigate({}, true);
     return;
   }
-  app.innerHTML = `${header()}${searchOverlay()}${farm ? farmScreen(project, farm) : project ? projectScreen(project) : projectsScreen()}`;
+  if (farm && state.screen === "first-cycle") {
+    const identityErrors = inventoryIdentityErrors();
+    const scopeErrors = inventoryScopeErrors();
+    if (identityErrors.length || scopeErrors.length) {
+      state.screen = "inventory-preparation";
+      state.preparationStep = identityErrors.length ? "identity" : "scope";
+      state.formErrors = identityErrors.length ? identityErrors : scopeErrors;
+      updateUrl(true);
+      render();
+      return;
+    }
+  }
+  const content = farm && state.screen === "inventory-preparation"
+    ? inventoryPreparationScreen(project, farm)
+    : farm && state.screen === "first-cycle"
+      ? firstCycleScreen(project, farm)
+      : farm ? farmScreen(project, farm) : project ? projectScreen(project) : projectsScreen();
+  app.innerHTML = `${header()}${searchOverlay()}${content}`;
   if (state.searchOpen) document.querySelector("#global-search")?.focus();
 }
 
@@ -395,6 +682,10 @@ document.addEventListener("click", (event) => {
     navigate({});
     return;
   }
+  if (target.dataset.route === "farm") {
+    navigate({ projectId: state.projectId, farmId: state.farmId, tab: "inventories" });
+    return;
+  }
   if (target.dataset.tab) {
     state.tab = target.dataset.tab;
     state.selectedPlot = null;
@@ -419,6 +710,193 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (target.dataset.action === "new-inventory") {
+    openNewInventory();
+    return;
+  }
+  if (target.dataset.action === "cancel-inventory-preparation") {
+    navigate({ projectId: state.projectId, farmId: state.farmId, tab: "inventories" });
+    return;
+  }
+  if (target.dataset.action === "continue-inventory-identity") {
+    const errors = inventoryIdentityErrors();
+    state.formErrors = errors;
+    if (errors.length) {
+      render();
+      focusFirstInvalidIdentityField();
+      return;
+    }
+    state.preparationStep = "scope";
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "back-to-inventory-identity") {
+    state.preparationStep = "identity";
+    state.formErrors = [];
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "continue-inventory-scope") {
+    const errors = inventoryScopeErrors();
+    state.formErrors = errors;
+    if (errors.length) {
+      render();
+      document.querySelector(".form-errors")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    state.preparationStep = "context";
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "back-to-inventory-scope") {
+    state.preparationStep = "scope";
+    state.formErrors = [];
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "toggle-environment-adjustment") {
+    state.environmentAdjustmentOpen = !state.environmentAdjustmentOpen;
+    if (!state.environmentAdjustmentOpen) {
+      state.inventoryDraft.adjustedPrecipitation = "";
+      state.inventoryDraft.adjustedSoilPh = "";
+      state.inventoryDraft.plotSoilAdjustments = {};
+    }
+    updateUrl(true);
+    render();
+    return;
+  }
+  if (target.dataset.action === "finish-inventory-preparation") {
+    const identityErrors = inventoryIdentityErrors();
+    const scopeErrors = inventoryScopeErrors();
+    if (identityErrors.length || scopeErrors.length) {
+      state.formErrors = identityErrors.length ? identityErrors : scopeErrors;
+      state.preparationStep = identityErrors.length ? "identity" : "scope";
+      updateUrl();
+      render();
+      if (identityErrors.length) focusFirstInvalidIdentityField();
+      return;
+    }
+    state.screen = "first-cycle";
+    state.formErrors = [];
+    updateUrl();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+    return;
+  }
+  if (target.dataset.action === "review-inventory-preparation") {
+    state.screen = "inventory-preparation";
+    state.preparationStep = "context";
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.scope) {
+    state.inventoryDraft.cropScope = target.dataset.scope;
+    if (target.dataset.scope === "all") state.inventoryDraft.specificCrop = "";
+    state.formErrors = [];
+    updateUrl(true);
+    render();
+    return;
+  }
+  if (target.dataset.mode) {
+    if (target.dataset.mode === state.inventoryDraft.territorialMode) return;
+    if (state.dependentDataStarted) {
+      state.pendingMode = target.dataset.mode;
+      render();
+      return;
+    }
+    state.inventoryDraft.territorialMode = target.dataset.mode;
+    if (target.dataset.mode === "without-plots") {
+      state.inventoryDraft.selectedPlots = [];
+      state.inventoryDraft.plotSoilAdjustments = {};
+    } else {
+      state.inventoryDraft.adjustedSoilPh = "";
+    }
+    state.formErrors = [];
+    state.restartNotice = false;
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "simulate-dependent-data") {
+    state.dependentDataStarted = true;
+    state.restartNotice = false;
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "clear-dependent-data") {
+    state.dependentDataStarted = false;
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "cancel-mode-change") {
+    state.pendingMode = null;
+    render();
+    return;
+  }
+  if (target.dataset.action === "confirm-mode-change") {
+    state.inventoryDraft.territorialMode = state.pendingMode;
+    state.inventoryDraft.selectedPlots = [];
+    state.inventoryDraft.plotSoilAdjustments = {};
+    state.inventoryDraft.adjustedSoilPh = "";
+    state.dependentDataStarted = false;
+    state.pendingMode = null;
+    state.restartNotice = true;
+    state.formErrors = [];
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.selectPlot) {
+    const selected = state.inventoryDraft.selectedPlots;
+    state.inventoryDraft.selectedPlots = selected.includes(target.dataset.selectPlot)
+      ? selected.filter((code) => code !== target.dataset.selectPlot)
+      : [...selected, target.dataset.selectPlot];
+    updateUrl(true);
+    render();
+    return;
+  }
+  if (target.dataset.action === "add-plot-inline") {
+    state.inlinePlotOpen = true;
+    state.newPlot = { code: "", name: "", area: "" };
+    render();
+    document.querySelector("#new-plot-code")?.focus();
+    return;
+  }
+  if (target.dataset.action === "cancel-plot-inline") {
+    state.inlinePlotOpen = false;
+    state.newPlot = { code: "", name: "", area: "" };
+    render();
+    return;
+  }
+  if (target.dataset.action === "save-plot-inline") {
+    const code = state.newPlot.code.trim().toUpperCase();
+    const name = state.newPlot.name.trim();
+    const area = state.newPlot.area.trim();
+    if (!code || !name || !area) {
+      showToast("Informe código, nome e área para cadastrar o Talhão.");
+      return;
+    }
+    const farm = currentFarm();
+    if (!farm.plots.some((plot) => plot.code === code)) {
+      const plot = { code, name, area: `${area} ha`, soil: "A confirmar", crop: "Ainda não informado" };
+      farm.plots.push(plot);
+      state.inventoryDraft.customPlots.push(plot);
+    }
+    if (!state.inventoryDraft.selectedPlots.includes(code)) state.inventoryDraft.selectedPlots.push(code);
+    state.inlinePlotOpen = false;
+    state.newPlot = { code: "", name: "", area: "" };
+    updateUrl(true);
+    render();
+    showToast(`${code} cadastrado na Fazenda e incluído no Inventário.`);
+    return;
+  }
 
   const messages = {
     "future-inventory": "A preparação do Inventário começa no próximo ticket.",
@@ -430,6 +908,20 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (event.target.dataset.newPlotField) {
+    state.newPlot[event.target.dataset.newPlotField] = event.target.value;
+    return;
+  }
+  if (event.target.dataset.plotSoilField) {
+    state.inventoryDraft.plotSoilAdjustments[event.target.dataset.plotSoilField] = event.target.value;
+    updateUrl(true);
+    return;
+  }
+  if (event.target.dataset.inventoryField) {
+    state.inventoryDraft[event.target.dataset.inventoryField] = event.target.value;
+    updateUrl(true);
+    return;
+  }
   if (event.target.id !== "global-search") return;
   state.searchTerm = event.target.value;
   render();
@@ -440,6 +932,13 @@ window.addEventListener("popstate", () => {
   state.projectId = next.get("project");
   state.farmId = next.get("farm");
   state.tab = next.get("tab") ?? "overview";
+  state.screen = next.get("screen");
+  state.preparationStep = next.get("step") ?? "identity";
+  state.inventoryDraft = createInventoryDraft(next);
+  restoreCustomPlotsToFarm();
+  state.dependentDataStarted = next.get("started") === "1";
+  state.pendingMode = null;
+  state.environmentAdjustmentOpen = next.get("adjust") === "1";
   render();
 });
 

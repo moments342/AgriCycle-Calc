@@ -107,10 +107,24 @@ async function openBrowser() {
     await delay(90);
   }
 
+  async function setValue(selector, value) {
+    const changed = await evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return false;
+      element.value = ${JSON.stringify(value)};
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+    assert.equal(changed, true, `campo nao encontrado: ${selector}`);
+    await delay(90);
+  }
+
   return {
     click,
     evaluate,
     goto,
+    setValue,
     type,
     async resize(width, height) {
       await command("Emulation.setDeviceMetricsOverride", {
@@ -158,6 +172,232 @@ test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", 
   assert.match(farmText, /Talhões/);
   assert.match(farmText, /Cerrado Vivo/);
   assert.match(farmText, /Fazenda Horizonte/);
+});
+
+test("Novo Inventario abre uma preparacao curta e valida identificacao e periodo", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories");
+  await browser.click('[data-action="new-inventory"]');
+
+  assert.match(await browser.evaluate("location.search"), /screen=inventory-preparation/);
+  assert.match(await browser.evaluate("document.body.innerText"), /Preparar novo Invent/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#inventory-name'))"), true);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#inventory-start'))"), true);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#inventory-end'))"), true);
+
+  await browser.click('[data-action="continue-inventory-identity"]');
+  const errors = await browser.evaluate("document.querySelector('.form-errors').innerText");
+  assert.match(errors, /Informe um nome/);
+  assert.match(errors, /Informe a data inicial/);
+  assert.match(errors, /Informe a data final/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "inventory-name");
+});
+
+test("preparacao rejeita intervalo com data final anterior a inicial", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories");
+  await browser.click('[data-action="new-inventory"]');
+  await browser.setValue("#inventory-name", "Inventario com intervalo invalido");
+  await browser.setValue("#inventory-start", "2026-12-31");
+  await browser.setValue("#inventory-end", "2026-01-01");
+  await browser.click('[data-action="continue-inventory-identity"]');
+
+  assert.match(await browser.evaluate("document.querySelector('.form-errors').innerText"), /data final deve ser posterior/);
+  assert.match(await browser.evaluate("location.search"), /step=identity/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "inventory-end");
+});
+
+test("deep link incompleto nao contorna campos obrigatorios da preparacao", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots");
+  assert.match(await browser.evaluate("location.search"), /screen=inventory-preparation/);
+  assert.match(await browser.evaluate("location.search"), /step=identity/);
+  const errors = await browser.evaluate("document.querySelector('.form-errors').innerText");
+  assert.match(errors, /Informe um nome/);
+  assert.match(errors, /Informe a data inicial/);
+  assert.match(errors, /Informe a data final/);
+});
+
+test("preparacao alterna abrangencia e modos com e sem Talhoes", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories");
+  await browser.click('[data-action="new-inventory"]');
+  await browser.setValue("#inventory-name", "Inventario demonstrativo 2026");
+  await browser.setValue("#inventory-start", "2026-01-01");
+  await browser.setValue("#inventory-end", "2026-12-31");
+  await browser.click('[data-action="continue-inventory-identity"]');
+
+  assert.match(await browser.evaluate("location.search"), /step=scope/);
+  assert.match(await browser.evaluate("document.body.innerText"), /Todas as culturas/);
+  assert.match(await browser.evaluate("document.body.innerText"), /Uma cultura espec/);
+
+  await browser.click('[data-scope="specific"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#specific-crop'))"), true);
+
+  await browser.click('[data-mode="without-plots"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.plot-selection'))"), false);
+  assert.match(await browser.evaluate("document.body.innerText"), /diretamente na Fazenda/);
+
+  await browser.click('[data-mode="with-plots"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.plot-selection'))"), true);
+  assert.match(await browser.evaluate("document.querySelector('.plot-selection').innerText"), /A01/);
+  assert.match(await browser.evaluate("document.querySelector('.plot-selection').innerText"), /D04/);
+});
+
+test("Assistente seleciona Talhoes persistentes e cadastra um ausente sem abandonar a preparacao", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories&screen=inventory-preparation&step=scope&mode=with-plots");
+  await browser.click('[data-select-plot="A01"]');
+  assert.equal(await browser.evaluate("document.querySelector('[data-select-plot=\"A01\"]').classList.contains('selected')"), true);
+
+  await browser.click('[data-action="add-plot-inline"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#new-plot-code'))"), true);
+  await browser.setValue("#new-plot-code", "E05");
+  await browser.setValue("#new-plot-name", "Capao novo");
+  await browser.setValue("#new-plot-area", "96");
+  await browser.click('[data-action="save-plot-inline"]');
+
+  const selectionText = await browser.evaluate("document.querySelector('.plot-selection').innerText");
+  assert.match(selectionText, /E05/);
+  assert.match(selectionText, /Capao novo/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-select-plot=\"E05\"]').classList.contains('selected')"), true);
+  assert.match(await browser.evaluate("location.search"), /screen=inventory-preparation/);
+  assert.match(await browser.evaluate("location.search"), /customPlots=/);
+
+  const deepLink = await browser.evaluate("location.pathname + location.search");
+  await browser.goto(deepLink);
+  assert.match(await browser.evaluate("document.querySelector('.plot-selection').innerText"), /E05/);
+  assert.match(await browser.evaluate("document.querySelector('.plot-selection').innerText"), /Capao novo/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-select-plot=\"E05\"]').classList.contains('selected')"), true);
+});
+
+test("deep link rejeita Talhao que nao pertence a Fazenda", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=ZZZ");
+  await browser.click('[data-action="continue-inventory-scope"]');
+  assert.match(await browser.evaluate("document.querySelector('.form-errors').innerText"), /ZZZ/);
+  assert.match(await browser.evaluate("document.querySelector('.form-errors').innerText"), /não pertence/);
+  assert.match(await browser.evaluate("location.search"), /step=scope/);
+});
+
+test("modo com Talhoes confere contexto uma vez e inicia o primeiro Ciclo produtivo", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories&screen=inventory-preparation&step=scope&mode=with-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all");
+  await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+
+  assert.match(await browser.evaluate("location.search"), /step=context/);
+  const contextText = await browser.evaluate("document.body.innerText");
+  assert.match(contextText, /Contexto ambiental regional/);
+  assert.match(contextText, /Campo Novo do Parecis/);
+  assert.equal(await browser.evaluate("document.querySelectorAll('[data-regional-context]').length"), 1);
+
+  await browser.click('[data-action="toggle-environment-adjustment"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#adjusted-precipitation'))"), true);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#adjusted-soil-ph-A01'))"), true);
+  await browser.setValue("#adjusted-precipitation", "1740");
+  await browser.setValue("#adjusted-soil-ph-A01", "5.6");
+  await browser.click('[data-action="finish-inventory-preparation"]');
+
+  assert.match(await browser.evaluate("location.search"), /screen=first-cycle/);
+  const cycleText = await browser.evaluate("document.body.innerText");
+  assert.match(cycleText, /Primeiro Ciclo produtivo/);
+  assert.match(cycleText, /A01/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-crop'))"), true);
+  assert.match(await browser.evaluate("location.search"), /inventory=Inventario/);
+  assert.match(await browser.evaluate("location.search"), /plots=A01/);
+  assert.match(await browser.evaluate("location.search"), /soil_A01=5.6/);
+});
+
+test("deep link preserva modo sem Talhoes ate o primeiro Ciclo ligado a Fazenda", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories&screen=inventory-preparation&step=scope&mode=without-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all");
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.plot-selection'))"), false);
+  assert.match(await browser.evaluate("document.body.innerText"), /diretamente na Fazenda/);
+
+  await browser.click('[data-action="continue-inventory-scope"]');
+  assert.match(await browser.evaluate("location.search"), /mode=without-plots/);
+  assert.match(await browser.evaluate("location.search"), /step=context/);
+  await browser.click('[data-action="finish-inventory-preparation"]');
+
+  assert.match(await browser.evaluate("location.search"), /screen=first-cycle/);
+  assert.match(await browser.evaluate("location.search"), /mode=without-plots/);
+  const cycleTerritory = await browser.evaluate("document.querySelector('.cycle-territory').innerText");
+  assert.match(cycleTerritory, /sem Talh/);
+  assert.match(cycleTerritory, /diretamente/);
+  assert.doesNotMatch(cycleTerritory, /A01/);
+
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all");
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /sem Talh/);
+
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots&inventory=Soja%202026&start=2026-01-01&end=2026-12-31&scope=specific&crop=Soja");
+  assert.equal(await browser.evaluate("document.querySelectorAll('#cycle-crop option').length"), 1);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-crop').value"), "Soja");
+});
+
+test("troca tardia de modo exige confirmacao e reinicia conteudo dependente", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&mode=with-plots");
+  await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="simulate-dependent-data"]');
+  assert.match(await browser.evaluate("location.search"), /started=1/);
+
+  await browser.click('[data-mode="without-plots"]');
+  const dialogText = await browser.evaluate("document.querySelector('[role=\"dialog\"]').innerText");
+  assert.match(dialogText, /Trocar o modo territorial/);
+  assert.match(dialogText, /reiniciado/);
+
+  await browser.click('[data-action="cancel-mode-change"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.plot-selection'))"), true);
+  await browser.click('[data-mode="without-plots"]');
+  await browser.click('[data-action="confirm-mode-change"]');
+
+  assert.match(await browser.evaluate("location.search"), /mode=without-plots/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /started=1/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.plot-selection'))"), false);
+  assert.match(await browser.evaluate("document.body.innerText"), /dependente foi reiniciado/i);
+});
+
+test("reinicio tardio limpa solo especifico do modo sem Talhoes", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots");
+  await browser.click('[data-action="toggle-environment-adjustment"]');
+  await browser.setValue("#adjusted-soil-ph", "5.2");
+  assert.match(await browser.evaluate("location.search"), /soil=5.2/);
+
+  await browser.click('[data-action="back-to-inventory-scope"]');
+  await browser.click('[data-action="simulate-dependent-data"]');
+  await browser.click('[data-mode="with-plots"]');
+  await browser.click('[data-action="confirm-mode-change"]');
+  assert.doesNotMatch(await browser.evaluate("location.search"), /soil=5.2/);
+
+  await browser.click('[data-mode="without-plots"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  assert.equal(await browser.evaluate("document.querySelector('#adjusted-soil-ph').value"), "");
+});
+
+test("controles auxiliares da preparacao respondem a cliques reais de ponteiro", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories");
+  await browser.click('[data-action="new-inventory"]');
+  await browser.click('[data-action="cancel-inventory-preparation"]');
+  assert.doesNotMatch(await browser.evaluate("location.search"), /screen=/);
+
+  await browser.click('[data-action="new-inventory"]');
+  await browser.setValue("#inventory-name", "Inventario controles 2026");
+  await browser.setValue("#inventory-start", "2026-01-01");
+  await browser.setValue("#inventory-end", "2026-12-31");
+  await browser.click('[data-action="continue-inventory-identity"]');
+  await browser.click('[data-action="back-to-inventory-identity"]');
+  assert.match(await browser.evaluate("location.search"), /step=identity/);
+  await browser.click('[data-action="continue-inventory-identity"]');
+
+  await browser.click('[data-action="add-plot-inline"]');
+  await browser.click('[data-action="cancel-plot-inline"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#new-plot-code'))"), false);
+  await browser.click('[data-action="simulate-dependent-data"]');
+  await browser.click('[data-action="clear-dependent-data"]');
+  assert.doesNotMatch(await browser.evaluate("location.search"), /started=1/);
+
+  await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  await browser.click('[data-action="toggle-environment-adjustment"]');
+  await browser.click('[data-action="toggle-environment-adjustment"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#adjusted-precipitation'))"), false);
+  await browser.click('[data-action="back-to-inventory-scope"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  await browser.click('[data-action="finish-inventory-preparation"]');
+  await browser.click('[data-action="review-inventory-preparation"]');
+  assert.match(await browser.evaluate("location.search"), /step=context/);
 });
 
 test("cada Fazenda preserva seus proprios Talhoes e documentos simulados", async () => {
@@ -253,8 +493,8 @@ test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 45_0
     await browser.click('.inventory-list [data-action="future-inventory"]', index);
     assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
   }
-  await browser.click('.farm-page-heading [data-action="future-inventory"]');
-  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
+  await browser.click('.farm-page-heading [data-action="new-inventory"]');
+  assert.match(await browser.evaluate("location.search"), /screen=inventory-preparation/);
 
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=plots');
   for (let index = 0; index < 4; index += 1) {
@@ -305,6 +545,40 @@ test("shell permanece dentro do viewport amplo e reduzido", async () => {
     assert.equal(layout.scrollWidth <= layout.innerWidth, true, `overflow horizontal em ${width}px`);
     assert.deepEqual(layout.controlsOutside, [], `controles fora do viewport em ${width}px`);
     assert.deepEqual(layout.collisions, [], `controles sobrepostos em ${width}px`);
+  }
+});
+
+test("preparacao e primeiro Ciclo permanecem acessiveis em viewport amplo e reduzido", async () => {
+  const paths = [
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=identity",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&mode=with-plots",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&mode=without-plots",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all",
+  ];
+
+  for (const pathname of paths) {
+    await browser.goto(pathname);
+    for (const [width, height] of [[1440, 1000], [760, 900]]) {
+      await browser.resize(width, height);
+      const layout = await browser.evaluate(`(() => {
+        const visibleControls = [...document.querySelectorAll('button, input, select')].filter((control) => {
+          const rect = control.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+        return {
+          innerWidth: window.innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+          breadcrumbOverflows: document.querySelector('.breadcrumbs').scrollWidth > document.querySelector('.breadcrumbs').clientWidth,
+          controlsOutside: visibleControls.filter((control) => {
+            const rect = control.getBoundingClientRect();
+            return rect.left < -1 || rect.right > window.innerWidth + 1;
+          }).map((control) => control.id || control.innerText),
+        };
+      })()`);
+      assert.equal(layout.scrollWidth <= layout.innerWidth, true, `overflow horizontal em ${width}px para ${pathname}`);
+      assert.equal(layout.breadcrumbOverflows, false, `breadcrumb truncado em ${width}px para ${pathname}`);
+      assert.deepEqual(layout.controlsOutside, [], `controles fora do viewport em ${width}px para ${pathname}`);
+    }
   }
 });
 
