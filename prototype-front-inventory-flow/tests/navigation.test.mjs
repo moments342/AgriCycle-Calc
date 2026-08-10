@@ -178,7 +178,7 @@ test("cada Fazenda preserva seus proprios Talhoes e documentos simulados", async
   }
 });
 
-test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 30_000 }, async () => {
+test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 45_000 }, async () => {
   const projectScenarios = [
     ["cerrado-vivo", 3],
     ["rota-do-algodao", 2],
@@ -213,6 +213,13 @@ test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 30_0
   assert.match(await browser.evaluate("document.querySelector('.profile-popover').innerText"), /Sessão simulada/);
   await browser.click('[data-route="projects"]');
   assert.equal(await browser.evaluate("location.search"), "");
+
+  await browser.goto();
+  await browser.click('[data-action="toggle-search"]');
+  await browser.type("#global-search", "Cerrado Vivo");
+  await browser.click('[data-search-project]:not([data-search-farm])');
+  assert.match(await browser.evaluate("location.search"), /project=cerrado-vivo/);
+  assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('farm')"), false);
 
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
   await browser.click("[data-breadcrumb-project]");
