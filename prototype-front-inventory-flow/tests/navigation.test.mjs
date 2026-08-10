@@ -201,6 +201,10 @@ test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 30_0
 
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
   await browser.click('[data-action="toggle-search"]');
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.search-drawer'))"), true);
+  await browser.click(".search-close-button");
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.search-drawer'))"), false);
+  await browser.click('[data-action="toggle-search"]');
   await browser.type("#global-search", "Iporá");
   await browser.click("[data-search-farm]");
   assert.match(await browser.evaluate("location.search"), /fazenda-ipora/);
@@ -215,15 +219,35 @@ test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 30_0
   assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('farm')"), false);
 
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  for (const [tab, heading] of [
+    ["inventories", "Avaliações independentes no tempo"],
+    ["plots", "O território permanente da Fazenda"],
+    ["documents", "Referências ligadas à Fazenda"],
+    ["overview", "Bom trabalho começa pelo contexto certo"],
+  ]) {
+    await browser.click(`.farm-nav [data-tab="${tab}"]`);
+    assert.match(await browser.evaluate("document.querySelector('#farm-page-title').innerText"), new RegExp(heading));
+  }
+
   await browser.click('.farm-summary-strip [data-tab="plots"]');
   assert.match(await browser.evaluate("location.search"), /tab=plots/);
 
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  await browser.click('.farm-summary-strip [data-tab="inventories"]');
+  assert.match(await browser.evaluate("location.search"), /tab=inventories/);
+
+  await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte');
+  await browser.click('.resume-footer [data-action="future-inventory"]');
+  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
+
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=inventories');
-  for (let index = 0; index < 3; index += 1) {
+  const inventoryActionCount = await browser.evaluate("document.querySelectorAll('.inventory-list [data-action=\"future-inventory\"]').length");
+  for (let index = 0; index < inventoryActionCount; index += 1) {
     await browser.click('.inventory-list [data-action="future-inventory"]', index);
     assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
   }
-  await browser.click('[data-action="future-inventory"]');
+  await browser.click('.farm-page-heading [data-action="future-inventory"]');
+  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /próximo ticket/);
 
   await browser.goto('/?project=cerrado-vivo&farm=fazenda-horizonte&tab=plots');
   for (let index = 0; index < 4; index += 1) {
