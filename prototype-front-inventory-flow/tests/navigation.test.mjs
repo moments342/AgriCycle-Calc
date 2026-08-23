@@ -10,6 +10,8 @@ const PORT = 4183;
 const BASE_URL = `http://${HOST}:${PORT}`;
 const CHROME_PATH = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const identifiedCyclePath = "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180";
+const completedCyclePath = `${identifiedCyclePath}&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed`;
 
 let server;
 let browser;
@@ -400,6 +402,202 @@ test("controles auxiliares da preparacao respondem a cliques reais de ponteiro",
   assert.match(await browser.evaluate("location.search"), /step=context/);
 });
 
+test("Ciclo com Talhoes exige recorte participante", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02");
+
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /Escolha um Talh.o participante/);
+  await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Escolha o Talh.o deste Ciclo/);
+
+  await browser.click('[data-cycle-plot="A01"]');
+  assert.match(await browser.evaluate("location.search"), /cyclePlot=A01/);
+});
+
+test("Ciclo orienta datas fora do periodo do Inventario", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=B02&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2025-12-15&cycleEnd=2026-04-10&cycleArea=120");
+  await browser.click('[data-action="continue-cycle-identification"]');
+
+  const guidance = await browser.evaluate("document.querySelector('.cycle-period-guidance').innerText");
+  assert.match(guidance, /fora do per.odo do Invent.rio/);
+  assert.match(guidance, /Ajuste as datas do Ciclo/);
+  assert.match(guidance, /amplie o per.odo do Invent.rio/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-start");
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+
+  await browser.setValue("#cycle-start", "2026-01-15");
+  await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("location.search"), /cycleStep=production/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-production'))"), true);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /B02/);
+});
+
+test("area do Ciclo rejeita texto nao numerico", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=abc");
+  await browser.click('[data-action="continue-cycle-identification"]');
+
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /valor num.rico maior que zero/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-area");
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+});
+
+test("deep link do Ciclo rejeita Talhao fora do escopo", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01&cyclePlot=B02&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180");
+  await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /B02 n.o participa deste Invent.rio/);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+});
+
+test("deep link nao aceita conclusao incompleta", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01&cycleStep=conclusion&cycleStatus=completed");
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.cycle-completed'))"), false);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Escolha o Talh.o deste Ciclo/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleStatus=completed/);
+});
+
+test("deep link nao aceita resultado sem conclusao explicita", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStep=conclusion&cycleOutcome=entry-ended`);
+
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('.cycle-outcome'))"), false);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Conclua o Ciclo explicitamente/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleOutcome/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Em preenchimento/);
+});
+
+test("deep link rejeita cultura fora da abrangencia do Inventario", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=specific&crop=Soja&mode=with-plots&plots=A01&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180");
+  await browser.click('[data-action="continue-cycle-identification"]');
+
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /cultura inclu.da na abrang.ncia/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-crop");
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+});
+
+test("percurso local registra producao e insumos e conclui o Ciclo explicitamente", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleStep=production`);
+
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-production'))"), true);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-productivity'))"), true);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-moisture'))"), true);
+  await browser.setValue("#cycle-production", "612");
+  await browser.click('[data-action="continue-cycle-production"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
+  const inventoryNav = await browser.evaluate("document.querySelector('.inventory-local-nav').innerText");
+  assert.doesNotMatch(inventoryNav, /Opera..es agr.colas/);
+  assert.doesNotMatch(inventoryNav, /Qualidade dos dados/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-step-content').innerText"), /Etapas agr.colas realizadas/);
+
+  await browser.click('[data-cycle-stage="planting"]');
+  await browser.click('[data-cycle-stage="fertilization"]');
+  await browser.click('[data-cycle-stage="crop-protection"]');
+  await browser.setValue("#cycle-input-fertilization-name", "Ureia");
+  await browser.setValue("#cycle-input-fertilization-quantity", "82");
+  await browser.click('[data-action="continue-cycle-inputs"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleStep=conclusion/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Em preenchimento/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-summary').innerText"), /612 t/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-summary').innerText"), /Ureia/);
+  await browser.click('[data-action="complete-cycle"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleStatus=completed/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Conclu.do/);
+  const completedText = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
+  assert.match(completedText, /Ciclo produtivo conclu.do/);
+  assert.match(completedText, /Adicionar outro ciclo neste Talh.o/);
+  assert.match(completedText, /Concluir este Talh.o/);
+  assert.match(completedText, /Encerrar o cadastro/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleProductivity|cycleMoisture/);
+});
+
+test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleStep=conclusion`);
+  await browser.click('[data-action="complete-cycle"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleStep=production/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Informe a produ..o total/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-production");
+});
+
+test("producao do Ciclo rejeita texto nao numerico", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=abc&cycleStep=production`);
+  await browser.click('[data-action="continue-cycle-production"]');
+
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /valor num.rico maior que zero/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-production");
+  assert.match(await browser.evaluate("location.search"), /cycleStep=production/);
+});
+
+test("producao permite voltar a identificacao", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleStep=production`);
+  await browser.click('[data-action="back-to-cycle-identification"]');
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+});
+
+test("insumos permitem voltar a producao", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStep=inputs`);
+  await browser.click('[data-action="back-to-cycle-production"]');
+  assert.match(await browser.evaluate("location.search"), /cycleStep=production/);
+});
+
+test("conclusao permite voltar aos insumos", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStep=conclusion`);
+  await browser.click('[data-action="back-to-cycle-inputs"]');
+  assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
+});
+
+test("orientacao de periodo permite revisar o Inventario", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2025-12-15&cycleEnd=2026-05-20&cycleArea=180");
+  await browser.click('[data-action="continue-cycle-identification"]');
+  await browser.click('[data-action="edit-inventory-period"]');
+  assert.match(await browser.evaluate("location.search"), /screen=inventory-preparation/);
+  assert.match(await browser.evaluate("location.search"), /step=identity/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "inventory-start");
+});
+
+test("Ciclo concluido permite adicionar outro no mesmo Talhao", async () => {
+  await browser.goto(completedCyclePath);
+  await browser.click('[data-action="add-cycle-same-plot"]');
+  assert.match(await browser.evaluate("location.search"), /cycleNumber=2/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleStatus=completed/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Ciclo 02/i);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /A01/);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-production')"), null);
+});
+
+test("Ciclo concluido permite concluir o Talhao atual", async () => {
+  await browser.goto(completedCyclePath);
+  await browser.click('[data-action="complete-current-plot"]');
+  assert.match(await browser.evaluate("location.search"), /cycleOutcome=plot-completed/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /Talh.o A01 conclu.do/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /B02/);
+});
+
+test("Ciclo concluido permite encerrar o cadastro", async () => {
+  await browser.goto(completedCyclePath);
+  await browser.click('[data-action="end-cycle-entry"]');
+  assert.match(await browser.evaluate("location.search"), /cycleOutcome=entry-ended/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /Cadastro encerrado/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /trabalho pendente/);
+});
+
+test("Novo Inventario nao herda o Ciclo concluido na mesma sessao", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20anterior&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed");
+  await browser.click('[data-route="farm"]');
+  await browser.click('[data-action="new-inventory"]');
+  await browser.setValue("#inventory-name", "Inventario novo");
+  await browser.setValue("#inventory-start", "2026-01-01");
+  await browser.setValue("#inventory-end", "2026-12-31");
+  await browser.click('[data-action="continue-inventory-identity"]');
+  await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  await browser.click('[data-action="finish-inventory-preparation"]');
+
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /N.o iniciado/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /Escolha um Talh.o participante/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleStatus|cycleProduction|cyclePlot/);
+});
+
 test("cada Fazenda preserva seus proprios Talhoes e documentos simulados", async () => {
   const scenarios = [
     ["cerrado-vivo", "fazenda-horizonte", "A01"],
@@ -554,6 +752,9 @@ test("preparacao e primeiro Ciclo permanecem acessiveis em viewport amplo e redu
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&mode=with-plots",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&mode=without-plots",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleStep=production",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStages=planting%2Cfertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed",
   ];
 
   for (const pathname of paths) {
