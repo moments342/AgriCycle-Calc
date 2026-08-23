@@ -175,6 +175,28 @@ function createCycleDraft(searchParams) {
   };
 }
 
+function createCompletedCycles(searchParams) {
+  try {
+    const parsed = JSON.parse(searchParams?.get("completedCycles") ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((cycle) => cycle && typeof cycle.crop === "string" && typeof cycle.season === "string").map((cycle, index) => ({
+      number: Math.max(1, Number(cycle.number) || index + 1),
+      crop: cycle.crop,
+      season: cycle.season,
+      startDate: typeof cycle.startDate === "string" ? cycle.startDate : "",
+      endDate: typeof cycle.endDate === "string" ? cycle.endDate : "",
+      area: typeof cycle.area === "string" ? cycle.area : "",
+      production: typeof cycle.production === "string" ? cycle.production : "",
+      productivity: typeof cycle.productivity === "string" ? cycle.productivity : "",
+      moisture: typeof cycle.moisture === "string" ? cycle.moisture : "",
+      selectedStages: Array.isArray(cycle.selectedStages) ? cycle.selectedStages.filter((stage) => typeof stage === "string") : [],
+      stageInputs: cycle.stageInputs && typeof cycle.stageInputs === "object" ? cycle.stageInputs : {},
+    }));
+  } catch {
+    return [];
+  }
+}
+
 const cycleStageCatalog = [
   { id: "planting", label: "Plantio e semeadura", example: "Sementes, inoculantes e tratamento" },
   { id: "fertilization", label: "Fertilização", example: "Fertilizantes de base e cobertura" },
@@ -210,6 +232,7 @@ const state = {
   restartNotice: false,
   cycleStep: params.get("cycleStep") ?? "identification",
   cycleDraft: createCycleDraft(params),
+  completedCycles: createCompletedCycles(params),
   cycleErrors: [],
   cyclePeriodConflict: false,
   cycleNumber: Math.max(1, Number(params.get("cycleNumber")) || 1),
@@ -244,6 +267,27 @@ function resetCycleState({ plotCode = "", crop = "", number = 1 } = {}) {
   state.cyclePeriodConflict = false;
   state.cycleNumber = number;
   state.cycleOutcome = null;
+}
+
+function archiveCurrentCycle() {
+  const cycle = state.cycleDraft;
+  const snapshot = {
+    number: state.cycleNumber,
+    crop: cycle.crop,
+    season: cycle.season,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    area: cycle.area,
+    production: cycle.production,
+    productivity: cycle.productivity,
+    moisture: cycle.moisture,
+    selectedStages: [...cycle.selectedStages],
+    stageInputs: Object.fromEntries(Object.entries(cycle.stageInputs).map(([stage, input]) => [stage, { ...input }])),
+  };
+  state.completedCycles = [
+    ...state.completedCycles.filter((completed) => completed.number !== state.cycleNumber),
+    snapshot,
+  ].sort((first, second) => first.number - second.number);
 }
 
 function restoreCustomPlotsToFarm() {
@@ -333,6 +377,7 @@ function updateUrl(replace = false) {
       if (input?.quantity) next.set(`cycleQuantity_${stage}`, input.quantity);
     });
     if (cycle.status === "completed") next.set("cycleStatus", "completed");
+    if (state.completedCycles.length) next.set("completedCycles", JSON.stringify(state.completedCycles));
   }
   if (state.screen === "inventory-preparation" && state.dependentDataStarted) next.set("started", "1");
   if (state.screen === "inventory-preparation" && state.environmentAdjustmentOpen) next.set("adjust", "1");
@@ -364,6 +409,7 @@ function openNewInventory() {
   state.dependentDataStarted = false;
   state.pendingMode = null;
   state.restartNotice = false;
+  state.completedCycles = [];
   resetCycleState();
   updateUrl();
   render();
@@ -700,8 +746,12 @@ function cycleIdentificationStep(farm, cycleCrops) {
   const selectedPlot = participatingPlots.find((plot) => plot.code === cycle.plotCode);
   const territory = draft.territorialMode === "with-plots"
     ? `<aside class="cycle-territory"><small>Talhão do Ciclo</small><strong>${selectedPlot ? `${selectedPlot.code} · ${selectedPlot.name}` : "Escolha um Talhão participante"}</strong><p>O ciclo reutiliza o contexto de solo do recorte escolhido.</p><div class="cycle-plot-options">${participatingPlots.map((plot) => `<button class="cycle-plot-choice ${cycle.plotCode === plot.code ? "selected" : ""}" data-cycle-plot="${plot.code}"><span>${plot.code}</span><strong>${plot.name}</strong><small>${plot.area}</small></button>`).join("")}</div></aside>`
-    : `<aside class="cycle-territory"><small>Unidade de preenchimento</small><strong>${farm.name} · sem Talhões</strong><p>O Ciclo pertence diretamente à Fazenda; nenhuma seleção territorial é necessária.</p></aside>`;
-  return `<div class="cycle-heading"><span>Identificação</span><h2 id="cycle-step-title">Primeiro Ciclo produtivo</h2><p>Escolha o recorte e informe o intervalo exato antes de avançar para os dados de produção.</p></div>
+    : `<aside class="cycle-territory"><small>Unidade de preenchimento</small><strong>${farm.name} · sem Talhões</strong><p>O Ciclo pertence diretamente à Fazenda e pode representar toda a área produtiva considerada quando esta for a única cultura. Área e produção são informadas neste Ciclo, sem rateio automático.</p></aside>`;
+  const introduction = draft.territorialMode === "with-plots"
+    ? "Escolha o recorte e informe o intervalo exato antes de avançar para os dados de produção."
+    : "Informe cultura, intervalo e área diretamente na Fazenda antes de avançar para os dados de produção.";
+  const cycleTitle = state.cycleNumber === 1 ? "Primeiro Ciclo produtivo" : `Ciclo produtivo ${String(state.cycleNumber).padStart(2, "0")}`;
+  return `<div class="cycle-heading"><span>Identificação</span><h2 id="cycle-step-title">${cycleTitle}</h2><p>${introduction}</p></div>
     ${territory}
     <div class="cycle-step-content">
       ${cycleErrors()}
@@ -719,8 +769,9 @@ function cycleIdentificationStep(farm, cycleCrops) {
 
 function cycleProductionStep() {
   const cycle = state.cycleDraft;
+  const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   return `<div class="cycle-heading"><span>Produção</span><h2 id="cycle-step-title">Registre o resultado agrícola.</h2><p>Produção, produtividade e umidade pertencem somente a este Ciclo produtivo.</p></div>
-    <aside class="cycle-territory"><small>Talhão escolhido</small><strong>${escapeHtml(state.cycleDraft.plotCode || currentFarm()?.name || "Fazenda")}</strong><p>O recorte permanece visível durante todo o preenchimento.</p></aside>
+    <aside class="cycle-territory"><small>${withoutPlots ? "Fazenda do Ciclo" : "Talhão escolhido"}</small><strong>${escapeHtml(state.cycleDraft.plotCode || currentFarm()?.name || "Fazenda")}</strong><p>${withoutPlots ? "A cultura permanece como uma unidade independente de preenchimento." : "O recorte permanece visível durante todo o preenchimento."}</p></aside>
     <div class="cycle-step-content">
       ${cycleErrors()}
       <div class="cycle-form cycle-production-form">
@@ -751,6 +802,7 @@ function cycleInputsStep() {
 function cycleConclusionStep() {
   const cycle = state.cycleDraft;
   const selectedPlot = currentFarm()?.plots.find((plot) => plot.code === cycle.plotCode);
+  const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   const inputs = cycle.selectedStages.flatMap((stageId) => {
     const input = cycle.stageInputs[stageId];
     return input?.name ? [input.name] : [];
@@ -760,7 +812,7 @@ function cycleConclusionStep() {
     <div class="cycle-step-content">
       ${cycleErrors()}
       <dl class="cycle-summary">
-        <div><dt>Talhão</dt><dd>${escapeHtml(selectedPlot ? `${selectedPlot.code} · ${selectedPlot.name}` : cycle.plotCode || "Fazenda")}</dd></div>
+        <div><dt>${withoutPlots ? "Fazenda" : "Talhão"}</dt><dd>${escapeHtml(withoutPlots ? currentFarm()?.name || "Fazenda" : selectedPlot ? `${selectedPlot.code} · ${selectedPlot.name}` : cycle.plotCode)}</dd></div>
         <div><dt>Cultura e época</dt><dd>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</dd></div>
         <div><dt>Intervalo</dt><dd>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</dd></div>
         <div><dt>Área</dt><dd>${escapeHtml(cycle.area)} ha</dd></div>
@@ -768,17 +820,39 @@ function cycleConclusionStep() {
         <div><dt>Insumos informados</dt><dd>${inputs.length ? inputs.map(escapeHtml).join(", ") : "Nenhum · opcional"}</dd></div>
       </dl>
     </div>
-    <div class="cycle-footer"><button class="text-action" data-action="back-to-cycle-inputs">Voltar aos insumos</button><span>Esta ação encerra o rascunho do Ciclo 01.</span><button class="primary-action" data-action="complete-cycle">Concluir ciclo</button></div>`;
+    <div class="cycle-footer"><button class="text-action" data-action="back-to-cycle-inputs">Voltar aos insumos</button><span>Esta ação encerra o rascunho do Ciclo ${String(state.cycleNumber).padStart(2, "0")}.</span><button class="primary-action" data-action="complete-cycle">Concluir ciclo</button></div>`;
+}
+
+function formatCycleValue(value) {
+  const normalized = String(value).replace(",", ".");
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : value;
+}
+
+function completedCyclesPanel() {
+  if (!state.completedCycles.length) return "";
+  return `<section class="completed-cycles" aria-label="Ciclos produtivos concluídos">
+    <div class="completed-cycles-heading"><div><span>Culturas preenchidas separadamente</span><h2>Ciclos já concluídos</h2></div><strong>${state.completedCycles.length}</strong></div>
+    <p class="completed-cycles-note">Cada Ciclo mantém sua própria área, produção, umidade e insumos. Nenhum total da Fazenda é rateado automaticamente.</p>
+    <div class="completed-cycles-list">${state.completedCycles.map((cycle) => {
+      const inputs = cycle.selectedStages.flatMap((stageId) => {
+        const input = cycle.stageInputs[stageId];
+        return input?.name ? [`${input.name}${input.quantity ? ` · ${input.quantity}` : ""}`] : [];
+      });
+      return `<article class="completed-cycle-card" data-completed-cycle="${cycle.number}"><div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</small></div><dl><div><dt>Área</dt><dd>${escapeHtml(formatCycleValue(cycle.area))} ha</dd></div><div><dt>Produção</dt><dd>${escapeHtml(formatCycleValue(cycle.production))} t</dd></div><div><dt>Umidade</dt><dd>${cycle.moisture ? `${escapeHtml(formatCycleValue(cycle.moisture))}%` : "Não informada"}</dd></div><div><dt>Insumos</dt><dd>${inputs.length ? inputs.map(escapeHtml).join(", ") : "Nenhum"}</dd></div></dl></article>`;
+    }).join("")}</div>
+  </section>`;
 }
 
 function cycleCompletedStep() {
   const cycle = state.cycleDraft;
+  const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   return `<div class="cycle-completed">
     <span class="completion-mark" aria-hidden="true">✓</span>
-    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso deste Talhão. Escolha como continuar sem retornar à Visão geral.</p></div>
+    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p></div>
     <div class="cycle-next-actions">
-      <button class="primary-action" data-action="add-cycle-same-plot">Adicionar outro ciclo neste Talhão ${directionMark()}</button>
-      <button class="next-action" data-action="complete-current-plot"><strong>Concluir este Talhão</strong><span>Fechar ${escapeHtml(cycle.plotCode)} e seguir para o próximo recorte.</span></button>
+      <button class="primary-action" data-action="${withoutPlots ? "add-cycle-to-farm" : "add-cycle-same-plot"}">Adicionar outro ciclo ${withoutPlots ? "na Fazenda" : "neste Talhão"} ${directionMark()}</button>
+      ${withoutPlots ? "" : `<button class="next-action" data-action="complete-current-plot"><strong>Concluir este Talhão</strong><span>Fechar ${escapeHtml(cycle.plotCode)} e seguir para o próximo recorte.</span></button>`}
       <button class="next-action" data-action="end-cycle-entry"><strong>Encerrar o cadastro</strong><span>Manter o restante do Inventário como trabalho pendente.</span></button>
     </div>
   </div>`;
@@ -791,6 +865,11 @@ function cycleOutcomeStep(farm) {
     const nextCode = state.inventoryDraft.selectedPlots[currentIndex + 1];
     const nextPlot = farm.plots.find((plot) => plot.code === nextCode);
     return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Talhão ${escapeHtml(cycle.plotCode)} concluído</strong><h2 id="cycle-step-title">O recorte foi fechado.</h2><p>${nextPlot ? `O próximo Talhão participante é ${escapeHtml(nextPlot.code)} · ${escapeHtml(nextPlot.name)}.` : "Todos os Talhões selecionados já foram percorridos."}</p><span>O Ciclo concluído permanece registrado neste protótipo local.</span></div></div>`;
+  }
+  if (state.inventoryDraft.territorialMode === "without-plots") {
+    const crops = state.completedCycles.map((completed) => completed.crop);
+    const cropList = crops.length > 1 ? `${crops.slice(0, -1).join(", ")} e ${crops.at(-1)}` : crops[0] ?? "nenhuma cultura";
+    return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro de ciclos encerrado</strong><h2 id="cycle-step-title">O progresso da Fazenda foi preservado.</h2><p>${state.completedCycles.length} Ciclos produtivos concluídos: ${escapeHtml(cropList)}.</p><span>Área, produção, umidade e insumos continuam independentes por Ciclo.</span></div></div>`;
   }
   return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro encerrado</strong><h2 id="cycle-step-title">O progresso foi preservado.</h2><p>O Ciclo concluído permanece incluído e o restante do Inventário continua como trabalho pendente.</p><span>Nenhum resultado final ou exportação foi gerado nesta etapa.</span></div></div>`;
 }
@@ -850,6 +929,7 @@ function firstCycleScreen(project, farm) {
     </section>
     <div class="inventory-local-nav" aria-label="Áreas do Inventário"><span>Visão geral</span><span>Escopo e contexto</span><strong>Ciclos produtivos</strong><span>Resultados</span><span>Exportações</span></div>
     <div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
+    ${draft.territorialMode === "without-plots" ? completedCyclesPanel() : ""}
     <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>
   </main>`;
 }
@@ -1183,8 +1263,9 @@ document.addEventListener("click", (event) => {
     window.scrollTo({ top: 0, behavior: "auto" });
     return;
   }
-  if (target.dataset.action === "add-cycle-same-plot") {
-    const plotCode = state.cycleDraft.plotCode;
+  if (["add-cycle-same-plot", "add-cycle-to-farm"].includes(target.dataset.action)) {
+    if (target.dataset.action === "add-cycle-to-farm") archiveCurrentCycle();
+    const plotCode = target.dataset.action === "add-cycle-same-plot" ? state.cycleDraft.plotCode : "";
     const crop = state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "";
     resetCycleState({ plotCode, crop, number: state.cycleNumber + 1 });
     updateUrl();
@@ -1200,6 +1281,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.action === "end-cycle-entry") {
+    if (state.inventoryDraft.territorialMode === "without-plots") archiveCurrentCycle();
     state.cycleOutcome = "entry-ended";
     updateUrl();
     render();
@@ -1375,6 +1457,7 @@ window.addEventListener("popstate", () => {
   state.environmentAdjustmentOpen = next.get("adjust") === "1";
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
+  state.completedCycles = createCompletedCycles(next);
   state.cycleErrors = [];
   state.cyclePeriodConflict = false;
   state.cycleNumber = Math.max(1, Number(next.get("cycleNumber")) || 1);

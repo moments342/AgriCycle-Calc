@@ -1,6 +1,6 @@
 # Protótipo descartável - fluxo de Inventário
 
-Protótipo throwaway do novo fluxo de inventário do Agricycle. O Assistente técnico navega de Projetos para as Fazendas sob sua responsabilidade, entra no ambiente isolado de uma Fazenda, prepara um novo Inventário e conclui um Ciclo produtivo no modo com Talhões.
+Protótipo throwaway do novo fluxo de inventário do Agricycle. O Assistente técnico navega de Projetos para as Fazendas sob sua responsabilidade, entra no ambiente isolado de uma Fazenda, prepara um novo Inventário e conclui Ciclos produtivos nos modos com e sem Talhões.
 
 Esta fatia usa somente dados simulados e demonstra:
 
@@ -15,6 +15,12 @@ Esta fatia usa somente dados simulados e demonstra:
 - orientação localizada para datas fora do período do Inventário;
 - conclusão bloqueada somente por campos obrigatórios;
 - próximos passos para outro ciclo, conclusão do Talhão ou encerramento do cadastro.
+- percurso sem Talhões ligado diretamente à Fazenda, sem seletor ou ação territorial;
+- um único Ciclo representando toda a área produtiva considerada;
+- culturas do mesmo período preenchidas em Ciclos separados;
+- área, produção, umidade e insumos preservados de forma independente por Ciclo;
+- ausência de rateio automático ou preenchimento herdado entre culturas;
+- próximos passos sem Talhões para adicionar outro Ciclo ou encerrar o cadastro.
 
 ## Executar
 
@@ -39,7 +45,7 @@ http://127.0.0.1:4182/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-
 http://127.0.0.1:4182/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario+demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao+2026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStep=conclusion
 ```
 
-Nome, período, abrangência, cultura, modo, Talhões selecionados, ajustes ambientais e o rascunho do Ciclo também são preservados na URL. Um deep link incompleto não permite contornar os campos obrigatórios.
+Nome, período, abrangência, cultura, modo, Talhões selecionados, ajustes ambientais, o rascunho atual e os Ciclos concluídos também são preservados na URL. Um deep link incompleto não permite contornar os campos obrigatórios.
 
 ## Testar
 

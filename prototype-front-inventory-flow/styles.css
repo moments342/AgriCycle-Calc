@@ -1889,6 +1889,102 @@ dd {
   font-weight: 700;
 }
 
+.completed-cycles {
+  padding: 30px 34px 34px;
+  background: var(--white);
+  border-top: 1px solid var(--line);
+}
+
+.completed-cycles-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.completed-cycles-heading span {
+  color: var(--green-700);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.completed-cycles-heading h2 {
+  margin: 7px 0 0;
+  font: 500 27px/1 Georgia, serif;
+}
+
+.completed-cycles-heading > strong {
+  color: var(--green-750);
+  font: 500 34px/1 Georgia, serif;
+}
+
+.completed-cycles-note {
+  max-width: 720px;
+  margin: 12px 0 22px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.completed-cycles-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 420px));
+  gap: 12px;
+}
+
+.completed-cycle-card {
+  display: grid;
+  min-width: 0;
+  padding: 18px;
+  gap: 17px;
+  background: var(--green-50);
+  border-top: 2px solid var(--green-500);
+}
+
+.completed-cycle-card > div {
+  display: grid;
+  gap: 5px;
+}
+
+.completed-cycle-card span,
+.completed-cycle-card dt {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.completed-cycle-card > div > strong {
+  font: 500 20px/1.1 Georgia, serif;
+}
+
+.completed-cycle-card small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.completed-cycle-card dl {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.completed-cycle-card dl div {
+  min-width: 0;
+}
+
+.completed-cycle-card dd {
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
 .cycle-shell {
   display: grid;
   padding: 50px clamp(28px, 5vw, 70px);
@@ -2551,6 +2647,15 @@ dd {
   .cycle-completed,
   .cycle-outcome {
     gap: 16px;
+  }
+
+  .completed-cycles {
+    padding: 26px 20px;
+  }
+
+  .completed-cycles-list,
+  .completed-cycle-card dl {
+    grid-template-columns: 1fr;
   }
 
   .cycle-next-actions .primary-action {

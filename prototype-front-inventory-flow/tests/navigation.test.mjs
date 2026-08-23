@@ -12,6 +12,7 @@ const CHROME_PATH = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrom
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const identifiedCyclePath = "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180";
 const completedCyclePath = `${identifiedCyclePath}&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed`;
+const withoutPlotsCompletedCyclePath = "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=420&cycleProduction=1428&cycleMoisture=13&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=conclusion&cycleStatus=completed";
 
 let server;
 let browser;
@@ -329,6 +330,21 @@ test("deep link preserva modo sem Talhoes ate o primeiro Ciclo ligado a Fazenda"
   assert.equal(await browser.evaluate("document.querySelector('#cycle-crop').value"), "Soja");
 });
 
+test("modo sem Talhoes inicia o Ciclo diretamente na Fazenda sem camada territorial", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=420");
+
+  const identificationText = await browser.evaluate("document.querySelector('.cycle-shell').innerText");
+  assert.match(identificationText, /diretamente (?:à|a) Fazenda/);
+  assert.match(identificationText, /toda a (?:á|a)rea produtiva considerada/);
+  assert.match(identificationText, /sem rateio autom.tico/);
+  assert.equal(await browser.evaluate("document.querySelectorAll('[data-cycle-plot]').length"), 0);
+
+  await browser.click('[data-action="continue-cycle-identification"]');
+  const productionText = await browser.evaluate("document.querySelector('.cycle-shell').innerText");
+  assert.doesNotMatch(productionText, /Talh.o escolhido/);
+  assert.match(productionText, /Fazenda Horizonte/);
+});
+
 test("troca tardia de modo exige confirmacao e reinicia conteudo dependente", async () => {
   await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&mode=with-plots");
   await browser.click('[data-select-plot="A01"]');
@@ -563,6 +579,74 @@ test("Ciclo concluido permite adicionar outro no mesmo Talhao", async () => {
   assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Ciclo 02/i);
   assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /A01/);
   assert.equal(await browser.evaluate("document.querySelector('#cycle-production')"), null);
+});
+
+test("Ciclo sem Talhoes concluido permite adicionar outro ou encerrar sem acao territorial", async () => {
+  await browser.goto(withoutPlotsCompletedCyclePath);
+
+  const completedText = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
+  assert.match(completedText, /progresso da Fazenda/);
+  assert.match(completedText, /Adicionar outro ciclo na Fazenda/);
+  assert.doesNotMatch(completedText, /Concluir este Talh.o/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-action=\"complete-current-plot\"]')"), null);
+
+  await browser.click('[data-action="add-cycle-to-farm"]');
+  assert.match(await browser.evaluate("location.search"), /cycleNumber=2/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cyclePlot|cycleStatus=completed/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Ciclo 02/i);
+  assert.match(await browser.evaluate("document.querySelector('#cycle-step-title').innerText"), /Ciclo produtivo 02/i);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /Fazenda Horizonte/);
+});
+
+test("ciclos sem Talhoes preservam culturas e dados independentes no mesmo periodo", async () => {
+  await browser.goto(withoutPlotsCompletedCyclePath);
+  await browser.click('[data-action="add-cycle-to-farm"]');
+
+  const firstCycle = await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText");
+  assert.match(firstCycle, /Soja/);
+  assert.match(firstCycle, /420 ha/);
+  assert.match(firstCycle, /1\.428 t/);
+  assert.match(firstCycle, /13%/);
+  assert.match(firstCycle, /Ureia · 82/);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-crop').value"), "");
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-area').value"), "");
+  assert.doesNotMatch(await browser.evaluate("location.search"), /cycleArea|cycleProduction|cycleMoisture|cycleInput_/);
+  for (const [width, height] of [[1440, 1000], [760, 900]]) {
+    await browser.resize(width, height);
+    const layout = await browser.evaluate(`({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, cardWidth: document.querySelector('[data-completed-cycle="1"]').getBoundingClientRect().width })`);
+    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `resumo de ciclos sem Talhões transbordou em ${width}px`);
+    assert.equal(layout.cardWidth <= layout.innerWidth, true, `cartão de ciclo ficou fora do viewport em ${width}px`);
+  }
+
+  await browser.setValue("#cycle-crop", "Milho");
+  await browser.setValue("#cycle-season", "Safrinha 2026");
+  await browser.setValue("#cycle-start", "2026-01-15");
+  await browser.setValue("#cycle-end", "2026-05-20");
+  await browser.setValue("#cycle-area", "160");
+  await browser.click('[data-action="continue-cycle-identification"]');
+  await browser.setValue("#cycle-production", "720");
+  await browser.setValue("#cycle-moisture", "14");
+  await browser.click('[data-action="continue-cycle-production"]');
+  await browser.click('[data-cycle-stage="planting"]');
+  await browser.setValue("#cycle-input-planting-name", "Sementes hibridas");
+  await browser.setValue("#cycle-input-planting-quantity", "20");
+  await browser.click('[data-action="continue-cycle-inputs"]');
+
+  const secondSummary = await browser.evaluate("document.querySelector('.cycle-summary').innerText");
+  assert.match(secondSummary, /Fazenda Horizonte/);
+  assert.doesNotMatch(secondSummary, /Talh.o/);
+  assert.match(secondSummary, /Milho · Safrinha 2026/);
+  assert.match(secondSummary, /160 ha/);
+  assert.match(secondSummary, /720 t/);
+  assert.match(secondSummary, /Sementes hibridas/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText"), firstCycle);
+
+  await browser.click('[data-action="complete-cycle"]');
+  await browser.click('[data-action="end-cycle-entry"]');
+  const outcome = await browser.evaluate("document.querySelector('.cycle-outcome').innerText");
+  assert.match(outcome, /2 Ciclos produtivos conclu.dos/);
+  assert.match(outcome, /Soja e Milho/);
+  assert.doesNotMatch(outcome, /Talh.o/);
 });
 
 test("Ciclo concluido permite concluir o Talhao atual", async () => {
