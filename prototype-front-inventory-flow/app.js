@@ -175,23 +175,38 @@ function createCycleDraft(searchParams) {
   };
 }
 
+function normalizeCycleSnapshot(cycle, number) {
+  const selectedStages = Array.isArray(cycle.selectedStages) ? cycle.selectedStages.filter((stage) => typeof stage === "string") : [];
+  const sourceInputs = cycle.stageInputs && typeof cycle.stageInputs === "object" ? cycle.stageInputs : {};
+  const stageInputs = Object.fromEntries(selectedStages.map((stage) => {
+    const input = sourceInputs[stage];
+    return [stage, {
+      name: input && typeof input.name === "string" ? input.name : "",
+      quantity: input && typeof input.quantity === "string" ? input.quantity : "",
+    }];
+  }));
+  return {
+    number: Math.max(1, Number(number) || 1),
+    crop: typeof cycle.crop === "string" ? cycle.crop : "",
+    season: typeof cycle.season === "string" ? cycle.season : "",
+    startDate: typeof cycle.startDate === "string" ? cycle.startDate : "",
+    endDate: typeof cycle.endDate === "string" ? cycle.endDate : "",
+    area: typeof cycle.area === "string" ? cycle.area : "",
+    production: typeof cycle.production === "string" ? cycle.production : "",
+    productivity: typeof cycle.productivity === "string" ? cycle.productivity : "",
+    moisture: typeof cycle.moisture === "string" ? cycle.moisture : "",
+    selectedStages,
+    stageInputs,
+  };
+}
+
 function createCompletedCycles(searchParams) {
   try {
     const parsed = JSON.parse(searchParams?.get("completedCycles") ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((cycle) => cycle && typeof cycle.crop === "string" && typeof cycle.season === "string").map((cycle, index) => ({
-      number: Math.max(1, Number(cycle.number) || index + 1),
-      crop: cycle.crop,
-      season: cycle.season,
-      startDate: typeof cycle.startDate === "string" ? cycle.startDate : "",
-      endDate: typeof cycle.endDate === "string" ? cycle.endDate : "",
-      area: typeof cycle.area === "string" ? cycle.area : "",
-      production: typeof cycle.production === "string" ? cycle.production : "",
-      productivity: typeof cycle.productivity === "string" ? cycle.productivity : "",
-      moisture: typeof cycle.moisture === "string" ? cycle.moisture : "",
-      selectedStages: Array.isArray(cycle.selectedStages) ? cycle.selectedStages.filter((stage) => typeof stage === "string") : [],
-      stageInputs: cycle.stageInputs && typeof cycle.stageInputs === "object" ? cycle.stageInputs : {},
-    }));
+    return parsed
+      .filter((cycle) => cycle && typeof cycle.crop === "string" && typeof cycle.season === "string")
+      .map((cycle, index) => normalizeCycleSnapshot(cycle, cycle.number ?? index + 1));
   } catch {
     return [];
   }
@@ -270,24 +285,36 @@ function resetCycleState({ plotCode = "", crop = "", number = 1 } = {}) {
 }
 
 function archiveCurrentCycle() {
-  const cycle = state.cycleDraft;
-  const snapshot = {
-    number: state.cycleNumber,
-    crop: cycle.crop,
-    season: cycle.season,
-    startDate: cycle.startDate,
-    endDate: cycle.endDate,
-    area: cycle.area,
-    production: cycle.production,
-    productivity: cycle.productivity,
-    moisture: cycle.moisture,
-    selectedStages: [...cycle.selectedStages],
-    stageInputs: Object.fromEntries(Object.entries(cycle.stageInputs).map(([stage, input]) => [stage, { ...input }])),
-  };
+  const snapshot = normalizeCycleSnapshot(state.cycleDraft, state.cycleNumber);
   state.completedCycles = [
     ...state.completedCycles.filter((completed) => completed.number !== state.cycleNumber),
     snapshot,
   ].sort((first, second) => first.number - second.number);
+}
+
+function hasDependentCycleData() {
+  const cycle = state.cycleDraft;
+  const cropWasEntered = Boolean(cycle.crop) && (
+    state.inventoryDraft.cropScope !== "specific"
+    || cycle.crop !== state.inventoryDraft.specificCrop
+  );
+  return Boolean(
+    state.dependentDataStarted
+    || state.completedCycles.length
+    || state.cycleNumber > 1
+    || state.cycleOutcome
+    || cycle.status === "completed"
+    || cropWasEntered
+    || cycle.plotCode
+    || cycle.season
+    || cycle.startDate
+    || cycle.endDate
+    || cycle.area
+    || cycle.production
+    || cycle.productivity
+    || cycle.moisture
+    || cycle.selectedStages.length
+  );
 }
 
 function restoreCustomPlotsToFarm() {
@@ -355,6 +382,7 @@ function updateUrl(replace = false) {
     if (draft.adjustedSoilPh) next.set("soil", draft.adjustedSoilPh);
     Object.entries(draft.plotSoilAdjustments).forEach(([code, value]) => { if (value) next.set(`soil_${code}`, value); });
     if (draft.customPlots.length) next.set("customPlots", JSON.stringify(draft.customPlots));
+    if (state.completedCycles.length) next.set("completedCycles", JSON.stringify(state.completedCycles));
   }
   if (state.screen === "first-cycle") {
     next.set("cycleStep", state.cycleStep);
@@ -377,7 +405,6 @@ function updateUrl(replace = false) {
       if (input?.quantity) next.set(`cycleQuantity_${stage}`, input.quantity);
     });
     if (cycle.status === "completed") next.set("cycleStatus", "completed");
-    if (state.completedCycles.length) next.set("completedCycles", JSON.stringify(state.completedCycles));
   }
   if (state.screen === "inventory-preparation" && state.dependentDataStarted) next.set("started", "1");
   if (state.screen === "inventory-preparation" && state.environmentAdjustmentOpen) next.set("adjust", "1");
@@ -1153,6 +1180,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.action === "review-inventory-preparation") {
+    state.dependentDataStarted = hasDependentCycleData();
     state.screen = "inventory-preparation";
     state.preparationStep = "context";
     updateUrl();
@@ -1306,7 +1334,7 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.mode) {
     if (target.dataset.mode === state.inventoryDraft.territorialMode) return;
-    if (state.dependentDataStarted) {
+    if (hasDependentCycleData()) {
       state.pendingMode = target.dataset.mode;
       render();
       return;
@@ -1347,6 +1375,8 @@ document.addEventListener("click", (event) => {
     state.inventoryDraft.selectedPlots = [];
     state.inventoryDraft.plotSoilAdjustments = {};
     state.inventoryDraft.adjustedSoilPh = "";
+    state.completedCycles = [];
+    resetCycleState({ crop: state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "" });
     state.dependentDataStarted = false;
     state.pendingMode = null;
     state.restartNotice = true;

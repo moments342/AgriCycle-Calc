@@ -367,6 +367,27 @@ test("troca tardia de modo exige confirmacao e reinicia conteudo dependente", as
   assert.match(await browser.evaluate("document.body.innerText"), /dependente foi reiniciado/i);
 });
 
+test("troca de modo apos Ciclo real exige confirmacao e reinicia os Ciclos", async () => {
+  await browser.goto(withoutPlotsCompletedCyclePath);
+  await browser.click('[data-action="add-cycle-to-farm"]');
+  await browser.click('[data-action="review-inventory-preparation"]');
+  await browser.click('[data-action="back-to-inventory-scope"]');
+  await browser.click('[data-mode="with-plots"]');
+
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('[role=\"dialog\"]'))"), true);
+  assert.match(await browser.evaluate("location.search"), /completedCycles=/);
+  await browser.click('[data-action="confirm-mode-change"]');
+  assert.match(await browser.evaluate("location.search"), /mode=with-plots/);
+  assert.doesNotMatch(await browser.evaluate("location.search"), /completedCycles|cycleNumber|cycleProduction/);
+
+  await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  await browser.click('[data-action="finish-inventory-preparation"]');
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /N.o iniciado/);
+  assert.equal(await browser.evaluate("document.querySelector('.completed-cycles')"), null);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /Escolha um Talh.o participante/);
+});
+
 test("reinicio tardio limpa solo especifico do modo sem Talhoes", async () => {
   await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots");
   await browser.click('[data-action="toggle-environment-adjustment"]');
@@ -581,7 +602,7 @@ test("Ciclo concluido permite adicionar outro no mesmo Talhao", async () => {
   assert.equal(await browser.evaluate("document.querySelector('#cycle-production')"), null);
 });
 
-test("Ciclo sem Talhoes concluido permite adicionar outro ou encerrar sem acao territorial", async () => {
+test("Ciclo sem Talhoes concluido permite adicionar outro sem acao territorial", async () => {
   await browser.goto(withoutPlotsCompletedCyclePath);
 
   const completedText = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
@@ -611,12 +632,6 @@ test("ciclos sem Talhoes preservam culturas e dados independentes no mesmo perio
   assert.equal(await browser.evaluate("document.querySelector('#cycle-crop').value"), "");
   assert.equal(await browser.evaluate("document.querySelector('#cycle-area').value"), "");
   assert.doesNotMatch(await browser.evaluate("location.search"), /cycleArea|cycleProduction|cycleMoisture|cycleInput_/);
-  for (const [width, height] of [[1440, 1000], [760, 900]]) {
-    await browser.resize(width, height);
-    const layout = await browser.evaluate(`({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, cardWidth: document.querySelector('[data-completed-cycle="1"]').getBoundingClientRect().width })`);
-    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `resumo de ciclos sem Talhões transbordou em ${width}px`);
-    assert.equal(layout.cardWidth <= layout.innerWidth, true, `cartão de ciclo ficou fora do viewport em ${width}px`);
-  }
 
   await browser.setValue("#cycle-crop", "Milho");
   await browser.setValue("#cycle-season", "Safrinha 2026");
@@ -647,6 +662,18 @@ test("ciclos sem Talhoes preservam culturas e dados independentes no mesmo perio
   assert.match(outcome, /2 Ciclos produtivos conclu.dos/);
   assert.match(outcome, /Soja e Milho/);
   assert.doesNotMatch(outcome, /Talh.o/);
+});
+
+test("resumo de ciclos sem Talhoes permanece acessivel nos viewports de trabalho", async () => {
+  await browser.goto(withoutPlotsCompletedCyclePath);
+  await browser.click('[data-action="add-cycle-to-farm"]');
+
+  for (const [width, height] of [[1440, 1000], [760, 900]]) {
+    await browser.resize(width, height);
+    const layout = await browser.evaluate(`({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, cardWidth: document.querySelector('[data-completed-cycle="1"]').getBoundingClientRect().width })`);
+    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `resumo de ciclos sem Talhões transbordou em ${width}px`);
+    assert.equal(layout.cardWidth <= layout.innerWidth, true, `cartão de ciclo ficou fora do viewport em ${width}px`);
+  }
 });
 
 test("Ciclo concluido permite concluir o Talhao atual", async () => {
