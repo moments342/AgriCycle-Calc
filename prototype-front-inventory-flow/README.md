@@ -8,6 +8,8 @@ Esta fatia usa somente dados simulados e demonstra:
 - modos com Talhões e sem Talhões;
 - seleção e cadastro inline de Talhões permanentes da Fazenda;
 - contexto ambiental regional apresentado uma única vez, com ajuste opcional;
+- pH, argila, carbono orgânico e erodibilidade ajustáveis por Talhão ou no Inventário sem Talhões;
+- reutilização visível do contexto de solo no percurso de cada Ciclo;
 - troca tardia de modo com confirmação e reinício do conteúdo dependente;
 - chegada direta à criação do primeiro Ciclo produtivo;
 - escolha explícita de um Talhão participante para o Ciclo;
@@ -20,6 +22,8 @@ Esta fatia usa somente dados simulados e demonstra:
 - culturas do mesmo período preenchidas em Ciclos separados;
 - área, produção, umidade e insumos preservados de forma independente por Ciclo;
 - ausência de rateio automático ou preenchimento herdado entre culturas;
+- intervalos sobrepostos aceitos com escolha obrigatória entre consórcio na mesma área e áreas separadas;
+- ocupação simultânea preservada na URL e nos resumos dos Ciclos envolvidos;
 - próximos passos sem Talhões para adicionar outro Ciclo ou encerrar o cadastro.
 
 ## Executar

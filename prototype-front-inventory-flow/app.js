@@ -122,13 +122,48 @@ const projects = [
 
 const params = new URLSearchParams(window.location.search);
 
+const soilFieldCatalog = [
+  { property: "ph", parameter: "soil", label: "pH", placeholder: "5,4" },
+  { property: "clay", parameter: "clay", label: "Argila (%)", placeholder: "58" },
+  { property: "carbon", parameter: "carbon", label: "Carbono orgânico (%)", placeholder: "1,8" },
+  { property: "erodibility", parameter: "erodibility", label: "Erodibilidade", placeholder: "0,021" },
+];
+
+const regionalSoilContext = {
+  ph: "5,2",
+  clay: "58",
+  carbon: "1,8",
+  erodibility: "0,021",
+};
+
+function plotSoilAdjustmentsFrom(searchParams, selectedPlots) {
+  return Object.fromEntries(selectedPlots.flatMap((code) => {
+    const values = Object.fromEntries(soilFieldCatalog.flatMap((field) => {
+      const value = searchParams?.get(`${field.parameter}_${code}`) ?? "";
+      return value ? [[field.property, value]] : [];
+    }));
+    return Object.keys(values).length ? [[code, values]] : [];
+  }));
+}
+
+function inventorySoilAdjustmentsFrom(searchParams) {
+  return Object.fromEntries(soilFieldCatalog.flatMap((field) => {
+    const value = searchParams?.get(field.parameter) ?? "";
+    return value ? [[field.property, value]] : [];
+  }));
+}
+
+function normalizeOverlapDecisions(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([number, occupation]) => Number(number) > 0 && ["intercropped", "separate-areas"].includes(occupation)),
+  );
+}
+
 function createInventoryDraft(searchParams) {
   const selectedPlots = (searchParams?.get("plots") ?? searchParams?.get("plot") ?? "").split(",").filter(Boolean);
-  const plotSoilAdjustments = Object.fromEntries(
-    [...(searchParams?.entries() ?? [])]
-      .filter(([key, value]) => key.startsWith("soil_") && value)
-      .map(([key, value]) => [key.slice(5), value]),
-  );
+  const plotSoilAdjustments = plotSoilAdjustmentsFrom(searchParams, selectedPlots);
   let customPlots = [];
   try {
     const parsed = JSON.parse(searchParams?.get("customPlots") ?? "[]");
@@ -147,7 +182,7 @@ function createInventoryDraft(searchParams) {
     territorialMode: searchParams?.get("mode") === "without-plots" ? "without-plots" : "with-plots",
     selectedPlots,
     adjustedPrecipitation: searchParams?.get("precipitation") ?? "",
-    adjustedSoilPh: searchParams?.get("soil") ?? "",
+    inventorySoilAdjustments: inventorySoilAdjustmentsFrom(searchParams),
     plotSoilAdjustments,
     customPlots,
   };
@@ -159,6 +194,12 @@ function createCycleDraft(searchParams) {
     name: searchParams?.get(`cycleInput_${stage}`) ?? "",
     quantity: searchParams?.get(`cycleQuantity_${stage}`) ?? "",
   }]));
+  let overlapDecisions = {};
+  try {
+    overlapDecisions = normalizeOverlapDecisions(JSON.parse(searchParams?.get("cycleOverlaps") ?? "{}"));
+  } catch {
+    overlapDecisions = {};
+  }
   return {
     plotCode: searchParams?.get("cyclePlot") ?? "",
     crop: searchParams?.get("cycleCrop") ?? (searchParams?.get("scope") === "specific" ? searchParams?.get("crop") ?? "" : ""),
@@ -171,6 +212,7 @@ function createCycleDraft(searchParams) {
     moisture: searchParams?.get("cycleMoisture") ?? "",
     selectedStages,
     stageInputs,
+    overlapDecisions,
     status: searchParams?.get("cycleStatus") === "completed" ? "completed" : "draft",
   };
 }
@@ -185,8 +227,10 @@ function normalizeCycleSnapshot(cycle, number) {
       quantity: input && typeof input.quantity === "string" ? input.quantity : "",
     }];
   }));
+  const overlapDecisions = normalizeOverlapDecisions(cycle.overlapDecisions);
   return {
     number: Math.max(1, Number(number) || 1),
+    plotCode: typeof cycle.plotCode === "string" ? cycle.plotCode : "",
     crop: typeof cycle.crop === "string" ? cycle.crop : "",
     season: typeof cycle.season === "string" ? cycle.season : "",
     startDate: typeof cycle.startDate === "string" ? cycle.startDate : "",
@@ -197,6 +241,7 @@ function normalizeCycleSnapshot(cycle, number) {
     moisture: typeof cycle.moisture === "string" ? cycle.moisture : "",
     selectedStages,
     stageInputs,
+    overlapDecisions,
   };
 }
 
@@ -273,6 +318,50 @@ function cycleCropsForInventory() {
     : supportedCycleCrops;
 }
 
+const overlapOccupationLabels = {
+  intercropped: "Mesma área em consórcio",
+  "separate-areas": "Áreas separadas",
+};
+
+function cyclesOverlap(first, second) {
+  return Boolean(
+    first.startDate
+    && first.endDate
+    && second.startDate
+    && second.endDate
+    && first.startDate <= second.endDate
+    && second.startDate <= first.endDate,
+  );
+}
+
+function overlappingCompletedCycles() {
+  const cycle = state.cycleDraft;
+  return state.completedCycles.filter((completed) => {
+    if (completed.number === state.cycleNumber) return false;
+    const sameTerritory = state.inventoryDraft.territorialMode === "without-plots"
+      || (cycle.plotCode && completed.plotCode === cycle.plotCode);
+    return sameTerritory && cyclesOverlap(cycle, completed);
+  });
+}
+
+function missingOverlapDecisions() {
+  return overlappingCompletedCycles().filter((completed) => !overlapOccupationLabels[state.cycleDraft.overlapDecisions[completed.number]]);
+}
+
+function pruneOverlapDecisions() {
+  const activeNumbers = new Set(overlappingCompletedCycles().map((completed) => String(completed.number)));
+  const next = Object.fromEntries(
+    Object.entries(state.cycleDraft.overlapDecisions).filter(([number]) => activeNumbers.has(number)),
+  );
+  const changed = JSON.stringify(next) !== JSON.stringify(state.cycleDraft.overlapDecisions);
+  state.cycleDraft.overlapDecisions = next;
+  return changed;
+}
+
+function formatOverlapRelation(number, occupation) {
+  return `${overlapOccupationLabels[occupation]} com o Ciclo ${String(number).padStart(2, "0")}`;
+}
+
 function resetCycleState({ plotCode = "", crop = "", number = 1 } = {}) {
   state.cycleStep = "identification";
   state.cycleDraft = createCycleDraft();
@@ -286,8 +375,21 @@ function resetCycleState({ plotCode = "", crop = "", number = 1 } = {}) {
 
 function archiveCurrentCycle() {
   const snapshot = normalizeCycleSnapshot(state.cycleDraft, state.cycleNumber);
+  const relatedCycles = state.completedCycles
+    .filter((completed) => completed.number !== state.cycleNumber)
+    .map((completed) => {
+      const occupation = snapshot.overlapDecisions[completed.number];
+      if (!occupation) return completed;
+      return {
+        ...completed,
+        overlapDecisions: {
+          ...completed.overlapDecisions,
+          [snapshot.number]: occupation,
+        },
+      };
+    });
   state.completedCycles = [
-    ...state.completedCycles.filter((completed) => completed.number !== state.cycleNumber),
+    ...relatedCycles,
     snapshot,
   ].sort((first, second) => first.number - second.number);
 }
@@ -379,8 +481,15 @@ function updateUrl(replace = false) {
     next.set("mode", draft.territorialMode);
     if (draft.selectedPlots.length) next.set("plots", draft.selectedPlots.join(","));
     if (draft.adjustedPrecipitation) next.set("precipitation", draft.adjustedPrecipitation);
-    if (draft.adjustedSoilPh) next.set("soil", draft.adjustedSoilPh);
-    Object.entries(draft.plotSoilAdjustments).forEach(([code, value]) => { if (value) next.set(`soil_${code}`, value); });
+    soilFieldCatalog.forEach((field) => {
+      const value = draft.inventorySoilAdjustments[field.property];
+      if (value) next.set(field.parameter, value);
+    });
+    Object.entries(draft.plotSoilAdjustments).forEach(([code, values]) => {
+      soilFieldCatalog.forEach((field) => {
+        if (values?.[field.property]) next.set(`${field.parameter}_${code}`, values[field.property]);
+      });
+    });
     if (draft.customPlots.length) next.set("customPlots", JSON.stringify(draft.customPlots));
     if (state.completedCycles.length) next.set("completedCycles", JSON.stringify(state.completedCycles));
   }
@@ -404,6 +513,7 @@ function updateUrl(replace = false) {
       if (input?.name) next.set(`cycleInput_${stage}`, input.name);
       if (input?.quantity) next.set(`cycleQuantity_${stage}`, input.quantity);
     });
+    if (Object.keys(cycle.overlapDecisions).length) next.set("cycleOverlaps", JSON.stringify(cycle.overlapDecisions));
     if (cycle.status === "completed") next.set("cycleStatus", "completed");
   }
   if (state.screen === "inventory-preparation" && state.dependentDataStarted) next.set("started", "1");
@@ -660,7 +770,7 @@ function preparationScopeStep(farm) {
 function preparationContextStep(farm) {
   const draft = state.inventoryDraft;
   const territory = draft.territorialMode === "with-plots"
-    ? `${draft.selectedPlots.length} Talhão${draft.selectedPlots.length === 1 ? "" : "ões"} selecionado${draft.selectedPlots.length === 1 ? "" : "s"}`
+    ? `${draft.selectedPlots.length} ${draft.selectedPlots.length === 1 ? "Talhão selecionado" : "Talhões selecionados"}`
     : "Sem Talhões · ciclos ligados diretamente à Fazenda";
   return `<div class="preparation-heading"><span>Etapa 3 de 3</span><h2 id="preparation-title">Confira o contexto ambiental regional.</h2><p>Os fatores derivados da localização aparecem uma única vez no Inventário e não serão repetidos em cada Ciclo.</p></div>
     <section class="regional-context" data-regional-context>
@@ -677,9 +787,10 @@ function preparationContextStep(farm) {
         ${draft.territorialMode === "with-plots"
           ? draft.selectedPlots.map((code) => {
             const plot = farm.plots.find((item) => item.code === code);
-            return `<label class="field" for="adjusted-soil-ph-${code}"><span>pH do solo · ${code} ${plot?.name ?? "Talhão"}</span><input id="adjusted-soil-ph-${code}" data-plot-soil-field="${code}" inputmode="decimal" value="${escapeHtml(draft.plotSoilAdjustments[code] ?? "")}" placeholder="5,4" /></label>`;
+            const values = draft.plotSoilAdjustments[code] ?? {};
+            return `<fieldset class="soil-adjustment-group"><legend><strong>${code} · ${plot?.name ?? "Talhão"}</strong><span>Substituições usadas por todos os Ciclos deste Talhão</span></legend><div class="soil-adjustment-fields">${soilFieldCatalog.map((field) => `<label class="field" for="adjusted-soil-${field.property}-${code}"><span>${field.label}</span><input id="adjusted-soil-${field.property}-${code}" data-plot-soil-code="${code}" data-plot-soil-property="${field.property}" inputmode="decimal" value="${escapeHtml(values[field.property] ?? "")}" placeholder="${field.placeholder}" /></label>`).join("")}</div></fieldset>`;
           }).join("")
-          : `<label class="field" for="adjusted-soil-ph"><span>pH do solo da Fazenda</span><input id="adjusted-soil-ph" data-inventory-field="adjustedSoilPh" inputmode="decimal" value="${escapeHtml(draft.adjustedSoilPh)}" placeholder="5,4" /></label>`}
+          : `<fieldset class="soil-adjustment-group"><legend><strong>Solo do Inventário</strong><span>Referência única para os Ciclos ligados diretamente à Fazenda</span></legend><div class="soil-adjustment-fields">${soilFieldCatalog.map((field) => `<label class="field" for="adjusted-soil-${field.property}"><span>${field.label}</span><input id="adjusted-soil-${field.property}" data-inventory-soil-property="${field.property}" inputmode="decimal" value="${escapeHtml(draft.inventorySoilAdjustments[field.property] ?? "")}" placeholder="${field.placeholder}" /></label>`).join("")}</div></fieldset>`}
       </div>` : ""}
     </section>
     <aside class="preparation-summary"><span>Próximo passo</span><strong>Primeiro Ciclo produtivo</strong><p>A preparação termina aqui. Cultura, datas, área, produção e manejo serão informados dentro do Ciclo.</p></aside>
@@ -745,6 +856,7 @@ function cycleIdentificationErrors() {
     && (cycle.startDate < inventory.startDate || cycle.endDate > inventory.endDate),
   );
   if (outsideInventory) errors.push("O intervalo do Ciclo está fora do período do Inventário.");
+  if (!outsideInventory && missingOverlapDecisions().length) errors.push("Classifique a ocupação de cada sobreposição antes de continuar.");
   return { errors, outsideInventory };
 }
 
@@ -757,13 +869,53 @@ function focusFirstInvalidCycleField() {
       : !cycle.season.trim() ? "#cycle-season"
         : !cycle.startDate || (inventory.startDate && cycle.startDate < inventory.startDate) ? "#cycle-start"
           : !cycle.endDate || (inventory.endDate && cycle.endDate > inventory.endDate) || cycle.endDate < cycle.startDate ? "#cycle-end"
-            : "#cycle-area";
+            : !isPositiveDecimal(cycle.area) ? "#cycle-area"
+              : missingOverlapDecisions().length ? `[data-overlap-cycle="${missingOverlapDecisions()[0].number}"]`
+                : "#cycle-area";
   document.querySelector(selector)?.focus();
 }
 
 function cycleErrors() {
   if (!state.cycleErrors.length) return "";
   return `<div class="cycle-errors form-errors" role="alert"><strong>Revise o Ciclo produtivo</strong><ul>${state.cycleErrors.map((error) => `<li>${error}</li>`).join("")}</ul></div>`;
+}
+
+function cycleOverlapContext() {
+  const overlaps = overlappingCompletedCycles();
+  if (!overlaps.length) return "";
+  const currentCrop = state.cycleDraft.crop || "cultura atual";
+  return `<section class="cycle-overlap-context" aria-labelledby="cycle-overlap-title">
+    <div><span>Sobreposição válida</span><h3 id="cycle-overlap-title">Os intervalos se sobrepõem.</h3><p>Isso não é um erro. Informe como cada par de Ciclos ocupa o território para que o resumo não presuma a soma das áreas.</p></div>
+    ${overlaps.map((completed) => {
+      const selected = state.cycleDraft.overlapDecisions[completed.number];
+      return `<fieldset class="cycle-overlap-decision"><legend>Ciclo ${String(completed.number).padStart(2, "0")} · ${escapeHtml(completed.crop)} · ${escapeHtml(completed.startDate)} a ${escapeHtml(completed.endDate)}</legend>
+        <button type="button" class="overlap-choice ${selected === "intercropped" ? "selected" : ""}" data-overlap-cycle="${completed.number}" data-overlap-occupation="intercropped" aria-pressed="${selected === "intercropped"}"><strong>Mesma área em consórcio</strong><span>${escapeHtml(completed.crop)} e ${escapeHtml(currentCrop)} na mesma área.</span></button>
+        <button type="button" class="overlap-choice ${selected === "separate-areas" ? "selected" : ""}" data-overlap-cycle="${completed.number}" data-overlap-occupation="separate-areas" aria-pressed="${selected === "separate-areas"}"><strong>Áreas separadas</strong><span>${escapeHtml(completed.crop)} e ${escapeHtml(currentCrop)} em áreas separadas.</span></button>
+      </fieldset>`;
+    }).join("")}
+  </section>`;
+}
+
+function displayDecimal(value) {
+  return String(value).replace(".", ",");
+}
+
+function cycleSoilContext() {
+  const draft = state.inventoryDraft;
+  const withPlots = draft.territorialMode === "with-plots";
+  if (withPlots && !state.cycleDraft.plotCode) return "";
+  const adjustments = withPlots
+    ? draft.plotSoilAdjustments[state.cycleDraft.plotCode] ?? {}
+    : draft.inventorySoilAdjustments;
+  const values = Object.fromEntries(soilFieldCatalog.map((field) => [
+    field.property,
+    adjustments[field.property] || regionalSoilContext[field.property],
+  ]));
+  const source = withPlots ? `Talhão ${state.cycleDraft.plotCode}` : "Inventário";
+  return `<section class="cycle-soil-context" aria-label="Contexto de solo reutilizado">
+    <div><span>Contexto territorial</span><strong>Solo reutilizado do ${escapeHtml(source)}</strong><p>Estes valores vêm do contexto já conferido. Clima e precipitação permanecem no contexto geral do Inventário e não são solicitados novamente.</p></div>
+    <ul><li><strong>pH</strong> ${escapeHtml(displayDecimal(values.ph))}</li><li><strong>Argila</strong> ${escapeHtml(displayDecimal(values.clay))}%</li><li><strong>Carbono orgânico</strong> ${escapeHtml(displayDecimal(values.carbon))}%</li><li><strong>Erodibilidade</strong> ${escapeHtml(displayDecimal(values.erodibility))}</li></ul>
+  </section>`;
 }
 
 function cycleIdentificationStep(farm, cycleCrops) {
@@ -783,6 +935,7 @@ function cycleIdentificationStep(farm, cycleCrops) {
     <div class="cycle-step-content">
       ${cycleErrors()}
       ${state.cyclePeriodConflict ? `<aside class="cycle-period-guidance" role="status"><strong>Datas fora do período do Inventário</strong><p>Ajuste as datas do Ciclo ou amplie o período do Inventário. Nenhum corte temporal será aplicado.</p><button class="text-action" data-action="edit-inventory-period">Ampliar período do Inventário</button></aside>` : ""}
+      ${cycleOverlapContext()}
       <div class="cycle-form">
         <label class="field" for="cycle-crop"><span>Cultura</span><select id="cycle-crop" data-cycle-field="crop">${draft.cropScope === "all" ? '<option value="">Selecione a cultura</option>' : ""}${cycleCrops.map((crop) => `<option value="${crop}" ${cycle.crop === crop || (draft.cropScope === "specific" && draft.specificCrop === crop) ? "selected" : ""}>${crop}</option>`).join("")}</select></label>
         <label class="field" for="cycle-season"><span>Época ou identificação</span><input id="cycle-season" data-cycle-field="season" value="${escapeHtml(cycle.season)}" placeholder="Ex.: verão 2026" /></label>
@@ -834,6 +987,9 @@ function cycleConclusionStep() {
     const input = cycle.stageInputs[stageId];
     return input?.name ? [input.name] : [];
   });
+  const overlapSummary = Object.entries(cycle.overlapDecisions)
+    .filter(([, occupation]) => overlapOccupationLabels[occupation])
+    .map(([number, occupation]) => formatOverlapRelation(number, occupation));
   return `<div class="cycle-heading"><span>Conclusão</span><h2 id="cycle-step-title">Confira antes de concluir.</h2><p>O rascunho só muda de estado quando você confirmar explicitamente.</p></div>
     <aside class="cycle-territory"><small>Estado atual</small><strong>Em preenchimento</strong><p>Campos opcionais podem permanecer vazios.</p></aside>
     <div class="cycle-step-content">
@@ -844,6 +1000,7 @@ function cycleConclusionStep() {
         <div><dt>Intervalo</dt><dd>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</dd></div>
         <div><dt>Área</dt><dd>${escapeHtml(cycle.area)} ha</dd></div>
         <div><dt>Produção</dt><dd>${escapeHtml(cycle.production)} t</dd></div>
+        ${overlapSummary.length ? `<div><dt>Ocupação simultânea</dt><dd>${overlapSummary.map(escapeHtml).join("; ")}</dd></div>` : ""}
         <div><dt>Insumos informados</dt><dd>${inputs.length ? inputs.map(escapeHtml).join(", ") : "Nenhum · opcional"}</dd></div>
       </dl>
     </div>
@@ -858,15 +1015,22 @@ function formatCycleValue(value) {
 
 function completedCyclesPanel() {
   if (!state.completedCycles.length) return "";
+  const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   return `<section class="completed-cycles" aria-label="Ciclos produtivos concluídos">
-    <div class="completed-cycles-heading"><div><span>Culturas preenchidas separadamente</span><h2>Ciclos já concluídos</h2></div><strong>${state.completedCycles.length}</strong></div>
-    <p class="completed-cycles-note">Cada Ciclo mantém sua própria área, produção, umidade e insumos. Nenhum total da Fazenda é rateado automaticamente.</p>
+    <div class="completed-cycles-heading"><div><span>${withoutPlots ? "Culturas preenchidas separadamente" : "Histórico do recorte territorial"}</span><h2>Ciclos já concluídos</h2></div><strong>${state.completedCycles.length}</strong></div>
+    <p class="completed-cycles-note">Cada Ciclo mantém sua própria área, produção, umidade e insumos. Sobreposições registram se a ocupação ocorre em consórcio ou em áreas separadas.</p>
     <div class="completed-cycles-list">${state.completedCycles.map((cycle) => {
       const inputs = cycle.selectedStages.flatMap((stageId) => {
         const input = cycle.stageInputs[stageId];
         return input?.name ? [`${input.name}${input.quantity ? ` · ${input.quantity}` : ""}`] : [];
       });
-      return `<article class="completed-cycle-card" data-completed-cycle="${cycle.number}"><div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</small></div><dl><div><dt>Área</dt><dd>${escapeHtml(formatCycleValue(cycle.area))} ha</dd></div><div><dt>Produção</dt><dd>${escapeHtml(formatCycleValue(cycle.production))} t</dd></div><div><dt>Umidade</dt><dd>${cycle.moisture ? `${escapeHtml(formatCycleValue(cycle.moisture))}%` : "Não informada"}</dd></div><div><dt>Insumos</dt><dd>${inputs.length ? inputs.map(escapeHtml).join(", ") : "Nenhum"}</dd></div></dl></article>`;
+      const currentOccupation = state.cycleDraft.overlapDecisions[cycle.number];
+      const storedRelations = Object.entries(cycle.overlapDecisions ?? {})
+        .filter(([, occupation]) => overlapOccupationLabels[occupation]);
+      const relations = currentOccupation
+        ? [...storedRelations.filter(([number]) => Number(number) !== state.cycleNumber), [String(state.cycleNumber), currentOccupation]]
+        : storedRelations;
+      return `<article class="completed-cycle-card" data-completed-cycle="${cycle.number}"><div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</small></div><dl>${withoutPlots ? "" : `<div><dt>Talhão</dt><dd>${escapeHtml(cycle.plotCode || "Não informado")}</dd></div>`}<div><dt>Área</dt><dd>${escapeHtml(formatCycleValue(cycle.area))} ha</dd></div><div><dt>Produção</dt><dd>${escapeHtml(formatCycleValue(cycle.production))} t</dd></div><div><dt>Umidade</dt><dd>${cycle.moisture ? `${escapeHtml(formatCycleValue(cycle.moisture))}%` : "Não informada"}</dd></div><div><dt>Insumos</dt><dd>${inputs.length ? inputs.map(escapeHtml).join(", ") : "Nenhum"}</dd></div>${relations.map(([number, occupation]) => `<div class="cycle-overlap-summary"><dt>Ocupação simultânea</dt><dd>${escapeHtml(formatOverlapRelation(number, occupation))}</dd></div>`).join("")}</dl></article>`;
     }).join("")}</div>
   </section>`;
 }
@@ -874,9 +1038,12 @@ function completedCyclesPanel() {
 function cycleCompletedStep() {
   const cycle = state.cycleDraft;
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
+  const overlapSummary = Object.entries(cycle.overlapDecisions ?? {})
+    .filter(([, occupation]) => overlapOccupationLabels[occupation])
+    .map(([number, occupation]) => formatOverlapRelation(number, occupation));
   return `<div class="cycle-completed">
     <span class="completion-mark" aria-hidden="true">✓</span>
-    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p></div>
+    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p>${overlapSummary.length ? `<div class="cycle-completed-overlap"><span>Ocupação simultânea</span><strong>${overlapSummary.map(escapeHtml).join("; ")}</strong></div>` : ""}</div>
     <div class="cycle-next-actions">
       <button class="primary-action" data-action="${withoutPlots ? "add-cycle-to-farm" : "add-cycle-same-plot"}">Adicionar outro ciclo ${withoutPlots ? "na Fazenda" : "neste Talhão"} ${directionMark()}</button>
       ${withoutPlots ? "" : `<button class="next-action" data-action="complete-current-plot"><strong>Concluir este Talhão</strong><span>Fechar ${escapeHtml(cycle.plotCode)} e seguir para o próximo recorte.</span></button>`}
@@ -956,7 +1123,8 @@ function firstCycleScreen(project, farm) {
     </section>
     <div class="inventory-local-nav" aria-label="Áreas do Inventário"><span>Visão geral</span><span>Escopo e contexto</span><strong>Ciclos produtivos</strong><span>Resultados</span><span>Exportações</span></div>
     <div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
-    ${draft.territorialMode === "without-plots" ? completedCyclesPanel() : ""}
+    ${completedCyclesPanel()}
+    ${cycleSoilContext()}
     <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>
   </main>`;
 }
@@ -1018,6 +1186,7 @@ function render() {
       render();
       return;
     }
+    if (pruneOverlapDecisions()) updateUrl(true);
     if (state.cycleDraft.status === "completed" || state.cycleOutcome) {
       const cycleIdentity = cycleIdentificationErrors();
       const productionErrors = cycleProductionErrors();
@@ -1154,7 +1323,7 @@ document.addEventListener("click", (event) => {
     state.environmentAdjustmentOpen = !state.environmentAdjustmentOpen;
     if (!state.environmentAdjustmentOpen) {
       state.inventoryDraft.adjustedPrecipitation = "";
-      state.inventoryDraft.adjustedSoilPh = "";
+      state.inventoryDraft.inventorySoilAdjustments = {};
       state.inventoryDraft.plotSoilAdjustments = {};
     }
     updateUrl(true);
@@ -1189,8 +1358,16 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.cyclePlot) {
     state.cycleDraft.plotCode = target.dataset.cyclePlot;
+    pruneOverlapDecisions();
     state.cycleErrors = [];
     state.cyclePeriodConflict = false;
+    updateUrl(true);
+    render();
+    return;
+  }
+  if (target.dataset.overlapCycle && target.dataset.overlapOccupation) {
+    state.cycleDraft.overlapDecisions[target.dataset.overlapCycle] = target.dataset.overlapOccupation;
+    state.cycleErrors = [];
     updateUrl(true);
     render();
     return;
@@ -1292,7 +1469,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (["add-cycle-same-plot", "add-cycle-to-farm"].includes(target.dataset.action)) {
-    if (target.dataset.action === "add-cycle-to-farm") archiveCurrentCycle();
+    archiveCurrentCycle();
     const plotCode = target.dataset.action === "add-cycle-same-plot" ? state.cycleDraft.plotCode : "";
     const crop = state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "";
     resetCycleState({ plotCode, crop, number: state.cycleNumber + 1 });
@@ -1302,6 +1479,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.action === "complete-current-plot") {
+    archiveCurrentCycle();
     state.cycleOutcome = "plot-completed";
     updateUrl();
     render();
@@ -1309,7 +1487,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.action === "end-cycle-entry") {
-    if (state.inventoryDraft.territorialMode === "without-plots") archiveCurrentCycle();
+    archiveCurrentCycle();
     state.cycleOutcome = "entry-ended";
     updateUrl();
     render();
@@ -1344,7 +1522,7 @@ document.addEventListener("click", (event) => {
       state.inventoryDraft.selectedPlots = [];
       state.inventoryDraft.plotSoilAdjustments = {};
     } else {
-      state.inventoryDraft.adjustedSoilPh = "";
+      state.inventoryDraft.inventorySoilAdjustments = {};
     }
     state.formErrors = [];
     state.restartNotice = false;
@@ -1374,7 +1552,7 @@ document.addEventListener("click", (event) => {
     state.inventoryDraft.territorialMode = state.pendingMode;
     state.inventoryDraft.selectedPlots = [];
     state.inventoryDraft.plotSoilAdjustments = {};
-    state.inventoryDraft.adjustedSoilPh = "";
+    state.inventoryDraft.inventorySoilAdjustments = {};
     state.completedCycles = [];
     resetCycleState({ crop: state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "" });
     state.dependentDataStarted = false;
@@ -1449,6 +1627,7 @@ document.addEventListener("input", (event) => {
   }
   if (event.target.dataset.cycleField) {
     state.cycleDraft[event.target.dataset.cycleField] = event.target.value;
+    pruneOverlapDecisions();
     state.cycleErrors = [];
     state.cyclePeriodConflict = false;
     updateUrl(true);
@@ -1458,8 +1637,15 @@ document.addEventListener("input", (event) => {
     state.newPlot[event.target.dataset.newPlotField] = event.target.value;
     return;
   }
-  if (event.target.dataset.plotSoilField) {
-    state.inventoryDraft.plotSoilAdjustments[event.target.dataset.plotSoilField] = event.target.value;
+  if (event.target.dataset.plotSoilCode && event.target.dataset.plotSoilProperty) {
+    const code = event.target.dataset.plotSoilCode;
+    if (!state.inventoryDraft.plotSoilAdjustments[code]) state.inventoryDraft.plotSoilAdjustments[code] = {};
+    state.inventoryDraft.plotSoilAdjustments[code][event.target.dataset.plotSoilProperty] = event.target.value;
+    updateUrl(true);
+    return;
+  }
+  if (event.target.dataset.inventorySoilProperty) {
+    state.inventoryDraft.inventorySoilAdjustments[event.target.dataset.inventorySoilProperty] = event.target.value;
     updateUrl(true);
     return;
   }

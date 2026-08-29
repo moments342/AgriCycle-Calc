@@ -13,6 +13,19 @@ const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 const identifiedCyclePath = "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180";
 const completedCyclePath = `${identifiedCyclePath}&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed`;
 const withoutPlotsCompletedCyclePath = "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=420&cycleProduction=1428&cycleMoisture=13&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=conclusion&cycleStatus=completed";
+const completedSoyCycle = encodeURIComponent(JSON.stringify([{
+  number: 1,
+  plotCode: "A01",
+  crop: "Soja",
+  season: "Verão 2026",
+  startDate: "2026-01-15",
+  endDate: "2026-05-20",
+  area: "180",
+  production: "612",
+  moisture: "13",
+  selectedStages: [],
+  stageInputs: {},
+}]));
 
 let server;
 let browser;
@@ -303,6 +316,49 @@ test("modo com Talhoes confere contexto uma vez e inicia o primeiro Ciclo produt
   assert.match(await browser.evaluate("location.search"), /inventory=Inventario/);
   assert.match(await browser.evaluate("location.search"), /plots=A01/);
   assert.match(await browser.evaluate("location.search"), /soil_A01=5.6/);
+});
+
+test("solo ajusta quatro atributos no nivel territorial e o Ciclo reutiliza esse contexto", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&adjust=1");
+
+  for (const field of ["ph", "clay", "carbon", "erodibility"]) {
+    assert.equal(await browser.evaluate(`Boolean(document.querySelector('#adjusted-soil-${field}-A01'))`), true);
+    assert.equal(await browser.evaluate(`Boolean(document.querySelector('#adjusted-soil-${field}-B02'))`), true);
+  }
+  await browser.setValue("#adjusted-soil-ph-A01", "5.6");
+  await browser.setValue("#adjusted-soil-clay-A01", "58");
+  await browser.setValue("#adjusted-soil-carbon-A01", "1.8");
+  await browser.setValue("#adjusted-soil-erodibility-A01", "0.021");
+  assert.match(await browser.evaluate("location.search"), /soil_A01=5.6/);
+  assert.match(await browser.evaluate("location.search"), /clay_A01=58/);
+  assert.match(await browser.evaluate("location.search"), /carbon_A01=1.8/);
+  assert.match(await browser.evaluate("location.search"), /erodibility_A01=0.021/);
+
+  await browser.click('[data-action="finish-inventory-preparation"]');
+  await browser.click('[data-cycle-plot="A01"]');
+  const plotSoilContext = await browser.evaluate("document.querySelector('.cycle-soil-context').innerText");
+  assert.match(plotSoilContext, /Solo reutilizado do Talh.o A01/i);
+  assert.match(plotSoilContext, /pH\s+5,6/i);
+  assert.match(plotSoilContext, /Argila\s+58%/i);
+  assert.match(plotSoilContext, /Carbono org.nico\s+1,8%/i);
+  assert.match(plotSoilContext, /Erodibilidade\s+0,021/i);
+  assert.equal(await browser.evaluate("document.querySelectorAll('[data-cycle-field=\"precipitation\"], [data-cycle-field=\"climate\"]').length"), 0);
+
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=without-plots&adjust=1");
+  for (const field of ["ph", "clay", "carbon", "erodibility"]) {
+    assert.equal(await browser.evaluate(`Boolean(document.querySelector('#adjusted-soil-${field}'))`), true);
+  }
+  assert.equal(await browser.evaluate("document.querySelectorAll('[id^=\"adjusted-soil-ph-\"]').length"), 0);
+  await browser.setValue("#adjusted-soil-ph", "5.2");
+  await browser.setValue("#adjusted-soil-clay", "46");
+  await browser.setValue("#adjusted-soil-carbon", "2.1");
+  await browser.setValue("#adjusted-soil-erodibility", "0.018");
+  await browser.click('[data-action="finish-inventory-preparation"]');
+
+  const inventorySoilContext = await browser.evaluate("document.querySelector('.cycle-soil-context').innerText");
+  assert.match(inventorySoilContext, /Solo reutilizado do Invent.rio/i);
+  assert.match(inventorySoilContext, /Argila\s+46%/i);
+  assert.doesNotMatch(inventorySoilContext, /Talh.o/i);
 });
 
 test("deep link preserva modo sem Talhoes ate o primeiro Ciclo ligado a Fazenda", async () => {
@@ -602,6 +658,39 @@ test("Ciclo concluido permite adicionar outro no mesmo Talhao", async () => {
   assert.equal(await browser.evaluate("document.querySelector('#cycle-production')"), null);
 });
 
+test("sobreposicao no mesmo Talhao exige ocupacao e preserva a escolha nos Ciclos envolvidos", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Braqui%C3%A1ria&cycleSeason=Cons%C3%B3rcio%202026&cycleStart=2026-02-01&cycleEnd=2026-04-30&cycleArea=180`);
+
+  const overlapContext = await browser.evaluate("document.querySelector('.cycle-overlap-context').innerText");
+  assert.match(overlapContext, /intervalos se sobrep.em/i);
+  assert.match(overlapContext, /Soja e Braqui.ria na mesma .rea/i);
+  assert.match(overlapContext, /Soja e Braqui.ria em .reas separadas/i);
+
+  await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /classifique a ocupa..o/i);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+
+  await browser.click('[data-overlap-cycle="1"][data-overlap-occupation="intercropped"]');
+  assert.match(await browser.evaluate("location.search"), /cycleOverlaps=/);
+  assert.match(await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText"), /Mesma .rea em cons.rcio com o Ciclo 02/i);
+
+  await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("location.search"), /cycleStep=production/);
+  await browser.setValue("#cycle-production", "96");
+  await browser.click('[data-action="continue-cycle-production"]');
+  await browser.click('[data-action="continue-cycle-inputs"]');
+
+  const summary = await browser.evaluate("document.querySelector('.cycle-summary').innerText");
+  assert.match(summary, /Mesma .rea em cons.rcio/i);
+  assert.match(summary, /Ciclo 01/i);
+
+  await browser.click('[data-action="complete-cycle"]');
+  const completed = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
+  assert.match(completed, /Mesma .rea em cons.rcio/i);
+  assert.match(completed, /Ciclo 01/i);
+  assert.match(await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText"), /Mesma .rea em cons.rcio com o Ciclo 02/i);
+});
+
 test("Ciclo sem Talhoes concluido permite adicionar outro sem acao territorial", async () => {
   await browser.goto(withoutPlotsCompletedCyclePath);
 
@@ -639,6 +728,9 @@ test("ciclos sem Talhoes preservam culturas e dados independentes no mesmo perio
   await browser.setValue("#cycle-end", "2026-05-20");
   await browser.setValue("#cycle-area", "160");
   await browser.click('[data-action="continue-cycle-identification"]');
+  assert.match(await browser.evaluate("document.querySelector('.cycle-overlap-context').innerText"), /Soja e Milho em .reas separadas/i);
+  await browser.click('[data-overlap-cycle="1"][data-overlap-occupation="separate-areas"]');
+  await browser.click('[data-action="continue-cycle-identification"]');
   await browser.setValue("#cycle-production", "720");
   await browser.setValue("#cycle-moisture", "14");
   await browser.click('[data-action="continue-cycle-production"]');
@@ -654,7 +746,12 @@ test("ciclos sem Talhoes preservam culturas e dados independentes no mesmo perio
   assert.match(secondSummary, /160 ha/);
   assert.match(secondSummary, /720 t/);
   assert.match(secondSummary, /Sementes hibridas/);
-  assert.equal(await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText"), firstCycle);
+  const relatedFirstCycle = await browser.evaluate("document.querySelector('[data-completed-cycle=\"1\"]').innerText");
+  assert.match(relatedFirstCycle, /Soja/);
+  assert.match(relatedFirstCycle, /420 ha/);
+  assert.match(relatedFirstCycle, /1\.428 t/);
+  assert.match(relatedFirstCycle, /Ureia · 82/);
+  assert.match(relatedFirstCycle, /.reas separadas com o Ciclo 02/i);
 
   await browser.click('[data-action="complete-cycle"]');
   await browser.click('[data-action="end-cycle-entry"]');
@@ -862,7 +959,9 @@ test("preparacao e primeiro Ciclo permanecem acessiveis em viewport amplo e redu
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=identity",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=scope&mode=with-plots",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&mode=without-plots",
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=context&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&adjust=1",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&mode=without-plots&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all",
+    `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Braqui%C3%A1ria&cycleSeason=Cons%C3%B3rcio%202026&cycleStart=2026-02-01&cycleEnd=2026-04-30&cycleArea=180`,
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleStep=production",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStages=planting%2Cfertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs",
     "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao%202026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStep=conclusion&cycleStatus=completed",
