@@ -2438,11 +2438,11 @@ dd {
 
 .cycle-input-row {
   display: grid;
-  padding: 14px 0 2px;
+  padding: 14px;
   grid-template-columns: minmax(180px, 1fr) minmax(120px, 0.38fr) auto;
   align-items: end;
   gap: 14px;
-  border-top: 1px solid #dfe7e1;
+  background: #edf3ef;
 }
 
 .cycle-input-remove {
@@ -2468,19 +2468,9 @@ dd {
   background: #184c3e;
 }
 
-.stage-copy-panel > div:first-child > span,
-.stage-copy-registry-heading > span,
-.stage-copy-record > div:first-child > span {
-  color: #a9cbbd;
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .stage-copy-panel h3,
 .stage-copy-registry h3 {
-  margin: 8px 0 7px;
+  margin: 0 0 9px;
   font: 500 22px/1.1 Georgia, serif;
 }
 
@@ -2553,10 +2543,6 @@ dd {
   gap: 22px;
 }
 
-.stage-copy-registry-heading > span {
-  color: #627a70;
-}
-
 .stage-copy-registry p {
   color: var(--muted);
 }
@@ -2579,10 +2565,6 @@ dd {
   display: grid;
   align-content: start;
   gap: 5px;
-}
-
-.stage-copy-record > div:first-child > span {
-  color: #627a70;
 }
 
 .stage-copy-record > div:first-child strong {

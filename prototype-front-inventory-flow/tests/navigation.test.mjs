@@ -649,11 +649,21 @@ test("copia de Etapa exige destinos explicitos e cada copia permanece independen
   assert.equal(await browser.evaluate("document.querySelectorAll('[data-stage-copy-record]').length"), 2);
   assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:cycle:1"] [data-stage-copy-input-name="0"]').value`), "Ureia");
   assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:plot:B02"] [data-stage-copy-input-name="0"]').value`), "Ureia");
+  assert.match(await browser.evaluate(`document.querySelector('[data-completed-cycle="1"]').innerText`), /Ureia/);
 
   await browser.setValue('[data-stage-copy-record="fertilization:cycle:1"] [data-stage-copy-input-name="0"]', "Nitrato de amônio");
   assert.equal(await browser.evaluate("document.querySelector('#cycle-input-fertilization-name').value"), "Ureia");
   assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:plot:B02"] [data-stage-copy-input-name="0"]').value`), "Ureia");
+  assert.match(await browser.evaluate(`document.querySelector('[data-completed-cycle="1"]').innerText`), /Nitrato de am.nio/);
   assert.match(await browser.evaluate("location.search"), /stageCopies=/);
+
+  await browser.click('[data-action="continue-cycle-inputs"]');
+  await browser.click('[data-action="complete-cycle"]');
+  await browser.click('[data-action="add-cycle-same-plot"]');
+  await browser.click('[data-cycle-plot="B02"]');
+  assert.match(await browser.evaluate("new URLSearchParams(location.search).get('cycleStages')"), /fertilization/);
+  assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('cycleStageInputs')).fertilization[0].name"), "Ureia");
+  assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('stageCopies')).some((copy) => copy.destinationType === 'plot' && copy.destinationId === 'B02')"), false);
 });
 
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {

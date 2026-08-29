@@ -198,7 +198,7 @@ function normalizeStageInputList(value) {
     }));
 }
 
-function serializedStageInputs(searchParams) {
+function parseStageInputsFromSearchParams(searchParams) {
   try {
     const parsed = JSON.parse(searchParams?.get("cycleStageInputs") ?? "{}");
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
@@ -209,7 +209,7 @@ function serializedStageInputs(searchParams) {
 
 function createCycleDraft(searchParams) {
   const selectedStages = (searchParams?.get("cycleStages") ?? "").split(",").filter(Boolean);
-  const savedStageInputs = serializedStageInputs(searchParams);
+  const savedStageInputs = parseStageInputsFromSearchParams(searchParams);
   const stageInputs = Object.fromEntries(selectedStages.map((stage) => {
     const legacyInput = {
       name: searchParams?.get(`cycleInput_${stage}`) ?? "",
@@ -305,6 +305,32 @@ function createStageCopies(searchParams) {
 
 function stageCopyKey(copy) {
   return `${copy.stageId}:${copy.destinationType}:${copy.destinationId}`;
+}
+
+function cloneStageInputs(inputs) {
+  return normalizeStageInputList(inputs).map((input) => ({ ...input }));
+}
+
+function applyStageCopyToCompletedCycle(copy) {
+  if (copy.destinationType !== "cycle") return;
+  const cycle = state.completedCycles.find((candidate) => String(candidate.number) === copy.destinationId);
+  if (!cycle) return;
+  if (!cycle.selectedStages.includes(copy.stageId)) cycle.selectedStages = [...cycle.selectedStages, copy.stageId];
+  cycle.stageInputs = { ...cycle.stageInputs, [copy.stageId]: cloneStageInputs(copy.inputs) };
+}
+
+function applyPendingStageCopiesForPlot(plotCode) {
+  if (!plotCode) return;
+  const pendingCopies = state.stageCopies.filter((copy) => copy.destinationType === "plot" && copy.destinationId === plotCode);
+  if (!pendingCopies.length) return;
+  pendingCopies.forEach((copy) => {
+    if (!state.cycleDraft.selectedStages.includes(copy.stageId)) {
+      state.cycleDraft.selectedStages = [...state.cycleDraft.selectedStages, copy.stageId];
+    }
+    state.cycleDraft.stageInputs[copy.stageId] = cloneStageInputs(copy.inputs);
+  });
+  const appliedKeys = new Set(pendingCopies.map(stageCopyKey));
+  state.stageCopies = state.stageCopies.filter((copy) => !appliedKeys.has(stageCopyKey(copy)));
 }
 
 const cycleStageCatalog = [
@@ -423,6 +449,7 @@ function resetCycleState({ plotCode = "", crop = "", number = 1 } = {}) {
   state.cycleDraft = createCycleDraft();
   state.cycleDraft.plotCode = plotCode;
   state.cycleDraft.crop = crop;
+  applyPendingStageCopiesForPlot(plotCode);
   state.cycleErrors = [];
   state.cyclePeriodConflict = false;
   state.cycleNumber = number;
@@ -1072,7 +1099,7 @@ function stageCopyPanel() {
   const stage = cycleStageCatalog.find((candidate) => candidate.id === draft.stageId);
   const destinations = compatibleStageDestinations();
   return `<section class="stage-copy-panel" aria-labelledby="stage-copy-title">
-    <div><span>Cópia independente</span><h3 id="stage-copy-title">Copiar ${escapeHtml(stage?.label ?? "Etapa agrícola")}</h3><p>Escolha um ou mais destinos. Depois da confirmação, cada cópia poderá ser alterada sem modificar a origem ou os demais destinos.</p></div>
+    <div><h3 id="stage-copy-title">Copiar ${escapeHtml(stage?.label ?? "Etapa agrícola")}</h3><p>Escolha um ou mais destinos. Depois da confirmação, cada cópia poderá ser alterada sem modificar a origem ou os demais destinos.</p></div>
     <div class="stage-copy-destinations">${destinations.length
       ? destinations.map((destination) => `<button data-copy-destination="${destination.key}" aria-pressed="${draft.destinations.includes(destination.key)}" class="stage-copy-destination ${draft.destinations.includes(destination.key) ? "selected" : ""}"><strong>${escapeHtml(destination.label)}</strong><span>${destination.type === "cycle" ? "Ciclo existente" : "Próximo Ciclo neste Talhão"}</span></button>`).join("")
       : '<p class="stage-copy-empty">Não há outro Ciclo ou Talhão compatível neste cenário.</p>'}</div>
@@ -1083,12 +1110,12 @@ function stageCopyPanel() {
 function stageCopyRegistry() {
   if (!state.stageCopies.length) return "";
   return `<section class="stage-copy-registry" aria-labelledby="stage-copy-registry-title">
-    <div class="stage-copy-registry-heading"><span>Cópias independentes</span><h3 id="stage-copy-registry-title">Etapas preparadas para outros destinos</h3><p>Edite uma cópia abaixo para conferir que a origem e os demais destinos não mudam.</p></div>
+    <div class="stage-copy-registry-heading"><h3 id="stage-copy-registry-title">Etapas preparadas para outros destinos</h3><p>Edite uma cópia abaixo para conferir que a origem e os demais destinos não mudam.</p></div>
     <div class="stage-copy-records">${state.stageCopies.map((copy) => {
       const stage = cycleStageCatalog.find((candidate) => candidate.id === copy.stageId);
       const key = stageCopyKey(copy);
       return `<article class="stage-copy-record" data-stage-copy-record="${key}">
-        <div><span>${copy.destinationType === "cycle" ? "Ciclo de destino" : "Talhão de destino"}</span><strong>${escapeHtml(copy.destinationLabel)}</strong><small>${escapeHtml(stage?.label ?? "Etapa agrícola")}</small></div>
+        <div><strong>${escapeHtml(copy.destinationLabel)}</strong><small>${escapeHtml(stage?.label ?? "Etapa agrícola")} · ${copy.destinationType === "cycle" ? "Ciclo de destino" : "próximo Ciclo no Talhão"}</small></div>
         <div class="stage-copy-inputs">${copy.inputs.map((input, index) => `<div><label class="field"><span>Insumo copiado</span><input data-stage-copy-input-name="${index}" value="${escapeHtml(input.name)}" /></label><label class="field"><span>Quantidade</span><input data-stage-copy-input-quantity="${index}" value="${escapeHtml(input.quantity)}" inputmode="decimal" /></label></div>`).join("")}</div>
       </article>`;
     }).join("")}</div>
@@ -1495,6 +1522,7 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.cyclePlot) {
     state.cycleDraft.plotCode = target.dataset.cyclePlot;
+    applyPendingStageCopiesForPlot(state.cycleDraft.plotCode);
     pruneOverlapDecisions();
     state.cycleErrors = [];
     state.cyclePeriodConflict = false;
@@ -1585,7 +1613,7 @@ document.addEventListener("click", (event) => {
         destinationType: destination.type,
         destinationId: destination.id,
         destinationLabel: destination.label,
-        inputs: sourceInputs.map((input) => ({ ...input })),
+        inputs: cloneStageInputs(sourceInputs),
       }];
     });
     const copiedKeys = new Set(copies.map(stageCopyKey));
@@ -1593,6 +1621,7 @@ document.addEventListener("click", (event) => {
       ...state.stageCopies.filter((copy) => !copiedKeys.has(stageCopyKey(copy))),
       ...copies,
     ];
+    copies.forEach(applyStageCopyToCompletedCycle);
     state.stageCopyDraft = null;
     updateUrl(true);
     render();
@@ -1836,7 +1865,10 @@ document.addEventListener("input", (event) => {
     const record = event.target.closest("[data-stage-copy-record]");
     const copy = state.stageCopies.find((candidate) => stageCopyKey(candidate) === record?.dataset.stageCopyRecord);
     const index = Number(copyField === "name" ? event.target.dataset.stageCopyInputName : event.target.dataset.stageCopyInputQuantity);
-    if (copy?.inputs[index]) copy.inputs[index][copyField] = event.target.value;
+    if (copy?.inputs[index]) {
+      copy.inputs[index][copyField] = event.target.value;
+      applyStageCopyToCompletedCycle(copy);
+    }
     updateUrl(true);
     return;
   }
@@ -1881,6 +1913,12 @@ document.addEventListener("input", (event) => {
   }
   if (event.target.id !== "global-search") return;
   state.searchTerm = event.target.value;
+  render();
+});
+
+document.addEventListener("change", (event) => {
+  if (!Object.hasOwn(event.target.dataset, "stageCopyInputName")
+    && !Object.hasOwn(event.target.dataset, "stageCopyInputQuantity")) return;
   render();
 });
 
