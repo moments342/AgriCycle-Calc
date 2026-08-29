@@ -2018,7 +2018,7 @@ dd {
 .result-method-note p,
 .result-deliverables p {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   line-height: 1.65;
 }
 
@@ -2055,7 +2055,7 @@ dd {
 
 .result-metrics dt,
 .result-cycle dt {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 9px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2068,7 +2068,7 @@ dd {
 }
 
 .result-metrics span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 10px;
 }
 
@@ -2124,7 +2124,7 @@ dd {
 }
 
 .result-drilldown summary span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 10px;
 }
 
@@ -2153,7 +2153,7 @@ dd {
 
 .result-cycle > div > span,
 .result-cycle small {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 9px;
 }
 
@@ -2179,7 +2179,7 @@ dd {
 .result-empty {
   margin: 0;
   padding: 18px;
-  color: var(--muted);
+  color: var(--ink-soft);
   background: var(--white);
 }
 
@@ -2272,7 +2272,7 @@ dd {
 
 .result-preview-body dt,
 .result-preview-cycles span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 9px;
   text-transform: uppercase;
 }
@@ -2288,7 +2288,7 @@ dd {
 }
 
 .result-preview-cycles small {
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .result-preview-disclaimer {

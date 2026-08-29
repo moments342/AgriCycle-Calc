@@ -61,6 +61,8 @@ const pendingFertilizationCopy = encodeURIComponent(JSON.stringify([{
   destinationLabel: "Talhão B02 · Várzea",
   inputs: [{ name: "Ureia", quantity: "82" }],
 }]));
+const partialResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=results`;
+const finalResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&inventorySection=results`;
 
 let server;
 let browser;
@@ -76,6 +78,23 @@ async function waitForHttp(url, attempts = 50) {
     await delay(100);
   }
   throw new Error(`Servidor nao respondeu em ${url}`);
+}
+
+function contrastRatio(first, second) {
+  const luminance = (color) => {
+    const channels = color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number).map((value) => {
+      const normalized = value / 255;
+      return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+async function elementContrast(foregroundSelector, backgroundSelector) {
+  const colors = await browser.evaluate(`({ foreground: getComputedStyle(document.querySelector(${JSON.stringify(foregroundSelector)})).color, background: getComputedStyle(document.querySelector(${JSON.stringify(backgroundSelector)})).backgroundColor })`);
+  return contrastRatio(colors.foreground, colors.background);
 }
 
 async function openBrowser() {
@@ -175,6 +194,9 @@ async function openBrowser() {
     const keys = {
       Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 },
       Space: { key: " ", code: "Space", windowsVirtualKeyCode: 32 },
+      Tab: { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 },
+      ShiftTab: { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 },
+      Escape: { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
     };
     const descriptor = keys[key];
     assert.ok(descriptor, `tecla nao suportada: ${key}`);
@@ -865,7 +887,7 @@ test("atalho de pendencia abre o primeiro campo obrigatorio ausente", async () =
 });
 
 test("Resultados parciais ficam acessiveis e explicam ciclos incluidos e pendencias", async () => {
-  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=results`);
+  await browser.goto(partialResultsPath);
 
   const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
   assert.match(results, /Resultado parcial/);
@@ -878,6 +900,10 @@ test("Resultados parciais ficam acessiveis e explicam ciclos incluidos e pendenc
   assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-icv"]').disabled`), true);
   assert.equal(await browser.evaluate(`document.querySelector('[data-inventory-section="results"]').getAttribute('aria-current')`), "page");
   assert.equal(await browser.evaluate("document.querySelector('.result-global-plot-sidebar')"), null);
+});
+
+test("drilldowns de Resultados abrem cultura Talhao e Ciclo por ponteiro e teclado", async () => {
+  await browser.goto(partialResultsPath);
 
   await browser.click('[data-result-crop="Soja"] > summary');
   assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').innerText`), /Ciclo 01/);
@@ -888,14 +914,17 @@ test("Resultados parciais ficam acessiveis e explicam ciclos incluidos e pendenc
   assert.equal(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').open`), true);
   await browser.click('[data-result-plot="A01"] > summary');
   assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="A01"]').innerText`), /Ciclo 01/);
+});
 
+test("navegacao local de Resultados preserva o foco no destino ativo", async () => {
+  await browser.goto(partialResultsPath);
   await browser.click('[data-inventory-section="cycles"]');
   await browser.click('[data-inventory-section="results"]');
   assert.equal(await browser.evaluate("document.activeElement.dataset.inventorySection"), "results");
 });
 
 test("Resultados consolidados destravam relatorio e ICV com drilldown por cultura Talhao e Ciclo", async () => {
-  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&inventorySection=results`);
+  await browser.goto(finalResultsPath);
 
   const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
   assert.match(results, /Resultado consolidado/);
@@ -915,26 +944,56 @@ test("Resultados consolidados destravam relatorio e ICV com drilldown por cultur
   assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Milho"]').innerText`), /318,7 t CO.e/);
   await browser.click('[data-result-plot="B02"] > summary');
   assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="B02"]').innerText`), /Milho/);
+});
+
+test("previas finais tornam o fundo inerte contem Tab fecham com Escape e restauram foco", async () => {
+  await browser.goto(finalResultsPath);
 
   await browser.click('[data-action="preview-final-report"]');
   assert.equal(await browser.evaluate("document.querySelector('.result-preview').dataset.previewType"), "report");
   assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Pr.via do relat.rio consolidado/);
   assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Nenhum arquivo real foi gerado/);
   assert.equal(await browser.evaluate("document.activeElement.id"), "result-preview-title");
-  await browser.click('[data-action="close-result-preview"]');
+  assert.equal(await browser.evaluate("[...document.querySelectorAll('.inventory-results > :not(.result-preview-backdrop)')].every((element) => element.inert)"), true);
+  await browser.pressKey("Tab");
+  assert.equal(await browser.evaluate("document.activeElement.dataset.action"), "close-result-preview");
+  await browser.pressKey("Tab");
+  assert.equal(await browser.evaluate("document.activeElement.dataset.action"), "close-result-preview");
+  await browser.pressKey("ShiftTab");
+  assert.equal(await browser.evaluate("document.activeElement.dataset.action"), "close-result-preview");
+  await browser.pressKey("Escape");
   assert.equal(await browser.evaluate("document.querySelector('.result-preview')"), null);
   assert.equal(await browser.evaluate("document.activeElement.dataset.action"), "preview-final-report");
   await browser.click('[data-action="preview-icv"]');
   assert.equal(await browser.evaluate("document.querySelector('.result-preview').dataset.previewType"), "icv");
   assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Pr.via simulada do ICV/);
   await browser.click('[data-action="close-result-preview"]');
+});
 
+test("Resultados permanecem contidos nos viewports de trabalho", async () => {
+  await browser.goto(finalResultsPath);
   for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
     await browser.resize(width, height);
     const layout = await browser.evaluate("({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, resultsWidth: document.querySelector('.inventory-results').getBoundingClientRect().width })");
     assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Resultados transbordaram em ${width}px`);
     assert.equal(layout.resultsWidth <= layout.innerWidth, true, `Resultados ficaram fora do viewport em ${width}px`);
   }
+});
+
+test("textos secundarios de Resultados mantem contraste minimo nas superficies usadas", async () => {
+  await browser.goto(finalResultsPath);
+  await browser.click('[data-result-crop="Milho"] > summary');
+  const checks = [
+    [".result-state span", ".result-state"],
+    [".result-metrics span", ".result-metrics > div"],
+    ['[data-result-crop="Milho"] > summary span', '[data-result-crop="Milho"] > summary'],
+    ['[data-result-crop="Milho"] .result-cycle small', '[data-result-crop="Milho"] .result-cycle'],
+  ];
+  for (const [foreground, background] of checks) {
+    assert.equal(await elementContrast(foreground, background) >= 4.5, true, `${foreground} sem contraste suficiente`);
+  }
+  await browser.click('[data-action="preview-final-report"]');
+  assert.equal(await elementContrast(".result-preview-cycles small", ".result-preview-cycles > div") >= 4.5, true);
 });
 
 test("ultimo Ciclo concluido destrava o consolidado sem exigir encerramento adicional", async () => {

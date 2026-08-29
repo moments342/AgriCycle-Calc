@@ -1496,6 +1496,20 @@ function resultPreviewDialog(cycles, farm) {
   </section></div>`;
 }
 
+function setResultBackgroundInert(inert) {
+  document.querySelectorAll(".inventory-results > :not(.result-preview-backdrop)").forEach((element) => {
+    element.inert = inert;
+  });
+}
+
+function closeResultPreview() {
+  const previousPreview = state.resultPreview;
+  if (!previousPreview) return;
+  state.resultPreview = null;
+  render();
+  document.querySelector(`[data-action="${previousPreview === "icv" ? "preview-icv" : "preview-final-report"}"]`)?.focus();
+}
+
 function inventoryResults(farm) {
   const cycles = cyclesIncludedInResults();
   const consolidated = resultsAreConsolidated(cycles, farm);
@@ -1713,14 +1727,12 @@ document.addEventListener("click", (event) => {
   if (["preview-icv", "preview-final-report"].includes(target.dataset.action)) {
     state.resultPreview = target.dataset.action === "preview-icv" ? "icv" : "report";
     render();
+    setResultBackgroundInert(true);
     document.querySelector("#result-preview-title")?.focus();
     return;
   }
   if (target.dataset.action === "close-result-preview") {
-    const previousPreview = state.resultPreview;
-    state.resultPreview = null;
-    render();
-    document.querySelector(`[data-action="${previousPreview === "icv" ? "preview-icv" : "preview-final-report"}"]`)?.focus();
+    closeResultPreview();
     return;
   }
   if (target.dataset.action === "resolve-cycle-pending") {
@@ -2184,6 +2196,28 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (state.resultPreview) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeResultPreview();
+      return;
+    }
+    if (event.key === "Tab") {
+      const dialog = document.querySelector(".result-preview");
+      const focusable = [...dialog.querySelectorAll('button:not(:disabled), [href], [tabindex="0"]')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey || document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+  }
   const summary = event.target.closest(".result-drilldown > summary");
   if (!summary || !["Enter", " "].includes(event.key)) return;
   event.preventDefault();
