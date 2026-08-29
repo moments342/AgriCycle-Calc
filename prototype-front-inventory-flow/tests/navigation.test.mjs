@@ -26,6 +26,34 @@ const completedSoyCycle = encodeURIComponent(JSON.stringify([{
   selectedStages: [],
   stageInputs: {},
 }]));
+const completedPlotCycles = encodeURIComponent(JSON.stringify([
+  {
+    number: 1,
+    plotCode: "A01",
+    crop: "Soja",
+    season: "Verão 2026",
+    startDate: "2026-01-15",
+    endDate: "2026-05-20",
+    area: "180",
+    production: "612",
+    moisture: "13",
+    selectedStages: [],
+    stageInputs: {},
+  },
+  {
+    number: 2,
+    plotCode: "B02",
+    crop: "Milho",
+    season: "Safrinha 2026",
+    startDate: "2026-06-01",
+    endDate: "2026-09-30",
+    area: "164",
+    production: "540",
+    moisture: "14",
+    selectedStages: [],
+    stageInputs: {},
+  },
+]));
 const pendingFertilizationCopy = encodeURIComponent(JSON.stringify([{
   stageId: "fertilization",
   destinationType: "plot",
@@ -592,7 +620,7 @@ test("percurso local registra producao e insumos e conclui o Ciclo explicitament
   const inventoryNav = await browser.evaluate("document.querySelector('.inventory-local-nav').innerText");
   assert.doesNotMatch(inventoryNav, /Opera..es agr.colas/);
   assert.doesNotMatch(inventoryNav, /Qualidade dos dados/);
-  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('.inventory-local-nav button')].map((button) => button.innerText)"), ["Visão geral", "Ciclos produtivos"]);
+  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('.inventory-local-nav button')].map((button) => button.innerText)"), ["Visão geral", "Ciclos produtivos", "Resultados"]);
   assert.match(await browser.evaluate("document.querySelector('.cycle-step-content').innerText"), /Etapas agr.colas realizadas/);
 
   await browser.click('[data-cycle-stage="planting"]');
@@ -821,6 +849,74 @@ test("atalho de pendencia abre o primeiro campo obrigatorio ausente", async () =
   assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
   assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Escolha o Talh.o/);
   assert.equal(await browser.evaluate("document.activeElement.dataset.cyclePlot"), "A01");
+});
+
+test("Resultados parciais ficam acessiveis e explicam ciclos incluidos e pendencias", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=results`);
+
+  const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
+  assert.match(results, /Resultado parcial/);
+  assert.match(results, /1 Ciclo conclu.do inclu.do/);
+  assert.match(results, /pend.ncia/);
+  assert.match(results, /Fazenda Horizonte/);
+  assert.match(results, /2026-01-01 a 2026-12-31/);
+  assert.equal(await browser.evaluate("document.querySelector('.inventory-results').dataset.resultState"), "partial");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-final-report"]').disabled`), true);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-icv"]').disabled`), true);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-inventory-section="results"]').getAttribute('aria-current')`), "page");
+  assert.equal(await browser.evaluate("document.querySelector('.result-global-plot-sidebar')"), null);
+
+  await browser.click('[data-result-crop="Soja"] > summary');
+  assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').innerText`), /Ciclo 01/);
+  await browser.click('[data-result-plot="A01"] > summary');
+  assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="A01"]').innerText`), /Ciclo 01/);
+});
+
+test("Resultados consolidados destravam relatorio e ICV com drilldown por cultura Talhao e Ciclo", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&inventorySection=results`);
+
+  const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
+  assert.match(results, /Resultado consolidado/);
+  assert.doesNotMatch(results, /Resultado parcial/);
+  assert.match(results, /Fazenda Horizonte/);
+  assert.match(results, /2026-01-01 a 2026-12-31/);
+  assert.match(results, /Produ..o informada/i);
+  assert.match(results, /1.152 t/);
+  assert.match(results, /Indicadores demonstrativos/);
+  assert.match(results, /n.o executa c.lculo de ICV/);
+  assert.equal(await browser.evaluate("document.querySelector('.inventory-results').dataset.resultState"), "final");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-final-report"]').disabled`), false);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-icv"]').disabled`), false);
+
+  await browser.click('[data-result-crop="Milho"] > summary');
+  assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Milho"]').innerText`), /Ciclo 02/);
+  assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Milho"]').innerText`), /318,7 t CO.e/);
+  await browser.click('[data-result-plot="B02"] > summary');
+  assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="B02"]').innerText`), /Milho/);
+
+  await browser.click('[data-action="preview-final-report"]');
+  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /Nenhum arquivo real foi gerado/);
+
+  for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
+    await browser.resize(width, height);
+    const layout = await browser.evaluate("({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, resultsWidth: document.querySelector('.inventory-results').getBoundingClientRect().width })");
+    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Resultados transbordaram em ${width}px`);
+    assert.equal(layout.resultsWidth <= layout.innerWidth, true, `Resultados ficaram fora do viewport em ${width}px`);
+  }
+});
+
+test("Resultados sem Talhoes consolidam na Fazenda e escondem a camada territorial", async () => {
+  await browser.goto(`${withoutPlotsCompletedCyclePath}&cycleOutcome=entry-ended&inventorySection=results`);
+
+  const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
+  assert.match(results, /Resultado consolidado/);
+  assert.match(results, /ESCOPO DA LEITURA[\s\S]*Fazenda/i);
+  assert.match(results, /Sem camada territorial/);
+  assert.doesNotMatch(results, /Leitura por Talh.o/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-result-plot]')"), null);
+  assert.equal(await browser.evaluate("document.querySelector('.farm-nav')"), null);
+  await browser.click('[data-result-crop="Soja"] > summary');
+  assert.doesNotMatch(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').innerText`), /Talh.o A01/);
 });
 
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {

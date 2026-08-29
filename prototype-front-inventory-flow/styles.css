@@ -1995,6 +1995,200 @@ dd {
   gap: 14px;
 }
 
+.inventory-results {
+  display: grid;
+  padding: 44px 34px 64px;
+  gap: 34px;
+}
+
+.results-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  gap: 42px;
+  align-items: end;
+}
+
+.results-heading h2 {
+  margin: 0 0 8px;
+  font: 500 clamp(32px, 4vw, 48px)/1 Georgia, serif;
+}
+
+.results-heading p,
+.result-state span,
+.result-method-note p,
+.result-deliverables p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.result-state {
+  display: grid;
+  padding: 2px 0 2px 18px;
+  gap: 6px;
+  border-left: 4px solid var(--amber);
+}
+
+.inventory-results[data-result-state="final"] .result-state {
+  border-left-color: var(--green-750);
+}
+
+.result-state strong {
+  font: 500 22px/1.15 Georgia, serif;
+}
+
+.result-metrics {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.result-metrics > div {
+  display: grid;
+  min-height: 128px;
+  padding: 24px 22px;
+  align-content: center;
+  gap: 7px;
+  border-right: 1px solid var(--line);
+}
+
+.result-metrics > div:last-child {
+  border-right: 0;
+}
+
+.result-metrics dt,
+.result-cycle dt {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.result-metrics dd {
+  margin: 0;
+  color: var(--green-900);
+  font: 500 28px/1 Georgia, serif;
+}
+
+.result-metrics span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.result-method-note {
+  display: grid;
+  padding: 18px 20px;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: 24px;
+  background: #edf3ef;
+}
+
+.result-breakdown {
+  display: grid;
+  gap: 0;
+}
+
+.result-breakdown h3,
+.result-deliverables h3 {
+  margin: 0 0 14px;
+  font: 500 22px/1.2 Georgia, serif;
+}
+
+.result-drilldown {
+  border-top: 1px solid var(--line);
+}
+
+.result-drilldown:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.result-drilldown summary {
+  display: flex;
+  min-height: 68px;
+  padding: 16px 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  cursor: pointer;
+}
+
+.result-drilldown summary:focus-visible {
+  outline: 3px solid rgba(31, 113, 89, 0.32);
+  outline-offset: 3px;
+}
+
+.result-drilldown summary span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.result-drilldown[open] > summary {
+  color: var(--green-750);
+}
+
+.result-cycle {
+  display: grid;
+  padding: 20px 18px;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.7fr);
+  gap: 24px;
+  background: var(--white);
+  border-top: 1px solid #edf2ef;
+}
+
+.result-cycle > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+
+.result-cycle > div > span,
+.result-cycle small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.result-cycle dl {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.result-cycle dl > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+
+.result-cycle dd {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.result-empty {
+  margin: 0;
+  padding: 18px;
+  color: var(--muted);
+  background: var(--white);
+}
+
+.result-deliverables {
+  display: flex;
+  padding-top: 26px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.result-deliverables > div:last-child {
+  display: flex;
+  gap: 12px;
+}
+
 .cycle-progress {
   display: grid;
   min-height: 62px;
@@ -2955,6 +3149,20 @@ button:disabled {
     flex-wrap: wrap;
   }
 
+  .results-heading,
+  .result-cycle {
+    grid-template-columns: 1fr;
+  }
+
+  .result-cycle dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-deliverables {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .cycle-shell {
     grid-template-columns: 1fr;
   }
@@ -3170,6 +3378,31 @@ button:disabled {
 @media (max-width: 600px) {
   .inventory-overview {
     padding: 32px 20px 48px;
+  }
+
+  .inventory-results {
+    padding: 32px 20px 48px;
+  }
+
+  .result-metrics,
+  .result-method-note {
+    grid-template-columns: 1fr;
+  }
+
+  .result-metrics > div {
+    min-height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .result-metrics > div:last-child {
+    border-bottom: 0;
+  }
+
+  .result-drilldown summary,
+  .result-deliverables > div:last-child {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .inventory-progress-card {

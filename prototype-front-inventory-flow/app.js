@@ -369,7 +369,7 @@ const state = {
   dependentDataStarted: params.get("started") === "1",
   pendingMode: null,
   restartNotice: false,
-  inventorySection: params.get("inventorySection") === "overview" ? "overview" : "cycles",
+  inventorySection: ["overview", "results"].includes(params.get("inventorySection")) ? params.get("inventorySection") : "cycles",
   cycleStep: params.get("cycleStep") ?? "identification",
   cycleDraft: createCycleDraft(params),
   completedCycles: createCompletedCycles(params),
@@ -668,7 +668,7 @@ function updateUrl(replace = false) {
     if (state.stageCopies.length) next.set("stageCopies", JSON.stringify(state.stageCopies));
   }
   if (state.screen === "first-cycle") {
-    if (state.inventorySection === "overview") next.set("inventorySection", "overview");
+    if (state.inventorySection !== "cycles") next.set("inventorySection", state.inventorySection);
     next.set("cycleStep", state.cycleStep);
     if (state.cycleNumber > 1) next.set("cycleNumber", String(state.cycleNumber));
     if (state.cycleOutcome) next.set("cycleOutcome", state.cycleOutcome);
@@ -1383,7 +1383,7 @@ function nextUnstartedPlotCode() {
 
 function inventoryLocalNav() {
   const item = (section, label) => `<button class="${state.inventorySection === section ? "active" : ""}" data-inventory-section="${section}" ${state.inventorySection === section ? 'aria-current="page"' : ""}>${label}</button>`;
-  return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}</nav>`;
+  return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}${item("results", "Resultados")}</nav>`;
 }
 
 function buildInventoryOverviewEntries(farm) {
@@ -1434,6 +1434,72 @@ function inventoryOverview(farm) {
   </section>`;
 }
 
+const simulatedCycleIndicators = {
+  Soja: { emissions: "286,4", intensity: "0,47" },
+  Milho: { emissions: "318,7", intensity: "0,59" },
+  Braquiária: { emissions: "74,2", intensity: "0,31" },
+  Algodão: { emissions: "401,8", intensity: "0,72" },
+};
+
+function cyclesIncludedInResults() {
+  const cycles = [...state.completedCycles];
+  if (state.cycleDraft.status === "completed" && !cycles.some((cycle) => cycle.number === state.cycleNumber)) {
+    cycles.push(normalizeCycleSnapshot(state.cycleDraft, state.cycleNumber));
+  }
+  return cycles.sort((first, second) => first.number - second.number);
+}
+
+function resultsAreConsolidated(cycles) {
+  if (!cycles.length || !state.cycleOutcome) return false;
+  if (state.inventoryDraft.territorialMode === "without-plots") return state.cycleOutcome === "entry-ended";
+  const completedPlots = new Set(cycles.map((cycle) => cycle.plotCode).filter(Boolean));
+  return state.inventoryDraft.selectedPlots.length > 0
+    && state.inventoryDraft.selectedPlots.every((code) => completedPlots.has(code));
+}
+
+function resultCycleRow(cycle, withPlots) {
+  const indicators = simulatedCycleIndicators[cycle.crop] ?? { emissions: "126,0", intensity: "0,50" };
+  return `<article class="result-cycle" data-result-cycle="${cycle.number}">
+    <div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${escapeHtml(cycle.startDate)} a ${escapeHtml(cycle.endDate)}</small></div>
+    <dl>${withPlots ? `<div><dt>Talhão</dt><dd>${escapeHtml(cycle.plotCode)}</dd></div>` : ""}<div><dt>Produção informada</dt><dd>${escapeHtml(formatCycleValue(cycle.production))} t</dd></div><div><dt>Emissões demonstrativas</dt><dd>${indicators.emissions} t CO₂e</dd></div><div><dt>Intensidade demonstrativa</dt><dd>${indicators.intensity} t CO₂e/t</dd></div></dl>
+  </article>`;
+}
+
+function resultCropDrilldown(cycles, withPlots) {
+  const groups = new Map();
+  cycles.forEach((cycle) => groups.set(cycle.crop, [...(groups.get(cycle.crop) ?? []), cycle]));
+  return [...groups.entries()].map(([crop, cropCycles]) => `<details class="result-drilldown" data-result-crop="${escapeHtml(crop)}"><summary><strong>${escapeHtml(crop)}</strong><span>${cropCycles.length} ${cropCycles.length === 1 ? "Ciclo incluído" : "Ciclos incluídos"}</span></summary><div>${cropCycles.map((cycle) => resultCycleRow(cycle, withPlots)).join("")}</div></details>`).join("");
+}
+
+function resultPlotDrilldown(cycles, farm) {
+  return state.inventoryDraft.selectedPlots.map((code) => {
+    const plot = farm.plots.find((candidate) => candidate.code === code)
+      ?? state.inventoryDraft.customPlots.find((candidate) => candidate.code === code);
+    const plotCycles = cycles.filter((cycle) => cycle.plotCode === code);
+    return `<details class="result-drilldown" data-result-plot="${escapeHtml(code)}"><summary><strong>Talhão ${escapeHtml(code)} · ${escapeHtml(plot?.name || "Recorte participante")}</strong><span>${plotCycles.length ? `${plotCycles.length} ${plotCycles.length === 1 ? "Ciclo incluído" : "Ciclos incluídos"}` : "Preenchimento pendente"}</span></summary><div>${plotCycles.length ? plotCycles.map((cycle) => resultCycleRow(cycle, true)).join("") : '<p class="result-empty">Nenhum Ciclo concluído incluído neste recorte.</p>'}</div></details>`;
+  }).join("");
+}
+
+function inventoryResults(farm) {
+  const cycles = cyclesIncludedInResults();
+  const consolidated = resultsAreConsolidated(cycles);
+  const withPlots = state.inventoryDraft.territorialMode === "with-plots";
+  const pending = buildInventoryOverviewEntries(farm).filter((entry) => entry.status !== "Concluído").length;
+  const production = cycles.reduce((total, cycle) => total + (Number(String(cycle.production).replace(",", ".")) || 0), 0);
+  const stateLabel = consolidated ? "Resultado consolidado" : "Resultado parcial";
+  const stateExplanation = consolidated
+    ? `${cycles.length} ${cycles.length === 1 ? "Ciclo concluído" : "Ciclos concluídos"} compõem a leitura final deste Inventário.`
+    : `${cycles.length} ${cycles.length === 1 ? "Ciclo concluído incluído" : "Ciclos concluídos incluídos"} · ${pending} ${pending === 1 ? "pendência visível" : "pendências visíveis"}.`;
+  return `<section class="inventory-results" data-result-state="${consolidated ? "final" : "partial"}" aria-labelledby="inventory-results-title">
+    <header class="results-heading"><div><h2 id="inventory-results-title">${farm.name}</h2><p>${escapeHtml(state.inventoryDraft.name || "Inventário demonstrativo")} · ${escapeHtml(state.inventoryDraft.startDate || "Período inicial não informado")} a ${escapeHtml(state.inventoryDraft.endDate || "Período final não informado")}</p></div><div class="result-state" role="status"><strong>${stateLabel}</strong><span>${stateExplanation}</span></div></header>
+    <dl class="result-metrics"><div><dt>Ciclos incluídos</dt><dd>${cycles.length}</dd><span>Somente Ciclos concluídos</span></div><div><dt>Produção informada</dt><dd>${formatCycleValue(production)} t</dd><span>Soma demonstrativa dos Ciclos incluídos</span></div><div><dt>Escopo da leitura</dt><dd>${withPlots ? `${state.inventoryDraft.selectedPlots.length} Talhões` : "Fazenda"}</dd><span>${withPlots ? "Recortes participantes" : "Sem camada territorial"}</span></div></dl>
+    <aside class="result-method-note"><strong>Indicadores demonstrativos</strong><p>Emissões e intensidades são dados mock realistas para revisar a interface. Este protótipo não executa cálculo de ICV nem substitui metodologia validada.</p></aside>
+    <section class="result-breakdown" aria-labelledby="result-crops-title"><h3 id="result-crops-title">Leitura por cultura e Ciclo</h3>${cycles.length ? resultCropDrilldown(cycles, withPlots) : '<p class="result-empty">Conclua ao menos um Ciclo para incluir métricas nesta leitura.</p>'}</section>
+    ${withPlots ? `<section class="result-breakdown" aria-labelledby="result-plots-title"><h3 id="result-plots-title">Leitura por Talhão e Ciclo</h3>${resultPlotDrilldown(cycles, farm)}</section>` : ""}
+    <section class="result-deliverables" aria-labelledby="result-deliverables-title"><div><h3 id="result-deliverables-title">Entregas finais</h3><p>${consolidated ? "O cadastro de Ciclos está completo neste cenário simulado." : "Relatório final e ICV permanecem indisponíveis enquanto houver pendências."}</p></div><div><button class="secondary-action" data-action="preview-icv" ${consolidated ? "" : "disabled"}>${consolidated ? "Abrir prévia do ICV" : "ICV indisponível"}</button><button class="primary-action" data-action="preview-final-report" ${consolidated ? "" : "disabled"}>${consolidated ? "Abrir relatório consolidado" : "Relatório final indisponível"}</button></div></section>
+  </section>`;
+}
+
 function firstCycleScreen(project, farm) {
   const draft = state.inventoryDraft;
   const cycleCrops = cycleCropsForInventory();
@@ -1442,6 +1508,12 @@ function firstCycleScreen(project, farm) {
     const tag = index === 0 ? "strong" : "span";
     return `<${tag} class="${presentation.progress[step]}">${cycleStepLabels[step]}</${tag}>`;
   }).join("");
+  const sectionContent = state.inventorySection === "overview"
+    ? inventoryOverview(farm)
+    : state.inventorySection === "results" ? inventoryResults(farm) : `<div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
+      ${completedCyclesPanel()}
+      ${cycleSoilContext()}
+      <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>`;
   return `<main class="cycle-workspace">
     ${breadcrumb([
       { label: "Projetos", route: "projects" },
@@ -1455,10 +1527,7 @@ function firstCycleScreen(project, farm) {
       <div class="inventory-header-status">${autosaveIndicator()}<div class="inventory-state"><span>Ciclo ${String(state.cycleNumber).padStart(2, "0")}</span><strong>${presentation.status}</strong></div></div>
     </section>
     ${inventoryLocalNav()}
-    ${state.inventorySection === "overview" ? inventoryOverview(farm) : `<div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
-      ${completedCyclesPanel()}
-      ${cycleSoilContext()}
-      <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>`}
+    ${sectionContent}
   </main>`;
 }
 
@@ -2078,6 +2147,8 @@ document.addEventListener("click", (event) => {
     "future-plot": "Cadastro simulado reservado para a preparação do Inventário.",
     "future-document": "Documento simulado adicionado à fila local.",
     "open-document": "Pré-visualização simulada aberta. Nenhum arquivo real foi acessado.",
+    "preview-icv": "Prévia simulada do ICV aberta. Nenhum cálculo ou arquivo real foi gerado.",
+    "preview-final-report": "Relatório consolidado simulado aberto. Nenhum arquivo real foi gerado.",
   };
   if (messages[target.dataset.action]) showToast(messages[target.dataset.action]);
 });
@@ -2159,7 +2230,7 @@ window.addEventListener("popstate", () => {
   state.dependentDataStarted = next.get("started") === "1";
   state.pendingMode = null;
   state.environmentAdjustmentOpen = next.get("adjust") === "1";
-  state.inventorySection = next.get("inventorySection") === "overview" ? "overview" : "cycles";
+  state.inventorySection = ["overview", "results"].includes(next.get("inventorySection")) ? next.get("inventorySection") : "cycles";
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);

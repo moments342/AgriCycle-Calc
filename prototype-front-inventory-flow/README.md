@@ -30,6 +30,10 @@ Esta fatia usa somente dados simulados e demonstra:
 - Visão geral opcional com estados não iniciado, em preenchimento e concluído, além do atalho para a primeira pendência obrigatória;
 - conclusão com escolhas diretas para outro Ciclo no mesmo Talhão, próximo Talhão participante ou encerramento;
 - próximos passos sem Talhões para adicionar outro Ciclo ou encerrar o cadastro.
+- Resultados parciais acessíveis durante o preenchimento, com contagem explícita de Ciclos incluídos e pendências;
+- leitura consolidada da Fazenda por cultura, Talhão quando aplicável e Ciclo produtivo;
+- métricas mock claramente identificadas como demonstrativas, sem cálculo real de ICV;
+- relatório final e prévia de ICV bloqueados até todos os recortes aplicáveis estarem concluídos.
 
 ## Executar
 
