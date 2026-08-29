@@ -1159,13 +1159,6 @@ test("exportacao de Revisao antiga abre previa e restaura foco com id arbitrario
   await browser.goto(finalizedRevisionPath.replace(`exports=${archivedExport}`, `exports=${unusualExport}`));
 
   await browser.click('.revision-record:not([open]) > summary');
-  await browser.pressKey("Enter");
-  await browser.pressKey("Enter");
-  assert.equal(await browser.evaluate("document.activeElement.closest('.revision-record').open"), true);
-  assert.deepEqual(await browser.evaluate("({ outline: getComputedStyle(document.activeElement).outlineStyle, ring: getComputedStyle(document.activeElement).boxShadow })"), {
-    outline: "solid",
-    ring: "rgb(13, 52, 43) 0px 0px 0px 6px",
-  });
   assert.match(await browser.evaluate("document.querySelector('.revision-history').innerText"), /Revis.o 01[\s\S]*PDF/);
   await browser.click('[data-view-export]');
   const preview = await browser.evaluate("document.querySelector('.archived-export-preview').innerText");
@@ -1173,6 +1166,20 @@ test("exportacao de Revisao antiga abre previa e restaura foco com id arbitrario
   assert.match(preview, /Nenhum arquivo real foi gerado/);
   await browser.click('[data-action="close-export-preview"]');
   assert.equal(await browser.evaluate("document.activeElement.dataset.viewExport"), 'export-r1-"pdf"]');
+});
+
+test("historico de Revisoes responde ao teclado e exibe foco solido", async () => {
+  await browser.goto(finalizedRevisionPath);
+
+  await browser.click('.revision-record:not([open]) > summary');
+  await browser.pressKey("Enter");
+  assert.equal(await browser.evaluate("document.activeElement.closest('.revision-record').open"), false);
+  await browser.pressKey("Space");
+  assert.equal(await browser.evaluate("document.activeElement.closest('.revision-record').open"), true);
+  assert.deepEqual(await browser.evaluate("({ outline: getComputedStyle(document.activeElement).outlineStyle, ring: getComputedStyle(document.activeElement).boxShadow })"), {
+    outline: "solid",
+    ring: "rgb(13, 52, 43) 0px 0px 0px 6px",
+  });
 });
 
 test("rascunho na aba de Exportacoes permanece rascunho apos recarregar", async () => {
@@ -1191,6 +1198,19 @@ test("deep link incompleto nao pode se declarar como Revisao final vigente", asy
   assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o 01[\s\S]*Rascunho/);
   assert.doesNotMatch(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Somente leitura/);
   assert.match(await browser.evaluate("location.search"), /revisionStatus=draft/);
+});
+
+test("historico ignora numero de Revisao invalido vindo da URL", async () => {
+  const invalidHistory = encodeURIComponent(JSON.stringify([{
+    number: "foo",
+    status: "final",
+    note: "Registro inválido",
+    snapshot: archivedRevisionSnapshot,
+  }]));
+  await browser.goto(`${finalExportsPath}&revisionHistory=${invalidHistory}`);
+
+  assert.doesNotMatch(await browser.evaluate("document.querySelector('.revision-history').innerText"), /NaN|Registro inv.lido/);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-view-revision="NaN"]')`), null);
 });
 
 test("Centro de Exportacao preserva ao menos um modulo selecionado", async () => {

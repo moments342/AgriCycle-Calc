@@ -350,9 +350,10 @@ function createExportRecords(searchParams) {
 
 function createRevisionHistory(searchParams) {
   return parseCollection(searchParams, "revisionHistory").flatMap((revision) => {
-    if (!revision || typeof revision !== "object" || Number(revision.number) < 1) return [];
+    const number = Number(revision?.number);
+    if (!revision || typeof revision !== "object" || !Number.isInteger(number) || number < 1) return [];
     return [{
-      number: Number(revision.number),
+      number,
       status: revision.status === "draft" ? "draft" : "final",
       note: typeof revision.note === "string" ? revision.note : "",
       snapshot: normalizeRevisionSnapshot(revision.snapshot),
@@ -2593,7 +2594,7 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
-  const summary = event.target.closest(".result-drilldown > summary");
+  const summary = event.target.closest(".result-drilldown > summary, .revision-record > summary");
   if (!summary || !["Enter", " "].includes(event.key)) return;
   event.preventDefault();
   summary.parentElement.open = !summary.parentElement.open;
