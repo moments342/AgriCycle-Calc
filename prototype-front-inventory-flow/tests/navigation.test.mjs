@@ -26,6 +26,13 @@ const completedSoyCycle = encodeURIComponent(JSON.stringify([{
   selectedStages: [],
   stageInputs: {},
 }]));
+const pendingFertilizationCopy = encodeURIComponent(JSON.stringify([{
+  stageId: "fertilization",
+  destinationType: "plot",
+  destinationId: "B02",
+  destinationLabel: "Talhão B02 · Várzea",
+  inputs: [{ name: "Ureia", quantity: "82" }],
+}]));
 
 let server;
 let browser;
@@ -656,14 +663,15 @@ test("copia de Etapa exige destinos explicitos e cada copia permanece independen
   assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:plot:B02"] [data-stage-copy-input-name="0"]').value`), "Ureia");
   assert.match(await browser.evaluate(`document.querySelector('[data-completed-cycle="1"]').innerText`), /Nitrato de am.nio/);
   assert.match(await browser.evaluate("location.search"), /stageCopies=/);
+});
 
-  await browser.click('[data-action="continue-cycle-inputs"]');
-  await browser.click('[data-action="complete-cycle"]');
-  await browser.click('[data-action="add-cycle-same-plot"]');
+test("copia pendente de Talhao entra no proximo Ciclo selecionado nesse destino", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cycleNumber=3&cyclePlot=A01&cycleStep=identification&stageCopies=${pendingFertilizationCopy}`);
+
   await browser.click('[data-cycle-plot="B02"]');
   assert.match(await browser.evaluate("new URLSearchParams(location.search).get('cycleStages')"), /fertilization/);
   assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('cycleStageInputs')).fertilization[0].name"), "Ureia");
-  assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('stageCopies')).some((copy) => copy.destinationType === 'plot' && copy.destinationId === 'B02')"), false);
+  assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('stageCopies') ?? '[]').some((copy) => copy.destinationType === 'plot' && copy.destinationId === 'B02')"), false);
 });
 
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {

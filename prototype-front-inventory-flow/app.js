@@ -311,24 +311,23 @@ function cloneStageInputs(inputs) {
   return normalizeStageInputList(inputs).map((input) => ({ ...input }));
 }
 
+function applyStageCopyToCycle(cycle, copy) {
+  if (!cycle.selectedStages.includes(copy.stageId)) cycle.selectedStages = [...cycle.selectedStages, copy.stageId];
+  cycle.stageInputs = { ...cycle.stageInputs, [copy.stageId]: cloneStageInputs(copy.inputs) };
+}
+
 function applyStageCopyToCompletedCycle(copy) {
   if (copy.destinationType !== "cycle") return;
   const cycle = state.completedCycles.find((candidate) => String(candidate.number) === copy.destinationId);
   if (!cycle) return;
-  if (!cycle.selectedStages.includes(copy.stageId)) cycle.selectedStages = [...cycle.selectedStages, copy.stageId];
-  cycle.stageInputs = { ...cycle.stageInputs, [copy.stageId]: cloneStageInputs(copy.inputs) };
+  applyStageCopyToCycle(cycle, copy);
 }
 
 function applyPendingStageCopiesForPlot(plotCode) {
   if (!plotCode) return;
   const pendingCopies = state.stageCopies.filter((copy) => copy.destinationType === "plot" && copy.destinationId === plotCode);
   if (!pendingCopies.length) return;
-  pendingCopies.forEach((copy) => {
-    if (!state.cycleDraft.selectedStages.includes(copy.stageId)) {
-      state.cycleDraft.selectedStages = [...state.cycleDraft.selectedStages, copy.stageId];
-    }
-    state.cycleDraft.stageInputs[copy.stageId] = cloneStageInputs(copy.inputs);
-  });
+  pendingCopies.forEach((copy) => applyStageCopyToCycle(state.cycleDraft, copy));
   const appliedKeys = new Set(pendingCopies.map(stageCopyKey));
   state.stageCopies = state.stageCopies.filter((copy) => !appliedKeys.has(stageCopyKey(copy)));
 }
