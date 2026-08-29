@@ -129,6 +129,15 @@ const soilFieldCatalog = [
   { property: "erodibility", parameter: "erodibility", label: "Erodibilidade", placeholder: "0,021" },
 ];
 
+const exportModuleCatalog = [
+  { id: "identification", label: "Identificação" },
+  { id: "production", label: "Produção" },
+  { id: "inputs", label: "Insumos" },
+  { id: "results", label: "Resultados" },
+  { id: "methodology", label: "Metodologia" },
+  { id: "traceability", label: "Rastreabilidade" },
+];
+
 const regionalSoilContext = {
   ph: "5,2",
   clay: "58",
@@ -303,6 +312,53 @@ function createStageCopies(searchParams) {
   }
 }
 
+function parseCollection(searchParams, parameter) {
+  try {
+    const parsed = JSON.parse(searchParams?.get(parameter) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function createExportDraft(searchParams) {
+  const availableModules = new Set(exportModuleCatalog.map((module) => module.id));
+  const selectedModules = (searchParams?.get("exportModules") ?? exportModuleCatalog.map((module) => module.id).join(","))
+    .split(",")
+    .filter((module) => availableModules.has(module));
+  return {
+    format: searchParams?.get("exportFormat") === "icv" ? "icv" : "pdf",
+    scope: searchParams?.get("exportScope") ?? "inventory",
+    modules: selectedModules.length ? selectedModules : exportModuleCatalog.map((module) => module.id),
+    confirmed: searchParams?.get("exportConfirmed") === "1",
+  };
+}
+
+function createExportRecords(searchParams) {
+  return parseCollection(searchParams, "exports").flatMap((record) => {
+    if (!record || typeof record !== "object" || typeof record.id !== "string") return [];
+    return [{
+      id: record.id,
+      revision: Math.max(1, Number(record.revision) || 1),
+      format: record.format === "ICV" ? "ICV" : "PDF",
+      scopeLabel: typeof record.scopeLabel === "string" ? record.scopeLabel : "Inventário completo",
+      modules: Array.isArray(record.modules) ? record.modules.filter((module) => typeof module === "string") : [],
+      createdAt: typeof record.createdAt === "string" ? record.createdAt : "Gerado nesta sessão",
+    }];
+  });
+}
+
+function createRevisionHistory(searchParams) {
+  return parseCollection(searchParams, "revisionHistory").flatMap((revision) => {
+    if (!revision || typeof revision !== "object" || Number(revision.number) < 1) return [];
+    return [{
+      number: Number(revision.number),
+      status: revision.status === "draft" ? "draft" : "final",
+      note: typeof revision.note === "string" ? revision.note : "",
+    }];
+  });
+}
+
 function stageCopyKey(copy) {
   return `${copy.stageId}:${copy.destinationType}:${copy.destinationId}`;
 }
@@ -350,12 +406,20 @@ const cycleStepLabels = {
   inputs: "Insumos",
   conclusion: "Conclusão",
 };
-const inventorySections = ["overview", "cycles", "results"];
+const inventorySections = ["overview", "cycles", "results", "exports"];
 
 function inventorySectionFrom(searchParams) {
   const section = searchParams.get("inventorySection") ?? "cycles";
   return inventorySections.includes(section) ? section : "cycles";
 }
+
+function revisionStatusFrom(searchParams) {
+  if (searchParams.get("revisionStatus") === "draft") return "draft";
+  return searchParams.get("inventorySection") === "exports" || searchParams.get("cycleOutcome") === "entry-ended" ? "final" : "draft";
+}
+
+const initialRevisionNumber = Math.max(1, Number(params.get("revision")) || 1);
+const initialRevisionStatus = revisionStatusFrom(params);
 
 const state = {
   projectId: params.get("project"),
@@ -387,6 +451,16 @@ const state = {
   cycleOutcome: ["plot-completed", "entry-ended"].includes(params.get("cycleOutcome")) ? params.get("cycleOutcome") : null,
   autosaveStatus: "idle",
   resultPreview: null,
+  revisionNumber: initialRevisionNumber,
+  revisionStatus: initialRevisionStatus,
+  currentFinalRevision: Math.max(0, Number(params.get("currentRevision")) || (initialRevisionStatus === "final" ? initialRevisionNumber : 0)),
+  revisionBase: Math.max(0, Number(params.get("revisionBase")) || 0),
+  revisionNote: params.get("revisionNote") ?? "",
+  revisionHistory: createRevisionHistory(params),
+  exportDraft: createExportDraft(params),
+  exportRecords: createExportRecords(params),
+  lastExportId: null,
+  exportPreviewId: null,
 };
 
 const autosaveKeyPrefix = "agricycle.prototype.inventory";
@@ -676,6 +750,18 @@ function updateUrl(replace = false) {
   }
   if (state.screen === "first-cycle") {
     if (state.inventorySection !== "cycles") next.set("inventorySection", state.inventorySection);
+    if (state.revisionNumber > 1) next.set("revision", String(state.revisionNumber));
+    if (state.revisionStatus === "draft" && (state.revisionNumber > 1 || state.currentFinalRevision > 0)) next.set("revisionStatus", "draft");
+    if (state.currentFinalRevision !== state.revisionNumber) next.set("currentRevision", String(state.currentFinalRevision));
+    if (state.revisionBase) next.set("revisionBase", String(state.revisionBase));
+    if (state.revisionNote) next.set("revisionNote", state.revisionNote);
+    if (state.revisionHistory.length) next.set("revisionHistory", JSON.stringify(state.revisionHistory));
+    if (state.exportRecords.length) next.set("exports", JSON.stringify(state.exportRecords));
+    if (state.exportDraft.format !== "pdf") next.set("exportFormat", state.exportDraft.format);
+    if (state.exportDraft.scope !== "inventory") next.set("exportScope", state.exportDraft.scope);
+    const allExportModules = exportModuleCatalog.map((module) => module.id);
+    if (state.exportDraft.modules.join(",") !== allExportModules.join(",")) next.set("exportModules", state.exportDraft.modules.join(","));
+    if (state.exportDraft.confirmed) next.set("exportConfirmed", "1");
     next.set("cycleStep", state.cycleStep);
     if (state.cycleNumber > 1) next.set("cycleNumber", String(state.cycleNumber));
     if (state.cycleOutcome) next.set("cycleOutcome", state.cycleOutcome);
@@ -720,6 +806,7 @@ function navigate({ projectId = null, farmId = null, tab = "overview" }, replace
   state.profileOpen = false;
   state.selectedPlot = null;
   state.resultPreview = null;
+  state.exportPreviewId = null;
   updateUrl(replace);
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -737,10 +824,20 @@ function openNewInventory() {
   state.pendingMode = null;
   state.restartNotice = false;
   state.resultPreview = null;
+  state.exportPreviewId = null;
   state.inventorySection = "cycles";
   state.completedCycles = [];
   state.stageCopies = [];
   state.stageCopyDraft = null;
+  state.revisionNumber = 1;
+  state.revisionStatus = "draft";
+  state.currentFinalRevision = 0;
+  state.revisionBase = 0;
+  state.revisionNote = "";
+  state.revisionHistory = [];
+  state.exportDraft = createExportDraft();
+  state.exportRecords = [];
+  state.lastExportId = null;
   resetCycleState();
   updateUrl();
   render();
@@ -1392,7 +1489,7 @@ function nextUnstartedPlotCode() {
 
 function inventoryLocalNav() {
   const item = (section, label) => `<button class="${state.inventorySection === section ? "active" : ""}" data-inventory-section="${section}" ${state.inventorySection === section ? 'aria-current="page"' : ""}>${label}</button>`;
-  return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}${item("results", "Resultados")}</nav>`;
+  return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}${item("results", "Resultados")}${item("exports", "Exportações")}</nav>`;
 }
 
 function buildInventoryOverviewEntries(farm) {
@@ -1510,6 +1607,77 @@ function closeResultPreview() {
   document.querySelector(`[data-action="${previousPreview === "icv" ? "preview-icv" : "preview-final-report"}"]`)?.focus();
 }
 
+function exportScopeOptions(farm, cycles) {
+  const options = [
+    { value: "inventory", label: "Inventário completo" },
+    { value: "farm", label: `Fazenda: ${farm.name}` },
+  ];
+  [...new Set(cycles.map((cycle) => cycle.crop).filter(Boolean))]
+    .forEach((crop) => options.push({ value: `crop:${crop}`, label: `Cultura: ${crop}` }));
+  if (state.inventoryDraft.territorialMode === "with-plots") {
+    state.inventoryDraft.selectedPlots.forEach((code) => options.push({ value: `plot:${code}`, label: `Talhão ${code}` }));
+  }
+  cycles.forEach((cycle) => options.push({ value: `cycle:${cycle.number}`, label: `Ciclo ${String(cycle.number).padStart(2, "0")} · ${cycle.crop}` }));
+  return options;
+}
+
+function revisionHistoryEntries() {
+  const revisions = new Map(state.revisionHistory.map((revision) => [revision.number, revision]));
+  if (state.currentFinalRevision > 0 && !revisions.has(state.currentFinalRevision)) {
+    revisions.set(state.currentFinalRevision, { number: state.currentFinalRevision, status: "final", note: "Versão finalizada" });
+  }
+  if (!revisions.has(state.revisionNumber)) {
+    revisions.set(state.revisionNumber, { number: state.revisionNumber, status: state.revisionStatus, note: state.revisionNote });
+  }
+  return [...revisions.values()].sort((first, second) => second.number - first.number);
+}
+
+function exportHistoryMarkup() {
+  const revisions = revisionHistoryEntries();
+  return `<section class="revision-history" aria-labelledby="revision-history-title">
+    <div><h3 id="revision-history-title">Versões e exportações anteriores</h3><p>Cada confirmação permanece ligada à Revisão que a originou.</p></div>
+    <div class="revision-history-list">${revisions.map((revision) => {
+      const exportsForRevision = state.exportRecords.filter((record) => record.revision === revision.number);
+      return `<details class="revision-record" ${revision.number === state.revisionNumber ? "open" : ""}><summary><strong>Revisão ${String(revision.number).padStart(2, "0")}</strong><span>${revision.status === "final" ? "Finalizada" : "Rascunho"}${revision.number === state.currentFinalRevision ? " · vigente" : ""}</span></summary><div><p>${escapeHtml(revision.note || (revision.status === "final" ? "Versão finalizada" : "Correção em preparação"))}</p>${exportsForRevision.length ? `<div class="archived-exports">${exportsForRevision.map((record) => `<button class="text-action" data-view-export="${escapeHtml(record.id)}">Abrir ${record.format} · ${escapeHtml(record.scopeLabel)}</button>`).join("")}</div>` : '<span class="history-empty">Nenhuma exportação simulada nesta Revisão.</span>'}</div></details>`;
+    }).join("")}</div>
+  </section>`;
+}
+
+function archivedExportPreview() {
+  const record = state.exportRecords.find((candidate) => candidate.id === state.exportPreviewId);
+  if (!record) return "";
+  return `<section class="archived-export-preview" aria-labelledby="archived-export-title"><div><h3 id="archived-export-title" tabindex="-1">Exportação ${record.format} da Revisão ${String(record.revision).padStart(2, "0")}</h3><p>${escapeHtml(record.scopeLabel)} · ${escapeHtml(record.createdAt)}</p></div><p>${record.modules.map(escapeHtml).join(" · ")}</p><p>Nenhum arquivo real foi gerado. Esta é uma prévia visual mantida somente no navegador.</p><button class="text-action" data-action="close-export-preview">Fechar prévia</button></section>`;
+}
+
+function inventoryExports(farm) {
+  const cycles = cyclesIncludedInResults();
+  const consolidated = resultsAreConsolidated(cycles, farm);
+  const scopes = exportScopeOptions(farm, cycles);
+  if (!scopes.some((scope) => scope.value === state.exportDraft.scope)) state.exportDraft.scope = "inventory";
+  const selectedScope = scopes.find((scope) => scope.value === state.exportDraft.scope) ?? scopes[0];
+  const selectedModules = exportModuleCatalog.filter((module) => state.exportDraft.modules.includes(module.id));
+  const currentFinal = state.revisionStatus === "final" && state.revisionNumber === state.currentFinalRevision;
+  const canGenerate = consolidated && currentFinal && state.exportDraft.confirmed && selectedModules.length > 0;
+  const lastExport = state.exportRecords.find((record) => record.id === state.lastExportId);
+  const revisionControl = state.revisionStatus === "final"
+    ? `<div><strong>Revisão vigente ${String(state.currentFinalRevision).padStart(2, "0")} · Finalizada</strong><span>Somente leitura</span><p>Os dados desta versão não podem ser alterados. Uma correção sempre começa em um novo rascunho.</p></div><button class="secondary-action" data-action="create-correction">Corrigir em nova revisão</button>`
+    : `<div><strong>Revisão ${String(state.revisionNumber).padStart(2, "0")} · Rascunho</strong><span>Revisão vigente ${String(state.currentFinalRevision).padStart(2, "0")} permanece publicada</span><p>Baseada na Revisão ${String(state.revisionBase).padStart(2, "0")} finalizada. A versão vigente só muda após a finalização simulada.</p></div><div class="revision-draft-editor"><label for="revision-note">Motivo da correção</label><textarea id="revision-note" data-revision-field="note" rows="3" placeholder="Descreva o ajuste desta Revisão">${escapeHtml(state.revisionNote)}</textarea><button class="primary-action" data-action="finalize-revision">Finalizar Revisão simulada</button></div>`;
+  return `<section class="inventory-exports" aria-labelledby="inventory-exports-title">
+    <header class="exports-heading"><div><h2 id="inventory-exports-title">Centro de Exportação</h2><p>Configure uma entrega simulada e confira exatamente o conteúdo antes de confirmar.</p></div><p class="exports-limit">Protótipo local: sem backend, persistência remota ou arquivo real.</p></header>
+    <section class="revision-status" data-revision-status="${state.revisionStatus}">${revisionControl}</section>
+    <section class="export-center" aria-labelledby="export-center-title">
+      <div class="export-center-heading"><div><h3 id="export-center-title">Preparar exportação simulada</h3><p>${consolidated ? "Resultado consolidado disponível para esta versão." : "Conclua todas as pendências para liberar uma exportação."}</p></div><strong>${selectedScope.label}</strong></div>
+      <fieldset class="export-format"><legend>Formato da entrega</legend><div>${["pdf", "icv"].map((format) => `<button type="button" data-export-format="${format}" aria-pressed="${state.exportDraft.format === format}">${format.toUpperCase()}<span>${format === "pdf" ? "Relatório visual" : "Inventário de ciclo de vida"}</span></button>`).join("")}</div></fieldset>
+      <label class="export-scope" for="export-scope"><span>Escopo da exportação</span><select id="export-scope" data-export-field="scope">${scopes.map((scope) => `<option value="${escapeHtml(scope.value)}" ${scope.value === state.exportDraft.scope ? "selected" : ""}>${escapeHtml(scope.label)}</option>`).join("")}</select></label>
+      <fieldset class="export-modules"><legend>Módulos incluídos</legend><div>${exportModuleCatalog.map((module) => `<button type="button" data-export-module="${module.id}" aria-pressed="${state.exportDraft.modules.includes(module.id)}">${module.label}</button>`).join("")}</div></fieldset>
+      <div class="export-confirmation"><div><strong>Confirmação explícita</strong><p>Revise formato, escopo e módulos. A ação abaixo apenas simula a emissão no navegador.</p></div><button class="secondary-action" data-action="confirm-export-simulation" aria-pressed="${state.exportDraft.confirmed}" ${consolidated && currentFinal ? "" : "disabled"}>${state.exportDraft.confirmed ? "Configuração confirmada" : "Confirmar configuração"}</button><button class="primary-action" data-action="generate-simulated-export" ${canGenerate ? "" : "disabled"}>Gerar confirmação visual</button></div>
+      ${lastExport ? `<section class="export-result" role="status"><strong>Exportação simulada confirmada</strong><p>${lastExport.format} · ${escapeHtml(lastExport.scopeLabel)}</p><p>${lastExport.modules.map(escapeHtml).join(" · ")}</p><p>Nenhum arquivo real foi gerado.</p></section>` : ""}
+    </section>
+    ${exportHistoryMarkup()}
+    ${archivedExportPreview()}
+  </section>`;
+}
+
 function inventoryResults(farm) {
   const cycles = cyclesIncludedInResults();
   const consolidated = resultsAreConsolidated(cycles, farm);
@@ -1539,12 +1707,17 @@ function firstCycleScreen(project, farm) {
     const tag = index === 0 ? "strong" : "span";
     return `<${tag} class="${presentation.progress[step]}">${cycleStepLabels[step]}</${tag}>`;
   }).join("");
-  const sectionContent = state.inventorySection === "overview"
+  const mutableSection = state.inventorySection === "overview"
     ? inventoryOverview(farm)
-    : state.inventorySection === "results" ? inventoryResults(farm) : `<div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
+    : `<div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
       ${completedCyclesPanel()}
       ${cycleSoilContext()}
       <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>`;
+  const sectionContent = state.inventorySection === "results"
+    ? inventoryResults(farm)
+    : state.inventorySection === "exports"
+      ? inventoryExports(farm)
+      : `<div class="revision-controlled" data-revision-readonly="${state.revisionStatus === "final"}">${state.revisionStatus === "final" ? '<p class="revision-readonly-notice">Revisão finalizada em modo somente leitura. Use “Corrigir em nova revisão” no Centro de Exportação para alterar dados.</p>' : ""}${mutableSection}</div>`;
   return `<main class="cycle-workspace">
     ${breadcrumb([
       { label: "Projetos", route: "projects" },
@@ -1554,7 +1727,7 @@ function firstCycleScreen(project, farm) {
       { label: `Ciclo ${String(state.cycleNumber).padStart(2, "0")}` },
     ])}
     <section class="inventory-header">
-      <div><span class="context-label">Inventário em preparação</span><h1>${escapeHtml(draft.name || "Inventário demonstrativo")}</h1><p>${draft.startDate || "01/01/2026"} a ${draft.endDate || "31/12/2026"} · ${draft.cropScope === "specific" ? draft.specificCrop : "Todas as culturas"}</p></div>
+      <div><span class="context-label">${state.revisionStatus === "final" ? "Inventário finalizado" : "Inventário em preparação"}</span><h1>${escapeHtml(draft.name || "Inventário demonstrativo")}</h1><p>${draft.startDate || "01/01/2026"} a ${draft.endDate || "31/12/2026"} · ${draft.cropScope === "specific" ? draft.specificCrop : "Todas as culturas"}</p></div>
       <div class="inventory-header-status">${autosaveIndicator()}<div class="inventory-state"><span>Ciclo ${String(state.cycleNumber).padStart(2, "0")}</span><strong>${presentation.status}</strong></div></div>
     </section>
     ${inventoryLocalNav()}
@@ -1649,6 +1822,8 @@ function render() {
       ? firstCycleScreen(project, farm)
       : farm ? farmScreen(project, farm) : project ? projectScreen(project) : projectsScreen();
   app.innerHTML = `${header()}${searchOverlay()}${content}`;
+  document.querySelectorAll('[data-revision-readonly="true"] input, [data-revision-readonly="true"] select, [data-revision-readonly="true"] textarea, [data-revision-readonly="true"] button')
+    .forEach((control) => { control.disabled = true; });
   if (state.searchOpen) document.querySelector("#global-search")?.focus();
 }
 
@@ -1712,9 +1887,113 @@ document.addEventListener("click", (event) => {
   if (target.dataset.inventorySection) {
     state.inventorySection = target.dataset.inventorySection;
     state.resultPreview = null;
+    state.exportPreviewId = null;
     updateUrl();
     render();
     document.querySelector(`[data-inventory-section="${state.inventorySection}"]`)?.focus();
+    return;
+  }
+  if (target.dataset.exportFormat) {
+    state.exportDraft.format = target.dataset.exportFormat;
+    state.exportDraft.confirmed = false;
+    state.lastExportId = null;
+    updateUrl(true);
+    render();
+    document.querySelector(`[data-export-format="${state.exportDraft.format}"]`)?.focus();
+    return;
+  }
+  if (target.dataset.exportModule) {
+    const module = target.dataset.exportModule;
+    state.exportDraft.modules = state.exportDraft.modules.includes(module)
+      ? state.exportDraft.modules.filter((candidate) => candidate !== module)
+      : exportModuleCatalog.map((candidate) => candidate.id).filter((candidate) => [...state.exportDraft.modules, module].includes(candidate));
+    state.exportDraft.confirmed = false;
+    state.lastExportId = null;
+    updateUrl(true);
+    render();
+    document.querySelector(`[data-export-module="${module}"]`)?.focus();
+    return;
+  }
+  if (target.dataset.action === "confirm-export-simulation") {
+    state.exportDraft.confirmed = true;
+    state.lastExportId = null;
+    updateUrl(true);
+    render();
+    document.querySelector('[data-action="generate-simulated-export"]')?.focus();
+    return;
+  }
+  if (target.dataset.action === "generate-simulated-export") {
+    const cycles = cyclesIncludedInResults();
+    const farm = currentFarm();
+    if (!farm || !resultsAreConsolidated(cycles, farm) || state.revisionStatus !== "final" || state.currentFinalRevision !== state.revisionNumber || !state.exportDraft.confirmed) return;
+    const scope = exportScopeOptions(farm, cycles).find((candidate) => candidate.value === state.exportDraft.scope);
+    const record = {
+      id: `export-r${state.revisionNumber}-${state.exportRecords.length + 1}`,
+      revision: state.revisionNumber,
+      format: state.exportDraft.format.toUpperCase(),
+      scopeLabel: scope?.label ?? "Inventário completo",
+      modules: exportModuleCatalog.filter((module) => state.exportDraft.modules.includes(module.id)).map((module) => module.label),
+      createdAt: "Gerado nesta sessão",
+    };
+    if (!record.modules.length) return;
+    state.exportRecords = [...state.exportRecords, record];
+    state.lastExportId = record.id;
+    state.exportDraft.confirmed = false;
+    updateUrl(true);
+    render();
+    document.querySelector(".export-result")?.scrollIntoView({ block: "center", behavior: "auto" });
+    return;
+  }
+  if (target.dataset.action === "create-correction") {
+    if (state.revisionStatus !== "final") return;
+    if (!state.revisionHistory.some((revision) => revision.number === state.revisionNumber)) {
+      state.revisionHistory = [...state.revisionHistory, { number: state.revisionNumber, status: "final", note: state.revisionNote || "Versão finalizada" }];
+    }
+    state.revisionBase = state.currentFinalRevision;
+    state.revisionNumber = state.currentFinalRevision + 1;
+    state.revisionStatus = "draft";
+    state.revisionNote = "";
+    state.exportDraft.confirmed = false;
+    state.lastExportId = null;
+    updateUrl();
+    render();
+    document.querySelector("#revision-note")?.focus();
+    return;
+  }
+  if (target.dataset.action === "finalize-revision") {
+    if (!state.revisionNote.trim()) {
+      showToast("Informe o motivo da correção antes de finalizar a Revisão.");
+      document.querySelector("#revision-note")?.focus();
+      return;
+    }
+    state.revisionHistory = [
+      ...state.revisionHistory.filter((revision) => revision.number !== state.revisionNumber),
+      { number: state.revisionNumber, status: "final", note: state.revisionNote.trim() },
+    ];
+    state.revisionStatus = "final";
+    state.currentFinalRevision = state.revisionNumber;
+    state.revisionBase = 0;
+    state.exportDraft.confirmed = false;
+    updateUrl();
+    render();
+    document.querySelector(".revision-status")?.scrollIntoView({ block: "center", behavior: "auto" });
+    return;
+  }
+  if (target.dataset.viewExport) {
+    state.exportPreviewId = target.dataset.viewExport;
+    render();
+    document.querySelector("#archived-export-title")?.focus();
+    return;
+  }
+  if (target.dataset.action === "close-export-preview") {
+    const previousId = state.exportPreviewId;
+    state.exportPreviewId = null;
+    render();
+    const trigger = document.querySelector(`[data-view-export="${previousId}"]`);
+    if (trigger) {
+      trigger.closest("details").open = true;
+      trigger.focus();
+    }
     return;
   }
   if (target.dataset.action === "resume-current-cycle") {
@@ -2225,6 +2504,20 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (event.target.dataset.exportField === "scope") {
+    state.exportDraft.scope = event.target.value;
+    state.exportDraft.confirmed = false;
+    state.lastExportId = null;
+    updateUrl(true);
+    render();
+    document.querySelector("#export-scope")?.focus();
+    return;
+  }
+  if (event.target.dataset.revisionField === "note") {
+    state.revisionNote = event.target.value;
+    updateUrl(true);
+    return;
+  }
   const copyField = Object.hasOwn(event.target.dataset, "stageCopyInputName")
     ? "name"
     : Object.hasOwn(event.target.dataset, "stageCopyInputQuantity") ? "quantity" : null;
@@ -2303,6 +2596,7 @@ window.addEventListener("popstate", () => {
   state.environmentAdjustmentOpen = next.get("adjust") === "1";
   state.inventorySection = inventorySectionFrom(next);
   state.resultPreview = null;
+  state.exportPreviewId = null;
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);
@@ -2312,6 +2606,15 @@ window.addEventListener("popstate", () => {
   state.cyclePeriodConflict = false;
   state.cycleNumber = Math.max(1, Number(next.get("cycleNumber")) || 1);
   state.cycleOutcome = ["plot-completed", "entry-ended"].includes(next.get("cycleOutcome")) ? next.get("cycleOutcome") : null;
+  state.revisionNumber = Math.max(1, Number(next.get("revision")) || 1);
+  state.revisionStatus = revisionStatusFrom(next);
+  state.currentFinalRevision = Math.max(0, Number(next.get("currentRevision")) || (state.revisionStatus === "final" ? state.revisionNumber : 0));
+  state.revisionBase = Math.max(0, Number(next.get("revisionBase")) || 0);
+  state.revisionNote = next.get("revisionNote") ?? "";
+  state.revisionHistory = createRevisionHistory(next);
+  state.exportDraft = createExportDraft(next);
+  state.exportRecords = createExportRecords(next);
+  state.lastExportId = null;
   render();
 });
 

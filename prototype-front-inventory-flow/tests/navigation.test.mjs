@@ -63,6 +63,15 @@ const pendingFertilizationCopy = encodeURIComponent(JSON.stringify([{
 }]));
 const partialResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=results`;
 const finalResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&inventorySection=results`;
+const finalExportsPath = finalResultsPath.replace("inventorySection=results", "inventorySection=exports");
+const archivedExport = encodeURIComponent(JSON.stringify([{
+  id: "export-r1-pdf",
+  revision: 1,
+  format: "PDF",
+  scopeLabel: "Inventário completo",
+  modules: ["Identificação", "Produção", "Insumos", "Resultados", "Metodologia", "Rastreabilidade"],
+  createdAt: "Gerado nesta sessão",
+}]));
 
 let server;
 let browser;
@@ -667,7 +676,7 @@ test("percurso local registra producao e insumos e conclui o Ciclo explicitament
   const inventoryNav = await browser.evaluate("document.querySelector('.inventory-local-nav').innerText");
   assert.doesNotMatch(inventoryNav, /Opera..es agr.colas/);
   assert.doesNotMatch(inventoryNav, /Qualidade dos dados/);
-  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('.inventory-local-nav button')].map((button) => button.innerText)"), ["Visão geral", "Ciclos produtivos", "Resultados"]);
+  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('.inventory-local-nav button')].map((button) => button.innerText)"), ["Visão geral", "Ciclos produtivos", "Resultados", "Exportações"]);
   assert.match(await browser.evaluate("document.querySelector('.cycle-step-content').innerText"), /Etapas agr.colas realizadas/);
 
   await browser.click('[data-cycle-stage="planting"]');
@@ -1009,6 +1018,110 @@ test("Resultados sem Talhoes consolidam na Fazenda e escondem a camada territori
   assert.equal(await browser.evaluate("document.querySelector('.farm-nav')"), null);
   await browser.click('[data-result-crop="Soja"] > summary');
   assert.doesNotMatch(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').innerText`), /Talh.o A01/);
+});
+
+test("Centro de Exportacao unico gera confirmacao visual simulada para PDF e ICV", async () => {
+  await browser.goto(finalExportsPath);
+
+  assert.equal(await browser.evaluate("document.querySelectorAll('.export-center').length"), 1);
+  const center = await browser.evaluate("document.querySelector('.export-center').innerText");
+  assert.match(center, /PDF/);
+  assert.match(center, /ICV/);
+  assert.match(center, /Invent.rio completo/);
+  assert.match(center, /Fazenda/);
+  assert.match(center, /Cultura/);
+  assert.match(center, /Talh.o/);
+  assert.match(center, /Ciclo/);
+  assert.equal(await browser.evaluate("document.querySelector('#export-scope').value"), "inventory");
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-export-module][aria-pressed="true"]').length`), 6);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="generate-simulated-export"]').disabled`), true);
+
+  await browser.click('[data-export-format="icv"]');
+  await browser.setValue("#export-scope", "plot:B02");
+  await browser.click('[data-action="confirm-export-simulation"]');
+  await browser.click('[data-action="generate-simulated-export"]');
+
+  const result = await browser.evaluate("document.querySelector('.export-result').innerText");
+  assert.match(result, /Exporta..o simulada confirmada/);
+  assert.match(result, /ICV/);
+  assert.match(result, /Talh.o B02/);
+  assert.match(result, /Identifica..o/);
+  assert.match(result, /Produ..o/);
+  assert.match(result, /Insumos/);
+  assert.match(result, /Resultados/);
+  assert.match(result, /Metodologia/);
+  assert.match(result, /Rastreabilidade/);
+  assert.match(result, /Nenhum arquivo real foi gerado/);
+  assert.match(await browser.evaluate("location.search"), /exports=/);
+});
+
+test("Centro de Exportacao sem Talhoes oferece apenas escopos aplicaveis", async () => {
+  await browser.goto(`${withoutPlotsCompletedCyclePath}&cycleOutcome=entry-ended&inventorySection=exports`);
+
+  const options = await browser.evaluate(`([...document.querySelectorAll('#export-scope option')].map((option) => ({ value: option.value, label: option.textContent })))`);
+  assert.equal(options[0].value, "inventory");
+  assert.equal(options.some((option) => option.value === "farm"), true);
+  assert.equal(options.some((option) => option.value.startsWith("crop:")), true);
+  assert.equal(options.some((option) => option.value.startsWith("cycle:")), true);
+  assert.equal(options.some((option) => option.value.startsWith("plot:")), false);
+  assert.doesNotMatch(await browser.evaluate("document.querySelector('.export-scope').innerText"), /Talh.o/);
+});
+
+test("Inventario finalizado fica somente leitura e Correcao abre nova Revisao", async () => {
+  await browser.goto(`${finalExportsPath}&exports=${archivedExport}`);
+
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o vigente 01[\s\S]*Finalizada[\s\S]*Somente leitura/);
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 0);
+
+  await browser.click('[data-inventory-section="cycles"]');
+  assert.match(await browser.evaluate("document.querySelector('.revision-readonly-notice').innerText"), /somente leitura/i);
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-readonly="true"] button:not(:disabled), [data-revision-readonly="true"] input:not(:disabled)').length`), 0);
+
+  await browser.click('[data-inventory-section="exports"]');
+  await browser.click('[data-action="create-correction"]');
+  const draftStatus = await browser.evaluate("document.querySelector('.revision-status').innerText");
+  assert.match(draftStatus, /Revis.o 02[\s\S]*Rascunho/);
+  assert.match(draftStatus, /Revis.o vigente 01 permanece publicada/);
+  assert.match(draftStatus, /Baseada na Revis.o 01 finalizada/);
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 1);
+  assert.match(await browser.evaluate("location.search"), /revision=2/);
+  assert.match(await browser.evaluate("location.search"), /revisionStatus=draft/);
+  assert.match(await browser.evaluate("location.search"), /currentRevision=1/);
+
+  await browser.click('[data-action="finalize-revision"]');
+  assert.equal(await browser.evaluate("document.activeElement.id"), "revision-note");
+  await browser.setValue("#revision-note", "Corrigir o fator demonstrativo de produção");
+  await browser.click('[data-action="finalize-revision"]');
+
+  const finalStatus = await browser.evaluate("document.querySelector('.revision-status').innerText");
+  assert.match(finalStatus, /Revis.o vigente 02[\s\S]*Finalizada[\s\S]*Somente leitura/);
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 0);
+
+  await browser.click('.revision-record:not([open]) > summary');
+  assert.match(await browser.evaluate("document.querySelector('.revision-history').innerText"), /Revis.o 01[\s\S]*PDF/);
+  await browser.click('[data-view-export="export-r1-pdf"]');
+  const preview = await browser.evaluate("document.querySelector('.archived-export-preview').innerText");
+  assert.match(preview, /Exporta..o PDF da Revis.o 01/);
+  assert.match(preview, /Invent.rio completo/);
+  assert.match(preview, /Nenhum arquivo real foi gerado/);
+  await browser.click('[data-action="close-export-preview"]');
+  assert.equal(await browser.evaluate("document.activeElement.dataset.viewExport"), "export-r1-pdf");
+});
+
+test("Centro de Exportacao permanece contido e legivel nos viewports de trabalho", async () => {
+  await browser.goto(finalExportsPath);
+  for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
+    await browser.resize(width, height);
+    const layout = await browser.evaluate("({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, exportsWidth: document.querySelector('.inventory-exports').getBoundingClientRect().width })");
+    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Exportações transbordaram em ${width}px`);
+    assert.equal(layout.exportsWidth <= layout.innerWidth, true, `Centro de Exportação ficou fora do viewport em ${width}px`);
+  }
+});
+
+test("controles selecionados do Centro de Exportacao mantem contraste minimo", async () => {
+  await browser.goto(finalExportsPath);
+  assert.equal(await elementContrast('[data-export-format="pdf"]', '[data-export-format="pdf"]') >= 4.5, true);
+  assert.equal(await elementContrast('[data-export-module="identification"]', '[data-export-module="identification"]') >= 4.5, true);
 });
 
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {
