@@ -1921,17 +1921,9 @@ dd {
   align-items: end;
 }
 
-.inventory-overview-heading > div:first-child > span {
-  color: var(--green-650);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .inventory-overview-heading h2 {
   max-width: 680px;
-  margin: 10px 0 8px;
+  margin: 0 0 8px;
   font: 500 clamp(28px, 3.4vw, 42px)/1.06 Georgia, serif;
 }
 
@@ -2490,6 +2482,15 @@ dd {
 
 .autosave-indicator[data-state="saved"] {
   color: #b7d899;
+}
+
+.autosave-indicator[data-state="error"] {
+  color: #f1bc9f;
+}
+
+#cycle-step-title:focus {
+  outline: 3px solid rgba(31, 113, 89, 0.32);
+  outline-offset: 6px;
 }
 
 .cycle-stage-choice {

@@ -408,9 +408,17 @@ function updateAutosaveIndicator() {
   const indicator = document.querySelector("#autosave-indicator");
   if (!indicator) return;
   indicator.dataset.state = state.autosaveStatus;
-  indicator.textContent = state.autosaveStatus === "saving"
-    ? "Salvando alterações..."
-    : state.autosaveStatus === "saved" ? "Salvo neste navegador" : "Salvamento automático local";
+  indicator.textContent = autosaveStatusText();
+}
+
+function autosaveStatusText() {
+  const messages = {
+    idle: "Salvamento automático local",
+    saving: "Salvando alterações...",
+    saved: "Salvo neste navegador",
+    error: "Falha ao salvar neste navegador",
+  };
+  return messages[state.autosaveStatus] ?? messages.idle;
 }
 
 function scheduleAutosave() {
@@ -418,24 +426,25 @@ function scheduleAutosave() {
   state.autosaveStatus = "saving";
   updateAutosaveIndicator();
   window.clearTimeout(scheduleAutosave.timeout);
+  const currentStep = cycleSteps.includes(state.cycleStep) ? state.cycleStep : "identification";
+  const status = state.cycleDraft.status === "completed"
+    ? "Concluído"
+    : state.screen === "inventory-preparation" || currentCycleHasProgress() ? "Em preenchimento" : "Não iniciado";
+  const saved = {
+    path: `${window.location.pathname}${window.location.search}`,
+    inventoryName: state.inventoryDraft.name || "Inventário demonstrativo",
+    startDate: state.inventoryDraft.startDate,
+    endDate: state.inventoryDraft.endDate,
+    status,
+    cycleNumber: state.cycleNumber,
+    cycleStep: currentStep,
+    cycleStepLabel: cycleStepLabels[currentStep],
+    savedAt: new Date().toISOString(),
+  };
+  const storageKey = autosaveKey(state.projectId, state.farmId);
   scheduleAutosave.timeout = window.setTimeout(() => {
-    const currentStep = cycleSteps.includes(state.cycleStep) ? state.cycleStep : "identification";
-    const status = state.cycleDraft.status === "completed"
-      ? "Concluído"
-      : hasDependentCycleData() || state.screen === "first-cycle" ? "Em preenchimento" : "Não iniciado";
-    const saved = {
-      path: `${window.location.pathname}${window.location.search}`,
-      inventoryName: state.inventoryDraft.name || "Inventário demonstrativo",
-      startDate: state.inventoryDraft.startDate,
-      endDate: state.inventoryDraft.endDate,
-      status,
-      cycleNumber: state.cycleNumber,
-      cycleStep: currentStep,
-      cycleStepLabel: cycleStepLabels[currentStep],
-      savedAt: new Date().toISOString(),
-    };
     try {
-      localStorage.setItem(autosaveKey(state.projectId, state.farmId), JSON.stringify(saved));
+      localStorage.setItem(storageKey, JSON.stringify(saved));
       state.autosaveStatus = "saved";
     } catch {
       state.autosaveStatus = "error";
@@ -445,10 +454,7 @@ function scheduleAutosave() {
 }
 
 function autosaveIndicator() {
-  const text = state.autosaveStatus === "saving"
-    ? "Salvando alterações..."
-    : state.autosaveStatus === "saved" ? "Salvo neste navegador" : "Salvamento automático local";
-  return `<span class="autosave-indicator" id="autosave-indicator" data-state="${state.autosaveStatus}" role="status" aria-live="polite">${text}</span>`;
+  return `<span class="autosave-indicator" id="autosave-indicator" data-state="${state.autosaveStatus}" role="status" aria-live="polite">${autosaveStatusText()}</span>`;
 }
 
 function isPositiveDecimal(value) {
@@ -548,19 +554,25 @@ function archiveCurrentCycle() {
 }
 
 function hasDependentCycleData() {
+  return Boolean(
+    state.dependentDataStarted
+    || state.completedCycles.length
+    || state.cycleNumber > 1
+    || state.cycleOutcome
+    || state.cycleDraft.status === "completed"
+    || cycleDraftHasEnteredData({ includeTerritory: true })
+  );
+}
+
+function cycleDraftHasEnteredData({ includeTerritory = false } = {}) {
   const cycle = state.cycleDraft;
   const cropWasEntered = Boolean(cycle.crop) && (
     state.inventoryDraft.cropScope !== "specific"
     || cycle.crop !== state.inventoryDraft.specificCrop
   );
   return Boolean(
-    state.dependentDataStarted
-    || state.completedCycles.length
-    || state.cycleNumber > 1
-    || state.cycleOutcome
-    || cycle.status === "completed"
-    || cropWasEntered
-    || cycle.plotCode
+    cropWasEntered
+    || (includeTerritory && cycle.plotCode)
     || cycle.season
     || cycle.startDate
     || cycle.endDate
@@ -573,25 +585,10 @@ function hasDependentCycleData() {
 }
 
 function currentCycleHasProgress() {
-  const cycle = state.cycleDraft;
-  const cropWasEntered = Boolean(cycle.crop) && (
-    state.inventoryDraft.cropScope !== "specific"
-    || cycle.crop !== state.inventoryDraft.specificCrop
-  );
   return Boolean(
     state.cycleStep !== "identification"
-    || state.cycleNumber > 1
-    || cycle.status === "completed"
-    || cropWasEntered
-    || cycle.plotCode
-    || cycle.season
-    || cycle.startDate
-    || cycle.endDate
-    || cycle.area
-    || cycle.production
-    || cycle.productivity
-    || cycle.moisture
-    || cycle.selectedStages.length
+    || state.cycleDraft.status === "completed"
+    || cycleDraftHasEnteredData()
   );
 }
 
@@ -1130,7 +1127,7 @@ function cycleIdentificationStep(farm, cycleCrops) {
     ? "Escolha o recorte e informe o intervalo exato antes de avançar para os dados de produção."
     : "Informe cultura, intervalo e área diretamente na Fazenda antes de avançar para os dados de produção.";
   const cycleTitle = state.cycleNumber === 1 ? "Primeiro Ciclo produtivo" : `Ciclo produtivo ${String(state.cycleNumber).padStart(2, "0")}`;
-  return `<div class="cycle-heading"><span>Identificação</span><h2 id="cycle-step-title">${cycleTitle}</h2><p>${introduction}</p></div>
+  return `<div class="cycle-heading"><span>Identificação</span><h2 id="cycle-step-title" tabindex="-1">${cycleTitle}</h2><p>${introduction}</p></div>
     ${territory}
     <div class="cycle-step-content">
       ${cycleErrors()}
@@ -1150,7 +1147,7 @@ function cycleIdentificationStep(farm, cycleCrops) {
 function cycleProductionStep() {
   const cycle = state.cycleDraft;
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
-  return `<div class="cycle-heading"><span>Produção</span><h2 id="cycle-step-title">Registre o resultado agrícola.</h2><p>Produção, produtividade e umidade pertencem somente a este Ciclo produtivo.</p></div>
+  return `<div class="cycle-heading"><span>Produção</span><h2 id="cycle-step-title" tabindex="-1">Registre o resultado agrícola.</h2><p>Produção, produtividade e umidade pertencem somente a este Ciclo produtivo.</p></div>
     <aside class="cycle-territory"><small>${withoutPlots ? "Fazenda do Ciclo" : "Talhão escolhido"}</small><strong>${escapeHtml(state.cycleDraft.plotCode || currentFarm()?.name || "Fazenda")}</strong><p>${withoutPlots ? "A cultura permanece como uma unidade independente de preenchimento." : "O recorte permanece visível durante todo o preenchimento."}</p></aside>
     <div class="cycle-step-content">
       ${cycleErrors()}
@@ -1232,7 +1229,7 @@ function stageCopyRegistry() {
 
 function cycleInputsStep() {
   const cycle = state.cycleDraft;
-  return `<div class="cycle-heading"><span>Insumos</span><h2 id="cycle-step-title">Quais Etapas agrícolas ocorreram?</h2><p>Abra somente os grupos usados neste Ciclo. Nenhuma operação aparece como aba global.</p></div>
+  return `<div class="cycle-heading"><span>Insumos</span><h2 id="cycle-step-title" tabindex="-1">Quais Etapas agrícolas ocorreram?</h2><p>Abra somente os grupos usados neste Ciclo. Nenhuma operação aparece como aba global.</p></div>
     <aside class="cycle-territory"><small>Contexto preservado</small><strong>${escapeHtml(cycle.plotCode || currentFarm()?.name || "Fazenda")} · ${escapeHtml(cycle.crop)}</strong><p>${escapeHtml(cycle.season)} · ${escapeHtml(cycle.area)} ha</p></aside>
     <div class="cycle-step-content">
       <div class="cycle-stage-heading"><strong>Etapas agrícolas realizadas</strong><span>Seleção opcional</span></div>
@@ -1261,7 +1258,7 @@ function cycleConclusionStep() {
   const overlapSummary = Object.entries(cycle.overlapDecisions)
     .filter(([, occupation]) => overlapOccupationLabels[occupation])
     .map(([number, occupation]) => formatOverlapRelation(number, occupation));
-  return `<div class="cycle-heading"><span>Conclusão</span><h2 id="cycle-step-title">Confira antes de concluir.</h2><p>O rascunho só muda de estado quando você confirmar explicitamente.</p></div>
+  return `<div class="cycle-heading"><span>Conclusão</span><h2 id="cycle-step-title" tabindex="-1">Confira antes de concluir.</h2><p>O rascunho só muda de estado quando você confirmar explicitamente.</p></div>
     <aside class="cycle-territory"><small>Estado atual</small><strong>Em preenchimento</strong><p>Campos opcionais podem permanecer vazios.</p></aside>
     <div class="cycle-step-content">
       ${cycleErrors()}
@@ -1310,14 +1307,13 @@ function completedCyclesPanel() {
 function cycleCompletedStep() {
   const cycle = state.cycleDraft;
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
-  const currentPlotIndex = state.inventoryDraft.selectedPlots.indexOf(cycle.plotCode);
-  const nextPlotCode = currentPlotIndex >= 0 ? state.inventoryDraft.selectedPlots[currentPlotIndex + 1] : null;
+  const nextPlotCode = nextUnstartedPlotCode();
   const overlapSummary = Object.entries(cycle.overlapDecisions ?? {})
     .filter(([, occupation]) => overlapOccupationLabels[occupation])
     .map(([number, occupation]) => formatOverlapRelation(number, occupation));
   return `<div class="cycle-completed">
     <span class="completion-mark" aria-hidden="true">✓</span>
-    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p>${overlapSummary.length ? `<div class="cycle-completed-overlap"><span>Ocupação simultânea</span><strong>${overlapSummary.map(escapeHtml).join("; ")}</strong></div>` : ""}</div>
+    <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title" tabindex="-1">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p>${overlapSummary.length ? `<div class="cycle-completed-overlap"><span>Ocupação simultânea</span><strong>${overlapSummary.map(escapeHtml).join("; ")}</strong></div>` : ""}</div>
     <div class="cycle-next-actions">
       <button class="primary-action" data-action="${withoutPlots ? "add-cycle-to-farm" : "add-cycle-same-plot"}">Adicionar outro ciclo ${withoutPlots ? "na Fazenda" : "neste Talhão"} ${directionMark()}</button>
       ${withoutPlots ? "" : nextPlotCode
@@ -1334,14 +1330,14 @@ function cycleOutcomeStep(farm) {
     const currentIndex = state.inventoryDraft.selectedPlots.indexOf(cycle.plotCode);
     const nextCode = state.inventoryDraft.selectedPlots[currentIndex + 1];
     const nextPlot = farm.plots.find((plot) => plot.code === nextCode);
-    return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Talhão ${escapeHtml(cycle.plotCode)} concluído</strong><h2 id="cycle-step-title">O recorte foi fechado.</h2><p>${nextPlot ? `O próximo Talhão participante é ${escapeHtml(nextPlot.code)} · ${escapeHtml(nextPlot.name)}.` : "Todos os Talhões selecionados já foram percorridos."}</p><span>O Ciclo concluído permanece registrado neste protótipo local.</span></div></div>`;
+    return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Talhão ${escapeHtml(cycle.plotCode)} concluído</strong><h2 id="cycle-step-title" tabindex="-1">O recorte foi fechado.</h2><p>${nextPlot ? `O próximo Talhão participante é ${escapeHtml(nextPlot.code)} · ${escapeHtml(nextPlot.name)}.` : "Todos os Talhões selecionados já foram percorridos."}</p><span>O Ciclo concluído permanece registrado neste protótipo local.</span></div></div>`;
   }
   if (state.inventoryDraft.territorialMode === "without-plots") {
     const crops = state.completedCycles.map((completed) => completed.crop);
     const cropList = crops.length > 1 ? `${crops.slice(0, -1).join(", ")} e ${crops.at(-1)}` : crops[0] ?? "nenhuma cultura";
-    return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro de ciclos encerrado</strong><h2 id="cycle-step-title">O progresso da Fazenda foi preservado.</h2><p>${state.completedCycles.length} Ciclos produtivos concluídos: ${escapeHtml(cropList)}.</p><span>Área, produção, umidade e insumos continuam independentes por Ciclo.</span></div></div>`;
+    return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro de ciclos encerrado</strong><h2 id="cycle-step-title" tabindex="-1">O progresso da Fazenda foi preservado.</h2><p>${state.completedCycles.length} Ciclos produtivos concluídos: ${escapeHtml(cropList)}.</p><span>Área, produção, umidade e insumos continuam independentes por Ciclo.</span></div></div>`;
   }
-  return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro encerrado</strong><h2 id="cycle-step-title">O progresso foi preservado.</h2><p>O Ciclo concluído permanece incluído e o restante do Inventário continua como trabalho pendente.</p><span>Nenhum resultado final ou exportação foi gerado nesta etapa.</span></div></div>`;
+  return `<div class="cycle-outcome"><span class="completion-mark" aria-hidden="true">✓</span><div><strong>Cadastro encerrado</strong><h2 id="cycle-step-title" tabindex="-1">O progresso foi preservado.</h2><p>O Ciclo concluído permanece incluído e o restante do Inventário continua como trabalho pendente.</p><span>Nenhum resultado final ou exportação foi gerado nesta etapa.</span></div></div>`;
 }
 
 function cyclePresentation(farm, cycleCrops) {
@@ -1369,7 +1365,7 @@ function cyclePresentation(farm, cycleCrops) {
   };
   return {
     content: renderers[currentStep](),
-    status: currentStep === "identification" ? "Não iniciado" : "Em preenchimento",
+    status: currentCycleHasProgress() ? "Em preenchimento" : "Não iniciado",
     progress: Object.fromEntries(cycleSteps.map((step, index) => [
       step,
       index < currentIndex ? "done" : index === currentIndex ? "active" : "",
@@ -1377,9 +1373,17 @@ function cyclePresentation(farm, cycleCrops) {
   };
 }
 
+function nextUnstartedPlotCode() {
+  const startedPlots = new Set([
+    ...state.completedCycles.map((cycle) => cycle.plotCode),
+    state.cycleDraft.plotCode,
+  ].filter(Boolean));
+  return state.inventoryDraft.selectedPlots.find((code) => !startedPlots.has(code)) ?? null;
+}
+
 function inventoryLocalNav() {
   const item = (section, label) => `<button class="${state.inventorySection === section ? "active" : ""}" data-inventory-section="${section}" ${state.inventorySection === section ? 'aria-current="page"' : ""}>${label}</button>`;
-  return `<nav class="inventory-local-nav" aria-label="Áreas do Inventário">${item("overview", "Visão geral")}<span>Escopo e contexto</span>${item("cycles", "Ciclos produtivos")}<span>Resultados</span><span>Exportações</span></nav>`;
+  return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}</nav>`;
 }
 
 function inventoryOverview(farm) {
@@ -1421,7 +1425,7 @@ function inventoryOverview(farm) {
   const statuses = ["Concluído", "Em preenchimento", "Não iniciado"];
   const count = (status) => entries.filter((entry) => entry.status === status).length;
   return `<section class="inventory-overview" aria-labelledby="inventory-overview-title">
-    <div class="inventory-overview-heading"><div><span>Visão geral</span><h2 id="inventory-overview-title">Acompanhe o preenchimento sem interromper o Ciclo.</h2><p>Este resumo é opcional. Você pode voltar diretamente ao ponto atual ou localizar a primeira pendência obrigatória.</p></div><div class="inventory-overview-summary" aria-label="Resumo dos estados">${statuses.map((status) => `<span><strong>${count(status)}</strong> ${status.toLocaleLowerCase("pt-BR")}</span>`).join("")}</div></div>
+    <div class="inventory-overview-heading"><div><h2 id="inventory-overview-title">Acompanhe o preenchimento sem interromper o Ciclo.</h2><p>Este resumo é opcional. Você pode voltar diretamente ao ponto atual ou localizar a primeira pendência obrigatória.</p></div><div class="inventory-overview-summary" aria-label="Resumo dos estados">${statuses.map((status) => `<span><strong>${count(status)}</strong> ${status.toLocaleLowerCase("pt-BR")}</span>`).join("")}</div></div>
     <div class="inventory-progress-list">${entries.map((entry) => `<article class="inventory-progress-card" data-progress-entry="${entry.key}"><div><span>${escapeHtml(entry.title)}</span><strong>${escapeHtml(entry.description)}</strong></div><span class="inventory-progress-state" data-status="${entry.status}">${entry.status}</span>${entry.current ? `<div class="inventory-progress-actions">${entry.status === "Concluído" ? "" : '<button class="text-action" data-action="resolve-cycle-pending">Primeira pendência obrigatória</button>'}<button class="primary-action" data-action="resume-current-cycle">Retomar Ciclo ${directionMark()}</button></div>` : ""}</article>`).join("")}</div>
   </section>`;
 }
@@ -1923,8 +1927,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.action === "add-cycle-next-plot") {
-    const currentPlotIndex = state.inventoryDraft.selectedPlots.indexOf(state.cycleDraft.plotCode);
-    const nextPlotCode = state.inventoryDraft.selectedPlots[currentPlotIndex + 1];
+    const nextPlotCode = nextUnstartedPlotCode();
     if (!nextPlotCode) return;
     archiveCurrentCycle();
     const crop = state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "";

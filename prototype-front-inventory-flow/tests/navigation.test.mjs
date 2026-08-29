@@ -585,6 +585,7 @@ test("percurso local registra producao e insumos e conclui o Ciclo explicitament
   const inventoryNav = await browser.evaluate("document.querySelector('.inventory-local-nav').innerText");
   assert.doesNotMatch(inventoryNav, /Opera..es agr.colas/);
   assert.doesNotMatch(inventoryNav, /Qualidade dos dados/);
+  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('.inventory-local-nav button')].map((button) => button.innerText)"), ["Visão geral", "Ciclos produtivos"]);
   assert.match(await browser.evaluate("document.querySelector('.cycle-step-content').innerText"), /Etapas agr.colas realizadas/);
 
   await browser.click('[data-cycle-stage="planting"]');
@@ -695,6 +696,36 @@ test("salvamento automatico reabre o mesmo Ciclo e a mesma subsecao", async () =
   await browser.evaluate("localStorage.clear()");
 });
 
+test("autosave preserva a ultima edicao mesmo ao sair antes do debounce", async () => {
+  await browser.goto("/");
+  await browser.evaluate("localStorage.clear()");
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleStep=inputs`);
+
+  await browser.setValue("#cycle-input-fertilization-name", "Ureia de saída rápida");
+  await browser.click('[data-route="farm"]');
+  await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 320))");
+  await browser.click('[data-tab="overview"]');
+  assert.match(await browser.evaluate("document.querySelector('.resume-panel').innerText"), /Insumos/);
+  await browser.click('[data-action="resume-saved-inventory"]');
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-input-fertilization-name').value"), "Ureia de saída rápida");
+  await browser.evaluate("localStorage.clear()");
+});
+
+test("falha do armazenamento local e anunciada no indicador discreto", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleStep=inputs`);
+  await browser.evaluate("window.__originalStorageSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota simulada'); }");
+
+  await browser.setValue("#cycle-input-fertilization-name", "Ureia");
+  await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 320))");
+  assert.match(await browser.evaluate("document.querySelector('#autosave-indicator').innerText"), /Falha ao salvar/);
+  await browser.evaluate("Storage.prototype.setItem = window.__originalStorageSetItem; delete window.__originalStorageSetItem");
+});
+
+test("Ciclo com identificacao preenchida usa estado em preenchimento no cabecalho", async () => {
+  await browser.goto(identifiedCyclePath);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Em preenchimento/);
+});
+
 test("Visao geral mostra estados e retoma o Ciclo em preenchimento sem ser obrigatoria", async () => {
   await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=overview`);
 
@@ -710,9 +741,30 @@ test("Visao geral mostra estados e retoma o Ciclo em preenchimento sem ser obrig
   assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('inventorySection')"), false);
   assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
   assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-step-title'))"), true);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-step-title");
 
   await browser.click('[data-inventory-section="overview"]');
   assert.match(await browser.evaluate("location.search"), /inventorySection=overview/);
+  for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
+    await browser.resize(width, height);
+    const layout = await browser.evaluate(`(() => {
+      const card = document.querySelector('[data-progress-entry="cycle-2"]');
+      const cardRect = card.getBoundingClientRect();
+      const actions = [...card.querySelectorAll('button')].map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { left: rect.left, right: rect.right };
+      });
+      return {
+        innerWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        card: { left: cardRect.left, right: cardRect.right },
+        actions,
+      };
+    })()`);
+    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Visão geral transbordou em ${width}px`);
+    assert.equal(layout.card.left >= 0 && layout.card.right <= layout.innerWidth, true, `cartão ficou fora do viewport em ${width}px`);
+    assert.equal(layout.actions.every((action) => action.left >= layout.card.left && action.right <= layout.card.right), true, `ações ficaram fora do cartão em ${width}px`);
+  }
 });
 
 test("atalho de pendencia abre o primeiro campo obrigatorio ausente", async () => {
@@ -794,6 +846,14 @@ test("Ciclo concluido com Talhoes abre diretamente o proximo Talhao", async () =
   assert.match(await browser.evaluate("location.search"), /cyclePlot=B02/);
   assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
   assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /N.o iniciado/);
+});
+
+test("proximo Talhao e escolhido entre recortes ainda nao iniciados, com retorno ao inicio da lista", async () => {
+  await browser.goto(completedCyclePath.replace("cyclePlot=A01", "cyclePlot=B02"));
+  await browser.click('[data-action="add-cycle-next-plot"]');
+
+  assert.match(await browser.evaluate("location.search"), /cyclePlot=A01/);
+  assert.match(await browser.evaluate("location.search"), /cycleNumber=2/);
 });
 
 test("sobreposicao no mesmo Talhao exige ocupacao e preserva a escolha nos Ciclos envolvidos", async () => {
