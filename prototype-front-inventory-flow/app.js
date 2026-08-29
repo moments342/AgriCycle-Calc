@@ -355,8 +355,28 @@ function createRevisionHistory(searchParams) {
       number: Number(revision.number),
       status: revision.status === "draft" ? "draft" : "final",
       note: typeof revision.note === "string" ? revision.note : "",
+      snapshot: normalizeRevisionSnapshot(revision.snapshot),
     }];
   });
+}
+
+function normalizeRevisionSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object" || !snapshot.inventory || !Array.isArray(snapshot.cycles)) return null;
+  const inventory = snapshot.inventory;
+  return {
+    inventory: {
+      name: typeof inventory.name === "string" ? inventory.name : "",
+      startDate: typeof inventory.startDate === "string" ? inventory.startDate : "",
+      endDate: typeof inventory.endDate === "string" ? inventory.endDate : "",
+      cropScope: inventory.cropScope === "specific" ? "specific" : "all",
+      specificCrop: typeof inventory.specificCrop === "string" ? inventory.specificCrop : "",
+      territorialMode: inventory.territorialMode === "without-plots" ? "without-plots" : "with-plots",
+      selectedPlots: Array.isArray(inventory.selectedPlots) ? inventory.selectedPlots.filter((plot) => typeof plot === "string") : [],
+    },
+    cycles: snapshot.cycles
+      .filter((cycle) => cycle && typeof cycle === "object")
+      .map((cycle, index) => normalizeCycleSnapshot(cycle, cycle.number ?? index + 1)),
+  };
 }
 
 function stageCopyKey(copy) {
@@ -414,8 +434,8 @@ function inventorySectionFrom(searchParams) {
 }
 
 function revisionStatusFrom(searchParams) {
-  if (searchParams.get("revisionStatus") === "draft") return "draft";
-  return searchParams.get("inventorySection") === "exports" || searchParams.get("cycleOutcome") === "entry-ended" ? "final" : "draft";
+  if (searchParams.get("revisionStatus") === "final") return "final";
+  return "draft";
 }
 
 const initialRevisionNumber = Math.max(1, Number(params.get("revision")) || 1);
@@ -461,6 +481,7 @@ const state = {
   exportRecords: createExportRecords(params),
   lastExportId: null,
   exportPreviewId: null,
+  revisionPreviewNumber: null,
 };
 
 const autosaveKeyPrefix = "agricycle.prototype.inventory";
@@ -751,8 +772,8 @@ function updateUrl(replace = false) {
   if (state.screen === "first-cycle") {
     if (state.inventorySection !== "cycles") next.set("inventorySection", state.inventorySection);
     if (state.revisionNumber > 1) next.set("revision", String(state.revisionNumber));
-    if (state.revisionStatus === "draft" && (state.revisionNumber > 1 || state.currentFinalRevision > 0)) next.set("revisionStatus", "draft");
-    if (state.currentFinalRevision !== state.revisionNumber) next.set("currentRevision", String(state.currentFinalRevision));
+    next.set("revisionStatus", state.revisionStatus);
+    if (state.currentFinalRevision > 0) next.set("currentRevision", String(state.currentFinalRevision));
     if (state.revisionBase) next.set("revisionBase", String(state.revisionBase));
     if (state.revisionNote) next.set("revisionNote", state.revisionNote);
     if (state.revisionHistory.length) next.set("revisionHistory", JSON.stringify(state.revisionHistory));
@@ -807,6 +828,7 @@ function navigate({ projectId = null, farmId = null, tab = "overview" }, replace
   state.selectedPlot = null;
   state.resultPreview = null;
   state.exportPreviewId = null;
+  state.revisionPreviewNumber = null;
   updateUrl(replace);
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -825,6 +847,7 @@ function openNewInventory() {
   state.restartNotice = false;
   state.resultPreview = null;
   state.exportPreviewId = null;
+  state.revisionPreviewNumber = null;
   state.inventorySection = "cycles";
   state.completedCycles = [];
   state.stageCopies = [];
@@ -1621,13 +1644,28 @@ function exportScopeOptions(farm, cycles) {
   return options;
 }
 
+function createRevisionSnapshot() {
+  return normalizeRevisionSnapshot({
+    inventory: {
+      name: state.inventoryDraft.name,
+      startDate: state.inventoryDraft.startDate,
+      endDate: state.inventoryDraft.endDate,
+      cropScope: state.inventoryDraft.cropScope,
+      specificCrop: state.inventoryDraft.specificCrop,
+      territorialMode: state.inventoryDraft.territorialMode,
+      selectedPlots: [...state.inventoryDraft.selectedPlots],
+    },
+    cycles: cyclesIncludedInResults(),
+  });
+}
+
 function revisionHistoryEntries() {
   const revisions = new Map(state.revisionHistory.map((revision) => [revision.number, revision]));
   if (state.currentFinalRevision > 0 && !revisions.has(state.currentFinalRevision)) {
-    revisions.set(state.currentFinalRevision, { number: state.currentFinalRevision, status: "final", note: "Versão finalizada" });
+    revisions.set(state.currentFinalRevision, { number: state.currentFinalRevision, status: "final", note: "Versão finalizada", snapshot: null });
   }
   if (!revisions.has(state.revisionNumber)) {
-    revisions.set(state.revisionNumber, { number: state.revisionNumber, status: state.revisionStatus, note: state.revisionNote });
+    revisions.set(state.revisionNumber, { number: state.revisionNumber, status: state.revisionStatus, note: state.revisionNote, snapshot: null });
   }
   return [...revisions.values()].sort((first, second) => second.number - first.number);
 }
@@ -1638,7 +1676,7 @@ function exportHistoryMarkup() {
     <div><h3 id="revision-history-title">Versões e exportações anteriores</h3><p>Cada confirmação permanece ligada à Revisão que a originou.</p></div>
     <div class="revision-history-list">${revisions.map((revision) => {
       const exportsForRevision = state.exportRecords.filter((record) => record.revision === revision.number);
-      return `<details class="revision-record" ${revision.number === state.revisionNumber ? "open" : ""}><summary><strong>Revisão ${String(revision.number).padStart(2, "0")}</strong><span>${revision.status === "final" ? "Finalizada" : "Rascunho"}${revision.number === state.currentFinalRevision ? " · vigente" : ""}</span></summary><div><p>${escapeHtml(revision.note || (revision.status === "final" ? "Versão finalizada" : "Correção em preparação"))}</p>${exportsForRevision.length ? `<div class="archived-exports">${exportsForRevision.map((record) => `<button class="text-action" data-view-export="${escapeHtml(record.id)}">Abrir ${record.format} · ${escapeHtml(record.scopeLabel)}</button>`).join("")}</div>` : '<span class="history-empty">Nenhuma exportação simulada nesta Revisão.</span>'}</div></details>`;
+      return `<details class="revision-record" ${revision.number === state.revisionNumber ? "open" : ""}><summary><strong>Revisão ${String(revision.number).padStart(2, "0")}</strong><span>${revision.status === "final" ? "Finalizada" : "Rascunho"}${revision.number === state.currentFinalRevision ? " · vigente" : ""}</span></summary><div><p>${escapeHtml(revision.note || (revision.status === "final" ? "Versão finalizada" : "Correção em preparação"))}</p>${revision.snapshot ? `<button class="text-action" data-view-revision="${revision.number}">Abrir conteúdo da Revisão ${String(revision.number).padStart(2, "0")}</button>` : ""}${exportsForRevision.length ? `<div class="archived-exports">${exportsForRevision.map((record) => `<button class="text-action" data-view-export="${escapeHtml(record.id)}">Abrir ${record.format} · ${escapeHtml(record.scopeLabel)}</button>`).join("")}</div>` : '<span class="history-empty">Nenhuma exportação simulada nesta Revisão.</span>'}</div></details>`;
     }).join("")}</div>
   </section>`;
 }
@@ -1647,6 +1685,14 @@ function archivedExportPreview() {
   const record = state.exportRecords.find((candidate) => candidate.id === state.exportPreviewId);
   if (!record) return "";
   return `<section class="archived-export-preview" aria-labelledby="archived-export-title"><div><h3 id="archived-export-title" tabindex="-1">Exportação ${record.format} da Revisão ${String(record.revision).padStart(2, "0")}</h3><p>${escapeHtml(record.scopeLabel)} · ${escapeHtml(record.createdAt)}</p></div><p>${record.modules.map(escapeHtml).join(" · ")}</p><p>Nenhum arquivo real foi gerado. Esta é uma prévia visual mantida somente no navegador.</p><button class="text-action" data-action="close-export-preview">Fechar prévia</button></section>`;
+}
+
+function archivedRevisionPreview() {
+  const revision = state.revisionHistory.find((candidate) => candidate.number === state.revisionPreviewNumber);
+  const snapshot = revision?.snapshot;
+  if (!snapshot) return "";
+  const inventory = snapshot.inventory;
+  return `<section class="archived-revision-preview" aria-labelledby="archived-revision-title"><div><h3 id="archived-revision-title" tabindex="-1">Conteúdo da Revisão ${String(revision.number).padStart(2, "0")}</h3><p>${escapeHtml(inventory.name || "Inventário demonstrativo")} · ${escapeHtml(inventory.startDate)} a ${escapeHtml(inventory.endDate)}</p></div><dl><div><dt>Abrangência</dt><dd>${inventory.cropScope === "specific" ? escapeHtml(inventory.specificCrop) : "Todas as culturas"}</dd></div><div><dt>Território</dt><dd>${inventory.territorialMode === "with-plots" ? `${inventory.selectedPlots.length} Talhões` : "Fazenda sem Talhões"}</dd></div><div><dt>Estado</dt><dd>Finalizada · somente leitura</dd></div></dl><div class="archived-revision-cycles">${snapshot.cycles.map((cycle) => `<div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${inventory.territorialMode === "with-plots" ? `Talhão ${escapeHtml(cycle.plotCode)} · ` : ""}${escapeHtml(formatCycleValue(cycle.production))} t</small></div>`).join("")}</div><button class="text-action" data-action="close-revision-preview">Fechar conteúdo</button></section>`;
 }
 
 function inventoryExports(farm) {
@@ -1659,14 +1705,15 @@ function inventoryExports(farm) {
   const currentFinal = state.revisionStatus === "final" && state.revisionNumber === state.currentFinalRevision;
   const canGenerate = consolidated && currentFinal && state.exportDraft.confirmed && selectedModules.length > 0;
   const lastExport = state.exportRecords.find((record) => record.id === state.lastExportId);
+  const canFinalizeRevision = consolidated && state.revisionStatus === "draft";
   const revisionControl = state.revisionStatus === "final"
     ? `<div><strong>Revisão vigente ${String(state.currentFinalRevision).padStart(2, "0")} · Finalizada</strong><span>Somente leitura</span><p>Os dados desta versão não podem ser alterados. Uma correção sempre começa em um novo rascunho.</p></div><button class="secondary-action" data-action="create-correction">Corrigir em nova revisão</button>`
-    : `<div><strong>Revisão ${String(state.revisionNumber).padStart(2, "0")} · Rascunho</strong><span>Revisão vigente ${String(state.currentFinalRevision).padStart(2, "0")} permanece publicada</span><p>Baseada na Revisão ${String(state.revisionBase).padStart(2, "0")} finalizada. A versão vigente só muda após a finalização simulada.</p></div><div class="revision-draft-editor"><label for="revision-note">Motivo da correção</label><textarea id="revision-note" data-revision-field="note" rows="3" placeholder="Descreva o ajuste desta Revisão">${escapeHtml(state.revisionNote)}</textarea><button class="primary-action" data-action="finalize-revision">Finalizar Revisão simulada</button></div>`;
+    : `<div><strong>Revisão ${String(state.revisionNumber).padStart(2, "0")} · Rascunho</strong><span>${state.currentFinalRevision > 0 ? `Revisão vigente ${String(state.currentFinalRevision).padStart(2, "0")} permanece publicada` : "Ainda sem Revisão vigente"}</span><p>${state.revisionBase > 0 ? `Baseada na Revisão ${String(state.revisionBase).padStart(2, "0")} finalizada. ` : ""}A versão vigente só muda após a finalização simulada.</p></div><div class="revision-draft-editor"><label for="revision-note">Motivo da correção</label><textarea id="revision-note" data-revision-field="note" rows="3" placeholder="Descreva o ajuste desta Revisão">${escapeHtml(state.revisionNote)}</textarea>${canFinalizeRevision ? "" : '<span class="revision-finalize-guidance">Conclua os dados copiados desta Revisão antes de finalizá-la.</span>'}<button class="primary-action" data-action="finalize-revision" ${canFinalizeRevision ? "" : "disabled"}>Finalizar Revisão simulada</button></div>`;
   return `<section class="inventory-exports" aria-labelledby="inventory-exports-title">
     <header class="exports-heading"><div><h2 id="inventory-exports-title">Centro de Exportação</h2><p>Configure uma entrega simulada e confira exatamente o conteúdo antes de confirmar.</p></div><p class="exports-limit">Protótipo local: sem backend, persistência remota ou arquivo real.</p></header>
     <section class="revision-status" data-revision-status="${state.revisionStatus}">${revisionControl}</section>
     <section class="export-center" aria-labelledby="export-center-title">
-      <div class="export-center-heading"><div><h3 id="export-center-title">Preparar exportação simulada</h3><p>${consolidated ? "Resultado consolidado disponível para esta versão." : "Conclua todas as pendências para liberar uma exportação."}</p></div><strong>${selectedScope.label}</strong></div>
+      <div class="export-center-heading"><div><h3 id="export-center-title">Preparar exportação simulada</h3><p>${consolidated ? "Resultado consolidado disponível para esta versão." : "Conclua todas as pendências para liberar uma exportação."}</p></div><strong>${escapeHtml(selectedScope.label)}</strong></div>
       <fieldset class="export-format"><legend>Formato da entrega</legend><div>${["pdf", "icv"].map((format) => `<button type="button" data-export-format="${format}" aria-pressed="${state.exportDraft.format === format}">${format.toUpperCase()}<span>${format === "pdf" ? "Relatório visual" : "Inventário de ciclo de vida"}</span></button>`).join("")}</div></fieldset>
       <label class="export-scope" for="export-scope"><span>Escopo da exportação</span><select id="export-scope" data-export-field="scope">${scopes.map((scope) => `<option value="${escapeHtml(scope.value)}" ${scope.value === state.exportDraft.scope ? "selected" : ""}>${escapeHtml(scope.label)}</option>`).join("")}</select></label>
       <fieldset class="export-modules"><legend>Módulos incluídos</legend><div>${exportModuleCatalog.map((module) => `<button type="button" data-export-module="${module.id}" aria-pressed="${state.exportDraft.modules.includes(module.id)}">${module.label}</button>`).join("")}</div></fieldset>
@@ -1674,6 +1721,7 @@ function inventoryExports(farm) {
       ${lastExport ? `<section class="export-result" role="status"><strong>Exportação simulada confirmada</strong><p>${lastExport.format} · ${escapeHtml(lastExport.scopeLabel)}</p><p>${lastExport.modules.map(escapeHtml).join(" · ")}</p><p>Nenhum arquivo real foi gerado.</p></section>` : ""}
     </section>
     ${exportHistoryMarkup()}
+    ${archivedRevisionPreview()}
     ${archivedExportPreview()}
   </section>`;
 }
@@ -1815,6 +1863,17 @@ function render() {
         return;
       }
     }
+    if (state.revisionStatus === "final" && !resultsAreConsolidated(cyclesIncludedInResults(), farm)) {
+      const previousFinal = Math.max(0, ...state.revisionHistory
+        .filter((revision) => revision.status === "final" && revision.number < state.revisionNumber)
+        .map((revision) => revision.number));
+      state.revisionStatus = "draft";
+      state.currentFinalRevision = previousFinal;
+      state.revisionBase = previousFinal;
+      updateUrl(true);
+      render();
+      return;
+    }
   }
   const content = farm && state.screen === "inventory-preparation"
     ? inventoryPreparationScreen(project, farm)
@@ -1904,6 +1963,11 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.exportModule) {
     const module = target.dataset.exportModule;
+    if (state.exportDraft.modules.includes(module) && state.exportDraft.modules.length === 1) {
+      showToast("Mantenha ao menos um módulo incluído na exportação.");
+      target.focus();
+      return;
+    }
     state.exportDraft.modules = state.exportDraft.modules.includes(module)
       ? state.exportDraft.modules.filter((candidate) => candidate !== module)
       : exportModuleCatalog.map((candidate) => candidate.id).filter((candidate) => [...state.exportDraft.modules, module].includes(candidate));
@@ -1946,21 +2010,34 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.action === "create-correction") {
     if (state.revisionStatus !== "final") return;
+    const finalizedSnapshot = createRevisionSnapshot();
     if (!state.revisionHistory.some((revision) => revision.number === state.revisionNumber)) {
-      state.revisionHistory = [...state.revisionHistory, { number: state.revisionNumber, status: "final", note: state.revisionNote || "Versão finalizada" }];
+      state.revisionHistory = [...state.revisionHistory, {
+        number: state.revisionNumber,
+        status: "final",
+        note: state.revisionNote || "Versão finalizada",
+        snapshot: finalizedSnapshot,
+      }];
     }
     state.revisionBase = state.currentFinalRevision;
     state.revisionNumber = state.currentFinalRevision + 1;
     state.revisionStatus = "draft";
     state.revisionNote = "";
+    state.completedCycles = state.completedCycles.filter((cycle) => cycle.number !== state.cycleNumber);
+    state.cycleDraft = { ...state.cycleDraft, status: "draft" };
+    state.cycleOutcome = null;
+    state.cycleStep = "production";
     state.exportDraft.confirmed = false;
     state.lastExportId = null;
+    state.revisionPreviewNumber = null;
     updateUrl();
     render();
     document.querySelector("#revision-note")?.focus();
     return;
   }
   if (target.dataset.action === "finalize-revision") {
+    const farm = currentFarm();
+    if (!farm || !resultsAreConsolidated(cyclesIncludedInResults(), farm)) return;
     if (!state.revisionNote.trim()) {
       showToast("Informe o motivo da correção antes de finalizar a Revisão.");
       document.querySelector("#revision-note")?.focus();
@@ -1968,7 +2045,7 @@ document.addEventListener("click", (event) => {
     }
     state.revisionHistory = [
       ...state.revisionHistory.filter((revision) => revision.number !== state.revisionNumber),
-      { number: state.revisionNumber, status: "final", note: state.revisionNote.trim() },
+      { number: state.revisionNumber, status: "final", note: state.revisionNote.trim(), snapshot: createRevisionSnapshot() },
     ];
     state.revisionStatus = "final";
     state.currentFinalRevision = state.revisionNumber;
@@ -1985,11 +2062,30 @@ document.addEventListener("click", (event) => {
     document.querySelector("#archived-export-title")?.focus();
     return;
   }
+  if (target.dataset.viewRevision) {
+    state.revisionPreviewNumber = Number(target.dataset.viewRevision);
+    render();
+    document.querySelector("#archived-revision-title")?.focus();
+    return;
+  }
+  if (target.dataset.action === "close-revision-preview") {
+    const previousNumber = state.revisionPreviewNumber;
+    state.revisionPreviewNumber = null;
+    render();
+    const trigger = [...document.querySelectorAll("[data-view-revision]")]
+      .find((candidate) => Number(candidate.dataset.viewRevision) === previousNumber);
+    if (trigger) {
+      trigger.closest("details").open = true;
+      trigger.focus();
+    }
+    return;
+  }
   if (target.dataset.action === "close-export-preview") {
     const previousId = state.exportPreviewId;
     state.exportPreviewId = null;
     render();
-    const trigger = document.querySelector(`[data-view-export="${previousId}"]`);
+    const trigger = [...document.querySelectorAll("[data-view-export]")]
+      .find((candidate) => candidate.dataset.viewExport === previousId);
     if (trigger) {
       trigger.closest("details").open = true;
       trigger.focus();
@@ -2597,6 +2693,7 @@ window.addEventListener("popstate", () => {
   state.inventorySection = inventorySectionFrom(next);
   state.resultPreview = null;
   state.exportPreviewId = null;
+  state.revisionPreviewNumber = null;
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);

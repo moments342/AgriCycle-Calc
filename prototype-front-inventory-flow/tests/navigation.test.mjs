@@ -62,7 +62,7 @@ const pendingFertilizationCopy = encodeURIComponent(JSON.stringify([{
   inputs: [{ name: "Ureia", quantity: "82" }],
 }]));
 const partialResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=results`;
-const finalResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&inventorySection=results`;
+const finalResultsPath = `/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedPlotCycles}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&cycleOutcome=entry-ended&revisionStatus=final&currentRevision=1&inventorySection=results`;
 const finalExportsPath = finalResultsPath.replace("inventorySection=results", "inventorySection=exports");
 const archivedExport = encodeURIComponent(JSON.stringify([{
   id: "export-r1-pdf",
@@ -72,6 +72,30 @@ const archivedExport = encodeURIComponent(JSON.stringify([{
   modules: ["Identificação", "Produção", "Insumos", "Resultados", "Metodologia", "Rastreabilidade"],
   createdAt: "Gerado nesta sessão",
 }]));
+const archivedRevisionSnapshot = {
+  inventory: {
+    name: "Inventário demonstrativo",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    cropScope: "all",
+    specificCrop: "",
+    territorialMode: "with-plots",
+    selectedPlots: ["A01", "B02"],
+  },
+  cycles: JSON.parse(decodeURIComponent(completedPlotCycles)),
+};
+const revisionOneHistory = encodeURIComponent(JSON.stringify([{
+  number: 1,
+  status: "final",
+  note: "Versão finalizada",
+  snapshot: archivedRevisionSnapshot,
+}]));
+const finalizedRevisionHistory = encodeURIComponent(JSON.stringify([
+  { number: 1, status: "final", note: "Versão finalizada", snapshot: archivedRevisionSnapshot },
+  { number: 2, status: "final", note: "Corrigir o fator demonstrativo de produção", snapshot: archivedRevisionSnapshot },
+]));
+const draftCorrectionPath = `${finalExportsPath.replace("revisionStatus=final", "revisionStatus=draft")}&exports=${archivedExport}&revision=2&revisionBase=1&revisionHistory=${revisionOneHistory}`;
+const finalizedRevisionPath = `${finalExportsPath.replace("currentRevision=1", "currentRevision=2")}&exports=${archivedExport}&revision=2&revisionNote=Corrigir%20o%20fator%20demonstrativo%20de%20produ%C3%A7%C3%A3o&revisionHistory=${finalizedRevisionHistory}`;
 
 let server;
 let browser;
@@ -1068,11 +1092,10 @@ test("Centro de Exportacao sem Talhoes oferece apenas escopos aplicaveis", async
 });
 
 test("Inventario finalizado fica somente leitura e Correcao abre nova Revisao", async () => {
-  await browser.goto(`${finalExportsPath}&exports=${archivedExport}`);
+  await browser.goto(finalExportsPath);
 
   assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o vigente 01[\s\S]*Finalizada[\s\S]*Somente leitura/);
   assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 0);
-
   await browser.click('[data-inventory-section="cycles"]');
   assert.match(await browser.evaluate("document.querySelector('.revision-readonly-notice').innerText"), /somente leitura/i);
   assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-readonly="true"] button:not(:disabled), [data-revision-readonly="true"] input:not(:disabled)').length`), 0);
@@ -1083,11 +1106,21 @@ test("Inventario finalizado fica somente leitura e Correcao abre nova Revisao", 
   assert.match(draftStatus, /Revis.o 02[\s\S]*Rascunho/);
   assert.match(draftStatus, /Revis.o vigente 01 permanece publicada/);
   assert.match(draftStatus, /Baseada na Revis.o 01 finalizada/);
-  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 1);
-  assert.match(await browser.evaluate("location.search"), /revision=2/);
   assert.match(await browser.evaluate("location.search"), /revisionStatus=draft/);
   assert.match(await browser.evaluate("location.search"), /currentRevision=1/);
+  assert.equal(await browser.evaluate(`Boolean(document.querySelector('[data-view-revision="1"]'))`), true);
 
+  await browser.click('[data-inventory-section="cycles"]');
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-production').disabled"), false);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-production').value"), "540");
+  await browser.setValue("#cycle-production", "555");
+  assert.match(await browser.evaluate("location.search"), /cycleProduction=555/);
+});
+
+test("nova Revisao so se torna vigente depois da finalizacao simulada", async () => {
+  await browser.goto(draftCorrectionPath);
+
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o 02[\s\S]*Rascunho[\s\S]*Revis.o vigente 01 permanece publicada/);
   await browser.click('[data-action="finalize-revision"]');
   assert.equal(await browser.evaluate("document.activeElement.id"), "revision-note");
   await browser.setValue("#revision-note", "Corrigir o fator demonstrativo de produção");
@@ -1096,16 +1129,100 @@ test("Inventario finalizado fica somente leitura e Correcao abre nova Revisao", 
   const finalStatus = await browser.evaluate("document.querySelector('.revision-status').innerText");
   assert.match(finalStatus, /Revis.o vigente 02[\s\S]*Finalizada[\s\S]*Somente leitura/);
   assert.equal(await browser.evaluate(`document.querySelectorAll('[data-revision-field]').length`), 0);
+});
+
+test("conteudo de Revisao antiga abre snapshot finalizado somente leitura", async () => {
+  await browser.goto(finalizedRevisionPath);
 
   await browser.click('.revision-record:not([open]) > summary');
+  await browser.click('[data-view-revision="1"]');
+  const preview = await browser.evaluate("document.querySelector('.archived-revision-preview').innerText");
+  assert.match(preview, /Conte.do da Revis.o 01/);
+  assert.match(preview, /Invent.rio demonstrativo/);
+  assert.match(preview, /Ciclo 01[\s\S]*Soja/);
+  assert.match(preview, /Ciclo 02[\s\S]*Milho/);
+  assert.match(preview, /Finalizada[\s\S]*somente leitura/i);
+  assert.equal(await browser.evaluate("document.querySelector('.archived-revision-preview input, .archived-revision-preview textarea, .archived-revision-preview select')"), null);
+  await browser.click('[data-action="close-revision-preview"]');
+  assert.equal(await browser.evaluate("document.activeElement.dataset.viewRevision"), "1");
+});
+
+test("exportacao de Revisao antiga abre previa e restaura foco com id arbitrario", async () => {
+  const unusualExport = encodeURIComponent(JSON.stringify([{
+    id: 'export-r1-"pdf"]',
+    revision: 1,
+    format: "PDF",
+    scopeLabel: "Inventário completo",
+    modules: ["Identificação", "Produção"],
+    createdAt: "Gerado nesta sessão",
+  }]));
+  await browser.goto(finalizedRevisionPath.replace(`exports=${archivedExport}`, `exports=${unusualExport}`));
+
+  await browser.click('.revision-record:not([open]) > summary');
+  await browser.pressKey("Enter");
+  await browser.pressKey("Enter");
+  assert.equal(await browser.evaluate("document.activeElement.closest('.revision-record').open"), true);
+  assert.deepEqual(await browser.evaluate("({ outline: getComputedStyle(document.activeElement).outlineStyle, ring: getComputedStyle(document.activeElement).boxShadow })"), {
+    outline: "solid",
+    ring: "rgb(13, 52, 43) 0px 0px 0px 6px",
+  });
   assert.match(await browser.evaluate("document.querySelector('.revision-history').innerText"), /Revis.o 01[\s\S]*PDF/);
-  await browser.click('[data-view-export="export-r1-pdf"]');
+  await browser.click('[data-view-export]');
   const preview = await browser.evaluate("document.querySelector('.archived-export-preview').innerText");
   assert.match(preview, /Exporta..o PDF da Revis.o 01/);
-  assert.match(preview, /Invent.rio completo/);
   assert.match(preview, /Nenhum arquivo real foi gerado/);
   await browser.click('[data-action="close-export-preview"]');
-  assert.equal(await browser.evaluate("document.activeElement.dataset.viewExport"), "export-r1-pdf");
+  assert.equal(await browser.evaluate("document.activeElement.dataset.viewExport"), 'export-r1-"pdf"]');
+});
+
+test("rascunho na aba de Exportacoes permanece rascunho apos recarregar", async () => {
+  const draftExportsPath = partialResultsPath.replace("inventorySection=results", "inventorySection=exports");
+  await browser.goto(draftExportsPath);
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o 01[\s\S]*Rascunho/);
+  const roundTrip = await browser.evaluate("location.pathname + location.search");
+  await browser.goto(roundTrip);
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o 01[\s\S]*Rascunho/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-action=\"generate-simulated-export\"]').disabled"), true);
+});
+
+test("deep link incompleto nao pode se declarar como Revisao final vigente", async () => {
+  await browser.goto(`${identifiedCyclePath}&inventorySection=exports&revisionStatus=final&currentRevision=1`);
+
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o 01[\s\S]*Rascunho/);
+  assert.doesNotMatch(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Somente leitura/);
+  assert.match(await browser.evaluate("location.search"), /revisionStatus=draft/);
+});
+
+test("Centro de Exportacao preserva ao menos um modulo selecionado", async () => {
+  await browser.goto(finalExportsPath);
+  const modules = ["identification", "production", "inputs", "results", "methodology", "traceability"];
+  for (const module of modules.slice(0, -1)) await browser.click(`[data-export-module="${module}"]`);
+  await browser.click('[data-export-module="traceability"]');
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-export-module][aria-pressed="true"]').length`), 1);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-export-module="traceability"]').getAttribute('aria-pressed')`), "true");
+});
+
+test("rotulo de escopo vindo do Ciclo e exibido como texto seguro", async () => {
+  const unsafeCrop = 'Soja<img id="scope-injection">';
+  const unsafeCycle = encodeURIComponent(JSON.stringify([{
+    number: 1,
+    plotCode: "A01",
+    crop: unsafeCrop,
+    season: "Verão 2026",
+    startDate: "2026-01-15",
+    endDate: "2026-05-20",
+    area: "180",
+    production: "612",
+    selectedStages: [],
+    stageInputs: {},
+  }]));
+  const path = finalExportsPath
+    .replace(`completedCycles=${completedPlotCycles}`, `completedCycles=${unsafeCycle}`)
+    .concat(`&exportScope=${encodeURIComponent(`crop:${unsafeCrop}`)}`);
+  await browser.goto(path);
+
+  assert.equal(await browser.evaluate("document.querySelector('#scope-injection')"), null);
+  assert.match(await browser.evaluate("document.querySelector('.export-center-heading > strong').innerText"), /Soja<img/);
 });
 
 test("Centro de Exportacao permanece contido e legivel nos viewports de trabalho", async () => {
@@ -1122,6 +1239,12 @@ test("controles selecionados do Centro de Exportacao mantem contraste minimo", a
   await browser.goto(finalExportsPath);
   assert.equal(await elementContrast('[data-export-format="pdf"]', '[data-export-format="pdf"]') >= 4.5, true);
   assert.equal(await elementContrast('[data-export-module="identification"]', '[data-export-module="identification"]') >= 4.5, true);
+  await browser.click('[data-export-format="pdf"]');
+  await browser.pressKey("Tab");
+  assert.deepEqual(await browser.evaluate("({ outline: getComputedStyle(document.activeElement).outlineStyle, ring: getComputedStyle(document.activeElement).boxShadow })"), {
+    outline: "solid",
+    ring: "rgb(13, 52, 43) 0px 0px 0px 6px",
+  });
 });
 
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {
