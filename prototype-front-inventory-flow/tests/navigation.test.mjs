@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, afterEach, before, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
 
 const HOST = "127.0.0.1";
 const PORT = 4183;
@@ -252,6 +252,13 @@ async function openBrowser() {
 
   return {
     click,
+    async emulateReducedMotion(reduced) {
+      await command("Emulation.setEmulatedMedia", {
+        media: "screen",
+        features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }],
+      });
+      await delay(100);
+    },
     evaluate,
     goto,
     pressKey,
@@ -283,6 +290,13 @@ before(async () => {
   browser = await openBrowser();
 });
 
+beforeEach(async () => {
+  if (!browser) return;
+  await browser.emulateReducedMotion(false);
+  await browser.goto("/");
+  await browser.evaluate("localStorage.clear()");
+});
+
 after(() => {
   browser?.close();
   server?.kill();
@@ -294,6 +308,41 @@ afterEach(async () => {
   await browser.resize(1440, 1000);
   await browser.evaluate("localStorage.clear()");
 });
+
+async function prepareInventoryFromProjects({ name, mode }) {
+  await browser.goto("/");
+  await browser.click('[data-project-id="cerrado-vivo"]');
+  await browser.click('[data-farm-id="fazenda-horizonte"]');
+  await browser.click('.farm-nav [data-tab="inventories"]');
+  await browser.click('[data-action="new-inventory"]');
+  await browser.setValue("#inventory-name", name);
+  await browser.setValue("#inventory-start", "2026-01-01");
+  await browser.setValue("#inventory-end", "2026-12-31");
+  await browser.click('[data-action="continue-inventory-identity"]');
+  await browser.click('[data-scope="all"]');
+  await browser.click(`[data-mode="${mode}"]`);
+  if (mode === "with-plots") await browser.click('[data-select-plot="A01"]');
+  await browser.click('[data-action="continue-inventory-scope"]');
+  await browser.click('[data-action="finish-inventory-preparation"]');
+}
+
+async function completeCycleThroughControls({ mode, crop, season, area, production }) {
+  if (mode === "with-plots") await browser.click('[data-cycle-plot="A01"]');
+  await browser.setValue("#cycle-crop", crop);
+  await browser.setValue("#cycle-season", season);
+  await browser.setValue("#cycle-start", "2026-01-15");
+  await browser.setValue("#cycle-end", "2026-05-20");
+  await browser.setValue("#cycle-area", area);
+  await browser.click('[data-action="continue-cycle-identification"]');
+  await browser.setValue("#cycle-production", production);
+  await browser.click('[data-action="continue-cycle-production"]');
+  await browser.click('[data-cycle-stage="fertilization"]');
+  await browser.setValue("#cycle-input-fertilization-name", "Ureia");
+  await browser.setValue("#cycle-input-fertilization-quantity", "82");
+  await browser.click('[data-action="continue-cycle-inputs"]');
+  await browser.click('[data-action="complete-cycle"]');
+  await browser.click('[data-action="end-cycle-entry"]');
+}
 
 test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", async () => {
   await browser.goto();
@@ -1604,6 +1653,155 @@ test("controles visiveis respondem a cliques reais de ponteiro", { timeout: 45_0
   }
   await browser.click('[data-action="future-document"]');
   assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /adicionado à fila local/);
+});
+
+test("percurso completo com Talhoes vai de Projeto a Exportacao e abre nova Revisao", { timeout: 30_000 }, async () => {
+  await prepareInventoryFromProjects({ name: "Inventário com Talhões 2026", mode: "with-plots" });
+  assert.match(await browser.evaluate("location.search"), /screen=first-cycle/);
+  assert.match(await browser.evaluate("location.search"), /plots=A01/);
+
+  await completeCycleThroughControls({
+    mode: "with-plots",
+    crop: "Soja",
+    season: "Verão 2026",
+    area: "180",
+    production: "612",
+  });
+  await browser.click('[data-inventory-section="results"]');
+  assert.equal(await browser.evaluate("document.querySelector('.inventory-results').dataset.resultState"), "final");
+  assert.match(await browser.evaluate("document.querySelector('.inventory-results').innerText"), /Resultado consolidado/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-results').innerText"), /Leitura por Talh.o/);
+  await browser.click('[data-action="preview-final-report"]');
+  assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /relat.rio consolidado/i);
+  await browser.click('[data-action="close-result-preview"]');
+
+  await browser.click('[data-inventory-section="exports"]');
+  await browser.setValue("#revision-note", "Finalização inicial demonstrativa");
+  await browser.click('[data-action="finalize-revision"]');
+  assert.match(await browser.evaluate("document.querySelector('.revision-status').innerText"), /Revis.o vigente 01[\s\S]*Somente leitura/);
+  await browser.click('[data-export-format="pdf"]');
+  await browser.click('[data-action="confirm-export-simulation"]');
+  await browser.click('[data-action="generate-simulated-export"]');
+  assert.match(await browser.evaluate("document.querySelector('.export-result').innerText"), /Exporta..o simulada confirmada[\s\S]*PDF/);
+
+  await browser.click('[data-action="create-correction"]');
+  const revisionText = await browser.evaluate("document.querySelector('.revision-status').innerText");
+  assert.match(revisionText, /Revis.o 02[\s\S]*Rascunho/);
+  assert.match(revisionText, /Revis.o vigente 01 permanece publicada/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('[data-view-revision=\"1\"]'))"), true);
+});
+
+test("percurso completo sem Talhoes chega a Exportacao sem residuos territoriais", { timeout: 30_000 }, async () => {
+  await prepareInventoryFromProjects({ name: "Inventário sem Talhões 2026", mode: "without-plots" });
+  assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /sem Talh.es/i);
+  assert.equal(await browser.evaluate("document.querySelector('[data-cycle-plot]')"), null);
+
+  await completeCycleThroughControls({
+    mode: "without-plots",
+    crop: "Soja",
+    season: "Verão 2026",
+    area: "420",
+    production: "1428",
+  });
+  await browser.click('[data-inventory-section="results"]');
+  const results = await browser.evaluate("document.querySelector('.inventory-results').innerText");
+  assert.match(results, /Resultado consolidado/);
+  assert.match(results, /Sem camada territorial/);
+  assert.doesNotMatch(results, /Leitura por Talh.o/);
+  assert.equal(await browser.evaluate("document.querySelector('[data-result-plot]')"), null);
+
+  await browser.click('[data-inventory-section="exports"]');
+  const scopes = await browser.evaluate("[...document.querySelectorAll('#export-scope option')].map((option) => option.value)");
+  assert.equal(scopes.some((scope) => scope.startsWith("plot:")), false);
+  assert.doesNotMatch(await browser.evaluate("document.querySelector('.export-center').innerText"), /Talh.o/);
+  await browser.setValue("#revision-note", "Finalização inicial sem recorte territorial");
+  await browser.click('[data-action="finalize-revision"]');
+  await browser.click('[data-export-format="icv"]');
+  await browser.click('[data-action="confirm-export-simulation"]');
+  await browser.click('[data-action="generate-simulated-export"]');
+  const exportResult = await browser.evaluate("document.querySelector('.export-result').innerText");
+  assert.match(exportResult, /Exporta..o simulada confirmada/);
+  assert.match(exportResult, /ICV/);
+  assert.doesNotMatch(exportResult, /Talh.o/);
+});
+
+test("conteudo e controles permanecem visiveis com movimento reduzido", async () => {
+  await browser.emulateReducedMotion(true);
+  const paths = [
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=identity",
+    `${identifiedCyclePath}&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs`,
+    partialResultsPath,
+    finalExportsPath,
+  ];
+
+  for (const pathname of paths) {
+    await browser.goto(pathname);
+    const visibility = await browser.evaluate(`(() => {
+      const candidates = [...document.querySelectorAll('main h1, main h2, main h3, main p, main button, main input, main select, main textarea')];
+      const hidden = candidates.filter((element) => {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0 || rect.width === 0 || rect.height === 0;
+      }).map((element) => element.textContent?.trim() || element.id);
+      const moving = [...document.querySelectorAll('.direction-mark')].map((element) => parseFloat(getComputedStyle(element).transitionDuration) || 0);
+      return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, hidden, moving };
+    })()`);
+    assert.equal(visibility.reduced, true);
+    assert.deepEqual(visibility.hidden, []);
+    assert.equal(visibility.moving.every((duration) => duration <= 0.001), true);
+  }
+});
+
+test("textos e controles respeitam limites de recorte nos viewports de trabalho", async () => {
+  const paths = [
+    "/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=identity",
+    `${identifiedCyclePath}&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs`,
+    partialResultsPath,
+    finalExportsPath,
+    `${withoutPlotsCompletedCyclePath}&cycleOutcome=entry-ended&inventorySection=exports`,
+  ];
+
+  for (const [width, height] of [[1440, 1000], [760, 900]]) {
+    await browser.resize(width, height);
+    for (const pathname of paths) {
+      await browser.goto(pathname);
+      const layout = await browser.evaluate(`(() => {
+        const visible = (element) => {
+          const style = getComputedStyle(element);
+          const rect = element.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+        };
+        const controlsOutside = [...document.querySelectorAll('button,input,select,textarea,a[href]')]
+          .filter(visible)
+          .filter((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.left < -1 || rect.right > innerWidth + 1;
+          })
+          .map((element) => element.textContent?.trim() || element.id);
+        const clippedText = [...document.querySelectorAll('h1,h2,h3,p,button,label,summary,strong,small')]
+          .filter(visible)
+          .flatMap((element) => {
+            const rect = element.getBoundingClientRect();
+            let ancestor = element.parentElement;
+            while (ancestor) {
+              const style = getComputedStyle(ancestor);
+              if (/(hidden|clip|auto|scroll)/.test(style.overflow + style.overflowX + style.overflowY)) {
+                const boundary = ancestor.getBoundingClientRect();
+                if (rect.left < boundary.left - 1 || rect.right > boundary.right + 1 || rect.top < boundary.top - 1 || rect.bottom > boundary.bottom + 1) {
+                  return [element.textContent?.trim().slice(0, 80) || element.tagName];
+                }
+              }
+              ancestor = ancestor.parentElement;
+            }
+            return [];
+          });
+        return { innerWidth, scrollWidth: document.documentElement.scrollWidth, controlsOutside, clippedText };
+      })()`);
+      assert.equal(layout.scrollWidth <= layout.innerWidth, true, `overflow horizontal em ${width}px para ${pathname}`);
+      assert.deepEqual(layout.controlsOutside, [], `controles fora do viewport em ${width}px para ${pathname}`);
+      assert.deepEqual(layout.clippedText, [], `texto cortado em ${width}px para ${pathname}`);
+    }
+  }
 });
 
 test("shell permanece dentro do viewport amplo e reduzido", async () => {

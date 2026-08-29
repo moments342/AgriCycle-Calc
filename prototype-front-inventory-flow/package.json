@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "capture:issue-11": "node scripts/capture-issue-11.mjs",
     "dev": "node server.mjs",
     "test": "node --test tests/*.test.mjs"
   }

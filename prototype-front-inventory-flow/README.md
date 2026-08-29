@@ -33,7 +33,9 @@ Esta fatia usa somente dados simulados e demonstra:
 - Resultados parciais acessíveis durante o preenchimento, com contagem explícita de Ciclos incluídos e pendências;
 - leitura consolidada da Fazenda por cultura, Talhão quando aplicável e Ciclo produtivo;
 - métricas mock claramente identificadas como demonstrativas, sem cálculo real de ICV;
-- relatório final e prévia de ICV bloqueados até todos os recortes aplicáveis estarem concluídos.
+- relatório final e prévia de ICV bloqueados até todos os recortes aplicáveis estarem concluídos;
+- Centro de Exportação único para PDF e ICV simulados, com escopo e módulos configuráveis;
+- Inventário finalizado somente leitura e correção por nova Revisão, preservando o histórico anterior.
 
 ## Executar
 
@@ -66,4 +68,21 @@ Nome, período, abrangência, cultura, modo, Talhões selecionados, ajustes ambi
 npm test
 ```
 
-O teste de aceitação usa o Chrome local para percorrer a seam pública no navegador.
+O teste de aceitação usa o Chrome local para percorrer a seam pública no navegador. A suíte inclui dois tracer bullets completos, um com Talhões e outro sem Talhões, partindo de Projetos e chegando a Resultados, Exportações e Revisão. Também cobre todos os controles visíveis, retomada, sobreposição, cópia de Etapas, movimento reduzido, foco, contraste e os viewports de trabalho de 1440 × 1000 e 760 × 900.
+
+## Registrar as capturas da issue #11
+
+```powershell
+npm run capture:issue-11
+```
+
+O comando inicia uma instância temporária em `127.0.0.1:4186`, usa somente o Chrome e os arquivos locais e grava 12 PNGs em `evidence/issue-11/`. Para cada modo territorial, as capturas registram:
+
+1. preparação;
+2. Ciclo produtivo;
+3. insumos;
+4. prévia parcial;
+5. resultado consolidado;
+6. Centro de Exportação.
+
+Os nomes começam com `com-talhoes-` ou `sem-talhoes-`, permitindo revisar lado a lado a presença ou a ausência correta da camada territorial.
