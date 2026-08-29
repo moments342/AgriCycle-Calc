@@ -350,6 +350,12 @@ const cycleStepLabels = {
   inputs: "Insumos",
   conclusion: "Conclusão",
 };
+const inventorySections = ["overview", "cycles", "results"];
+
+function inventorySectionFrom(searchParams) {
+  const section = searchParams.get("inventorySection") ?? "cycles";
+  return inventorySections.includes(section) ? section : "cycles";
+}
 
 const state = {
   projectId: params.get("project"),
@@ -369,7 +375,7 @@ const state = {
   dependentDataStarted: params.get("started") === "1",
   pendingMode: null,
   restartNotice: false,
-  inventorySection: ["overview", "results"].includes(params.get("inventorySection")) ? params.get("inventorySection") : "cycles",
+  inventorySection: inventorySectionFrom(params),
   cycleStep: params.get("cycleStep") ?? "identification",
   cycleDraft: createCycleDraft(params),
   completedCycles: createCompletedCycles(params),
@@ -380,6 +386,7 @@ const state = {
   cycleNumber: Math.max(1, Number(params.get("cycleNumber")) || 1),
   cycleOutcome: ["plot-completed", "entry-ended"].includes(params.get("cycleOutcome")) ? params.get("cycleOutcome") : null,
   autosaveStatus: "idle",
+  resultPreview: null,
 };
 
 const autosaveKeyPrefix = "agricycle.prototype.inventory";
@@ -712,6 +719,7 @@ function navigate({ projectId = null, farmId = null, tab = "overview" }, replace
   state.searchOpen = false;
   state.profileOpen = false;
   state.selectedPlot = null;
+  state.resultPreview = null;
   updateUrl(replace);
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -728,6 +736,7 @@ function openNewInventory() {
   state.dependentDataStarted = false;
   state.pendingMode = null;
   state.restartNotice = false;
+  state.resultPreview = null;
   state.inventorySection = "cycles";
   state.completedCycles = [];
   state.stageCopies = [];
@@ -1449,12 +1458,9 @@ function cyclesIncludedInResults() {
   return cycles.sort((first, second) => first.number - second.number);
 }
 
-function resultsAreConsolidated(cycles) {
-  if (!cycles.length || !state.cycleOutcome) return false;
-  if (state.inventoryDraft.territorialMode === "without-plots") return state.cycleOutcome === "entry-ended";
-  const completedPlots = new Set(cycles.map((cycle) => cycle.plotCode).filter(Boolean));
-  return state.inventoryDraft.selectedPlots.length > 0
-    && state.inventoryDraft.selectedPlots.every((code) => completedPlots.has(code));
+function resultsAreConsolidated(cycles, farm) {
+  return cycles.length > 0
+    && buildInventoryOverviewEntries(farm).every((entry) => entry.status === "Concluído");
 }
 
 function resultCycleRow(cycle, withPlots) {
@@ -1480,9 +1486,19 @@ function resultPlotDrilldown(cycles, farm) {
   }).join("");
 }
 
+function resultPreviewDialog(cycles, farm) {
+  if (!state.resultPreview) return "";
+  const isIcv = state.resultPreview === "icv";
+  const title = isIcv ? "Prévia simulada do ICV" : "Prévia do relatório consolidado";
+  return `<div class="result-preview-backdrop"><section class="result-preview" data-preview-type="${state.resultPreview}" role="dialog" aria-modal="true" aria-labelledby="result-preview-title">
+    <header><div><h3 id="result-preview-title" tabindex="-1">${title}</h3><p>${farm.name} · ${escapeHtml(state.inventoryDraft.startDate)} a ${escapeHtml(state.inventoryDraft.endDate)}</p></div><button class="text-action" data-action="close-result-preview" aria-label="Fechar ${title}">Fechar</button></header>
+    <div class="result-preview-body"><p>${isIcv ? "Inventário demonstrativo dos fluxos incluídos, sem execução de metodologia ou cálculo real." : "Síntese demonstrativa dos Ciclos concluídos e das métricas mock revisadas nesta interface."}</p><dl><div><dt>Escopo</dt><dd>${state.inventoryDraft.territorialMode === "with-plots" ? `${state.inventoryDraft.selectedPlots.length} Talhões` : "Fazenda sem Talhões"}</dd></div><div><dt>Ciclos incluídos</dt><dd>${cycles.length}</dd></div><div><dt>Persistência</dt><dd>Somente navegador local</dd></div></dl><div class="result-preview-cycles">${cycles.map((cycle) => `<div><span>Ciclo ${String(cycle.number).padStart(2, "0")}</span><strong>${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</strong><small>${escapeHtml(formatCycleValue(cycle.production))} t informadas</small></div>`).join("")}</div><p class="result-preview-disclaimer">Prévia visual simulada. Nenhum arquivo real foi gerado.</p></div>
+  </section></div>`;
+}
+
 function inventoryResults(farm) {
   const cycles = cyclesIncludedInResults();
-  const consolidated = resultsAreConsolidated(cycles);
+  const consolidated = resultsAreConsolidated(cycles, farm);
   const withPlots = state.inventoryDraft.territorialMode === "with-plots";
   const pending = buildInventoryOverviewEntries(farm).filter((entry) => entry.status !== "Concluído").length;
   const production = cycles.reduce((total, cycle) => total + (Number(String(cycle.production).replace(",", ".")) || 0), 0);
@@ -1497,6 +1513,7 @@ function inventoryResults(farm) {
     <section class="result-breakdown" aria-labelledby="result-crops-title"><h3 id="result-crops-title">Leitura por cultura e Ciclo</h3>${cycles.length ? resultCropDrilldown(cycles, withPlots) : '<p class="result-empty">Conclua ao menos um Ciclo para incluir métricas nesta leitura.</p>'}</section>
     ${withPlots ? `<section class="result-breakdown" aria-labelledby="result-plots-title"><h3 id="result-plots-title">Leitura por Talhão e Ciclo</h3>${resultPlotDrilldown(cycles, farm)}</section>` : ""}
     <section class="result-deliverables" aria-labelledby="result-deliverables-title"><div><h3 id="result-deliverables-title">Entregas finais</h3><p>${consolidated ? "O cadastro de Ciclos está completo neste cenário simulado." : "Relatório final e ICV permanecem indisponíveis enquanto houver pendências."}</p></div><div><button class="secondary-action" data-action="preview-icv" ${consolidated ? "" : "disabled"}>${consolidated ? "Abrir prévia do ICV" : "ICV indisponível"}</button><button class="primary-action" data-action="preview-final-report" ${consolidated ? "" : "disabled"}>${consolidated ? "Abrir relatório consolidado" : "Relatório final indisponível"}</button></div></section>
+    ${consolidated ? resultPreviewDialog(cycles, farm) : ""}
   </section>`;
 }
 
@@ -1680,8 +1697,10 @@ document.addEventListener("click", (event) => {
   }
   if (target.dataset.inventorySection) {
     state.inventorySection = target.dataset.inventorySection;
+    state.resultPreview = null;
     updateUrl();
     render();
+    document.querySelector(`[data-inventory-section="${state.inventorySection}"]`)?.focus();
     return;
   }
   if (target.dataset.action === "resume-current-cycle") {
@@ -1689,6 +1708,19 @@ document.addEventListener("click", (event) => {
     updateUrl();
     render();
     document.querySelector("#cycle-step-title")?.focus();
+    return;
+  }
+  if (["preview-icv", "preview-final-report"].includes(target.dataset.action)) {
+    state.resultPreview = target.dataset.action === "preview-icv" ? "icv" : "report";
+    render();
+    document.querySelector("#result-preview-title")?.focus();
+    return;
+  }
+  if (target.dataset.action === "close-result-preview") {
+    const previousPreview = state.resultPreview;
+    state.resultPreview = null;
+    render();
+    document.querySelector(`[data-action="${previousPreview === "icv" ? "preview-icv" : "preview-final-report"}"]`)?.focus();
     return;
   }
   if (target.dataset.action === "resolve-cycle-pending") {
@@ -2147,10 +2179,15 @@ document.addEventListener("click", (event) => {
     "future-plot": "Cadastro simulado reservado para a preparação do Inventário.",
     "future-document": "Documento simulado adicionado à fila local.",
     "open-document": "Pré-visualização simulada aberta. Nenhum arquivo real foi acessado.",
-    "preview-icv": "Prévia simulada do ICV aberta. Nenhum cálculo ou arquivo real foi gerado.",
-    "preview-final-report": "Relatório consolidado simulado aberto. Nenhum arquivo real foi gerado.",
   };
   if (messages[target.dataset.action]) showToast(messages[target.dataset.action]);
+});
+
+document.addEventListener("keydown", (event) => {
+  const summary = event.target.closest(".result-drilldown > summary");
+  if (!summary || !["Enter", " "].includes(event.key)) return;
+  event.preventDefault();
+  summary.parentElement.open = !summary.parentElement.open;
 });
 
 document.addEventListener("input", (event) => {
@@ -2230,7 +2267,8 @@ window.addEventListener("popstate", () => {
   state.dependentDataStarted = next.get("started") === "1";
   state.pendingMode = null;
   state.environmentAdjustmentOpen = next.get("adjust") === "1";
-  state.inventorySection = ["overview", "results"].includes(next.get("inventorySection")) ? next.get("inventorySection") : "cycles";
+  state.inventorySection = inventorySectionFrom(next);
+  state.resultPreview = null;
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);

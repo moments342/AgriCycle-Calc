@@ -171,10 +171,23 @@ async function openBrowser() {
     await delay(90);
   }
 
+  async function pressKey(key) {
+    const keys = {
+      Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 },
+      Space: { key: " ", code: "Space", windowsVirtualKeyCode: 32 },
+    };
+    const descriptor = keys[key];
+    assert.ok(descriptor, `tecla nao suportada: ${key}`);
+    await command("Input.dispatchKeyEvent", { type: "rawKeyDown", ...descriptor });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", ...descriptor });
+    await delay(90);
+  }
+
   return {
     click,
     evaluate,
     goto,
+    pressKey,
     setValue,
     type,
     async resize(width, height) {
@@ -868,8 +881,17 @@ test("Resultados parciais ficam acessiveis e explicam ciclos incluidos e pendenc
 
   await browser.click('[data-result-crop="Soja"] > summary');
   assert.match(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').innerText`), /Ciclo 01/);
+  await browser.evaluate(`document.querySelector('[data-result-crop="Soja"] > summary').focus()`);
+  await browser.pressKey("Enter");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').open`), false);
+  await browser.pressKey("Space");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-result-crop="Soja"]').open`), true);
   await browser.click('[data-result-plot="A01"] > summary');
   assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="A01"]').innerText`), /Ciclo 01/);
+
+  await browser.click('[data-inventory-section="cycles"]');
+  await browser.click('[data-inventory-section="results"]');
+  assert.equal(await browser.evaluate("document.activeElement.dataset.inventorySection"), "results");
 });
 
 test("Resultados consolidados destravam relatorio e ICV com drilldown por cultura Talhao e Ciclo", async () => {
@@ -895,7 +917,17 @@ test("Resultados consolidados destravam relatorio e ICV com drilldown por cultur
   assert.match(await browser.evaluate(`document.querySelector('[data-result-plot="B02"]').innerText`), /Milho/);
 
   await browser.click('[data-action="preview-final-report"]');
-  assert.match(await browser.evaluate("document.querySelector('#toast-region').innerText"), /Nenhum arquivo real foi gerado/);
+  assert.equal(await browser.evaluate("document.querySelector('.result-preview').dataset.previewType"), "report");
+  assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Pr.via do relat.rio consolidado/);
+  assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Nenhum arquivo real foi gerado/);
+  assert.equal(await browser.evaluate("document.activeElement.id"), "result-preview-title");
+  await browser.click('[data-action="close-result-preview"]');
+  assert.equal(await browser.evaluate("document.querySelector('.result-preview')"), null);
+  assert.equal(await browser.evaluate("document.activeElement.dataset.action"), "preview-final-report");
+  await browser.click('[data-action="preview-icv"]');
+  assert.equal(await browser.evaluate("document.querySelector('.result-preview').dataset.previewType"), "icv");
+  assert.match(await browser.evaluate("document.querySelector('.result-preview').innerText"), /Pr.via simulada do ICV/);
+  await browser.click('[data-action="close-result-preview"]');
 
   for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
     await browser.resize(width, height);
@@ -903,6 +935,14 @@ test("Resultados consolidados destravam relatorio e ICV com drilldown por cultur
     assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Resultados transbordaram em ${width}px`);
     assert.equal(layout.resultsWidth <= layout.innerWidth, true, `Resultados ficaram fora do viewport em ${width}px`);
   }
+});
+
+test("ultimo Ciclo concluido destrava o consolidado sem exigir encerramento adicional", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=B02&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=164&cycleProduction=540&cycleStep=conclusion&cycleStatus=completed&inventorySection=results`);
+
+  assert.equal(await browser.evaluate("document.querySelector('.inventory-results').dataset.resultState"), "final");
+  assert.match(await browser.evaluate("document.querySelector('.result-state').innerText"), /Resultado consolidado/);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="preview-final-report"]').disabled`), false);
 });
 
 test("Resultados sem Talhoes consolidam na Fazenda e escondem a camada territorial", async () => {
