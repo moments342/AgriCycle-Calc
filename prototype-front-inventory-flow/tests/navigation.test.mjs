@@ -97,6 +97,18 @@ async function elementContrast(foregroundSelector, backgroundSelector) {
   return contrastRatio(colors.foreground, colors.background);
 }
 
+async function stateContrasts(foregroundSelector, backgroundSelector, states) {
+  const colors = await browser.evaluate(`(() => {
+    const foreground = document.querySelector(${JSON.stringify(foregroundSelector)});
+    const background = getComputedStyle(document.querySelector(${JSON.stringify(backgroundSelector)})).backgroundColor;
+    return ${JSON.stringify(states)}.map((state) => {
+      foreground.dataset.state = state;
+      return { state, foreground: getComputedStyle(foreground).color, background };
+    });
+  })()`);
+  return colors.map(({ state, foreground, background }) => ({ state, ratio: contrastRatio(foreground, background) }));
+}
+
 async function openBrowser() {
   const profile = await mkdtemp(path.join(tmpdir(), "agricycle-inventory-prototype-"));
   const debuggingPort = 9333;
@@ -800,26 +812,7 @@ test("indicador de autosave mantem contraste legivel nas superficies clara e esc
   ];
   for (const [path, indicatorSelector, surfaceSelector] of surfaces) {
     await browser.goto(path);
-    const contrasts = await browser.evaluate(`(() => {
-      const parse = (color) => color.match(/\\d+(?:\\.\\d+)?/g).slice(0, 3).map(Number);
-      const luminance = (color) => {
-        const channels = parse(color).map((value) => {
-          const normalized = value / 255;
-          return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-      };
-      const ratio = (first, second) => {
-        const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
-        return (values[0] + 0.05) / (values[1] + 0.05);
-      };
-      const indicator = document.querySelector(${JSON.stringify(indicatorSelector)});
-      const background = getComputedStyle(document.querySelector(${JSON.stringify(surfaceSelector)})).backgroundColor;
-      return ["idle", "saving", "saved", "error"].map((state) => {
-        indicator.dataset.state = state;
-        return { state, ratio: ratio(getComputedStyle(indicator).color, background) };
-      });
-    })()`);
+    const contrasts = await stateContrasts(indicatorSelector, surfaceSelector, ["idle", "saving", "saved", "error"]);
     assert.equal(contrasts.every(({ ratio }) => ratio >= 4.5), true, JSON.stringify(contrasts));
   }
 });
