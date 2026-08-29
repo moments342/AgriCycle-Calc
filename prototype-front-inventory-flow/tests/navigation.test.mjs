@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 
 const HOST = "127.0.0.1";
 const PORT = 4183;
@@ -178,6 +178,13 @@ before(async () => {
 after(() => {
   browser?.close();
   server?.kill();
+});
+
+afterEach(async () => {
+  if (!browser) return;
+  await browser.goto("/");
+  await browser.resize(1440, 1000);
+  await browser.evaluate("localStorage.clear()");
 });
 
 test("Assistente tecnico navega de Projetos ate o ambiente isolado da Fazenda", async () => {
