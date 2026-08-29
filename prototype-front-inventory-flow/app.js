@@ -369,6 +369,7 @@ const state = {
   dependentDataStarted: params.get("started") === "1",
   pendingMode: null,
   restartNotice: false,
+  inventorySection: params.get("inventorySection") === "overview" ? "overview" : "cycles",
   cycleStep: params.get("cycleStep") ?? "identification",
   cycleDraft: createCycleDraft(params),
   completedCycles: createCompletedCycles(params),
@@ -378,7 +379,77 @@ const state = {
   cyclePeriodConflict: false,
   cycleNumber: Math.max(1, Number(params.get("cycleNumber")) || 1),
   cycleOutcome: ["plot-completed", "entry-ended"].includes(params.get("cycleOutcome")) ? params.get("cycleOutcome") : null,
+  autosaveStatus: "idle",
 };
+
+const autosaveKeyPrefix = "agricycle.prototype.inventory";
+
+function autosaveKey(projectId, farmId) {
+  return `${autosaveKeyPrefix}:${projectId}:${farmId}`;
+}
+
+function readSavedInventory(projectId, farmId) {
+  if (!projectId || !farmId) return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(autosaveKey(projectId, farmId)) ?? "null");
+    if (!parsed || typeof parsed.path !== "string") return null;
+    const url = new URL(parsed.path, window.location.origin);
+    if (url.origin !== window.location.origin
+      || url.searchParams.get("project") !== projectId
+      || url.searchParams.get("farm") !== farmId
+      || !["inventory-preparation", "first-cycle"].includes(url.searchParams.get("screen"))) return null;
+    return { ...parsed, path: `${url.pathname}${url.search}` };
+  } catch {
+    return null;
+  }
+}
+
+function updateAutosaveIndicator() {
+  const indicator = document.querySelector("#autosave-indicator");
+  if (!indicator) return;
+  indicator.dataset.state = state.autosaveStatus;
+  indicator.textContent = state.autosaveStatus === "saving"
+    ? "Salvando alterações..."
+    : state.autosaveStatus === "saved" ? "Salvo neste navegador" : "Salvamento automático local";
+}
+
+function scheduleAutosave() {
+  if (!state.projectId || !state.farmId || !["inventory-preparation", "first-cycle"].includes(state.screen)) return;
+  state.autosaveStatus = "saving";
+  updateAutosaveIndicator();
+  window.clearTimeout(scheduleAutosave.timeout);
+  scheduleAutosave.timeout = window.setTimeout(() => {
+    const currentStep = cycleSteps.includes(state.cycleStep) ? state.cycleStep : "identification";
+    const status = state.cycleDraft.status === "completed"
+      ? "Concluído"
+      : hasDependentCycleData() || state.screen === "first-cycle" ? "Em preenchimento" : "Não iniciado";
+    const saved = {
+      path: `${window.location.pathname}${window.location.search}`,
+      inventoryName: state.inventoryDraft.name || "Inventário demonstrativo",
+      startDate: state.inventoryDraft.startDate,
+      endDate: state.inventoryDraft.endDate,
+      status,
+      cycleNumber: state.cycleNumber,
+      cycleStep: currentStep,
+      cycleStepLabel: cycleStepLabels[currentStep],
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(autosaveKey(state.projectId, state.farmId), JSON.stringify(saved));
+      state.autosaveStatus = "saved";
+    } catch {
+      state.autosaveStatus = "error";
+    }
+    updateAutosaveIndicator();
+  }, 180);
+}
+
+function autosaveIndicator() {
+  const text = state.autosaveStatus === "saving"
+    ? "Salvando alterações..."
+    : state.autosaveStatus === "saved" ? "Salvo neste navegador" : "Salvamento automático local";
+  return `<span class="autosave-indicator" id="autosave-indicator" data-state="${state.autosaveStatus}" role="status" aria-live="polite">${text}</span>`;
+}
 
 function isPositiveDecimal(value) {
   const normalized = String(value).trim().replace(",", ".");
@@ -501,6 +572,29 @@ function hasDependentCycleData() {
   );
 }
 
+function currentCycleHasProgress() {
+  const cycle = state.cycleDraft;
+  const cropWasEntered = Boolean(cycle.crop) && (
+    state.inventoryDraft.cropScope !== "specific"
+    || cycle.crop !== state.inventoryDraft.specificCrop
+  );
+  return Boolean(
+    state.cycleStep !== "identification"
+    || state.cycleNumber > 1
+    || cycle.status === "completed"
+    || cropWasEntered
+    || cycle.plotCode
+    || cycle.season
+    || cycle.startDate
+    || cycle.endDate
+    || cycle.area
+    || cycle.production
+    || cycle.productivity
+    || cycle.moisture
+    || cycle.selectedStages.length
+  );
+}
+
 function restoreCustomPlotsToFarm() {
   const project = projects.find((item) => item.id === state.projectId);
   const farm = project?.farms.find((item) => item.id === state.farmId);
@@ -577,6 +671,7 @@ function updateUrl(replace = false) {
     if (state.stageCopies.length) next.set("stageCopies", JSON.stringify(state.stageCopies));
   }
   if (state.screen === "first-cycle") {
+    if (state.inventorySection === "overview") next.set("inventorySection", "overview");
     next.set("cycleStep", state.cycleStep);
     if (state.cycleNumber > 1) next.set("cycleNumber", String(state.cycleNumber));
     if (state.cycleOutcome) next.set("cycleOutcome", state.cycleOutcome);
@@ -609,6 +704,7 @@ function updateUrl(replace = false) {
   if (state.screen === "inventory-preparation" && state.environmentAdjustmentOpen) next.set("adjust", "1");
   const url = next.size ? `?${next}` : window.location.pathname;
   history[replace ? "replaceState" : "pushState"](null, "", url);
+  scheduleAutosave();
 }
 
 function navigate({ projectId = null, farmId = null, tab = "overview" }, replace = false) {
@@ -635,6 +731,7 @@ function openNewInventory() {
   state.dependentDataStarted = false;
   state.pendingMode = null;
   state.restartNotice = false;
+  state.inventorySection = "cycles";
   state.completedCycles = [];
   state.stageCopies = [];
   state.stageCopyDraft = null;
@@ -652,7 +749,7 @@ function showToast(message) {
 }
 
 function renderStatusBadge(inventoryStatus) {
-  const tone = inventoryStatus === "Finalizado" ? "done" : inventoryStatus === "Pronto para revisar" ? "review" : "active";
+  const tone = ["Finalizado", "Concluído"].includes(inventoryStatus) ? "done" : inventoryStatus === "Pronto para revisar" ? "review" : "active";
   return `<span class="status status-${tone}">${inventoryStatus}</span>`;
 }
 
@@ -747,7 +844,18 @@ function farmNav(farm) {
 }
 
 function overviewTab(farm) {
-  const current = farm.inventories[0];
+  const saved = readSavedInventory(state.projectId, farm.id);
+  const current = saved ? {
+    name: saved.inventoryName,
+    period: saved.startDate && saved.endDate ? `${saved.startDate} a ${saved.endDate}` : "Período em preparação",
+    scope: "Cenário salvo localmente",
+    status: saved.status,
+    version: "rascunho",
+  } : farm.inventories[0];
+  const resumePoint = saved
+    ? `Último ponto salvo: Ciclo ${String(saved.cycleNumber).padStart(2, "0")} · ${saved.cycleStepLabel}.`
+    : "Último ponto simulado: preparação do escopo territorial.";
+  const resumeAction = saved ? "resume-saved-inventory" : "future-inventory";
   return `<section class="farm-content" aria-labelledby="farm-page-title">
     <div class="farm-page-heading"><div><span class="context-label">Visão geral</span><h1 id="farm-page-title">Bom trabalho começa pelo contexto certo.</h1><p>Retome um Inventário ou confira a estrutura permanente da ${farm.name}.</p></div><span class="updated-note">Atualizado ${farm.updated.toLowerCase()}</span></div>
     <section class="farm-summary-strip">
@@ -759,7 +867,7 @@ function overviewTab(farm) {
     <div class="overview-grid">
       <article class="resume-panel">
         <div class="panel-heading"><div>${agriMark("inventory", 22)}<span><small>Retomar trabalho</small><h2>${current?.name ?? "Nenhum Inventário iniciado"}</h2></span></div>${current ? renderStatusBadge(current.status) : ""}</div>
-        ${current ? `<div class="inventory-route"><span><small>Período</small><strong>${current.period}</strong></span><span><small>Abrangência</small><strong>${current.scope}</strong></span><span><small>Versão</small><strong>${current.version}</strong></span></div><div class="resume-footer"><p>Último ponto simulado: preparação do escopo territorial.</p><button class="primary-action" data-action="future-inventory">Continuar Inventário ${directionMark()}</button></div>` : `<p>Esta Fazenda ainda não possui Inventários. A criação será demonstrada no próximo ticket.</p>`}
+        ${current ? `<div class="inventory-route"><span><small>Período</small><strong>${current.period}</strong></span><span><small>Abrangência</small><strong>${current.scope}</strong></span><span><small>Versão</small><strong>${current.version}</strong></span></div><div class="resume-footer"><p>${escapeHtml(resumePoint)}</p><button class="primary-action" data-action="${resumeAction}">${saved ? "Retomar exatamente daqui" : "Continuar Inventário"} ${directionMark()}</button></div>` : `<p>Esta Fazenda ainda não possui Inventários. A criação será demonstrada no próximo ticket.</p>`}
       </article>
       <article class="farm-record">
         <div class="record-heading"><span>Ficha da Fazenda</span><strong>Cadastro permanente</strong></div>
@@ -910,6 +1018,7 @@ function inventoryPreparationScreen(project, farm) {
       { label: farm.name, route: "farm" },
       { label: "Novo Inventário" },
     ])}
+    <div class="preparation-autosave">${autosaveIndicator()}</div>
     <section class="preparation-shell">
       <aside class="preparation-rail">
         <span class="context-label">Preparação única</span>
@@ -1201,6 +1310,8 @@ function completedCyclesPanel() {
 function cycleCompletedStep() {
   const cycle = state.cycleDraft;
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
+  const currentPlotIndex = state.inventoryDraft.selectedPlots.indexOf(cycle.plotCode);
+  const nextPlotCode = currentPlotIndex >= 0 ? state.inventoryDraft.selectedPlots[currentPlotIndex + 1] : null;
   const overlapSummary = Object.entries(cycle.overlapDecisions ?? {})
     .filter(([, occupation]) => overlapOccupationLabels[occupation])
     .map(([number, occupation]) => formatOverlapRelation(number, occupation));
@@ -1209,7 +1320,9 @@ function cycleCompletedStep() {
     <div><strong>Ciclo produtivo concluído</strong><h2 id="cycle-step-title">${escapeHtml(cycle.crop)} · ${escapeHtml(cycle.season)}</h2><p>O ciclo agora faz parte do progresso ${withoutPlots ? "da Fazenda" : "deste Talhão"}. Escolha como continuar sem retornar à Visão geral.</p>${overlapSummary.length ? `<div class="cycle-completed-overlap"><span>Ocupação simultânea</span><strong>${overlapSummary.map(escapeHtml).join("; ")}</strong></div>` : ""}</div>
     <div class="cycle-next-actions">
       <button class="primary-action" data-action="${withoutPlots ? "add-cycle-to-farm" : "add-cycle-same-plot"}">Adicionar outro ciclo ${withoutPlots ? "na Fazenda" : "neste Talhão"} ${directionMark()}</button>
-      ${withoutPlots ? "" : `<button class="next-action" data-action="complete-current-plot"><strong>Concluir este Talhão</strong><span>Fechar ${escapeHtml(cycle.plotCode)} e seguir para o próximo recorte.</span></button>`}
+      ${withoutPlots ? "" : nextPlotCode
+    ? `<button class="next-action" data-action="add-cycle-next-plot"><strong>Próximo Talhão</strong><span>Concluir ${escapeHtml(cycle.plotCode)} e abrir ${escapeHtml(nextPlotCode)} em um novo Ciclo.</span></button>`
+    : `<button class="next-action" data-action="complete-current-plot"><strong>Concluir este Talhão</strong><span>Fechar ${escapeHtml(cycle.plotCode)}; todos os recortes selecionados foram percorridos.</span></button>`}
       <button class="next-action" data-action="end-cycle-entry"><strong>Encerrar o cadastro</strong><span>Manter o restante do Inventário como trabalho pendente.</span></button>
     </div>
   </div>`;
@@ -1264,6 +1377,55 @@ function cyclePresentation(farm, cycleCrops) {
   };
 }
 
+function inventoryLocalNav() {
+  const item = (section, label) => `<button class="${state.inventorySection === section ? "active" : ""}" data-inventory-section="${section}" ${state.inventorySection === section ? 'aria-current="page"' : ""}>${label}</button>`;
+  return `<nav class="inventory-local-nav" aria-label="Áreas do Inventário">${item("overview", "Visão geral")}<span>Escopo e contexto</span>${item("cycles", "Ciclos produtivos")}<span>Resultados</span><span>Exportações</span></nav>`;
+}
+
+function inventoryOverview(farm) {
+  const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
+  const completed = state.completedCycles.map((cycle) => ({
+    key: `cycle-${cycle.number}`,
+    title: `Ciclo ${String(cycle.number).padStart(2, "0")}`,
+    description: `${cycle.crop || "Cultura não informada"}${withoutPlots ? "" : ` · Talhão ${cycle.plotCode || "não informado"}`}`,
+    status: "Concluído",
+  }));
+  const currentWasArchived = state.completedCycles.some((cycle) => cycle.number === state.cycleNumber);
+  const currentStatus = state.cycleDraft.status === "completed"
+    ? "Concluído"
+    : currentCycleHasProgress() ? "Em preenchimento" : "Não iniciado";
+  const current = state.cycleOutcome || currentWasArchived ? [] : [{
+    key: `cycle-${state.cycleNumber}`,
+    title: `Ciclo ${String(state.cycleNumber).padStart(2, "0")}`,
+    description: `${state.cycleDraft.crop || "Cultura a informar"}${withoutPlots ? ` · ${farm.name}` : ` · ${state.cycleDraft.plotCode ? `Talhão ${state.cycleDraft.plotCode}` : "Talhão a escolher"}`}`,
+    status: currentStatus,
+    current: true,
+  }];
+  const occupiedPlots = new Set([
+    ...state.completedCycles.map((cycle) => cycle.plotCode),
+    state.cycleDraft.plotCode,
+  ].filter(Boolean));
+  const pendingPlots = withoutPlots ? [] : state.inventoryDraft.selectedPlots
+    .filter((code) => !occupiedPlots.has(code))
+    .map((code) => {
+      const plot = farm.plots.find((candidate) => candidate.code === code)
+        ?? state.inventoryDraft.customPlots.find((candidate) => candidate.code === code);
+      return {
+        key: `plot-${code}`,
+        title: `Talhão ${code}`,
+        description: plot?.name || "Recorte participante",
+        status: "Não iniciado",
+      };
+    });
+  const entries = [...completed, ...current, ...pendingPlots];
+  const statuses = ["Concluído", "Em preenchimento", "Não iniciado"];
+  const count = (status) => entries.filter((entry) => entry.status === status).length;
+  return `<section class="inventory-overview" aria-labelledby="inventory-overview-title">
+    <div class="inventory-overview-heading"><div><span>Visão geral</span><h2 id="inventory-overview-title">Acompanhe o preenchimento sem interromper o Ciclo.</h2><p>Este resumo é opcional. Você pode voltar diretamente ao ponto atual ou localizar a primeira pendência obrigatória.</p></div><div class="inventory-overview-summary" aria-label="Resumo dos estados">${statuses.map((status) => `<span><strong>${count(status)}</strong> ${status.toLocaleLowerCase("pt-BR")}</span>`).join("")}</div></div>
+    <div class="inventory-progress-list">${entries.map((entry) => `<article class="inventory-progress-card" data-progress-entry="${entry.key}"><div><span>${escapeHtml(entry.title)}</span><strong>${escapeHtml(entry.description)}</strong></div><span class="inventory-progress-state" data-status="${entry.status}">${entry.status}</span>${entry.current ? `<div class="inventory-progress-actions">${entry.status === "Concluído" ? "" : '<button class="text-action" data-action="resolve-cycle-pending">Primeira pendência obrigatória</button>'}<button class="primary-action" data-action="resume-current-cycle">Retomar Ciclo ${directionMark()}</button></div>` : ""}</article>`).join("")}</div>
+  </section>`;
+}
+
 function firstCycleScreen(project, farm) {
   const draft = state.inventoryDraft;
   const cycleCrops = cycleCropsForInventory();
@@ -1282,13 +1444,13 @@ function firstCycleScreen(project, farm) {
     ])}
     <section class="inventory-header">
       <div><span class="context-label">Inventário em preparação</span><h1>${escapeHtml(draft.name || "Inventário demonstrativo")}</h1><p>${draft.startDate || "01/01/2026"} a ${draft.endDate || "31/12/2026"} · ${draft.cropScope === "specific" ? draft.specificCrop : "Todas as culturas"}</p></div>
-      <div class="inventory-state"><span>Ciclo ${String(state.cycleNumber).padStart(2, "0")}</span><strong>${presentation.status}</strong></div>
+      <div class="inventory-header-status">${autosaveIndicator()}<div class="inventory-state"><span>Ciclo ${String(state.cycleNumber).padStart(2, "0")}</span><strong>${presentation.status}</strong></div></div>
     </section>
-    <div class="inventory-local-nav" aria-label="Áreas do Inventário"><span>Visão geral</span><span>Escopo e contexto</span><strong>Ciclos produtivos</strong><span>Resultados</span><span>Exportações</span></div>
-    <div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
-    ${completedCyclesPanel()}
-    ${cycleSoilContext()}
-    <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>
+    ${inventoryLocalNav()}
+    ${state.inventorySection === "overview" ? inventoryOverview(farm) : `<div class="cycle-progress" aria-label="Percurso do Ciclo">${progress}</div>
+      ${completedCyclesPanel()}
+      ${cycleSoilContext()}
+      <section class="cycle-shell" aria-labelledby="cycle-step-title">${presentation.content}</section>`}
   </main>`;
 }
 
@@ -1432,6 +1594,51 @@ document.addEventListener("click", (event) => {
     state.profileOpen = !state.profileOpen;
     state.searchOpen = false;
     render();
+    return;
+  }
+  if (target.dataset.action === "resume-saved-inventory") {
+    const saved = readSavedInventory(state.projectId, state.farmId);
+    if (saved) window.location.assign(saved.path);
+    return;
+  }
+  if (target.dataset.inventorySection) {
+    state.inventorySection = target.dataset.inventorySection;
+    updateUrl();
+    render();
+    return;
+  }
+  if (target.dataset.action === "resume-current-cycle") {
+    state.inventorySection = "cycles";
+    updateUrl();
+    render();
+    document.querySelector("#cycle-step-title")?.focus();
+    return;
+  }
+  if (target.dataset.action === "resolve-cycle-pending") {
+    state.inventorySection = "cycles";
+    const identification = cycleIdentificationErrors();
+    if (identification.errors.length) {
+      state.cycleStep = "identification";
+      state.cycleErrors = identification.errors;
+      state.cyclePeriodConflict = identification.outsideInventory;
+      updateUrl();
+      render();
+      focusFirstInvalidCycleField();
+      return;
+    }
+    const production = cycleProductionErrors();
+    if (production.length) {
+      state.cycleStep = "production";
+      state.cycleErrors = production;
+      state.cyclePeriodConflict = false;
+      updateUrl();
+      render();
+      document.querySelector("#cycle-production")?.focus();
+      return;
+    }
+    updateUrl();
+    render();
+    document.querySelector("#cycle-step-title")?.focus();
     return;
   }
   if (target.dataset.action === "new-inventory") {
@@ -1715,6 +1922,18 @@ document.addEventListener("click", (event) => {
     window.scrollTo({ top: 0, behavior: "auto" });
     return;
   }
+  if (target.dataset.action === "add-cycle-next-plot") {
+    const currentPlotIndex = state.inventoryDraft.selectedPlots.indexOf(state.cycleDraft.plotCode);
+    const nextPlotCode = state.inventoryDraft.selectedPlots[currentPlotIndex + 1];
+    if (!nextPlotCode) return;
+    archiveCurrentCycle();
+    const crop = state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "";
+    resetCycleState({ plotCode: nextPlotCode, crop, number: state.cycleNumber + 1 });
+    updateUrl();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+    return;
+  }
   if (target.dataset.action === "complete-current-plot") {
     archiveCurrentCycle();
     state.cycleOutcome = "plot-completed";
@@ -1933,6 +2152,7 @@ window.addEventListener("popstate", () => {
   state.dependentDataStarted = next.get("started") === "1";
   state.pendingMode = null;
   state.environmentAdjustmentOpen = next.get("adjust") === "1";
+  state.inventorySection = next.get("inventorySection") === "overview" ? "overview" : "cycles";
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);

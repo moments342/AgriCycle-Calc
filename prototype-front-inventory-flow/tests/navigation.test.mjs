@@ -605,7 +605,7 @@ test("percurso local registra producao e insumos e conclui o Ciclo explicitament
   const completedText = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
   assert.match(completedText, /Ciclo produtivo conclu.do/);
   assert.match(completedText, /Adicionar outro ciclo neste Talh.o/);
-  assert.match(completedText, /Concluir este Talh.o/);
+  assert.match(completedText, /Pr.ximo Talh.o/);
   assert.match(completedText, /Encerrar o cadastro/);
   assert.doesNotMatch(await browser.evaluate("location.search"), /cycleProductivity|cycleMoisture/);
 });
@@ -674,6 +674,58 @@ test("copia pendente de Talhao entra no proximo Ciclo selecionado nesse destino"
   assert.equal(await browser.evaluate("JSON.parse(new URLSearchParams(location.search).get('stageCopies') ?? '[]').some((copy) => copy.destinationType === 'plot' && copy.destinationId === 'B02')"), false);
 });
 
+test("salvamento automatico reabre o mesmo Ciclo e a mesma subsecao", async () => {
+  await browser.goto("/");
+  await browser.evaluate("localStorage.clear()");
+  await browser.goto(`${identifiedCyclePath}&cycleNumber=2&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs`);
+
+  await browser.setValue("#cycle-input-fertilization-name", "Nitrato de amônio");
+  await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 320))");
+  assert.match(await browser.evaluate("document.querySelector('#autosave-indicator').innerText"), /Salvo/);
+
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte");
+  const resumeText = await browser.evaluate("document.querySelector('.resume-panel').innerText");
+  assert.match(resumeText, /Ciclo 02/);
+  assert.match(resumeText, /Insumos/);
+  await browser.click('[data-action="resume-saved-inventory"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleNumber=2/);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-input-fertilization-name').value"), "Nitrato de amônio");
+  await browser.evaluate("localStorage.clear()");
+});
+
+test("Visao geral mostra estados e retoma o Ciclo em preenchimento sem ser obrigatoria", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStep=inputs&inventorySection=overview`);
+
+  const overview = await browser.evaluate("document.querySelector('.inventory-overview').innerText.replace(/\\s+/g, ' ')");
+  assert.match(overview, /1 conclu.do/);
+  assert.match(overview, /1 em preenchimento/);
+  assert.match(overview, /1 n.o iniciado/);
+  assert.match(overview, /Ciclo 01[\s\S]*Conclu.do/i);
+  assert.match(overview, /Ciclo 02[\s\S]*Em preenchimento/i);
+  assert.match(overview, /Talh.o B02[\s\S]*N.o iniciado/i);
+
+  await browser.click('[data-action="resume-current-cycle"]');
+  assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('inventorySection')"), false);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
+  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-step-title'))"), true);
+
+  await browser.click('[data-inventory-section="overview"]');
+  assert.match(await browser.evaluate("location.search"), /inventorySection=overview/);
+});
+
+test("atalho de pendencia abre o primeiro campo obrigatorio ausente", async () => {
+  await browser.goto("/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&inventorySection=overview");
+
+  await browser.click('[data-action="resolve-cycle-pending"]');
+
+  assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('inventorySection')"), false);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-errors').innerText"), /Escolha o Talh.o/);
+  assert.equal(await browser.evaluate("document.activeElement.dataset.cyclePlot"), "A01");
+});
+
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {
   await browser.goto(`${identifiedCyclePath}&cycleStep=conclusion`);
   await browser.click('[data-action="complete-cycle"]');
@@ -727,6 +779,21 @@ test("Ciclo concluido permite adicionar outro no mesmo Talhao", async () => {
   assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /Ciclo 02/i);
   assert.match(await browser.evaluate("document.querySelector('.cycle-territory').innerText"), /A01/);
   assert.equal(await browser.evaluate("document.querySelector('#cycle-production')"), null);
+});
+
+test("Ciclo concluido com Talhoes abre diretamente o proximo Talhao", async () => {
+  await browser.goto(completedCyclePath);
+
+  const completedText = await browser.evaluate("document.querySelector('.cycle-completed').innerText");
+  assert.match(completedText, /Adicionar outro ciclo neste Talh.o/);
+  assert.match(completedText, /Pr.ximo Talh.o/);
+  assert.match(completedText, /Encerrar o cadastro/);
+  await browser.click('[data-action="add-cycle-next-plot"]');
+
+  assert.match(await browser.evaluate("location.search"), /cycleNumber=2/);
+  assert.match(await browser.evaluate("location.search"), /cyclePlot=B02/);
+  assert.match(await browser.evaluate("location.search"), /cycleStep=identification/);
+  assert.match(await browser.evaluate("document.querySelector('.inventory-state').innerText"), /N.o iniciado/);
 });
 
 test("sobreposicao no mesmo Talhao exige ocupacao e preserva a escolha nos Ciclos envolvidos", async () => {
@@ -844,12 +911,12 @@ test("resumo de ciclos sem Talhoes permanece acessivel nos viewports de trabalho
   }
 });
 
-test("Ciclo concluido permite concluir o Talhao atual", async () => {
-  await browser.goto(completedCyclePath);
+test("ultimo Talhao concluido permite encerrar o recorte atual", async () => {
+  await browser.goto(completedCyclePath.replace("plots=A01%2CB02", "plots=A01"));
   await browser.click('[data-action="complete-current-plot"]');
   assert.match(await browser.evaluate("location.search"), /cycleOutcome=plot-completed/);
   assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /Talh.o A01 conclu.do/);
-  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /B02/);
+  assert.match(await browser.evaluate("document.querySelector('.cycle-outcome').innerText"), /Todos os Talh.es selecionados/);
 });
 
 test("Ciclo concluido permite encerrar o cadastro", async () => {

@@ -26,6 +26,9 @@ Esta fatia usa somente dados simulados e demonstra:
 - ocupação simultânea preservada na URL e nos resumos dos Ciclos envolvidos;
 - sete Etapas agrícolas selecionáveis dentro do Ciclo, com vários insumos simulados por etapa;
 - cópia explícita de uma Etapa para outros Ciclos ou Talhões compatíveis, mantendo cada destino independente;
+- salvamento automático local com indicação discreta e retomada exata do Ciclo e da subseção;
+- Visão geral opcional com estados não iniciado, em preenchimento e concluído, além do atalho para a primeira pendência obrigatória;
+- conclusão com escolhas diretas para outro Ciclo no mesmo Talhão, próximo Talhão participante ou encerramento;
 - próximos passos sem Talhões para adicionar outro Ciclo ou encerrar o cadastro.
 
 ## Executar
@@ -51,7 +54,7 @@ http://127.0.0.1:4182/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-
 http://127.0.0.1:4182/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario+demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&cyclePlot=A01&cycleCrop=Soja&cycleSeason=Verao+2026&cycleStart=2026-01-15&cycleEnd=2026-05-20&cycleArea=180&cycleProduction=612&cycleStep=conclusion
 ```
 
-Nome, período, abrangência, cultura, modo, Talhões selecionados, ajustes ambientais, o rascunho atual e os Ciclos concluídos também são preservados na URL. Um deep link incompleto não permite contornar os campos obrigatórios.
+Nome, período, abrangência, cultura, modo, Talhões selecionados, ajustes ambientais, o rascunho atual e os Ciclos concluídos também são preservados na URL. Durante o preenchimento, a URL completa é salva no `localStorage` do navegador para permitir a reabertura do mesmo ponto; não há persistência remota. Um deep link incompleto não permite contornar os campos obrigatórios.
 
 ## Testar
 

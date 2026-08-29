@@ -1254,6 +1254,13 @@ dd {
   margin: 0 auto 70px;
 }
 
+.preparation-autosave {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 .preparation-shell {
   display: grid;
   min-height: 680px;
@@ -1880,12 +1887,120 @@ dd {
   border: 0;
 }
 
-.inventory-local-nav strong {
+.inventory-local-nav button {
   display: flex;
   height: 54px;
+  padding: 0;
   align-items: center;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.inventory-local-nav button:hover,
+.inventory-local-nav button:focus-visible {
+  color: var(--green-750);
+}
+
+.inventory-local-nav button.active {
   color: var(--green-750);
   border-bottom: 2px solid var(--green-600);
+}
+
+.inventory-overview {
+  display: grid;
+  padding: 44px 34px 64px;
+  gap: 28px;
+}
+
+.inventory-overview-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: end;
+}
+
+.inventory-overview-heading > div:first-child > span {
+  color: var(--green-650);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.inventory-overview-heading h2 {
+  max-width: 680px;
+  margin: 10px 0 8px;
+  font: 500 clamp(28px, 3.4vw, 42px)/1.06 Georgia, serif;
+}
+
+.inventory-overview-heading p {
+  max-width: 700px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.inventory-overview-summary {
+  display: flex;
+  gap: 18px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.inventory-overview-summary span {
+  display: grid;
+  gap: 4px;
+}
+
+.inventory-overview-summary strong {
+  color: var(--green-900);
+  font: 500 22px/1 Georgia, serif;
+}
+
+.inventory-progress-list {
+  display: grid;
+  gap: 10px;
+}
+
+.inventory-progress-card {
+  display: grid;
+  min-height: 92px;
+  padding: 20px 22px;
+  grid-template-columns: minmax(200px, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  background: var(--white);
+  border-left: 3px solid #d9e4dd;
+}
+
+.inventory-progress-card > div:first-child {
+  display: grid;
+  gap: 6px;
+}
+
+.inventory-progress-card > div:first-child span,
+.inventory-progress-state {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.inventory-progress-state[data-status="Concluído"] {
+  color: var(--green-650);
+}
+
+.inventory-progress-state[data-status="Em preenchimento"] {
+  color: #91692d;
+}
+
+.inventory-progress-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 14px;
 }
 
 .cycle-progress {
@@ -2353,6 +2468,30 @@ dd {
   gap: 12px;
 }
 
+.inventory-header-status {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.autosave-indicator {
+  color: #8fa69c;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.inventory-header .autosave-indicator {
+  color: #bdd2c9;
+}
+
+.autosave-indicator[data-state="saving"] {
+  color: #d8e5df;
+}
+
+.autosave-indicator[data-state="saved"] {
+  color: #b7d899;
+}
+
 .cycle-stage-choice {
   display: grid;
   min-height: 112px;
@@ -2789,6 +2928,20 @@ button:disabled {
     flex-direction: column;
   }
 
+  .inventory-header-status {
+    width: 100%;
+    justify-items: start;
+  }
+
+  .inventory-overview-heading {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .inventory-overview-summary {
+    flex-wrap: wrap;
+  }
+
   .cycle-shell {
     grid-template-columns: 1fr;
   }
@@ -3002,6 +3155,20 @@ button:disabled {
 }
 
 @media (max-width: 600px) {
+  .inventory-overview {
+    padding: 32px 20px 48px;
+  }
+
+  .inventory-progress-card {
+    grid-template-columns: 1fr;
+  }
+
+  .inventory-progress-actions {
+    grid-column: 1;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .cycle-progress {
     padding: 0;
   }
