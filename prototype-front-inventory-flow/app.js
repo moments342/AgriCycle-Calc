@@ -188,12 +188,37 @@ function createInventoryDraft(searchParams) {
   };
 }
 
+function normalizeStageInputList(value) {
+  const inputs = Array.isArray(value) ? value : value && typeof value === "object" ? [value] : [];
+  return inputs
+    .filter((input) => input && typeof input === "object")
+    .map((input) => ({
+      name: typeof input.name === "string" ? input.name : "",
+      quantity: typeof input.quantity === "string" ? input.quantity : "",
+    }));
+}
+
+function serializedStageInputs(searchParams) {
+  try {
+    const parsed = JSON.parse(searchParams?.get("cycleStageInputs") ?? "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 function createCycleDraft(searchParams) {
   const selectedStages = (searchParams?.get("cycleStages") ?? "").split(",").filter(Boolean);
-  const stageInputs = Object.fromEntries(selectedStages.map((stage) => [stage, {
-    name: searchParams?.get(`cycleInput_${stage}`) ?? "",
-    quantity: searchParams?.get(`cycleQuantity_${stage}`) ?? "",
-  }]));
+  const savedStageInputs = serializedStageInputs(searchParams);
+  const stageInputs = Object.fromEntries(selectedStages.map((stage) => {
+    const legacyInput = {
+      name: searchParams?.get(`cycleInput_${stage}`) ?? "",
+      quantity: searchParams?.get(`cycleQuantity_${stage}`) ?? "",
+    };
+    const source = Object.hasOwn(savedStageInputs, stage) ? savedStageInputs[stage] : legacyInput;
+    const normalized = normalizeStageInputList(source);
+    return [stage, normalized.some((input) => input.name || input.quantity) ? normalized : []];
+  }));
   let overlapDecisions = {};
   try {
     overlapDecisions = normalizeOverlapDecisions(JSON.parse(searchParams?.get("cycleOverlaps") ?? "{}"));
@@ -220,13 +245,7 @@ function createCycleDraft(searchParams) {
 function normalizeCycleSnapshot(cycle, number) {
   const selectedStages = Array.isArray(cycle.selectedStages) ? cycle.selectedStages.filter((stage) => typeof stage === "string") : [];
   const sourceInputs = cycle.stageInputs && typeof cycle.stageInputs === "object" ? cycle.stageInputs : {};
-  const stageInputs = Object.fromEntries(selectedStages.map((stage) => {
-    const input = sourceInputs[stage];
-    return [stage, {
-      name: input && typeof input.name === "string" ? input.name : "",
-      quantity: input && typeof input.quantity === "string" ? input.quantity : "",
-    }];
-  }));
+  const stageInputs = Object.fromEntries(selectedStages.map((stage) => [stage, normalizeStageInputList(sourceInputs[stage])]));
   const overlapDecisions = normalizeOverlapDecisions(cycle.overlapDecisions);
   return {
     number: Math.max(1, Number(number) || 1),
@@ -257,10 +276,45 @@ function createCompletedCycles(searchParams) {
   }
 }
 
+function normalizeStageCopy(copy) {
+  if (!copy || typeof copy !== "object") return null;
+  const stageId = typeof copy.stageId === "string" ? copy.stageId : "";
+  const destinationType = ["cycle", "plot"].includes(copy.destinationType) ? copy.destinationType : "";
+  const destinationId = typeof copy.destinationId === "string" || typeof copy.destinationId === "number"
+    ? String(copy.destinationId)
+    : "";
+  const destinationLabel = typeof copy.destinationLabel === "string" ? copy.destinationLabel : "";
+  if (!stageId || !destinationType || !destinationId || !destinationLabel) return null;
+  return {
+    stageId,
+    destinationType,
+    destinationId,
+    destinationLabel,
+    inputs: normalizeStageInputList(copy.inputs),
+  };
+}
+
+function createStageCopies(searchParams) {
+  try {
+    const parsed = JSON.parse(searchParams?.get("stageCopies") ?? "[]");
+    return Array.isArray(parsed) ? parsed.map(normalizeStageCopy).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function stageCopyKey(copy) {
+  return `${copy.stageId}:${copy.destinationType}:${copy.destinationId}`;
+}
+
 const cycleStageCatalog = [
-  { id: "planting", label: "Plantio e semeadura", example: "Sementes, inoculantes e tratamento" },
+  { id: "correction", label: "Correção", example: "Calcário, gesso e condicionadores" },
+  { id: "planting", label: "Plantio ou semeadura", example: "Sementes, mudas, inoculantes e tratamento" },
   { id: "fertilization", label: "Fertilização", example: "Fertilizantes de base e cobertura" },
+  { id: "irrigation", label: "Irrigação", example: "Água, energia e horas de operação" },
   { id: "crop-protection", label: "Defensivos", example: "Herbicidas, fungicidas e inseticidas" },
+  { id: "harvest", label: "Colheita", example: "Operações, combustíveis e materiais" },
+  { id: "internal-transport", label: "Transporte interno", example: "Deslocamentos dentro da Fazenda" },
 ];
 const supportedCycleCrops = ["Soja", "Milho", "Braquiária", "Algodão"];
 
@@ -293,6 +347,8 @@ const state = {
   cycleStep: params.get("cycleStep") ?? "identification",
   cycleDraft: createCycleDraft(params),
   completedCycles: createCompletedCycles(params),
+  stageCopies: createStageCopies(params),
+  stageCopyDraft: null,
   cycleErrors: [],
   cyclePeriodConflict: false,
   cycleNumber: Math.max(1, Number(params.get("cycleNumber")) || 1),
@@ -492,6 +548,7 @@ function updateUrl(replace = false) {
     });
     if (draft.customPlots.length) next.set("customPlots", JSON.stringify(draft.customPlots));
     if (state.completedCycles.length) next.set("completedCycles", JSON.stringify(state.completedCycles));
+    if (state.stageCopies.length) next.set("stageCopies", JSON.stringify(state.stageCopies));
   }
   if (state.screen === "first-cycle") {
     next.set("cycleStep", state.cycleStep);
@@ -508,11 +565,17 @@ function updateUrl(replace = false) {
     if (cycle.productivity) next.set("cycleProductivity", cycle.productivity);
     if (cycle.moisture) next.set("cycleMoisture", cycle.moisture);
     if (cycle.selectedStages.length) next.set("cycleStages", cycle.selectedStages.join(","));
-    cycle.selectedStages.forEach((stage) => {
-      const input = cycle.stageInputs[stage];
-      if (input?.name) next.set(`cycleInput_${stage}`, input.name);
-      if (input?.quantity) next.set(`cycleQuantity_${stage}`, input.quantity);
-    });
+    if (cycle.selectedStages.length) {
+      const stageInputs = Object.fromEntries(
+        cycle.selectedStages.map((stage) => [stage, normalizeStageInputList(cycle.stageInputs[stage])]),
+      );
+      next.set("cycleStageInputs", JSON.stringify(stageInputs));
+      cycle.selectedStages.forEach((stage) => {
+        const [firstInput] = stageInputs[stage];
+        if (firstInput?.name) next.set(`cycleInput_${stage}`, firstInput.name);
+        if (firstInput?.quantity) next.set(`cycleQuantity_${stage}`, firstInput.quantity);
+      });
+    }
     if (Object.keys(cycle.overlapDecisions).length) next.set("cycleOverlaps", JSON.stringify(cycle.overlapDecisions));
     if (cycle.status === "completed") next.set("cycleStatus", "completed");
   }
@@ -547,6 +610,8 @@ function openNewInventory() {
   state.pendingMode = null;
   state.restartNotice = false;
   state.completedCycles = [];
+  state.stageCopies = [];
+  state.stageCopyDraft = null;
   resetCycleState();
   updateUrl();
   render();
@@ -963,6 +1028,73 @@ function cycleProductionStep() {
     <div class="cycle-footer"><button class="text-action" data-action="back-to-cycle-identification">Voltar à identificação</button><span>Campos opcionais vazios não impedem a conclusão.</span><button class="primary-action" data-action="continue-cycle-production">Continuar para insumos ${directionMark()}</button></div>`;
 }
 
+function cycleInputRows(stageId, inputs) {
+  if (!inputs.length) return '<p class="cycle-input-empty">Nenhum insumo adicionado. A etapa permanece compacta até você incluir o primeiro item.</p>';
+  return inputs.map((input, index) => {
+    const suffix = index === 0 ? "" : `-${index + 1}`;
+    return `<div class="cycle-input-row">
+      <label class="field cycle-input-name" for="cycle-input-${stageId}-name${suffix}"><span>Insumo</span><input id="cycle-input-${stageId}-name${suffix}" data-cycle-input-field="name" data-cycle-input-stage="${stageId}" data-stage-input-index="${index}" value="${escapeHtml(input.name)}" placeholder="Ex.: ${stageId === "fertilization" ? "Ureia" : "Produto utilizado"}" /></label>
+      <label class="field cycle-input-quantity" for="cycle-input-${stageId}-quantity${suffix}"><span>Quantidade</span><input id="cycle-input-${stageId}-quantity${suffix}" data-cycle-input-field="quantity" data-cycle-input-stage="${stageId}" data-stage-input-index="${index}" value="${escapeHtml(input.quantity)}" inputmode="decimal" /></label>
+      <button class="text-action cycle-input-remove" data-remove-stage-input="${stageId}" data-stage-input-index="${index}" aria-label="Remover ${escapeHtml(input.name || `insumo ${index + 1}`)}">Remover</button>
+    </div>`;
+  }).join("");
+}
+
+function compatibleStageDestinations() {
+  const cycleDestinations = state.completedCycles
+    .filter((cycle) => cycle.number !== state.cycleNumber)
+    .map((cycle) => ({
+      key: `cycle:${cycle.number}`,
+      type: "cycle",
+      id: String(cycle.number),
+      label: `Ciclo ${String(cycle.number).padStart(2, "0")} · ${cycle.crop} · ${cycle.season}`,
+    }));
+  if (state.inventoryDraft.territorialMode === "without-plots") return cycleDestinations;
+  const farm = currentFarm();
+  const plotDestinations = state.inventoryDraft.selectedPlots
+    .filter((code) => code !== state.cycleDraft.plotCode)
+    .map((code) => {
+      const plot = farm?.plots.find((candidate) => candidate.code === code)
+        ?? state.inventoryDraft.customPlots.find((candidate) => candidate.code === code);
+      return {
+        key: `plot:${code}`,
+        type: "plot",
+        id: code,
+        label: `Talhão ${code}${plot?.name ? ` · ${plot.name}` : ""}`,
+      };
+    });
+  return [...cycleDestinations, ...plotDestinations];
+}
+
+function stageCopyPanel() {
+  const draft = state.stageCopyDraft;
+  if (!draft) return "";
+  const stage = cycleStageCatalog.find((candidate) => candidate.id === draft.stageId);
+  const destinations = compatibleStageDestinations();
+  return `<section class="stage-copy-panel" aria-labelledby="stage-copy-title">
+    <div><span>Cópia independente</span><h3 id="stage-copy-title">Copiar ${escapeHtml(stage?.label ?? "Etapa agrícola")}</h3><p>Escolha um ou mais destinos. Depois da confirmação, cada cópia poderá ser alterada sem modificar a origem ou os demais destinos.</p></div>
+    <div class="stage-copy-destinations">${destinations.length
+      ? destinations.map((destination) => `<button data-copy-destination="${destination.key}" aria-pressed="${draft.destinations.includes(destination.key)}" class="stage-copy-destination ${draft.destinations.includes(destination.key) ? "selected" : ""}"><strong>${escapeHtml(destination.label)}</strong><span>${destination.type === "cycle" ? "Ciclo existente" : "Próximo Ciclo neste Talhão"}</span></button>`).join("")
+      : '<p class="stage-copy-empty">Não há outro Ciclo ou Talhão compatível neste cenário.</p>'}</div>
+    <div class="stage-copy-actions"><button class="text-action" data-action="cancel-stage-copy">Cancelar</button><button class="primary-action" data-action="confirm-stage-copy" ${draft.destinations.length ? "" : "disabled"}>Confirmar cópia</button></div>
+  </section>`;
+}
+
+function stageCopyRegistry() {
+  if (!state.stageCopies.length) return "";
+  return `<section class="stage-copy-registry" aria-labelledby="stage-copy-registry-title">
+    <div class="stage-copy-registry-heading"><span>Cópias independentes</span><h3 id="stage-copy-registry-title">Etapas preparadas para outros destinos</h3><p>Edite uma cópia abaixo para conferir que a origem e os demais destinos não mudam.</p></div>
+    <div class="stage-copy-records">${state.stageCopies.map((copy) => {
+      const stage = cycleStageCatalog.find((candidate) => candidate.id === copy.stageId);
+      const key = stageCopyKey(copy);
+      return `<article class="stage-copy-record" data-stage-copy-record="${key}">
+        <div><span>${copy.destinationType === "cycle" ? "Ciclo de destino" : "Talhão de destino"}</span><strong>${escapeHtml(copy.destinationLabel)}</strong><small>${escapeHtml(stage?.label ?? "Etapa agrícola")}</small></div>
+        <div class="stage-copy-inputs">${copy.inputs.map((input, index) => `<div><label class="field"><span>Insumo copiado</span><input data-stage-copy-input-name="${index}" value="${escapeHtml(input.name)}" /></label><label class="field"><span>Quantidade</span><input data-stage-copy-input-quantity="${index}" value="${escapeHtml(input.quantity)}" inputmode="decimal" /></label></div>`).join("")}</div>
+      </article>`;
+    }).join("")}</div>
+  </section>`;
+}
+
 function cycleInputsStep() {
   const cycle = state.cycleDraft;
   return `<div class="cycle-heading"><span>Insumos</span><h2 id="cycle-step-title">Quais Etapas agrícolas ocorreram?</h2><p>Abra somente os grupos usados neste Ciclo. Nenhuma operação aparece como aba global.</p></div>
@@ -972,9 +1104,14 @@ function cycleInputsStep() {
       <div class="cycle-stage-options">${cycleStageCatalog.map((stage) => `<button class="cycle-stage-choice ${cycle.selectedStages.includes(stage.id) ? "selected" : ""}" data-cycle-stage="${stage.id}" aria-pressed="${cycle.selectedStages.includes(stage.id)}"><strong>${stage.label}</strong><span>${stage.example}</span></button>`).join("")}</div>
       ${cycle.selectedStages.map((stageId) => {
         const stage = cycleStageCatalog.find((item) => item.id === stageId);
-        const input = cycle.stageInputs[stageId] ?? { name: "", quantity: "" };
-        return `<section class="cycle-input-group"><div><strong>${stage?.label ?? "Etapa agrícola"}</strong><span>Dados demonstrativos e opcionais</span></div><label class="field" for="cycle-input-${stageId}-name"><span>Insumo</span><input id="cycle-input-${stageId}-name" data-cycle-input-field="name" data-cycle-input-stage="${stageId}" value="${escapeHtml(input.name)}" placeholder="Ex.: ${stageId === "fertilization" ? "Ureia" : "Produto utilizado"}" /></label><label class="field" for="cycle-input-${stageId}-quantity"><span>Quantidade</span><input id="cycle-input-${stageId}-quantity" data-cycle-input-field="quantity" data-cycle-input-stage="${stageId}" value="${escapeHtml(input.quantity)}" inputmode="decimal" /></label></section>`;
+        const inputs = normalizeStageInputList(cycle.stageInputs[stageId]);
+        return `<section class="cycle-input-group" data-cycle-input-stage-group="${stageId}">
+          <div class="cycle-input-group-heading"><div><strong>${stage?.label ?? "Etapa agrícola"}</strong><span>${inputs.length} ${inputs.length === 1 ? "insumo simulado" : "insumos simulados"}</span></div><div class="cycle-input-group-actions"><button class="text-action" data-copy-stage="${stageId}" ${inputs.some((input) => input.name) ? "" : "disabled"}>Copiar etapa</button><button class="secondary-action" data-add-stage-input="${stageId}">Adicionar insumo</button></div></div>
+          <div class="cycle-input-list">${cycleInputRows(stageId, inputs)}</div>
+        </section>`;
       }).join("")}
+      ${stageCopyPanel()}
+      ${stageCopyRegistry()}
     </div>
     <div class="cycle-footer"><button class="text-action" data-action="back-to-cycle-production">Voltar à produção</button><span>Etapas não selecionadas não criam blocos vazios.</span><button class="primary-action" data-action="continue-cycle-inputs">Revisar e concluir ${directionMark()}</button></div>`;
 }
@@ -984,8 +1121,7 @@ function cycleConclusionStep() {
   const selectedPlot = currentFarm()?.plots.find((plot) => plot.code === cycle.plotCode);
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   const inputs = cycle.selectedStages.flatMap((stageId) => {
-    const input = cycle.stageInputs[stageId];
-    return input?.name ? [input.name] : [];
+    return normalizeStageInputList(cycle.stageInputs[stageId]).flatMap((input) => input.name ? [input.name] : []);
   });
   const overlapSummary = Object.entries(cycle.overlapDecisions)
     .filter(([, occupation]) => overlapOccupationLabels[occupation])
@@ -1021,8 +1157,9 @@ function completedCyclesPanel() {
     <p class="completed-cycles-note">Cada Ciclo mantém sua própria área, produção, umidade e insumos. Sobreposições registram se a ocupação ocorre em consórcio ou em áreas separadas.</p>
     <div class="completed-cycles-list">${state.completedCycles.map((cycle) => {
       const inputs = cycle.selectedStages.flatMap((stageId) => {
-        const input = cycle.stageInputs[stageId];
-        return input?.name ? [`${input.name}${input.quantity ? ` · ${input.quantity}` : ""}`] : [];
+        return normalizeStageInputList(cycle.stageInputs[stageId]).flatMap((input) => (
+          input.name ? [`${input.name}${input.quantity ? ` · ${input.quantity}` : ""}`] : []
+        ));
       });
       const currentOccupation = state.cycleDraft.overlapDecisions[cycle.number];
       const storedRelations = Object.entries(cycle.overlapDecisions ?? {})
@@ -1416,12 +1553,84 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (target.dataset.copyStage) {
+    state.stageCopyDraft = { stageId: target.dataset.copyStage, destinations: [] };
+    render();
+    document.querySelector(".stage-copy-panel")?.scrollIntoView({ block: "center", behavior: "auto" });
+    return;
+  }
+  if (target.dataset.copyDestination && state.stageCopyDraft) {
+    const destination = target.dataset.copyDestination;
+    state.stageCopyDraft.destinations = state.stageCopyDraft.destinations.includes(destination)
+      ? state.stageCopyDraft.destinations.filter((key) => key !== destination)
+      : [...state.stageCopyDraft.destinations, destination];
+    render();
+    document.querySelector(`[data-copy-destination="${destination}"]`)?.focus();
+    return;
+  }
+  if (target.dataset.action === "cancel-stage-copy") {
+    state.stageCopyDraft = null;
+    render();
+    return;
+  }
+  if (target.dataset.action === "confirm-stage-copy" && state.stageCopyDraft?.destinations.length) {
+    const draft = state.stageCopyDraft;
+    const destinations = new Map(compatibleStageDestinations().map((destination) => [destination.key, destination]));
+    const sourceInputs = normalizeStageInputList(state.cycleDraft.stageInputs[draft.stageId]);
+    const copies = draft.destinations.flatMap((key) => {
+      const destination = destinations.get(key);
+      if (!destination) return [];
+      return [{
+        stageId: draft.stageId,
+        destinationType: destination.type,
+        destinationId: destination.id,
+        destinationLabel: destination.label,
+        inputs: sourceInputs.map((input) => ({ ...input })),
+      }];
+    });
+    const copiedKeys = new Set(copies.map(stageCopyKey));
+    state.stageCopies = [
+      ...state.stageCopies.filter((copy) => !copiedKeys.has(stageCopyKey(copy))),
+      ...copies,
+    ];
+    state.stageCopyDraft = null;
+    updateUrl(true);
+    render();
+    showToast(`${copies.length} ${copies.length === 1 ? "cópia independente criada" : "cópias independentes criadas"}.`);
+    return;
+  }
+  if (target.dataset.addStageInput) {
+    const stage = target.dataset.addStageInput;
+    const inputs = normalizeStageInputList(state.cycleDraft.stageInputs[stage]);
+    inputs.push({ name: "", quantity: "" });
+    state.cycleDraft.stageInputs[stage] = inputs;
+    updateUrl(true);
+    render();
+    const suffix = inputs.length === 1 ? "" : `-${inputs.length}`;
+    document.querySelector(`#cycle-input-${stage}-name${suffix}`)?.focus();
+    return;
+  }
+  if (target.dataset.removeStageInput) {
+    const stage = target.dataset.removeStageInput;
+    const index = Number(target.dataset.stageInputIndex);
+    const inputs = normalizeStageInputList(state.cycleDraft.stageInputs[stage]);
+    if (Number.isInteger(index) && index >= 0) inputs.splice(index, 1);
+    state.cycleDraft.stageInputs[stage] = inputs;
+    updateUrl(true);
+    render();
+    document.querySelector(`[data-add-stage-input="${stage}"]`)?.focus();
+    return;
+  }
   if (target.dataset.cycleStage) {
     const stage = target.dataset.cycleStage;
-    state.cycleDraft.selectedStages = state.cycleDraft.selectedStages.includes(stage)
+    const selected = state.cycleDraft.selectedStages.includes(stage);
+    state.cycleDraft.selectedStages = selected
       ? state.cycleDraft.selectedStages.filter((item) => item !== stage)
       : [...state.cycleDraft.selectedStages, stage];
-    if (!state.cycleDraft.stageInputs[stage]) state.cycleDraft.stageInputs[stage] = { name: "", quantity: "" };
+    if (!selected && !normalizeStageInputList(state.cycleDraft.stageInputs[stage]).length) {
+      state.cycleDraft.stageInputs[stage] = [{ name: "", quantity: "" }];
+    }
+    if (selected && state.stageCopyDraft?.stageId === stage) state.stageCopyDraft = null;
     updateUrl(true);
     render();
     return;
@@ -1554,6 +1763,8 @@ document.addEventListener("click", (event) => {
     state.inventoryDraft.plotSoilAdjustments = {};
     state.inventoryDraft.inventorySoilAdjustments = {};
     state.completedCycles = [];
+    state.stageCopies = [];
+    state.stageCopyDraft = null;
     resetCycleState({ crop: state.inventoryDraft.cropScope === "specific" ? state.inventoryDraft.specificCrop : "" });
     state.dependentDataStarted = false;
     state.pendingMode = null;
@@ -1618,10 +1829,24 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  const copyField = Object.hasOwn(event.target.dataset, "stageCopyInputName")
+    ? "name"
+    : Object.hasOwn(event.target.dataset, "stageCopyInputQuantity") ? "quantity" : null;
+  if (copyField) {
+    const record = event.target.closest("[data-stage-copy-record]");
+    const copy = state.stageCopies.find((candidate) => stageCopyKey(candidate) === record?.dataset.stageCopyRecord);
+    const index = Number(copyField === "name" ? event.target.dataset.stageCopyInputName : event.target.dataset.stageCopyInputQuantity);
+    if (copy?.inputs[index]) copy.inputs[index][copyField] = event.target.value;
+    updateUrl(true);
+    return;
+  }
   if (event.target.dataset.cycleInputField) {
     const stage = event.target.dataset.cycleInputStage;
-    if (!state.cycleDraft.stageInputs[stage]) state.cycleDraft.stageInputs[stage] = { name: "", quantity: "" };
-    state.cycleDraft.stageInputs[stage][event.target.dataset.cycleInputField] = event.target.value;
+    const index = Number(event.target.dataset.stageInputIndex);
+    const inputs = normalizeStageInputList(state.cycleDraft.stageInputs[stage]);
+    while (inputs.length <= index) inputs.push({ name: "", quantity: "" });
+    inputs[index][event.target.dataset.cycleInputField] = event.target.value;
+    state.cycleDraft.stageInputs[stage] = inputs;
     updateUrl(true);
     return;
   }
@@ -1674,6 +1899,8 @@ window.addEventListener("popstate", () => {
   state.cycleStep = next.get("cycleStep") ?? "identification";
   state.cycleDraft = createCycleDraft(next);
   state.completedCycles = createCompletedCycles(next);
+  state.stageCopies = createStageCopies(next);
+  state.stageCopyDraft = null;
   state.cycleErrors = [];
   state.cyclePeriodConflict = false;
   state.cycleNumber = Math.max(1, Number(next.get("cycleNumber")) || 1);

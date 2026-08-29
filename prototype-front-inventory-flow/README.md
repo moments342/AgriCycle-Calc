@@ -24,6 +24,8 @@ Esta fatia usa somente dados simulados e demonstra:
 - ausência de rateio automático ou preenchimento herdado entre culturas;
 - intervalos sobrepostos aceitos com escolha obrigatória entre consórcio na mesma área e áreas separadas;
 - ocupação simultânea preservada na URL e nos resumos dos Ciclos envolvidos;
+- sete Etapas agrícolas selecionáveis dentro do Ciclo, com vários insumos simulados por etapa;
+- cópia explícita de uma Etapa para outros Ciclos ou Talhões compatíveis, mantendo cada destino independente;
 - próximos passos sem Talhões para adicionar outro Ciclo ou encerrar o cadastro.
 
 ## Executar

@@ -603,6 +603,59 @@ test("percurso local registra producao e insumos e conclui o Ciclo explicitament
   assert.doesNotMatch(await browser.evaluate("location.search"), /cycleProductivity|cycleMoisture/);
 });
 
+test("Etapas agricolas selecionadas permitem manter varios insumos sem blocos cenograficos", async () => {
+  await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStep=inputs`);
+
+  const stages = await browser.evaluate("[...document.querySelectorAll('[data-cycle-stage]')].map((element) => element.innerText)");
+  assert.equal(stages.length, 7);
+  for (const label of ["Correção", "Plantio ou semeadura", "Fertilização", "Irrigação", "Defensivos", "Colheita", "Transporte interno"]) {
+    assert.equal(stages.some((stage) => stage.includes(label)), true, `Etapa ausente: ${label}`);
+  }
+  assert.equal(await browser.evaluate("document.querySelectorAll('.cycle-input-group').length"), 0);
+
+  await browser.click('[data-cycle-stage="irrigation"]');
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-cycle-input-stage-group="irrigation"] .cycle-input-row').length`), 1);
+  assert.equal(await browser.evaluate("document.querySelectorAll('.cycle-input-group').length"), 1);
+
+  await browser.setValue("#cycle-input-irrigation-name", "Energia elétrica");
+  await browser.setValue("#cycle-input-irrigation-quantity", "148");
+  await browser.click('[data-add-stage-input="irrigation"]');
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-cycle-input-stage-group="irrigation"] .cycle-input-row').length`), 2);
+  await browser.setValue("#cycle-input-irrigation-name-2", "Água captada");
+  await browser.setValue("#cycle-input-irrigation-quantity-2", "960");
+
+  await browser.click('[data-remove-stage-input="irrigation"][data-stage-input-index="0"]');
+  assert.equal(await browser.evaluate(`document.querySelectorAll('[data-cycle-input-stage-group="irrigation"] .cycle-input-row').length`), 1);
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-input-irrigation-name').value"), "Água captada");
+  assert.match(await browser.evaluate("location.search"), /cycleStageInputs=/);
+});
+
+test("copia de Etapa exige destinos explicitos e cada copia permanece independente", async () => {
+  await browser.goto(`/?project=cerrado-vivo&farm=fazenda-horizonte&screen=first-cycle&inventory=Inventario%20demonstrativo&start=2026-01-01&end=2026-12-31&scope=all&mode=with-plots&plots=A01%2CB02&completedCycles=${completedSoyCycle}&cycleNumber=2&cyclePlot=A01&cycleCrop=Milho&cycleSeason=Safrinha%202026&cycleStart=2026-06-01&cycleEnd=2026-09-30&cycleArea=180&cycleProduction=540&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleQuantity_fertilization=82&cycleStep=inputs`);
+
+  await browser.click('[data-copy-stage="fertilization"]');
+  const copyPanel = await browser.evaluate("document.querySelector('.stage-copy-panel').innerText");
+  assert.match(copyPanel, /Ciclo 01/);
+  assert.match(copyPanel, /Talh.o B02/);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="confirm-stage-copy"]').disabled`), true);
+
+  await browser.click('[data-copy-destination="cycle:1"]');
+  assert.equal(await browser.evaluate(`document.querySelector('[data-copy-destination="cycle:1"]').getAttribute('aria-pressed')`), "true");
+  await browser.click('[data-copy-destination="plot:B02"]');
+  assert.deepEqual(await browser.evaluate("[...document.querySelectorAll('[data-copy-destination][aria-pressed=true]')].map((element) => element.dataset.copyDestination)"), ["cycle:1", "plot:B02"]);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-action="confirm-stage-copy"]').disabled`), false);
+  await browser.click('[data-action="confirm-stage-copy"]');
+
+  assert.equal(await browser.evaluate("document.querySelectorAll('[data-stage-copy-record]').length"), 2);
+  assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:cycle:1"] [data-stage-copy-input-name="0"]').value`), "Ureia");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:plot:B02"] [data-stage-copy-input-name="0"]').value`), "Ureia");
+
+  await browser.setValue('[data-stage-copy-record="fertilization:cycle:1"] [data-stage-copy-input-name="0"]', "Nitrato de amônio");
+  assert.equal(await browser.evaluate("document.querySelector('#cycle-input-fertilization-name').value"), "Ureia");
+  assert.equal(await browser.evaluate(`document.querySelector('[data-stage-copy-record="fertilization:plot:B02"] [data-stage-copy-input-name="0"]').value`), "Ureia");
+  assert.match(await browser.evaluate("location.search"), /stageCopies=/);
+});
+
 test("conclusao incompleta retorna ao primeiro campo obrigatorio ausente", async () => {
   await browser.goto(`${identifiedCyclePath}&cycleStep=conclusion`);
   await browser.click('[data-action="complete-cycle"]');
