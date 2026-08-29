@@ -714,11 +714,44 @@ test("autosave preserva a ultima edicao mesmo ao sair antes do debounce", async 
 test("falha do armazenamento local e anunciada no indicador discreto", async () => {
   await browser.goto(`${identifiedCyclePath}&cycleProduction=612&cycleStages=fertilization&cycleInput_fertilization=Ureia&cycleStep=inputs`);
   await browser.evaluate("window.__originalStorageSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota simulada'); }");
+  try {
+    await browser.setValue("#cycle-input-fertilization-name", "Ureia");
+    await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 320))");
+    assert.match(await browser.evaluate("document.querySelector('#autosave-indicator').innerText"), /Falha ao salvar/);
+  } finally {
+    await browser.evaluate("if (window.__originalStorageSetItem) { Storage.prototype.setItem = window.__originalStorageSetItem; delete window.__originalStorageSetItem; }");
+  }
+});
 
-  await browser.setValue("#cycle-input-fertilization-name", "Ureia");
-  await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 320))");
-  assert.match(await browser.evaluate("document.querySelector('#autosave-indicator').innerText"), /Falha ao salvar/);
-  await browser.evaluate("Storage.prototype.setItem = window.__originalStorageSetItem; delete window.__originalStorageSetItem");
+test("indicador de autosave mantem contraste legivel nas superficies clara e escura", async () => {
+  const surfaces = [
+    ["/?project=cerrado-vivo&farm=fazenda-horizonte&screen=inventory-preparation&step=identity", ".preparation-autosave .autosave-indicator", "body"],
+    [identifiedCyclePath, ".inventory-header .autosave-indicator", ".inventory-header"],
+  ];
+  for (const [path, indicatorSelector, surfaceSelector] of surfaces) {
+    await browser.goto(path);
+    const contrasts = await browser.evaluate(`(() => {
+      const parse = (color) => color.match(/\\d+(?:\\.\\d+)?/g).slice(0, 3).map(Number);
+      const luminance = (color) => {
+        const channels = parse(color).map((value) => {
+          const normalized = value / 255;
+          return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const ratio = (first, second) => {
+        const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+        return (values[0] + 0.05) / (values[1] + 0.05);
+      };
+      const indicator = document.querySelector(${JSON.stringify(indicatorSelector)});
+      const background = getComputedStyle(document.querySelector(${JSON.stringify(surfaceSelector)})).backgroundColor;
+      return ["idle", "saving", "saved", "error"].map((state) => {
+        indicator.dataset.state = state;
+        return { state, ratio: ratio(getComputedStyle(indicator).color, background) };
+      });
+    })()`);
+    assert.equal(contrasts.every(({ ratio }) => ratio >= 4.5), true, JSON.stringify(contrasts));
+  }
 });
 
 test("Ciclo com identificacao preenchida usa estado em preenchimento no cabecalho", async () => {
@@ -737,33 +770,38 @@ test("Visao geral mostra estados e retoma o Ciclo em preenchimento sem ser obrig
   assert.match(overview, /Ciclo 02[\s\S]*Em preenchimento/i);
   assert.match(overview, /Talh.o B02[\s\S]*N.o iniciado/i);
 
-  await browser.click('[data-action="resume-current-cycle"]');
-  assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('inventorySection')"), false);
-  assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
-  assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-step-title'))"), true);
-  assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-step-title");
+  try {
+    await browser.click('[data-action="resume-current-cycle"]');
+    assert.equal(await browser.evaluate("new URLSearchParams(location.search).has('inventorySection')"), false);
+    assert.match(await browser.evaluate("location.search"), /cycleStep=inputs/);
+    assert.equal(await browser.evaluate("Boolean(document.querySelector('#cycle-step-title'))"), true);
+    assert.equal(await browser.evaluate("document.activeElement.id"), "cycle-step-title");
 
-  await browser.click('[data-inventory-section="overview"]');
-  assert.match(await browser.evaluate("location.search"), /inventorySection=overview/);
-  for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
-    await browser.resize(width, height);
-    const layout = await browser.evaluate(`(() => {
-      const card = document.querySelector('[data-progress-entry="cycle-2"]');
-      const cardRect = card.getBoundingClientRect();
-      const actions = [...card.querySelectorAll('button')].map((button) => {
-        const rect = button.getBoundingClientRect();
-        return { left: rect.left, right: rect.right };
-      });
-      return {
-        innerWidth: window.innerWidth,
-        scrollWidth: document.documentElement.scrollWidth,
-        card: { left: cardRect.left, right: cardRect.right },
-        actions,
-      };
-    })()`);
-    assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Visão geral transbordou em ${width}px`);
-    assert.equal(layout.card.left >= 0 && layout.card.right <= layout.innerWidth, true, `cartão ficou fora do viewport em ${width}px`);
-    assert.equal(layout.actions.every((action) => action.left >= layout.card.left && action.right <= layout.card.right), true, `ações ficaram fora do cartão em ${width}px`);
+    await browser.click('[data-inventory-section="overview"]');
+    assert.match(await browser.evaluate("location.search"), /inventorySection=overview/);
+    for (const [width, height] of [[1440, 1000], [760, 900], [560, 900]]) {
+      await browser.resize(width, height);
+      const layout = await browser.evaluate(`(() => {
+        const card = document.querySelector('[data-progress-entry="cycle-2"]');
+        const cardRect = card.getBoundingClientRect();
+        const actions = [...card.querySelectorAll('button')].map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { left: rect.left, right: rect.right };
+        });
+        return {
+          innerWidth: window.innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+          card: { left: cardRect.left, right: cardRect.right },
+          actions,
+        };
+      })()`);
+      assert.equal(layout.scrollWidth <= layout.innerWidth, true, `Visão geral transbordou em ${width}px`);
+      assert.equal(layout.card.left >= 0 && layout.card.right <= layout.innerWidth, true, `cartão ficou fora do viewport em ${width}px`);
+      assert.equal(layout.actions.every((action) => action.left >= layout.card.left && action.right <= layout.card.right), true, `ações ficaram fora do cartão em ${width}px`);
+    }
+  } finally {
+    await browser.resize(1440, 1000);
+    await browser.evaluate("localStorage.clear()");
   }
 });
 

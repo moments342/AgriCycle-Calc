@@ -1386,7 +1386,7 @@ function inventoryLocalNav() {
   return `<nav class="inventory-local-nav" aria-label="Áreas disponíveis do Inventário">${item("overview", "Visão geral")}${item("cycles", "Ciclos produtivos")}</nav>`;
 }
 
-function inventoryOverview(farm) {
+function buildInventoryOverviewEntries(farm) {
   const withoutPlots = state.inventoryDraft.territorialMode === "without-plots";
   const completed = state.completedCycles.map((cycle) => ({
     key: `cycle-${cycle.number}`,
@@ -1421,7 +1421,11 @@ function inventoryOverview(farm) {
         status: "Não iniciado",
       };
     });
-  const entries = [...completed, ...current, ...pendingPlots];
+  return [...completed, ...current, ...pendingPlots];
+}
+
+function inventoryOverview(farm) {
+  const entries = buildInventoryOverviewEntries(farm);
   const statuses = ["Concluído", "Em preenchimento", "Não iniciado"];
   const count = (status) => entries.filter((entry) => entry.status === status).length;
   return `<section class="inventory-overview" aria-labelledby="inventory-overview-title">

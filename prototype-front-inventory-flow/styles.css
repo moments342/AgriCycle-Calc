@@ -2467,24 +2467,36 @@ dd {
 }
 
 .autosave-indicator {
-  color: #8fa69c;
+  color: #48615b;
   font-size: 10px;
   line-height: 1.2;
+}
+
+.autosave-indicator[data-state="saving"] {
+  color: #36584f;
+}
+
+.autosave-indicator[data-state="saved"] {
+  color: #35633e;
+}
+
+.autosave-indicator[data-state="error"] {
+  color: #8a3b20;
 }
 
 .inventory-header .autosave-indicator {
   color: #bdd2c9;
 }
 
-.autosave-indicator[data-state="saving"] {
+.inventory-header .autosave-indicator[data-state="saving"] {
   color: #d8e5df;
 }
 
-.autosave-indicator[data-state="saved"] {
+.inventory-header .autosave-indicator[data-state="saved"] {
   color: #b7d899;
 }
 
-.autosave-indicator[data-state="error"] {
+.inventory-header .autosave-indicator[data-state="error"] {
   color: #f1bc9f;
 }
 
