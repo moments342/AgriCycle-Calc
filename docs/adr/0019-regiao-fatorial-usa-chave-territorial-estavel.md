@@ -1,0 +1,5 @@
+# Regiao fatorial usa chave territorial estavel
+
+A Fazenda seleciona sua Regiao fatorial em um catalogo unico que apresenta Pais, Unidade Federativa e Mesorregiao, mas persiste uma chave composta pelo nivel territorial e pelo nome canonico para distinguir nomes repetidos como Distrito Federal. Ao criar uma Revisao, o sistema congela a Regiao selecionada, a versao do catalogo, os fatores derivados e sua proveniencia, impedindo que alteracoes futuras do cadastro ou catalogo modifiquem resultados historicos. Municipio, coordenadas e localizacao textual livre nao sao obrigatorios para esse contrato.
+
+A tabela regional da planilha fornece uma ecozona predominante, mas nao implementa um mapeamento executavel dessa ecozona para `COOL`, `TEMPERATE` ou `WARM`: a formula de amonia procura uma coluna `Climate Condition` ausente e retorna vazio. Quando um calculo aplicavel depender da condicao climatica, o assistente tecnico deve confirma-la explicitamente e a Revisao deve congela-la junto ao contexto; o produto nao inventa uma conversao entre ecozona e clima.

@@ -1,0 +1,7 @@
+# Resultados distinguem previa e consolidado
+
+A tela de resultados pode ser acessada durante o preenchimento, mas enquanto existirem Ciclos produtivos pendentes ela apresenta apenas uma Previa parcial. Somente resultados atuais de Ciclos concluidos participam dos totais; resultados pendentes, com erro ou desatualizados ficam excluidos. O ultimo valor conhecido pode aparecer separadamente como historico, com o motivo da exclusao. A interface informa explicitamente quantos Ciclos e motores estao incluidos ou ausentes, evitando que o usuario interprete uma parcela como resultado definitivo.
+
+O Resultado consolidado do Inventario e liberado somente depois que todos os Ciclos ativos estiverem concluidos e todos os resultados aplicaveis estiverem atuais. Apenas nesse estado o fluxo habilita a emissao final do ICV consolidado e do relatorio PDF.
+
+A consolidacao soma somente fluxos com a mesma substancia, compartimento, direcao e unidade, primeiro como valores absolutos. Indicadores por hectare ou tonelada sao recalculados com os numeradores e denominadores totais, nunca por media dos indicadores. A leitura do resultado final parte do consolidado da Fazenda no periodo e permite aprofundar por cultura e Ciclo produtivo. Quando a Revisao utiliza Talhoes, cada Ciclo ainda possui overview consolidado e tambem pode ser detalhado pela distribuicao de seus dados entre varios Talhoes; no modo sem Talhoes, essa camada territorial nao e exibida. A tela nao mantem um Talhao em foco permanente fora do contexto escolhido pelo usuario.
