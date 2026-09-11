@@ -96,7 +96,7 @@ Esta matriz distingue resultado de motor de linha ICV. Um resultado calculado na
 | NO2/NOx | Resultado contem aplicacao de N, NH3 descontada e emissao NO2 em kg/ha, Talhao e tonelada (`Backend/src/main/java/com/agricycle/p03/emissoes/no2/No2Resultado.java:6-28`). | A linha LCI soma outro componente de queima; o motor depende de resultados de amonia para ser completo (`docs/pesquisa-planilha/NO2/NO2.md:378-398`). | **Consolidacao entre motores e dependencia**. Um resultado com alerta de amonia ausente nao e elegivel para ICV final. |
 | Operacoes agricolas | Resultado tipado contem diesel, biodiesel, consumos e emissoes por poluente, com combustiveis por hectare e por kg de produto (`Backend/src/main/java/com/agricycle/p03/emissoes/operacoesagricolas/OperacoesAgricolasResultado.java:6-17`). | `BR - LCI!D786:D791` recebe Biomethane, `Diesel (BX)`, Ethanol, Gasoline, Methane e Others de `Input Data!I925:I930`; o documento tecnico nao reconciliou essas linhas com a saida atual (`docs/pesquisa-planilha/Operacoes Agricolas/Operacoes agricolas e combustiveis.md:312-324`). | **Mapeamento parcial**. As linhas-alvo existem, mas faltam alinhar o catalogo atual diesel/biodiesel com `Diesel (BX)`, tratar combustiveis nao cobertos e mapear emissoes por poluente/compartimento. |
 | Pesticidas PestLCI | Resultado contem aplicacoes, compartimentos, fator regional, total por hectare, Talhao e kg de produto (`Backend/src/main/java/com/agricycle/p03/emissoes/pesticidaspestlci/PesticidasPestLciResultado.java:6-18`). | O LCI prefere distribuicao inicial; na ausencia, usa emissoes secundarias e fator regional (`docs/pesquisa-planilha/Pesticidas/Pesticidas PestLCI.md:94-139`). | **Mapeamento com fallback**. Exportar cada substancia e compartimento, com origem do valor e fator regional. |
-| Residuos solidos | Tipo, quantidade `kg/ha`, destino e observacao sao persistidos como declaracao (`Backend/src/main/java/com/agricycle/p03/emissoes/residuossolidos/EntradaResiduosSolidosRequest.java:10-15`). | `BR - LCI!D1332:D1336` recebe as quantidades `Solid Waste 1..5` de `BR - Calc!C313:C317`; nao ha motor de emissao e a documentacao manda nao somar emissao (`docs/pesquisa-planilha/Residuos Solidos/Residuos solidos.md:1-5`, `docs/pesquisa-planilha/Residuos Solidos/Residuos solidos.md:64-71`). | **Linhas declarativas especificadas, sem calculo**. Registrar a correspondencia em `declaracoes.csv`; nunca promover quantidade de residuo a fluxo ambiental nem inclui-la em total de emissao. |
+| Residuos solidos | O contrato atual persiste tipo livre, quantidade `kg/ha`, tratamento/destino e observacao (`Backend/src/main/java/com/agricycle/p03/emissoes/residuossolidos/EntradaResiduosSolidosRequest.java:10-15`); ainda faltam natureza e catalogo versionado. | `BR - LCI!C1332:E1336` recebe diretamente os nomes e quantidades de `BR - Calc!B313:C317`, normaliza por producao e posiciona as linhas sob emissoes ao solo agricola; nao existe motor ou fator (`docs/pesquisa-planilha/Residuos Solidos/Residuos solidos.md`). | **Fluxos declarativos diretos, sem calculo**. O contrato-alvo exige tipo catalogado e natureza explicita; somente `APLICADO_AO_SOLO` pode usar o compartimento legado. Agrupar pelo identificador e versao do catalogo, nunca pelo rotulo ou destino livre. `OUTRO` pode permanecer em Ciclo concluido, mas bloqueia a publicacao da Revisao. O dominio nao limita declaracoes; o maximo de cinco vale somente para a projecao compativel com o workbook. |
 
 ### Unidades e normalizacao
 
@@ -155,7 +155,7 @@ O hash do proprio PDF nao pode ser escrito dentro do PDF, e o manifesto nao pode
    - total tecnico e valor ICV separados quando divergirem, especialmente nitrato;
    - nenhuma soma entre unidades, poluentes ou compartimentos incompativeis.
 4. **Dados declarados sem calculo**
-   - residuos solidos e qualquer outra declaracao sem fator, com aviso explicito de que nao entrou em totais ambientais.
+   - residuos solidos e qualquer outra declaracao sem fator, distinguindo declaracoes mapeadas como fluxo ICV direto daquelas que permanecem fora dos totais por falta de identidade ambiental validada.
 5. **Metodologia e rastreabilidade**
    - identificacao, idioma, fontes/citacoes, cobertura temporal, tecnologica e geografica, representatividade e validade do dataset;
    - abordagem, cutoff, agregacao, fronteira, conexoes de sistema, multifuncionalidade/alocacao, tratamento de LUC, validacao, metodo de qualidade, bens de capital e revisao critica quando aplicavel;
@@ -285,7 +285,7 @@ Regras:
 - `mapeamento_status` aceita `VALIDADO`, `PROVISORIO` ou `AUSENTE`;
 - ICV `FINAL` aceita somente fluxos obrigatorios `VALIDADO`;
 - o envelope tecnico `manifest.json`, `snapshot.json` e `checksums.sha256`, o fluxo de referencia e os campos obrigatorios de auditoria nunca sao removidos por selecao de modulo;
-- zero numerico significa resultado calculado igual a zero;
+- zero numerico significa resultado calculado igual a zero, exige execucao aplicavel e completa e satisfaz a contribuicao numerica minima;
 - dado ausente fica vazio, usa `status_valor=AUSENTE` e exige `motivo_dado_ausente`, nunca vira zero;
 - `#DIV/0!`, `#N/A`, `[Select]`, `NaN`, infinito e qualquer erro/placeholder sao rejeitados pelo gate final;
 - captura de carbono usa quantidade positiva com `direcao=REMOCAO_DO_AR`;
@@ -293,7 +293,12 @@ Regras:
 - nitrato usa a saida comparavel ao LCI em `fluxos.csv`; o total tecnico fica no PDF e no manifesto;
 - amonia reconcilia `totalKgNh3Ha` com `BR - LCI!D796` e `porToneladaKgNh3 / 1000` com `E796`, depois de validar a mesma producao de referencia; total e componentes nao viram linhas duplicadas;
 - combustiveis de operacoes exigem uma regra explicita para `Diesel (BX)` e para o alinhamento do catalogo antes do status `VALIDADO`;
-- `mapeamento_origem` registra a celula ou regra primaria, como `BR - LCI!D800`, quando validada.
+- `mapeamento_origem` registra a celula ou regra primaria, como `BR - LCI!D800`, quando validada;
+- residuos solidos sao agrupados somente pelo mesmo identificador e versao do catalogo, alem das demais dimensoes ambientais; rotulo, tratamento e destino livres nao definem identidade nem compartimento;
+- uma declaracao de residuo `OUTRO` possui mapeamento `AUSENTE`, pode permanecer em Ciclo concluido e bloqueia a publicacao final ate ser substituida, removida ou reconhecida por nova versao do catalogo;
+- um tipo catalogado `GERADO_PARA_DESTINO` sem fluxo ambiental aplicavel usa `status_projecao=SEM_PROJECAO_AMBIENTAL`; nao bloqueia por si so, permanece fora dos totais, nao representa zero e nao satisfaz a contribuicao numerica minima;
+- uma nova versao do catalogo so e adotada por Atualizacao explicita do contexto em Revisao rascunho; nunca altera declaracoes ou resultados oficiais automaticamente;
+- o perfil compativel com o workbook aceita no maximo cinco fluxos distintos de residuos mapeados depois da consolidacao do escopo exportado; a Previa emite `LIMITE_RESIDUOS_LEGADO_EXCEDIDO` e a exportacao revalida a regra, bloqueando apenas essa projecao e sem truncar dados.
 
 #### `declaracoes.csv`
 
@@ -306,6 +311,10 @@ snapshot_sha256
 inventario_id
 ciclo_id
 tipo_declaracao
+residuo_catalogo_id
+residuo_catalogo_versao
+natureza_residuo
+descricao_outro
 descricao
 quantidade
 unidade
@@ -313,29 +322,35 @@ destino_ou_tratamento
 observacoes
 status_calculo
 motivo_sem_calculo
+status_projecao
+motivo_sem_projecao
 mapeamento_origem
 entrada_sha256
 ```
 
-Residuos solidos entram aqui com `status_calculo=NAO_CALCULADO` e `motivo_sem_calculo=DADO_DECLARADO`. As cinco posicoes catalogadas registram `mapeamento_origem=BR - LCI!D1332:D1336`, conforme a correspondencia definida no adaptador. Nenhuma delas gera fluxo ambiental nem total.
+Residuos solidos entram aqui com `status_calculo=NAO_CALCULADO` e `motivo_sem_calculo=DADO_DECLARADO`. `residuo_catalogo_id` e `residuo_catalogo_versao` congelam a identidade usada; `natureza_residuo` aceita `APLICADO_AO_SOLO` ou `GERADO_PARA_DESTINO`; `descricao_outro` so e preenchida no rascunho para `OUTRO`. Uma declaracao `APLICADO_AO_SOLO` com mapeamento validado usa `status_projecao=PROJETADA` e pode originar uma linha em `fluxos.csv` com proveniencia declarada, sem motor ou fator. Um tipo catalogado `GERADO_PARA_DESTINO` sem fluxo aplicavel usa `SEM_PROJECAO_AMBIENTAL`, permanece somente em `declaracoes.csv`, nao bloqueia por si so e nunca e convertido em zero. `OUTRO` ou uma aplicacao ao solo sem mapeamento ficam `BLOQUEADA`. Nenhum texto livre e usado para inferir o desfecho. O perfil compativel com o workbook registra `mapeamento_origem=BR - LCI!C1332:E1336` e bloqueia a projecao quando o escopo consolidado excede cinco fluxos distintos.
 
 ### Previa parcial e gate da exportacao final
 
-Enquanto existir qualquer Ciclo pendente, a interface pode mostrar uma **previa parcial**, informando quantos Ciclos concluidos estao incluidos e quantos faltam. Essa previa nao cria `ExportacaoInventario`, PDF, ZIP, manifesto nem URL de download. Se um Ciclo calculado for editado, seu resultado fica desatualizado e deixa a previa numerica ate novo calculo, estendendo a invalidacao ja praticada pelo backend (`CONTEXT.md:109-115`, `docs/adr/0009-resultados-distinguem-previa-e-consolidado.md:3-5`, `Backend/src/main/java/com/agricycle/p03/emissoes/EmissaoWorkflow.java:103-110`, `Backend/src/test/java/com/agricycle/p03/FluxoP03IntegrationTest.java:126-132`).
+Enquanto existir qualquer Ciclo pendente, a interface pode mostrar uma **previa parcial**, informando quantos Ciclos concluidos estao incluidos e quantos faltam. Uma Declaracao ambiental completa, inclusive `OUTRO`, pode ser a unica contribuicao exigida para concluir um Ciclo; quando estiver `SEM_PROJECAO_AMBIENTAL`, aparece em secao separada, sem subtotal e sem valor zero. Se a Revisao inteira nao possuir contribuicao numerica atual e valida, a Previa informa `SEM_CONTRIBUICOES_NUMERICAS` como orientacao e direciona o usuario a primeira entrada agricola incompleta capaz de tornar um motor aplicavel, segundo a ordem do Ciclo e sem seletor de motor tecnico. O diagnostico nao bloqueia autosave nem Conclusao do ciclo; bloqueia somente a Finalizacao do inventario. Um zero legitimamente calculado conta como contribuicao numerica, enquanto campo ausente, `NAO_OCORREU`, `NAO_APLICAVEL` e declaracao sem projecao nao contam. A Previa tambem informa `LIMITE_RESIDUOS_LEGADO_EXCEDIDO`, com a quantidade e os tipos envolvidos, sem indisponibilizar o consolidado canonico. Essa previa nao cria `ExportacaoInventario`, PDF, ZIP, manifesto nem URL de download. Se um Ciclo calculado for editado, seu resultado fica desatualizado e deixa a previa numerica ate novo calculo, estendendo a invalidacao ja praticada pelo backend (`CONTEXT.md:109-115`, `docs/adr/0009-resultados-distinguem-previa-e-consolidado.md:3-5`, `Backend/src/main/java/com/agricycle/p03/emissoes/EmissaoWorkflow.java:103-110`, `Backend/src/test/java/com/agricycle/p03/FluxoP03IntegrationTest.java:126-132`).
 
 PDF/A e ICV sao sempre `FINAL`. So podem ser gerados quando:
 
 - todos os Ciclos do Inventario estao concluidos, independentemente do escopo de exportacao escolhido;
+- existe ao menos uma Contribuicao de resultado atual, valida e numerica em toda a Revisao, admitindo zero apenas quando legitimamente calculado;
 - o Assistente tecnico responsavel finalizou o Inventario por acao explicita, sem exigir uma segunda aprovacao (`CONTEXT.md:118-119`, `docs/adr/0013-finalizacao-nao-exige-segunda-aprovacao.md:3-5`);
 - a revisao esperada pelo cliente ainda e a revisao corrente;
 - a ultima revisao de cada Ciclo possui resultados atuais validos;
 - dependencias entre motores estao satisfeitas;
 - nenhum resultado esta em erro ou desatualizado;
 - todos os fluxos obrigatorios dos motores aplicaveis possuem mapeamento `VALIDADO`;
+- nenhuma declaracao esta `BLOQUEADA`; `SEM_PROJECAO_AMBIENTAL` e um desfecho valido e nao bloqueia por si so;
 - metadados obrigatorios do dataset e dos fluxos, inclusive Pedigree Matrix, estao completos;
 - nao existe erro numerico nem placeholder em qualquer payload;
 - dados declarados sem calculo estao identificados e nao entram nos totais;
 - PDF/A e ICV apontam para o mesmo `snapshotSha256`.
+
+Quando o perfil de projecao compativel com o workbook for solicitado, a exportacao tambem rejeita mais de cinco fluxos distintos de residuos depois da consolidacao do escopo. Esse gate nao impede a finalizacao da Revisao, a consulta do consolidado canonico nem exportacoes que nao dependam do layout legado.
 
 O escopo e os modulos selecionados filtram apenas o conteudo da entrega; nao tornam exportavel um Inventario incompleto. `escopo=FAZENDA` e todos os modulos sao o padrao, mas o Centro de exportacoes permite Fazenda, cultura, Talhao ou Ciclo e uma combinacao menor de modulos (`CONTEXT.md:125-130`, `docs/adr/0010-exportacoes-combinam-escopo-e-conteudo.md:3-5`).
 
@@ -437,7 +452,7 @@ O download retorna `Content-Disposition: attachment`, MIME correto, tamanho e `E
 10. Carbon uptake mantem quantidade positiva e direcao de remocao.
 11. N2O e NO2 nao duplicam parcelas de queima.
 12. Nitrato ICV usa a saida LCI, e o PDF identifica separadamente o total tecnico.
-13. Residuos solidos correspondem a `BR - LCI!D1332:D1336` em `declaracoes.csv`, sem emissao calculada.
+13. Residuos solidos permanecem em `declaracoes.csv`; somente tipo catalogado de natureza `APLICADO_AO_SOLO` e mapeamento validado aparece tambem em `fluxos.csv` com proveniencia declarada, sem emissao calculada. Um tipo catalogado `GERADO_PARA_DESTINO` sem fluxo aplicavel fica `SEM_PROJECAO_AMBIENTAL`, pode ser a unica contribuicao de um Ciclo concluido e nao representa zero, mas a Revisao exige ao menos uma contribuicao numerica para ser finalizada. `OUTRO` tambem permite concluir o Ciclo, mas bloqueia publicacao. A Previa diagnostica `SEM_CONTRIBUICOES_NUMERICAS` sem bloquear autosave ou conclusao, direciona a primeira entrada agricola incompleta e aceita zero somente quando legitimamente calculado. Tambem diagnostica quando a projecao compativel com `BR - LCI!C1332:E1336` falhara por exceder cinco fluxos distintos, sem truncamento e sem bloquear o consolidado canonico.
 14. Campos gerais obrigatorios de `Metadata!A1:J62` e os cinco campos de Pedigree Matrix mais comentarios existem e sao validados.
 15. Nenhum payload final contem `#DIV/0!`, `#N/A`, `[Select]`, `NaN`, infinito, erro ou placeholder.
 16. `manifest.json` nao inclui o proprio hash; `checksums.sha256` nao inclui a si mesmo; PDF/A e ZIP nao contem o hash dos proprios bytes.

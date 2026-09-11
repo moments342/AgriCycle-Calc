@@ -166,7 +166,7 @@ Eventos de auditoria registram agregado, acao, ator, instante UTC, versoes anter
 
 ## Invariantes agricolas e territoriais
 
-1. Todo Ciclo concluido possui exatamente uma cultura, datas validas, area maior que zero, producao maior que zero e ao menos uma contribuicao ambiental calculavel ou declarada.
+1. Todo Ciclo concluido possui exatamente uma cultura, datas validas, area maior que zero, producao maior que zero e ao menos uma contribuicao ambiental calculavel ou Declaracao ambiental completa; uma declaracao `OUTRO` ou sem projecao permite a conclusao, mas nao garante a prontidao da Revisao.
 2. Producao numerica zero nunca e valida, mesmo com justificativa. Em distribuicao, cada Talhao possui producao positiva ou a declaracao explicita “Nao ocorreu”; o total positivo e derivado pela soma das parcelas informadas.
 3. Cada Ciclo fica completamente contido no intervalo da Revisao e sua area nunca supera a area produtiva congelada da Fazenda.
 4. No modo com Talhoes, a soma exata das areas do Ciclo nos Talhoes e igual a area canonica do Ciclo.
@@ -182,7 +182,7 @@ Ausencia, zero, nao ocorrencia e nao aplicabilidade sao distintos:
 | Situacao | Origem | Significado |
 | --- | --- | --- |
 | Ausente | Campo nao respondido | Pendencia de rascunho |
-| Zero | Usuario ou calculo | Valor aceito somente quando o contrato do campo permitir |
+| Zero | Usuario ou calculo | Valor aceito somente quando o contrato do campo permitir; quando legitimamente calculado por execucao aplicavel e completa, satisfaz a contribuicao numerica minima |
 | `NAO_OCORREU` | Declaracao do usuario | A atividade nao ocorreu naquele recorte |
 | `NAO_APLICAVEL` | Derivacao do sistema | O campo ou motor nao se aplica ao contexto |
 
@@ -290,7 +290,7 @@ Comandos concorrentes disputam a mesma versao. Se o calculo confirmar primeiro, 
 
 ## Resultados e finalizacao
 
-Durante o rascunho, a Previa parcial soma apenas resultados `ATUAL` de Ciclos `CONCLUIDO`. Resultados pendentes, com erro ou desatualizados ficam fora do total. O ultimo valor conhecido pode aparecer separadamente como historico, acompanhado do motivo da exclusao. A interface informa quantos Ciclos e motores foram incluidos ou ficaram ausentes.
+Durante o rascunho, a Previa parcial soma apenas resultados `ATUAL` de Ciclos `CONCLUIDO`. Resultados pendentes, com erro ou desatualizados ficam fora do total. Declaracoes sem projecao aparecem separadas e nunca como zero. Quando nao existir contribuicao numerica atual e valida, a Previa orienta o preenchimento com `SEM_CONTRIBUICOES_NUMERICAS`, sem bloquear autosave ou Conclusao do ciclo. O ultimo valor conhecido pode aparecer separadamente como historico, acompanhado do motivo da exclusao. A interface informa quantos Ciclos e motores foram incluidos ou ficaram ausentes.
 
 A consolidacao combina somente fluxos com mesma substancia, compartimento, direcao e unidade. Primeiro soma valores absolutos; depois recalcula indicadores por hectare ou tonelada a partir dos totais correspondentes. Nao calcula media de indicadores. A leitura parte da Fazenda e permite detalhar por cultura, Ciclo e, quando aplicavel, Talhao.
 
@@ -298,9 +298,11 @@ Finalizar a Revisao exige:
 
 - ao menos um Ciclo ativo;
 - todos os Ciclos ativos em `CONCLUIDO`;
+- ao menos uma contribuicao numerica atual e valida, incluindo zero legitimamente calculado;
 - todas as contribuicoes obrigatorias validas;
 - todo motor aplicavel com resultado `ATUAL`;
-- nenhum resultado pendente, com erro ou desatualizado.
+- nenhum resultado pendente, com erro ou desatualizado;
+- nenhum mapeamento obrigatorio ausente e nenhuma Declaracao ambiental bloqueante.
 
 A finalizacao e atomica, idempotente, nao recalcula motores, torna a Revisao imutavel e troca o ponteiro oficial sem apagar a oficial anterior. Nao existe segunda aprovacao ou revisor obrigatorio.
 
