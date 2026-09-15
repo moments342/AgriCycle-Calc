@@ -1,0 +1,122 @@
+package com.agricycle.p03.trabalho;
+
+import com.agricycle.p03.comum.ApiException;
+import com.agricycle.p03.seguranca.UsuarioAutenticado;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class TrabalhoService {
+    private final JdbcTemplate jdbc;
+    private final ComandosTrabalho comandos;
+    private static final RowMapper<Projeto> PROJETO = (rs, linha) -> new Projeto(
+            rs.getObject("id", UUID.class), rs.getObject("responsavel_id", UUID.class),
+            rs.getString("nome"), rs.getBoolean("arquivado"), rs.getLong("versao"));
+
+    public TrabalhoService(JdbcTemplate jdbc, ComandosTrabalho comandos) {
+        this.jdbc = jdbc;
+        this.comandos = comandos;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Projeto> projetos(UsuarioAutenticado usuario) {
+        if (usuario.administrador()) {
+            return jdbc.query("select * from projetos order by nome, id", PROJETO);
+        }
+        return jdbc.query("select * from projetos where responsavel_id = ? order by nome, id", PROJETO, usuario.id());
+    }
+
+    @Transactional(readOnly = true)
+    public Projeto projeto(UsuarioAutenticado usuario, UUID id) {
+        var encontrados = jdbc.query("select * from projetos where id = ?", PROJETO, id);
+        if (encontrados.isEmpty() || (!usuario.administrador() && !encontrados.get(0).responsavelId().equals(usuario.id()))) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Projeto não encontrado.");
+        }
+        return encontrados.get(0);
+    }
+
+    @Transactional
+    public Projeto consultarProjeto(UsuarioAutenticado usuario, UUID id) {
+        Projeto encontrado = projeto(usuario, id);
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_PROJETO", usuario.id(), encontrado.versao(), encontrado.versao(), java.util.Map.of());
+        return encontrado;
+    }
+
+    @Transactional
+    public List<ComandosTrabalho.Evento> auditoria(UsuarioAutenticado usuario, UUID id) {
+        Projeto encontrado = projeto(usuario, id);
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_AUDITORIA", usuario.id(), encontrado.versao(), encontrado.versao(), java.util.Map.of());
+        return comandos.eventosDoProjeto(id);
+    }
+
+    @Transactional
+    public Projeto renomearProjeto(UsuarioAutenticado usuario, UUID id, TrabalhoController.NomeProjeto comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "RENOMEAR_PROJETO/" + id, comando, Projeto.class, () -> {
+            Projeto atual = projeto(usuario, id);
+            exigirEditavel(atual, comando.versaoEsperada());
+            String nome = comando.nome().strip();
+            exigirNomeDisponivel(usuario.id(), nome, id);
+            Projeto novo = new Projeto(id, atual.responsavelId(), nome, false, atual.versao() + 1);
+            jdbc.update("update projetos set nome = ?, nome_ativo = ?, versao = ?, atualizado_em = ? where id = ?",
+                    nome, nome.toLowerCase(Locale.ROOT), novo.versao(), OffsetDateTime.now(ZoneOffset.UTC), id);
+            comandos.auditar(id, "RENOMEAR_PROJETO", usuario.id(), atual.versao(), novo.versao(), java.util.Map.of("antes", atual, "depois", novo));
+            return novo;
+        });
+    }
+
+    void exigirEditavel(Projeto projeto, long versao) {
+        if (projeto.arquivado()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Este Projeto está arquivado e é somente leitura.");
+        }
+        if (projeto.versao() != versao) {
+            throw new ApiException(HttpStatus.CONFLICT, "O Projeto foi alterado em outra sessão. Recarregue antes de continuar.");
+        }
+    }
+
+    void registrarCriacaoFazenda(Projeto projeto) {
+        jdbc.update("update projetos set versao = versao + 1, atualizado_em = ? where id = ?",
+                OffsetDateTime.now(ZoneOffset.UTC), projeto.id());
+    }
+
+    private void exigirNomeDisponivel(UUID responsavel, String nome, UUID exceto) {
+        var repetidos = jdbc.queryForList("select id from projetos where responsavel_id = ? and nome_ativo = ? and id <> ?",
+                responsavel, nome.toLowerCase(Locale.ROOT), exceto);
+        if (!repetidos.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Projeto ativo com esse nome.");
+        }
+    }
+
+    @Transactional
+    public Projeto criarProjeto(UsuarioAutenticado usuario, TrabalhoController.NomeProjeto comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_PROJETO", comando, Projeto.class,
+                () -> inserirProjeto(usuario, comando));
+    }
+
+    private Projeto inserirProjeto(UsuarioAutenticado usuario, TrabalhoController.NomeProjeto comando) {
+        if (comando.versaoEsperada() != 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "A criação exige versão inicial zero.");
+        }
+        UUID id = UUID.randomUUID();
+        String nome = comando.nome().strip();
+        exigirNomeDisponivel(usuario.id(), nome, id);
+        OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbc.update("""
+                insert into projetos (id, responsavel_id, nome, nome_ativo, arquivado, versao, criado_em, atualizado_em)
+                values (?, ?, ?, ?, false, 1, ?, ?)
+                """, id, usuario.id(), nome, nome.toLowerCase(Locale.ROOT), agora, agora);
+        Projeto criado = new Projeto(id, usuario.id(), nome, false, 1);
+        comandos.auditar(id, "CRIAR_PROJETO", usuario.id(), 0, 1, criado);
+        return criado;
+    }
+
+    public record Projeto(UUID id, UUID responsavelId, String nome, boolean arquivado, long versao) { }
+}

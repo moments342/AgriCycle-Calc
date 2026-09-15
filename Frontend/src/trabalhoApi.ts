@@ -1,0 +1,41 @@
+import { API_URL } from "./api";
+
+export type Projeto = { id: string; responsavelId: string; nome: string; arquivado: boolean; versao: number };
+export type Regiao = { id: string; nome: string; nivel: string; nomeCanonico: string; versaoCatalogo: string };
+export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area: string; versao: number };
+export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
+  areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[] };
+export type Comando = { chaveIdempotente: string; versaoEsperada: number };
+export type NovaFazenda = Comando & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string;
+  regiaoId: string; talhoes: { nome: string; area: string }[] };
+
+export class ErroTrabalho extends Error {
+  constructor(public status: number, mensagem: string) { super(mensagem); }
+}
+
+async function solicitar<T>(token: string, path: string, method = "GET", data?: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/api/trabalho${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      const sessao = await fetch(`${API_URL}/api/autenticacao/sessao`, { headers: { Authorization: `Bearer ${token}` } });
+      if (sessao.status === 401 || sessao.status === 403) window.dispatchEvent(new Event("agricycle-sessao-expirada"));
+    }
+    const erro = await response.json().catch(() => ({}));
+    throw new ErroTrabalho(response.status, erro.message || "Não foi possível concluir a operação. Tente novamente.");
+  }
+  return response.json();
+}
+
+export const trabalhoApi = {
+  projetos: (token: string) => solicitar<Projeto[]>(token, "/projetos"),
+  projeto: (token: string, id: string) => solicitar<Projeto>(token, `/projetos/${id}`),
+  criarProjeto: (token: string, comando: Comando & { nome: string }) => solicitar<Projeto>(token, "/projetos", "POST", comando),
+  renomearProjeto: (token: string, id: string, comando: Comando & { nome: string }) => solicitar<Projeto>(token, `/projetos/${id}`, "PUT", comando),
+  regioes: (token: string) => solicitar<Regiao[]>(token, "/regioes"),
+  fazendas: (token: string, projetoId: string) => solicitar<FazendaTrabalho[]>(token, `/projetos/${projetoId}/fazendas`),
+  fazenda: (token: string, id: string) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}`),
+  criarFazenda: (token: string, projetoId: string, comando: NovaFazenda) => solicitar<FazendaTrabalho>(token, `/projetos/${projetoId}/fazendas`, "POST", comando),
+};

@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import agricycleLogo from "../../agricycle-logo.svg";
+import type { Usuario } from "./types";
+import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Projeto, type Regiao } from "./trabalhoApi";
+import "./meuTrabalho.css";
+
+type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "admin" | "anteriores"; projetoId?: string; fazendaId?: string };
+type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; regiaoId: string;
+  quantidade: string; talhoes: { nome: string; area: string }[] };
+const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
+const area = (valor: string) => valor.replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1").replace(".", ",");
+
+/** Reenvia a mesma chave após falha de rede; uma edição constitui outro comando. */
+function useComando() {
+  const ultimo = useRef({ conteudo: "", chave: "" });
+  return <T extends object,>(dados: T) => {
+    const conteudo = JSON.stringify(dados);
+    if (ultimo.current.conteudo !== conteudo) ultimo.current = { conteudo, chave: crypto.randomUUID() };
+    return { ...dados, chaveIdempotente: ultimo.current.chave };
+  };
+}
+
+export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriores }: {
+  token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode; anteriores: ReactNode;
+}) {
+  const [rota, setRota] = useState<Rota>({ pagina: "inicio" });
+  const [projetos, setProjetos] = useState<Projeto[]>([]);
+  const [regioes, setRegioes] = useState<Regiao[]>([]);
+  const [projeto, setProjeto] = useState<Projeto | null>(null);
+  const [fazendas, setFazendas] = useState<FazendaTrabalho[]>([]);
+  const [fazenda, setFazenda] = useState<FazendaTrabalho | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [revisao, setRevisao] = useState(0);
+  const [modal, setModal] = useState<"criar" | "renomear" | null>(null);
+  const [rascunhos, setRascunhos] = useState<Record<string, RascunhoFazenda>>({});
+  const [busca, setBusca] = useState("");
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const administrador = usuario.papel === "ADMINISTRADOR";
+
+  useEffect(() => {
+    let ativo = true;
+    setCarregando(true); setErro(""); setProjeto(null); setFazenda(null);
+    async function carregar() {
+      const [lista, catalogo] = await Promise.all([trabalhoApi.projetos(token), trabalhoApi.regioes(token)]);
+      const atual = rota.projetoId ? await trabalhoApi.projeto(token, rota.projetoId) : null;
+      const propriedades = atual ? await trabalhoApi.fazendas(token, atual.id) : [];
+      const detalhe = rota.fazendaId ? await trabalhoApi.fazenda(token, rota.fazendaId) : null;
+      if (ativo) { setProjetos(lista); setRegioes(catalogo); setProjeto(atual); setFazendas(propriedades); setFazenda(detalhe); }
+    }
+    carregar().catch(error => { if (ativo) setErro(mensagem(error)); }).finally(() => { if (ativo) setCarregando(false); });
+    return () => { ativo = false; };
+  }, [token, rota, revisao]);
+
+  useEffect(() => { if (!carregando) titulo.current?.focus(); }, [rota, carregando]);
+
+  function abrirProjeto(id: string) { setRota({ pagina: "projeto", projetoId: id }); }
+  function abrirFazenda(item: FazendaTrabalho) { setRota({ pagina: "fazenda", projetoId: item.projetoId, fazendaId: item.id }); }
+  function iniciarFazenda() {
+    if (!projeto) return;
+    setRascunhos(atuais => ({ ...atuais, [projeto.id]: atuais[projeto.id] ?? novoRascunho() }));
+    setRota({ pagina: "nova-fazenda", projetoId: projeto.id });
+  }
+  const nomePagina = rota.pagina === "inicio" ? "Meu trabalho" : rota.pagina === "nova-fazenda" ? "Adicionar Fazenda"
+    : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : projeto?.nome;
+
+  if (rota.pagina === "anteriores") return <><div className="mt-retorno"><button onClick={() => setRota({ pagina: "inicio" })}>Voltar a Meu trabalho</button></div>{anteriores}</>;
+  return <div className="mt-app">
+    <a className="mt-skip" href="#mt-conteudo">Ir para o conteúdo</a>
+    <header className="mt-header"><div className="mt-header-inner">
+      <button className="mt-brand" aria-label="Agricycle, Meu trabalho" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
+      <nav aria-label="Navegação principal">
+        <button aria-current={rota.pagina === "inicio" ? "page" : undefined} onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
+        {administrador && <button onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
+        <button onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
+      </nav>
+      <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={onLogout}>Sair</button></div>
+    </div></header>
+    <main className="mt-workspace" id="mt-conteudo">
+      {rota.pagina !== "inicio" && <nav className="mt-crumbs" aria-label="Localização">
+        <button onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
+        {projeto && <><span aria-hidden="true">/</span><button onClick={() => abrirProjeto(projeto.id)}>{projeto.nome}</button></>}
+        {fazenda && <><span aria-hidden="true">/</span><span>{fazenda.nome}</span></>}
+      </nav>}
+      <div className="mt-page-head"><div><h1 ref={titulo} tabIndex={-1}>{nomePagina || "Seu trabalho"}</h1>
+        {rota.pagina === "inicio" && <p>{administrador ? "Consulte os Projetos acompanhados pelos Assistentes técnicos." : "Organize seus Projetos e continue o trabalho em cada Fazenda."}</p>}
+        {rota.pagina === "projeto" && <p>Fazendas acompanhadas neste Projeto.</p>}
+        {rota.pagina === "nova-fazenda" && <p>Cadastre a Fazenda e seus Talhões juntos.</p>}
+      </div><div className="mt-actions">
+        {rota.pagina === "inicio" && !administrador && <button className="mt-primary" onClick={() => setModal("criar")}>Novo projeto</button>}
+        {rota.pagina === "projeto" && projeto && !administrador && !projeto.arquivado && <>
+          <button className="mt-text" onClick={() => setModal("renomear")}>Renomear projeto</button>
+          <button className="mt-primary" onClick={iniciarFazenda}>Adicionar Fazenda</button>
+        </>}
+      </div></div>
+      {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setRevisao(value => value + 1)}>Tentar carregar novamente</button></div>}
+      {carregando && <p role="status" className="mt-loading">Carregando seu trabalho…</p>}
+      {!carregando && !erro && <>
+        {rota.pagina === "inicio" && <>
+          {Object.entries(rascunhos).map(([id, rascunho]) => <section className="mt-resume" key={id}><div><h2>Continue o cadastro da Fazenda</h2><p>{rascunho.nome || "Fazenda ainda sem nome"} · {projetos.find(p => p.id === id)?.nome}</p><small>Campos mantidos nesta sessão.</small></div><button onClick={() => setRota({ pagina: "nova-fazenda", projetoId: id })}>Retomar cadastro</button></section>)}
+          <div className="mt-section-head"><h2>Projetos <span>({projetos.length})</span></h2><label className="mt-search">Buscar projeto<input value={busca} onChange={e => setBusca(e.target.value)} type="search" /></label></div>
+          {!projetos.length ? <section className="mt-empty"><h2>{administrador ? "Nenhum Projeto cadastrado" : "Seu primeiro Projeto começa aqui"}</h2><p>{administrador ? "Os Projetos aparecerão quando os Assistentes iniciarem seus cadastros." : "Use Novo projeto para organizar as Fazendas que você acompanha."}</p></section>
+            : <div className="mt-project-grid">{projetos.filter(p => p.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase())).map(item => <button className="mt-project" key={item.id} aria-label={`Abrir projeto ${item.nome}`} onClick={() => abrirProjeto(item.id)}><h3>{item.nome}</h3><span>{item.arquivado ? "Arquivado · somente leitura" : "Abrir Fazendas"}</span><span aria-hidden="true">→</span></button>)}</div>}
+          {!!projetos.length && !projetos.some(p => p.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase())) && <p>Nenhum Projeto encontrado para essa busca.</p>}
+        </>}
+        {rota.pagina === "projeto" && <>{!fazendas.length ? <section className="mt-empty"><h2>Este Projeto ainda não tem Fazendas</h2><p>{administrador ? "O Assistente responsável pode adicionar a primeira Fazenda." : "Adicione a primeira Fazenda para começar a organizar seus dados."}</p></section>
+          : <div className="mt-farm-grid">{fazendas.map(item => <article className="mt-farm" key={item.id}><h2>{item.nome}</h2><p>{item.produtor || "Produtor não informado"}</p><div className="mt-metadata"><span>{area(item.areaProdutiva)} ha produtivos</span><span>{item.talhoes.length} Talhões</span><span>{item.regiao.nome}</span></div><button onClick={() => abrirFazenda(item)} aria-label={`Abrir Fazenda ${item.nome}`}>Abrir Fazenda</button></article>)}</div>}</>}
+        {rota.pagina === "nova-fazenda" && projeto && rascunhos[projeto.id] && <FazendaForm token={token} projeto={projeto} regioes={regioes}
+          rascunho={rascunhos[projeto.id]} onChange={valor => setRascunhos(atuais => ({ ...atuais, [projeto.id]: valor }))}
+          onAtualizar={async () => setProjeto(await trabalhoApi.projeto(token, projeto.id))}
+          onVoltar={() => abrirProjeto(projeto.id)} onSalvo={item => { setRascunhos(atuais => { const copia = { ...atuais }; delete copia[projeto.id]; return copia; }); abrirFazenda(item); }} />}
+        {rota.pagina === "fazenda" && fazenda && <>
+          <section className="mt-farm-summary" aria-label="Dados da Fazenda"><div><span>Produtor</span><strong>{fazenda.produtor || "Não informado"}</strong></div><div><span>Área total</span><strong>{area(fazenda.areaTotal)} ha</strong></div><div><span>Área produtiva</span><strong>{area(fazenda.areaProdutiva)} ha</strong></div><div><span>Região</span><strong>{fazenda.regiao.nome}</strong></div></section>
+          <section className="mt-section"><h2>Talhões <span>({fazenda.talhoes.length})</span></h2>{!fazenda.talhoes.length ? <p>Esta Fazenda foi cadastrada sem Talhões.</p> : <ul className="mt-plot-list">{fazenda.talhoes.map(item => <li key={item.id}><strong>{item.nome}</strong><span>{area(item.area)} ha</span></li>)}</ul>}</section>
+        </>}
+        {rota.pagina === "admin" && administracao}
+      </>}
+    </main>
+    {modal && <ProjetoForm token={token} projeto={modal === "renomear" ? projeto : null} onFechar={() => setModal(null)} onSalvo={item => { setModal(null); abrirProjeto(item.id); }} />}
+  </div>;
+}
+
+function ProjetoForm({ token, projeto, onFechar, onSalvo }: { token: string; projeto: Projeto | null; onFechar: () => void; onSalvo: (projeto: Projeto) => void }) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [nome, setNome] = useState(projeto?.nome || "");
+  const [versao, setVersao] = useState(projeto?.versao || 0);
+  const [erro, setErro] = useState("");
+  const [conflito, setConflito] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const comando = useComando();
+  useEffect(() => {
+    const origem = document.activeElement;
+    dialogo.current?.showModal();
+    return () => { if (origem instanceof HTMLElement) origem.focus(); };
+  }, []);
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault(); setSalvando(true); setErro(""); setConflito(false);
+    try {
+      const entrada = comando({ nome, versaoEsperada: versao });
+      onSalvo(projeto ? await trabalhoApi.renomearProjeto(token, projeto.id, entrada) : await trabalhoApi.criarProjeto(token, entrada));
+    } catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409 && !!projeto); }
+    finally { setSalvando(false); }
+  }
+  return <dialog ref={dialogo} className="mt-dialog" aria-labelledby="mt-modal-title" onCancel={e => { e.preventDefault(); if (!salvando) onFechar(); }}>
+    <div className="mt-dialog-head"><h2 id="mt-modal-title">{projeto ? "Renomear projeto" : "Novo projeto"}</h2><button type="button" aria-label="Fechar" onClick={onFechar} disabled={salvando}>×</button></div>
+    <p>Um Projeto organiza as Fazendas que você acompanha.</p>
+    <form onSubmit={salvar}><label>Nome do projeto<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} autoFocus /></label>
+      {erro && <p className="mt-error" role="alert">{erro}</p>}
+      {conflito && <button type="button" onClick={async () => { try { const atual = await trabalhoApi.projeto(token, projeto!.id); setVersao(atual.versao); setConflito(false); setErro("Versão atualizada. Confira o nome e envie novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar versão mantendo o nome digitado</button>}
+      <div className="mt-actions"><button type="button" className="mt-text" onClick={onFechar} disabled={salvando}>Cancelar</button><button className="mt-primary" disabled={salvando}>{salvando ? "Salvando…" : projeto ? "Salvar nome" : "Criar projeto"}</button></div>
+    </form>
+  </dialog>;
+}
+
+function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, onAtualizar, onSalvo }: {
+  token: string; projeto: Projeto; regioes: Regiao[]; rascunho: RascunhoFazenda; onChange: (valor: RascunhoFazenda) => void;
+  onVoltar: () => void; onAtualizar: () => Promise<void>; onSalvo: (fazenda: FazendaTrabalho) => void;
+}) {
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [conflito, setConflito] = useState(false);
+  const comando = useComando();
+  const quantidade = Number(rascunho.quantidade);
+  function quantidadeAlterada(valor: string) {
+    const campos = [...rascunho.talhoes];
+    const numero = Number(valor);
+    if (Number.isInteger(numero) && numero >= 0 && numero <= 1000) while (campos.length < numero) campos.push({ nome: "", area: "" });
+    onChange({ ...rascunho, quantidade: valor, talhoes: campos });
+  }
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault(); setErro(""); setConflito(false);
+    if (!Number.isInteger(quantidade) || quantidade < 0 || quantidade > 1000) { setErro("Informe de 0 a 1000 Talhões."); return; }
+    setSalvando(true);
+    try {
+      const { nome, produtor, areaTotal, areaProdutiva, regiaoId } = rascunho;
+      onSalvo(await trabalhoApi.criarFazenda(token, projeto.id, comando({ nome, produtor, areaTotal, areaProdutiva, regiaoId,
+        talhoes: rascunho.talhoes.slice(0, quantidade), versaoEsperada: projeto.versao })));
+    } catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); }
+    finally { setSalvando(false); }
+  }
+  return <div className="mt-form-layout"><form onSubmit={salvar}>
+    <fieldset disabled={salvando} className="mt-form-panel"><legend>Dados da Fazenda</legend><div className="mt-form-grid">
+      <label>Nome da Fazenda<input value={rascunho.nome} onChange={e => onChange({ ...rascunho, nome: e.target.value })} maxLength={160} required /></label>
+      <label>Produtor (opcional)<input value={rascunho.produtor} onChange={e => onChange({ ...rascunho, produtor: e.target.value })} maxLength={160} /></label>
+      <label>Área total (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaTotal} onChange={e => onChange({ ...rascunho, areaTotal: e.target.value })} required /></label>
+      <label>Área produtiva (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaProdutiva} onChange={e => onChange({ ...rascunho, areaProdutiva: e.target.value })} required /></label>
+      <label className="mt-wide"><span id="mt-regiao-label">Região</span><select aria-labelledby="mt-regiao-label" value={rascunho.regiaoId} onChange={e => onChange({ ...rascunho, regiaoId: e.target.value })} required><option value="">Selecione a Região</option>{[ ["PAIS", "País"], ["UNIDADE_FEDERATIVA", "Unidade Federativa"], ["MESORREGIAO", "Mesorregião"] ].map(([nivel, rotulo]) => <optgroup key={nivel} label={rotulo}>{regioes.filter(r => r.nivel === nivel).map(r => <option key={r.id} value={r.id}>{r.nome}</option>)}</optgroup>)}</select></label>
+    </div></fieldset>
+    <fieldset disabled={salvando} className="mt-form-panel"><legend>Talhões</legend><p>Informe a quantidade e preencha nome e área de cada Talhão. Use 0 para cadastrar sem Talhões.</p>
+      <label className="mt-count">Número de Talhões<input type="number" min="0" max="1000" step="1" value={rascunho.quantidade} onChange={e => quantidadeAlterada(e.target.value)} required /></label>
+      {Number.isInteger(quantidade) && quantidade >= 0 && quantidade <= 1000 && rascunho.talhoes.slice(0, quantidade).map((item, indice) => <div className="mt-plot-fields" key={indice}>
+        <label>Nome do Talhão {indice + 1}<input value={item.nome} maxLength={160} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, nome: e.target.value } : t) })} /></label>
+        <label>Área do Talhão {indice + 1} (ha)<input type="number" min="0.000001" step="0.000001" value={item.area} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, area: e.target.value } : t) })} /></label>
+      </div>)}
+    </fieldset>
+    {erro && <p className="mt-error" role="alert">{erro}</p>}
+    {conflito && <button type="button" onClick={async () => { try { await onAtualizar(); setConflito(false); setErro("Versão atualizada. Confira os campos e tente novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar versão preservando os campos</button>}
+    <div className="mt-form-footer"><button type="button" className="mt-text" onClick={onVoltar} disabled={salvando}>Voltar ao Projeto</button><button className="mt-primary" disabled={salvando}>{salvando ? "Cadastrando…" : "Cadastrar Fazenda"}</button></div>
+  </form><aside className="mt-form-context"><h2>{projeto.nome}</h2><p>A Fazenda ficará neste Projeto. Seus dados e Talhões pertencem somente a ela.</p><p>A soma das áreas dos Talhões deve caber na área produtiva.</p><small>Você pode voltar e retomar os campos nesta sessão.</small></aside></div>;
+}

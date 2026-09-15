@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import agricycleLogo from "../../agricycle-logo.svg";
 import { api } from "./api";
 import { EmissoesView } from "./emissionsWorkspace";
+import { MeuTrabalho } from "./MeuTrabalho";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
 import type { ComposicaoFertilizante } from "./fertilizantesCatalog";
 
@@ -10,6 +11,16 @@ function App() {
   const [token, setToken] = useState(() => localStorage.getItem("agricycle-p03-token") ?? "");
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const expirar = () => {
+      localStorage.removeItem("agricycle-p03-token");
+      setToken(""); setUsuario(null);
+      setErro("Sua sessão expirou. Entre novamente para continuar.");
+    };
+    window.addEventListener("agricycle-sessao-expirada", expirar);
+    return () => window.removeEventListener("agricycle-sessao-expirada", expirar);
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -45,7 +56,8 @@ function App() {
     return <TrocarSenhaView token={token} onUsuario={setUsuario} onLogout={handleLogout} />;
   }
 
-  return <Shell token={token} usuario={usuario} onLogout={handleLogout} />;
+  return <MeuTrabalho key={usuario.id} token={token} usuario={usuario} onLogout={handleLogout}
+    administracao={<AdminView token={token} />} anteriores={<Shell token={token} usuario={usuario} onLogout={handleLogout} />} />;
 }
 
 function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: string) => void; onLogin: (email: string, senha: string) => Promise<void> }) {
@@ -128,7 +140,7 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
         </div>
         <div className="login-intro">
           <h1>Proteja seu acesso.</h1>
-          <p>Defina uma senha pessoal para continuar até o painel da sua operação.</p>
+          <p>Defina uma senha pessoal para continuar até Meu trabalho.</p>
         </div>
         <form className="form-grid" onSubmit={submit}>
           <label>
