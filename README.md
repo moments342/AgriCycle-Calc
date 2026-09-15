@@ -8,7 +8,9 @@ A entrada autenticada abre **Meu trabalho**. O Assistente cria e renomeia Projet
 
 Dentro da Fazenda, o Assistente prepara Inventários com período, organização com ou sem Talhões e contexto ambiental. Cada Inventário nasce com sua primeira Revisão em rascunho, preserva seus dados e pode ser reaberto pela Fazenda ou por Meu trabalho. As cópias de cadastros, fatores e catálogos permanecem independentes de alterações posteriores. Evidências e limites: [cadastro #21](docs/implementacao/issue-21.md) e [preparação #22](docs/implementacao/issue-22.md).
 
-Ciclos, cálculos multimotor, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). A preparação entregue não representa o MVP completo.
+Os Ciclos em rascunho possuem Documento agrícola versionado, autosave, retomada, etapas e entradas com identidade estável e cópia independente de etapas. O preenchimento aceita incompletude, preserva decimais e exige reconciliação explícita em conflitos entre abas. Evidências e limites: [Ciclos #23](docs/implementacao/issue-23.md).
+
+Cálculos multimotor, conclusão, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O preenchimento entregue não representa o MVP completo.
 
 ## Executar localmente
 
@@ -29,7 +31,7 @@ npm run dev
 
 Frontend: `http://localhost:5173`. Backend: `http://localhost:8080`. Para outra origem do backend, defina `VITE_API_URL` antes de iniciar o frontend. O Flyway aplica migrações automaticamente; `ddl-auto=validate` verifica o schema.
 
-As migrações V9/V10 acrescentam o novo cadastro e V11 acrescenta Inventários/Revisões, sem apagar ou reinterpretar dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos futuros Ciclos.
+As migrações V9/V10 acrescentam o novo cadastro, V11 acrescenta Inventários/Revisões e V12 acrescenta Ciclos, histórico de Documentos e pontos de retomada, sem apagar ou reinterpretar dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos Ciclos.
 
 ## Verificar
 

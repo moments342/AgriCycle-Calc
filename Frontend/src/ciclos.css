@@ -1,0 +1,27 @@
+.mt-cycle-editor { margin: 30px 0; }
+.mt-cycle-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 26px; background: #e8f0e8; border-radius: 12px; }
+.mt-cycle-head p { margin: 0; color: var(--mt-muted); }
+.mt-cycle-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; }
+.mt-cycle-tabs button[aria-current], .mt-stage-nav button[aria-current] { background: var(--mt-green); color: white; border-color: var(--mt-green); }
+.mt-cycle-fields { min-width: 0; }
+.mt-cycle-fields legend { font-size: 20px; }
+.mt-stage-add { align-items: end; margin-bottom: 24px; }
+.mt-stages-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; }
+.mt-stage-nav { padding: 8px 0; border-bottom: 1px solid var(--mt-line); }
+.mt-stage-nav > button { width: 100%; text-align: left; }
+.mt-stage-nav > div { display: flex; justify-content: end; gap: 6px; margin-top: 6px; }
+.mt-stage-detail { min-width: 0; }
+.mt-stage-detail .mt-section-head { margin-top: 0; }
+.mt-entry { border-top: 1px solid var(--mt-line); padding: 20px 0; margin-top: 20px; }
+.mt-entry > header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.mt-entry h3 { margin: 0; }
+.mt-measure { display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, 100px); align-items: end; gap: 8px; min-width: 0; }
+.mt-measure small { grid-column: 1 / -1; }
+.mt-measure > span { padding-bottom: 12px; }
+.mt-cycle-pending { background: #fff8e8; border: 1px solid #d8c38a; border-radius: 10px; padding: 20px; }
+.mt-cycle-pending summary { cursor: pointer; min-height: 30px; font-weight: 600; }
+.mt-cycle-pending ul { padding-left: 20px; }
+.mt-cycle-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; overflow-wrap: anywhere; }
+.mt-stage-copy { display: flex; align-items: end; gap: 12px; margin: 20px 0; flex-wrap: wrap; }
+@media (max-width: 1000px) { .mt-stages-layout { grid-template-columns: 1fr; } .mt-stages-layout > nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+@media (max-width: 600px) { .mt-cycle-head { align-items: stretch; flex-direction: column; padding: 20px; } .mt-cycle-comparison { grid-template-columns: 1fr; } .mt-stages-layout > nav { grid-template-columns: 1fr; } .mt-cycle-tabs button { flex: 1 1 100%; } .mt-stage-add > label { width: 100%; } }

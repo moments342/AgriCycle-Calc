@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario } from "./trabalhoApi";
 import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
+import { Ciclos, type GuardarSaida } from "./Ciclos";
 
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
@@ -32,7 +33,7 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
   </dl>;
 }
 
-export function InventarioDetalhe({ item }: { item: Inventario }) {
+export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
   const { revisao } = item;
   const contexto = revisao.contexto;
   return <>
@@ -41,13 +42,13 @@ export function InventarioDetalhe({ item }: { item: Inventario }) {
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
         <p>{revisao.modoTerritorial === "COM_TALHOES" ? "Com Talhões" : "Sem Talhões"} · {decimal(contexto.fazenda.areaProdutiva)} ha produtivos</p>
         <p>Os dados desta Revisão permanecem como estavam na preparação, mesmo que o cadastro da Fazenda mude.</p>
-        <h2>Ciclos produtivos</h2><p>Nenhum Ciclo cadastrado.</p>
       </section>
       <section className="mt-form-panel"><h2>Contexto ambiental preservado</h2><ContextoAmbiental contexto={contexto} />
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
       </section>
     </div>
     {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><strong>{t.nome}</strong><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
+    <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} />
   </>;
 }
 

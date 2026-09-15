@@ -68,10 +68,12 @@ public class ComandosTrabalho {
     }
 
     List<Evento> eventosDoProjeto(UUID projetoId) {
-        return jdbc.query("""
+        List<Evento> eventos = jdbc.query("""
                 select * from auditoria_trabalho
                 where agregado_id = ? or agregado_id in (select id from fazendas_trabalho where projeto_id = ?)
                     or agregado_id in (select i.id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
+                    or agregado_id in (select c.id from ciclos c join revisoes r on r.id = c.revisao_id
+                        join inventarios i on i.id = r.inventario_id join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
                 order by instante, id
                 """, (rs, linha) -> {
             try {
@@ -81,7 +83,30 @@ public class ComandosTrabalho {
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException("Evento de auditoria ilegível", e);
             }
-        }, projetoId, projetoId, projetoId);
+        }, projetoId, projetoId, projetoId, projetoId);
+        return agruparAutosaves(eventos);
+    }
+
+    private List<Evento> agruparAutosaves(List<Evento> eventos) {
+        List<Evento> apresentados = new java.util.ArrayList<>();
+        for (Evento evento : eventos) {
+            if (!"SALVAR_CICLO".equals(evento.acao())) { apresentados.add(evento); continue; }
+            Evento anterior = apresentados.isEmpty() ? null : apresentados.get(apresentados.size() - 1);
+            boolean consecutivo = anterior != null && anterior.acao().equals(evento.acao())
+                    && anterior.agregadoId().equals(evento.agregadoId()) && anterior.atorId().equals(evento.atorId())
+                    && anterior.dados().path("sessaoEdicao").equals(evento.dados().path("sessaoEdicao"));
+            var dados = json.createObjectNode();
+            dados.set("sessaoEdicao", evento.dados().path("sessaoEdicao"));
+            dados.set("primeiroValor", consecutivo ? anterior.dados().path("primeiroValor") : evento.dados().path("documento"));
+            dados.set("ultimoValor", evento.dados().path("documento"));
+            dados.put("quantidadeVersoes", consecutivo ? anterior.dados().path("quantidadeVersoes").asInt() + 1 : 1);
+            dados.put("primeiroInstante", consecutivo ? anterior.dados().path("primeiroInstante").asText() : evento.instante().toString());
+            dados.put("ultimoInstante", evento.instante().toString());
+            Evento grupo = new Evento(consecutivo ? anterior.id() : evento.id(), evento.agregadoId(), evento.acao(), evento.atorId(),
+                    evento.instante(), consecutivo ? anterior.versaoAnterior() : evento.versaoAnterior(), evento.versaoPosterior(), dados);
+            if (consecutivo) apresentados.set(apresentados.size() - 1, grupo); else apresentados.add(grupo);
+        }
+        return List.copyOf(apresentados);
     }
 
     public record Evento(UUID id, UUID agregadoId, String acao, UUID atorId, Instant instante,

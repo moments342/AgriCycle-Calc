@@ -8,7 +8,8 @@ export type FazendaTrabalho = { id: string; projetoId: string; nome: string; pro
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
 export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes">; talhoes: TalhaoTrabalho[];
-  fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string };
+  fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;
+  catalogos: { culturas: { dados: { codigo: string; nome: string }[] } } };
 export type Inventario = { id: string; fazendaId: string; projetoId: string; arquivado: boolean; versao: number;
   rascunhoAtivoId: string | null; revisaoOficialId: string | null;
   revisao: { id: string; inventarioId: string; numero: number; estado: string; nome: string; dataInicial: string;
@@ -22,7 +23,7 @@ export class ErroTrabalho extends Error {
   constructor(public status: number, mensagem: string) { super(mensagem); }
 }
 
-async function solicitar<T>(token: string, path: string, method = "GET", data?: unknown): Promise<T> {
+export async function solicitar<T>(token: string, path: string, method = "GET", data?: unknown): Promise<T> {
   const response = await fetch(`${API_URL}/api/trabalho${path}`, {
     method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),

@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ciclosApi, type Ciclo, type DocumentoAgricola, type SalvarCiclo } from "./ciclosApi";
+import { ErroTrabalho } from "./trabalhoApi";
+
+/** Uma requisição por vez; o recibo incerto é reenviado antes de qualquer edição posterior. */
+export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: boolean) {
+  const [documento, setDocumento] = useState(inicial.documento);
+  const [confirmado, setConfirmado] = useState(inicial);
+  const [estado, setEstado] = useState("Salvo no servidor");
+  const [erro, setErro] = useState("");
+  const [conflito, setConflito] = useState(false);
+  const [servidor, setServidor] = useState<Ciclo | null>(null);
+  const atual = useRef(inicial.documento), base = useRef(inicial);
+  const tentativa = useRef<SalvarCiclo | null>(null), executando = useRef<Promise<boolean> | null>(null);
+  const bloqueado = useRef(false), sessao = useRef(crypto.randomUUID());
+  const diferente = () => JSON.stringify(atual.current) !== JSON.stringify(base.current.documento);
+  function alterar(proximo: DocumentoAgricola) {
+    atual.current = proximo; setDocumento(proximo);
+    if (!bloqueado.current) setEstado("Alterações aguardando salvamento");
+  }
+  const salvar = useCallback(async (repetir = false): Promise<boolean> => {
+    if (somenteLeitura) return true;
+    if (executando.current) return executando.current;
+    if (bloqueado.current && !repetir) return false;
+    bloqueado.current = false; setErro("");
+    const trabalho = (async () => {
+      while (tentativa.current || diferente()) {
+        tentativa.current ??= { documento: atual.current, versaoEsperada: base.current.versao, sessaoEdicao: sessao.current, chaveIdempotente: crypto.randomUUID() };
+        setEstado("Salvando…");
+        try {
+          const resposta = await ciclosApi.salvar(token, inicial.id, tentativa.current);
+          base.current = resposta; setConfirmado(resposta); tentativa.current = null;
+        } catch (error) {
+          const versao = error instanceof ErroTrabalho && error.status === 409;
+          bloqueado.current = true; setConflito(versao); setEstado("Alterações sem confirmação");
+          setErro(versao ? "Outra aba alterou este Ciclo. Compare os dados antes de continuar."
+            : error instanceof ErroTrabalho ? error.message : "A confirmação do salvamento não chegou. Seus campos continuam nesta tela. Tente novamente.");
+          return false;
+        }
+      }
+      setEstado("Salvo no servidor"); return true;
+    })();
+    executando.current = trabalho;
+    try { return await trabalho; } finally { executando.current = null; }
+  }, [token, inicial.id, somenteLeitura]);
+  useEffect(() => {
+    if (somenteLeitura || erro || !diferente()) return;
+    const timer = window.setTimeout(() => { void salvar(); }, 600);
+    return () => window.clearTimeout(timer);
+  }, [documento, erro, salvar, somenteLeitura]);
+  useEffect(() => {
+    const prevenir = (event: BeforeUnloadEvent) => { if (diferente() || tentativa.current) { event.preventDefault(); event.returnValue = ""; } };
+    window.addEventListener("beforeunload", prevenir);
+    return () => window.removeEventListener("beforeunload", prevenir);
+  }, []);
+  async function comparar() {
+    try { setServidor(await ciclosApi.obter(token, inicial.id)); }
+    catch (error) { setErro(error instanceof Error ? error.message : "Não foi possível consultar o servidor."); }
+  }
+  async function reconciliar(manterLocal: boolean) {
+    if (!servidor) return;
+    base.current = servidor; setConfirmado(servidor); tentativa.current = null;
+    if (!manterLocal) { atual.current = servidor.documento; setDocumento(servidor.documento); }
+    bloqueado.current = false; setErro(""); setConflito(false); setServidor(null);
+    setEstado(manterLocal ? "Salvando…" : "Salvo no servidor");
+    if (manterLocal) await salvar(true);
+  }
+  return { documento, confirmado, confirmadoAtual: () => base.current, estado, erro, conflito, servidor, alterar, salvar, comparar, reconciliar };
+}

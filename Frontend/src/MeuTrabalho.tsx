@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import agricycleLogo from "../../agricycle-logo.svg";
 import type { Usuario } from "./types";
 import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Projeto, type Regiao, type Inventario } from "./trabalhoApi";
@@ -16,7 +16,10 @@ const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não
 export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriores }: {
   token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode; anteriores: ReactNode;
 }) {
-  const [rota, setRota] = useState<Rota>({ pagina: "inicio" });
+  const [rota, setRotaConfirmada] = useState<Rota>({ pagina: "inicio" });
+  const antesDeSair = useRef<(() => Promise<boolean>) | null>(null);
+  const guardarSaida = useCallback((guardar: (() => Promise<boolean>) | null) => { antesDeSair.current = guardar; }, []);
+  async function setRota(proxima: Rota) { if (!antesDeSair.current || await antesDeSair.current()) setRotaConfirmada(proxima); }
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [regioes, setRegioes] = useState<Regiao[]>([]);
   const [projeto, setProjeto] = useState<Projeto | null>(null);
@@ -72,7 +75,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
         {administrador && <button onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
         <button onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
       </nav>
-      <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={onLogout}>Sair</button></div>
+      <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={async () => { if (!antesDeSair.current || await antesDeSair.current()) onLogout(); }}>Sair</button></div>
     </div></header>
     <main className="mt-workspace" id="mt-conteudo">
       {rota.pagina !== "inicio" && <nav className="mt-crumbs" aria-label="Localização">
@@ -117,7 +120,8 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
           <section className="mt-section"><h2>Talhões <span>({fazenda.talhoes.length})</span></h2>{!fazenda.talhoes.length ? <p>Esta Fazenda foi cadastrada sem Talhões.</p> : <ul className="mt-plot-list">{fazenda.talhoes.map(item => <li key={item.id}><strong>{item.nome}</strong><span>{area(item.area)} ha</span></li>)}</ul>}</section>
         </>}
         {rota.pagina === "novo-inventario" && fazenda && <InventarioForm token={token} fazenda={fazenda} onVoltar={() => abrirFazenda(fazenda)} onAtualizar={async () => setFazenda(await trabalhoApi.fazenda(token, fazenda.id))} onSalvo={abrirInventario} />}
-        {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} />}
+        {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} token={token} guardarSaida={guardarSaida}
+          somenteLeitura={administrador || inventario.arquivado || !!fazenda?.arquivado || !!projeto?.arquivado || inventario.revisao.estado !== "RASCUNHO"} />}
         {rota.pagina === "admin" && administracao}
       </>}
     </main>
