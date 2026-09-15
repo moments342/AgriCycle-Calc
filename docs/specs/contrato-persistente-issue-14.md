@@ -85,6 +85,7 @@ Talhao nao possui geometria, cultura, producao ou estado de arquivamento. A soma
 ### Inventario
 
 - UUID e Fazenda imutavel;
+- nome corrente para organizacao e reserva de unicidade entre Inventarios ativos da Fazenda; o nome registrado em cada Revisao permanece historico;
 - referencia opcional para a Revisao oficial;
 - referencia opcional para a unica Revisao rascunho ativa;
 - indicador ou instante de arquivamento manual;

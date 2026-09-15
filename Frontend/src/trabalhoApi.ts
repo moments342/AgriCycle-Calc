@@ -1,16 +1,16 @@
 import { API_URL } from "./api";
 
-export type Projeto = { id: string; responsavelId: string; nome: string; arquivado: boolean; versao: number };
+export type Projeto = { id: string; responsavelId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean };
 export type Regiao = { id: string; nome: string; nivel: string; nomeCanonico: string; versaoCatalogo: string };
 export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area: string; versao: number };
 export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
-  areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[] };
+  areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[]; bloqueadoParaEdicao: boolean };
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
-export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes">; talhoes: TalhaoTrabalho[];
+export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "bloqueadoParaEdicao">; talhoes: TalhaoTrabalho[];
   fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;
   catalogos: { culturas: { dados: { codigo: string; nome: string }[] } } };
-export type Inventario = { id: string; fazendaId: string; projetoId: string; arquivado: boolean; versao: number;
+export type Inventario = { id: string; fazendaId: string; projetoId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean;
   rascunhoAtivoId: string | null; revisaoOficialId: string | null;
   revisao: { id: string; inventarioId: string; numero: number; estado: string; nome: string; dataInicial: string;
     dataFinal: string; modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; contexto: ContextoInventario; versao: number } };
@@ -40,6 +40,12 @@ export async function solicitar<T>(token: string, path: string, method = "GET", 
 }
 
 export const trabalhoApi = {
+  arquivarProjeto: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Projeto>(token, `/projetos/${id}/arquivamento`, "POST", comando),
+  arquivarFazenda: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}/arquivamento`, "POST", comando),
+  arquivarInventario: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Inventario>(token, `/inventarios/${id}/arquivamento`, "POST", comando),
+  moverFazenda: (token: string, id: string, comando: Comando & { projetoDestinoId: string; versaoProjetoOrigem: number; versaoProjetoDestino: number }) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}/movimentacao`, "POST", comando),
+  editarTalhao: (token: string, fazendaId: string, id: string, comando: Comando & { nome: string; area: string; versaoFazenda: number }) => solicitar<FazendaTrabalho>(token, `/fazendas/${fazendaId}/talhoes/${id}`, "PUT", comando),
+  excluirTalhao: (token: string, fazendaId: string, id: string, comando: Comando & { versaoFazenda: number }) => solicitar<FazendaTrabalho>(token, `/fazendas/${fazendaId}/talhoes/${id}/exclusao`, "POST", comando),
   inventarios: (token: string) => solicitar<Inventario[]>(token, "/inventarios"),
   inventario: (token: string, id: string) => solicitar<Inventario>(token, `/inventarios/${id}`),
   contexto: (token: string, fazendaId: string) => solicitar<ContextoInventario>(token, `/fazendas/${fazendaId}/contexto`),

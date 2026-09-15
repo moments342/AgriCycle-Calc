@@ -10,6 +10,8 @@ Dentro da Fazenda, o Assistente prepara Inventários com período, organização
 
 Os Ciclos em rascunho possuem Documento agrícola versionado, autosave, retomada, etapas e entradas com identidade estável e cópia independente de etapas. O preenchimento aceita incompletude, preserva decimais e exige reconciliação explícita em conflitos entre abas. Evidências e limites: [Ciclos #23](docs/implementacao/issue-23.md).
 
+Projetos, Fazendas e Inventários podem ser arquivados e restaurados, com resolução de nomes e bloqueio efetivo de edição. Fazendas mudam entre Projetos do mesmo responsável; Talhões podem ser editados e só são excluídos se nunca referenciados. Desativação de conta preserva os dados e bloqueia suas mutações. Evidências: [organização #24](docs/implementacao/issue-24.md).
+
 Cálculos multimotor, conclusão, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O preenchimento entregue não representa o MVP completo.
 
 ## Executar localmente

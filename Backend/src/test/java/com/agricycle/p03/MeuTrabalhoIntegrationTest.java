@@ -48,7 +48,9 @@ class MeuTrabalhoIntegrationTest extends IntegrationTestSupport {
         putOk("/api/admin/usuarios/" + projeto.path("responsavelId").asText(), admin, Map.of("papel", "USUARIO", "status", "INATIVO"));
         assertThat(putResponse(caminho, token, nomeProjeto("Bloqueado", 2)).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(getOk(caminho, admin).path("arquivado").asBoolean()).isFalse();
-        assertThat(getOk(detalhe, admin)).isEqualTo(fazenda);
+        var somenteLeitura = (com.fasterxml.jackson.databind.node.ObjectNode) fazenda.deepCopy();
+        somenteLeitura.put("bloqueadoParaEdicao", true);
+        assertThat(getOk(detalhe, admin)).isEqualTo(somenteLeitura);
     }
 
     @Test

@@ -74,7 +74,7 @@ public class FazendasTrabalhoService {
                 talhoes.add(new Talhao(talhaoId, id, nomeTalhao, entrada.area().setScale(6).toPlainString(), 1));
             }
             Fazenda criada = new Fazenda(id, projetoId, nome, produtor, comando.areaTotal().setScale(6).toPlainString(),
-                    comando.areaProdutiva().setScale(6).toPlainString(), regiao, false, 1, List.copyOf(talhoes));
+                    comando.areaProdutiva().setScale(6).toPlainString(), regiao, false, 1, List.copyOf(talhoes), false);
             projetos.registrarCriacaoFazenda(projeto);
             comandos.auditar(id, "CRIAR_FAZENDA", usuario.id(), 0, 1, criada);
             comandos.auditar(projetoId, "ADICIONAR_FAZENDA", usuario.id(), projeto.versao(), projeto.versao() + 1, Map.of("fazendaId", id));
@@ -103,20 +103,71 @@ public class FazendasTrabalhoService {
         }
     }
 
+    @Transactional
+    public Fazenda arquivar(UsuarioAutenticado usuario, UUID id, TrabalhoController.Arquivamento comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "ARQUIVAMENTO_FAZENDA/" + id, comando, Fazenda.class, () -> {
+            Fazenda atual = obter(usuario, id);
+            if (projetos.projeto(usuario, atual.projetoId()).bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Restaure o Projeto antes de alterar a Fazenda.");
+            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda mudou. Recarregue antes de continuar.");
+            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda já está nessa condição de arquivamento.");
+            String nome = comando.novoNome() == null || comando.novoNome().isBlank() ? atual.nome() : comando.novoNome().strip();
+            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "O novo nome é informado apenas ao desarquivar.");
+            if (!comando.arquivado()) exigirNomeDisponivel(atual.projetoId(), nome, id);
+            jdbc.update("update fazendas_trabalho set arquivado = ?, nome = ?, nome_ativo = ?, versao = versao + 1, atualizado_em = ? where id = ?",
+                    comando.arquivado(), nome, comando.arquivado() ? null : nome.toLowerCase(Locale.ROOT), OffsetDateTime.now(ZoneOffset.UTC), id);
+            Fazenda resultado = ler(id);
+            comandos.auditar(id, comando.arquivado() ? "ARQUIVAR_FAZENDA" : "DESARQUIVAR_FAZENDA", usuario.id(), atual.versao(), resultado.versao(), Map.of("antes", atual, "depois", resultado));
+            return resultado;
+        });
+    }
+
+    private void exigirNomeDisponivel(UUID projetoId, String nome, UUID exceto) {
+        if (!jdbc.queryForList("select id from fazendas_trabalho where projeto_id = ? and nome_ativo = ? and id <> ?",
+                projetoId, nome.toLowerCase(Locale.ROOT), exceto).isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Já existe uma Fazenda ativa com esse nome neste Projeto.");
+    }
+
+    @Transactional
+    public Fazenda mover(UsuarioAutenticado usuario, UUID id, TrabalhoController.MoverFazenda comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "MOVER_FAZENDA/" + id, comando, Fazenda.class, () -> {
+            Fazenda atual = obter(usuario, id);
+            var origem = projetos.projeto(usuario, atual.projetoId());
+            var destino = projetos.projeto(usuario, comando.projetoDestinoId());
+            if (!origem.responsavelId().equals(destino.responsavelId())) throw new ApiException(HttpStatus.FORBIDDEN, "A Fazenda deve permanecer com o mesmo responsável.");
+            if (origem.id().equals(destino.id())) throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione outro Projeto de destino.");
+            exigirEditavel(atual, comando.versaoEsperada());
+            projetos.exigirEditavel(origem, comando.versaoProjetoOrigem());
+            projetos.exigirEditavel(destino, comando.versaoProjetoDestino());
+            exigirNomeDisponivel(destino.id(), atual.nome(), id);
+            OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+            jdbc.update("update fazendas_trabalho set projeto_id = ?, versao = versao + 1, atualizado_em = ? where id = ?", destino.id(), agora, id);
+            jdbc.update("update projetos set versao = versao + 1, atualizado_em = ? where id in (?, ?)", agora, origem.id(), destino.id());
+            Fazenda resultado = ler(id);
+            comandos.auditar(id, "MOVER_FAZENDA", usuario.id(), atual.versao(), resultado.versao(), Map.of("antes", atual, "depois", resultado));
+            comandos.auditar(origem.id(), "REMOVER_FAZENDA", usuario.id(), origem.versao(), origem.versao() + 1, Map.of("fazendaId", id, "projetoDestinoId", destino.id()));
+            comandos.auditar(destino.id(), "RECEBER_FAZENDA", usuario.id(), destino.versao(), destino.versao() + 1, Map.of("fazendaId", id, "projetoOrigemId", origem.id()));
+            return resultado;
+        });
+    }
+
+    private void exigirEditavel(Fazenda fazenda, long versao) {
+        if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Esta Fazenda está somente para leitura.");
+        if (fazenda.versao() != versao) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda mudou. Recarregue antes de continuar.");
+    }
+
     private Fazenda ler(UUID id) {
-        var encontrados = jdbc.query("select * from fazendas_trabalho where id = ?", (rs, linha) -> new Fazenda(
+        var encontrados = jdbc.query("select f.*, (f.arquivado or p.arquivado or u.status <> 'ATIVO' or u.papel <> 'USUARIO' or u.senha_temporaria) as bloqueado_para_edicao from fazendas_trabalho f join projetos p on p.id = f.projeto_id join usuarios u on u.id = p.responsavel_id where f.id = ?", (rs, linha) -> new Fazenda(
                 rs.getObject("id", UUID.class), rs.getObject("projeto_id", UUID.class), rs.getString("nome"), rs.getString("produtor"),
                 rs.getBigDecimal("area_total").toPlainString(), rs.getBigDecimal("area_produtiva").toPlainString(),
-                regioes.exigir(rs.getString("regiao_id")), rs.getBoolean("arquivado"), rs.getLong("versao"), List.of()), id);
+                regioes.exigir(rs.getString("regiao_id")), rs.getBoolean("arquivado"), rs.getLong("versao"), List.of(), rs.getBoolean("bloqueado_para_edicao")), id);
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Fazenda não encontrada.");
         Fazenda fazenda = encontrados.get(0);
         List<Talhao> talhoes = jdbc.query("select * from talhoes_trabalho where fazenda_id = ? order by ordem", (rs, linha) -> new Talhao(
                 rs.getObject("id", UUID.class), id, rs.getString("nome"), rs.getBigDecimal("area").toPlainString(), rs.getLong("versao")), id);
         return new Fazenda(id, fazenda.projetoId(), fazenda.nome(), fazenda.produtor(), fazenda.areaTotal(), fazenda.areaProdutiva(),
-                fazenda.regiao(), fazenda.arquivado(), fazenda.versao(), talhoes);
+                fazenda.regiao(), fazenda.arquivado(), fazenda.versao(), talhoes, fazenda.bloqueadoParaEdicao());
     }
 
     public record Talhao(UUID id, UUID fazendaId, String nome, String area, long versao) { }
     public record Fazenda(UUID id, UUID projetoId, String nome, String produtor, String areaTotal, String areaProdutiva,
-                          CatalogoRegioes.Regiao regiao, boolean arquivado, long versao, List<Talhao> talhoes) { }
+                          CatalogoRegioes.Regiao regiao, boolean arquivado, long versao, List<Talhao> talhoes, boolean bloqueadoParaEdicao) { }
 }

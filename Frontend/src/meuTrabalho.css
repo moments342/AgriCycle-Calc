@@ -65,6 +65,10 @@
 .mt-plot-list li:last-child { border: 0; }
 .mt-plot-list strong { overflow-wrap: anywhere; }
 .mt-plot-list span { white-space: nowrap; }
+.mt-plot-management li { flex-wrap: wrap; align-items: center; gap: 12px; }
+.mt-plot-management li > div:first-child { display: grid; gap: 6px; min-width: 0; }
+.mt-plain-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 18px; }
+.mt-readonly { padding: 16px 20px; border-left: 4px solid var(--mt-green); background: #edf3ee; border-radius: 8px; }
 .mt-form-layout { display: grid; grid-template-columns: minmax(0, 760px) minmax(220px, 1fr); align-items: start; gap: 28px; }
 .mt-form-panel { min-width: 0; padding: 28px; margin: 0 0 24px; border: 1px solid var(--mt-line); background: white; border-radius: 14px; }
 .mt-form-panel legend { font-size: 19px; font-weight: 600; padding: 0 8px; }

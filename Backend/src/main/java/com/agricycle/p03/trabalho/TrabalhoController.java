@@ -21,11 +21,13 @@ public class TrabalhoController {
     private final TrabalhoService trabalho;
     private final FazendasTrabalhoService fazendas;
     private final CatalogoRegioes regioes;
+    private final TalhoesTrabalhoService talhoes;
 
-    public TrabalhoController(TrabalhoService trabalho, FazendasTrabalhoService fazendas, CatalogoRegioes regioes) {
+    public TrabalhoController(TrabalhoService trabalho, FazendasTrabalhoService fazendas, CatalogoRegioes regioes, TalhoesTrabalhoService talhoes) {
         this.trabalho = trabalho;
         this.fazendas = fazendas;
         this.regioes = regioes;
+        this.talhoes = talhoes;
     }
 
     @GetMapping("/projetos")
@@ -59,6 +61,15 @@ public class TrabalhoController {
                               @NotNull @PositiveOrZero Long versaoEsperada,
                               @NotNull UUID chaveIdempotente) { }
 
+    @PostMapping("/projetos/{id}/arquivamento")
+    public TrabalhoService.Projeto arquivarProjeto(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                   @Valid @RequestBody Arquivamento comando) {
+        return trabalho.arquivar(usuario, id, comando);
+    }
+
+    public record Arquivamento(@NotNull Boolean arquivado, @Size(max = 160) String novoNome,
+                               @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
+
     @GetMapping("/regioes")
     public List<CatalogoRegioes.Regiao> regioes() { return regioes.listar(); }
 
@@ -81,9 +92,42 @@ public class TrabalhoController {
     public record NovoTalhao(@NotBlank @Size(max = 160) String nome,
                              @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal area) { }
 
+    @PostMapping("/fazendas/{id}/arquivamento")
+    public FazendasTrabalhoService.Fazenda arquivarFazenda(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                         @Valid @RequestBody Arquivamento comando) {
+        return fazendas.arquivar(usuario, id, comando);
+    }
+
     public record NovaFazenda(@NotBlank @Size(max = 160) String nome, @Size(max = 160) String produtor,
                               @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaTotal,
                               @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaProdutiva,
                               @NotBlank String regiaoId, @NotNull List<@NotNull @Valid NovoTalhao> talhoes,
                               @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
+
+    @PostMapping("/fazendas/{id}/movimentacao")
+    public FazendasTrabalhoService.Fazenda moverFazenda(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                       @Valid @RequestBody MoverFazenda comando) {
+        return fazendas.mover(usuario, id, comando);
+    }
+
+    public record MoverFazenda(@NotNull UUID projetoDestinoId, @NotNull @PositiveOrZero Long versaoEsperada,
+                               @NotNull @PositiveOrZero Long versaoProjetoOrigem, @NotNull @PositiveOrZero Long versaoProjetoDestino,
+                               @NotNull UUID chaveIdempotente) { }
+
+    @PutMapping("/fazendas/{fazendaId}/talhoes/{id}")
+    public FazendasTrabalhoService.Fazenda editarTalhao(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID fazendaId,
+                                                       @PathVariable UUID id, @Valid @RequestBody EditarTalhao comando) {
+        return talhoes.editar(usuario, fazendaId, id, comando);
+    }
+
+    @PostMapping("/fazendas/{fazendaId}/talhoes/{id}/exclusao")
+    public FazendasTrabalhoService.Fazenda excluirTalhao(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID fazendaId,
+                                                        @PathVariable UUID id, @Valid @RequestBody ExcluirTalhao comando) {
+        return talhoes.excluir(usuario, fazendaId, id, comando);
+    }
+
+    public record EditarTalhao(@NotBlank @Size(max = 160) String nome,
+                               @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal area,
+                               @NotNull @PositiveOrZero Long versaoEsperada, @NotNull @PositiveOrZero Long versaoFazenda, @NotNull UUID chaveIdempotente) { }
+    public record ExcluirTalhao(@NotNull @PositiveOrZero Long versaoEsperada, @NotNull @PositiveOrZero Long versaoFazenda, @NotNull UUID chaveIdempotente) { }
 }

@@ -48,9 +48,9 @@ public class InventariosService {
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             JsonNode contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
             jdbc.update("""
-                    insert into inventarios (id, fazenda_id, nome_ativo, versao, criado_em, atualizado_em)
-                    values (?, ?, ?, 1, ?, ?)
-                    """, id, fazendaId, comando.nome().strip().toLowerCase(Locale.ROOT), agora, agora);
+                    insert into inventarios (id, fazenda_id, nome, nome_ativo, versao, criado_em, atualizado_em)
+                    values (?, ?, ?, ?, 1, ?, ?)
+                    """, id, fazendaId, comando.nome().strip(), comando.nome().strip().toLowerCase(Locale.ROOT), agora, agora);
             jdbc.update("""
                     insert into revisoes (id, inventario_id, numero, estado, rascunho_do_inventario, nome,
                         data_inicial, data_final, modo_territorial, schema_versao, contexto, versao, autor_id, criado_em, atualizado_em)
@@ -118,10 +118,30 @@ public class InventariosService {
         projetos.projeto(usuario, pais.get(0));
     }
 
+    @Transactional
+    public Inventario arquivar(UsuarioAutenticado usuario, UUID id, TrabalhoController.Arquivamento comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "ARQUIVAMENTO_INVENTARIO/" + id, comando, Inventario.class, () -> {
+            Inventario atual = obter(usuario, id);
+            var fazenda = fazendas.obter(usuario, atual.fazendaId());
+            if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Restaure a Fazenda e o Projeto antes de alterar o Inventário.");
+            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário mudou. Recarregue antes de continuar.");
+            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário já está nessa condição de arquivamento.");
+            String nome = comando.novoNome() == null || comando.novoNome().isBlank() ? atual.nome() : comando.novoNome().strip();
+            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "O novo nome é informado apenas ao desarquivar.");
+            if (!comando.arquivado() && !jdbc.queryForList("select id from inventarios where fazenda_id = ? and nome_ativo = ? and id <> ?",
+                    atual.fazendaId(), nome.toLowerCase(Locale.ROOT), id).isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda.");
+            jdbc.update("update inventarios set arquivado = ?, nome = ?, nome_ativo = ?, versao = versao + 1, atualizado_em = ? where id = ?",
+                    comando.arquivado(), nome, comando.arquivado() ? null : nome.toLowerCase(Locale.ROOT), OffsetDateTime.now(ZoneOffset.UTC), id);
+            Inventario resultado = ler(id);
+            comandos.auditar(id, comando.arquivado() ? "ARQUIVAR_INVENTARIO" : "DESARQUIVAR_INVENTARIO", usuario.id(), atual.versao(), resultado.versao(), Map.of("antes", atual, "depois", resultado));
+            return resultado;
+        });
+    }
+
     private Inventario ler(UUID id) {
-        var encontrados = jdbc.query("select i.*, f.projeto_id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id where i.id = ?", (rs, linha) -> new Inventario(id,
+        var encontrados = jdbc.query("select i.*, f.projeto_id, (i.arquivado or f.arquivado or p.arquivado or u.status <> 'ATIVO' or u.papel <> 'USUARIO' or u.senha_temporaria) as bloqueado_para_edicao from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id join projetos p on p.id = f.projeto_id join usuarios u on u.id = p.responsavel_id where i.id = ?", (rs, linha) -> new Inventario(id,
                 rs.getObject("fazenda_id", UUID.class), rs.getObject("projeto_id", UUID.class), rs.getBoolean("arquivado"), rs.getLong("versao"),
-                rs.getObject("rascunho_ativo_id", UUID.class), rs.getObject("revisao_oficial_id", UUID.class), null), id);
+                rs.getObject("rascunho_ativo_id", UUID.class), rs.getObject("revisao_oficial_id", UUID.class), null, rs.getBoolean("bloqueado_para_edicao"), rs.getString("nome")), id);
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Inventário não encontrado.");
         Inventario inventario = encontrados.get(0);
         UUID revisaoId = inventario.rascunhoAtivoId() != null ? inventario.rascunhoAtivoId() : inventario.revisaoOficialId();
@@ -133,10 +153,10 @@ public class InventariosService {
                         rs.getLong("versao"), rs.getObject("autor_id", UUID.class), rs.getObject("criado_em", OffsetDateTime.class).toInstant());
             } catch (JsonProcessingException e) { throw new IllegalStateException("Contexto do Inventário ilegível", e); }
         }, revisaoId);
-        return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), revisao);
+        return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), revisao, inventario.bloqueadoParaEdicao(), inventario.nome());
     }
 
-    public record Inventario(UUID id, UUID fazendaId, UUID projetoId, boolean arquivado, long versao, UUID rascunhoAtivoId, UUID revisaoOficialId, Revisao revisao) { }
+    public record Inventario(UUID id, UUID fazendaId, UUID projetoId, boolean arquivado, long versao, UUID rascunhoAtivoId, UUID revisaoOficialId, Revisao revisao, boolean bloqueadoParaEdicao, String nome) { }
     public record Revisao(UUID id, UUID inventarioId, int numero, String estado, String nome, LocalDate dataInicial,
                            LocalDate dataFinal, String modoTerritorial, int schemaVersao, JsonNode contexto, long versao,
                            UUID autorId, Instant criadoEm) { }

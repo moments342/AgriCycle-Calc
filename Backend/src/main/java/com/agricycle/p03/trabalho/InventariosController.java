@@ -44,6 +44,12 @@ public class InventariosController {
     }
 
     public enum ModoTerritorial { COM_TALHOES, SEM_TALHOES }
+
+    @PostMapping("/inventarios/{id}/arquivamento")
+    public InventariosService.Inventario arquivar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                 @Valid @RequestBody TrabalhoController.Arquivamento comando) {
+        return inventarios.arquivar(usuario, id, comando);
+    }
     public enum Clima { COOL, TEMPERATE, WARM }
 
     public record NovoInventario(@NotBlank @Size(max = 160) String nome, @NotNull LocalDate dataInicial,

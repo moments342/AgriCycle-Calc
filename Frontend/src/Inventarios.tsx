@@ -10,14 +10,14 @@ const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não
 
 export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAbrir: (item: Inventario) => void }) {
   const [busca, setBusca] = useState("");
-  const visiveis = itens.filter(i => i.revisao.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase()));
+  const visiveis = itens.filter(i => i.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase()));
   return <section className="mt-section" aria-label="Inventários">
     <div className="mt-section-head"><h2>Inventários <span>({itens.length})</span></h2><label className="mt-search">Buscar inventário<input type="search" value={busca} onChange={e => setBusca(e.target.value)} /></label></div>
     {!itens.length ? <div className="mt-empty"><h2>Seus Inventários aparecerão aqui</h2><p>Abra uma Fazenda para preparar o primeiro Inventário.</p></div>
       : <div className="mt-inventory-list">{visiveis.map(item => <article key={item.id}>
-        <div><h3>{item.revisao.nome}</h3><p>{item.revisao.contexto.fazenda.nome}</p><small>Revisão {item.revisao.numero} · Rascunho</small></div>
+        <div><h3>{item.nome}</h3><p>{item.revisao.contexto.fazenda.nome}</p><small>Revisão {item.revisao.numero} · Rascunho{item.bloqueadoParaEdicao ? " · Somente leitura" : ""}</small></div>
         <p>{dataCivil(item.revisao.dataInicial)} a {dataCivil(item.revisao.dataFinal)}</p>
-        <button onClick={() => onAbrir(item)} aria-label={`Abrir inventário ${item.revisao.nome}`}>Abrir inventário</button>
+        <button onClick={() => onAbrir(item)} aria-label={`Abrir inventário ${item.nome}`}>Abrir inventário</button>
       </article>)}</div>}
     {!!itens.length && !visiveis.length && <p>Nenhum Inventário encontrado para essa busca.</p>}
   </section>;
@@ -76,7 +76,8 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     return () => { ativo = false; };
   }, [token, fazenda.id, fazenda.versao, tentativaContexto]);
   async function salvar(event: React.FormEvent) {
-    event.preventDefault(); setErro(""); setConflito(false); setExibirErroSelecao(false);
+    event.preventDefault(); if (conflito) return;
+    setErro(""); setExibirErroSelecao(false);
     if (dataFinal < dataInicial) { setErro("A data final deve ser igual ou posterior à inicial."); return; }
     if (modo === "COM_TALHOES" && !selecionados.length) { setExibirErroSelecao(true); return; }
     const dados = { nome, dataInicial, dataFinal, modoTerritorial: modo, talhaoIds: modo === "COM_TALHOES" ? selecionados : [],
@@ -110,6 +111,6 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     {exibirErroSelecao && modo === "COM_TALHOES" && !selecionados.length && <p className="mt-error" role="alert">Selecione ao menos um Talhão.</p>}
     {erro && !contexto && <button type="button" onClick={() => { setErro(""); setTentativaContexto(v => v + 1); }}>Recarregar contexto</button>}
     {conflito && <button type="button" onClick={async () => { try { await onAtualizar(); setConflito(false); setErro("Fazenda atualizada. Confira os dados e envie novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar Fazenda mantendo os campos</button>}
-    <div className="mt-form-footer"><button type="button" className="mt-text" onClick={onVoltar} disabled={salvando}>Voltar à Fazenda</button><button className="mt-primary" disabled={salvando || !contexto}>{salvando ? "Criando…" : "Criar inventário"}</button></div>
+    <div className="mt-form-footer"><button type="button" className="mt-text" onClick={onVoltar} disabled={salvando}>Voltar à Fazenda</button><button className="mt-primary" disabled={salvando || conflito || !contexto}>{salvando ? "Criando…" : "Criar inventário"}</button></div>
   </form><aside className="mt-form-context"><h2>{fazenda.nome}</h2><p>Cada Inventário é uma avaliação independente. Períodos sobrepostos são permitidos.</p><p>A preparação define as referências da primeira Revisão.</p></aside></div>;
 }

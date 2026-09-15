@@ -20,7 +20,8 @@ public class TrabalhoService {
     private final ComandosTrabalho comandos;
     private static final RowMapper<Projeto> PROJETO = (rs, linha) -> new Projeto(
             rs.getObject("id", UUID.class), rs.getObject("responsavel_id", UUID.class),
-            rs.getString("nome"), rs.getBoolean("arquivado"), rs.getLong("versao"));
+            rs.getString("nome"), rs.getBoolean("arquivado"), rs.getLong("versao"), rs.getBoolean("bloqueado_para_edicao"));
+    private static final String CONSULTA = "select p.*, (p.arquivado or u.status <> 'ATIVO' or u.papel <> 'USUARIO' or u.senha_temporaria) as bloqueado_para_edicao from projetos p join usuarios u on u.id = p.responsavel_id";
 
     public TrabalhoService(JdbcTemplate jdbc, ComandosTrabalho comandos) {
         this.jdbc = jdbc;
@@ -30,14 +31,14 @@ public class TrabalhoService {
     @Transactional(readOnly = true)
     public List<Projeto> projetos(UsuarioAutenticado usuario) {
         if (usuario.administrador()) {
-            return jdbc.query("select * from projetos order by nome, id", PROJETO);
+            return jdbc.query(CONSULTA + " order by p.nome, p.id", PROJETO);
         }
-        return jdbc.query("select * from projetos where responsavel_id = ? order by nome, id", PROJETO, usuario.id());
+        return jdbc.query(CONSULTA + " where p.responsavel_id = ? order by p.nome, p.id", PROJETO, usuario.id());
     }
 
     @Transactional(readOnly = true)
     public Projeto projeto(UsuarioAutenticado usuario, UUID id) {
-        var encontrados = jdbc.query("select * from projetos where id = ?", PROJETO, id);
+        var encontrados = jdbc.query(CONSULTA + " where p.id = ?", PROJETO, id);
         if (encontrados.isEmpty() || (!usuario.administrador() && !encontrados.get(0).responsavelId().equals(usuario.id()))) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Projeto não encontrado.");
         }
@@ -65,7 +66,7 @@ public class TrabalhoService {
             exigirEditavel(atual, comando.versaoEsperada());
             String nome = comando.nome().strip();
             exigirNomeDisponivel(usuario.id(), nome, id);
-            Projeto novo = new Projeto(id, atual.responsavelId(), nome, false, atual.versao() + 1);
+            Projeto novo = new Projeto(id, atual.responsavelId(), nome, false, atual.versao() + 1, false);
             jdbc.update("update projetos set nome = ?, nome_ativo = ?, versao = ?, atualizado_em = ? where id = ?",
                     nome, nome.toLowerCase(Locale.ROOT), novo.versao(), OffsetDateTime.now(ZoneOffset.UTC), id);
             comandos.auditar(id, "RENOMEAR_PROJETO", usuario.id(), atual.versao(), novo.versao(), java.util.Map.of("antes", atual, "depois", novo));
@@ -74,7 +75,7 @@ public class TrabalhoService {
     }
 
     void exigirEditavel(Projeto projeto, long versao) {
-        if (projeto.arquivado()) {
+        if (projeto.bloqueadoParaEdicao()) {
             throw new ApiException(HttpStatus.CONFLICT, "Este Projeto está arquivado e é somente leitura.");
         }
         if (projeto.versao() != versao) {
@@ -113,10 +114,27 @@ public class TrabalhoService {
                 insert into projetos (id, responsavel_id, nome, nome_ativo, arquivado, versao, criado_em, atualizado_em)
                 values (?, ?, ?, ?, false, 1, ?, ?)
                 """, id, usuario.id(), nome, nome.toLowerCase(Locale.ROOT), agora, agora);
-        Projeto criado = new Projeto(id, usuario.id(), nome, false, 1);
+        Projeto criado = new Projeto(id, usuario.id(), nome, false, 1, false);
         comandos.auditar(id, "CRIAR_PROJETO", usuario.id(), 0, 1, criado);
         return criado;
     }
 
-    public record Projeto(UUID id, UUID responsavelId, String nome, boolean arquivado, long versao) { }
+    @Transactional
+    public Projeto arquivar(UsuarioAutenticado usuario, UUID id, TrabalhoController.Arquivamento comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "ARQUIVAMENTO_PROJETO/" + id, comando, Projeto.class, () -> {
+            Projeto atual = projeto(usuario, id);
+            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto mudou. Recarregue antes de continuar.");
+            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto já está nessa condição de arquivamento.");
+            String nome = comando.novoNome() == null || comando.novoNome().isBlank() ? atual.nome() : comando.novoNome().strip();
+            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "O novo nome é informado apenas ao desarquivar.");
+            if (!comando.arquivado()) exigirNomeDisponivel(atual.responsavelId(), nome, id);
+            jdbc.update("update projetos set arquivado = ?, nome = ?, nome_ativo = ?, versao = versao + 1, atualizado_em = ? where id = ?",
+                    comando.arquivado(), nome, comando.arquivado() ? null : nome.toLowerCase(Locale.ROOT), OffsetDateTime.now(ZoneOffset.UTC), id);
+            Projeto resultado = projeto(usuario, id);
+            comandos.auditar(id, comando.arquivado() ? "ARQUIVAR_PROJETO" : "DESARQUIVAR_PROJETO", usuario.id(), atual.versao(), resultado.versao(), java.util.Map.of("antes", atual, "depois", resultado));
+            return resultado;
+        });
+    }
+
+    public record Projeto(UUID id, UUID responsavelId, String nome, boolean arquivado, long versao, boolean bloqueadoParaEdicao) { }
 }

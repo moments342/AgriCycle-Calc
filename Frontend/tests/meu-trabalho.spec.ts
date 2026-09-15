@@ -3,6 +3,169 @@ import { randomUUID } from "node:crypto";
 
 const backend = "http://127.0.0.1:18081";
 
+async function organizacaoPreparada(request: APIRequestContext, page: Page) {
+  const token = await sessaoAtiva(request, page), headers = { Authorization: `Bearer ${token}` };
+  const criarProjeto = async (nome: string) => (await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: { nome, versaoEsperada: 0, chaveIdempotente: randomUUID() } })).json());
+  const projeto = await criarProjeto("Organização real");
+  const fazenda = await (await request.post(`${backend}/api/trabalho/projetos/${projeto.id}/fazendas`, { headers, data: { nome: "Fazenda organizada", areaTotal: "100", areaProdutiva: "80", talhoes: [{ nome: "Histórico", area: "40" }, { nome: "Sem uso", area: "20" }], regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
+  const inv = await (await request.post(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers, data: { nome: "Inventário organizado", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "COM_TALHOES", talhaoIds: [fazenda.talhoes[0].id], versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
+  return { token, headers, criarProjeto, projeto, fazenda, inv };
+}
+
+async function abrirFazendaOrganizada(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir projeto Organização real", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir Fazenda Fazenda organizada", exact: true }).click();
+}
+
+test("arquiva e restaura cadastros preservando descendentes", async ({ page, request }, testInfo) => {
+  const { headers, criarProjeto, projeto, inv } = await organizacaoPreparada(request, page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir projeto Organização real", exact: true }).click();
+  let perderResposta = true;
+  await page.route(`**/projetos/${projeto.id}/arquivamento`, async route => {
+    if (perderResposta) { expect((await route.fetch()).ok()).toBeTruthy(); perderResposta = false; await route.abort("failed"); }
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Arquivar Projeto", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Adicionar Fazenda", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Abrir Fazenda Fazenda organizada", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Somente leitura");
+  await expect(page.getByRole("button", { name: "Novo inventário", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Editar Talhão Histórico", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await expect(page.getByText("Nenhum Ciclo cadastrado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Arquivar Inventário", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("inventario-somente-leitura.png"), fullPage: true });
+  await criarProjeto("Organização real");
+  await page.getByRole("navigation", { name: "Localização", exact: true }).getByRole("button", { name: "Organização real", exact: true }).click();
+  await page.getByRole("button", { name: "Desarquivar Projeto", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar restauração", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Já existe");
+  await expect(page.getByRole("button", { name: "Confirmar restauração", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Recarregar cadastro mantendo o nome", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregado");
+  await page.getByLabel("Nome ao desarquivar", { exact: true }).fill("Organização retomada");
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar restauração", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Organização retomada", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir Fazenda Fazenda organizada", exact: true }).click();
+  await page.getByRole("button", { name: "Arquivar Fazenda", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mover Fazenda", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Desarquivar Fazenda", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await page.getByRole("button", { name: "Arquivar Inventário", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Desarquivar Inventário", exact: true })).toBeVisible();
+  await expect(page.getByText("Nenhum Ciclo cadastrado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Desarquivar Inventário", exact: true }).click();
+  await page.getByLabel("Nome ao desarquivar", { exact: true }).fill("Inventário retomado");
+  await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Inventário retomado", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toBeVisible();
+  const depois = await (await request.get(`${backend}/api/trabalho/inventarios/${inv.id}`, { headers })).json();
+  expect(depois.revisao).toEqual(inv.revisao);
+  expect(depois.projetoId).toBe(projeto.id);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("move Fazenda mantendo Inventário e contexto histórico", async ({ page, request }, testInfo) => {
+  const { headers, criarProjeto, inv } = await organizacaoPreparada(request, page);
+  const destino = await criarProjeto("Destino organizado");
+  await abrirFazendaOrganizada(page);
+  await page.getByRole("button", { name: "Mover Fazenda", exact: true }).click();
+  await page.getByLabel("Projeto de destino", { exact: true }).selectOption(destino.id);
+  expect((await request.post(`${backend}/api/trabalho/projetos/${destino.id}/fazendas`, { headers, data: { nome: "Outra Fazenda", areaTotal: "10", areaProdutiva: "10", talhoes: [], regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", versaoEsperada: 1, chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Confirmar movimentação", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("alterado");
+  await expect(page.getByRole("button", { name: "Confirmar movimentação", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Recarregar Fazenda e Projetos", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregados");
+  await page.screenshot({ path: testInfo.outputPath("mover-fazenda.png"), fullPage: true });
+  await page.getByRole("button", { name: "Confirmar movimentação", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Localização", exact: true })).toContainText("Destino organizado");
+  const depois = await (await request.get(`${backend}/api/trabalho/inventarios/${inv.id}`, { headers })).json();
+  expect(depois.revisao).toEqual(inv.revisao);
+  expect(depois.projetoId).toBe(destino.id);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("concilia edição concorrente de Talhão preservando campos", async ({ page, request }) => {
+  const { headers, fazenda, inv } = await organizacaoPreparada(request, page);
+  await abrirFazendaOrganizada(page);
+  await page.getByRole("button", { name: "Editar Talhão Histórico", exact: true }).click();
+  const cadastro = await (await request.get(`${backend}/api/trabalho/fazendas/${fazenda.id}`, { headers })).json();
+  expect((await request.put(`${backend}/api/trabalho/fazendas/${fazenda.id}/talhoes/${fazenda.talhoes[0].id}`, { headers, data: { nome: "Outra aba", area: "40", versaoEsperada: cadastro.talhoes[0].versao, versaoFazenda: cadastro.versao, chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
+  await page.getByLabel("Nome do Talhão", { exact: true }).fill("Histórico atualizado");
+  await page.getByLabel("Área do Talhão (ha)", { exact: true }).fill("35.123456");
+  await page.getByRole("button", { name: "Salvar Talhão", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("mudou");
+  await expect(page.getByRole("button", { name: "Salvar Talhão", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Recarregar cadastro mantendo os campos", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregado");
+  await expect(page.getByLabel("Nome do Talhão", { exact: true })).toHaveValue("Histórico atualizado");
+  await page.getByRole("button", { name: "Salvar Talhão", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar Talhão Histórico atualizado", exact: true })).toBeVisible();
+  const depois = await (await request.get(`${backend}/api/trabalho/inventarios/${inv.id}`, { headers })).json();
+  expect(depois.revisao).toEqual(inv.revisao);
+});
+
+test("exclui somente Talhão sem referência histórica", async ({ page, request }) => {
+  await organizacaoPreparada(request, page);
+  await abrirFazendaOrganizada(page);
+  await page.getByRole("button", { name: "Excluir Talhão Histórico", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar exclusão", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("histórico");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("button", { name: "Excluir Talhão Sem uso", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar exclusão", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar Talhão Sem uso", exact: true })).toHaveCount(0);
+});
+
+test("desativar conta bloqueia organização e reativar recupera o mesmo trabalho", async ({ page, request }) => {
+  const token = await sessaoAtiva(request, page), headers = { Authorization: `Bearer ${token}` };
+  const sessao = await (await request.get(`${backend}/api/autenticacao/sessao`, { headers })).json();
+  const nome = `Trabalho preservado ${randomUUID().slice(0, 8)}`;
+  const projeto = await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: { nome, versaoEsperada: 0, chaveIdempotente: randomUUID() } })).json();
+  const administrador = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: "admin@agricycle.local", senha: "AdminP03!" } })).json();
+  const adminHeaders = { Authorization: `Bearer ${administrador.token}` };
+  await page.goto("/"); await page.getByRole("button", { name: `Abrir projeto ${nome}`, exact: true }).click();
+  await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
+  expect((await request.put(`${backend}/api/admin/usuarios/${projeto.responsavelId}`, { headers: adminHeaders, data: { papel: "USUARIO", status: "INATIVO" } })).ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Arquivar Projeto", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
+  expect((await (await request.get(`${backend}/api/trabalho/projetos/${projeto.id}`, { headers: adminHeaders })).json()).arquivado).toBe(false);
+  expect((await request.put(`${backend}/api/admin/usuarios/${projeto.responsavelId}`, { headers: adminHeaders, data: { papel: "USUARIO", status: "ATIVO" } })).ok()).toBeTruthy();
+  await page.getByLabel("E-mail", { exact: true }).fill(sessao.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: `Abrir projeto ${nome}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Adicionar Fazenda", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Arquivar Projeto", exact: true }).click(); await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Desarquivar Projeto", exact: true })).toBeVisible();
+});
+
+test("Administrador consulta Projeto arquivado sem restaurar", async ({ page, request }, testInfo) => {
+  const token = await sessaoAtiva(request, page), headers = { Authorization: `Bearer ${token}` };
+  const nome = `Consulta administrativa ${randomUUID().slice(0, 8)}`;
+  const projeto = await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: { nome, versaoEsperada: 0, chaveIdempotente: randomUUID() } })).json();
+  expect((await request.post(`${backend}/api/trabalho/projetos/${projeto.id}/arquivamento`, { headers, data: { arquivado: true, novoNome: "", versaoEsperada: 1, chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local"); await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: `Abrir projeto ${nome}`, exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Somente leitura");
+  await expect(page.getByRole("button", { name: "Desarquivar Projeto", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("consulta-administrativa.png"), fullPage: true });
+});
+
 test("concilia duas abas e copia, reordena e remove etapas por identidade", async ({ page, request, context }, testInfo) => {
   const token = await sessaoAtiva(request, page), headers = { Authorization: `Bearer ${token}` };
   const projeto = await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: { nome: "Concorrência agrícola", versaoEsperada: 0, chaveIdempotente: randomUUID() } })).json();

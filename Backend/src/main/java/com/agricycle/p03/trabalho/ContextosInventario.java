@@ -31,6 +31,7 @@ public class ContextosInventario {
         ObjectNode contexto = json.createObjectNode();
         ObjectNode cadastro = json.valueToTree(fazenda);
         cadastro.remove("talhoes");
+        cadastro.remove("bloqueadoParaEdicao"); // Disponibilidade corrente não é contexto agrícola congelado.
         contexto.set("fazenda", cadastro);
         var talhoes = contexto.putArray("talhoes");
         fazenda.talhoes().stream().filter(t -> selecionados.contains(t.id())).forEach(t -> {

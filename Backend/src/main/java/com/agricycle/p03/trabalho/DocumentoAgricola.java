@@ -31,6 +31,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return new DocumentoAgricola(1, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of());
     }
 
+    public boolean referenciaTalhao(UUID id) {
+        return talhaoIds.contains(id) || etapas.stream().anyMatch(etapa -> etapa.fonte().talhaoIds().contains(id));
+    }
+
     public static DocumentoAgricola ler(ObjectMapper json, JsonNode entrada) {
         try {
             ObjectMapper leitor = json.copy().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
