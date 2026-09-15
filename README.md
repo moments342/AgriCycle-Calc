@@ -6,7 +6,9 @@ Aplicação Java 21 / Spring Boot e React / TypeScript para inventários agríco
 
 A entrada autenticada abre **Meu trabalho**. O Assistente cria e renomeia Projetos, cadastra Fazendas com Região do catálogo e Talhões por quantidade e reencontra esses dados em outra sessão. O Administrador consulta esses cadastros e gerencia contas. **Cálculos anteriores** preserva o acesso ao fluxo P0.3.
 
-O novo percurso de Inventários, Revisões, Ciclos e exportações está sendo implementado pelos demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). Esta entrega cadastral não representa o MVP completo. Evidências e limites do cadastro: [issue #21](docs/implementacao/issue-21.md).
+Dentro da Fazenda, o Assistente prepara Inventários com período, organização com ou sem Talhões e contexto ambiental. Cada Inventário nasce com sua primeira Revisão em rascunho, preserva seus dados e pode ser reaberto pela Fazenda ou por Meu trabalho. As cópias de cadastros, fatores e catálogos permanecem independentes de alterações posteriores. Evidências e limites: [cadastro #21](docs/implementacao/issue-21.md) e [preparação #22](docs/implementacao/issue-22.md).
+
+Ciclos, cálculos multimotor, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). A preparação entregue não representa o MVP completo.
 
 ## Executar localmente
 
@@ -27,7 +29,7 @@ npm run dev
 
 Frontend: `http://localhost:5173`. Backend: `http://localhost:8080`. Para outra origem do backend, defina `VITE_API_URL` antes de iniciar o frontend. O Flyway aplica migrações automaticamente; `ddl-auto=validate` verifica o schema.
 
-As migrações V9/V10 acrescentam o novo cadastro sem apagar ou reinterpretar dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos futuros Ciclos.
+As migrações V9/V10 acrescentam o novo cadastro e V11 acrescenta Inventários/Revisões, sem apagar ou reinterpretar dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos futuros Ciclos.
 
 ## Verificar
 

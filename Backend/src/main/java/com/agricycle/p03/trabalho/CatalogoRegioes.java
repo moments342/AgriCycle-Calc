@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 @Component
 public class CatalogoRegioes {
@@ -38,6 +40,24 @@ public class CatalogoRegioes {
     }
 
     public List<Regiao> listar() { return regioes; }
+
+    public Map<String, String> fatores(String id) {
+        Regiao regiao = exigir(id);
+        try (var arquivo = CatalogoRegioes.class.getResourceAsStream("/fatores-regionais-br.csv")) {
+            if (arquivo == null) throw new IllegalStateException("Catálogo de Regiões não encontrado.");
+            var linhas = new String(arquivo.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            String[] campos = linhas.get(0).split(";", -1);
+            for (String linha : linhas.subList(1, linhas.size())) {
+                String[] valores = linha.split(";", -1);
+                if (!valores[0].equals(regiao.nomeCanonico())) continue;
+                if (valores.length != campos.length) throw new IllegalStateException("Linha regional incompleta.");
+                Map<String, String> fatores = new LinkedHashMap<>();
+                for (int i = 1; i < campos.length; i++) fatores.put(campos[i], valores[i]);
+                return fatores;
+            }
+            throw new IllegalStateException("Fatores da Região não encontrados.");
+        } catch (IOException e) { throw new IllegalStateException("Não foi possível carregar os fatores regionais.", e); }
+    }
 
     public Regiao exigir(String id) {
         return regioes.stream().filter(regiao -> regiao.id().equals(id)).findFirst()

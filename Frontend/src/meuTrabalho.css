@@ -89,6 +89,20 @@
 .mt-dialog-head button { border: 0; background: transparent; font-size: 24px; }
 .mt-dialog .mt-actions { justify-content: flex-end; margin-top: 24px; }
 .mt-retorno { padding: 12px 24px; background: #e8f0e8; }
+.mt-inventory-list { background: white; border-radius: 14px; padding: 0 24px; }
+.mt-inventory-list article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 1fr) auto; gap: 24px; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--mt-line); }
+.mt-inventory-list article:last-child { border-bottom: 0; }
+.mt-inventory-list h3, .mt-inventory-list p { margin-bottom: 6px; }
+.mt-inventory-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.mt-context-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 22px 0; }
+.mt-context-values dt { font-size: 12px; color: var(--mt-muted); }
+.mt-context-values dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+.mt-app .mt-territory-options { display: flex; gap: 16px; flex-wrap: wrap; }
+.mt-app .mt-territory-options label { flex-direction: row; align-items: center; border: 1px solid var(--mt-line); padding: 12px 16px; border-radius: 8px; }
+.mt-app .mt-territory-options input { width: 20px; height: 20px; min-height: 20px; padding: 0; flex-shrink: 0; accent-color: var(--mt-green); }
+.mt-plot-options { margin-top: 20px; }
+.mt-climate-label { margin: 22px 0 10px; }
+.mt-revision-state { color: var(--mt-green); font-size: 13px; font-weight: 600; }
 @media (max-width: 1050px) {
   .mt-header-inner { flex-wrap: wrap; gap: 12px 20px; }
   .mt-header nav { order: 3; width: 100%; }
@@ -98,6 +112,9 @@
   .mt-form-context p { margin-bottom: 8px; }
 }
 @media (max-width: 600px) {
+  .mt-inventory-list article, .mt-inventory-detail { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .mt-context-values { grid-template-columns: minmax(0, 1fr); }
+  .mt-inventory-list article button { justify-self: start; }
   .mt-header-inner { padding: 12px 20px; }
   .mt-app .mt-brand { flex-basis: 115px; }
   .mt-brand img { width: 115px; }

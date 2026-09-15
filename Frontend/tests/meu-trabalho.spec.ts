@@ -3,6 +3,71 @@ import { randomUUID } from "node:crypto";
 
 const backend = "http://127.0.0.1:18081";
 
+test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e Fazenda", async ({ page, request }, testInfo) => {
+  const token = await sessaoAtiva(request, page);
+  const headers = { Authorization: `Bearer ${token}` };
+  const sessao = await (await request.get(`${backend}/api/autenticacao/sessao`, { headers })).json();
+  const projeto = await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: {
+    nome: "Inventários reais", versaoEsperada: 0, chaveIdempotente: randomUUID(),
+  } })).json();
+  const fazenda = await (await request.post(`${backend}/api/trabalho/projetos/${projeto.id}/fazendas`, { headers, data: {
+    nome: "Horizonte", produtor: "Maria", areaTotal: "120", areaProdutiva: "100", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso",
+    talhoes: [{ nome: "Norte", area: "60" }, { nome: "Sul", area: "40" }], versaoEsperada: 1, chaveIdempotente: randomUUID(),
+  } })).json();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir projeto Inventários reais", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir Fazenda Horizonte", exact: true }).click();
+  await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
+  await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra detalhada");
+  await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
+  await page.getByRole("radio", { name: "Com Talhões", exact: true }).check();
+  await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Selecione ao menos um Talhão.");
+  await page.getByRole("checkbox", { name: "Norte · 60 ha", exact: true }).check();
+  await expect(page.getByRole("alert")).not.toBeVisible();
+  await page.getByRole("button", { name: "Conferir contexto ambiental", exact: true }).click();
+  await expect(page.getByText("5,383696842944581", { exact: true })).toBeVisible();
+  await page.getByLabel("Condição climática", { exact: true }).selectOption("COOL");
+  await page.screenshot({ path: testInfo.outputPath("preparar-inventario.png"), fullPage: true });
+  let perderResposta = true;
+  await page.route(`**/fazendas/${fazenda.id}/inventarios`, async route => {
+    if (perderResposta && route.request().method() === "POST") {
+      expect((await route.fetch()).ok()).toBeTruthy();
+      perderResposta = false;
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  const criacao = page.waitForResponse(response => response.url().endsWith(`/fazendas/${fazenda.id}/inventarios`) && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Nome do inventário", { exact: true })).toHaveValue("Safra detalhada");
+  await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  const criado = await (await criacao).json();
+  expect(await (await request.get(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers })).json()).toHaveLength(1);
+  await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
+  await expect(page.getByText("Revisão 1 · Rascunho", { exact: true })).toBeVisible();
+  await expect(page.getByText("Frio (Cool)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
+  await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra consolidada");
+  await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
+  await page.getByRole("radio", { name: "Sem Talhões", exact: true }).check();
+  await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Safra consolidada", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await page.getByLabel("E-mail", { exact: true }).fill(sessao.email);
+  await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  const leitura = page.waitForResponse(response => response.url().endsWith(`/inventarios/${criado.id}`));
+  await page.getByRole("button", { name: "Abrir inventário Safra detalhada", exact: true }).click();
+  expect((await (await leitura).json()).revisao.id).toBe(criado.revisao.id);
+  await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("inventario-reaberto.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
 async function sessaoAtiva(request: APIRequestContext, page: Page) {
   const email = `e2e-${randomUUID()}@agricycle.local`;
   const admin = await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: "admin@agricycle.local", senha: "AdminP03!" } });

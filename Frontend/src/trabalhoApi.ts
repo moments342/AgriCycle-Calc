@@ -6,6 +6,15 @@ export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area
 export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
   areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[] };
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
+export type Clima = "COOL" | "TEMPERATE" | "WARM";
+export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes">; talhoes: TalhaoTrabalho[];
+  fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string };
+export type Inventario = { id: string; fazendaId: string; projetoId: string; arquivado: boolean; versao: number;
+  rascunhoAtivoId: string | null; revisaoOficialId: string | null;
+  revisao: { id: string; inventarioId: string; numero: number; estado: string; nome: string; dataInicial: string;
+    dataFinal: string; modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; contexto: ContextoInventario; versao: number } };
+export type NovoInventario = Comando & { nome: string; dataInicial: string; dataFinal: string;
+  modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null };
 export type NovaFazenda = Comando & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string;
   regiaoId: string; talhoes: { nome: string; area: string }[] };
 
@@ -30,6 +39,10 @@ async function solicitar<T>(token: string, path: string, method = "GET", data?: 
 }
 
 export const trabalhoApi = {
+  inventarios: (token: string) => solicitar<Inventario[]>(token, "/inventarios"),
+  inventario: (token: string, id: string) => solicitar<Inventario>(token, `/inventarios/${id}`),
+  contexto: (token: string, fazendaId: string) => solicitar<ContextoInventario>(token, `/fazendas/${fazendaId}/contexto`),
+  criarInventario: (token: string, fazendaId: string, comando: NovoInventario) => solicitar<Inventario>(token, `/fazendas/${fazendaId}/inventarios`, "POST", comando),
   projetos: (token: string) => solicitar<Projeto[]>(token, "/projetos"),
   projeto: (token: string, id: string) => solicitar<Projeto>(token, `/projetos/${id}`),
   criarProjeto: (token: string, comando: Comando & { nome: string }) => solicitar<Projeto>(token, "/projetos", "POST", comando),

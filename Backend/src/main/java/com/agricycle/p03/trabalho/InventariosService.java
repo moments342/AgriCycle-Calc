@@ -1,0 +1,143 @@
+package com.agricycle.p03.trabalho;
+
+import com.agricycle.p03.comum.ApiException;
+import com.agricycle.p03.seguranca.UsuarioAutenticado;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.HashSet;
+
+@Service
+public class InventariosService {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+    private final ComandosTrabalho comandos;
+    private final FazendasTrabalhoService fazendas;
+    private final TrabalhoService projetos;
+    private final ContextosInventario contextos;
+
+    public InventariosService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos,
+                              FazendasTrabalhoService fazendas, TrabalhoService projetos, ContextosInventario contextos) {
+        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.fazendas = fazendas; this.projetos = projetos;
+        this.contextos = contextos;
+    }
+
+    @Transactional
+    public Inventario criar(UsuarioAutenticado usuario, UUID fazendaId, InventariosController.NovoInventario comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_INVENTARIO/" + fazendaId, comando, Inventario.class, () -> {
+            var fazenda = fazendas.obter(usuario, fazendaId);
+            var projeto = projetos.projeto(usuario, fazenda.projetoId());
+            if (projeto.arquivado() || fazenda.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "Este cadastro está arquivado e é somente leitura.");
+            if (fazenda.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda foi alterada. Recarregue antes de continuar.");
+            validarPreparacao(fazenda, comando);
+            UUID id = UUID.randomUUID();
+            UUID revisaoId = UUID.randomUUID();
+            OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+            JsonNode contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
+            jdbc.update("""
+                    insert into inventarios (id, fazenda_id, nome_ativo, versao, criado_em, atualizado_em)
+                    values (?, ?, ?, 1, ?, ?)
+                    """, id, fazendaId, comando.nome().strip().toLowerCase(Locale.ROOT), agora, agora);
+            jdbc.update("""
+                    insert into revisoes (id, inventario_id, numero, estado, rascunho_do_inventario, nome,
+                        data_inicial, data_final, modo_territorial, schema_versao, contexto, versao, autor_id, criado_em, atualizado_em)
+                    values (?, ?, 1, 'RASCUNHO', ?, ?, ?, ?, ?, 1, ?, 1, ?, ?, ?)
+                    """, revisaoId, id, id, comando.nome().strip(), comando.dataInicial(), comando.dataFinal(),
+                    comando.modoTerritorial().name(), contexto.toString(), usuario.id(), agora, agora);
+            for (UUID talhaoId : comando.talhaoIds()) jdbc.update("insert into revisao_talhoes (revisao_id, talhao_id) values (?, ?)", revisaoId, talhaoId);
+            jdbc.update("update inventarios set rascunho_ativo_id = ? where id = ?", revisaoId, id);
+            jdbc.update("update fazendas_trabalho set versao = versao + 1, atualizado_em = ? where id = ?", agora, fazendaId);
+            Inventario criado = ler(id);
+            comandos.auditar(id, "CRIAR_INVENTARIO", usuario.id(), 0, 1, criado);
+            comandos.auditar(fazendaId, "ADICIONAR_INVENTARIO", usuario.id(), fazenda.versao(), fazenda.versao() + 1, Map.of("inventarioId", id));
+            return criado;
+        });
+    }
+
+    private void validarPreparacao(FazendasTrabalhoService.Fazenda fazenda, InventariosController.NovoInventario comando) {
+        if (comando.dataFinal().isBefore(comando.dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "A data final deve ser igual ou posterior à inicial.");
+        boolean comTalhoes = comando.modoTerritorial() == InventariosController.ModoTerritorial.COM_TALHOES;
+        if (comTalhoes == comando.talhaoIds().isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,
+                comTalhoes ? "Selecione ao menos um Talhão." : "O modo sem Talhões não aceita seleção de Talhões.");
+        var selecionados = new HashSet<>(comando.talhaoIds());
+        if (selecionados.size() != comando.talhaoIds().size()
+                || !fazenda.talhoes().stream().map(FazendasTrabalhoService.Talhao::id).toList().containsAll(selecionados)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione Talhões distintos desta Fazenda.");
+        }
+        if (!jdbc.queryForList("select id from inventarios where fazenda_id = ? and nome_ativo = ?",
+                fazenda.id(), comando.nome().strip().toLowerCase(Locale.ROOT)).isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda.");
+        }
+    }
+
+    @Transactional
+    public JsonNode conferirContexto(UsuarioAutenticado usuario, UUID fazendaId) {
+        var fazenda = fazendas.obter(usuario, fazendaId);
+        return contextos.preparar(fazenda, fazenda.talhoes().stream().map(FazendasTrabalhoService.Talhao::id).toList(), null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Inventario> listar(UsuarioAutenticado usuario, UUID fazendaId) {
+        autorizarFazenda(usuario, fazendaId);
+        return jdbc.query("select id from inventarios where fazenda_id = ? order by criado_em desc, id",
+                (rs, linha) -> rs.getObject("id", UUID.class), fazendaId).stream().map(this::ler).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Inventario> acessiveis(UsuarioAutenticado usuario) {
+        String filtro = usuario.administrador() ? "" : " where p.responsavel_id = ?";
+        Object[] parametros = usuario.administrador() ? new Object[0] : new Object[] { usuario.id() };
+        return jdbc.query("select i.id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id join projetos p on p.id = f.projeto_id"
+                + filtro + " order by i.criado_em desc, i.id", (rs, linha) -> rs.getObject(1, UUID.class), parametros).stream().map(this::ler).toList();
+    }
+
+    @Transactional
+    public Inventario obter(UsuarioAutenticado usuario, UUID id) {
+        Inventario inventario = ler(id);
+        autorizarFazenda(usuario, inventario.fazendaId());
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_INVENTARIO", usuario.id(), inventario.versao(), inventario.versao(), Map.of());
+        return inventario;
+    }
+
+    private void autorizarFazenda(UsuarioAutenticado usuario, UUID id) {
+        var pais = jdbc.query("select projeto_id from fazendas_trabalho where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
+        if (pais.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Fazenda não encontrada.");
+        projetos.projeto(usuario, pais.get(0));
+    }
+
+    private Inventario ler(UUID id) {
+        var encontrados = jdbc.query("select i.*, f.projeto_id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id where i.id = ?", (rs, linha) -> new Inventario(id,
+                rs.getObject("fazenda_id", UUID.class), rs.getObject("projeto_id", UUID.class), rs.getBoolean("arquivado"), rs.getLong("versao"),
+                rs.getObject("rascunho_ativo_id", UUID.class), rs.getObject("revisao_oficial_id", UUID.class), null), id);
+        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Inventário não encontrado.");
+        Inventario inventario = encontrados.get(0);
+        UUID revisaoId = inventario.rascunhoAtivoId() != null ? inventario.rascunhoAtivoId() : inventario.revisaoOficialId();
+        Revisao revisao = jdbc.queryForObject("select * from revisoes where id = ?", (rs, linha) -> {
+            try {
+                return new Revisao(revisaoId, id, rs.getInt("numero"), rs.getString("estado"), rs.getString("nome"),
+                        rs.getObject("data_inicial", LocalDate.class), rs.getObject("data_final", LocalDate.class),
+                        rs.getString("modo_territorial"), rs.getInt("schema_versao"), json.readTree(rs.getString("contexto")),
+                        rs.getLong("versao"), rs.getObject("autor_id", UUID.class), rs.getObject("criado_em", OffsetDateTime.class).toInstant());
+            } catch (JsonProcessingException e) { throw new IllegalStateException("Contexto do Inventário ilegível", e); }
+        }, revisaoId);
+        return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), revisao);
+    }
+
+    public record Inventario(UUID id, UUID fazendaId, UUID projetoId, boolean arquivado, long versao, UUID rascunhoAtivoId, UUID revisaoOficialId, Revisao revisao) { }
+    public record Revisao(UUID id, UUID inventarioId, int numero, String estado, String nome, LocalDate dataInicial,
+                           LocalDate dataFinal, String modoTerritorial, int schemaVersao, JsonNode contexto, long versao,
+                           UUID autorId, Instant criadoEm) { }
+}
