@@ -22,7 +22,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         var resumo = previa.path("resumoCiclos").get(0);
         assertThat(resumo.path("id")).isEqualTo(ciclo.path("id"));
         assertThat(resumo.path("estado").asText()).isEqualTo("RASCUNHO");
-        var motor = previa.path("motores").get(0);
+        var motor = resultadoDoMotor(previa.path("motores"), "AMONIA");
         assertThat(motor.path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(motor.path("motivo").asText()).contains("rascunho");
         assertThat(motor.path("orientacao").asText()).contains("Conclua");
@@ -46,10 +46,10 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
-        var snapshot = previa.path("motores").get(0).path("snapshotAtual");
+        var snapshot = resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual");
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(esperado);
         assertThat(snapshot.path("documento").path("etapas").get(0).path("entradas").get(0)).isEqualTo(item);
-        assertThat(previa.path("contribuicoes")).hasSize(1);
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "AMONIA".equals(c.path("motor").asText())).hasSize(1);
         assertThat(previa.path("bloqueiosPublicacao")).noneSatisfy(b -> assertThat(b.asText()).isEqualTo("SEM_CONTRIBUICOES_NUMERICAS"));
     }
 
@@ -141,9 +141,9 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caminho, token).path("estado").asText()).isEqualTo("RASCUNHO");
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         assertThat(previa.path("contribuicoes")).isEmpty();
-        assertThat(previa.path("motores")).hasSize(1);
-        assertThat(previa.path("motores").get(0).path("situacao").asText()).isEqualTo("PENDENTE");
-        assertThat(previa.path("motores").get(0).hasNonNull("snapshotAtual")).isFalse();
+        assertThat(previa.path("motores")).filteredOn(m -> "AMONIA".equals(m.path("motor").asText())).hasSize(1);
+        assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").hasNonNull("snapshotAtual")).isFalse();
         assertThat(previa.path("capacidadesNaoIntegradas")).isNotEmpty();
         assertThat(previa.path("bloqueiosPublicacao")).anySatisfy(b -> assertThat(b.asText()).isEqualTo("SEM_CONTRIBUICOES_NUMERICAS"));
     }
@@ -165,14 +165,14 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         var historico = getOk(caminho + "/resultados", token);
         assertThat(historico).hasSize(1);
         assertThat(historico.get(0).path("snapshots")).hasSize(1);
-        var snapshot = historico.get(0).path("snapshots").get(0);
+        var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(snapshot.path("erro").path("mensagem").asText()).contains("Cattle slurry");
         assertThat(snapshot.has("resultado")).isFalse();
         assertThat(historico.get(0).path("avaliacoes").get(0).path("decisao").asText()).isEqualTo("EXECUTADO");
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         assertThat(previa.path("contribuicoes")).isEmpty();
-        assertThat(previa.path("motores").get(0).path("situacao").asText()).isEqualTo("COM_ERRO");
+        assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(previa.path("bloqueiosPublicacao")).anySatisfy(v -> assertThat(v.asText()).isEqualTo("MOTOR_COM_ERRO"));
     }
 
@@ -204,14 +204,14 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caminho, token).path("documento")).isEqualTo(documento);
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
-        JsonNode snapshot = previa.path("motores").get(0).path("snapshotAtual");
+        JsonNode snapshot = resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual");
         var componentes = snapshot.path("resultado").path("componentes");
         assertThat(componentes.path("fertilizantesMineraisKgNh3Ha").decimalValue()).isEqualByComparingTo("12.981600");
         assertThat(componentes.path("manureKgNh3Ha").decimalValue()).isEqualByComparingTo("0.683886");
         assertThat(componentes.path("vinhacaKgNh3Ha").decimalValue()).isEqualByComparingTo("16.611429");
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("30.276915");
-        assertThat(previa.path("contribuicoes")).hasSize(1);
-        assertThat(previa.path("contribuicoes").get(0).path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("60.553830");
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "AMONIA".equals(c.path("motor").asText())).hasSize(1);
+        assertThat(resultadoDoMotor(previa.path("contribuicoes"), "AMONIA").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("60.553830");
         assertThat(snapshot.path("aplicacoesNormalizadas")).hasSize(5);
         assertThat(snapshot.path("aplicacoesNormalizadas")).anySatisfy(a -> {
             assertThat(a.path("entradaId").asText()).isEqualTo(entradas.get(1).path("id").asText());
@@ -240,7 +240,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         adicionarEtapa(documento, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
-        var snapshot = getOk(caminho + "/resultados", token).get(0).path("snapshots").get(0);
+        var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("5.383696842944581");
         assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).startsWith("REGIONAL:");
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("8.910000");
@@ -263,14 +263,14 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(conclusao.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(conclusao.path("lote").path("versoesCatalogos").path("fertilizantes")).isEqualTo(inventario.path("revisao").path("contexto").path("catalogos").path("fertilizantes").path("versao"));
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(1);
-        JsonNode fluxo = previa.path("contribuicoes").get(0);
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "AMONIA".equals(c.path("motor").asText())).hasSize(1);
+        JsonNode fluxo = resultadoDoMotor(previa.path("contribuicoes"), "AMONIA");
         assertThat(fluxo.path("codigoFluxo").asText()).isEqualTo("NH3_AR");
         assertThat(fluxo.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("18.900000");
         assertThat(fluxo.path("unidade").asText()).isEqualTo("kg");
         assertThat(fluxo.path("baseTemporal").asText()).isEqualTo("CICLO");
         assertThat(fluxo.path("mapeamento").asText()).isEqualTo("VALIDADO");
-        JsonNode atual = previa.path("motores").get(0).path("snapshotAtual");
+        JsonNode atual = resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual");
         assertThat(atual.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.450000");
         assertThat(atual.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("3.150000");
         assertThat(atual.path("adaptacao").path("aplicacoes").get(0).path("origemComposicao").asText()).isEqualTo("CATALOGO_CONGELADO");

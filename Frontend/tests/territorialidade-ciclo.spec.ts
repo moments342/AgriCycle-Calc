@@ -324,12 +324,13 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   await expect(page.getByText(`${misto ? "93,420000" : "44,550000"} kg NH₃`, { exact: true })).toBeVisible();
   await expect(page.getByText(misto ? "18,684000 kg NH₃/ha · 9,342000 kg NH₃/t de produto" : "8,910000 kg NH₃/ha · 4,455000 kg NH₃/t de produto", { exact: true })).toBeVisible();
   if (misto) {
-    await page.getByText("Resultados por recorte", { exact: true }).click();
+    await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
     await expect(page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true })).toContainText("17,820000 kg NH₃");
     await expect(page.getByRole("region", { name: "Resultado do Talhão Sul", exact: true })).toContainText("28,350000 kg NH₃");
   } else {
-    await page.getByText("Origem e aplicações do resultado", { exact: true }).click();
-    await expect(page.getByText(/pH utilizado: 6,2 · fonte: Ajuste da Revisão: Laudo geral/)).toBeVisible();
+    await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Origem e aplicações do resultado", { exact: true }).click();
+    await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })
+      .getByText("pH utilizado: 6,200000 · condição climática: Quente · fonte do pH: Ajuste da Revisão: Laudo geral.", { exact: true })).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Prévia da Revisão", exact: true }).screenshot({ path: testInfo.outputPath("amonia-contexto.png") });
@@ -355,7 +356,7 @@ test("conclui Amônia distribuída com fatores distintos e consulta cada recorte
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByText("46,170000 kg NH₃", { exact: true })).toBeVisible();
-  await page.getByText("Resultados por recorte", { exact: true }).click();
+  await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
   const norte = page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true });
   const sul = page.getByRole("region", { name: "Resultado do Talhão Sul", exact: true });
   await expect(norte).toContainText("17,820000 kg NH₃");
@@ -363,7 +364,7 @@ test("conclui Amônia distribuída com fatores distintos e consulta cada recorte
   await expect(sul).toContainText("28,350000 kg NH₃");
   await expect(sul).toContainText("Ajuste do Talhão: Laudo Sul");
   await expect(sul).toContainText("Produção sem distribuição territorial");
-  await page.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Origem e aplicações do resultado", { exact: true }).click();
   const aplicacao = page.getByRole("region", { name: "Aplicação normalizada em Norte", exact: true });
   await expect(aplicacao).toContainText("Área da aplicação: 2 ha");
   await expect(aplicacao).toContainText("Nitrogênio (kg N/ha)");

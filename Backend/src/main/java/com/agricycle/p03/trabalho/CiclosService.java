@@ -87,7 +87,7 @@ public class CiclosService {
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
             etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes());
+            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);

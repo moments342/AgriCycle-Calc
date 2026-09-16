@@ -22,7 +22,8 @@ public class MotorNo2 {
             throw new IllegalArgumentException("Entrada de NO2 nao foi informada.");
         }
         BigDecimal hectares = No2Math.exigirPositivo(hectaresTalhao, "hectaresTalhao");
-        BigDecimal produtividade = No2Math.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
+        BigDecimal produtividade = produtividadeTonHa == null ? null
+                : No2Math.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
         validarNaoNegativos(entrada);
 
         BigDecimal nitrogenioMineral = No2Math.zeroSeNulo(entrada.nitrogenioMineralKgNHa());
@@ -39,7 +40,8 @@ public class MotorNo2 {
         BigDecimal emissaoNoxN = nitrogenioBaseNo2.multiply(No2Math.FATOR_EMISSAO_NOX_N);
         BigDecimal emissaoNo2 = emissaoNoxN.multiply(No2Math.CONVERSAO_NOX_N_PARA_NO2);
         BigDecimal emissaoNo2Talhao = emissaoNo2.multiply(hectares);
-        BigDecimal emissaoNo2PorTonelada = emissaoNo2.divide(produtividade, No2Math.SCALE, RoundingMode.HALF_UP);
+        BigDecimal emissaoNo2PorTonelada = produtividade == null ? null
+                : emissaoNo2.divide(produtividade, No2Math.SCALE, RoundingMode.HALF_UP);
 
         List<DetalheCalculoNo2> detalhes = List.of(
                 new DetalheCalculoNo2(
@@ -90,9 +92,9 @@ public class MotorNo2 {
                 No2Math.escala(No2Math.CONVERSAO_NOX_N_PARA_NO2),
                 No2Math.escala(emissaoNo2),
                 No2Math.escala(emissaoNo2Talhao),
-                No2Math.escala(emissaoNo2PorTonelada),
+                emissaoNo2PorTonelada == null ? null : No2Math.escala(emissaoNo2PorTonelada),
                 No2Math.escala(hectares),
-                No2Math.escala(produtividade),
+                produtividade == null ? null : No2Math.escala(produtividade),
                 detalhes,
                 alertas(amoniaTotal, nitrogenioBaseNo2)
         );

@@ -48,6 +48,7 @@ public class InventariosService {
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             var contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
             if (comando.solo() != null) contexto.set("solo", json.valueToTree(comando.solo()));
+            if (comando.precipitacao() != null) contexto.set("precipitacao", json.valueToTree(comando.precipitacao()));
             if (comando.solosTalhoes() != null) for (var ajuste : comando.solosTalhoes()) {
                 for (JsonNode talhao : contexto.path("talhoes")) if (talhao.path("id").asText().equals(ajuste.talhaoId().toString()))
                     ((com.fasterxml.jackson.databind.node.ObjectNode) talhao).set("solo", json.valueToTree(ajuste.solo()));
@@ -73,6 +74,8 @@ public class InventariosService {
     }
 
     private void validarPreparacao(FazendasTrabalhoService.Fazenda fazenda, InventariosController.NovoInventario comando) {
+        validarDadoAmbiental(comando.precipitacao(), "mm/ano", null);
+        validarSolo(comando.solo());
         if (comando.dataFinal().isBefore(comando.dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "A data final deve ser igual ou posterior à inicial.");
         boolean comTalhoes = comando.modoTerritorial() == InventariosController.ModoTerritorial.COM_TALHOES;
         if (comTalhoes == comando.talhaoIds().isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -83,6 +86,7 @@ public class InventariosService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione Talhões distintos desta Fazenda.");
         }
         if (comando.solosTalhoes() != null) {
+            comando.solosTalhoes().forEach(ajuste -> validarSolo(ajuste.solo()));
             var ajustes = comando.solosTalhoes().stream().map(InventariosController.SoloTalhao::talhaoId).toList();
             if (ajustes.size() != new HashSet<>(ajustes).size() || !selecionados.containsAll(ajustes))
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ajustes de solo apenas para Talhões distintos selecionados nesta Revisão.");
@@ -91,6 +95,22 @@ public class InventariosService {
                 fazenda.id(), comando.nome().strip().toLowerCase(Locale.ROOT)).isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda.");
         }
+    }
+
+    private void validarSolo(InventariosController.Solo solo) {
+        if (solo == null) return;
+        if ((solo.ph() != null) != (solo.fonte() != null && !solo.fonte().isBlank()))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe o pH junto com sua fonte.");
+        validarDadoAmbiental(solo.teorArgilaPercentual(), "%", new java.math.BigDecimal("100"));
+        validarDadoAmbiental(solo.carbonoOrganicoSolo(), "t C/ha", null);
+        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ao menos um dado de solo com sua fonte.");
+    }
+
+    private void validarDadoAmbiental(InventariosController.DadoAmbiental dado, String unidade, java.math.BigDecimal maximo) {
+        if (dado == null) return;
+        if (!unidade.equals(dado.unidade()) || (maximo != null && new java.math.BigDecimal(dado.valor()).compareTo(maximo) > 0))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Confira a unidade e os limites do dado ambiental: " + unidade + ".");
     }
 
     @Transactional

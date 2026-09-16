@@ -67,6 +67,13 @@ abstract class IntegrationTestSupport {
         return culturas.get(0);
     }
 
+    JsonNode resultadoDoMotor(JsonNode itens, String motor) {
+        var encontrados = new java.util.ArrayList<JsonNode>();
+        itens.forEach(item -> { if (motor.equals(item.path("motor").asText())) encontrados.add(item); });
+        assertThat(encontrados).as("Uma entrada atual para %s", motor).hasSize(1);
+        return encontrados.get(0);
+    }
+
     JsonNode criarFazenda(String token, String nome, BigDecimal hectaresTotais, BigDecimal hectaresProdutivos, BigDecimal produtividadeTonHa) throws Exception {
         return postOk("/api/fazendas", token, Map.of(
                 "nome", nome,

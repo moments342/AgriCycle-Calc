@@ -8,6 +8,22 @@ import { DecimalAgricola } from "./AplicacoesAgricolas";
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
+const fatorRegional = (fatores: Record<string, string>, ...nomes: string[]) => nomes.map(nome => fatores[nome]).find(valor => valor !== undefined && valor !== "") || null;
+const exibirFator = (fatores: Record<string, string>, unidade: string, ...nomes: string[]) => {
+  const valor = fatorRegional(fatores, ...nomes);
+  return valor === null ? "Não disponível nesta Revisão" : `${decimal(valor)} ${unidade} · Referência regional`;
+};
+function soloComValores(solo?: Solo): Solo | null {
+  const ph = solo?.ph?.trim() ?? "";
+  const argila = solo?.teorArgilaPercentual?.valor?.trim() ?? "";
+  const carbono = solo?.carbonoOrganicoSolo?.valor?.trim() ?? "";
+  if (!ph && !argila && !carbono) return null;
+  return {
+    ...(ph ? { ph, fonte: solo?.fonte?.trim() ?? "" } : {}),
+    ...(argila ? { teorArgilaPercentual: { valor: argila, unidade: "%", fonte: solo?.teorArgilaPercentual?.fonte?.trim() ?? "" } } : {}),
+    ...(carbono ? { carbonoOrganicoSolo: { valor: carbono, unidade: "t C/ha", fonte: solo?.carbonoOrganicoSolo?.fonte?.trim() ?? "" } } : {}),
+  };
+}
 
 export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAbrir: (item: Inventario) => void }) {
   const [busca, setBusca] = useState("");
@@ -25,13 +41,24 @@ export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAb
 }
 
 export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }) {
+  const ph = contexto.solo?.ph || contexto.fatoresRegionais.soilPh;
+  const argila = contexto.solo?.teorArgilaPercentual;
+  const corg = contexto.solo?.carbonoOrganicoSolo;
+  const precipitacao = contexto.precipitacao;
   return <dl className="mt-context-values">
     <div><dt>Região</dt><dd>{contexto.fazenda.regiao.nome}</dd></div>
-    <div><dt>pH do solo</dt><dd><span>{decimal(contexto.solo?.ph ?? contexto.fatoresRegionais.soilPh)}</span> · {contexto.solo ? `Ajuste da Revisão: ${contexto.solo.fonte}` : "Referência regional"}</dd></div>
-    <div><dt>Teor de argila (%)</dt><dd>{decimal(contexto.fatoresRegionais.clayContent)}</dd></div>
-    <div><dt>Precipitação (mm/ano)</dt><dd>{decimal(contexto.fatoresRegionais.precipitationFactor)}</dd></div>
+    <div><dt>pH do solo</dt><dd><span>{ph ? decimal(ph) : "Não disponível nesta Revisão"}</span> · {contexto.solo?.ph ? `Ajuste da Revisão: ${contexto.solo.fonte || "Fonte pendente"}` : "Referência regional"}</dd></div>
+    <div><dt>Teor de argila (%)</dt><dd>{argila ? `${decimal(argila.valor)} ${argila.unidade} · ${argila.fonte}` : exibirFator(contexto.fatoresRegionais, "%", "clayContent")}</dd></div>
+    <div><dt>Precipitação (mm/ano)</dt><dd>{precipitacao ? `${decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.fonte}` : exibirFator(contexto.fatoresRegionais, "mm/ano", "precipitationFactor")}</dd></div>
+    <div><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{corg ? `${decimal(corg.valor)} ${corg.unidade} · ${corg.fonte}` : exibirFator(contexto.fatoresRegionais, "t C/ha", "corg", "CORG")}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
   </dl>;
+}
+
+function DadoAmbientalInput({ rotulo, unidade, valor, fonte, alterarValor, alterarFonte }: { rotulo: string; unidade: string; valor: string; fonte: string; alterarValor: (valor: string) => void; alterarFonte: (fonte: string) => void }) {
+  return <div className="mt-measure mt-environmental-field"><label>{rotulo} ({unidade})<input inputMode="decimal" maxLength={80} value={valor.replace(".", ",")} onChange={e => alterarValor(e.target.value.replace(",", "."))} /></label>
+    <label>Fonte de {rotulo.toLocaleLowerCase()}<input maxLength={240} required={!!valor} value={fonte} onChange={e => alterarFonte(e.target.value)} /></label>
+    <small>Campo manual opcional. Sem valor, a referência regional congelada será usada.</small></div>;
 }
 
 export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
@@ -48,7 +75,7 @@ export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }:
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
       </section>
     </div>
-    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>pH {decimal(t.solo.ph)} · {t.solo.fonte}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
+    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
     <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} />
   </>;
 }
@@ -63,6 +90,9 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [clima, setClima] = useState<Clima | "">("");
   const [ph, setPh] = useState(""), [fontePh, setFontePh] = useState("");
+  const [precipitacao, setPrecipitacao] = useState(""), [fontePrecipitacao, setFontePrecipitacao] = useState("");
+  const [teorArgila, setTeorArgila] = useState(""), [fonteArgila, setFonteArgila] = useState("");
+  const [carbonoOrganico, setCarbonoOrganico] = useState(""), [fonteCarbono, setFonteCarbono] = useState("");
   const [solosTalhoes, setSolosTalhoes] = useState<Record<string, Solo>>({});
   const [contexto, setContexto] = useState<ContextoInventario | null>(null);
   const [expandido, setExpandido] = useState(false);
@@ -83,9 +113,16 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     setErro(""); setExibirErroSelecao(false);
     if (dataFinal < dataInicial) { setErro("A data final deve ser igual ou posterior à inicial."); return; }
     if (modo === "COM_TALHOES" && !selecionados.length) { setExibirErroSelecao(true); return; }
+    const solo = soloComValores({ ph, fonte: fontePh,
+      ...(teorArgila ? { teorArgilaPercentual: { valor: teorArgila, unidade: "%", fonte: fonteArgila } } : {}),
+      ...(carbonoOrganico ? { carbonoOrganicoSolo: { valor: carbonoOrganico, unidade: "t C/ha", fonte: fonteCarbono } } : {}),
+    });
     const dados = { nome, dataInicial, dataFinal, modoTerritorial: modo, talhaoIds: modo === "COM_TALHOES" ? selecionados : [],
-      condicaoClimatica: clima || null, solo: ph ? { ph, fonte: fontePh } : null,
-      solosTalhoes: modo === "COM_TALHOES" ? selecionados.filter(id => solosTalhoes[id]?.ph).map(talhaoId => ({ talhaoId, solo: solosTalhoes[talhaoId] })) : [], versaoEsperada: fazenda.versao };
+      condicaoClimatica: clima || null, solo, precipitacao: precipitacao ? { valor: precipitacao, unidade: "mm/ano", fonte: fontePrecipitacao } : undefined,
+      solosTalhoes: modo === "COM_TALHOES" ? selecionados.flatMap(talhaoId => {
+        const soloTalhao = soloComValores(solosTalhoes[talhaoId]);
+        return soloTalhao ? [{ talhaoId, solo: soloTalhao }] : [];
+      }) : [], versaoEsperada: fazenda.versao };
     setSalvando(true);
     try { onSalvo(await trabalhoApi.criarInventario(token, fazenda.id, comando(dados))); }
     catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); }
@@ -112,14 +149,23 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
       </select></label><small>Confirme a condição climática quando as aplicações agrícolas exigirem. Ela não é deduzida da ecozona.</small>
       <div className="mt-form-grid"><DecimalAgricola nome="pH do solo (ajuste opcional)" valor={ph} alterar={setPh} />
         {ph && <label>Fonte do pH<input required maxLength={240} value={fontePh} onChange={e => setFontePh(e.target.value)} /></label>}
+        <DadoAmbientalInput rotulo="Precipitação anual" unidade="mm/ano" valor={precipitacao} fonte={fontePrecipitacao} alterarValor={setPrecipitacao} alterarFonte={setFontePrecipitacao} />
+        <DadoAmbientalInput rotulo="Teor de argila" unidade="%" valor={teorArgila} fonte={fonteArgila} alterarValor={setTeorArgila} alterarFonte={setFonteArgila} />
+        <DadoAmbientalInput rotulo="Carbono orgânico do solo (0–30 cm)" unidade="t C/ha" valor={carbonoOrganico} fonte={fonteCarbono} alterarValor={setCarbonoOrganico} alterarFonte={setFonteCarbono} />
       </div><small>O ajuste substitui o pH regional para os Ciclos desta Revisão. Sem ajuste, será usada a referência regional preservada.</small>
       {modo === "COM_TALHOES" && selecionados.length > 0 && <section className="mt-area-distribution" aria-label="Ajustes de solo por Talhão"><h3>Ajustes opcionais por Talhão</h3>
         <p>Os blocos distribuídos usam o ajuste de seu Talhão. Os blocos consolidados usam o ajuste geral ou a referência regional.</p>
         {fazenda.talhoes.filter(t => selecionados.includes(t.id)).map(t => {
-          const solo = solosTalhoes[t.id] ?? { ph: "", fonte: "" };
+          const solo = solosTalhoes[t.id] ?? {};
           return <div className="mt-area-parcel" key={t.id}><h4>{t.nome}</h4><div className="mt-form-grid">
-            <DecimalAgricola nome={`pH do solo em ${t.nome}`} valor={solo.ph} alterar={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, ph: valor } }))} />
+            <DecimalAgricola nome={`pH do solo em ${t.nome}`} valor={solo.ph ?? ""} alterar={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, ph: valor } }))} />
             {solo.ph && <label>Fonte do pH em {t.nome}<input required maxLength={240} value={solo.fonte} onChange={e => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, fonte: e.target.value } }))} /></label>}
+            <DadoAmbientalInput rotulo={`Teor de argila em ${t.nome}`} unidade="%" valor={solo.teorArgilaPercentual?.valor ?? ""} fonte={solo.teorArgilaPercentual?.fonte ?? ""}
+              alterarValor={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, teorArgilaPercentual: { valor, unidade: "%", fonte: solo.teorArgilaPercentual?.fonte ?? "" } } }))}
+              alterarFonte={fonte => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, teorArgilaPercentual: { valor: solo.teorArgilaPercentual?.valor ?? "", unidade: "%", fonte } } }))} />
+            <DadoAmbientalInput rotulo={`Carbono orgânico em ${t.nome} (0–30 cm)`} unidade="t C/ha" valor={solo.carbonoOrganicoSolo?.valor ?? ""} fonte={solo.carbonoOrganicoSolo?.fonte ?? ""}
+              alterarValor={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, carbonoOrganicoSolo: { valor, unidade: "t C/ha", fonte: solo.carbonoOrganicoSolo?.fonte ?? "" } } }))}
+              alterarFonte={fonte => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, carbonoOrganicoSolo: { valor: solo.carbonoOrganicoSolo?.valor ?? "", unidade: "t C/ha", fonte } } }))} />
           </div></div>;
         })}
       </section>}

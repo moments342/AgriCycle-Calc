@@ -296,7 +296,7 @@ public class MotorNitrateLeaching {
         if (entrada.suprimentoNitrogenioManualKgNHa() == null
                 && (NitrateLeachingMath.zeroSeNulo(entrada.filterCakeKgNHa()).compareTo(NitrateLeachingMath.ZERO) > 0
                 || NitrateLeachingMath.zeroSeNulo(entrada.vinhacaKgNHa()).compareTo(NitrateLeachingMath.ZERO) > 0)) {
-            alertas.add("Filter cake e vinhaca usam coeficiente 0.6 rastreado no MD; validar tecnicamente antes de uso definitivo.");
+            alertas.add("Torta de filtro e vinhaça usam o coeficiente 0.6 da planilha de referência, BR - Calc!C811, aplicado em F68.");
         }
         return alertas;
     }

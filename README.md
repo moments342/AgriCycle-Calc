@@ -16,6 +16,8 @@ O Assistente pode concluir Ciclos sem Talhões com aplicações minerais, esterc
 
 Com Talhões, o Assistente informa parcelas de área, escolhe produção e aplicações consolidadas ou distribuídas e declara consórcio ou áreas separadas entre Ciclos simultâneos. O resumo deriva quantidades e composição das entradas. A Amônia usa o contexto próprio de cada recorte, guarda todas as subexecuções e só contribui para a prévia quando a tentativa inteira é válida. A produção consolidada permanece no Ciclo, sem rateio artificial. Evidências: [territorialidade #26](docs/implementacao/issue-26.md).
 
+A conclusão também integra lixiviação de nitrato, NO₂ e N₂O com as mesmas aplicações. NO₂ consome os componentes atuais de Amônia; N₂O consome Amônia e o nitrato técnico. A prévia separa a contribuição LCI do nitrato e os diagnósticos, preserva resultados independentes e informa dependências bloqueadas. Nitrato e N₂O conservam a base anual do modelo, sem rateio pelos dias do Ciclo. Fontes, unidades, oráculos e evidências: [nitrogênio #27](docs/implementacao/issue-27.md).
+
 Integração dos demais motores, recalculo, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O percurso entregue não representa o MVP completo.
 
 ## Executar localmente
@@ -40,6 +42,8 @@ Frontend: `http://localhost:5173`. Backend: `http://localhost:8080`. Para outra 
 As migrações V9/V10 acrescentam o novo cadastro, V11 acrescenta Inventários/Revisões, V12 acrescenta Ciclos, Documentos e retomada, V13 separa o nome operacional do Inventário e V14 acrescenta Lotes, avaliações, Snapshots e contribuições. A versão do Documento fica separada da versão do Ciclo. Nenhuma apaga ou reinterpreta dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos Ciclos.
 
 O Documento agrícola schema 3 acrescenta parcelas territoriais, recortes por etapa, contexto explícito e relações de ocupação. Sua adoção continua explícita e auditada; versões anteriores não são reescritas. O contrato `RecortesCiclo` resolve área, produção opcional e solo de cada recorte para resumos e adaptadores, sem duplicar fórmulas.
+
+O schema 4 acrescenta composição de N total do esterco com fonte e contexto agrícola do Ciclo para nitrogênio. A produção fresca e as aplicações são reutilizadas; FCR e pastejo total são derivados. Chuva anual e ajustes de argila/carbono ficam no contexto congelado da Revisão ou do Talhão. Informações necessárias ausentes bloqueiam o cálculo afetado; massas consolidadas não são distribuídas automaticamente.
 
 ## Verificar
 

@@ -29,6 +29,11 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
         setEstado("Salvando…");
         try {
           const resposta = await ciclosApi.salvar(token, inicial.id, tentativa.current);
+          // Adota a representação confirmada se nenhuma edição ocorreu durante a chamada.
+          // A ordem dos campos JSON pode mudar no servidor sem mudar o documento.
+          if (atual.current === tentativa.current.documento) {
+            atual.current = resposta.documento; setDocumento(resposta.documento);
+          }
           base.current = resposta; setConfirmado(resposta); tentativa.current = null;
         } catch (error) {
           const versao = error instanceof ErroTrabalho && error.status === 409;

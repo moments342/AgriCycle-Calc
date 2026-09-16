@@ -4,9 +4,15 @@ import com.agricycle.p03.emissoes.ResultadoEmissaoProjector;
 import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 import java.time.Instant;
+import java.math.BigDecimal;
+import com.agricycle.p03.emissoes.no2.No2Resultado;
+import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
+import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import java.util.*;
 
 /** Projeção pura dos dados catalogados para o contrato de Snapshot e fluxo do Ciclo. */
@@ -16,6 +22,74 @@ class ResultadosCicloProjector {
     private final ObjectMapper json;
     private final ResultadoEmissaoProjector comum;
     ResultadosCicloProjector(ObjectMapper json, ResultadoEmissaoProjector comum) { this.json = json; this.comum = comum; }
+
+    /** Projeta qualquer motor integrado sem perder a entrada canônica nem a proveniência. */
+    ObjectNode snapshotMotor(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
+                             InventariosService.Revisao revisao, String motor, String versaoMotor,
+                             ObjectNode adaptacao, Object resultado, String erro, JsonNode dependencias,
+                             List<ObjectNode> subexecucoes) {
+        ObjectNode snapshot = json.createObjectNode()
+                .put("id", snapshotId.toString()).put("loteId", loteId.toString()).put("motor", motor)
+                .put("versaoMotor", versaoMotor).put("situacao", resultado == null ? "COM_ERRO" : "ATUAL")
+                .put("autorId", autorId.toString()).put("instante", instante.toString());
+        snapshot.set("documento", json.valueToTree(ciclo.documento()));
+        snapshot.set("contextoRevisao", revisao.contexto());
+        if (adaptacao != null) {
+            snapshot.set("adaptacao", adaptacao);
+            if (adaptacao.has("origensAplicacoes")) snapshot.set("origens", adaptacao.path("origensAplicacoes"));
+        }
+        if (dependencias != null) snapshot.set("dependencias", dependencias);
+        ArrayNode normalizadas = snapshot.putArray("aplicacoesNormalizadas");
+        if (adaptacao != null && adaptacao.has("origensAplicacoes") && adaptacao.path("origensAplicacoes").isArray())
+            normalizadas.addAll((ArrayNode) adaptacao.path("origensAplicacoes"));
+        ArrayNode execucoes = snapshot.putArray("subexecucoes");
+        if (subexecucoes != null) subexecucoes.forEach(execucoes::add);
+        if (resultado == null) {
+            snapshot.putObject("erro").put("codigo", "ERRO_DETERMINISTICO_MOTOR").put("mensagem", erro);
+        } else {
+            snapshot.set("resultado", json.valueToTree(resultado));
+            JsonNode detalhes = snapshot.path("resultado").path("detalhes");
+            if (!detalhes.isMissingNode()) snapshot.set("detalhes", detalhes);
+        }
+        return snapshot;
+    }
+
+    ObjectNode contribuicaoMotor(UUID id, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+            String motor, String versao, Object resultado, List<ObjectNode> subexecucoes) {
+        BigDecimal quantidade;
+        String especie, compartimento, base, adaptacao;
+        if (resultado instanceof No2Resultado no2) {
+            quantidade = no2.emissaoNo2KgTalhao(); especie = "NO2"; compartimento = "AR"; base = "CICLO"; adaptacao = AdaptadorNo2Ciclo.VERSAO;
+        } else if (resultado instanceof N2OArResultado n2o) {
+            quantidade = n2o.n2oTotalKg(); especie = "N2O"; compartimento = "AR"; base = "ANUAL"; adaptacao = AdaptadorNitrogenioCiclo.VERSAO;
+        } else if (resultado instanceof NitrateLeachingResultado nitrate) {
+            quantidade = subexecucoes.isEmpty() ? nitrate.nitratoLciKgNo3HaAno().multiply(nitrate.hectaresTalhao())
+                    : subexecucoes.stream().map(s -> s.path("resultado").path("nitratoLciKgNo3HaAno").decimalValue().multiply(s.path("adaptacao").path("areaHa").decimalValue())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            especie = "NO3"; compartimento = "AGUA"; base = "ANUAL"; adaptacao = AdaptadorNitrogenioCiclo.VERSAO;
+        } else throw new IllegalStateException("Resultado sem mapeamento: " + motor);
+        var producao = ciclo.documento().producaoTotal();
+        BigDecimal toneladas = new BigDecimal(producao.valor());
+        if ("kg".equals(producao.unidade())) toneladas = toneladas.movePointLeft(3);
+        return contribuicaoMotor(id, ciclo, revisao, motor, versao, adaptacao, especie + "_" + compartimento,
+                especie, quantidade, "kg", base, new BigDecimal(ciclo.documento().area().valor()), toneladas, compartimento, "NAO_ESPECIFICADO");
+    }
+    /** Contribuição canônica com compartimento explícito (por exemplo, NO3 em água). */
+    ObjectNode contribuicaoMotor(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                 String motor, String versaoMotor, String versaoAdaptador, String codigoFluxo,
+                                 String substancia, java.math.BigDecimal quantidade, String unidade, String baseTemporal,
+                                 java.math.BigDecimal area, java.math.BigDecimal producao,
+                                 String compartimento, String subcompartimento) {
+        return json.createObjectNode().put("id", UUID.randomUUID().toString()).put("snapshotId", snapshotId.toString())
+                .put("cicloId", ciclo.id().toString()).put("motor", motor).put("versaoMotor", versaoMotor)
+                .put("versaoAdaptador", versaoAdaptador).put("versaoMapeamento", "ciclo-nitrogenio-fluxo-v1")
+                .put("codigoFluxo", codigoFluxo).put("versaoSemantica", "1").put("tipo", "EMISSAO")
+                .put("substancia", substancia).put("regiao", revisao.contexto().path("fazenda").path("regiao").path("id").asText())
+                .put("compartimento", compartimento).put("subcompartimento", subcompartimento).put("direcao", "SAIDA")
+                .put("quantidadeAbsoluta", quantidade).put("unidade", unidade).put("baseTemporal", baseTemporal)
+                .put("dataInicial", ciclo.documento().dataInicial()).put("dataFinal", ciclo.documento().dataFinal())
+                .put("areaAtividadeHa", area).put("producaoRealTon", producao).put("produtoReferencia", ciclo.documento().culturaCodigo())
+                .put("alocacao", "INTEGRAL").put("natureza", "CALCULADA").put("papel", "CANONICA").put("mapeamento", "VALIDADO");
+    }
 
     ObjectNode snapshot(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
                         InventariosService.Revisao revisao, AdaptadorAmoniaCiclo.Adaptacao adaptacao, AmoniaResultado resultado, String erro,

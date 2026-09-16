@@ -125,9 +125,9 @@ class AdaptadorAmoniaCiclo {
             if (clima.isBlank()) throw invalido("Confirme a condição climática na preparação do Inventário.");
             var soloBloco = blocos.get(0).etapa().solo();
             boolean explicito = soloBloco != null;
-            boolean territorial = !explicito && soloTalhao != null && !soloTalhao.isMissingNode() && !soloTalhao.isNull();
+            boolean territorial = !explicito && soloTalhao != null && soloTalhao.hasNonNull("ph");
             JsonNode ajuste = explicito ? json.valueToTree(soloBloco) : territorial ? soloTalhao : revisao.contexto().path("solo");
-            boolean manual = !ajuste.isMissingNode() && !ajuste.isNull();
+            boolean manual = ajuste.hasNonNull("ph");
             String valorPh = manual ? ajuste.path("ph").asText("") : revisao.contexto().path("fatoresRegionais").path("soilPh").asText("");
             if (valorPh.isBlank()) throw invalido("Informe o pH do solo e sua fonte na preparação da Revisão.");
             BigDecimal ph = manual ? decimal(valorPh, "pH") : new BigDecimal(valorPh);

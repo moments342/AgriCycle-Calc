@@ -50,7 +50,9 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
       <EscolhaAgricola nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
       <DecimalAgricola nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
       <DecimalAgricola nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
-    </div><p>Densidade obrigatória para esterco líquido e unidades de volume. Informe o fator sazonal de 0 a 100%; as datas não o determinam automaticamente. O teor de TAN vem da referência AGRAMMON por grupo e tipo.</p></div>;
+      <DecimalAgricola nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
+      <label>Fonte do N total<input maxLength={240} value={esterco.fonte || ""} onChange={e => alterar({ ...item, esterco: { ...esterco, fonte: e.target.value } })} /></label>
+    </div><p>Densidade obrigatória para esterco líquido e unidades de volume. Informe o fator sazonal de 0 a 100%; as datas não o determinam automaticamente. O teor de TAN vem da referência AGRAMMON por grupo e tipo. O N total é uma informação independente: preencha-o somente com uma fonte rastreável; ele não é inferido do TAN.</p></div>;
   }
   if (item.tipo === "VINHACA") {
     const vinhaca = item.vinhaca || {};

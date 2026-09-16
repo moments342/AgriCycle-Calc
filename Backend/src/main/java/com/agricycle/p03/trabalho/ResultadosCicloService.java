@@ -1,10 +1,13 @@
 package com.agricycle.p03.trabalho;
 
 import com.agricycle.p03.comum.ApiException;
+import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
+import com.agricycle.p03.emissoes.no2.*;
+import com.agricycle.p03.emissoes.nitrateleaching.*;
+import com.agricycle.p03.emissoes.n2oar.*;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -14,9 +17,9 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final String GRAFO = "mvp-amonia-v1";
-    private static final List<String> NAO_INTEGRADAS = List.of("Carbon Uptake", "CO2 fóssil", "Biomassa queimada",
-            "Fósforo para água", "LUC BRLUC", "Metais pesados", "N2O", "Nitrate Leaching", "NO2", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
+    private static final String GRAFO = "mvp-nitrogenio-v1";
+    private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR");
+    private static final List<String> NAO_INTEGRADAS = List.of("Carbon Uptake", "CO2 fóssil", "Biomassa queimada", "Fósforo para água", "LUC BRLUC", "Metais pesados", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
@@ -24,9 +27,16 @@ public class ResultadosCicloService {
     private final AdaptadorAmoniaCiclo adaptador;
     private final ExecucaoAmoniaCiclo executor;
     private final ResultadosCicloProjector projector;
+    private final AdaptadorNo2Ciclo adaptadorNo2;
+    private final ExecucaoNo2Ciclo executorNo2;
+    private final AdaptadorNitrogenioCiclo adaptadorNitrogenio;
+    private final ExecucaoNitrogenioCiclo executorNitrogenio;
     public ResultadosCicloService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
-                                  AdaptadorAmoniaCiclo adaptador, ExecucaoAmoniaCiclo executor, ResultadosCicloProjector projector) {
-        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador; this.executor = executor; this.projector = projector;
+            AdaptadorAmoniaCiclo adaptador, ExecucaoAmoniaCiclo executor, ResultadosCicloProjector projector,
+            AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio) {
+        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador;
+        this.executor = executor; this.projector = projector; this.adaptadorNo2 = adaptadorNo2; this.executorNo2 = executorNo2;
+        this.adaptadorNitrogenio = adaptadorNitrogenio; this.executorNitrogenio = executorNitrogenio;
     }
 
     @Transactional
@@ -37,85 +47,161 @@ public class ResultadosCicloService {
             if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
                 throw new ApiException(HttpStatus.CONFLICT, "Ciclo ou Revisão mudou. Confira os dados antes de concluir.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
-            var plano = adaptador.planejar(ciclo.documento(), revisao);
-            var adaptacao = plano.consolidado();
-            UUID loteId = UUID.randomUUID(), snapshotId = UUID.randomUUID();
+            UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
             Instant instante = Instant.now();
-            var tentativa = executor.executar(plano);
-            var resultado = tentativa.resultado();
-            long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
-            var lote = json.createObjectNode().put("id", loteId.toString()).put("cicloId", cicloId.toString()).put("revisaoId", revisao.id().toString())
-                    .put("cicloVersao", ciclo.versao() + 1).put("revisaoVersaoEsperada", revisao.versao()).put("documentoVersao", documentoVersao)
-                    .put("versaoGrafo", GRAFO).put("versaoAdaptador", AdaptadorAmoniaCiclo.VERSAO).put("autorId", usuario.id().toString())
-                    .put("chaveIdempotente", comando.chaveIdempotente().toString()).put("iniciadoEm", instante.toString()).put("finalizadoEm", Instant.now().toString());
-            lote.set("capacidadesNaoIntegradas", json.valueToTree(NAO_INTEGRADAS));
-            var versoesCatalogos = lote.putObject("versoesCatalogos").put("fatoresRegionais", revisao.contexto().path("versaoRegional").asText());
-            revisao.contexto().path("catalogos").fields().forEachRemaining(c -> versoesCatalogos.put(c.getKey(), c.getValue().path("versao").asText()));
-            jdbc.update("insert into lotes_calculo (id, ciclo_id, revisao_id, documento_versao, ciclo_versao, dados) values (?, ?, ?, ?, ?, ?)",
-                    loteId, cicloId, revisao.id(), documentoVersao, ciclo.versao() + 1, escrever(lote));
-            var snapshot = projector.snapshot(snapshotId, loteId, usuario.id(), instante, ciclo, revisao, adaptacao, resultado, tentativa.erro(), tentativa.subexecucoes());
-            jdbc.update("insert into snapshots_motor (id, lote_id, motor, dados) values (?, ?, 'AMONIA', ?)", snapshotId, loteId, escrever(snapshot));
-            var avaliacao = json.createObjectNode().put("motor", "AMONIA").put("decisao", "EXECUTADO").put("versaoRegra", "aplicacoes-amonia-v1")
-                    .put("motivo", "Há aplicações agrícolas informadas para Amônia.").put("snapshotId", snapshotId.toString());
-            avaliacao.set("fatos", json.valueToTree(adaptacao.aplicacoes()));
-            jdbc.update("insert into avaliacoes_aplicabilidade (lote_id, motor, dados) values (?, 'AMONIA', ?)", loteId, escrever(avaliacao));
-            if (resultado != null) {
-                var contribuicao = projector.contribuicao(snapshotId, ciclo, revisao, adaptacao, resultado.totalKgNh3Talhao());
-                jdbc.update("insert into contribuicoes_resultado (id, snapshot_id, dados) values (?, ?, ?)", UUID.fromString(contribuicao.path("id").asText()), snapshotId, escrever(contribuicao));
+            AdaptadorAmoniaCiclo.Plano planoAmonia = null;
+            ExecucaoAmoniaCiclo.Tentativa amonia;
+            try {
+                planoAmonia = adaptador.planejar(ciclo.documento(), revisao);
+                amonia = executor.executar(planoAmonia);
+            } catch (ApiException erro) {
+                if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
+                amonia = new ExecucaoAmoniaCiclo.Tentativa(null, erro.getMessage(), List.of());
             }
+            var planoNitrogenio = adaptadorNitrogenio.planejar(ciclo.documento(), revisao);
+            var nitrogenio = executorNitrogenio.executar(planoNitrogenio, amonia,
+                    new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)));
+            ExecucaoNo2Ciclo.MotorExecucao no2 = null;
+            if (planoAmonia != null && amonia.resultado() != null && adaptadorNo2.aplicavel(ciclo.documento()))
+                no2 = executorNo2.executar(planoAmonia, amonia, ciclo.documento());
+            if (planoAmonia == null && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal())
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, amonia.erro() == null ? nitrogenio.nitrate().erro() : amonia.erro());
+            long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
+            var lote = novoLote(loteId, ciclo, revisao, usuario, comando, documentoVersao, instante);
+            jdbc.update("insert into lotes_calculo (id, ciclo_id, revisao_id, documento_versao, ciclo_versao, dados) values (?, ?, ?, ?, ?, ?)", loteId, cicloId, revisao.id(), documentoVersao, ciclo.versao() + 1, escrever(lote));
+            List<UUID> snapshots = new ArrayList<>();
+            if (planoAmonia != null) {
+                salvarSnapshot(projector.snapshot(amoniaId, loteId, usuario.id(), instante, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado(), amonia.erro(), amonia.subexecucoes()));
+                snapshots.add(amoniaId);
+                if (amonia.resultado() != null) salvarContribuicao(projector.contribuicao(amoniaId, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado().totalKgNh3Talhao()));
+            }
+            salvarAvaliacao(loteId, "AMONIA", planoAmonia != null, amonia.resultado() != null, amonia.erro(), planoAmonia == null ? null : amoniaId, json.createArrayNode());
+            var depAmonia = dependenciaAmonia(planoAmonia == null ? null : amoniaId, amonia);
+            if (no2 != null) registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, "NO2", no2.versaoMotor(), no2.adaptacao(), no2.resultado(), no2.erro(), no2.invocacaoReal(), completarDependencias(no2.dependencias(), depAmonia), no2.subexecucoes(), snapshots);
+            else salvarAvaliacao(loteId, "NO2", false, false, "NO₂ depende de Amônia válida no mesmo escopo. " + Objects.toString(amonia.erro(), ""), null, depAmonia);
+            registrarNitrogenio(nitrateId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.nitrate(), snapshots, json.createArrayNode());
+            var depsN2o = depAmonia.deepCopy();
+            var depNitrate = depsN2o.addObject().put("motor", "NITRATE_LEACHING").put("versaoMotor", MotorNitrateLeaching.VERSAO)
+                    .put("campo", "resultado.nitratoTotalTecnicoKgNo3TalhaoAno").put("unidade", "kg NO3/ano").put("baseTemporal", "ANUAL")
+                    .put("situacao", nitrogenio.nitrate().resultado() != null ? "ATUAL" : "BLOQUEADO");
+            if (nitrogenio.nitrate().invocacaoReal()) depNitrate.put("snapshotId", nitrateId.toString());
+            registrarNitrogenio(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.n2o(), snapshots, depsN2o);
             var concluido = ciclos.concluir(usuario, ciclo, revisao);
-            comandos.auditar(cicloId, "CONCLUIR_CICLO", usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotId", snapshotId));
+            comandos.auditar(cicloId, "CONCLUIR_CICLO", usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotIds", snapshots));
             return new Conclusao(concluido, lote);
         });
     }
 
-    @Transactional // A consulta administrativa também grava a auditoria herdada dos agregados.
+    private ObjectNode novoLote(UUID id, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao, UsuarioAutenticado usuario,
+            ResultadosCicloController.Concluir comando, long documentoVersao, Instant instante) {
+        var lote = json.createObjectNode().put("id", id.toString()).put("cicloId", ciclo.id().toString()).put("revisaoId", revisao.id().toString())
+                .put("cicloVersao", ciclo.versao() + 1).put("revisaoVersaoEsperada", revisao.versao()).put("documentoVersao", documentoVersao)
+                .put("versaoGrafo", GRAFO).put("autorId", usuario.id().toString()).put("chaveIdempotente", comando.chaveIdempotente().toString())
+                .put("iniciadoEm", instante.toString()).put("finalizadoEm", Instant.now().toString());
+        lote.set("capacidadesNaoIntegradas", json.valueToTree(NAO_INTEGRADAS));
+        lote.putObject("versoesMotores").put("AMONIA", MotorAmoniaBr.VERSAO).put("NO2", MotorNo2.VERSAO).put("NITRATE_LEACHING", MotorNitrateLeaching.VERSAO).put("N2O_AR", MotorN2OAr.VERSAO);
+        lote.putObject("versoesAdaptadores").put("AMONIA", AdaptadorAmoniaCiclo.VERSAO).put("NO2", AdaptadorNo2Ciclo.VERSAO).put("NITRATE_LEACHING", AdaptadorNitrogenioCiclo.VERSAO).put("N2O_AR", AdaptadorNitrogenioCiclo.VERSAO);
+        var dependencias = lote.putObject("dependencias");
+        dependencias.putArray("AMONIA"); dependencias.putArray("NITRATE_LEACHING"); dependencias.putArray("NO2").add("AMONIA"); dependencias.putArray("N2O_AR").add("AMONIA").add("NITRATE_LEACHING");
+        var catalogos = lote.putObject("versoesCatalogos").put("fatoresRegionais", revisao.contexto().path("versaoRegional").asText());
+        revisao.contexto().path("catalogos").fields().forEachRemaining(c -> catalogos.put(c.getKey(), c.getValue().path("versao").asText()));
+        return lote;
+    }
+    private void registrarNitrogenio(UUID id, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
+            InventariosService.Revisao revisao, ExecucaoNitrogenioCiclo.MotorExecucao motor, List<UUID> snapshots, ArrayNode dependencias) {
+        registrarMotor(id, loteId, autorId, instante, ciclo, revisao, motor.motor(), motor.versaoMotor(), motor.adaptacao(), motor.resultado(), motor.erro(), motor.invocacaoReal(), completarDependencias(motor.dependencias(), dependencias), motor.subexecucoes(), snapshots);
+    }
+    private void registrarMotor(UUID id, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
+            InventariosService.Revisao revisao, String motor, String versao, ObjectNode adaptacao, Object resultado,
+            String erro, boolean invocado, ArrayNode dependencias, List<ObjectNode> subexecucoes, List<UUID> snapshots) {
+        if (invocado) {
+            if (adaptacao != null) adaptacao.set("dependencias", dependencias.deepCopy());
+            salvarSnapshot(projector.snapshotMotor(id, loteId, autorId, instante, ciclo, revisao, motor, versao, adaptacao, resultado, erro, dependencias, subexecucoes));
+            snapshots.add(id);
+            if (resultado != null) salvarContribuicao(projector.contribuicaoMotor(id, ciclo, revisao, motor, versao, resultado, subexecucoes));
+        }
+        salvarAvaliacao(loteId, motor, invocado, resultado != null, erro, invocado ? id : null, dependencias);
+    }
+    private void salvarSnapshot(ObjectNode snapshot) {
+        jdbc.update("insert into snapshots_motor (id, lote_id, motor, dados) values (?, ?, ?, ?)", UUID.fromString(snapshot.path("id").asText()), UUID.fromString(snapshot.path("loteId").asText()), snapshot.path("motor").asText(), escrever(snapshot));
+    }
+    private void salvarContribuicao(ObjectNode contribuicao) {
+        jdbc.update("insert into contribuicoes_resultado (id, snapshot_id, dados) values (?, ?, ?)", UUID.fromString(contribuicao.path("id").asText()), UUID.fromString(contribuicao.path("snapshotId").asText()), escrever(contribuicao));
+    }
+    private void salvarAvaliacao(UUID loteId, String motor, boolean invocado, boolean sucesso, String erro, UUID snapshotId, ArrayNode dependencias) {
+        var avaliacao = json.createObjectNode().put("motor", motor).put("decisao", invocado ? "EXECUTADO" : "BLOQUEADO_POR_DEPENDENCIA")
+                .put("situacao", invocado ? sucesso ? "ATUAL" : "COM_ERRO" : "PENDENTE").put("versaoRegra", GRAFO)
+                .put("motivo", sucesso ? "Cálculo concluído com as entradas e dependências desta versão do Ciclo." : Objects.toString(erro, "Dados necessários indisponíveis."))
+                .put("orientacao", "Confira os dados e as fontes indicados para este cálculo.");
+        if (snapshotId != null) avaliacao.put("snapshotId", snapshotId.toString());
+        avaliacao.set("dependencias", dependencias);
+        jdbc.update("insert into avaliacoes_aplicabilidade (lote_id, motor, dados) values (?, ?, ?)", loteId, motor, escrever(avaliacao));
+    }
+    private ArrayNode dependenciaAmonia(UUID id, ExecucaoAmoniaCiclo.Tentativa amonia) {
+        var dependencias = json.createArrayNode();
+        var dependencia = dependencias.addObject().put("motor", "AMONIA").put("versaoMotor", MotorAmoniaBr.VERSAO)
+                .put("campos", "resultado.componentes.fertilizantesMineraisKgNh3Ha,resultado.componentes.manureKgNh3Ha,resultado.componentes.vinhacaKgNh3Ha")
+                .put("unidade", "kg NH3/ha").put("situacao", amonia.resultado() != null ? "ATUAL" : "BLOQUEADO");
+        if (id != null) dependencia.put("snapshotId", id.toString());
+        return dependencias;
+    }
+    private ArrayNode completarDependencias(ArrayNode especificas, ArrayNode atuais) {
+        var resultado = especificas == null ? json.createArrayNode() : especificas.deepCopy();
+        for (JsonNode atual : atuais) {
+            ObjectNode destino = null;
+            for (JsonNode item : resultado) if (item.path("motor").equals(atual.path("motor"))) { destino = (ObjectNode) item; break; }
+            if (destino == null) resultado.add(atual.deepCopy());
+            else { if (atual.has("snapshotId")) destino.set("snapshotId", atual.path("snapshotId")); destino.set("situacao", atual.path("situacao")); }
+        }
+        return resultado;
+    }
+
+    @Transactional
     public List<JsonNode> historico(UsuarioAutenticado usuario, UUID cicloId) {
         ciclos.revisaoDoCiclo(usuario, cicloId, false);
         return jdbc.query("select dados from lotes_calculo where ciclo_id = ? order by ciclo_versao", (rs, n) -> {
-            ObjectNode lote = (ObjectNode) ler(rs.getString(1));
-            UUID id = UUID.fromString(lote.path("id").asText());
+            ObjectNode lote = (ObjectNode) ler(rs.getString(1)); UUID id = UUID.fromString(lote.path("id").asText());
             lote.set("snapshots", json.valueToTree(jdbc.query("select dados from snapshots_motor where lote_id = ? order by motor", (s, i) -> ler(s.getString(1)), id)));
             lote.set("avaliacoes", json.valueToTree(jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ? order by motor", (s, i) -> ler(s.getString(1)), id)));
             return lote;
         }, cicloId);
     }
-
     @Transactional
     public Previa previa(UsuarioAutenticado usuario, UUID revisaoId) {
         var revisao = ciclos.autorizarRevisao(usuario, revisaoId, false);
-        List<ResumoCiclo> resumo = jdbc.query("""
-                select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d
-                on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero
-                """, (rs, n) -> new ResumoCiclo(rs.getObject("id", UUID.class), rs.getInt("numero"),
-                ler(rs.getString("documento")).path("nome").asText(), rs.getString("estado")), revisaoId);
+        List<ResumoCiclo> resumo = jdbc.query("select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero",
+                (rs, n) -> new ResumoCiclo(rs.getObject("id", UUID.class), rs.getInt("numero"), ler(rs.getString("documento")).path("nome").asText(), rs.getString("estado")), revisaoId);
         List<JsonNode> motores = new ArrayList<>(), contribuicoes = new ArrayList<>();
-        jdbc.query("""
-                select s.id, s.dados, l.ciclo_id from snapshots_motor s join lotes_calculo l on l.id = s.lote_id
-                join ciclos c on c.id = l.ciclo_id where l.revisao_id = ? and c.estado = 'CONCLUIDO'
-                and c.versao = l.ciclo_versao and c.documento_versao = l.documento_versao order by c.numero, s.motor
-                """, rs -> {
-            var snapshot = ler(rs.getString("dados"));
-            var motor = json.createObjectNode().put("cicloId", rs.getObject("ciclo_id", UUID.class).toString()).put("motor", "AMONIA").put("situacao", snapshot.path("situacao").asText());
-            motor.set("snapshotAtual", snapshot); motores.add(motor);
-            contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (s, i) -> ler(s.getString(1)), rs.getObject("id", UUID.class)));
-        }, revisaoId);
         for (var ciclo : resumo) {
             if ("DESCARTADO".equals(ciclo.estado())) continue;
-            var encontrado = motores.stream().filter(m -> ciclo.id().toString().equals(m.path("cicloId").asText())).findFirst();
-            ObjectNode motor;
-            if (encontrado.isPresent()) motor = (ObjectNode) encontrado.get();
-            else {
-                motor = json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", "AMONIA").put("situacao", "PENDENTE")
-                        .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Não há execução atual para este Ciclo.")
+            List<UUID> lotes = jdbc.query("select l.id from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' and l.ciclo_versao = c.versao and l.documento_versao = c.documento_versao", (rs, n) -> rs.getObject(1, UUID.class), ciclo.id());
+            Map<String, JsonNode> snapshots = new HashMap<>(), avaliacoes = new HashMap<>();
+            if (!lotes.isEmpty()) {
+                UUID loteId = lotes.get(0);
+                jdbc.query("select dados from snapshots_motor where lote_id = ?", rs -> {
+                    JsonNode s = ler(rs.getString(1)); snapshots.put(s.path("motor").asText(), s);
+                    contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), UUID.fromString(s.path("id").asText())));
+                }, loteId);
+                jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { JsonNode a = ler(rs.getString(1)); avaliacoes.put(a.path("motor").asText(), a); }, loteId);
+            }
+            for (String nome : MOTORES) {
+                var motor = json.createObjectNode().put("cicloId", ciclo.id().toString()).put("cicloNumero", ciclo.numero()).put("cicloNome", ciclo.nome()).put("motor", nome);
+                JsonNode snapshot = snapshots.get(nome), avaliacao = avaliacoes.get(nome);
+                if (avaliacao != null) {
+                    motor.put("situacao", avaliacao.path("situacao").asText(snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText()));
+                    motor.set("motivo", avaliacao.path("motivo")); motor.set("orientacao", avaliacao.path("orientacao"));
+                    motor.set("dependencias", avaliacao.path("dependencias")); motor.set("avaliacao", avaliacao);
+                } else motor.put("situacao", snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText())
+                        .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Não há avaliação deste motor na versão atual do Ciclo.")
                         .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
+                if (snapshot != null) motor.set("snapshotAtual", snapshot);
                 motores.add(motor);
             }
-            motor.put("cicloNumero", ciclo.numero()).put("cicloNome", ciclo.nome());
         }
-        motores.sort(Comparator.comparingInt(m -> m.path("cicloNumero").asInt()));
+        contribuicoes.sort(Comparator.comparing((JsonNode c) -> c.path("motor").asText()).thenComparing(c -> c.path("cicloId").asText()));
         List<String> bloqueios = new ArrayList<>(List.of("CAPACIDADES_NAO_INTEGRADAS"));
         if (motores.stream().anyMatch(m -> "COM_ERRO".equals(m.path("situacao").asText()))) bloqueios.add("MOTOR_COM_ERRO");
+        if (motores.stream().anyMatch(m -> Set.of("PENDENTE", "BLOQUEADO").contains(m.path("situacao").asText()))) bloqueios.add("MOTORES_PENDENTES");
         if (contribuicoes.isEmpty()) bloqueios.add("SEM_CONTRIBUICOES_NUMERICAS");
         if (resumo.stream().anyMatch(c -> "RASCUNHO".equals(c.estado()))) bloqueios.add("CICLOS_EM_RASCUNHO");
         return new Previa(revisaoId, revisao.versao(), resumo, motores, contribuicoes, NAO_INTEGRADAS, bloqueios);
@@ -124,6 +210,5 @@ public class ResultadosCicloService {
     private JsonNode ler(String valor) { try { return json.readTree(valor); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado persistido ilegível", e); } }
     public record Conclusao(CiclosService.Ciclo ciclo, JsonNode lote) { }
     public record ResumoCiclo(UUID id, int numero, String nome, String estado) { }
-    public record Previa(UUID revisaoId, long revisaoVersao, List<ResumoCiclo> resumoCiclos, List<JsonNode> motores, List<JsonNode> contribuicoes,
-                         List<String> capacidadesNaoIntegradas, List<String> bloqueiosPublicacao) { }
+    public record Previa(UUID revisaoId, long revisaoVersao, List<ResumoCiclo> resumoCiclos, List<JsonNode> motores, List<JsonNode> contribuicoes, List<String> capacidadesNaoIntegradas, List<String> bloqueiosPublicacao) { }
 }
