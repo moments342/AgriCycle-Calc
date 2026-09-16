@@ -14,7 +14,9 @@ Projetos, Fazendas e Inventários podem ser arquivados e restaurados, com resolu
 
 O Assistente pode concluir Ciclos sem Talhões com aplicações minerais, esterco e vinhaça e consultar a Amônia calculada na prévia da Revisão. A conclusão usa os dados congelados, preserva Lote, avaliação, Snapshot e origem, e separa parcelas de diagnóstico do total canônico. Autosave continua sem calcular. Erro determinístico fica registrado; falha de infraestrutura reverte o comando. Evidências: [Amônia #25](docs/implementacao/issue-25.md).
 
-Distribuição territorial, integração dos demais motores, recalculo, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O percurso entregue não representa o MVP completo.
+Com Talhões, o Assistente informa parcelas de área, escolhe produção e aplicações consolidadas ou distribuídas e declara consórcio ou áreas separadas entre Ciclos simultâneos. O resumo deriva quantidades e composição das entradas. A Amônia usa o contexto próprio de cada recorte, guarda todas as subexecuções e só contribui para a prévia quando a tentativa inteira é válida. A produção consolidada permanece no Ciclo, sem rateio artificial. Evidências: [territorialidade #26](docs/implementacao/issue-26.md).
+
+Integração dos demais motores, recalculo, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O percurso entregue não representa o MVP completo.
 
 ## Executar localmente
 
@@ -36,6 +38,8 @@ npm run dev
 Frontend: `http://localhost:5173`. Backend: `http://localhost:8080`. Para outra origem do backend, defina `VITE_API_URL` antes de iniciar o frontend. O Flyway aplica migrações automaticamente; `ddl-auto=validate` verifica o schema.
 
 As migrações V9/V10 acrescentam o novo cadastro, V11 acrescenta Inventários/Revisões, V12 acrescenta Ciclos, Documentos e retomada, V13 separa o nome operacional do Inventário e V14 acrescenta Lotes, avaliações, Snapshots e contribuições. A versão do Documento fica separada da versão do Ciclo. Nenhuma apaga ou reinterpreta dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos Ciclos.
+
+O Documento agrícola schema 3 acrescenta parcelas territoriais, recortes por etapa, contexto explícito e relações de ocupação. Sua adoção continua explícita e auditada; versões anteriores não são reescritas. O contrato `RecortesCiclo` resolve área, produção opcional e solo de cada recorte para resumos e adaptadores, sem duplicar fórmulas.
 
 ## Verificar
 

@@ -2,7 +2,8 @@
 .mt-cycle-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 26px; background: #e8f0e8; border-radius: 12px; }
 .mt-cycle-head p { margin: 0; color: var(--mt-muted); }
 .mt-cycle-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; }
-.mt-cycle-tabs button[aria-current], .mt-stage-nav button[aria-current] { background: var(--mt-green); color: white; border-color: var(--mt-green); }
+.mt-app .mt-cycle-tabs button[aria-current], .mt-app .mt-stage-nav button[aria-current] { background: var(--mt-green); color: white; border-color: var(--mt-green); }
+.mt-app .mt-cycle-tabs button[aria-current]:hover, .mt-app .mt-stage-nav button[aria-current]:hover { background: var(--mt-dark); }
 .mt-cycle-fields { min-width: 0; }
 .mt-cycle-fields legend { font-size: 20px; }
 .mt-stage-add { align-items: end; margin-bottom: 24px; }
@@ -37,3 +38,14 @@
 @media (max-width: 700px) { .mt-result-components { grid-template-columns: 1fr; } .mt-application { padding: 16px; } }
 @media (max-width: 1000px) { .mt-stages-layout { grid-template-columns: 1fr; } .mt-stages-layout > nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 @media (max-width: 600px) { .mt-cycle-head { align-items: stretch; flex-direction: column; padding: 20px; } .mt-cycle-comparison { grid-template-columns: 1fr; } .mt-stages-layout > nav { grid-template-columns: 1fr; } .mt-cycle-tabs button { flex: 1 1 100%; } .mt-stage-add > label { width: 100%; } }
+.mt-area-distribution { margin-top: 24px; }
+.mt-area-parcel { border-top: 1px solid var(--mt-line); padding-top: 16px; }
+.mt-area-parcel .mt-measure { margin-top: 12px; }
+.mt-stage-source { margin: 24px 0; }
+.mt-stage-parcel { border-top: 2px solid var(--mt-line); padding: 20px 0; margin-top: 22px; }
+.mt-app .mt-check { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+.mt-app .mt-check input[type="checkbox"] { width: 20px; height: 20px; min-height: 20px; padding: 0; flex: 0 0 20px; accent-color: var(--mt-green); }
+.mt-stage-overview { padding: 20px; margin: 22px 0; background: #f4f7f1; border-radius: 10px; overflow-wrap: anywhere; }
+.mt-stage-overview h4 { margin-top: 0; }
+.mt-stage-overview dl > div { padding: 10px 0; border-bottom: 1px solid var(--mt-line); }
+.mt-stage-overview dd { margin: 6px 0 0; }

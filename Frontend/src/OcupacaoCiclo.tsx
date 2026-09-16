@@ -1,0 +1,57 @@
+import { useEffect, useState } from "react";
+import { ciclosApi, type Ciclo, type DocumentoAgricola, type Ocupacao, type TipoOcupacao } from "./ciclosApi";
+import type { Inventario } from "./trabalhoApi";
+
+export const tiposOcupacao = { CONSORCIO: "Consórcio na mesma área", AREAS_SEPARADAS: "Cultivos em áreas separadas" };
+const chave = (o: Pick<Ocupacao, "cicloId" | "talhaoId">) => `${o.cicloId}/${o.talhaoId}`;
+const periodoValido = (d: DocumentoAgricola) => /^\d{4}-\d{2}-\d{2}$/.test(d.dataInicial) && /^\d{4}-\d{2}-\d{2}$/.test(d.dataFinal) && d.dataInicial <= d.dataFinal;
+
+export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }: {
+  token: string; cicloId: string; documento: DocumentoAgricola; inventario: Inventario; alterar: (d: DocumentoAgricola) => void;
+}) {
+  const [ciclos, setCiclos] = useState<Ciclo[]>([]), [erro, setErro] = useState(""), [carregando, setCarregando] = useState(true);
+  async function carregar() {
+    setCarregando(true);
+    try { setCiclos((await ciclosApi.listar(token, inventario.revisao.id)).ciclos); setErro(""); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível consultar os outros Ciclos."); }
+    finally { setCarregando(false); }
+  }
+  useEffect(() => { void carregar(); }, [token, inventario.revisao.id, cicloId]);
+  const semTalhoes = inventario.revisao.modoTerritorial === "SEM_TALHOES";
+  const nomeEscopo = (id: string | null) => id === null ? "Fazenda" : inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome ?? `Talhão fora do contexto (${id})`;
+  const compartilhados = ciclos.filter(c => c.id !== cicloId && c.estado !== "DESCARTADO" && periodoValido(documento) && periodoValido(c.documento)
+    && documento.dataInicial <= c.documento.dataFinal && c.documento.dataInicial <= documento.dataFinal)
+    .flatMap(ciclo => (semTalhoes ? [null] : documento.talhaoIds.filter(id => ciclo.documento.talhaoIds.includes(id))).map(talhaoId => ({ ciclo, talhaoId })));
+  const ocupacoes = documento.ocupacoes ?? [];
+  function classificar(ciclo: Ciclo, talhaoId: string | null, tipo: string) {
+    const restantes = ocupacoes.filter(o => chave(o) !== chave({ cicloId: ciclo.id, talhaoId }));
+    alterar({ ...documento, ocupacoes: tipo ? [...restantes, { cicloId: ciclo.id, talhaoId, tipo: tipo as TipoOcupacao }] : restantes });
+  }
+  const inativas = ocupacoes.filter(o => !compartilhados.some(c => chave(o) === chave({ cicloId: c.ciclo.id, talhaoId: c.talhaoId })));
+  return <section className="mt-area-distribution" aria-label="Ocupação simultânea"><h3>Ocupação simultânea</h3>
+    <p>Datas incluem o primeiro e o último dia. Cultivos sucessivos podem reutilizar a área. Para cultivos simultâneos, declare como os hectares são ocupados.</p>
+    <button disabled={carregando} onClick={() => void carregar()}>Atualizar Ciclos para conferência</button>
+    {carregando && <p role="status">Consultando os Ciclos da Revisão…</p>}
+    {erro && <p role="alert" className="mt-error">{erro}</p>}
+    {!carregando && !erro && !compartilhados.length && <p>Nenhum outro Ciclo compartilha o período e a área selecionados.</p>}
+    <div className="mt-form-grid">{compartilhados.map(({ ciclo, talhaoId }) => {
+      const local = ocupacoes.find(o => chave(o) === chave({ cicloId: ciclo.id, talhaoId }));
+      const outro = ciclo.documento.ocupacoes?.find(o => o.cicloId === cicloId && o.talhaoId === talhaoId);
+      const area = talhaoId === null ? ciclo.documento.area.valor : ciclo.documento.areasTalhoes?.find(a => a.talhaoId === talhaoId)?.area.valor;
+      return <section className="mt-area-parcel" key={chave({ cicloId: ciclo.id, talhaoId })}><h4>Ciclo {ciclo.numero} · {ciclo.documento.nome || "Sem nome"}</h4>
+        <p>{nomeEscopo(talhaoId)} · {area || "Área pendente"}{area ? " ha" : ""} · {ciclo.documento.dataInicial} a {ciclo.documento.dataFinal}</p>
+        <label>Ocupação com Ciclo {ciclo.numero} em {nomeEscopo(talhaoId)}<select aria-label={`Ocupação com Ciclo ${ciclo.numero} em ${nomeEscopo(talhaoId)}`} value={local?.tipo ?? ""} onChange={e => classificar(ciclo, talhaoId, e.target.value)}>
+          <option value="">{outro ? "Usar declaração do outro Ciclo" : "Selecione a ocupação"}</option>
+          {Object.entries(tiposOcupacao).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+        </select></label>
+        {outro && <p>Declarado no Ciclo {ciclo.numero}: {tiposOcupacao[outro.tipo]}.</p>}
+        {local && outro && local.tipo !== outro.tipo && <p>As declarações divergem. Confira os dois Ciclos antes de concluir.</p>}
+      </section>;
+    })}</div>
+    {!!inativas.length && <details><summary>Relações fora do período ou participação atual</summary><p>Estas declarações permanecem no Documento; confira se ainda devem ser mantidas.</p>
+      <ul>{inativas.map(o => <li key={chave(o)}>Ciclo {ciclos.find(c => c.id === o.cicloId)?.numero ?? o.cicloId} · {nomeEscopo(o.talhaoId)} · {tiposOcupacao[o.tipo]}
+        <button onClick={() => alterar({ ...documento, ocupacoes: ocupacoes.filter(atual => chave(atual) !== chave(o)) })}>Retirar esta classificação</button></li>)}</ul>
+    </details>}
+    {!!compartilhados.length && <p>Nas áreas separadas, a soma de todos os cultivos simultâneos deve caber na capacidade congelada. No consórcio, os hectares podem ser compartilhados.</p>}
+  </section>;
+}

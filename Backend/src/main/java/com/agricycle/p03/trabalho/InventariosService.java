@@ -48,6 +48,10 @@ public class InventariosService {
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             var contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
             if (comando.solo() != null) contexto.set("solo", json.valueToTree(comando.solo()));
+            if (comando.solosTalhoes() != null) for (var ajuste : comando.solosTalhoes()) {
+                for (JsonNode talhao : contexto.path("talhoes")) if (talhao.path("id").asText().equals(ajuste.talhaoId().toString()))
+                    ((com.fasterxml.jackson.databind.node.ObjectNode) talhao).set("solo", json.valueToTree(ajuste.solo()));
+            }
             jdbc.update("""
                     insert into inventarios (id, fazenda_id, nome, nome_ativo, versao, criado_em, atualizado_em)
                     values (?, ?, ?, ?, 1, ?, ?)
@@ -77,6 +81,11 @@ public class InventariosService {
         if (selecionados.size() != comando.talhaoIds().size()
                 || !fazenda.talhoes().stream().map(FazendasTrabalhoService.Talhao::id).toList().containsAll(selecionados)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione Talhões distintos desta Fazenda.");
+        }
+        if (comando.solosTalhoes() != null) {
+            var ajustes = comando.solosTalhoes().stream().map(InventariosController.SoloTalhao::talhaoId).toList();
+            if (ajustes.size() != new HashSet<>(ajustes).size() || !selecionados.containsAll(ajustes))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ajustes de solo apenas para Talhões distintos selecionados nesta Revisão.");
         }
         if (!jdbc.queryForList("select id from inventarios where fazenda_id = ? and nome_ativo = ?",
                 fazenda.id(), comando.nome().strip().toLowerCase(Locale.ROOT)).isEmpty()) {

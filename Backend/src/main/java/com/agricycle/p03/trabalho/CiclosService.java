@@ -17,8 +17,9 @@ public class CiclosService {
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
     private final InventariosService inventarios;
-    public CiclosService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, InventariosService inventarios) {
-        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.inventarios = inventarios;
+    private final OcupacaoCiclos ocupacao;
+    public CiclosService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, InventariosService inventarios, OcupacaoCiclos ocupacao) {
+        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.inventarios = inventarios; this.ocupacao = ocupacao;
     }
 
     @Transactional
@@ -80,11 +81,13 @@ public class CiclosService {
             conferirEditavel(destino, comando.versaoEsperada());
             var etapa = origem.documento().etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Etapa de origem não encontrada."));
-            var entradas = etapa.entradas().stream().map(e -> new DocumentoAgricola.Entrada(UUID.randomUUID(), e.produto(), e.tipo(), e.quantidade(), e.declaracao(), e.mineral(), e.esterco(), e.vinhaca())).toList();
+            var entradas = etapa.entradas().stream().map(CiclosService::copiarEntrada).toList();
+            var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
+                    r.entradas().stream().map(CiclosService::copiarEntrada).toList())).toList();
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
-            etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas));
+            etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas);
+            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -134,12 +137,13 @@ public class CiclosService {
         return jdbc.queryForObject("select c.*, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", (rs, linha) -> {
             try {
                 DocumentoAgricola documento = json.readValue(rs.getString("documento"), DocumentoAgricola.class);
-                var pendencias = documento.pendencias(revisao);
+                var pendencias = new ArrayList<>(documento.pendencias(revisao));
+                if (!"DESCARTADO".equals(rs.getString("estado"))) pendencias.addAll(ocupacao.pendencias(id, rs.getInt("numero"), documento, revisao));
                 var distribuicao = "SEM_TALHOES".equals(revisao.modoTerritorial())
                         ? new Aplicabilidade("NAO_APLICAVEL", "O Inventário foi preparado sem Talhões.")
                         : new Aplicabilidade("APLICAVEL", "O Inventário foi preparado com Talhões.");
                 return new Ciclo(id, revisao.id(), rs.getInt("numero"), rs.getString("estado"), rs.getLong("versao"), documento,
-                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao);
+                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(), OverviewCiclo.derivar(documento, pendencias, revisao));
             } catch (java.io.IOException e) { throw new IllegalStateException("Documento persistido ilegível", e); }
         }, id);
     }
@@ -150,9 +154,10 @@ public class CiclosService {
         if (pontos.isEmpty()) {
             String campo = pendencias.isEmpty() ? "etapas" : pendencias.get(0).campo();
             String secao = "producao".equals(campo) ? "PRODUCAO" : "etapas".equals(campo) ? "ETAPAS"
-                    : campo.startsWith("etapa:") ? "ETAPA:" + campo.substring(6) : "CULTURA";
+                    : campo.startsWith("etapa:") ? "ETAPA:" + campo.substring(6).split("/", 2)[0] : "CULTURA";
             if (campo.startsWith("entrada:")) secao = documento.etapas().stream()
-                    .filter(e -> e.entradas().stream().anyMatch(entrada -> campo.equals("entrada:" + entrada.id())))
+                    .filter(e -> java.util.stream.Stream.concat(e.entradas().stream(), e.recortes() == null ? java.util.stream.Stream.empty()
+                            : e.recortes().stream().flatMap(r -> r.entradas().stream())).anyMatch(entrada -> campo.equals("entrada:" + entrada.id())))
                     .map(e -> "ETAPA:" + e.id()).findFirst().orElse("ETAPAS");
             return new PontoRetomada(secao, 0);
         }
@@ -160,6 +165,10 @@ public class CiclosService {
         if (ponto.subsecao().startsWith("ETAPA:") && documento.etapas().stream().noneMatch(e -> ("ETAPA:" + e.id()).equals(ponto.subsecao())))
             return new PontoRetomada("ETAPAS", ponto.versao());
         return ponto;
+    }
+
+    private static DocumentoAgricola.Entrada copiarEntrada(DocumentoAgricola.Entrada entrada) {
+        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca());
     }
 
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {
@@ -193,6 +202,7 @@ public class CiclosService {
     public record PontoRetomada(String subsecao, long versao) { }
     public record Aplicabilidade(String situacao, String motivo) { }
     public record Ciclo(UUID id, UUID revisaoId, int numero, String estado, long versao, DocumentoAgricola documento,
-                         List<DocumentoAgricola.Pendencia> pendencias, PontoRetomada pontoRetomada, Aplicabilidade distribuicaoTerritorial) { }
+                         List<DocumentoAgricola.Pendencia> pendencias, PontoRetomada pontoRetomada, Aplicabilidade distribuicaoTerritorial,
+                         DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas) { }
     public record Listagem(long revisaoVersao, List<Ciclo> ciclos) { }
 }

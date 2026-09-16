@@ -7,8 +7,9 @@ export type FazendaTrabalho = { id: string; projetoId: string; nome: string; pro
   areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[]; bloqueadoParaEdicao: boolean };
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
-export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "bloqueadoParaEdicao">; talhoes: TalhaoTrabalho[];
-  solo?: { ph: string; fonte: string } | null;
+export type Solo = { ph: string; fonte: string };
+export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "bloqueadoParaEdicao">; talhoes: (TalhaoTrabalho & { solo?: Solo | null })[];
+  solo?: Solo | null;
   fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;
   catalogos: { culturas: { dados: { codigo: string; nome: string }[] }; fertilizantes?: { dados: { nome: string; fracaoNitrogenio: number; fracaoP2o5: number; fracaoK2o: number; fonte: string }[]; versao: string } } };
 export type Inventario = { id: string; fazendaId: string; projetoId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean;
@@ -16,7 +17,7 @@ export type Inventario = { id: string; fazendaId: string; projetoId: string; nom
   revisao: { id: string; inventarioId: string; numero: number; estado: string; nome: string; dataInicial: string;
     dataFinal: string; modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; contexto: ContextoInventario; versao: number } };
 export type NovoInventario = Comando & { nome: string; dataInicial: string; dataFinal: string;
-  modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null; solo?: { ph: string; fonte: string } | null };
+  modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null; solo?: Solo | null; solosTalhoes?: { talhaoId: string; solo: Solo }[] };
 export type NovaFazenda = Comando & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string;
   regiaoId: string; talhoes: { nome: string; area: string }[] };
 

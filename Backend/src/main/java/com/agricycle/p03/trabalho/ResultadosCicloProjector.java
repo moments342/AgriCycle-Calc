@@ -18,7 +18,8 @@ class ResultadosCicloProjector {
     ResultadosCicloProjector(ObjectMapper json, ResultadoEmissaoProjector comum) { this.json = json; this.comum = comum; }
 
     ObjectNode snapshot(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
-                        InventariosService.Revisao revisao, AdaptadorAmoniaCiclo.Adaptacao adaptacao, AmoniaResultado resultado, String erro) {
+                        InventariosService.Revisao revisao, AdaptadorAmoniaCiclo.Adaptacao adaptacao, AmoniaResultado resultado, String erro,
+                        List<ExecucaoAmoniaCiclo.Subexecucao> execucoes) {
             var snapshot = json.createObjectNode().put("id", snapshotId.toString()).put("loteId", loteId.toString()).put("motor", "AMONIA")
                     .put("versaoMotor", MotorAmoniaBr.VERSAO).put("situacao", resultado == null ? "COM_ERRO" : "ATUAL").put("autorId", autorId.toString()).put("instante", instante.toString());
             snapshot.set("documento", json.valueToTree(ciclo.documento())); snapshot.set("contextoRevisao", revisao.contexto());
@@ -26,6 +27,21 @@ class ResultadosCicloProjector {
             if (resultado == null) snapshot.putObject("erro").put("codigo", "ERRO_DETERMINISTICO_MOTOR").put("mensagem", erro);
             else { var dados = comum.dados(com.agricycle.p03.emissoes.TipoCalculoEmissao.AMONIA_BR, resultado); snapshot.put("versaoMotor", dados.versaoMotor()); snapshot.set("resultado", dados.resultado()); }
             var normalizadas = snapshot.putArray("aplicacoesNormalizadas");
+            var subexecucoes = snapshot.putArray("subexecucoes");
+            for (var execucao : execucoes) {
+                ObjectNode subexecucao = json.valueToTree(execucao);
+                var aplicacoes = normalizar(execucao);
+                subexecucao.set("aplicacoesNormalizadas", aplicacoes);
+                subexecucoes.add(subexecucao);
+                if (resultado != null) normalizadas.addAll(aplicacoes);
+            }
+        return snapshot;
+    }
+
+    private com.fasterxml.jackson.databind.node.ArrayNode normalizar(ExecucaoAmoniaCiclo.Subexecucao execucao) {
+            var normalizadas = json.createArrayNode();
+            var resultado = execucao.resultado();
+            var adaptacao = execucao.adaptacao();
             Map<String, Integer> posicoes = new HashMap<>();
             for (var detalhe : resultado == null ? List.<com.agricycle.p03.emissoes.amonia.DetalheCalculoAmonia>of() : resultado.detalhes()) {
                 String tipo = switch (detalhe.componente()) { case "fertilizante_mineral" -> "MINERAL"; case "manure" -> "ESTERCO"; case "vinhaca" -> "VINHACA"; default -> throw new IllegalStateException("Componente de Amônia desconhecido"); };
@@ -33,10 +49,12 @@ class ResultadosCicloProjector {
                 int indice = posicoes.getOrDefault(tipo, 0); posicoes.put(tipo, indice + 1);
                 ObjectNode item = json.valueToTree(origens.get(indice));
                 item.set("valores", json.valueToTree(detalhe.valores())); item.put("emissaoKgNh3Ha", detalhe.emissaoKgNh3Ha());
-                item.put("baseTerritorial", "POR_HECTARE_DO_CICLO").put("papel", "DIAGNOSTICO");
+                if (execucao.talhaoId() != null) item.put("talhaoId", execucao.talhaoId().toString());
+                item.put("areaAtividadeHa", adaptacao.areaHa());
+                item.put("baseTerritorial", execucao.talhaoId() == null ? "POR_HECTARE_DO_CICLO" : "POR_HECTARE_DO_RECORTE").put("papel", "DIAGNOSTICO");
                 normalizadas.add(item);
             }
-        return snapshot;
+        return normalizadas;
     }
     ObjectNode contribuicao(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
                                     AdaptadorAmoniaCiclo.Adaptacao adaptacao, java.math.BigDecimal total) {

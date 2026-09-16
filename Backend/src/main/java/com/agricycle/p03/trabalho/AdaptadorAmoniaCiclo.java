@@ -4,6 +4,7 @@ import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.*;
 import com.agricycle.p03.fertilizantes.*;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -14,25 +15,72 @@ import java.util.*;
 /** Adapta dados agrícolas sem executar fórmulas durante o autosave. */
 @Component
 class AdaptadorAmoniaCiclo {
-    static final String VERSAO = "documento-amonia-v1";
+    static final String VERSAO = "documento-amonia-v2";
     private final ObjectMapper json;
     AdaptadorAmoniaCiclo(ObjectMapper json) { this.json = json; }
+
+    record RecortePreparado(UUID etapaId, UUID talhaoId, Adaptacao adaptacao) { }
+    record Plano(Adaptacao consolidado, List<RecortePreparado> recortes) { }
+    private record AplicacoesEtapa(DocumentoAgricola.Etapa etapa, List<DocumentoAgricola.Entrada> entradas) { }
+
+    Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
+        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA || e.solo() != null)) {
+            var adaptacao = preparar(documento, revisao);
+            return new Plano(adaptacao, List.of(new RecortePreparado(null, null, adaptacao)));
+        }
+        var pendencias = documento.pendencias(revisao);
+        if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
+        BigDecimal area = decimal(documento.area().valor(), "Área");
+        if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
+            throw invalido("A área do Ciclo excede a área produtiva congelada.");
+        BigDecimal producao = toneladas(documento.producaoTotal());
+        List<RecortePreparado> recortes = new ArrayList<>();
+        for (var etapa : documento.etapas()) {
+            if (etapa.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
+            for (var recorte : RecortesCiclo.daEtapa(documento, etapa, revisao)) {
+                if (recorte.declaracao() != DocumentoAgricola.Declaracao.INFORMADO || !temAplicacao(recorte.entradas())) continue;
+                recortes.add(new RecortePreparado(etapa.id(), recorte.talhaoId(), prepararAplicacoes(List.of(new AplicacoesEtapa(etapa, recorte.entradas())),
+                        recorte.areaHa(), recorte.producaoTon(), revisao, recorte.soloTalhao())));
+            }
+        }
+        if (recortes.isEmpty()) throw invalido("Informe ao menos uma aplicação calculável para Amônia.");
+        var primeira = recortes.get(0).adaptacao();
+        if (recortes.size() == 1 && recortes.get(0).talhaoId() == null) return new Plano(primeira, List.copyOf(recortes));
+        var resumo = new Adaptacao(new EntradaAmoniaRequest(null, List.of(), List.of(), List.of()), area, producao,
+                producao.divide(area, 18, RoundingMode.HALF_UP), recortes.stream().flatMap(r -> r.adaptacao().aplicacoes().stream()).toList(), VERSAO,
+                primeira.catalogoFertilizantesVersao(), "POR_RECORTE", primeira.catalogo());
+        return new Plano(resumo, List.copyOf(recortes));
+    }
+
+    private boolean temAplicacao(List<DocumentoAgricola.Entrada> entradas) {
+        return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO && Set.of(DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL,
+                DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO, DocumentoAgricola.TipoEntrada.VINHACA).contains(e.tipo()));
+    }
+    private BigDecimal toneladas(DocumentoAgricola.Medida medida) {
+        var valor = new BigDecimal(medida.valor());
+        return "kg".equals(medida.unidade()) ? valor.movePointLeft(3) : valor;
+    }
 
     Adaptacao preparar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         var pendencias = documento.pendencias(revisao);
         if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
-        if (!"SEM_TALHOES".equals(revisao.modoTerritorial())) throw invalido("A conclusão com distribuição por Talhões ainda não está integrada.");
+        if (documento.etapas().stream().anyMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA))
+            throw invalido("A preparação consolidada exige etapas consolidadas.");
         BigDecimal area = decimal(documento.area().valor(), "Área");
         if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
             throw invalido("A área do Ciclo excede a área produtiva congelada.");
-        BigDecimal producao = decimal(documento.producao().valor(), "Produção");
-        if ("kg".equals(documento.producao().unidade())) producao = producao.movePointLeft(3);
+        BigDecimal producao = toneladas(documento.producaoTotal());
+        return prepararAplicacoes(documento.etapas().stream().map(e -> new AplicacoesEtapa(e, e.entradas())).toList(), area, producao, revisao, null);
+    }
+
+    private Adaptacao prepararAplicacoes(List<AplicacoesEtapa> blocos, BigDecimal area, BigDecimal producao, InventariosService.Revisao revisao, JsonNode soloTalhao) {
         var catalogo = new CatalogoComposicaoFertilizantes(json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"), new TypeReference<List<ComposicaoFertilizante>>() { }));
         List<FertilizanteMineralEntrada> minerais = new ArrayList<>();
         List<ManureEntrada> estercos = new ArrayList<>();
         List<VinhacaEntrada> vinhacas = new ArrayList<>();
         List<OrigemAplicacao> aplicacoes = new ArrayList<>();
-        for (var etapa : documento.etapas()) for (var entrada : etapa.entradas()) {
+        for (var bloco : blocos) for (var entrada : bloco.entradas()) {
+            var etapa = bloco.etapa();
             if (etapa.declaracao() != DocumentoAgricola.Declaracao.INFORMADO || entrada.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO) {
                 estercos.add(esterco(entrada));
@@ -75,17 +123,20 @@ class AdaptadorAmoniaCiclo {
         if (!minerais.isEmpty()) {
             String clima = revisao.contexto().path("condicaoClimatica").asText("");
             if (clima.isBlank()) throw invalido("Confirme a condição climática na preparação do Inventário.");
-            var ajuste = revisao.contexto().path("solo");
+            var soloBloco = blocos.get(0).etapa().solo();
+            boolean explicito = soloBloco != null;
+            boolean territorial = !explicito && soloTalhao != null && !soloTalhao.isMissingNode() && !soloTalhao.isNull();
+            JsonNode ajuste = explicito ? json.valueToTree(soloBloco) : territorial ? soloTalhao : revisao.contexto().path("solo");
             boolean manual = !ajuste.isMissingNode() && !ajuste.isNull();
             String valorPh = manual ? ajuste.path("ph").asText("") : revisao.contexto().path("fatoresRegionais").path("soilPh").asText("");
             if (valorPh.isBlank()) throw invalido("Informe o pH do solo e sua fonte na preparação da Revisão.");
             BigDecimal ph = manual ? decimal(valorPh, "pH") : new BigDecimal(valorPh);
             if (ph.compareTo(new BigDecimal("14")) > 0) throw invalido("pH deve estar entre 0 e 14.");
             contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), ph);
-            phOrigem = manual ? "AJUSTE_REVISAO: " + ajuste.path("fonte").asText() : "REGIONAL: " + revisao.contexto().path("origemFatores").asText();
+            phOrigem = manual ? (explicito ? "AJUSTE_BLOCO: " : territorial ? "AJUSTE_TALHAO: " : "AJUSTE_REVISAO: ") + ajuste.path("fonte").asText() : "REGIONAL: " + revisao.contexto().path("origemFatores").asText();
         }
         var entrada = new EntradaAmoniaRequest(contexto, minerais, estercos, vinhacas);
-        return new Adaptacao(entrada, area, producao, producao.divide(area, 18, RoundingMode.HALF_UP), aplicacoes, VERSAO,
+        return new Adaptacao(entrada, area, producao, producao == null ? null : producao.divide(area, 18, RoundingMode.HALF_UP), aplicacoes, VERSAO,
                 revisao.contexto().path("catalogos").path("fertilizantes").path("versao").asText(), phOrigem, catalogo);
     }
 

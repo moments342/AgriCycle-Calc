@@ -100,7 +100,15 @@ public class CatalogoCalculosEmissao {
 
     /** Contexto explícito: o Ciclo não fabrica entidades do cadastro legado. */
     public record ContextoCalculo(java.math.BigDecimal areaHa, java.math.BigDecimal produtividadeTonHa,
-                                  com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes fertilizantes) { }
+                                  com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes fertilizantes, boolean normalizarPorProduto) {
+        public ContextoCalculo(java.math.BigDecimal areaHa, java.math.BigDecimal produtividadeTonHa,
+                               com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes fertilizantes) {
+            this(areaHa, produtividadeTonHa, fertilizantes, true);
+        }
+        public ContextoCalculo {
+            if (!normalizarPorProduto && produtividadeTonHa != null) throw new IllegalArgumentException("A execução apenas por área não recebe produtividade.");
+        }
+    }
 
     public Object calcular(TipoCalculoEmissao tipo, Object entrada, ContextoCalculo contexto) {
         return calcular(exigir(tipo), contexto, entrada);
@@ -119,7 +127,8 @@ public class CatalogoCalculosEmissao {
                 (contexto, entrada) -> {
                     MotorAmoniaBr executor = contexto.fertilizantes() == null ? motor
                             : new MotorAmoniaBr(new com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante(contexto.fertilizantes()));
-                    return executor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa());
+                    return contexto.normalizarPorProduto() ? executor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
+                            : executor.calcularPorArea(entrada, contexto.areaHa());
                 }
         );
     }

@@ -22,11 +22,19 @@ public class MotorAmoniaBr {
     }
 
     public AmoniaResultado calcular(EntradaAmoniaRequest entrada, BigDecimal hectaresTalhao, BigDecimal produtividadeTonHa) {
+        return calcularComBase(entrada, hectaresTalhao, AmoniaMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa"));
+    }
+
+    /** Massa e indicador por área quando não existe produção declarada para o recorte. */
+    public AmoniaResultado calcularPorArea(EntradaAmoniaRequest entrada, BigDecimal hectaresTalhao) {
+        return calcularComBase(entrada, hectaresTalhao, null);
+    }
+
+    private AmoniaResultado calcularComBase(EntradaAmoniaRequest entrada, BigDecimal hectaresTalhao, BigDecimal produtividade) {
         if (entrada == null) {
             throw new IllegalArgumentException("Entrada de amonia nao foi informada.");
         }
         BigDecimal hectares = AmoniaMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
-        BigDecimal produtividade = AmoniaMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
 
         ResultadoParcialAmonia fertilizantes = fertilizanteCalculator.calcular(entrada.contexto(), entrada.fertilizantesMinerais());
         ResultadoParcialAmonia vinhacas = vinhacaCalculator.calcular(entrada.vinhacas());
@@ -36,8 +44,8 @@ public class MotorAmoniaBr {
                 .add(vinhacas.emissaoKgNh3Ha())
                 .add(manures.emissaoKgNh3Ha());
         BigDecimal totalTalhao = totalHa.multiply(hectares);
-        BigDecimal toneladasProduzidas = hectares.multiply(produtividade);
-        BigDecimal porTonelada = totalTalhao.divide(toneladasProduzidas, AmoniaMath.SCALE, RoundingMode.HALF_UP);
+        BigDecimal toneladasProduzidas = produtividade == null ? null : hectares.multiply(produtividade);
+        BigDecimal porTonelada = toneladasProduzidas == null ? null : totalTalhao.divide(toneladasProduzidas, AmoniaMath.SCALE, RoundingMode.HALF_UP);
 
         List<DetalheCalculoAmonia> detalhes = new ArrayList<>();
         detalhes.addAll(fertilizantes.detalhes());
@@ -58,7 +66,7 @@ public class MotorAmoniaBr {
                 ),
                 AmoniaMath.escala(totalHa),
                 AmoniaMath.escala(totalTalhao),
-                AmoniaMath.escala(porTonelada),
+                porTonelada == null ? null : AmoniaMath.escala(porTonelada),
                 List.copyOf(detalhes),
                 List.copyOf(alertas)
         );

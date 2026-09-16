@@ -21,6 +21,7 @@ const tiposEsterco: Record<string, Record<string, string>> = {
   PIGS: { LIQUID_MANURE: "Esterco líquido", SOLID_MANURE: "Esterco sólido" },
   POULTRY: { BROILER_MANURE: "Cama de frangos", LAYING_HEN_MANURE: "Esterco de poedeiras", LAYING_HEN_LITTER: "Cama de poedeiras", DRIED_POULTRY_LITTER: "Cama seca de aves" },
 };
+export const nomesGruposAnimais: Record<string, string> = { CATTLE: "Bovinos", PIGS: "Suínos", POULTRY: "Aves" };
 export function unidadesAplicacao(tipo: EntradaAgricola["tipo"]) {
   if (tipo === "FERTILIZANTE_MINERAL") return ["kg/ha", "L/ha"];
   if (tipo === "FERTILIZANTE_ORGANICO") return ["kg/ha", "t/ha", "L/ha", "m3/ha"];
@@ -45,7 +46,7 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
     return <div className="mt-application"><h4>Origem do esterco</h4><div className="mt-form-grid">
-      <EscolhaAgricola nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={{ CATTLE: "Bovinos", PIGS: "Suínos", POULTRY: "Aves" }} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
+      <EscolhaAgricola nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
       <EscolhaAgricola nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
       <DecimalAgricola nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
       <DecimalAgricola nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />

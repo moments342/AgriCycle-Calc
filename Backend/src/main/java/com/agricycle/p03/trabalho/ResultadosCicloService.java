@@ -1,9 +1,6 @@
 package com.agricycle.p03.trabalho;
 
 import com.agricycle.p03.comum.ApiException;
-import com.agricycle.p03.emissoes.CatalogoCalculosEmissao;
-import com.agricycle.p03.emissoes.TipoCalculoEmissao;
-import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,18 +15,18 @@ import java.util.*;
 @Service
 public class ResultadosCicloService {
     private static final String GRAFO = "mvp-amonia-v1";
-    private static final List<String> NAO_INTEGRADAS = List.of("Distribuição por Talhão", "Carbon Uptake", "CO2 fóssil", "Biomassa queimada",
+    private static final List<String> NAO_INTEGRADAS = List.of("Carbon Uptake", "CO2 fóssil", "Biomassa queimada",
             "Fósforo para água", "LUC BRLUC", "Metais pesados", "N2O", "Nitrate Leaching", "NO2", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
     private final CiclosService ciclos;
     private final AdaptadorAmoniaCiclo adaptador;
-    private final CatalogoCalculosEmissao catalogo;
+    private final ExecucaoAmoniaCiclo executor;
     private final ResultadosCicloProjector projector;
     public ResultadosCicloService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
-                                  AdaptadorAmoniaCiclo adaptador, CatalogoCalculosEmissao catalogo, ResultadosCicloProjector projector) {
-        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador; this.catalogo = catalogo; this.projector = projector;
+                                  AdaptadorAmoniaCiclo adaptador, ExecucaoAmoniaCiclo executor, ResultadosCicloProjector projector) {
+        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador; this.executor = executor; this.projector = projector;
     }
 
     @Transactional
@@ -39,18 +36,13 @@ public class ResultadosCicloService {
             var ciclo = ciclos.obter(usuario, cicloId);
             if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
                 throw new ApiException(HttpStatus.CONFLICT, "Ciclo ou Revisão mudou. Confira os dados antes de concluir.");
-            var adaptacao = adaptador.preparar(ciclo.documento(), revisao);
+            if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
+            var plano = adaptador.planejar(ciclo.documento(), revisao);
+            var adaptacao = plano.consolidado();
             UUID loteId = UUID.randomUUID(), snapshotId = UUID.randomUUID();
             Instant instante = Instant.now();
-            AmoniaResultado resultado = null;
-            String erro = null;
-            // Somente falhas determinísticas da chamada ao motor são resultados de execução.
-            // Falhas de banco, serialização ou programação continuam propagando e revertem a transação.
-            try {
-                resultado = (AmoniaResultado) catalogo.calcular(TipoCalculoEmissao.AMONIA_BR, adaptacao.entrada(),
-                        new CatalogoCalculosEmissao.ContextoCalculo(adaptacao.areaHa(), adaptacao.produtividadeTonHa(), adaptacao.catalogo()));
-            }
-            catch (IllegalArgumentException | ArithmeticException e) { erro = e.getMessage(); }
+            var tentativa = executor.executar(plano);
+            var resultado = tentativa.resultado();
             long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
             var lote = json.createObjectNode().put("id", loteId.toString()).put("cicloId", cicloId.toString()).put("revisaoId", revisao.id().toString())
                     .put("cicloVersao", ciclo.versao() + 1).put("revisaoVersaoEsperada", revisao.versao()).put("documentoVersao", documentoVersao)
@@ -61,7 +53,7 @@ public class ResultadosCicloService {
             revisao.contexto().path("catalogos").fields().forEachRemaining(c -> versoesCatalogos.put(c.getKey(), c.getValue().path("versao").asText()));
             jdbc.update("insert into lotes_calculo (id, ciclo_id, revisao_id, documento_versao, ciclo_versao, dados) values (?, ?, ?, ?, ?, ?)",
                     loteId, cicloId, revisao.id(), documentoVersao, ciclo.versao() + 1, escrever(lote));
-            var snapshot = projector.snapshot(snapshotId, loteId, usuario.id(), instante, ciclo, revisao, adaptacao, resultado, erro);
+            var snapshot = projector.snapshot(snapshotId, loteId, usuario.id(), instante, ciclo, revisao, adaptacao, resultado, tentativa.erro(), tentativa.subexecucoes());
             jdbc.update("insert into snapshots_motor (id, lote_id, motor, dados) values (?, ?, 'AMONIA', ?)", snapshotId, loteId, escrever(snapshot));
             var avaliacao = json.createObjectNode().put("motor", "AMONIA").put("decisao", "EXECUTADO").put("versaoRegra", "aplicacoes-amonia-v1")
                     .put("motivo", "Há aplicações agrícolas informadas para Amônia.").put("snapshotId", snapshotId.toString());

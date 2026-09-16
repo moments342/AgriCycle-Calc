@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario } from "./trabalhoApi";
+import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
@@ -48,7 +48,7 @@ export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }:
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
       </section>
     </div>
-    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><strong>{t.nome}</strong><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
+    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>pH {decimal(t.solo.ph)} · {t.solo.fonte}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
     <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} />
   </>;
 }
@@ -63,6 +63,7 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [clima, setClima] = useState<Clima | "">("");
   const [ph, setPh] = useState(""), [fontePh, setFontePh] = useState("");
+  const [solosTalhoes, setSolosTalhoes] = useState<Record<string, Solo>>({});
   const [contexto, setContexto] = useState<ContextoInventario | null>(null);
   const [expandido, setExpandido] = useState(false);
   const [erro, setErro] = useState("");
@@ -83,7 +84,8 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     if (dataFinal < dataInicial) { setErro("A data final deve ser igual ou posterior à inicial."); return; }
     if (modo === "COM_TALHOES" && !selecionados.length) { setExibirErroSelecao(true); return; }
     const dados = { nome, dataInicial, dataFinal, modoTerritorial: modo, talhaoIds: modo === "COM_TALHOES" ? selecionados : [],
-      condicaoClimatica: clima || null, solo: ph ? { ph, fonte: fontePh } : null, versaoEsperada: fazenda.versao };
+      condicaoClimatica: clima || null, solo: ph ? { ph, fonte: fontePh } : null,
+      solosTalhoes: modo === "COM_TALHOES" ? selecionados.filter(id => solosTalhoes[id]?.ph).map(talhaoId => ({ talhaoId, solo: solosTalhoes[talhaoId] })) : [], versaoEsperada: fazenda.versao };
     setSalvando(true);
     try { onSalvo(await trabalhoApi.criarInventario(token, fazenda.id, comando(dados))); }
     catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); }
@@ -111,6 +113,16 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
       <div className="mt-form-grid"><DecimalAgricola nome="pH do solo (ajuste opcional)" valor={ph} alterar={setPh} />
         {ph && <label>Fonte do pH<input required maxLength={240} value={fontePh} onChange={e => setFontePh(e.target.value)} /></label>}
       </div><small>O ajuste substitui o pH regional para os Ciclos desta Revisão. Sem ajuste, será usada a referência regional preservada.</small>
+      {modo === "COM_TALHOES" && selecionados.length > 0 && <section className="mt-area-distribution" aria-label="Ajustes de solo por Talhão"><h3>Ajustes opcionais por Talhão</h3>
+        <p>Os blocos distribuídos usam o ajuste de seu Talhão. Os blocos consolidados usam o ajuste geral ou a referência regional.</p>
+        {fazenda.talhoes.filter(t => selecionados.includes(t.id)).map(t => {
+          const solo = solosTalhoes[t.id] ?? { ph: "", fonte: "" };
+          return <div className="mt-area-parcel" key={t.id}><h4>{t.nome}</h4><div className="mt-form-grid">
+            <DecimalAgricola nome={`pH do solo em ${t.nome}`} valor={solo.ph} alterar={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, ph: valor } }))} />
+            {solo.ph && <label>Fonte do pH em {t.nome}<input required maxLength={240} value={solo.fonte} onChange={e => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: { ...solo, fonte: e.target.value } }))} /></label>}
+          </div></div>;
+        })}
+      </section>}
     </fieldset>
     {erro && <p className="mt-error" role="alert">{erro}</p>}
     {exibirErroSelecao && modo === "COM_TALHOES" && !selecionados.length && <p className="mt-error" role="alert">Selecione ao menos um Talhão.</p>}
