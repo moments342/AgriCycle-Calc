@@ -12,7 +12,9 @@ Os Ciclos em rascunho possuem Documento agrícola versionado, autosave, retomada
 
 Projetos, Fazendas e Inventários podem ser arquivados e restaurados, com resolução de nomes e bloqueio efetivo de edição. Fazendas mudam entre Projetos do mesmo responsável; Talhões podem ser editados e só são excluídos se nunca referenciados. Desativação de conta preserva os dados e bloqueia suas mutações. Evidências: [organização #24](docs/implementacao/issue-24.md).
 
-Cálculos multimotor, conclusão, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O preenchimento entregue não representa o MVP completo.
+O Assistente pode concluir Ciclos sem Talhões com aplicações minerais, esterco e vinhaça e consultar a Amônia calculada na prévia da Revisão. A conclusão usa os dados congelados, preserva Lote, avaliação, Snapshot e origem, e separa parcelas de diagnóstico do total canônico. Autosave continua sem calcular. Erro determinístico fica registrado; falha de infraestrutura reverte o comando. Evidências: [Amônia #25](docs/implementacao/issue-25.md).
+
+Distribuição territorial, integração dos demais motores, recalculo, finalização e exportações desse percurso seguem os demais issues do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13). O percurso entregue não representa o MVP completo.
 
 ## Executar localmente
 
@@ -33,7 +35,7 @@ npm run dev
 
 Frontend: `http://localhost:5173`. Backend: `http://localhost:8080`. Para outra origem do backend, defina `VITE_API_URL` antes de iniciar o frontend. O Flyway aplica migrações automaticamente; `ddl-auto=validate` verifica o schema.
 
-As migrações V9/V10 acrescentam o novo cadastro, V11 acrescenta Inventários/Revisões e V12 acrescenta Ciclos, histórico de Documentos e pontos de retomada, sem apagar ou reinterpretar dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos Ciclos.
+As migrações V9/V10 acrescentam o novo cadastro, V11 acrescenta Inventários/Revisões, V12 acrescenta Ciclos, Documentos e retomada, V13 separa o nome operacional do Inventário e V14 acrescenta Lotes, avaliações, Snapshots e contribuições. A versão do Documento fica separada da versão do Ciclo. Nenhuma apaga ou reinterpreta dados P0.3. Não migrar automaticamente produtividade ou cultura legada para Fazenda/Talhão do novo domínio; os dados de produção pertencem aos Ciclos.
 
 ## Verificar
 

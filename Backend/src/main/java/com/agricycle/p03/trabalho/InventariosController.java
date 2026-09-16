@@ -52,8 +52,11 @@ public class InventariosController {
     }
     public enum Clima { COOL, TEMPERATE, WARM }
 
+    public record Solo(@NotBlank @Pattern(regexp = "[0-9]{1,2}(\\.[0-9]{1,6})?") @DecimalMin("0") @DecimalMax("14") String ph,
+                       @NotBlank @Size(max = 240) String fonte) { }
+
     public record NovoInventario(@NotBlank @Size(max = 160) String nome, @NotNull LocalDate dataInicial,
                                  @NotNull LocalDate dataFinal, @NotNull ModoTerritorial modoTerritorial,
-                                 @NotNull List<@NotNull UUID> talhaoIds, Clima condicaoClimatica,
+                                 @NotNull List<@NotNull UUID> talhaoIds, Clima condicaoClimatica, @Valid Solo solo,
                                  @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 }

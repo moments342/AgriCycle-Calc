@@ -3,6 +3,7 @@ import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type Fa
 import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
+import { DecimalAgricola } from "./AplicacoesAgricolas";
 
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
@@ -26,7 +27,7 @@ export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAb
 export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }) {
   return <dl className="mt-context-values">
     <div><dt>Região</dt><dd>{contexto.fazenda.regiao.nome}</dd></div>
-    <div><dt>pH do solo</dt><dd>{decimal(contexto.fatoresRegionais.soilPh)}</dd></div>
+    <div><dt>pH do solo</dt><dd><span>{decimal(contexto.solo?.ph ?? contexto.fatoresRegionais.soilPh)}</span> · {contexto.solo ? `Ajuste da Revisão: ${contexto.solo.fonte}` : "Referência regional"}</dd></div>
     <div><dt>Teor de argila (%)</dt><dd>{decimal(contexto.fatoresRegionais.clayContent)}</dd></div>
     <div><dt>Precipitação (mm/ano)</dt><dd>{decimal(contexto.fatoresRegionais.precipitationFactor)}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
@@ -61,6 +62,7 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   const [modo, setModo] = useState<"COM_TALHOES" | "SEM_TALHOES">("SEM_TALHOES");
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [clima, setClima] = useState<Clima | "">("");
+  const [ph, setPh] = useState(""), [fontePh, setFontePh] = useState("");
   const [contexto, setContexto] = useState<ContextoInventario | null>(null);
   const [expandido, setExpandido] = useState(false);
   const [erro, setErro] = useState("");
@@ -81,7 +83,7 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     if (dataFinal < dataInicial) { setErro("A data final deve ser igual ou posterior à inicial."); return; }
     if (modo === "COM_TALHOES" && !selecionados.length) { setExibirErroSelecao(true); return; }
     const dados = { nome, dataInicial, dataFinal, modoTerritorial: modo, talhaoIds: modo === "COM_TALHOES" ? selecionados : [],
-      condicaoClimatica: clima || null, versaoEsperada: fazenda.versao };
+      condicaoClimatica: clima || null, solo: ph ? { ph, fonte: fontePh } : null, versaoEsperada: fazenda.versao };
     setSalvando(true);
     try { onSalvo(await trabalhoApi.criarInventario(token, fazenda.id, comando(dados))); }
     catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); }
@@ -106,6 +108,9 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
       <label className="mt-climate-label"><span id="mt-clima-label">Condição climática</span><select aria-labelledby="mt-clima-label" value={clima} onChange={e => setClima(e.target.value as Clima | "")}>
         <option value="">Confirmar quando necessário</option>{Object.entries(climas).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
       </select></label><small>Confirme a condição climática quando as aplicações agrícolas exigirem. Ela não é deduzida da ecozona.</small>
+      <div className="mt-form-grid"><DecimalAgricola nome="pH do solo (ajuste opcional)" valor={ph} alterar={setPh} />
+        {ph && <label>Fonte do pH<input required maxLength={240} value={fontePh} onChange={e => setFontePh(e.target.value)} /></label>}
+      </div><small>O ajuste substitui o pH regional para os Ciclos desta Revisão. Sem ajuste, será usada a referência regional preservada.</small>
     </fieldset>
     {erro && <p className="mt-error" role="alert">{erro}</p>}
     {exibirErroSelecao && modo === "COM_TALHOES" && !selecionados.length && <p className="mt-error" role="alert">Selecione ao menos um Talhão.</p>}

@@ -60,6 +60,10 @@ public class CiclosService {
             Ciclo anterior = ler(usuario, id, revisao);
             conferirEditavel(anterior, comando.versaoEsperada());
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            if (documento.schemaVersao() < anterior.documento().schemaVersao()) throw conflito("Não é permitido retroceder o schema do Documento.");
+            if (documento.schemaVersao() != anterior.documento().schemaVersao())
+                comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,
+                        Map.of("schemaAnterior", anterior.documento().schemaVersao(), "schemaPosterior", documento.schemaVersao()));
             persistir(usuario, anterior, documento, comando.sessaoEdicao(), "SALVAR_CICLO");
             return ler(usuario, id, revisao);
         });
@@ -76,11 +80,11 @@ public class CiclosService {
             conferirEditavel(destino, comando.versaoEsperada());
             var etapa = origem.documento().etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Etapa de origem não encontrada."));
-            var entradas = etapa.entradas().stream().map(e -> new DocumentoAgricola.Entrada(UUID.randomUUID(), e.produto(), e.tipo(), e.quantidade(), e.declaracao())).toList();
+            var entradas = etapa.entradas().stream().map(e -> new DocumentoAgricola.Entrada(UUID.randomUUID(), e.produto(), e.tipo(), e.quantidade(), e.declaracao(), e.mineral(), e.esterco(), e.vinhaca())).toList();
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
             etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(1, atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas);
+            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas);
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -107,13 +111,13 @@ public class CiclosService {
         });
     }
 
-    private InventariosService.Revisao revisaoDoCiclo(UsuarioAutenticado usuario, UUID id, boolean editar) {
+    InventariosService.Revisao revisaoDoCiclo(UsuarioAutenticado usuario, UUID id, boolean editar) {
         var encontrados = jdbc.query("select revisao_id from ciclos where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Ciclo não encontrado.");
         return autorizarRevisao(usuario, encontrados.get(0), editar);
     }
 
-    private InventariosService.Revisao autorizarRevisao(UsuarioAutenticado usuario, UUID id, boolean editar) {
+    InventariosService.Revisao autorizarRevisao(UsuarioAutenticado usuario, UUID id, boolean editar) {
         var encontrados = jdbc.query("select inventario_id from revisoes where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Revisão não encontrada.");
         var inventario = inventarios.obter(usuario, encontrados.get(0));
@@ -127,7 +131,7 @@ public class CiclosService {
     }
 
     private Ciclo ler(UsuarioAutenticado usuario, UUID id, InventariosService.Revisao revisao) {
-        return jdbc.queryForObject("select c.*, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.versao where c.id = ?", (rs, linha) -> {
+        return jdbc.queryForObject("select c.*, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", (rs, linha) -> {
             try {
                 DocumentoAgricola documento = json.readValue(rs.getString("documento"), DocumentoAgricola.class);
                 var pendencias = documento.pendencias(revisao);
@@ -161,7 +165,7 @@ public class CiclosService {
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {
         long versao = anterior.versao() + 1;
         registrarDocumento(usuario, anterior.id(), versao, documento, sessao);
-        jdbc.update("update ciclos set versao = ?, atualizado_em = ? where id = ?", versao, OffsetDateTime.now(ZoneOffset.UTC), anterior.id());
+        jdbc.update("update ciclos set versao = ?, documento_versao = ?, atualizado_em = ? where id = ?", versao, versao, OffsetDateTime.now(ZoneOffset.UTC), anterior.id());
         atualizarRevisao(anterior.revisaoId());
         comandos.auditar(anterior.id(), acao, usuario.id(), anterior.versao(), versao, Map.of("sessaoEdicao", sessao, "documento", documento));
     }
@@ -173,6 +177,11 @@ public class CiclosService {
         } catch (java.io.IOException e) { throw new IllegalStateException("Não foi possível salvar o Documento", e); }
     }
     private void atualizarRevisao(UUID id) { jdbc.update("update revisoes set versao = versao + 1, atualizado_em = ? where id = ?", OffsetDateTime.now(ZoneOffset.UTC), id); }
+    Ciclo concluir(UsuarioAutenticado usuario, Ciclo ciclo, InventariosService.Revisao revisao) {
+        jdbc.update("update ciclos set estado = 'CONCLUIDO', versao = versao + 1, atualizado_em = ? where id = ?", OffsetDateTime.now(ZoneOffset.UTC), ciclo.id());
+        atualizarRevisao(ciclo.revisaoId());
+        return ler(usuario, ciclo.id(), revisao);
+    }
     private void conferirEditavel(Ciclo ciclo, long esperada) {
         if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
         conferirVersao(ciclo.versao(), esperada);

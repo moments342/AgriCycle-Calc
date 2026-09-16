@@ -1,0 +1,54 @@
+package com.agricycle.p03.trabalho;
+
+import com.agricycle.p03.emissoes.ResultadoEmissaoProjector;
+import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
+import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.stereotype.Component;
+import java.time.Instant;
+import java.util.*;
+
+/** Projeção pura dos dados catalogados para o contrato de Snapshot e fluxo do Ciclo. */
+@Component
+class ResultadosCicloProjector {
+    private static final String MAPEAMENTO = "amonia-nh3-ar-v1";
+    private final ObjectMapper json;
+    private final ResultadoEmissaoProjector comum;
+    ResultadosCicloProjector(ObjectMapper json, ResultadoEmissaoProjector comum) { this.json = json; this.comum = comum; }
+
+    ObjectNode snapshot(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
+                        InventariosService.Revisao revisao, AdaptadorAmoniaCiclo.Adaptacao adaptacao, AmoniaResultado resultado, String erro) {
+            var snapshot = json.createObjectNode().put("id", snapshotId.toString()).put("loteId", loteId.toString()).put("motor", "AMONIA")
+                    .put("versaoMotor", MotorAmoniaBr.VERSAO).put("situacao", resultado == null ? "COM_ERRO" : "ATUAL").put("autorId", autorId.toString()).put("instante", instante.toString());
+            snapshot.set("documento", json.valueToTree(ciclo.documento())); snapshot.set("contextoRevisao", revisao.contexto());
+            snapshot.set("adaptacao", json.valueToTree(adaptacao));
+            if (resultado == null) snapshot.putObject("erro").put("codigo", "ERRO_DETERMINISTICO_MOTOR").put("mensagem", erro);
+            else { var dados = comum.dados(com.agricycle.p03.emissoes.TipoCalculoEmissao.AMONIA_BR, resultado); snapshot.put("versaoMotor", dados.versaoMotor()); snapshot.set("resultado", dados.resultado()); }
+            var normalizadas = snapshot.putArray("aplicacoesNormalizadas");
+            Map<String, Integer> posicoes = new HashMap<>();
+            for (var detalhe : resultado == null ? List.<com.agricycle.p03.emissoes.amonia.DetalheCalculoAmonia>of() : resultado.detalhes()) {
+                String tipo = switch (detalhe.componente()) { case "fertilizante_mineral" -> "MINERAL"; case "manure" -> "ESTERCO"; case "vinhaca" -> "VINHACA"; default -> throw new IllegalStateException("Componente de Amônia desconhecido"); };
+                var origens = adaptacao.aplicacoes().stream().filter(a -> tipo.equals(a.tipo())).toList();
+                int indice = posicoes.getOrDefault(tipo, 0); posicoes.put(tipo, indice + 1);
+                ObjectNode item = json.valueToTree(origens.get(indice));
+                item.set("valores", json.valueToTree(detalhe.valores())); item.put("emissaoKgNh3Ha", detalhe.emissaoKgNh3Ha());
+                item.put("baseTerritorial", "POR_HECTARE_DO_CICLO").put("papel", "DIAGNOSTICO");
+                normalizadas.add(item);
+            }
+        return snapshot;
+    }
+    ObjectNode contribuicao(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                    AdaptadorAmoniaCiclo.Adaptacao adaptacao, java.math.BigDecimal total) {
+        var fluxo = json.createObjectNode().put("id", UUID.randomUUID().toString()).put("snapshotId", snapshotId.toString()).put("cicloId", ciclo.id().toString())
+                .put("motor", "AMONIA").put("versaoAdaptador", AdaptadorAmoniaCiclo.VERSAO).put("versaoMapeamento", MAPEAMENTO)
+                .put("codigoFluxo", "NH3_AR").put("versaoSemantica", "1").put("tipo", "EMISSAO").put("substancia", "NH3")
+                .put("regiao", revisao.contexto().path("fazenda").path("regiao").path("id").asText()).put("compartimento", "AR")
+                .put("subcompartimento", "NAO_ESPECIFICADO").put("direcao", "SAIDA").put("quantidadeAbsoluta", total).put("unidade", "kg")
+                .put("baseTemporal", "CICLO").put("dataInicial", ciclo.documento().dataInicial()).put("dataFinal", ciclo.documento().dataFinal())
+                .put("areaAtividadeHa", adaptacao.areaHa()).put("producaoRealTon", adaptacao.producaoTon()).put("produtoReferencia", ciclo.documento().culturaCodigo())
+                .put("alocacao", "INTEGRAL").put("natureza", "CALCULADA").put("papel", "CANONICA").put("mapeamento", "VALIDADO");
+        return fluxo;
+    }
+
+}

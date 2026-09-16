@@ -4,11 +4,13 @@ import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, typ
 import { useComando } from "./useComando";
 import { useRascunhoCiclo } from "./useRascunhoCiclo";
 import "./ciclos.css";
+import { AplicacaoAgricola, unidadesAplicacao } from "./AplicacoesAgricolas";
+import { ConclusaoCiclo, PreviaCiclos } from "./ResultadosCiclo";
 
 export type GuardarSaida = (guardar: (() => Promise<boolean>) | null) => void;
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente.";
 const declaracoes: Record<Declaracao, string> = { AUSENTE: "Ainda não informado", INFORMADO: "Informado", NAO_OCORREU: "Não ocorreu" };
-const unidades = ["kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh"];
+const limiteTalhoes = "A conclusão com Talhões ainda não está disponível. Você pode preencher e retomar o rascunho; o cálculo será liberado quando a distribuição territorial for integrada.";
 
 export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
   token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida;
@@ -16,6 +18,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
   const [ativo, setAtivo] = useState<Ciclo | null>(null), [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false), [carregando, setCarregando] = useState(true);
+  const [previa, setPrevia] = useState(false);
   const comando = useComando();
   async function carregar() {
     setCarregando(true);
@@ -33,10 +36,12 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
     try { setAtivo(await ciclosApi.obter(token, ciclo.id)); setErro(""); }
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
+  if (previa) return <PreviaCiclos token={token} revisaoId={inventario.revisao.id} onVoltar={() => { setPrevia(false); void carregar(); }} />;
   if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO"}
-    guardarSaida={guardarSaida} onVoltar={() => { setAtivo(null); void carregar(); }} />;
+    guardarSaida={guardarSaida} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setAtivo(null); setPrevia(true); }} />;
   return <section className="mt-section" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
-    {!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div>
+    <div className="mt-actions"><button onClick={() => setPrevia(true)}>Ver prévia</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
+    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <p>{limiteTalhoes}</p>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length ? <p>Nenhum Ciclo cadastrado.</p> : <div className="mt-inventory-list">{lista.map(ciclo => <article key={ciclo.id}>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3><small>Ciclo {ciclo.numero} · {estadosCiclo[ciclo.estado]}</small><p>{ciclo.pendencias.length} pendências de preenchimento</p></div>
@@ -44,11 +49,13 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
   </section>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, onVoltar }: {
-  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; onVoltar: () => void;
+function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, onVoltar, onConcluido }: {
+  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; onVoltar: () => void; onConcluido: () => void;
 }) {
+  const [conclusaoPendente, setConclusaoPendente] = useState(false);
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
-  const { documento, alterar, confirmado } = rascunho;
+  const { documento, confirmado } = rascunho;
+  const alterar = (proximo: DocumentoAgricola) => rascunho.alterar({ ...proximo, schemaVersao: 2 });
   const [secao, setSecao] = useState(inicial.pontoRetomada.subsecao);
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
   const [etapaId, setEtapaId] = useState(inicial.pontoRetomada.subsecao.startsWith("ETAPA:") ? inicial.pontoRetomada.subsecao.slice(6) : documento.etapas[0]?.id);
@@ -60,10 +67,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const copiaPendente = useRef<{ destinoId: string; comando: Parameters<typeof ciclosApi.copiar>[2] } | null>(null);
   const etapa = documento.etapas.find(e => e.id === etapaId) ?? documento.etapas[0];
   const contexto = inventario.revisao.contexto;
-  useEffect(() => { guardarSaida(async () => { const salvo = await rascunho.salvar(); await pontoExecutando.current; return salvo; }); return () => guardarSaida(null); }, [guardarSaida, rascunho.salvar]);
+  useEffect(() => { guardarSaida(async () => { if (conclusaoPendente) return false; const salvo = await rascunho.salvar(); await pontoExecutando.current; return salvo; }); return () => guardarSaida(null); }, [guardarSaida, rascunho.salvar, conclusaoPendente]);
   async function navegar(proxima: string) {
     setSecao(proxima);
-    if (somenteLeitura) return;
+    if (somenteLeitura || conclusaoPendente) return;
     const trabalho = (pontoExecutando.current ?? Promise.resolve()).then(async () => {
       if (ponto.current.subsecao === proxima) return;
       try {
@@ -114,7 +121,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   }
   return <section className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
     <header className="mt-cycle-head"><div><small>Ciclo {inicial.numero} · {estadosCiclo[inicial.estado]}</small><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><p role="status">{somenteLeitura ? "Somente leitura" : rascunho.estado}</p></div>
-      <button onClick={async () => { if (await rascunho.salvar()) onVoltar(); }}>Voltar aos Ciclos</button></header>
+      <button disabled={conclusaoPendente} onClick={async () => { if (await rascunho.salvar()) onVoltar(); }}>Voltar aos Ciclos</button></header>
+    {conclusaoPendente && <p role="status" className="mt-cycle-pending">Conclusão aguardando confirmação. Use Concluir Ciclo para confirmar o mesmo comando antes de editar ou sair.</p>}
     {rascunho.erro && <div className="mt-error" role="alert"><p>{rascunho.erro}</p>{rascunho.conflito
       ? <button onClick={() => void rascunho.comparar()}>Comparar com o servidor</button>
       : <button onClick={() => void rascunho.salvar(true)}>Tentar salvar novamente</button>}</div>}
@@ -126,9 +134,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       catch (error) { setErroRetomada(mensagem(error)); }
     }}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
+    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <p>{limiteTalhoes}</p>}
     {confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p>Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
     <nav className="mt-cycle-tabs" aria-label="Preenchimento do Ciclo">{[["CULTURA", "Cultura e período"], ["PRODUCAO", "Produção"], ["ETAPAS", "Etapas agrícolas"]].map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "step" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>
-    <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura}>
+    <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura || conclusaoPendente}>
       {secao === "CULTURA" && <><legend>Cultura e período</legend><div className="mt-form-grid">
         <label className="mt-wide">Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
         <Selecao rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(contexto.catalogos.culturas.dados.map(c => [c.codigo, c.nome])) }} />
@@ -145,7 +154,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
             <div className="mt-form-grid"><label>Nome da etapa<input maxLength={160} value={etapa.nome} onChange={e => atualizarEtapa({ ...etapa, nome: e.target.value })} /></label><Selecao rotulo="Situação da etapa" valor={etapa.declaracao} opcoes={declaracoes} onChange={v => atualizarEtapa({ ...etapa, declaracao: v as Declaracao })} />
               <Selecao rotulo="Fonte territorial" valor={etapa.fonte.modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => atualizarEtapa({ ...etapa, fonte: { modo: v as "CONSOLIDADA" | "DISTRIBUIDA", talhaoIds: v === "CONSOLIDADA" ? [] : documento.talhaoIds } })} /></div>
             {etapa.fonte.modo === "DISTRIBUIDA" && <p>Talhões da fonte: {etapa.fonte.talhaoIds.map(id => contexto.talhoes.find(t => t.id === id)?.nome || "Talhão fora do destino").join(", ") || "nenhum selecionado"}. Confira os participantes do Ciclo.</p>}
-            {etapa.entradas.map((entrada, posicao) => <Entrada key={entrada.id} item={entrada} posicao={posicao} total={etapa.entradas.length} onChange={item => atualizarEtapa({ ...etapa, entradas: etapa.entradas.map(e => e.id === item.id ? item : e) })}
+            {etapa.entradas.map((entrada, posicao) => <Entrada key={entrada.id} item={entrada} contexto={contexto} posicao={posicao} total={etapa.entradas.length} onChange={item => atualizarEtapa({ ...etapa, entradas: etapa.entradas.map(e => e.id === item.id ? item : e) })}
               onRemover={() => atualizarEtapa({ ...etapa, entradas: etapa.entradas.filter(e => e.id !== entrada.id) })} onMover={direcao => atualizarEtapa({ ...etapa, entradas: mover(etapa.entradas, entrada.id, direcao) })} />)}
             <div className="mt-actions"><button onClick={() => atualizarEtapa({ ...etapa, entradas: [...etapa.entradas, { id: crypto.randomUUID(), produto: "", tipo: "MATERIAL", quantidade: { valor: "", unidade: "kg/ha", escala: 6 }, declaracao: "INFORMADO" }] })}>Adicionar entrada</button>
               <button onClick={() => void prepararCopia()}>Copiar para outro Ciclo</button></div>
@@ -154,6 +163,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
           </section>}</div>}</>}
     </fieldset>
     <details className="mt-cycle-pending"><summary>Pendências do último salvamento ({confirmado.pendencias.length})</summary><p>Você pode continuar preenchendo e sair com os dados incompletos.</p><ul>{confirmado.pendencias.map((p, i) => <li key={`${p.campo}-${i}`}>{p.mensagem}</li>)}</ul></details>
+    {!somenteLeitura && inventario.revisao.modoTerritorial === "SEM_TALHOES" && <ConclusaoCiclo token={token} salvar={rascunho.salvar} obterConfirmado={rascunho.confirmadoAtual} onConcluido={onConcluido} aoAguardarConfirmacao={setConclusaoPendente} />}
   </section>;
 }
 
@@ -166,10 +176,11 @@ function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas }: { rotulo:
     {unidadesPermitidas ? <Selecao rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, u]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{medida.unidade}</span>}
     <small>Até {medida.escala} casas decimais. Valores incompletos ficam pendentes.</small></div>;
 }
-function Entrada({ item, posicao, total, onChange, onRemover, onMover }: { item: EntradaAgricola; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void }) {
+function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void }) {
   return <section className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><header><h3>Entrada {posicao + 1}</h3><div className="mt-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>↑</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>↓</button><button onClick={onRemover}>Remover entrada</button></div></header>
     <div className="mt-form-grid"><label>Produto ou operação<input maxLength={240} value={item.produto} onChange={e => onChange({ ...item, produto: e.target.value })} /></label><Selecao rotulo="Tipo de entrada" valor={item.tipo} opcoes={tiposEntrada} onChange={tipo => onChange({ ...item, tipo: tipo as EntradaAgricola["tipo"] })} />
-      <CampoMedida rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={unidades} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div></section>;
+      <CampoMedida rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
+    <AplicacaoAgricola item={item} contexto={contexto} alterar={onChange} /></section>;
 }
 function mover<T extends { id: string }>(itens: T[], id: string, direcao: number) {
   const origem = itens.findIndex(i => i.id === id), destino = origem + direcao;

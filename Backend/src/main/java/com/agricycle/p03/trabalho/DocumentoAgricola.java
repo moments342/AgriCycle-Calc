@@ -14,6 +14,7 @@ import java.time.format.DateTimeParseException;
 import java.util.*;
 
 /** Contrato de rascunho: legibilidade é obrigatória; completude é uma pendência. */
+@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 public record DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas) {
     public enum Declaracao { AUSENTE, INFORMADO, NAO_OCORREU }
@@ -22,13 +23,21 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public enum ModoFonte { CONSOLIDADA, DISTRIBUIDA }
     public record Medida(String valor, String unidade, int escala) { }
     public record Fonte(ModoFonte modo, List<UUID> talhaoIds) { }
-    public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Mineral(String grupo, String densidadeKgM3, ComposicaoManual composicaoManual) { }
+    public record ComposicaoManual(String percentualN, String percentualP2o5, String percentualK2o, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Esterco(String grupoAnimal, String tipo, String densidadeKgM3, String fatorSazonalPercentual) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao, Mineral mineral, Esterco esterco, Vinhaca vinhaca) { }
     public record Etapa(UUID id, TipoEtapa tipo, String nome, Declaracao declaracao, Fonte fonte, List<Entrada> entradas) { }
     public record Pendencia(String campo, String mensagem) { }
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
     public static DocumentoAgricola vazio() {
-        return new DocumentoAgricola(1, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of());
+        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of());
     }
 
     public boolean referenciaTalhao(UUID id) {
@@ -50,7 +59,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao == 1, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao == 1 || schemaVersao == 2, "Versão do Documento agrícola não suportada.");
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         exigir(talhaoIds != null && talhaoIds.size() <= 1000 && !talhaoIds.contains(null), "Seleção territorial ilegível.");
@@ -66,11 +75,27 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             for (Entrada item : etapa.entradas()) {
                 exigir(item != null && item.id() != null && ids.add(item.id()) && item.declaracao() != null && item.tipo() != null, "Entrada sem identidade distinta, tipo ou declaração.");
                 texto(item.produto(), 240); medida(item.quantidade(), UNIDADES);
+                if (item.mineral() != null) {
+                    exigir(schemaVersao == 2, "Dados de aplicação exigem schema 2.");
+                    textoOpcional(item.mineral().grupo(), 80); textoOpcional(item.mineral().densidadeKgM3(), 80);
+                    var manual = item.mineral().composicaoManual();
+                    if (manual != null) { texto(manual.percentualN(), 80); texto(manual.percentualP2o5(), 80); texto(manual.percentualK2o(), 80); texto(manual.fonte(), 240); }
+                }
+                if (item.esterco() != null) {
+                    exigir(schemaVersao == 2, "Dados de aplicação exigem schema 2.");
+                    textoOpcional(item.esterco().grupoAnimal(), 80); textoOpcional(item.esterco().tipo(), 80);
+                    textoOpcional(item.esterco().densidadeKgM3(), 80); textoOpcional(item.esterco().fatorSazonalPercentual(), 80);
+                }
+                if (item.vinhaca() != null) {
+                    exigir(schemaVersao == 2, "Dados de aplicação exigem schema 2.");
+                    textoOpcional(item.vinhaca().origemTeorN(), 80); textoOpcional(item.vinhaca().nitrogenioTotalKgNM3(), 80); textoOpcional(item.vinhaca().fonte(), 240);
+                }
             }
         }
     }
 
     private static void texto(String valor, int limite) { exigir(valor != null && valor.length() <= limite, "Texto ausente ou acima do limite."); }
+    private static void textoOpcional(String valor, int limite) { if (valor != null) texto(valor, limite); }
     private static void medida(Medida medida, Set<String> unidades) {
         exigir(medida != null && medida.unidade() != null && unidades.contains(medida.unidade()) && medida.escala() >= 0 && medida.escala() <= 6, "Unidade ou escala não permitida.");
         texto(medida.valor(), 80);

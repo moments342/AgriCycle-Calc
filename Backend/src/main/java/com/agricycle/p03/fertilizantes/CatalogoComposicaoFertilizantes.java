@@ -36,23 +36,32 @@ public class CatalogoComposicaoFertilizantes {
             composicao("Urea Ammonium Sulphate (UAS)", ".38", "0", "0", "fonte web indicada na planilha")
     );
 
-    private static final Map<String, ComposicaoFertilizante> POR_NOME = criarIndice();
+    private final List<ComposicaoFertilizante> composicoes;
+    private final Map<String, ComposicaoFertilizante> porNome;
+
+    public CatalogoComposicaoFertilizantes() { this(COMPOSICOES); }
+
+    /** Usa exclusivamente as composições da Revisão; não consulta o catálogo vigente. */
+    public CatalogoComposicaoFertilizantes(List<ComposicaoFertilizante> composicoes) {
+        this.composicoes = List.copyOf(composicoes);
+        this.porNome = criarIndice(this.composicoes);
+    }
 
     public List<ComposicaoFertilizante> listar() {
-        return COMPOSICOES;
+        return composicoes;
     }
 
     public Optional<ComposicaoFertilizante> buscar(String nome) {
-        return Optional.ofNullable(POR_NOME.get(chave(nome)));
+        return Optional.ofNullable(porNome.get(chave(nome)));
     }
 
     public ComposicaoFertilizante exigir(String nome) {
         return buscar(nome).orElseThrow(() -> new IllegalArgumentException("Fertilizante nao encontrado no catalogo: " + nome));
     }
 
-    private static Map<String, ComposicaoFertilizante> criarIndice() {
+    private static Map<String, ComposicaoFertilizante> criarIndice(List<ComposicaoFertilizante> composicoes) {
         Map<String, ComposicaoFertilizante> indice = new LinkedHashMap<>();
-        COMPOSICOES.forEach(item -> indice.put(chave(item.nome()), item));
+        composicoes.forEach(item -> indice.put(chave(item.nome()), item));
         alias(indice, "AN", "Ammonium nitrate (AN)");
         alias(indice, "AMMONIUM_NITRATE_AN", "Ammonium nitrate (AN)");
         alias(indice, "AS", "Ammonium sulphate (AS)");
@@ -73,7 +82,8 @@ public class CatalogoComposicaoFertilizantes {
     }
 
     private static void alias(Map<String, ComposicaoFertilizante> indice, String alias, String nomeCanonico) {
-        indice.put(chave(alias), indice.get(chave(nomeCanonico)));
+        var composicao = indice.get(chave(nomeCanonico));
+        if (composicao != null) indice.put(chave(alias), composicao);
     }
 
     private static String chave(String valor) {

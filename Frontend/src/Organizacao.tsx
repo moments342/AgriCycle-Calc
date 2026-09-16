@@ -12,7 +12,7 @@ const operacoesArquivamento = {
   Inventário: { salvar: trabalhoApi.arquivarInventario, carregar: trabalhoApi.inventario },
 };
 
-function Dialogo({ titulo, ocupado, onFechar, children }: { titulo: string; ocupado: boolean; onFechar: () => void; children: ReactNode }) {
+export function Dialogo({ titulo, ocupado, onFechar, children }: { titulo: string; ocupado: boolean; onFechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const origem = document.activeElement;

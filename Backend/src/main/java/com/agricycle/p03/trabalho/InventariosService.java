@@ -46,7 +46,8 @@ public class InventariosService {
             UUID id = UUID.randomUUID();
             UUID revisaoId = UUID.randomUUID();
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
-            JsonNode contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
+            var contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
+            if (comando.solo() != null) contexto.set("solo", json.valueToTree(comando.solo()));
             jdbc.update("""
                     insert into inventarios (id, fazenda_id, nome, nome_ativo, versao, criado_em, atualizado_em)
                     values (?, ?, ?, ?, 1, ?, ?)

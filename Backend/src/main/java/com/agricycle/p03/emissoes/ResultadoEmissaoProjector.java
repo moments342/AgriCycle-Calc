@@ -22,7 +22,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 @Component
-class ResultadoEmissaoProjector {
+public class ResultadoEmissaoProjector {
 
     private final ObjectMapper objectMapper;
     private final Map<TipoCalculoEmissao, Projecao<?>> projecoes;
@@ -54,6 +54,18 @@ class ResultadoEmissaoProjector {
 
     ResultadoEmissaoResponse project(ResultadoEmissao resultado) {
         return project(exigir(resultado.getTipoCalculo()), resultado);
+    }
+
+    /** Projeção tipada e pura compartilhada pelos Snapshots legados e de Ciclo. */
+    public DadosMotor dados(TipoCalculoEmissao tipo, Object resultado) {
+        return dados(exigir(tipo), resultado);
+    }
+
+    public record DadosMotor(String versaoMotor, com.fasterxml.jackson.databind.JsonNode resultado, List<String> alertas) { }
+
+    private <R> DadosMotor dados(Projecao<R> projecao, Object resultado) {
+        R tipado = projecao.resultadoClass().cast(resultado);
+        return new DadosMotor(projecao.versaoMotor().apply(tipado), objectMapper.valueToTree(tipado), projecao.alertas().apply(tipado));
     }
 
     private Projecao<AmoniaResultado> amonia() {
@@ -219,13 +231,14 @@ class ResultadoEmissaoProjector {
 
     private <R> ResultadoEmissao snapshot(CadastroEmissao cadastro, Projecao<R> projecao, Object resultado) {
         R dados = projecao.resultadoClass().cast(resultado);
-        String resultadoJson = toJson(dados);
+        var projetado = dados(projecao, dados);
+        String resultadoJson = toJson(projetado.resultado());
         ResultadoGerado gerado = ResultadoGerado.snapshot(
                 cadastro,
                 projecao.tipo(),
-                projecao.versaoMotor().apply(dados),
+                projetado.versaoMotor(),
                 resultadoJson,
-                projecao.alertas().apply(dados),
+                projetado.alertas(),
                 metricas -> projecao.preencherMetricas().accept(metricas, dados)
         );
         return new ResultadoEmissao(cadastro, gerado);
