@@ -6,7 +6,7 @@ Especificação: [issue #29](https://github.com/moments342/AgriCycle-Calc/issues
 
 Registrar a queima uma única vez no Documento agrícola do Ciclo e reutilizar sua área e tipo nos cálculos de resíduos de Nitrate Leaching e N₂O, além de calcular as emissões de Biomassa. A entrega inclui preenchimento, retomada, conclusão, proveniência e contribuições por substância e compartimento. NOx da biomassa permanece distinto de NO₂ da fertilização.
 
-O escopo publicado da issue é implementação e verificação local. A skill `implement` inclui commit na branch atual. Push, PR, merge, implantação e alterações de trackers não integram esta entrega.
+O escopo inicial da issue era implementação e verificação local, com commit na branch atual pela skill `implement`. Em 17/09/2026, após examinar a pendência metodológica, o usuário autorizou sua transferência para uma issue derivada, a publicação na `main`, o encerramento da #29 e a atualização do Trello. Essa autorização não inclui implantação.
 
 ## Fontes do contrato
 
@@ -59,6 +59,14 @@ O valor de N₂O direto + indireto mantém o total técnico do motor, que soma a
 O caso territorial reutiliza o exemplo documental da issue #27 com dois recortes de 1 ha: NO₂ de 2,743533 kg/ha (5,487066 kg no Ciclo), NOx da queima de 1 kg e soma técnica D798 de 3,743533. N₂O anual dos dois recortes totaliza 8,188784 kg; somado numericamente a 0,028 kg por evento de biomassa, D797 resulta em 8,216784. A execução consolidada de N₂O do exemplo anterior preserva 8,188783 kg, devido ao arredondamento em fronteiras diferentes.
 
 A UI mostra as parcelas, a soma técnica e a pendência de compatibilidade. A validação dessas somas como agregados ambientais permanece impedida pela incompatibilidade de unidade/base da fonte, conforme o limite da issue. Resolver essa interpretação exige uma decisão metodológica explícita; o código não inventa conversão ou rateio temporal. Isso não impede os cinco fluxos canônicos de Biomassa, separados por espécie, em kg e por evento.
+
+## Desdobramento e publicação autorizados
+
+A pendência foi transferida para [#42 — Validar unidades e período das composições legadas de NO₂/NOx e N₂O](https://github.com/moments342/AgriCycle-Calc/issues/42), subissue nativa da #29 e dependência do aceite integrado #41. O [cartão de acompanhamento](https://trello.com/c/oNU6DUzR) está em **A Fazer**: a investigação pode começar com as fontes disponíveis.
+
+O encerramento da #29 cobre a entrega funcional e a regressão das projeções diagnósticas, sem declarar validada a composição ambiental homogênea de D797/D798. A #42 deve conferir a cadeia de unidades de D54, distinguir possível erro de rótulo de falta de normalização e definir a correspondência entre bases anuais e eventos de queima. Somar N₂O anual e de evento pode ser válido quando período e escopo forem explicitamente compatíveis. Eventuais ajustes de projeção, API, UI e testes pertencem ao desdobramento.
+
+Implementação: `572aebf8717cab19315ecdcb47bf1d4a0dbebe5f`. O commit de documentação deste desdobramento acompanha sua publicação na `main`. O [cartão original da #29](https://trello.com/c/c8Si4Qzf) registra a conclusão com vínculo à pendência aberta. O Wayfinder #13 e o aceite integrado #41 permanecem abertos.
 
 ## Estado da verificação
 
