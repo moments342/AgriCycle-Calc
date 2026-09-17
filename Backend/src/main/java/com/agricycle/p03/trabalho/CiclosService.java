@@ -87,7 +87,7 @@ public class CiclosService {
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
             etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental());
+            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -168,7 +168,7 @@ public class CiclosService {
     }
 
     private static DocumentoAgricola.Entrada copiarEntrada(DocumentoAgricola.Entrada entrada) {
-        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca());
+        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca(), entrada.co2Fossil());
     }
 
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo } from "./ciclosApi";
+import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { useRascunhoCiclo } from "./useRascunhoCiclo";
 import "./ciclos.css";
@@ -14,6 +14,12 @@ const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi poss
 const declaracoes: Record<Declaracao, string> = { AUSENTE: "Ainda não informado", INFORMADO: "Informado", NAO_OCORREU: "Não ocorreu" };
 const temNitrogenioTotalEsterco = (documento: DocumentoAgricola) => documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]
   .some(entrada => entrada.esterco?.percentualN !== undefined || entrada.esterco?.fonte !== undefined));
+const temDadosCarbono = (documento: DocumentoAgricola) => {
+  const contexto = documento.contextoCarbono;
+  const contextoPreenchido = !!contexto && (!!contexto.fracaoCarbonoMateriaSeca?.valor || !!contexto.fonteFracaoCarbono || Object.values(contexto.lucBrluc ?? {}).some(valor => typeof valor === "string" ? !!valor : !!valor?.valor));
+  const entradaClassificada = documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])].some(entrada => !!entrada.co2Fossil));
+  return contextoPreenchido || entradaClassificada;
+};
 
 export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
   token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida;
@@ -58,7 +64,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
   const { documento, confirmado } = rascunho;
   const alterar = (proximo: DocumentoAgricola) => rascunho.alterar({ ...proximo, schemaVersao: Math.max(proximo.schemaVersao,
-    proximo.contextoAmbiental || temNitrogenioTotalEsterco(proximo) ? 4
+    temDadosCarbono(proximo) ? 5 : proximo.contextoAmbiental || temNitrogenioTotalEsterco(proximo) ? 4
       : inventario.revisao.modoTerritorial === "COM_TALHOES" || proximo.ocupacoes || proximo.etapas.some(e => e.solo) ? 3 : 2) });
   const [secao, setSecao] = useState(inicial.pontoRetomada.subsecao);
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
@@ -149,7 +155,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
         <label>Fim do Ciclo<input type="date" value={documento.dataFinal} onChange={e => alterar({ ...documento, dataFinal: e.target.value })} /></label>
       </div>{inventario.revisao.modoTerritorial === "COM_TALHOES" && <AreasTerritoriais documento={documento} contexto={contexto} alterar={alterar} />}
         <OcupacaoCiclo token={token} cicloId={inicial.id} documento={documento} inventario={inventario} alterar={alterar} />
-        <ContextoAmbientalCicloForm contexto={documento.contextoAmbiental ?? {}} alterar={contextoAmbiental => alterar({ ...documento, contextoAmbiental })} /></>}
+        <ContextoAmbientalCicloForm contexto={documento.contextoAmbiental ?? {}} alterar={contextoAmbiental => alterar({ ...documento, contextoAmbiental })}
+          contextoCarbono={documento.contextoCarbono ?? {}} alterarCarbono={contextoCarbono => alterar({ ...documento, contextoCarbono })} /></>}
       {secao === "PRODUCAO" && <><legend>Produção</legend><Producao documento={documento} inventario={inventario} alterar={alterar}
         totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} /></>}
       {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend><div className="mt-actions mt-stage-add"><Selecao rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><button onClick={adicionarEtapa}>Adicionar etapa</button></div>
@@ -182,7 +189,8 @@ function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel }: { rotulo: s
   return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><select aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</select></label>;
 }
 function unidadeHumana(unidade: string) {
-  return ({ fracao: "fração", razao: "razão" } as Record<string, string>)[unidade] || unidade;
+  return (({ fracao: "fração", razao: "razão" } as Record<string, string>)[unidade] || unidade)
+    .replace(/CO2/g, "CO₂").replace(/NO3/g, "NO₃").replace(/N2O/g, "N₂O");
 }
 function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta }: { rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean }) {
   return <div className="mt-measure"><label>{rotulo}<input inputMode="decimal" maxLength={80} value={medida.valor.replace(".", ",")} onChange={e => onChange({ ...medida, valor: e.target.value.replace(",", ".") })} /></label>
@@ -226,7 +234,7 @@ function CampoContextoMedida({ contexto, definicao, alterar }: { contexto: Conte
     <CampoMedida rotulo={`${definicao.rotulo} (${unidadeHumana(medida.unidade)})`} medida={medida} unidadeCompacta unidadesPermitidas={definicao.unidades}
       onChange={alterarMedida} />
     {definicao.ajuda && <small>{definicao.ajuda}</small>}
-    <label>{definicao.fonteRotulo}<input maxLength={400} required={!!medida.valor} value={fonte}
+    <label>{definicao.fonteRotulo}<input maxLength={400} required={!!medida.valor && (definicao.campo !== "fracaoMateriaSecaManual" || medidaPositiva(medida))} value={fonte}
       onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), [definicao.campo]: e.target.value } })} /></label>
   </div>;
 }
@@ -243,7 +251,8 @@ function CampoContextoTexto({ contexto, campo, rotulo, opcoes, alterar }: { cont
 }
 
 /** Formulário dos dados que pertencem ao Ciclo; chuva, argila e Corg seguem a Revisão/Talhão. */
-export function ContextoAmbientalCicloForm({ contexto, alterar }: { contexto: ContextoAmbientalCiclo; alterar: (proximo: ContextoAmbientalCiclo) => void }) {
+export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono, alterarCarbono }: { contexto: ContextoAmbientalCiclo; alterar: (proximo: ContextoAmbientalCiclo) => void;
+  contextoCarbono?: ContextoCarbonoCiclo; alterarCarbono?: (proximo: ContextoCarbonoCiclo) => void }) {
   return <section className="mt-cycle-context" aria-label="Dados ambientais do Ciclo">
     <h3>Dados ambientais do Ciclo</h3>
     <p>Informe somente medidas próprias deste Ciclo e registre a fonte. Chuva, argila e carbono orgânico do solo continuam no contexto congelado da Revisão ou do Talhão.</p>
@@ -259,6 +268,57 @@ export function ContextoAmbientalCicloForm({ contexto, alterar }: { contexto: Co
       <CampoContextoTexto contexto={contexto} campo="tipoSoloOrganico" rotulo="Tipo de solo orgânico" opcoes={tiposSoloOrganico} alterar={alterar} />
       <CampoContextoTexto contexto={contexto} campo="tipoResiduoQueimado" rotulo="Tipo de resíduo queimado" opcoes={tiposResiduoQueimado} alterar={alterar} />
     </div></section>
+    {contextoCarbono && alterarCarbono && <ContextoCarbonoCicloForm contexto={contextoCarbono} alterar={alterarCarbono} />}
+  </section>;
+}
+
+function CampoTextoCarbono({ rotulo, valor, obrigatorio, maxLength = 400, onChange }: { rotulo: string; valor?: string; obrigatorio?: boolean; maxLength?: number; onChange: (valor: string) => void }) {
+  return <label>{rotulo}<input maxLength={maxLength} required={obrigatorio} value={valor ?? ""} onChange={e => onChange(e.target.value)} /></label>;
+}
+
+function medidaPositiva(medida: Medida) {
+  const valor = Number(medida.valor.replace(",", "."));
+  return Number.isFinite(valor) && valor > 0;
+}
+
+function atualizarLucBrluc(contexto: ContextoCarbonoCiclo, alterar: (proximo: ContextoCarbonoCiclo) => void, campo: keyof LucBrlucCiclo, valor: string | Medida | undefined) {
+  const luc = { ...(contexto.lucBrluc ?? {}), [campo]: valor };
+  if (!luc.taxa?.valor && !luc.fonteLuc && !luc.periodoBrluc && !luc.produtoAgricola && !luc.geografiaBrluc) {
+    const semLuc = { ...contexto }; delete semLuc.lucBrluc; alterar(semLuc); return;
+  }
+  alterar({ ...contexto, lucBrluc: luc });
+}
+
+/** Dados de Carbono que pertencem ao Ciclo e não ao contexto congelado da Revisão/Talhão. */
+export function ContextoCarbonoCicloForm({ contexto, alterar }: { contexto: ContextoCarbonoCiclo; alterar: (proximo: ContextoCarbonoCiclo) => void }) {
+  const fracao = contexto.fracaoCarbonoMateriaSeca ?? medidaVazia("fracao");
+  const taxa = contexto.lucBrluc?.taxa ?? medidaVazia("tCO2/ha/ano");
+  const lucPositivo = medidaPositiva(taxa);
+  return <section className="mt-cycle-carbon" aria-label="Dados de Carbono do Ciclo">
+    <h3>Carbono do Ciclo</h3>
+    <p>O motor usa a produção do Ciclo, a fração de matéria seca informada acima ou a referência disponível da cultura e a fração de carbono padrão quando não houver valor manual.</p>
+    <div className="mt-form-grid">
+      <div className="mt-cycle-context-field"><CampoMedida rotulo="Fração manual de carbono da matéria seca (fração)" medida={fracao} unidadeCompacta unidadesPermitidas={["fracao", "%"]}
+        onChange={proximo => { if (!proximo.valor.trim()) { const semFracao = { ...contexto }; delete semFracao.fracaoCarbonoMateriaSeca; delete semFracao.fonteFracaoCarbono; alterar(semFracao); } else alterar({ ...contexto, fracaoCarbonoMateriaSeca: proximo }); }} />
+        <CampoTextoCarbono rotulo="Fonte da fração manual de carbono" obrigatorio={medidaPositiva(fracao)} valor={contexto.fonteFracaoCarbono}
+          onChange={fonteFracaoCarbono => alterar({ ...contexto, fonteFracaoCarbono })} />
+      </div>
+    </div>
+    <section aria-label="Mudança de uso da terra"><h4>Mudança de uso da terra · BRLUC</h4>
+      <p>Informe uma taxa externa anual somente quando houver referência. Zero é um valor válido; deixar a taxa vazia mantém este motor sem entrada e não equivale a zero.</p>
+      <div className="mt-form-grid">
+        <div className="mt-cycle-context-field"><CampoMedida rotulo="Taxa anual de LUC (tCO₂/ha/ano)" medida={taxa}
+          onChange={proximo => atualizarLucBrluc(contexto, alterar, "taxa", proximo.valor.trim() ? proximo : undefined)} /></div>
+        <CampoTextoCarbono rotulo="Fonte da taxa anual de LUC" maxLength={240} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.fonteLuc}
+          onChange={fonteLuc => atualizarLucBrluc(contexto, alterar, "fonteLuc", fonteLuc)} />
+        <CampoTextoCarbono rotulo="Período de referência BRLUC" maxLength={120} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.periodoBrluc}
+          onChange={periodoBrluc => atualizarLucBrluc(contexto, alterar, "periodoBrluc", periodoBrluc)} />
+        <CampoTextoCarbono rotulo="Produto agrícola da referência LUC" maxLength={160} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.produtoAgricola}
+          onChange={produtoAgricola => atualizarLucBrluc(contexto, alterar, "produtoAgricola", produtoAgricola)} />
+        <CampoTextoCarbono rotulo="Geografia da referência BRLUC" maxLength={240} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.geografiaBrluc}
+          onChange={geografiaBrluc => atualizarLucBrluc(contexto, alterar, "geografiaBrluc", geografiaBrluc)} />
+      </div>
+    </section>
   </section>;
 }
 function Producao({ documento, inventario, alterar, totalConfirmado }: { documento: DocumentoAgricola; inventario: Inventario; alterar: (d: DocumentoAgricola) => void; totalConfirmado?: Medida }) {
@@ -397,8 +457,9 @@ function mover<T extends { id: string }>(itens: T[], id: string, direcao: number
   if (origem < 0 || destino < 0 || destino >= itens.length) return itens;
   const copia = [...itens]; [copia[origem], copia[destino]] = [copia[destino], copia[origem]]; return copia;
 }
-function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo) {
-  if (!contexto) return [];
+function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo, carbono?: ContextoCarbonoCiclo) {
+  if (!contexto && !carbono) return [];
+  if (!contexto) contexto = {};
   const medidas = definicoesMedidaContexto.flatMap(definicao => {
     const medida = contexto[definicao.campo], fonte = contexto.origens?.[definicao.campo];
     return medida?.valor || fonte ? [`${definicao.rotulo}: ${medida?.valor || "ausente"} ${unidadeHumana(medida?.unidade || definicao.unidade)} · ${fonte || "Fonte pendente"}`] : [];
@@ -412,13 +473,18 @@ function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo) {
   });
   const baseProducao = contexto.baseProducao === "MASSA_FRESCA"
     ? [`Base da produção: massa fresca colhida · ${contexto.origens?.baseProducao || "Fonte pendente"}`] : [];
-  return [...baseProducao, ...medidas, ...textos];
+  const carbonoResumo = carbono?.fracaoCarbonoMateriaSeca?.valor
+    ? [`Fração manual de carbono da matéria seca: ${carbono.fracaoCarbonoMateriaSeca.valor.replace(".", ",")} ${unidadeHumana(carbono.fracaoCarbonoMateriaSeca.unidade)} · ${carbono.fonteFracaoCarbono || (Number(carbono.fracaoCarbonoMateriaSeca.valor) === 0 ? "Zero utiliza a fração padrão" : "Fonte pendente")}`] : [];
+  const luc = carbono?.lucBrluc;
+  const lucResumo = luc?.taxa?.valor
+    ? [`Taxa anual de LUC: ${luc.taxa.valor.replace(".", ",")} ${unidadeHumana(luc.taxa.unidade)} · ${Number(luc.taxa.valor) === 0 ? "Zero informado explicitamente; metadados opcionais" : [luc.fonteLuc || "Fonte pendente", luc.periodoBrluc || "Período pendente", luc.produtoAgricola || "Produto pendente", luc.geografiaBrluc || "Geografia pendente"].join(" · ")}`] : [];
+  return [...baseProducao, ...medidas, ...textos, ...carbonoResumo, ...lucResumo];
 }
 function ResumoDocumento({ titulo, documento, inventario }: { titulo: string; documento: DocumentoAgricola; inventario: Inventario }) {
   const contexto = inventario.revisao.contexto;
   const talhoes = (ids: string[]) => ids.map(id => contexto.talhoes.find(t => t.id === id)?.nome || `Talhão fora do contexto (${id})`).join(", ") || "nenhum";
   const cultura = contexto.catalogos.culturas.dados.find(c => c.codigo === documento.culturaCodigo)?.nome || documento.culturaCodigo || "Cultura pendente";
-  const contextoResumo = resumoContextoAmbiental(documento.contextoAmbiental);
+  const contextoResumo = resumoContextoAmbiental(documento.contextoAmbiental, documento.contextoCarbono);
   return <section aria-label={titulo}><h4>{titulo}</h4><p>{documento.nome || "Sem nome"} · {cultura}</p><p>{documento.dataInicial || "Início pendente"} a {documento.dataFinal || "Fim pendente"}</p>
     <p>Área: {documento.area.valor || "ausente"} {documento.area.unidade} · {documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Produção distribuída" : `Produção: ${documento.producao.valor || "ausente"} ${documento.producao.unidade}`}</p><p>Talhões participantes: {talhoes(documento.talhaoIds)}</p>
     {!!documento.areasTalhoes?.length && <ul>{documento.areasTalhoes.map(p => <li key={p.talhaoId}>Área em {talhoes([p.talhaoId])}: {p.area.valor || "ausente"} {p.area.unidade}</li>)}</ul>}

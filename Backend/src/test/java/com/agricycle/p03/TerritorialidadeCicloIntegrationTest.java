@@ -527,7 +527,9 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(snapshot.path("subexecucoes").get(1).path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(snapshot.path("subexecucoes").get(0).path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("17.82");
         var previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
-        assertThat(previa.path("contribuicoes")).isEmpty();
+        assertThat(previa.path("contribuicoes")).noneMatch(c -> java.util.Set.of("AMONIA", "NO2", "NITRATE_LEACHING", "N2O_AR").contains(c.path("motor").asText()));
+        assertThat(resultadoDoMotor(previa.path("contribuicoes"), "CO2_FOSSIL").path("quantidadeAbsoluta").decimalValue())
+                .isEqualByComparingTo("146.666667");
         assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("COM_ERRO");
     }
 

@@ -9,6 +9,9 @@
 .mt-cycle-context { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--mt-line); }
 .mt-cycle-context > p { max-width: 72ch; color: var(--mt-muted); line-height: 1.6; }
 .mt-cycle-context > section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--mt-line); }
+.mt-cycle-carbon { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--mt-line); }
+.mt-cycle-carbon > p { max-width: 72ch; color: var(--mt-muted); line-height: 1.6; }
+.mt-cycle-carbon > section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--mt-line); }
 .mt-cycle-context-field { min-width: 0; }
 .mt-cycle-context-field .mt-measure { grid-template-columns: minmax(0, 1fr) 116px; }
 .mt-cycle-context-field > label:last-child { margin-top: 10px; }
@@ -35,6 +38,9 @@
 .mt-application { margin-top: 22px; padding: 20px; background: #f4f7f1; border-radius: 10px; }
 .mt-application h4 { margin-top: 0; }
 .mt-application p, .mt-conclusion p { color: var(--mt-muted); line-height: 1.6; }
+.mt-co2-classification { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--mt-line); }
+.mt-co2-classification h4 { margin-top: 0; }
+.mt-co2-classification p { max-width: 72ch; }
 .mt-conclusion { margin: 26px 0; padding: 22px 0; border-top: 1px solid var(--mt-line); }
 .mt-preview .mt-form-panel .mt-result-number { font-size: clamp(24px, 3vw, 36px); color: var(--mt-green); font-weight: 650; margin: 18px 0 8px; overflow-wrap: anywhere; }
 .mt-result-components { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 22px 0; }
@@ -42,6 +48,7 @@
 .mt-result-components dd, .mt-result-origin dd { margin: 0; }
 .mt-result-body { border-top: 1px solid var(--mt-line); margin-top: 20px; padding-top: 2px; }
 .mt-result-body > p { line-height: 1.6; }
+.mt-result-basis { color: var(--mt-muted); font-size: 14px; }
 .mt-result-pending { background: #fff8e8; border-left: 3px solid #d8c38a; padding: 12px 14px; }
 .mt-result-dependencies { border-top: 1px solid var(--mt-line); margin-top: 20px; padding-top: 16px; }
 .mt-result-dependencies h4 { margin: 0 0 8px; }

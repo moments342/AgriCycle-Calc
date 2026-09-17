@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Oráculos independentes em docs/implementacao/issue-27.md; fronteira HTTP real. */
 class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
+    private static final Set<String> MOTORES_NITROGENIO = Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR");
+
     @Test
     void reconciliaAplicacoesFcrQueimaDependenciasEBasesSemRateioPelosDiasDoCiclo() throws Exception {
         String token = tokenUsuario("cadeia-completa-" + UUID.randomUUID() + "@agricycle.local");
@@ -21,7 +23,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(concluido);
         var lote = getOk(caminho + "/resultados", token).get(0);
         var snapshots = lote.path("snapshots");
-        assertThat(snapshots).hasSize(4);
+        assertThat(snapshots).filteredOn(this::motorNitrogenio).hasSize(4);
         var amonia = resultadoDoMotor(snapshots, "AMONIA");
         var no2 = resultadoDoMotor(snapshots, "NO2");
         var nitrate = resultadoDoMotor(snapshots, "NITRATE_LEACHING");
@@ -38,7 +40,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(n2o.path("dependencias")).noneSatisfy(d -> assertThat(d.path("motor").asText()).isEqualTo("NO2"));
         assertThat(lote.path("versaoGrafo").asText()).isNotBlank().isNotEqualTo("mvp-amonia-v1");
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(4);
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(4);
         var cNitrate = resultadoDoMotor(previa.path("contribuicoes"), "NITRATE_LEACHING");
         // LCI direto por área (E67/F71), não o total técnico E61, nem seis meses/12.
         assertThat(cNitrate.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("260.384844");
@@ -58,7 +60,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho + "/resultados", token).get(0);
-        assertThat(lote.path("snapshots")).hasSize(1);
+        assertThat(lote.path("snapshots")).filteredOn(this::motorNitrogenio).hasSize(1);
         var nitrate = resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrate.path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
         for (String motor : List.of("NO2", "N2O_AR")) {
@@ -67,7 +69,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
             assertThat(avaliacao.hasNonNull("snapshotId")).isFalse();
         }
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(1);
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(1);
         assertThat(resultadoDoMotor(previa.path("motores"), "N2O_AR").path("motivo").asText()).isNotBlank();
     }
 
@@ -87,7 +89,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(nitrate.hasNonNull("resultado")).isFalse();
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "N2O_AR").path("decisao").asText()).isEqualTo("BLOQUEADO_POR_DEPENDENCIA");
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(2);
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(2);
         assertThat(resultadoDoMotor(previa.path("contribuicoes"), "NO2").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.487066");
     }
 
@@ -100,7 +102,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho + "/resultados", token).get(0);
         var snapshots = lote.path("snapshots");
-        assertThat(snapshots).withFailMessage("Avaliações: %s", lote.path("avaliacoes")).hasSize(4);
+        assertThat(snapshots).withFailMessage("Avaliações: %s", lote.path("avaliacoes")).filteredOn(this::motorNitrogenio).hasSize(4);
         var nitrate = resultadoDoMotor(snapshots, "NITRATE_LEACHING");
         assertThat(nitrate.path("subexecucoes")).hasSize(2);
         assertThat(nitrate.path("resultado").path("hectaresTalhao").decimalValue()).isEqualByComparingTo("2");
@@ -132,7 +134,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(nitrate.path("subexecucoes").get(1).path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "N2O_AR").hasNonNull("snapshotId")).isFalse();
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(2);
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(2);
         assertThat(resultadoDoMotor(previa.path("contribuicoes"), "NO2").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.487066");
     }
 
@@ -174,7 +176,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(no2.path("subexecucoes").get(0).path("resultado").path("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("2.743533");
         assertThat(no2.path("subexecucoes").get(1).path("erro").asText()).contains("N total");
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).hasSize(1);
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(1);
         assertThat(previa.path("contribuicoes").get(0).path("motor").asText()).isEqualTo("AMONIA");
     }
 
@@ -252,6 +254,10 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         }
         return putOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", token,
                 Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+    }
+
+    private boolean motorNitrogenio(JsonNode node) {
+        return MOTORES_NITROGENIO.contains(node.path("motor").asText());
     }
     private JsonNode inventario(String token, boolean clima) throws Exception {
         return inventario(token, clima, false);

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ContextoAmbientalCicloForm } from "./Ciclos";
+import { ContextoAmbientalCicloForm, ContextoCarbonoCicloForm } from "./Ciclos";
 import type { ContextoAmbientalCiclo } from "./ciclosApi";
 
 describe("contexto ambiental do Ciclo", () => {
@@ -29,5 +29,26 @@ describe("contexto ambiental do Ciclo", () => {
     expect(html).toContain("Resíduos de milho");
     expect(html).not.toContain(">GRASSLAND<");
     expect(html).not.toContain(">MAIZE_RESIDUES<");
+  });
+});
+
+describe("contexto de Carbono do Ciclo", () => {
+  it("apresenta fração manual, fonte e a taxa BRLUC com base anual explícita", () => {
+    const html = renderToStaticMarkup(createElement(ContextoCarbonoCicloForm, { contexto: {
+      fracaoCarbonoMateriaSeca: { valor: "0.475", unidade: "fracao", escala: 6 }, fonteFracaoCarbono: "Referência de carbono",
+      lucBrluc: { taxa: { valor: "0", unidade: "tCO2/ha/ano", escala: 6 }, fonteLuc: "BRLUC 2025", periodoBrluc: "2025", produtoAgricola: "Milho", geografiaBrluc: "Mato Grosso" },
+    }, alterar: () => undefined }));
+    expect(html).toContain("Fração manual de carbono da matéria seca");
+    expect(html).toContain("Fonte da fração manual de carbono");
+    expect(html).toContain("Taxa anual de LUC (tCO₂/ha/ano)");
+    expect(html).toContain('value="0"');
+    expect(html).toContain("Fonte da taxa anual de LUC");
+    expect(html).toContain("Período de referência BRLUC");
+    expect(html).toContain("Mato Grosso");
+  });
+
+  it("não cria a seção de BRLUC quando o contexto está ausente", () => {
+    const html = renderToStaticMarkup(createElement(ContextoAmbientalCicloForm, { contexto: {}, alterar: () => undefined }));
+    expect(html).not.toContain("Taxa anual de LUC");
   });
 });

@@ -16,6 +16,13 @@ const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitra
   CALCIUM_AMMONIUM_NITRATE_CAN: "Nitrato de cálcio e amônio", AMMONIUM_PHOSPHATE_AP: "Fosfatos de amônio (MAP/DAP)",
   ANHYDROUS_AMMONIA: "Amônia anidra ou aquosa", N_SOLUTIONS: "Soluções nitrogenadas", NK_FERTILIZER: "Fertilizante NK",
   NP_FERTILIZER: "Fertilizante NP", NPK_FERTILIZER: "Fertilizante NPK", OTHER_STRAIGHT_COMPOUNDS: "Outros compostos nitrogenados" };
+const tiposCo2Fossil = {
+  CALCARIO_NAO_DOLOMITICO: "Calcário não dolomítico",
+  CALCARIO_DOLOMITICO: "Calcário dolomítico",
+  UREIA: "Ureia",
+  UAN: "UAN",
+  UAS: "UAS",
+};
 const tiposEsterco: Record<string, Record<string, string>> = {
   CATTLE: { LIQUID_MANURE: "Esterco líquido", LOW_EXCREMENT_LIQUID_MANURE: "Líquido com baixo excremento", STAPLE_MANURE: "Esterco sólido", SOLID_MANURE_FORM_LOOSE_HOUSING: "Sólido de alojamento solto" },
   PIGS: { LIQUID_MANURE: "Esterco líquido", SOLID_MANURE: "Esterco sólido" },
@@ -26,7 +33,29 @@ export function unidadesAplicacao(tipo: EntradaAgricola["tipo"]) {
   if (tipo === "FERTILIZANTE_MINERAL") return ["kg/ha", "L/ha"];
   if (tipo === "FERTILIZANTE_ORGANICO") return ["kg/ha", "t/ha", "L/ha", "m3/ha"];
   if (tipo === "VINHACA") return ["m3/ha", "L/ha", "mm"];
+  if (tipo === "CORRETIVO") return ["kg/ha", "t/ha", "kg", "t"];
   return ["kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh"];
+}
+
+function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alterar: (v: EntradaAgricola) => void }) {
+  const classificacao = item.co2Fossil;
+  const opcoes = Object.fromEntries(Object.entries(tiposCo2Fossil).filter(([tipo]) =>
+    item.tipo === "CORRETIVO" ? tipo.startsWith("CALCARIO_") : !tipo.startsWith("CALCARIO_")));
+  function mudarTipo(tipo: string) {
+    if (!tipo) {
+      const proximo = { ...item }; delete proximo.co2Fossil; alterar(proximo); return;
+    }
+    alterar({ ...item, co2Fossil: { tipo, fonte: classificacao?.fonte || "" } });
+  }
+  return <section className="mt-co2-classification" aria-label="Classificação de CO₂ fóssil">
+    <h4>Classificação de CO₂ fóssil</h4>
+    <p>Classifique a aplicação adicional uma única vez. Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta mesma aplicação; não adicione outra entrada para o mesmo produto.</p>
+    <div className="mt-form-grid">
+      <EscolhaAgricola nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
+      {classificacao?.tipo && <label>Fonte da classificação de CO₂ fóssil<input maxLength={400} required value={classificacao.fonte || ""}
+        onChange={e => alterar({ ...item, co2Fossil: { ...classificacao, fonte: e.target.value } })} /></label>}
+    </div>
+  </section>;
 }
 
 export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAgricola; contexto: ContextoInventario; alterar: (v: EntradaAgricola) => void }) {
@@ -41,6 +70,7 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
       {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola key={chave} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
         <label>Fonte da composição<input maxLength={240} value={manual.fonte} onChange={e => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, fonte: e.target.value } } })} /></label></>}
     </div>{conhecida && <p>Composição preservada nesta Revisão: N {(conhecida.fracaoNitrogenio * 100).toLocaleString("pt-BR")}% · P₂O₅ {(conhecida.fracaoP2o5 * 100).toLocaleString("pt-BR")}% · K₂O {(conhecida.fracaoK2o * 100).toLocaleString("pt-BR")}% · Fonte: {conhecida.fonte}.</p>}
+    <ClassificacaoCo2Fossil item={item} alterar={alterar} />
     <p>O nitrato de potássio exige escolher um único grupo: solução nitrogenada ou NK.</p></div>;
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
@@ -62,5 +92,6 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
         <label>Fonte do teor de N<input maxLength={240} value={vinhaca.fonte || ""} onChange={e => alterar({ ...item, vinhaca: { ...vinhaca, fonte: e.target.value } })} /></label></>}
     </div>{vinhaca.origemTeorN === "PADRAO_BR" && <p>Será usada a referência brasileira documentada: 0,38 kg N/m³.</p>}</div>;
   }
+  if (item.tipo === "CORRETIVO") return <div className="mt-application"><ClassificacaoCo2Fossil item={item} alterar={alterar} /></div>;
   return null;
 }

@@ -20,4 +20,14 @@ describe("aplicação agrícola compartilhada", () => {
     expect(html).toContain("Fonte do N total");
     expect(html).toContain("Laudo de nitrogênio total");
   });
+
+  it("oferece classificação de calcário na própria entrada de corretivo", () => {
+    const item: EntradaAgricola = { id: "entrada-calcario", produto: "Calcário dolomítico", tipo: "CORRETIVO", declaracao: "INFORMADO", quantidade: { valor: "100", unidade: "kg/ha", escala: 6 },
+      co2Fossil: { tipo: "CALCARIO_DOLOMITICO", fonte: "Laudo de calagem" } };
+    const html = renderToStaticMarkup(createElement(AplicacaoAgricola, { item, contexto, alterar: () => undefined }));
+    expect(html).toContain("Classificação de CO₂ fóssil");
+    expect(html).toContain("Calcário dolomítico");
+    expect(html).toContain("Laudo de calagem");
+    expect(html).toContain("não adicione outra entrada para o mesmo produto");
+  });
 });

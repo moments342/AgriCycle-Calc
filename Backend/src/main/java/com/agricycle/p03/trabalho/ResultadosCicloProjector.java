@@ -13,6 +13,9 @@ import java.math.BigDecimal;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
 import com.agricycle.p03.emissoes.n2oar.N2OArResultado;
 import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
+import com.agricycle.p03.emissoes.carbonouptake.CarbonUptakeResultado;
+import com.agricycle.p03.emissoes.co2fossil.Co2FossilResultado;
+import com.agricycle.p03.emissoes.lucbrluc.LucBrlucResultado;
 import java.util.*;
 
 /** Projeção pura dos dados catalogados para o contrato de Snapshot e fluxo do Ciclo. */
@@ -37,6 +40,7 @@ class ResultadosCicloProjector {
         if (adaptacao != null) {
             snapshot.set("adaptacao", adaptacao);
             if (adaptacao.has("origensAplicacoes")) snapshot.set("origens", adaptacao.path("origensAplicacoes"));
+            if (adaptacao.has("origensAmbientais")) snapshot.set("origensAmbientais", adaptacao.path("origensAmbientais"));
         }
         if (dependencias != null) snapshot.set("dependencias", dependencias);
         ArrayNode normalizadas = snapshot.putArray("aplicacoesNormalizadas");
@@ -58,6 +62,8 @@ class ResultadosCicloProjector {
             String motor, String versao, Object resultado, List<ObjectNode> subexecucoes) {
         BigDecimal quantidade;
         String especie, compartimento, base, adaptacao;
+        String tipo = "EMISSAO", direcao = "SAIDA", mapeamento = "ciclo-nitrogenio-fluxo-v1";
+        String codigoFluxo = null;
         if (resultado instanceof No2Resultado no2) {
             quantidade = no2.emissaoNo2KgTalhao(); especie = "NO2"; compartimento = "AR"; base = "CICLO"; adaptacao = AdaptadorNo2Ciclo.VERSAO;
         } else if (resultado instanceof N2OArResultado n2o) {
@@ -66,12 +72,23 @@ class ResultadosCicloProjector {
             quantidade = subexecucoes.isEmpty() ? nitrate.nitratoLciKgNo3HaAno().multiply(nitrate.hectaresTalhao())
                     : subexecucoes.stream().map(s -> s.path("resultado").path("nitratoLciKgNo3HaAno").decimalValue().multiply(s.path("adaptacao").path("areaHa").decimalValue())).reduce(BigDecimal.ZERO, BigDecimal::add);
             especie = "NO3"; compartimento = "AGUA"; base = "ANUAL"; adaptacao = AdaptadorNitrogenioCiclo.VERSAO;
+        } else if (resultado instanceof CarbonUptakeResultado carbon) {
+            quantidade = carbon.co2CapturadoKgTalhao(); especie = "CO2"; compartimento = "AR"; base = "CICLO";
+            adaptacao = AdaptadorCarbonUptakeCiclo.VERSAO; tipo = "REMOCAO"; direcao = "REMOCAO_DO_AR";
+            codigoFluxo = AdaptadorCarbonUptakeCiclo.CODIGO_FLUXO; mapeamento = "ciclo-carbono-fluxo-v1";
+        } else if (resultado instanceof Co2FossilResultado fossil) {
+            quantidade = fossil.co2FossilKg(); especie = "CO2"; compartimento = "AR"; base = "CICLO";
+            adaptacao = AdaptadorCo2FossilCiclo.VERSAO; mapeamento = "ciclo-carbono-fluxo-v1";
+        } else if (resultado instanceof LucBrlucResultado luc) {
+            quantidade = luc.co2LucKgTalhaoAno(); especie = "CO2"; compartimento = "AR"; base = "ANUAL";
+            adaptacao = AdaptadorLucBrlucCiclo.VERSAO; mapeamento = "ciclo-carbono-fluxo-v1";
         } else throw new IllegalStateException("Resultado sem mapeamento: " + motor);
         var producao = ciclo.documento().producaoTotal();
         BigDecimal toneladas = new BigDecimal(producao.valor());
         if ("kg".equals(producao.unidade())) toneladas = toneladas.movePointLeft(3);
-        return contribuicaoMotor(id, ciclo, revisao, motor, versao, adaptacao, especie + "_" + compartimento,
-                especie, quantidade, "kg", base, new BigDecimal(ciclo.documento().area().valor()), toneladas, compartimento, "NAO_ESPECIFICADO");
+        return contribuicaoMotor(id, ciclo, revisao, motor, versao, adaptacao, codigoFluxo == null ? especie + "_" + compartimento : codigoFluxo,
+                especie, quantidade, "kg", base, new BigDecimal(ciclo.documento().area().valor()), toneladas, compartimento,
+                "NAO_ESPECIFICADO", tipo, direcao, mapeamento);
     }
     /** Contribuição canônica com compartimento explícito (por exemplo, NO3 em água). */
     ObjectNode contribuicaoMotor(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
@@ -79,12 +96,23 @@ class ResultadosCicloProjector {
                                  String substancia, java.math.BigDecimal quantidade, String unidade, String baseTemporal,
                                  java.math.BigDecimal area, java.math.BigDecimal producao,
                                  String compartimento, String subcompartimento) {
+        return contribuicaoMotor(snapshotId, ciclo, revisao, motor, versaoMotor, versaoAdaptador, codigoFluxo,
+                substancia, quantidade, unidade, baseTemporal, area, producao, compartimento, subcompartimento,
+                "EMISSAO", "SAIDA", "ciclo-nitrogenio-fluxo-v1");
+    }
+
+    private ObjectNode contribuicaoMotor(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                         String motor, String versaoMotor, String versaoAdaptador, String codigoFluxo,
+                                         String substancia, java.math.BigDecimal quantidade, String unidade, String baseTemporal,
+                                         java.math.BigDecimal area, java.math.BigDecimal producao,
+                                         String compartimento, String subcompartimento, String tipo, String direcao,
+                                         String versaoMapeamento) {
         return json.createObjectNode().put("id", UUID.randomUUID().toString()).put("snapshotId", snapshotId.toString())
                 .put("cicloId", ciclo.id().toString()).put("motor", motor).put("versaoMotor", versaoMotor)
-                .put("versaoAdaptador", versaoAdaptador).put("versaoMapeamento", "ciclo-nitrogenio-fluxo-v1")
-                .put("codigoFluxo", codigoFluxo).put("versaoSemantica", "1").put("tipo", "EMISSAO")
+                .put("versaoAdaptador", versaoAdaptador).put("versaoMapeamento", versaoMapeamento)
+                .put("codigoFluxo", codigoFluxo).put("versaoSemantica", "1").put("tipo", tipo)
                 .put("substancia", substancia).put("regiao", revisao.contexto().path("fazenda").path("regiao").path("id").asText())
-                .put("compartimento", compartimento).put("subcompartimento", subcompartimento).put("direcao", "SAIDA")
+                .put("compartimento", compartimento).put("subcompartimento", subcompartimento).put("direcao", direcao)
                 .put("quantidadeAbsoluta", quantidade).put("unidade", unidade).put("baseTemporal", baseTemporal)
                 .put("dataInicial", ciclo.documento().dataInicial()).put("dataFinal", ciclo.documento().dataFinal())
                 .put("areaAtividadeHa", area).put("producaoRealTon", producao).put("produtoReferencia", ciclo.documento().culturaCodigo())

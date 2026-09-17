@@ -18,13 +18,21 @@ import java.util.*;
 public record DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
-        ContextoAmbiental contextoAmbiental) {
+        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono) {
     /** Compatibilidade para documentos criados antes da integração dos motores de nitrogênio. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, null, null);
+    }
+    /** Compatibilidade para documentos com contexto ambiental, antes do contrato de Carbono. */
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, null);
     }
     public enum Declaracao { AUSENTE, INFORMADO, NAO_OCORREU }
     public enum TipoEntrada { MATERIAL, FERTILIZANTE_MINERAL, FERTILIZANTE_ORGANICO, VINHACA, CORRETIVO, SEMENTE, DEFENSIVO, AGUA, COMBUSTIVEL, OPERACAO }
@@ -68,11 +76,23 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             String baseProducao,
             Map<String, String> origens) {
     }
+    /** Entradas exclusivas dos motores de Carbon Uptake e LUC BRLUC. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ContextoCarbono(Medida fracaoCarbonoMateriaSeca, String fonteFracaoCarbono, LucBrluc lucBrluc) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record LucBrluc(Medida taxa, String fonteLuc, String periodoBrluc, String produtoAgricola, String geografiaBrluc) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Co2Fossil(String tipo, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
-                          Mineral mineral, Esterco esterco, Vinhaca vinhaca) {
+                          Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil) {
+        /** Compatibilidade para entradas anteriores ao contrato de CO2 fóssil. */
+        public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
+                       Mineral mineral, Esterco esterco, Vinhaca vinhaca) {
+            this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, null);
+        }
     }
     public record RecorteEtapa(UUID talhaoId, Declaracao declaracao, List<Entrada> entradas) { }
     public record AjusteSolo(String ph, String fonte) { }
@@ -82,7 +102,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
     public static DocumentoAgricola vazio() {
-        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null);
+        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null);
     }
 
     public boolean referenciaTalhao(UUID id) {
@@ -108,12 +128,16 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 4, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 5, "Versão do Documento agrícola não suportada.");
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         if (contextoAmbiental != null) {
             exigir(schemaVersao >= 4, "Contexto ambiental do Ciclo exige schema 4.");
             validarContextoAmbiental(contextoAmbiental);
+        }
+        if (contextoCarbono != null) {
+            exigir(schemaVersao >= 5, "Contexto de Carbono do Ciclo exige schema 5.");
+            validarContextoCarbono(contextoCarbono);
         }
         exigir(talhaoIds != null && talhaoIds.size() <= 1000 && !talhaoIds.contains(null), "Seleção territorial ilegível.");
         if (ocupacoes != null) {
@@ -180,6 +204,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                     exigir(schemaVersao >= 2, "Dados de aplicação exigem schema 2 ou posterior.");
                     textoOpcional(item.vinhaca().origemTeorN(), 80); textoOpcional(item.vinhaca().nitrogenioTotalKgNM3(), 80); textoOpcional(item.vinhaca().fonte(), 240);
                 }
+                if (item.co2Fossil() != null) {
+                    exigir(schemaVersao >= 5, "Dados de CO2 fóssil exigem schema 5.");
+                    texto(item.co2Fossil().tipo(), 80); textoOpcional(item.co2Fossil().fonte(), 400);
+                }
             }
         }
     }
@@ -208,6 +236,18 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                     "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "tipoResiduoQueimado", "baseProducao");
             exigir(campos.containsAll(contexto.origens().keySet()) && !contexto.origens().containsValue(null), "Origem ambiental ilegível.");
             contexto.origens().forEach((campo, fonte) -> { texto(campo, 120); texto(fonte, 400); });
+        }
+    }
+
+    private static void validarContextoCarbono(ContextoCarbono contexto) {
+        medidaOpcional(contexto.fracaoCarbonoMateriaSeca(), Set.of("fracao", "%"));
+        textoOpcional(contexto.fonteFracaoCarbono(), 400);
+        if (contexto.lucBrluc() != null) {
+            medidaOpcional(contexto.lucBrluc().taxa(), Set.of("tCO2/ha/ano", "t CO2/ha/ano"));
+            textoOpcional(contexto.lucBrluc().fonteLuc(), 240);
+            textoOpcional(contexto.lucBrluc().periodoBrluc(), 120);
+            textoOpcional(contexto.lucBrluc().produtoAgricola(), 160);
+            textoOpcional(contexto.lucBrluc().geografiaBrluc(), 240);
         }
     }
 
