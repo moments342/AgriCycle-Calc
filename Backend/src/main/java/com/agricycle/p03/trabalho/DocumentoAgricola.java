@@ -18,13 +18,13 @@ import java.util.*;
 public record DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
-        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono) {
+        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima) {
     /** Compatibilidade para documentos criados antes da integração dos motores de nitrogênio. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, null, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, null, null, null);
     }
     /** Compatibilidade para documentos com contexto ambiental, antes do contrato de Carbono. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
@@ -32,7 +32,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
             ContextoAmbiental contextoAmbiental) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, null, null);
+    }
+    /** Compatibilidade para documentos com contexto de Carbono antes do bloco canônico de queima. */
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, null);
     }
     public enum Declaracao { AUSENTE, INFORMADO, NAO_OCORREU }
     public enum TipoEntrada { MATERIAL, FERTILIZANTE_MINERAL, FERTILIZANTE_ORGANICO, VINHACA, CORRETIVO, SEMENTE, DEFENSIVO, AGUA, COMBUSTIVEL, OPERACAO }
@@ -102,12 +110,13 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
     public static DocumentoAgricola vazio() {
-        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null);
+        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
     }
 
     public boolean referenciaTalhao(UUID id) {
         return talhaoIds.contains(id) || (areasTalhoes != null && areasTalhoes.stream().anyMatch(a -> a.talhaoId().equals(id)))
                 || (ocupacoes != null && ocupacoes.stream().anyMatch(o -> id.equals(o.talhaoId())))
+                || (queima != null && queima.recortesSeguros().stream().anyMatch(r -> id.equals(r.talhaoId())))
                 || (producaoTerritorial != null && producaoTerritorial.parcelas().stream().anyMatch(p -> p.talhaoId().equals(id)))
                 || etapas.stream().anyMatch(etapa -> etapa.fonte().talhaoIds().contains(id)
                 || (etapa.recortes() != null && etapa.recortes().stream().anyMatch(r -> r.talhaoId().equals(id))));
@@ -128,7 +137,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 5, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 6, "Versão do Documento agrícola não suportada.");
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         if (contextoAmbiental != null) {
@@ -138,6 +147,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (contextoCarbono != null) {
             exigir(schemaVersao >= 5, "Contexto de Carbono do Ciclo exige schema 5.");
             validarContextoCarbono(contextoCarbono);
+        }
+        if (queima != null) {
+            exigir(schemaVersao >= 6, "O bloco canônico de queima exige schema 6.");
+            exigir(!queimaLegadaPreenchida(), "Os campos legados de queima não podem coexistir com o bloco canônico.");
+            validarQueima(queima);
         }
         exigir(talhaoIds != null && talhaoIds.size() <= 1000 && !talhaoIds.contains(null), "Seleção territorial ilegível.");
         if (ocupacoes != null) {
@@ -251,6 +265,40 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         }
     }
 
+    private boolean queimaLegadaPreenchida() {
+        if (contextoAmbiental == null) return false;
+        return contextoAmbiental.areaQueimadaHa() != null && !contextoAmbiental.areaQueimadaHa().valor().isBlank()
+                || contextoAmbiental.tipoResiduoQueimado() != null && !contextoAmbiental.tipoResiduoQueimado().isBlank();
+    }
+
+    private static void validarQueima(QueimaAgricola bloco) {
+        exigir(bloco.modo() != null, "O bloco de queima precisa declarar o modo territorial.");
+        exigir(bloco.recortes() != null && bloco.recortes().size() <= 1000, "Recortes de queima ilegíveis ou acima do limite.");
+        Set<UUID> ids = new HashSet<>();
+        if (bloco.consolidada() != null) {
+            exigir(bloco.consolidada().id() != null && ids.add(bloco.consolidada().id()), "A ocorrência consolidada de queima precisa ter identidade distinta.");
+            validarOcorrencia(bloco.consolidada());
+        }
+        Set<UUID> talhoes = new HashSet<>();
+        for (var recorte : bloco.recortes()) {
+            exigir(recorte != null && recorte.talhaoId() != null && recorte.id() != null,
+                    "Cada ocorrência de queima precisa de Talhão e identidade.");
+            exigir(talhoes.add(recorte.talhaoId()), "Cada Talhão pode declarar apenas uma ocorrência de queima.");
+            exigir(ids.add(recorte.id()), "As ocorrências de queima precisam ter identidades distintas.");
+            validarOcorrencia(recorte.ocorrencia());
+        }
+        if (bloco.modo() == ModoFonte.CONSOLIDADA)
+            exigir(bloco.recortes().isEmpty(), "Queima consolidada não mantém recortes concorrentes.");
+        else exigir(bloco.consolidada() == null, "Queima distribuída não mantém ocorrência consolidada concorrente.");
+    }
+
+    private static void validarOcorrencia(QueimaAgricola.Ocorrencia ocorrencia) {
+        exigir(ocorrencia.declaracao() != null, "Cada ocorrência de queima precisa declarar sua situação.");
+        medidaOpcional(ocorrencia.areaQueimadaHa(), Set.of("ha"));
+        medidaOpcional(ocorrencia.massaCombustivelKgHa(), Set.of("kg/ha"));
+        textoOpcional(ocorrencia.fonte(), 1200);
+    }
+
     private static void medidaOpcional(Medida medida, Set<String> unidades) {
         if (medida != null) medida(medida, unidades);
     }
@@ -286,6 +334,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 || ("COM_TALHOES".equals(revisao.modoTerritorial()) && talhaoIds.isEmpty())) {
             pendencias.add(new Pendencia("talhaoIds", "Confira os Talhões participantes no contexto de destino."));
         }
+        // O schema antigo continua legível para preservar resultados históricos.
+        // Um Documento schema 6 sem o bloco ainda pode ser uma cópia legada:
+        // a Biomassa fica pendente, mas a nova funcionalidade não bloqueia por
+        // si só a conclusão de um ciclo histórico. Quando o bloco existe, sua
+        // declaração e sua completude passam a ser obrigatórias.
+        if (schemaVersao >= 6) verificarQueima(pendencias, revisao);
         for (Etapa etapa : etapas) {
             String campo = "etapa:" + etapa.id();
             if (etapa.solo() != null) {
@@ -320,6 +374,84 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             }
         }
         return List.copyOf(pendencias);
+    }
+
+    private void verificarQueima(List<Pendencia> pendencias, InventariosService.Revisao revisao) {
+        String campo = "queima";
+        if (queima == null) return;
+        if ("SEM_TALHOES".equals(revisao.modoTerritorial()) && queima.modo() != ModoFonte.CONSOLIDADA)
+            pendencias.add(new Pendencia(campo, "O Inventário sem Talhões exige queima consolidada."));
+        if ("COM_TALHOES".equals(revisao.modoTerritorial()) && queima.modo() == ModoFonte.DISTRIBUIDA) {
+            Set<UUID> esperados = new HashSet<>(talhaoIds);
+            Set<UUID> declarados = new HashSet<>();
+            for (var recorte : queima.recortesSeguros()) {
+                if (recorte.talhaoId() != null) declarados.add(recorte.talhaoId());
+                if (!esperados.contains(recorte.talhaoId()))
+                    pendencias.add(new Pendencia(campo, "A ocorrência distribuída precisa pertencer a um Talhão do Ciclo."));
+                BigDecimal limite = areaDoTalhao(recorte.talhaoId(), revisao);
+                verificarOcorrencia(pendencias, campo + "/talhao:" + recorte.talhaoId(), recorte.ocorrencia(), limite);
+            }
+            if (!declarados.equals(esperados))
+                pendencias.add(new Pendencia(campo, "Declare uma ocorrência de queima em cada Talhão participante."));
+        } else if (queima.modo() == ModoFonte.CONSOLIDADA) {
+            if (!queima.recortesSeguros().isEmpty()) pendencias.add(new Pendencia(campo, "A queima consolidada não mantém recortes concorrentes."));
+            verificarOcorrencia(pendencias, campo, queima.consolidada(), valorSeguro(area));
+        } else if ("COM_TALHOES".equals(revisao.modoTerritorial())) {
+            if (queima.consolidada() == null)
+                pendencias.add(new Pendencia(campo, "Declare uma ocorrência consolidada ou distribua a queima por Talhão."));
+            else verificarOcorrencia(pendencias, campo, queima.consolidada(), valorSeguro(area));
+        }
+    }
+
+    private void verificarOcorrencia(List<Pendencia> pendencias, String campo, QueimaAgricola.Ocorrencia ocorrencia, BigDecimal limiteArea) {
+        if (ocorrencia == null) {
+            pendencias.add(new Pendencia(campo, "Declare a situação da ocorrência de queima."));
+            return;
+        }
+        if (ocorrencia.declaracao() == Declaracao.AUSENTE) {
+            pendencias.add(new Pendencia(campo, "Declare se a queima ocorreu ou não ocorreu."));
+            return;
+        }
+        boolean temArea = temValor(ocorrencia.areaQueimadaHa());
+        boolean temMassa = temValor(ocorrencia.massaCombustivelKgHa());
+        boolean temTipo = ocorrencia.tipoResiduo() != null;
+        boolean temCategoria = ocorrencia.categoriaFatorEmissao() != null;
+        if (ocorrencia.declaracao() == Declaracao.NAO_OCORREU) {
+            if (temArea || temMassa || temTipo || temCategoria)
+                pendencias.add(new Pendencia(campo, "A declaração Não ocorreu não admite dados de uma queima."));
+            return;
+        }
+        if (!temArea) pendencias.add(new Pendencia(campo, "Informe a área efetivamente queimada."));
+        else {
+            int antes = pendencias.size(); verificarValor(pendencias, campo, ocorrencia.areaQueimadaHa(), true);
+            BigDecimal areaInformada = valorSeguro(ocorrencia.areaQueimadaHa());
+            if (antes == pendencias.size() && areaInformada != null && limiteArea != null && areaInformada.compareTo(limiteArea) > 0)
+                pendencias.add(new Pendencia(campo, "A área queimada não pode superar a área do escopo."));
+        }
+        if (!temMassa) pendencias.add(new Pendencia(campo, "Informe a massa seca disponível em kg/ha."));
+        else verificarValor(pendencias, campo, ocorrencia.massaCombustivelKgHa(), true);
+        if (!temTipo) pendencias.add(new Pendencia(campo, "Informe o tipo de resíduo queimado."));
+        if (!temCategoria) pendencias.add(new Pendencia(campo, "Informe a categoria dos fatores de emissão."));
+        if (ocorrencia.fonte() == null || ocorrencia.fonte().isBlank())
+            pendencias.add(new Pendencia(campo, "Informe a fonte dos dados da queima."));
+    }
+
+    private BigDecimal areaDoTalhao(UUID talhaoId, InventariosService.Revisao revisao) {
+        if (areasTalhoes != null) {
+            for (var areaTalhao : areasTalhoes)
+                if (Objects.equals(areaTalhao.talhaoId(), talhaoId) && temValor(areaTalhao.area())) return valorSeguro(areaTalhao.area());
+        }
+        for (JsonNode talhao : revisao.contexto().path("talhoes"))
+            if (Objects.equals(talhao.path("id").asText(), Objects.toString(talhaoId, ""))) {
+                try { return new BigDecimal(talhao.path("area").asText()); } catch (NumberFormatException ignored) { return null; }
+            }
+        return null;
+    }
+
+    private static boolean temValor(Medida medida) { return medida != null && medida.valor() != null && !medida.valor().isBlank(); }
+    private static BigDecimal valorSeguro(Medida medida) {
+        if (!temValor(medida) || !medida.valor().matches("-?\\d+(\\.\\d+)?")) return null;
+        try { return new BigDecimal(medida.valor()); } catch (NumberFormatException ignored) { return null; }
     }
 
     private static void verificarEntradas(List<Pendencia> pendencias, String campo, Declaracao declaracao, List<Entrada> entradas) {

@@ -42,7 +42,7 @@ import java.util.UUID;
  */
 @Component
 class AdaptadorNitrogenioCiclo {
-    static final String VERSAO = "ciclo-nitrogenio-v1";
+    static final String VERSAO = "ciclo-nitrogenio-v2";
     static final String VERSAO_MAPEAMENTO = "ciclo-nitrogenio-canonico-v1";
     private static final BigDecimal CEM = new BigDecimal("100");
     private static final BigDecimal MIL = new BigDecimal("1000");
@@ -148,7 +148,9 @@ class AdaptadorNitrogenioCiclo {
                         ? java.util.stream.Stream.<DocumentoAgricola.RecorteEtapa>empty()
                         : e.recortes().stream())
                 .anyMatch(r -> r.declaracao() == DocumentoAgricola.Declaracao.INFORMADO && temAplicacao(r.entradas()));
-        boolean distribuida = temAplicacaoDistribuida;
+        boolean queimaDistribuida = documento.queima() != null
+                && documento.queima().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA;
+        boolean distribuida = temAplicacaoDistribuida || queimaDistribuida;
 
         if (distribuida) {
             Map<UUID, BigDecimal> areas = new LinkedHashMap<>();
@@ -185,8 +187,10 @@ class AdaptadorNitrogenioCiclo {
                 .filter(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
                         && e.fonte().modo() == DocumentoAgricola.ModoFonte.CONSOLIDADA)
                 .anyMatch(e -> temAplicacao(e.entradas()));
-        String erro = temAplicacaoConsolidada && temAplicacaoDistribuida
-                ? "Nitrate Leaching exige aplicações todas consolidadas ou todas distribuídas; não é permitido somar escopos incompatíveis."
+        String erro = temAplicacaoConsolidada && distribuida
+                ? queimaDistribuida
+                    ? "Nitrate Leaching exige aplicações por Talhão quando a queima é distribuída; não é permitido somar escopos incompatíveis nem ratear aplicações consolidadas."
+                    : "Nitrate Leaching exige aplicações todas consolidadas ou todas distribuídas; não é permitido somar escopos incompatíveis."
                 : null;
         return new Plano(documento, revisao, escopos, VERSAO, erro);
     }
@@ -198,6 +202,8 @@ class AdaptadorNitrogenioCiclo {
         JsonNode ambiente = ambiente(plano.documento());
         JsonNode revisao = plano.revisao().contexto();
         Map<String, String> origensAmbientais = origensAmbientais(ambiente, revisao);
+        QueimaAgricola.Ocorrencia queima = ocorrenciaQueima(plano.documento(), escopo);
+        if (queima != null) adicionarOrigemQueima(origensAmbientais, queima);
         String baseProducao = texto(ambiente, "baseProducao", texto(revisao, "baseProducao", null));
         if (!BASE_MASSA_FRESCA.equals(baseProducao))
             throw bloquear("Nitrate Leaching exige baseProducao=MASSA_FRESCA explicitamente; não é permitido inferir a base da produção.");
@@ -220,7 +226,7 @@ class AdaptadorNitrogenioCiclo {
         PerfilFcrCultura perfil = perfilCongelado(plano.documento().culturaCodigo(), plano.revisao());
         Campo fracaoSeca = opcionalMedida(ambiente.path("fracaoMateriaSecaManual"), "fracaoMateriaSecaManual", Set.of("fracao", "%"), origensAmbientais);
         Campo removida = obrigatorioMedida(ambiente.path("fracaoResiduosRemovida"), "fracaoResiduosRemovida", Set.of("fracao", "%"), origensAmbientais);
-        Campo areaQueimada = obrigatorioMedida(ambiente.path("areaQueimadaHa"), "areaQueimadaHa", Set.of("ha"), origensAmbientais);
+        Campo areaQueimada = campoAreaQueimada(ambiente, queima, origensAmbientais);
         Campo renovadaInformada = opcionalMedida(ambiente.path("fracaoAreaRenovadaAnualmente"), "fracaoAreaRenovadaAnualmente", Set.of("fracao", "%"), origensAmbientais);
         Campo renovada = renovadaInformada == null
                 ? new Campo(BigDecimal.ONE, "fracao", "PADRAO_MODELO:N2O_AR_E133=1")
@@ -233,9 +239,14 @@ class AdaptadorNitrogenioCiclo {
             throw bloquear("Nitrate Leaching exige relacaoCnMateriaOrganicaSolo quando perdaCarbonoSoloTC é informada.");
 
         BigDecimal fracaoArea = fracao(renovada);
-        TipoResiduoCombustaoNitrateLeaching tipoQueimado = tipoQueimadoNitrate(texto(ambiente, "tipoResiduoQueimado", null));
+        TipoResiduoCombustaoNitrateLeaching tipoQueimado = tipoQueimadoNitrate(queima == null
+                ? texto(ambiente, "tipoResiduoQueimado", null) : queima.tipoResiduo() == null ? null : queima.tipoResiduo().name());
         BigDecimal queimada = areaQueimada == null ? null : areaQueimada.valor();
-        if (escopo.talhaoId() != null && queimada != null && queimada.signum() > 0)
+        if (queima != null && escopo.talhaoId() != null
+                && plano.documento().queima().modo() == DocumentoAgricola.ModoFonte.CONSOLIDADA
+                && queimada != null && queimada.signum() > 0)
+            throw bloquear("Queima consolidada positiva não pode ser replicada em escopos de Talhão; distribua a ocorrência por recorte.");
+        if (queima == null && escopo.talhaoId() != null && queimada != null && queimada.signum() > 0)
             throw bloquear("A área de queima precisa estar distribuída por Talhão antes de calcular Nitrate Leaching.");
         if (queimada != null && queimada.compareTo(escopo.areaHa()) > 0)
             throw bloquear("areaQueimadaHa não pode superar a área produtiva do escopo.");
@@ -269,6 +280,7 @@ class AdaptadorNitrogenioCiclo {
 
         ArrayNode origens = json.createArrayNode();
         escopo.aplicacoes().forEach(a -> origens.add(origemAplicacao(a)));
+        if (queima != null) origens.add(origemQueima(queima, escopo.talhaoId()));
         ArrayNode origensAmbientaisJson = json.createArrayNode();
         adicionarOrigemAmbiental(origensAmbientaisJson, "irrigacaoMmAno", irrigacao);
         adicionarOrigemAmbiental(origensAmbientaisJson, "precipitacaoMmAno", precipitacao);
@@ -301,6 +313,7 @@ class AdaptadorNitrogenioCiclo {
         adaptacao.set("entrada", json.valueToTree(entrada));
         adaptacao.set("origensAplicacoes", origens);
         adaptacao.set("origensAmbientais", origensAmbientaisJson);
+        if (queima != null) adaptacao.set("queima", json.valueToTree(queima));
         adaptacao.set("unidades", unidadesNitrate());
         ArrayNode dependencias = json.createArrayNode();
         adaptacao.set("dependencias", dependencias);
@@ -315,15 +328,17 @@ class AdaptadorNitrogenioCiclo {
             throw bloquear("N2O Ar depende de um resultado válido de Amônia no mesmo escopo.");
         Totais totais = totais(escopo.aplicacoes());
         BigDecimal area = exigirPositivo(escopo.areaHa(), "área");
-        Campo cn = opcionalMedida(ambiente(plano.documento()).path("relacaoCnMateriaOrganicaSolo"),
-                "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), origensAmbientais(ambiente(plano.documento()), plano.revisao().contexto()));
+        QueimaAgricola.Ocorrencia queima = ocorrenciaQueima(plano.documento(), escopo);
+        JsonNode ambiente = ambiente(plano.documento());
+        Map<String, String> origensAmbientais = origensAmbientais(ambiente, plano.revisao().contexto());
+        if (queima != null) adicionarOrigemQueima(origensAmbientais, queima);
+        Campo cn = opcionalMedida(ambiente.path("relacaoCnMateriaOrganicaSolo"),
+                "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), origensAmbientais);
         BigDecimal fsomTotal = nz(nitrate.nitrogenioMineralizadoSoloKgNHa()).multiply(area);
         if (fsomTotal.signum() > 0 && (cn == null || cn.valor().signum() <= 0))
             throw bloquear("N2O Ar não consegue dimensionar FSOM sem relacaoCnMateriaOrganicaSolo.");
         BigDecimal perdaCarbonoTotal = cn == null ? null : fsomTotal.multiply(cn.valor()).divide(MIL, 12, RoundingMode.HALF_UP);
 
-        JsonNode ambiente = ambiente(plano.documento());
-        Map<String, String> origensAmbientais = origensAmbientais(ambiente, plano.revisao().contexto());
         Campo cpp = obrigatorioMedida(ambiente.path("nitrogenioPastejoCppKgN"), "nitrogenioPastejoCppKgN",
                 Set.of("kg N/ha", "kg N"), origensAmbientais);
         Campo so = obrigatorioMedida(ambiente.path("nitrogenioPastejoSoKgN"), "nitrogenioPastejoSoKgN",
@@ -344,9 +359,13 @@ class AdaptadorNitrogenioCiclo {
             throw bloquear("Informe tipoSoloOrganico quando areaSoloOrganicoHa for positiva.");
 
         BigDecimal fcrTotal = nz(nitrate.nitrogenioResiduosCulturaKgNHa()).multiply(area);
+        Campo areaQueimada = queima == null ? null : campoAreaQueimada(ambiente, queima, origensAmbientais);
+        TipoResiduoCombustaoN2OAr tipoQueimado = queima == null || queima.tipoResiduo() == null ? null
+                : tipoQueimadoN2o(queima.tipoResiduo().name());
         EntradaN2OArRequest entrada = new EntradaN2OArRequest(
                 totais.mineralKgNHa().multiply(area), totais.organicoKgNHa().multiply(area), fcrTotal,
-                null, null, null, null, null, null, null, null, perdaCarbonoTotal,
+                null, null, null, null, areaQueimada == null ? null : areaQueimada.valor(),
+                areaQueimada == null ? null : area, tipoQueimado, null, perdaCarbonoTotal,
                 cn == null ? null : cn.valor(), areaSoloHa, tipoSolo == null ? TipoSoloOrganicoN2OAr.SELECT : tipoSolo,
                 cppTotal, soTotal, mineralNh3, organicoNh3, totais.organicoKgNHa().multiply(area),
                 cppTotal.add(soTotal), nz(nitrate.nitratoTotalTecnicoKgNo3TalhaoAno())
@@ -370,6 +389,7 @@ class AdaptadorNitrogenioCiclo {
                 .put("baseTemporalUso", "ANUAL");
         if (snapshotAmonia != null) origemAmonia.put("snapshotId", snapshotAmonia.toString());
         origens.add(origemAmonia);
+        if (queima != null) origens.add(origemQueima(queima, escopo.talhaoId()));
         ObjectNode adaptacao = json.createObjectNode().put("versaoAdaptador", VERSAO)
                 .put("versaoMapeamento", VERSAO_MAPEAMENTO).put("motor", "N2O_AR")
                 .put("escopo", escopo.talhaoId() == null ? "CONSOLIDADO" : "TALHAO")
@@ -386,6 +406,10 @@ class AdaptadorNitrogenioCiclo {
         adicionarOrigemAmbiental(origensAmbientaisJson, "areaSoloOrganicoHa", areaSolo);
         if (cn != null) adicionarOrigemAmbiental(origensAmbientaisJson, "relacaoCnMateriaOrganicaSolo", cn);
         adaptacao.set("origensAmbientais", origensAmbientaisJson);
+        if (queima != null) {
+            adicionarOrigemAmbiental(origensAmbientaisJson, "areaQueimadaHa", areaQueimada);
+            adaptacao.set("queima", json.valueToTree(queima));
+        }
         adaptacao.set("unidades", unidadesN2o());
         ArrayNode dependencias = json.createArrayNode();
         ObjectNode depNitrate = json.createObjectNode().put("motor", "NITRATE_LEACHING")
@@ -629,6 +653,29 @@ class AdaptadorNitrogenioCiclo {
                 : json.valueToTree(documento.contextoAmbiental());
     }
 
+    private QueimaAgricola.Ocorrencia ocorrenciaQueima(DocumentoAgricola documento, Escopo escopo) {
+        return documento.queima() == null ? null : documento.queima().paraTalhao(escopo.talhaoId()).orElse(null);
+    }
+
+    private Campo campoAreaQueimada(JsonNode ambiente, QueimaAgricola.Ocorrencia queima, Map<String, String> origens) {
+        if (queima == null)
+            return obrigatorioMedida(ambiente.path("areaQueimadaHa"), "areaQueimadaHa", Set.of("ha"), origens);
+        if (queima.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU)
+            return new Campo(BigDecimal.ZERO, "ha", queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte());
+        if (queima.areaQueimadaHa() == null)
+            throw bloquear("Informe areaQueimadaHa na ocorrência canônica de queima.");
+        String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
+        return new Campo(decimal(queima.areaQueimadaHa().valor(), "areaQueimadaHa"), queima.areaQueimadaHa().unidade(), fonte);
+    }
+
+    private void adicionarOrigemQueima(Map<String, String> origens, QueimaAgricola.Ocorrencia queima) {
+        String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
+        origens.put("areaQueimadaHa", fonte);
+        origens.put("massaCombustivelKgHa", fonte);
+        origens.put("tipoResiduo", fonte);
+        origens.put("categoriaFatorEmissao", fonte);
+    }
+
     private Map<String, String> origensAmbientais(JsonNode ambiente, JsonNode revisao) {
         Map<String, String> result = new LinkedHashMap<>();
         ambiente.path("origens").fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
@@ -732,6 +779,13 @@ class AdaptadorNitrogenioCiclo {
         throw bloquear("tipoResiduoQueimado não reconhecido para Nitrate Leaching: " + valor + ".");
     }
 
+    private TipoResiduoCombustaoN2OAr tipoQueimadoN2o(String valor) {
+        if (valor == null || valor.isBlank()) return null;
+        for (TipoResiduoCombustaoN2OAr tipo : TipoResiduoCombustaoN2OAr.values())
+            if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
+        throw bloquear("tipoResiduoQueimado não reconhecido para N2O Ar: " + valor + ".");
+    }
+
     private TipoSoloOrganicoN2OAr tipoSolo(String valor) {
         if (valor == null || valor.isBlank()) return null;
         for (TipoSoloOrganicoN2OAr tipo : TipoSoloOrganicoN2OAr.values())
@@ -753,6 +807,19 @@ class AdaptadorNitrogenioCiclo {
         origem.put("nitrogenioTotalKgNHa", aplicacao.nitrogenioTotalKgNHa());
         if (aplicacao.grupoAnimal() != null) origem.put("grupoAnimal", aplicacao.grupoAnimal().name());
         if (aplicacao.tipoManure() != null) origem.put("tipoManure", aplicacao.tipoManure().name());
+        return origem;
+    }
+
+    private ObjectNode origemQueima(QueimaAgricola.Ocorrencia queima, UUID talhaoId) {
+        ObjectNode origem = json.createObjectNode().put("tipo", "QUEIMA")
+                .put("id", queima.id() == null ? null : queima.id().toString())
+                .put("talhaoId", talhaoId == null ? null : talhaoId.toString())
+                .put("declaracao", queima.declaracao().name())
+                .put("fonte", queima.fonte());
+        if (queima.areaQueimadaHa() != null) origem.set("areaQueimadaHa", json.valueToTree(queima.areaQueimadaHa()));
+        if (queima.massaCombustivelKgHa() != null) origem.set("massaCombustivelKgHa", json.valueToTree(queima.massaCombustivelKgHa()));
+        if (queima.tipoResiduo() != null) origem.put("tipoResiduo", queima.tipoResiduo().name()).put("nomeTipoResiduo", queima.tipoResiduo().rotulo());
+        if (queima.categoriaFatorEmissao() != null) origem.put("categoriaFatorEmissao", queima.categoriaFatorEmissao().name()).put("nomeCategoriaFatorEmissao", queima.categoriaFatorEmissao().rotulo());
         return origem;
     }
 

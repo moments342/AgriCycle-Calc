@@ -1,0 +1,175 @@
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const backend = "http://127.0.0.1:18081";
+
+async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
+  const resposta = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  expect(resposta.ok(), await resposta.text()).toBeTruthy();
+  return resposta.json();
+}
+
+async function preparar(request: APIRequestContext, territorial = false) {
+  const email = `queima-${randomUUID()}@agricycle.local`;
+  const admin = await post(request, "/api/autenticacao/entrar", { email: "admin@agricycle.local", senha: "AdminP03!" });
+  await post(request, "/api/admin/usuarios", { nome: "Assistente da Queima", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" }, admin.token);
+  const temporario = await post(request, "/api/autenticacao/entrar", { email, senha: "Temporaria123!" });
+  await post(request, "/api/autenticacao/trocar-senha-temporaria", { senhaAtual: "Temporaria123!", novaSenha: "Definitiva123!" }, temporario.token);
+  const { token } = await post(request, "/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
+  const projeto = await post(request, "/api/trabalho/projetos", { nome: "Queima agrícola", versaoEsperada: 0, chaveIdempotente: randomUUID() }, token);
+  const fazenda = await post(request, `/api/trabalho/projetos/${projeto.id}/fazendas`, {
+    nome: "Fazenda da Queima", produtor: "", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso",
+    talhoes: territorial ? [{ nome: "Norte", area: "5" }, { nome: "Sul", area: "5" }] : [], versaoEsperada: 1, chaveIdempotente: randomUUID(),
+  }, token);
+  const inventario = await post(request, `/api/trabalho/fazendas/${fazenda.id}/inventarios`, {
+    nome: "Safra da Queima", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: territorial ? "COM_TALHOES" : "SEM_TALHOES",
+    talhaoIds: territorial ? fazenda.talhoes.map((t: { id: string }) => t.id) : [],
+    condicaoClimatica: "WARM", solo: { ph: "6.2", fonte: "Laudo de solo da regressão" },
+    versaoEsperada: 1, chaveIdempotente: randomUUID(),
+  }, token);
+  return { email, token, inventario };
+}
+
+async function iniciar(page: Page, email: string) {
+  await page.goto("/");
+  await page.getByLabel("E-mail", { exact: true }).fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir inventário Safra da Queima", exact: true }).click();
+  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Queima da safra");
+  await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
+  await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
+  await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
+  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByLabel("Produção colhida", { exact: true }).fill("6");
+  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await page.getByLabel("Situação da etapa", { exact: true }).selectOption("NAO_OCORREU");
+}
+
+test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro", async ({ page, request }, testInfo) => {
+  const erros: string[] = [];
+  page.on("pageerror", erro => erros.push(erro.message));
+  const { email } = await preparar(request);
+  await iniciar(page, email);
+  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await page.getByLabel("Situação da queima", { exact: true }).selectOption("INFORMADO");
+  await page.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0,5");
+  await page.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
+  await page.getByLabel("Tipo de resíduo queimado", { exact: true }).selectOption("MAIZE_RESIDUES");
+  await page.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
+  await page.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro de campo da queima");
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-formulario-${testInfo.project.name}.png`) });
+  await page.screenshot({ path: testInfo.outputPath(`queima-tela-${testInfo.project.name}.png`), fullPage: true });
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
+  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveValue("Registro de campo da queima");
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
+  await expect(resultado).toContainText("36,800000 kg CO");
+  await expect(resultado).toContainText("1,080000 kg CH₄");
+  await expect(resultado).toContainText("0,028000 kg N₂O");
+  await expect(resultado).toContainText("1,000000 kg NOx");
+  await expect(resultado).toContainText("Por evento de queima");
+  await expect(resultado).not.toContainText("G212");
+  await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(resultado).toContainText("Registro de campo da queima");
+  await resultado.screenshot({ path: testInfo.outputPath(`queima-resultado-${testInfo.project.name}.png`) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  expect(erros).toEqual([]);
+});
+
+test("valida a área ocupada e combina queima em um Talhão com ausência em outro", async ({ page, request }, testInfo) => {
+  const { email } = await preparar(request, true);
+  await iniciar(page, email);
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  for (const nome of ["Norte", "Sul"]) {
+    await page.getByRole("checkbox", { name: nome, exact: true }).check();
+    await page.getByLabel(`Área do Ciclo em ${nome}`, { exact: true }).fill("1");
+  }
+  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await page.getByLabel("Fonte territorial da queima", { exact: true }).selectOption("DISTRIBUIDA");
+  await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
+  const norte = page.getByRole("region", { name: "Queima em Norte", exact: true });
+  const sul = page.getByRole("region", { name: "Queima em Sul", exact: true });
+  await norte.getByLabel("Situação da queima", { exact: true }).selectOption("INFORMADO");
+  await norte.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("2");
+  await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
+  await norte.getByLabel("Tipo de resíduo queimado", { exact: true }).selectOption("MAIZE_RESIDUES");
+  await norte.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
+  await norte.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro do Norte");
+  await sul.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
+  await sul.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro do Sul sem queima");
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("área queimada");
+  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await norte.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0,5");
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-talhoes-${testInfo.project.name}.png`) });
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
+  await expect(resultado).toContainText("36,800000 kg CO");
+  await expect(resultado).toContainText("1,000000 kg NOx");
+  await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(resultado).toContainText("Norte");
+  await expect(resultado).toContainText("Registro do Norte");
+  await expect(resultado).toContainText("produção: 6 t");
+  await resultado.screenshot({ path: testInfo.outputPath(`queima-territorial-resultado-${testInfo.project.name}.png`) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("migra o registro anterior preservando a origem e pede os dados que faltam", async ({ page, request }, testInfo) => {
+  const { email, token, inventario } = await preparar(request);
+  await iniciar(page, email);
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  const headers = { Authorization: `Bearer ${token}` };
+  const lista = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers });
+  expect(lista.ok()).toBeTruthy();
+  const ciclo = (await lista.json()).ciclos[0];
+  const documento = { ...ciclo.documento, schemaVersao: 4, contextoAmbiental: {
+    areaQueimadaHa: { valor: "0.5", unidade: "ha", escala: 6 }, tipoResiduoQueimado: "MAIZE_RESIDUES",
+    origens: { areaQueimadaHa: "Medição de área anterior", tipoResiduoQueimado: "Registro de resíduos anterior" },
+  } };
+  const legado = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
+    documento, versaoEsperada: ciclo.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID(),
+  } });
+  expect(legado.ok(), await legado.text()).toBeTruthy();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await page.getByRole("button", { name: "Migrar registro de queima", exact: true }).click();
+  await expect(page.getByLabel("Área efetivamente queimada (ha)", { exact: true })).toHaveValue("0,5");
+  await expect(page.getByLabel("Tipo de resíduo queimado", { exact: true })).toHaveValue("MAIZE_RESIDUES");
+  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Categoria dos fatores de emissão", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveValue("Medição de área anterior; Registro de resíduos anterior");
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("massa seca");
+  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await page.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
+  await page.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
+  const salvo = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers });
+  const migrado = (await salvo.json()).documento;
+  expect(migrado.schemaVersao).toBe(6);
+  expect(migrado.contextoAmbiental.areaQueimadaHa).toBeUndefined();
+  expect(migrado.contextoAmbiental.tipoResiduoQueimado).toBeUndefined();
+  await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-migrada-${testInfo.project.name}.png`) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ })).toContainText("36,800000 kg CO");
+});

@@ -61,14 +61,16 @@ async function preencherContextoCiclo(page: Page) {
   await contexto.getByLabel("Fonte do nitrogênio do pastejo SO", { exact: true }).fill("Declaração de pastejo SO do Ciclo");
   await contexto.getByLabel("Fração de resíduos removida (fração)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da fração de resíduos removida", { exact: true }).fill("Registro de resíduos do Ciclo");
-  await contexto.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0");
-  await contexto.getByLabel("Fonte da área efetivamente queimada", { exact: true }).fill("Registro de queima do Ciclo");
   await contexto.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da perda de carbono do solo", { exact: true }).fill("Balanço de carbono do Ciclo");
   await contexto.getByLabel("Área de solo orgânico (ha)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da área de solo orgânico", { exact: true }).fill("Cadastro de solo do Ciclo");
   await contexto.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("12");
   await contexto.getByLabel("Fonte da relação C/N da matéria orgânica", { exact: true }).fill("Análise de matéria orgânica 2026");
+  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
+  await page.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro de queima do Ciclo");
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
   return contexto;
 }
 

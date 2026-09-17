@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { OrigemResultado, ResultadoMotor, textoBloqueio, situacaoMotor } from "./ResultadosCiclo";
-import type { CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado } from "./types";
-import type { SnapshotCiclo } from "./ciclosApi";
+import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado } from "./types";
+import type { ComposicoesLegadasSnapshot, SnapshotCiclo } from "./ciclosApi";
 
 const snapshot: SnapshotCiclo = {
   id: "snapshot-ambiental",
@@ -95,5 +95,87 @@ describe("resultados de Carbono do Ciclo", () => {
     expect(lucZeroHtml).toContain("Não exigida para taxa zero");
     expect(lucZeroHtml).toContain("Taxa zero informada explicitamente.");
     expect(lucZeroHtml).not.toContain("D227");
+  });
+});
+
+const resultadoBiomassa: BiomassaQueimadaResultado = {
+  versaoMotor: "biomassa-v1", areaQueimadaHa: 0.5, massaCombustivelKgHa: 1000, tipoResiduo: "MAIZE_RESIDUES",
+  nomeTipoResiduo: "Resíduo de milho", categoriaFatorEmissao: "AGRICULTURAL_RESIDUES", nomeCategoriaFatorEmissao: "Resíduos agrícolas",
+  fatorCombustao: 0.8, fatoresEmissao: { co2GKg: 1515, coGKg: 92, ch4GKg: 2.7, n2oGKg: 0.07, noxGKg: 2.5 }, massaQueimadaKg: 400,
+  emissoes: { co2BiogenicoKg: 0, coKg: 36.8, ch4Kg: 1.08, n2oKg: 0.028, noxKg: 1 }, detalhes: [],
+  alertas: ["CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.", "NOx preservado como saida do bloco; no LCI a linha consolidada aparece rotulada como NO2."],
+};
+
+describe("resultados da queima de biomassa", () => {
+  it("mostra cada espécie no compartimento do ar e preserva o zero biogênico", () => {
+    const html = renderToStaticMarkup(createElement(ResultadoMotor, {
+      motor: "BIOMASSA_QUEIMADA", resultado: resultadoBiomassa, contribuicoes: [
+        { id: "co2", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "CO2_BIOGENICO_AR", quantidadeAbsoluta: 0, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "CO2", compartimento: "AR" },
+        { id: "co", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "CO_AR", quantidadeAbsoluta: 36.8, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "CO", compartimento: "AR" },
+        { id: "ch4", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "CH4_AR", quantidadeAbsoluta: 1.08, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "CH4", compartimento: "AR" },
+        { id: "n2o", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "N2O_AR", quantidadeAbsoluta: 0.028, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "N2O", compartimento: "AR" },
+        { id: "nox", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "NOX_AR", quantidadeAbsoluta: 1, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "NOx", compartimento: "AR" },
+      ],
+    }));
+    expect(html).toContain("0,000000 kg CO₂");
+    expect(html).toContain("36,800000 kg CO");
+    expect(html).toContain("1,080000 kg CH₄");
+    expect(html).toContain("0,028000 kg N₂O");
+    expect(html).toContain("1,000000 kg NOx");
+    expect(html).not.toContain("1,000000 kg NO₂");
+    expect(html).toContain("Resíduo de milho");
+    expect(html).toContain("Resíduos agrícolas");
+    expect(html).toContain("CO₂ biogênico preservado como zero");
+    expect(html).toContain("NOx da queima permanece separado de NO₂");
+    expect(html).not.toContain("G212");
+  });
+
+  it("mostra composições legadas por origem sem somá-las novamente nem expor códigos de planilha", () => {
+    const composicoesLegadas: ComposicoesLegadasSnapshot = {
+      versao: "composicoes-legadas-v1", papel: "PROJECAO_LEGADA", regraNoX: "NO2 + NOx",
+      D798: { regra: "NO2 + NOx", situacao: "ATUAL", componentesObrigatorios: 2, somaNumericaLegada: 2,
+        unidadeSoma: "BASES_DISTINTAS", validacao: "PENDENTE_UNIDADE_FONTE", alerta: "A soma legada preserva unidades de fonte distintas e não é subtotal canônico.", componentes: [
+        { motor: "NO2", substancia: "NO2", quantidadeFonte: 1, unidade: "kg/ha", baseTemporal: "CICLO", origem: "NO2", snapshotId: "no2-1" },
+        { motor: "BIOMASSA_QUEIMADA", substancia: "NOx", quantidadeFonte: 1, unidade: "kg", baseTemporal: "EVENTO", origem: "BIOMASSA_QUEIMADA", snapshotId: "queima-1" },
+      ] },
+      D797: { regra: "N2O + biomassa", situacao: "PENDENTE", componentesObrigatorios: 2, componentes: [] },
+    };
+    const html = renderToStaticMarkup(createElement(ResultadoMotor, {
+      motor: "BIOMASSA_QUEIMADA", resultado: resultadoBiomassa, composicoesLegadas,
+    }));
+    expect(html).toContain("Composição legada de óxidos de nitrogênio");
+    expect(html).toContain("Composição legada de N₂O");
+    expect(html).toContain("NO₂ + NOx");
+    expect(html).toContain("Por evento de queima");
+    expect(html).toContain("não entra nos totais");
+    expect(html).toContain("unidades de fonte distintas");
+    expect(html).toContain("kg/ha");
+    expect(html).not.toContain("composicoes-legadas-v1");
+    expect(html).not.toContain("D798");
+    expect(html).not.toContain("D797");
+    expect(html).not.toContain("PROJECAO_LEGADA");
+  });
+
+});
+
+describe("origem da queima", () => {
+  it("detalha Talhão, massa, espécie e categoria sem expor enums", () => {
+    const biomassSnapshot: SnapshotCiclo = {
+      ...snapshot,
+      motor: "BIOMASSA_QUEIMADA",
+      contextoRevisao: { ...snapshot.contextoRevisao, talhoes: [{ id: "talhao-1", fazendaId: "fazenda-1", nome: "Norte", area: "5", versao: 1 }] },
+      adaptacao: { areaHa: 1, producaoTon: null, origensQueima: [{ tipo: "QUEIMA", id: "ocorrencia-1", declaracao: "INFORMADO", talhaoId: "talhao-1", fonte: "Registro de campo da queima", areaQueimadaHa: { valor: "0.5", unidade: "ha", escala: 6 }, massaCombustivelKgHa: { valor: "1000", unidade: "kg/ha", escala: 6 }, massaQueimadaKg: 400, tipoResiduo: "MAIZE_RESIDUES", nomeTipoResiduo: "Resíduo de milho", categoriaFatorEmissao: "AGRICULTURAL_RESIDUES", nomeCategoriaFatorEmissao: "Resíduos agrícolas" }] },
+      resultado: resultadoBiomassa,
+    };
+    const html = renderToStaticMarkup(createElement(OrigemResultado, { snapshot: biomassSnapshot }));
+    expect(html).toContain("Origem da queima");
+    expect(html).toContain("Norte");
+    expect(html).toContain("Registro de campo da queima");
+    expect(html).toContain("0,500000 ha");
+    expect(html).toContain("1.000,000000 kg/ha");
+    expect(html).toContain("400,000000 kg");
+    expect(html).toContain("Resíduo de milho");
+    expect(html).not.toContain("MAIZE_RESIDUES");
+    expect(html).not.toContain("AGRICULTURAL_RESIDUES");
   });
 });

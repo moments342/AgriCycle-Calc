@@ -26,7 +26,7 @@ describe("contexto ambiental do Ciclo", () => {
       tipoSoloOrganico: "GRASSLAND", tipoResiduoQueimado: "MAIZE_RESIDUES", origens: { tipoSoloOrganico: "Cadastro do solo", tipoResiduoQueimado: "Registro da queima" },
     }, alterar: () => undefined }));
     expect(html).toContain("Pastagem");
-    expect(html).toContain("Resíduos de milho");
+    expect(html).not.toContain("Tipo de resíduo queimado");
     expect(html).not.toContain(">GRASSLAND<");
     expect(html).not.toContain(">MAIZE_RESIDUES<");
   });

@@ -241,6 +241,7 @@ class ExecucaoNitrogenioCiclo {
                 .put("producaoTon", producao).put("produtividadeTonHa", producao.divide(area, 12, RoundingMode.HALF_UP))
                 .put("entradaDisponivelPorEscopo", true);
         agregado.remove("entrada");
+        agregado.remove("queima");
         agregado.set("origensAplicacoes", aplicacoes);
         agregado.set("origensAmbientais", ambientais);
         return agregado;

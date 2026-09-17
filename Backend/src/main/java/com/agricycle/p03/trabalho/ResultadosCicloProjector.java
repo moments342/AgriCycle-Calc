@@ -3,6 +3,7 @@ package com.agricycle.p03.trabalho;
 import com.agricycle.p03.emissoes.ResultadoEmissaoProjector;
 import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
+import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaResultado;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -41,6 +42,7 @@ class ResultadosCicloProjector {
             snapshot.set("adaptacao", adaptacao);
             if (adaptacao.has("origensAplicacoes")) snapshot.set("origens", adaptacao.path("origensAplicacoes"));
             if (adaptacao.has("origensAmbientais")) snapshot.set("origensAmbientais", adaptacao.path("origensAmbientais"));
+            if (adaptacao.has("origensQueima")) snapshot.set("origensQueima", adaptacao.path("origensQueima"));
         }
         if (dependencias != null) snapshot.set("dependencias", dependencias);
         ArrayNode normalizadas = snapshot.putArray("aplicacoesNormalizadas");
@@ -99,6 +101,92 @@ class ResultadosCicloProjector {
         return contribuicaoMotor(snapshotId, ciclo, revisao, motor, versaoMotor, versaoAdaptador, codigoFluxo,
                 substancia, quantidade, unidade, baseTemporal, area, producao, compartimento, subcompartimento,
                 "EMISSAO", "SAIDA", "ciclo-nitrogenio-fluxo-v1");
+    }
+
+    List<ObjectNode> contribuicoesBiomassa(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                           String motor, String versao, BiomassaQueimadaResultado resultado) {
+        var emissoes = resultado.emissoes();
+        var fluxos = List.of(
+                new FluxoBiomassa("CO2_BIOMASSA_AR", "CO2", emissoes.co2BiogenicoKg()),
+                new FluxoBiomassa("CO_BIOMASSA_AR", "CO", emissoes.coKg()),
+                new FluxoBiomassa("CH4_BIOMASSA_AR", "CH4", emissoes.ch4Kg()),
+                new FluxoBiomassa("N2O_BIOMASSA_AR", "N2O", emissoes.n2oKg()),
+                new FluxoBiomassa("NOX_BIOMASSA_AR", "NOx", emissoes.noxKg()));
+        return fluxos.stream().map(fluxo -> contribuicaoMotor(snapshotId, ciclo, revisao, motor, versao,
+                AdaptadorBiomassaQueimadaCiclo.VERSAO, fluxo.codigo(), fluxo.substancia(), fluxo.quantidade(),
+                "kg", "EVENTO", area(ciclo), producao(ciclo), "AR", "NAO_ESPECIFICADO", "EMISSAO", "SAIDA",
+                AdaptadorBiomassaQueimadaCiclo.VERSAO_MAPEAMENTO)).toList();
+    }
+
+    private record FluxoBiomassa(String codigo, String substancia, BigDecimal quantidade) { }
+
+    ObjectNode composicoesLegadas(Object resultadoNo2, UUID snapshotNo2, Object resultadoN2o, UUID snapshotN2o,
+                                  BiomassaQueimadaResultado biomassa, UUID snapshotBiomassa) {
+        ObjectNode composicoes = json.createObjectNode().put("versao", "composicoes-legadas-v1")
+                .put("papel", "PROJECAO_LEGADA").put("regraNoX", "NOx permanece distinto de NO2");
+        List<ObjectNode> d798 = new ArrayList<>();
+        if (resultadoNo2 instanceof No2Resultado no2)
+            d798.add(componente("NO2", "NO2", no2.emissaoNo2KgHa(), "CICLO", "D54", "NO2_AR", "kg/ha", snapshotNo2));
+        if (biomassa != null)
+            d798.add(componente("BIOMASSA_QUEIMADA", "NOx", biomassa.emissoes().noxKg(), "EVENTO", "G216", "NOX_BIOMASSA_AR", snapshotBiomassa));
+        List<ObjectNode> d797 = new ArrayList<>();
+        if (resultadoN2o instanceof N2OArResultado n2o) {
+            ObjectNode n2oComponente = componente("N2O_AR", "N2O", n2o.n2oTotalKg(), "ANUAL", "E96+E153", "N2O_AR", snapshotN2o);
+            n2oComponente.put("formulaInterna", "E96 + E153");
+            ArrayNode internos = n2oComponente.putArray("componentesInternos");
+            internos.add(componente("N2O_AR_DIRETO", "N2O", n2o.n2oDiretoKg(), "ANUAL", "E96", "N2O_AR_DIRETO", snapshotN2o));
+            internos.add(componente("N2O_AR_INDIRETO", "N2O", n2o.n2oIndiretoKg(), "ANUAL", "E153", "N2O_AR_INDIRETO", snapshotN2o));
+            d797.add(n2oComponente);
+        }
+        if (biomassa != null)
+            d797.add(componente("BIOMASSA_QUEIMADA", "N2O", biomassa.emissoes().n2oKg(), "EVENTO", "G215", "N2O_BIOMASSA_AR", snapshotBiomassa));
+        composicoes.set("D798", composicao("NO2 + NOx", d798));
+        composicoes.set("D797", composicao("N2O + biomassa", d797));
+        return composicoes;
+    }
+
+    private ObjectNode componente(String motor, String substancia, BigDecimal quantidade, String baseTemporal,
+                                  String campoOrigem, String codigoFluxo, UUID snapshotId) {
+        return componente(motor, substancia, quantidade, baseTemporal, campoOrigem, codigoFluxo, "kg", snapshotId);
+    }
+
+    private ObjectNode componente(String motor, String substancia, BigDecimal quantidade, String baseTemporal,
+                                  String campoOrigem, String codigoFluxo, String unidade, UUID snapshotId) {
+        return json.createObjectNode().put("motor", motor).put("substancia", substancia).put("quantidadeFonte", quantidade)
+                .put("unidade", unidade).put("baseTemporal", baseTemporal).put("campoOrigem", campoOrigem)
+                .put("codigoFluxo", codigoFluxo).put("papel", "PROJECAO_LEGADA")
+                .set("snapshotId", snapshotId == null ? com.fasterxml.jackson.databind.node.NullNode.getInstance() : json.getNodeFactory().textNode(snapshotId.toString()));
+    }
+
+    private ObjectNode composicao(String regra, List<ObjectNode> componentes) {
+        ObjectNode resultado = json.createObjectNode().put("regra", regra)
+                .put("situacao", componentes.size() >= 2 ? "ATUAL" : "PENDENTE")
+                .put("componentesObrigatorios", 2);
+        ArrayNode itens = resultado.putArray("componentes"); componentes.forEach(itens::add);
+        if (componentes.size() >= 2) {
+            boolean mesmaUnidade = componentes.stream().map(n -> n.path("unidade").asText()).distinct().count() == 1;
+            boolean mesmaBaseTemporal = componentes.stream().map(n -> n.path("baseTemporal").asText()).distinct().count() == 1;
+            resultado.put("somaNumericaLegada", componentes.stream()
+                            .map(n -> n.path("quantidadeFonte").decimalValue()).reduce(BigDecimal.ZERO, BigDecimal::add))
+                    .put("unidadeSoma", "BASES_DISTINTAS")
+                    .put("validacao", !mesmaUnidade ? "PENDENTE_UNIDADE_FONTE"
+                            : !mesmaBaseTemporal ? "PENDENTE_TEMPORALIDADE_FONTE" : "PROJECAO_LEGADA");
+            String alerta = !mesmaUnidade
+                    ? "A soma legada preserva unidades de fonte distintas e não é subtotal canônico."
+                    : !mesmaBaseTemporal
+                    ? "A soma legada preserva bases temporais distintas e não é subtotal canônico."
+                    : "A soma legada é uma projeção rastreável e não uma contribuição canônica adicional.";
+            resultado.put("alerta", alerta);
+        } else {
+            resultado.put("validacao", "PENDENTE_COMPONENTE_OBRIGATORIO");
+        }
+        return resultado;
+    }
+
+    private BigDecimal area(CiclosService.Ciclo ciclo) { return new BigDecimal(ciclo.documento().area().valor()); }
+    private BigDecimal producao(CiclosService.Ciclo ciclo) {
+        BigDecimal valor = new BigDecimal(ciclo.documento().producaoTotal().valor());
+        return "kg".equals(ciclo.documento().producaoTotal().unidade()) ? valor.movePointLeft(3) : valor;
     }
 
     private ObjectNode contribuicaoMotor(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,

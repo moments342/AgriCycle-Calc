@@ -2,6 +2,8 @@ package com.agricycle.p03.trabalho;
 
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
+import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaResultado;
+import com.agricycle.p03.emissoes.biomassaqueimada.MotorBiomassaQueimada;
 import com.agricycle.p03.emissoes.no2.*;
 import com.agricycle.p03.emissoes.nitrateleaching.*;
 import com.agricycle.p03.emissoes.n2oar.*;
@@ -17,9 +19,9 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final String GRAFO = "mvp-carbono-v1";
-    private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC");
-    private static final List<String> NAO_INTEGRADAS = List.of("Biomassa queimada", "Fósforo para água", "Metais pesados", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
+    private static final String GRAFO = "mvp-queima-v1";
+    private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC");
+    private static final List<String> NAO_INTEGRADAS = List.of("Fósforo para água", "Metais pesados", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
@@ -35,16 +37,19 @@ public class ResultadosCicloService {
     private final AdaptadorCo2FossilCiclo adaptadorCo2;
     private final AdaptadorLucBrlucCiclo adaptadorLuc;
     private final ExecucaoCarbonoCiclo executorCarbono;
+    private final AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa;
+    private final ExecucaoBiomassaQueimadaCiclo executorBiomassa;
     public ResultadosCicloService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             AdaptadorAmoniaCiclo adaptador, ExecucaoAmoniaCiclo executor, ResultadosCicloProjector projector,
             AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
-            AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono) {
+            AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
+            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa) {
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador;
         this.executor = executor; this.projector = projector; this.adaptadorNo2 = adaptadorNo2; this.executorNo2 = executorNo2;
         this.adaptadorNitrogenio = adaptadorNitrogenio; this.executorNitrogenio = executorNitrogenio;
         this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
-        this.executorCarbono = executorCarbono;
+        this.executorCarbono = executorCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
     }
 
     @Transactional
@@ -56,7 +61,8 @@ public class ResultadosCicloService {
                 throw new ApiException(HttpStatus.CONFLICT, "Ciclo ou Revisão mudou. Confira os dados antes de concluir.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
             UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
-            UUID carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
+            UUID no2Id = UUID.randomUUID(), n2oId = UUID.randomUUID();
+            UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
             Instant instante = Instant.now();
             AdaptadorAmoniaCiclo.Plano planoAmonia = null;
             ExecucaoAmoniaCiclo.Tentativa amonia;
@@ -112,8 +118,17 @@ public class ResultadosCicloService {
                     luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, erro.getMessage());
                 }
             }
+            AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
+            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa;
+            try {
+                planoBiomassa = adaptadorBiomassa.planejar(ciclo.documento(), revisao);
+                biomassa = executorBiomassa.executar(planoBiomassa);
+            } catch (ApiException | IllegalArgumentException erro) {
+                biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
+                        null, json.createArrayNode(), List.of(), null, erro.getMessage(), false);
+            }
             if (planoAmonia == null && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
-                    && planoCarbon == null && planoCo2 == null && planoLuc == null)
+                    && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal())
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, amonia.erro() == null ? nitrogenio.nitrate().erro() : amonia.erro());
             long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
             var lote = novoLote(loteId, ciclo, revisao, usuario, comando, documentoVersao, instante);
@@ -126,7 +141,7 @@ public class ResultadosCicloService {
             }
             salvarAvaliacao(loteId, "AMONIA", planoAmonia != null, amonia.resultado() != null, amonia.erro(), planoAmonia == null ? null : amoniaId, json.createArrayNode());
             var depAmonia = dependenciaAmonia(planoAmonia == null ? null : amoniaId, amonia);
-            if (no2 != null) registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, "NO2", no2.versaoMotor(), no2.adaptacao(), no2.resultado(), no2.erro(), no2.invocacaoReal(), completarDependencias(no2.dependencias(), depAmonia), no2.subexecucoes(), snapshots);
+            if (no2 != null) registrarMotor(no2Id, loteId, usuario.id(), instante, ciclo, revisao, "NO2", no2.versaoMotor(), no2.adaptacao(), no2.resultado(), no2.erro(), no2.invocacaoReal(), completarDependencias(no2.dependencias(), depAmonia), no2.subexecucoes(), snapshots);
             else salvarAvaliacao(loteId, "NO2", false, false, "NO₂ depende de Amônia válida no mesmo escopo. " + Objects.toString(amonia.erro(), ""), null, depAmonia);
             registrarNitrogenio(nitrateId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.nitrate(), snapshots, json.createArrayNode());
             var depsN2o = depAmonia.deepCopy();
@@ -134,7 +149,7 @@ public class ResultadosCicloService {
                     .put("campo", "resultado.nitratoTotalTecnicoKgNo3TalhaoAno").put("unidade", "kg NO3/ano").put("baseTemporal", "ANUAL")
                     .put("situacao", nitrogenio.nitrate().resultado() != null ? "ATUAL" : "BLOQUEADO");
             if (nitrogenio.nitrate().invocacaoReal()) depNitrate.put("snapshotId", nitrateId.toString());
-            registrarNitrogenio(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.n2o(), snapshots, depsN2o);
+            registrarNitrogenio(n2oId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.n2o(), snapshots, depsN2o);
             if (carbon != null) registrarMotor(carbonId, loteId, usuario.id(), instante, ciclo, revisao, carbon.motor(), carbon.versaoMotor(), carbon.adaptacao(), carbon.resultado(), carbon.erro(), carbon.invocacaoReal(), json.createArrayNode(), carbon.subexecucoes(), snapshots);
             else if (carbonDeclarado) salvarAvaliacao(loteId, "CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Não há contexto de Carbon Uptake aplicável neste Documento.", null, json.createArrayNode());
             else salvarAvaliacao(loteId, "CARBON_UPTAKE", false, false, "Informe o contexto de produção fresca e sua fonte.", null, json.createArrayNode());
@@ -143,6 +158,18 @@ public class ResultadosCicloService {
             else salvarAvaliacao(loteId, "CO2_FOSSIL", false, false, "Informe uma fonte de CO2 fóssil ou declare sua ausência.", null, json.createArrayNode());
             if (luc != null) registrarMotor(lucId, loteId, usuario.id(), instante, ciclo, revisao, luc.motor(), luc.versaoMotor(), luc.adaptacao(), luc.resultado(), luc.erro(), luc.invocacaoReal(), json.createArrayNode(), luc.subexecucoes(), snapshots);
             else salvarAvaliacao(loteId, "LUC_BRLUC", false, false, "Informe uma taxa externa BRLUC ou declare o dado pendente.", null, json.createArrayNode());
+            if (biomassa.invocacaoReal()) {
+                if (biomassa.adaptacao() != null)
+                    biomassa.adaptacao().set("composicoesLegadas", projector.composicoesLegadas(
+                            no2 == null ? null : no2.resultado(), no2 != null && no2.invocacaoReal() ? no2Id : null,
+                            nitrogenio.n2o().resultado(), nitrogenio.n2o().invocacaoReal() ? n2oId : null,
+                            biomassa.resultado(), biomassaId));
+                registrarMotor(biomassaId, loteId, usuario.id(), instante, ciclo, revisao, biomassa.motor(), biomassa.versaoMotor(), biomassa.adaptacao(), biomassa.resultado(), biomassa.erro(), true, json.createArrayNode(), biomassa.subexecucoes(), snapshots);
+            } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
+                salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", "NAO_APLICAVEL", false, false, "A ocorrência de queima foi declarada como não ocorrida.", null, json.createArrayNode());
+            } else {
+                salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", false, false, biomassa.erro() == null ? "Informe uma ocorrência canônica de queima para calcular Biomassa queimada." : biomassa.erro(), null, json.createArrayNode());
+            }
             var concluido = ciclos.concluir(usuario, ciclo, revisao);
             comandos.auditar(cicloId, "CONCLUIR_CICLO", usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotIds", snapshots));
             return new Conclusao(concluido, lote);
@@ -157,13 +184,16 @@ public class ResultadosCicloService {
                 .put("iniciadoEm", instante.toString()).put("finalizadoEm", Instant.now().toString());
         lote.set("capacidadesNaoIntegradas", json.valueToTree(NAO_INTEGRADAS));
         lote.putObject("versoesMotores").put("AMONIA", MotorAmoniaBr.VERSAO).put("NO2", MotorNo2.VERSAO).put("NITRATE_LEACHING", MotorNitrateLeaching.VERSAO).put("N2O_AR", MotorN2OAr.VERSAO)
+                .put("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO)
                 .put("CARBON_UPTAKE", com.agricycle.p03.emissoes.carbonouptake.MotorCarbonUptake.VERSAO)
                 .put("CO2_FOSSIL", com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil.VERSAO)
                 .put("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO);
         lote.putObject("versoesAdaptadores").put("AMONIA", AdaptadorAmoniaCiclo.VERSAO).put("NO2", AdaptadorNo2Ciclo.VERSAO).put("NITRATE_LEACHING", AdaptadorNitrogenioCiclo.VERSAO).put("N2O_AR", AdaptadorNitrogenioCiclo.VERSAO)
+                .put("BIOMASSA_QUEIMADA", AdaptadorBiomassaQueimadaCiclo.VERSAO)
                 .put("CARBON_UPTAKE", AdaptadorCarbonUptakeCiclo.VERSAO).put("CO2_FOSSIL", AdaptadorCo2FossilCiclo.VERSAO).put("LUC_BRLUC", AdaptadorLucBrlucCiclo.VERSAO);
         var dependencias = lote.putObject("dependencias");
         dependencias.putArray("AMONIA"); dependencias.putArray("NITRATE_LEACHING"); dependencias.putArray("NO2").add("AMONIA"); dependencias.putArray("N2O_AR").add("AMONIA").add("NITRATE_LEACHING");
+        dependencias.putArray("BIOMASSA_QUEIMADA");
         dependencias.putArray("CARBON_UPTAKE"); dependencias.putArray("CO2_FOSSIL"); dependencias.putArray("LUC_BRLUC");
         var catalogos = lote.putObject("versoesCatalogos").put("fatoresRegionais", revisao.contexto().path("versaoRegional").asText());
         revisao.contexto().path("catalogos").fields().forEachRemaining(c -> catalogos.put(c.getKey(), c.getValue().path("versao").asText()));
@@ -180,7 +210,11 @@ public class ResultadosCicloService {
             if (adaptacao != null) adaptacao.set("dependencias", dependencias.deepCopy());
             salvarSnapshot(projector.snapshotMotor(id, loteId, autorId, instante, ciclo, revisao, motor, versao, adaptacao, resultado, erro, dependencias, subexecucoes));
             snapshots.add(id);
-            if (resultado != null) salvarContribuicao(projector.contribuicaoMotor(id, ciclo, revisao, motor, versao, resultado, subexecucoes));
+            if (resultado != null) {
+                if (resultado instanceof BiomassaQueimadaResultado biomassa)
+                    projector.contribuicoesBiomassa(id, ciclo, revisao, motor, versao, biomassa).forEach(this::salvarContribuicao);
+                else salvarContribuicao(projector.contribuicaoMotor(id, ciclo, revisao, motor, versao, resultado, subexecucoes));
+            }
         }
         salvarAvaliacao(loteId, motor, invocado, resultado != null, erro, invocado ? id : null, dependencias);
     }

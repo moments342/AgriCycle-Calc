@@ -8,6 +8,7 @@ import { AplicacaoAgricola, unidadesAplicacao, DecimalAgricola, nomesGruposAnima
 import { ConclusaoCiclo, PreviaCiclos } from "./ResultadosCiclo";
 import { Dialogo } from "./Organizacao";
 import { OcupacaoCiclo, tiposOcupacao } from "./OcupacaoCiclo";
+import { QueimaCicloForm, ResumoQueima } from "./QueimaCiclo";
 
 export type GuardarSaida = (guardar: (() => Promise<boolean>) | null) => void;
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente.";
@@ -145,7 +146,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     }}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
     {confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p>Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
-    <nav className="mt-cycle-tabs" aria-label="Preenchimento do Ciclo">{[["CULTURA", "Cultura e período"], ["PRODUCAO", "Produção"], ["ETAPAS", "Etapas agrícolas"]].map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "step" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>
+    <nav className="mt-cycle-tabs" aria-label="Preenchimento do Ciclo">{[["CULTURA", "Cultura e período"], ["PRODUCAO", "Produção"], ["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa"]].map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "step" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura || conclusaoPendente}>
       {secao === "CULTURA" && <><legend>Cultura e período</legend><div className="mt-form-grid">
         <label className="mt-wide">Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
@@ -159,6 +160,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
           contextoCarbono={documento.contextoCarbono ?? {}} alterarCarbono={contextoCarbono => alterar({ ...documento, contextoCarbono })} /></>}
       {secao === "PRODUCAO" && <><legend>Produção</legend><Producao documento={documento} inventario={inventario} alterar={alterar}
         totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} /></>}
+      {secao === "QUEIMA" && <><legend>Queima de biomassa</legend><QueimaCicloForm documento={documento} inventario={inventario} alterar={alterar} /></>}
       {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend><div className="mt-actions mt-stage-add"><Selecao rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><button onClick={adicionarEtapa}>Adicionar etapa</button></div>
         {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => <div className="mt-stage-nav" key={e.id}>
           <button aria-current={etapa?.id === e.id ? "step" : undefined} onClick={() => { setEtapaId(e.id); void navegar("ETAPA:" + e.id); }}>{posicao + 1}. {e.nome || etapasAgricolas[e.tipo]}</button>
@@ -263,10 +265,9 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
     <section aria-label="Água, raiz e nitrogênio"><h4>Água, raiz e nitrogênio</h4><div className="mt-form-grid">
       {definicoesMedidaContexto.slice(0, 7).map(definicao => <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
     </div></section>
-    <section aria-label="Resíduos, queima e solo orgânico"><h4>Resíduos, queima e solo orgânico</h4><div className="mt-form-grid">
-      {definicoesMedidaContexto.slice(7).map(definicao => <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
+    <section aria-label="Resíduos e solo orgânico"><h4>Resíduos e solo orgânico</h4><div className="mt-form-grid">
+      {definicoesMedidaContexto.slice(7).filter(definicao => definicao.campo !== "areaQueimadaHa").map(definicao => <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
       <CampoContextoTexto contexto={contexto} campo="tipoSoloOrganico" rotulo="Tipo de solo orgânico" opcoes={tiposSoloOrganico} alterar={alterar} />
-      <CampoContextoTexto contexto={contexto} campo="tipoResiduoQueimado" rotulo="Tipo de resíduo queimado" opcoes={tiposResiduoQueimado} alterar={alterar} />
     </div></section>
     {contextoCarbono && alterarCarbono && <ContextoCarbonoCicloForm contexto={contextoCarbono} alterar={alterarCarbono} />}
   </section>;
@@ -358,7 +359,7 @@ function AreasTerritoriais({ documento, contexto, alterar }: { documento: Docume
   const parcelas = documento.areasTalhoes ?? [];
   const [remover, setRemover] = useState<string | null>(null);
   const idsComDados = [...new Set([...parcelas.map(p => p.talhaoId), ...(documento.producaoTerritorial?.parcelas.map(p => p.talhaoId) ?? []),
-    ...documento.etapas.flatMap(e => [...e.fonte.talhaoIds, ...(e.recortes?.map(r => r.talhaoId) ?? [])])])];
+    ...documento.etapas.flatMap(e => [...e.fonte.talhaoIds, ...(e.recortes?.map(r => r.talhaoId) ?? [])]), ...(documento.queima?.recortes.map(r => r.talhaoId) ?? [])])];
   const talhoes = [...contexto.talhoes, ...idsComDados.filter(id => !contexto.talhoes.some(t => t.id === id)).map(id => ({ id, nome: `Talhão fora do contexto (${id})`, area: "" }))];
   function selecionar(id: string, selecionado: boolean) {
     const ids = selecionado ? [...documento.talhaoIds, id] : documento.talhaoIds.filter(atual => atual !== id);
@@ -368,6 +369,7 @@ function AreasTerritoriais({ documento, contexto, alterar }: { documento: Docume
   function confirmarRemocao() {
     if (!remover) return;
     alterar({ ...documento, areasTalhoes: parcelas.filter(p => p.talhaoId !== remover),
+      queima: documento.queima ? { ...documento.queima, recortes: documento.queima.recortes.filter(r => r.talhaoId !== remover) } : undefined,
       producaoTerritorial: documento.producaoTerritorial ? { ...documento.producaoTerritorial, parcelas: documento.producaoTerritorial.parcelas.filter(p => p.talhaoId !== remover) } : undefined,
       etapas: documento.etapas.map(e => ({ ...e, fonte: { ...e.fonte, talhaoIds: e.fonte.talhaoIds.filter(id => id !== remover) },
         recortes: e.recortes?.filter(r => r.talhaoId !== remover) })) });
@@ -492,6 +494,7 @@ function ResumoDocumento({ titulo, documento, inventario }: { titulo: string; do
     {!!documento.ocupacoes?.length && <ul>{documento.ocupacoes.map(o => <li key={`${o.cicloId}/${o.talhaoId}`}>{tiposOcupacao[o.tipo]} · {o.talhaoId ? talhoes([o.talhaoId]) : "Fazenda"}<small> · Ciclo relacionado: {o.cicloId}</small></li>)}</ul>}
     {contextoResumo.length ? <section aria-label="Resumo dos dados ambientais do Ciclo"><h5>Dados ambientais do Ciclo</h5><ul>{contextoResumo.map(item => <li key={item}>{item}</li>)}</ul></section>
       : <p>Dados ambientais do Ciclo: nenhum ajuste informado; chuva, argila e Corg usam o contexto da Revisão ou do Talhão.</p>}
+    <section aria-label="Resumo da queima"><h5>Queima de biomassa</h5><ResumoQueima documento={documento} inventario={inventario} /></section>
     {documento.etapas.map(e => <div key={e.id}><strong>{e.nome} · {declaracoes[e.declaracao]}</strong><p>{etapasAgricolas[e.tipo]} · {e.fonte.modo === "CONSOLIDADA" ? "Fonte consolidada" : "Fonte distribuída"} · Talhões: {talhoes(e.fonte.talhaoIds)}</p>
       {e.solo && <p>pH da etapa: {e.solo.ph || "ausente"} · {e.solo.fonte || "Fonte pendente"}</p>}
       <ResumoEntradas entradas={e.entradas} />
