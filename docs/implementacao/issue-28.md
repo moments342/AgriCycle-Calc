@@ -84,6 +84,8 @@ Resultado por eixo: Standards com zero violações documentadas e um julgamento 
 
 Base da revisão de código: `3a6cf294b2ae391a1600c38029d02bd0c1aa5db7`. Mudanças locais anteriores de `.gitignore`, documentos e protótipos não pertencem a esta entrega.
 
-## Limite da entrega
+## Entrega local e publicação
 
-A implementação, os testes e o commit são locais na branch atual, conforme o escopo da issue. Não houve push, PR, merge, implantação, fechamento da issue ou alteração de quadro. Esta entrega não conclui os demais critérios do MVP #13.
+A etapa inicial concluiu implementação, testes e commit local na `main`, conforme o escopo original da issue, sem publicação ou alteração de trackers. O commit de implementação é [`8177787ee239de2974cef10084a1ab7cab5cf976`](https://github.com/moments342/AgriCycle-Calc/commit/8177787ee239de2974cef10084a1ab7cab5cf976).
+
+Em 17/09/2026, o usuário autorizou em seguida o push e a atualização da issue e de seu cartão no Trello. O registro dessa publicação e do aceite está na [issue #28](https://github.com/moments342/AgriCycle-Calc/issues/28) e no [cartão correspondente](https://trello.com/c/oOF7Lx63). A publicação preserva o código testado; esta atualização é documental. A entrega não inclui implantação nem conclui os demais critérios do MVP #13.
