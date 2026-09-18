@@ -1,0 +1,194 @@
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const backend = "http://127.0.0.1:18081";
+
+async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
+  const resposta = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  expect(resposta.ok(), await resposta.text()).toBeTruthy();
+  return resposta.json();
+}
+
+async function preparar(request: APIRequestContext, territorial = false, regiaoId = "UNIDADE_FEDERATIVA:Mato Grosso") {
+  const email = `erosao-${randomUUID()}@agricycle.local`;
+  const admin = await post(request, "/api/autenticacao/entrar", { email: "admin@agricycle.local", senha: "AdminP03!" });
+  await post(request, "/api/admin/usuarios", { nome: "Assistente da Erosão", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" }, admin.token);
+  const temporario = await post(request, "/api/autenticacao/entrar", { email, senha: "Temporaria123!" });
+  await post(request, "/api/autenticacao/trocar-senha-temporaria", { senhaAtual: "Temporaria123!", novaSenha: "Definitiva123!" }, temporario.token);
+  const { token } = await post(request, "/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
+  const projeto = await post(request, "/api/trabalho/projetos", { nome: "Erosão agrícola", versaoEsperada: 0, chaveIdempotente: randomUUID() }, token);
+  const fazenda = await post(request, `/api/trabalho/projetos/${projeto.id}/fazendas`, {
+    nome: "Fazenda da Erosão", produtor: "", areaTotal: "10", areaProdutiva: "10", regiaoId,
+    talhoes: territorial ? [{ nome: "Norte", area: "5" }, { nome: "Sul", area: "5" }] : [], versaoEsperada: 1, chaveIdempotente: randomUUID(),
+  }, token);
+  const inventario = await post(request, `/api/trabalho/fazendas/${fazenda.id}/inventarios`, {
+    nome: "Safra da Erosão", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: territorial ? "COM_TALHOES" : "SEM_TALHOES",
+    talhaoIds: territorial ? fazenda.talhoes.map((t: { id: string }) => t.id) : [],
+    condicaoClimatica: "WARM", solo: { ph: "6.2", fonte: "Laudo de solo da regressão" },
+    versaoEsperada: 1, chaveIdempotente: randomUUID(),
+  }, token);
+  return { email, token, inventario };
+}
+
+async function iniciar(page: Page, email: string) {
+  await page.goto("/");
+  await page.getByLabel("E-mail", { exact: true }).fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir inventário Safra da Erosão", exact: true }).click();
+  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Erosão da safra");
+  await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
+  await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
+  await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
+  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByLabel("Produção colhida", { exact: true }).fill("6");
+  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await page.getByLabel("Situação da etapa", { exact: true }).selectOption("NAO_OCORREU");
+}
+
+async function dadosErosao(page: Page) {
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("1000");
+  await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill("Medição sintética anual de campo");
+}
+
+async function dadosMetais(page: Page, negativo = false) {
+  await dadosErosao(page);
+  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await page.getByLabel("Fonte da base de produção", { exact: true }).fill("Pesagem sintética anual");
+  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,5");
+  await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Análise sintética MS 50%");
+  await page.getByLabel("Ano de referência dos metais", { exact: true }).fill("2026");
+  await page.getByRole("checkbox", { name: "Confirmo que os totais informados representam o ano de referência", exact: true }).check();
+  await page.getByLabel("Fonte do período anual", { exact: true }).fill("Totais anuais sintéticos de 2026");
+  const colheita = page.getByRole("region", { name: "Teores de metais na colheita", exact: true });
+  for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) await colheita.getByLabel(`Teor de ${metal} (mg/kg MS)`, { exact: true }).fill(negativo && metal === "Cd" ? "1" : "0,1");
+  await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill("Laudo sintético da colheita");
+  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
+  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+  await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
+  await entrada.getByLabel("Produto do catálogo", { exact: true }).selectOption("Urea");
+  await entrada.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
+  // 1000 kg/ha em 2 ha = 2000 kg de produto, sem redigitar dose na análise.
+  await entrada.getByLabel("Quantidade", { exact: true }).fill("1000");
+  await entrada.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  let valor = 1;
+  for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) await entrada.getByLabel(`Teor de ${metal} (mg/kg de produto)`, { exact: true }).fill(String(valor++));
+  await entrada.getByLabel("Fonte dos teores de metais", { exact: true }).fill("Laudo sintético do produto");
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+}
+
+async function concluir(page: Page) {
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+}
+
+for (const negativo of [false, true]) {
+  test(`edita, retoma e consulta fósforo e metais com saldo ${negativo ? "negativo" : "válido"}`, async ({ page, request }, testInfo) => {
+    const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
+    const { email } = await preparar(request);
+    await iniciar(page, email); await dadosMetais(page, negativo);
+    if (!negativo) {
+      const analise = page.getByRole("region", { name: "Teores de metais da entrada", exact: true });
+      await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
+      // A unidade deve poder ser escolhida antes de preencher o valor.
+      await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
+      await expect(analise.getByRole("combobox", { name: "Unidade da fração", exact: true })).toHaveValue("%");
+      await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");
+      await analise.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Laudo sintético MS do produto");
+      await analise.getByLabel("Teor de Cd (mg/kg MS)", { exact: true }).fill("2");
+      // 2000 kg × 50% × 2 mg/kg MS preserva os mesmos 2000 mg de Cd.
+      await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.getByRole("region", { name: "Teores de metais da entrada", exact: true }).screenshot({ path: testInfo.outputPath(`teores-${testInfo.project.name}.png`) });
+    await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+    await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+    await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+    await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("1000");
+    await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue("Laudo sintético da colheita");
+    await page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }).screenshot({ path: testInfo.outputPath(`erosao-${testInfo.project.name}.png`) });
+    await concluir(page);
+    const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
+    await expect(p).toContainText("0,409200 kg P/ano");
+    await expect(p).toContainText("Direção: saída para água superficial");
+    const m = page.getByRole("article", { name: negativo ? /^Metais pesados · Ciclo 1 · Com erro$/ : /^Metais pesados · Ciclo 1 · Atual$/ });
+    await expect(m).toContainText(negativo ? "-0,001000 kg/ano" : "0,001700 kg/ano");
+    await expect(m).toContainText("Retirada pela colheita");
+    await expect(m).toContainText("0,000324 kg/ano");
+    if (negativo) {
+      await expect(m).toContainText("Nenhuma contribuição de metais é publicada");
+      await expect(m.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true })).toHaveCount(0);
+    }
+    if (!negativo) await expect(m.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
+    await m.getByText("Origem e aplicações do resultado", { exact: true }).click();
+    await expect(m).toContainText("Laudo sintético do produto");
+    await expect(m).toContainText("Laudo sintético da colheita");
+    await expect(m).toContainText("Totais anuais sintéticos de 2026");
+    await expect(m).toContainText("SP 35% / MG 65%");
+    await expect(m).toContainText("1000 kg/ha");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await m.screenshot({ path: testInfo.outputPath(`metais-${negativo ? "negativo" : "valido"}-${testInfo.project.name}.png`) });
+    expect(erros).toEqual([]);
+  });
+}
+
+test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", async ({ page, request }, testInfo) => {
+  const { email } = await preparar(request, true);
+  await iniciar(page, email); await dadosErosao(page);
+  for (const nome of ["Norte", "Sul"]) {
+    await page.getByRole("checkbox", { name: nome, exact: true }).check();
+    await page.getByLabel(`Área do Ciclo em ${nome}`, { exact: true }).fill("1");
+  }
+  await page.getByLabel("Fonte territorial da erosão", { exact: true }).selectOption("DISTRIBUIDA");
+  await expect(page.getByRole("dialog", { name: "Trocar fonte da erosão" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
+  for (const [nome, valor] of [["Norte", "1000"], ["Sul", "2000"]]) {
+    const recorte = page.getByRole("region", { name: `Erosão em ${nome}`, exact: true });
+    await expect(recorte.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("");
+    await recorte.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill(valor);
+    await recorte.getByLabel("Fonte de solo erodido medido", { exact: true }).fill(`Medição sintética ${nome}`);
+  }
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await concluir(page);
+  const resultado = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
+  await expect(resultado).toContainText("0,613800 kg P/ano");
+  await resultado.getByText("Resultados por recorte", { exact: true }).click();
+  await expect(resultado).toContainText("Resultado do Talhão Norte");
+  await expect(resultado).toContainText("Resultado do Talhão Sul");
+  await expect(resultado).toContainText("0,204600 kg P/ano");
+  await expect(resultado).toContainText("0,409200 kg P/ano");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await resultado.screenshot({ path: testInfo.outputPath(`fosforo-territorial-${testInfo.project.name}.png`) });
+});
+
+
+
+test("confirma e retoma fatores regionais com metais pendentes por falta de teores", async ({ page, request }, testInfo) => {
+  const { email } = await preparar(request, false, "MESORREGIAO:AGRESTE ALAGOANO");
+  await iniciar(page, email);
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  const form = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
+  await form.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await expect(form).toContainText("fatores regionais confirmados");
+  await concluir(page);
+  const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
+  await expect(p).toContainText("0,101026 kg P/ano");
+  await p.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(p).toContainText("fatores-regionais-br.csv");
+  await expect(page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Pendente$/ })).toContainText("teores");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await p.screenshot({ path: testInfo.outputPath(`fosforo-regional-${testInfo.project.name}.png`) });
+});

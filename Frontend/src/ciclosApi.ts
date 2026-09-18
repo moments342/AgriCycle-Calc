@@ -1,5 +1,5 @@
 import { solicitar, type Comando, type Solo, type ContextoInventario } from "./trabalhoApi";
-import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado, N2OArResultado, NitrateLeachingResultado, No2Resultado } from "./types";
+import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado, N2OArResultado, NitrateLeachingResultado, No2Resultado } from "./types";
 
 export type Declaracao = "AUSENTE" | "INFORMADO" | "NAO_OCORREU";
 export type Medida = { valor: string; unidade: string; escala: number };
@@ -50,6 +50,29 @@ export type QueimaAgricola = {
   consolidada?: OcorrenciaQueima;
   recortes: (OcorrenciaQueima & { talhaoId: string })[];
 };
+/** Fonte única de erosão compartilhada pelos motores de fósforo e metais pesados. */
+export type ErosaoDados = {
+  soloErodidoMedidoKgHaAno?: Medida;
+  kErodibilidade?: Medida;
+  lsDeclividade?: Medida;
+  c1FatorCultura?: Medida;
+  c2FatorPreparoSolo?: Medida;
+  fatorPraticaConservacionista?: Medida;
+  rErosividade?: Medida;
+  teorFosforoTopsoilKgPKgSolo?: Medida;
+  fatorEnriquecimentoFosforo?: Medida;
+  fracaoSoloErodidoChegaRio?: Medida;
+  fatorAcumulacaoMetais?: Medida;
+  fatorErosaoMetais?: Medida;
+  origens?: Record<string, string>;
+};
+export type ErosaoRecorte = { talhaoId: string; dados: ErosaoDados | null };
+export type ErosaoAgricola = { modo: ModoFonte; consolidada?: ErosaoDados | null; recortes: ErosaoRecorte[] };
+export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
+export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
+export type TeoresMetais = { unidade: UnidadeTeoresMetais; fonte: string; valores: MetaisValores };
+export type MetaisComposicao = { teores?: TeoresMetais; fracaoMateriaSeca?: Medida; fonteMateriaSeca?: string; densidadeKgM3?: Medida; fonteDensidade?: string };
+export type MetaisCiclo = { anoReferencia?: string; baseAnualConfirmada?: boolean; fontePeriodo?: string; teoresColheita?: TeoresMetais };
 export type TipoOcupacao = "CONSORCIO" | "AREAS_SEPARADAS";
 export type Ocupacao = { cicloId: string; talhaoId: string | null; tipo: TipoOcupacao };
 export type ParcelaProducao = { talhaoId: string; declaracao: Declaracao; quantidade: Medida };
@@ -62,13 +85,13 @@ export type Esterco = { grupoAnimal?: string; tipo?: string; densidadeKgM3?: str
 export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string };
 export type TipoCo2FossilCiclo = "CALCARIO_NAO_DOLOMITICO" | "CALCARIO_DOLOMITICO" | "UREIA" | "UAN" | "UAS";
 export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string };
-export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo };
+export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao };
 export type RecorteEtapa = { talhaoId: string; declaracao: Declaracao; entradas: EntradaAgricola[] };
 export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declaracao: Declaracao;
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
 export type DocumentoAgricola = { schemaVersao: number; nome: string; culturaCodigo: string; dataInicial: string; dataFinal: string;
   area: Medida; producao: Medida; talhaoIds: string[]; etapas: EtapaAgricola[]; areasTalhoes?: { talhaoId: string; area: Medida }[];
-  producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola };
+  producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola; erosao?: ErosaoAgricola; metais?: MetaisCiclo };
 export type PontoRetomada = { subsecao: string; versao: number };
 export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENTE"; produtos: { situacao: "VARIA_POR_TALHAO" | "INFORMADO" | "NAO_OCORREU" | "PENDENTE"; valores: string[] };
   quantidades: { tipo: keyof typeof tiposEntrada; medida: Medida; regra: "PONDERACAO_POR_AREA" | "SOMA" }[];
@@ -79,7 +102,7 @@ export const estadosCiclo = { RASCUNHO: "Rascunho", CONCLUIDO: "Concluído", DES
 export type Ciclo = { id: string; revisaoId: string; numero: number; estado: keyof typeof estadosCiclo; versao: number; documento: DocumentoAgricola;
   pendencias: { campo: string; mensagem: string }[]; pontoRetomada: PontoRetomada; producaoTotal?: Medida; overviewEtapas?: OverviewEtapa[]; distribuicaoTerritorial: { situacao: "APLICAVEL" | "NAO_APLICAVEL"; motivo: string } };
 export type SalvarCiclo = Comando & { documento: DocumentoAgricola; sessaoEdicao: string };
-export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC";
+export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC" | "FOSFORO_AGUA" | "METAIS_PESADOS";
 export type ContextoMotor = { phSolo: number; condicaoClimatica: string };
 export type OrigemBiomassaSnapshot = {
   tipo: "QUEIMA";
@@ -96,7 +119,9 @@ export type OrigemBiomassaSnapshot = {
   nomeCategoriaFatorEmissao?: string;
 };
 export type AdaptacaoCiclo = { areaHa: number; producaoTon: number | null; versaoAdaptador?: string;
+  anoReferencia?: string; fontePeriodo?: string; fonteTeorSolo?: string; fonteTeorColheita?: string;
   catalogoFertilizantesVersao?: string; phOrigem?: string; entrada?: { contexto?: ContextoMotor | null };
+  modo?: ModoFonte; recortes?: unknown[];
   /** Os adaptadores publicam aplicações e dados ambientais separados para auditoria. */
   origensAplicacoes?: OrigemSnapshot[]; origensAmbientais?: OrigemAmbientalSnapshot[];
   origensQueima?: OrigemBiomassaSnapshot[]; massaQueimadaKg?: number;
@@ -109,7 +134,9 @@ export type AplicacaoAmoniaNormalizada = { entradaId: string; etapaId?: string; 
 export type AplicacaoNitrateNormalizada = { entradaId: string; etapaId?: string; talhaoId?: string; areaAtividadeHa?: number; produto?: string; tipoEntrada: string;
   unidadeN?: string; fonteN?: string; fonteComposicao?: string; mapeamento?: string;
   quantidadeOriginal?: { valor: number | string; unidade: string }; doseKgHa?: number; volumeM3Ha?: number;
-  percentualN?: number; nitrogenioTotalKgNHa?: number; grupoAnimal?: string; tipoManure?: string };
+  percentualN?: number; nitrogenioTotalKgNHa?: number; grupoAnimal?: string; tipoManure?: string;
+  quantidadeNaBaseTeor?: number; unidadeTeor?: string; massaMetaisMgAno?: Record<string, number | null>;
+  fonteComposicaoNpk?: string; composicaoMetais?: unknown; nutrientesOriginais?: unknown; baseTemporal?: string };
 export type AplicacaoCo2Normalizada = AplicacaoNitrateNormalizada & {
   classificacao: string; fonteClassificacao: string; quantidadeKg: number; nitrogenioKgHa?: number;
 };
@@ -141,7 +168,7 @@ export type BiomassaQueimadaResultadoCiclo = Omit<BiomassaQueimadaResultado, "ma
   fatorCombustao: number | null;
   fatoresEmissao: BiomassaQueimadaResultado["fatoresEmissao"] | null;
 };
-export type ResultadoMotorCiclo = AmoniaResultadoCiclo | NitrateLeachingResultado | No2Resultado | N2OArResultado | CarbonUptakeResultado | Co2FossilResultado | LucBrlucResultado | BiomassaQueimadaResultadoCiclo;
+export type ResultadoMotorCiclo = AmoniaResultadoCiclo | NitrateLeachingResultado | No2Resultado | N2OArResultado | CarbonUptakeResultado | Co2FossilResultado | LucBrlucResultado | FosforoAguaResultado | MetaisPesadosResultado | BiomassaQueimadaResultadoCiclo;
 export type SubexecucaoMotor = { etapaId: string | null; talhaoId: string | null; situacao: string; erro: string | null;
   adaptacao?: AdaptacaoCiclo; resultado: ResultadoMotorCiclo | null; aplicacoesNormalizadas?: OrigemSnapshot[];
   origens?: OrigemSnapshot[]; origensAmbientais?: OrigemAmbientalSnapshot[];
@@ -160,8 +187,10 @@ export type SnapshotN2OAr = SnapshotBase & { motor: "N2O_AR"; resultado?: N2OArR
 export type SnapshotCarbonUptake = SnapshotBase & { motor: "CARBON_UPTAKE"; resultado?: CarbonUptakeResultado };
 export type SnapshotCo2Fossil = SnapshotBase & { motor: "CO2_FOSSIL"; resultado?: Co2FossilResultado };
 export type SnapshotLucBrluc = SnapshotBase & { motor: "LUC_BRLUC"; resultado?: LucBrlucResultado };
+export type SnapshotFosforoAgua = SnapshotBase & { motor: "FOSFORO_AGUA"; resultado?: FosforoAguaResultado };
+export type SnapshotMetaisPesados = SnapshotBase & { motor: "METAIS_PESADOS"; resultado?: MetaisPesadosResultado };
 export type SnapshotBiomassaQueimada = SnapshotBase & { motor: "BIOMASSA_QUEIMADA"; resultado?: BiomassaQueimadaResultadoCiclo };
-export type SnapshotCiclo = SnapshotAmonia | SnapshotNitrateLeaching | SnapshotNo2 | SnapshotN2OAr | SnapshotCarbonUptake | SnapshotCo2Fossil | SnapshotLucBrluc | SnapshotBiomassaQueimada;
+export type SnapshotCiclo = SnapshotAmonia | SnapshotNitrateLeaching | SnapshotNo2 | SnapshotN2OAr | SnapshotCarbonUptake | SnapshotCo2Fossil | SnapshotLucBrluc | SnapshotFosforoAgua | SnapshotMetaisPesados | SnapshotBiomassaQueimada;
 export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId: string; codigoFluxo: string; quantidadeAbsoluta: number; unidade: string;
   mapeamento: string; baseTemporal: string; motor?: MotorCiclo; substancia?: string; versaoMotor?: string; versaoAdaptador?: string;
   areaAtividadeHa?: number; producaoRealTon?: number | null; direcao?: string; natureza?: string; papel?: string;

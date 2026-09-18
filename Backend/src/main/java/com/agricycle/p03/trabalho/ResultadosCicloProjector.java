@@ -37,7 +37,7 @@ class ResultadosCicloProjector {
                              List<ObjectNode> subexecucoes) {
         ObjectNode snapshot = json.createObjectNode()
                 .put("id", snapshotId.toString()).put("loteId", loteId.toString()).put("motor", motor)
-                .put("versaoMotor", versaoMotor).put("situacao", resultado == null ? "COM_ERRO" : "ATUAL")
+                .put("versaoMotor", versaoMotor).put("situacao", resultado == null || erro != null ? "COM_ERRO" : "ATUAL")
                 .put("autorId", autorId.toString()).put("instante", instante.toString());
         snapshot.set("documento", json.valueToTree(ciclo.documento()));
         snapshot.set("contextoRevisao", revisao.contexto());
@@ -53,9 +53,8 @@ class ResultadosCicloProjector {
             normalizadas.addAll((ArrayNode) adaptacao.path("origensAplicacoes"));
         ArrayNode execucoes = snapshot.putArray("subexecucoes");
         if (subexecucoes != null) subexecucoes.forEach(execucoes::add);
-        if (resultado == null) {
-            snapshot.putObject("erro").put("codigo", "ERRO_DETERMINISTICO_MOTOR").put("mensagem", erro);
-        } else {
+        if (resultado == null || erro != null) snapshot.putObject("erro").put("codigo", "ERRO_DETERMINISTICO_MOTOR").put("mensagem", erro);
+        if (resultado != null) {
             snapshot.set("resultado", json.valueToTree(resultado));
             JsonNode detalhes = snapshot.path("resultado").path("detalhes");
             if (!detalhes.isMissingNode()) snapshot.set("detalhes", detalhes);
@@ -87,6 +86,10 @@ class ResultadosCicloProjector {
         } else if (resultado instanceof LucBrlucResultado luc) {
             quantidade = luc.co2LucKgTalhaoAno(); especie = "CO2"; compartimento = "AR"; base = "ANUAL";
             adaptacao = AdaptadorLucBrlucCiclo.VERSAO; mapeamento = "ciclo-carbono-fluxo-v1";
+        } else if (resultado instanceof com.agricycle.p03.emissoes.fosforoagua.FosforoAguaResultado fosforo) {
+            return contribuicaoMotor(id, ciclo, revisao, motor, versao, AdaptadorErosaoCiclo.VERSAO,
+                    "P_AGUA_SUPERFICIAL", "P", fosforo.fosforoAguaKgPTalhaoAno(), "kg", "ANUAL", area(ciclo), producao(ciclo),
+                    "AGUA", "SUPERFICIAL", "EMISSAO", "SAIDA", "ciclo-erosao-fluxo-v1");
         } else throw new IllegalStateException("Resultado sem mapeamento: " + motor);
         var producao = ciclo.documento().producaoTotal();
         BigDecimal toneladas = new BigDecimal(producao.valor());
@@ -119,6 +122,24 @@ class ResultadosCicloProjector {
                 AdaptadorBiomassaQueimadaCiclo.VERSAO, fluxo.codigo(), fluxo.substancia(), fluxo.quantidade(),
                 "kg", "EVENTO", area(ciclo), producao(ciclo), "AR", "NAO_ESPECIFICADO", "EMISSAO", "SAIDA",
                 AdaptadorBiomassaQueimadaCiclo.VERSAO_MAPEAMENTO)).toList();
+    }
+
+    List<ObjectNode> contribuicoesMetais(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                        String versao, JsonNode resultado) {
+        List<ObjectNode> fluxos = new ArrayList<>();
+        for (String metal : ExecucaoMetaisCiclo.METAIS) {
+            String substancia = metal.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + metal.substring(1);
+            for (String compartimento : List.of("AGUA", "SOLO")) {
+                String campo = "AGUA".equals(compartimento) ? "erosaoAguaSuperficialKgTalhaoAno" : "soloAgricolaKgTalhaoAno";
+                String sub = "AGUA".equals(compartimento) ? "SUPERFICIAL" : "AGRICOLA";
+                BigDecimal quantidade = resultado.path(campo).path(metal).decimalValue();
+                if (quantidade.signum() < 0) throw new IllegalStateException("Saldo negativo não pode gerar contribuição.");
+                fluxos.add(contribuicaoMotor(snapshotId, ciclo, revisao, "METAIS_PESADOS", versao, AdaptadorMetaisCiclo.VERSAO,
+                        metal.toUpperCase(java.util.Locale.ROOT) + "_" + compartimento + "_" + sub, substancia, quantidade, "kg", "ANUAL",
+                        area(ciclo), producao(ciclo), compartimento, sub, "EMISSAO", "SAIDA", "ciclo-metais-fluxo-v1"));
+            }
+        }
+        return fluxos;
     }
 
     private record FluxoBiomassa(String codigo, String substancia, BigDecimal quantidade) { }

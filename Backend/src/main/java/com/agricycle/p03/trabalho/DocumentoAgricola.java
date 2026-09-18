@@ -18,7 +18,21 @@ import java.util.*;
 public record DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
-        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima) {
+        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao, MetaisAgricolas metais) {
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, erosao, null);
+    }
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, null);
+    }
     /** Compatibilidade para documentos criados antes da integração dos motores de nitrogênio. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
@@ -95,7 +109,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public record Co2Fossil(String tipo, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
-                          Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil) {
+                          Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais) {
+        public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
+                       Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil) {
+            this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, null);
+        }
         /** Compatibilidade para entradas anteriores ao contrato de CO2 fóssil. */
         public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
                        Mineral mineral, Esterco esterco, Vinhaca vinhaca) {
@@ -117,6 +135,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return talhaoIds.contains(id) || (areasTalhoes != null && areasTalhoes.stream().anyMatch(a -> a.talhaoId().equals(id)))
                 || (ocupacoes != null && ocupacoes.stream().anyMatch(o -> id.equals(o.talhaoId())))
                 || (queima != null && queima.recortesSeguros().stream().anyMatch(r -> id.equals(r.talhaoId())))
+                || (erosao != null && erosao.recortes().stream().anyMatch(r -> id.equals(r.talhaoId())))
                 || (producaoTerritorial != null && producaoTerritorial.parcelas().stream().anyMatch(p -> p.talhaoId().equals(id)))
                 || etapas.stream().anyMatch(etapa -> etapa.fonte().talhaoIds().contains(id)
                 || (etapa.recortes() != null && etapa.recortes().stream().anyMatch(r -> r.talhaoId().equals(id))));
@@ -137,7 +156,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 6, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 7, "Versão do Documento agrícola não suportada.");
+        if (erosao != null) {
+            exigir(schemaVersao >= 7, "Contexto de erosão exige schema 7.");
+            erosao.validarEstrutura();
+        }
+        if (metais != null) {
+            exigir(schemaVersao >= 7, "Teores de metais exigem schema 7.");
+            metais.validarEstrutura();
+        }
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         if (contextoAmbiental != null) {
@@ -200,6 +227,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             for (Entrada item : entradas) {
                 exigir(item != null && item.id() != null && ids.add(item.id()) && item.declaracao() != null && item.tipo() != null, "Entrada sem identidade distinta, tipo ou declaração.");
                 texto(item.produto(), 240); medida(item.quantidade(), UNIDADES);
+                if (item.metais() != null) {
+                    exigir(schemaVersao >= 7, "Composição de metais exige schema 7.");
+                    MetaisAgricolas.validarComposicao(item.metais());
+                }
                 if (item.mineral() != null) {
                     exigir(schemaVersao >= 2, "Dados de aplicação exigem schema 2 ou posterior.");
                     textoOpcional(item.mineral().grupo(), 80); textoOpcional(item.mineral().densidadeKgM3(), 80);
@@ -299,17 +330,17 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         textoOpcional(ocorrencia.fonte(), 1200);
     }
 
-    private static void medidaOpcional(Medida medida, Set<String> unidades) {
+    static void medidaOpcional(Medida medida, Set<String> unidades) {
         if (medida != null) medida(medida, unidades);
     }
 
-    private static void texto(String valor, int limite) { exigir(valor != null && valor.length() <= limite, "Texto ausente ou acima do limite."); }
+    static void texto(String valor, int limite) { exigir(valor != null && valor.length() <= limite, "Texto ausente ou acima do limite."); }
     private static void textoOpcional(String valor, int limite) { if (valor != null) texto(valor, limite); }
     private static void medida(Medida medida, Set<String> unidades) {
         exigir(medida != null && medida.unidade() != null && unidades.contains(medida.unidade()) && medida.escala() >= 0 && medida.escala() <= 6, "Unidade ou escala não permitida.");
         texto(medida.valor(), 80);
     }
-    private static void exigir(boolean condicao, String mensagem) { if (!condicao) throw new ApiException(HttpStatus.BAD_REQUEST, mensagem); }
+    static void exigir(boolean condicao, String mensagem) { if (!condicao) throw new ApiException(HttpStatus.BAD_REQUEST, mensagem); }
 
     public List<Pendencia> pendencias(InventariosService.Revisao revisao) {
         List<Pendencia> pendencias = new ArrayList<>();

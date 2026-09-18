@@ -21,9 +21,10 @@ import {
   type ResultadoMotorCiclo,
   type SnapshotCiclo,
 } from "./ciclosApi";
-import type { CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado } from "./types";
+import type { CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado } from "./types";
 import { ErroTrabalho } from "./trabalhoApi";
 import { Dialogo } from "./Organizacao";
+import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
 
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "A confirmação não chegou. Repita para confirmar o mesmo comando.";
 const numero = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
@@ -45,7 +46,7 @@ const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Aju
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
   BIOMASSA_QUEIMADA: "Queima de biomassa",
-  CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra" };
+  CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
   CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
@@ -167,6 +168,8 @@ export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, 
     {motor === "CARBON_UPTAKE" && isCarbon(resultado) && <ResumoCarbon resultado={resultado} />}
     {motor === "CO2_FOSSIL" && isCo2Fossil(resultado) && <ResumoCo2Fossil resultado={resultado} />}
     {motor === "LUC_BRLUC" && isLucBrluc(resultado) && <ResumoLucBrluc resultado={resultado} />}
+    {motor === "FOSFORO_AGUA" && isFosforo(resultado) && <ResultadoFosforoAgua resultado={resultado} />}
+    {motor === "METAIS_PESADOS" && isMetais(resultado) && <ResultadoMetaisPesados resultado={resultado} />}
   </section>;
 }
 
@@ -176,7 +179,7 @@ function ContribuicoesResultado({ motor, contribuicoes }: { motor: MotorCiclo; c
   if (umaContribuicao) {
     return <><p className="mt-result-number">{numero(umaContribuicao.quantidadeAbsoluta)} {unidadeContribuicao(motor, umaContribuicao.unidade)}</p>
       <p>{rotuloContribuicao(motor)} A massa acima é a contribuição canônica atual.</p>
-      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}.</p></>;
+      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}.</p></>;
   }
   return <>
     <section aria-label="Contribuições por substância e compartimento">
@@ -515,6 +518,12 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
     {!contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH e clima não participam destas aplicações.</p>}
     {adaptacao?.catalogoFertilizantesVersao && <p>Catálogo de fertilizantes: {adaptacao.catalogoFertilizantesVersao}.</p>}
     <p>Snapshot: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
+    {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Fontes dos metais e período anual">
+      <h4>Fontes dos metais e período anual</h4>
+      <p>Ano de referência: {adaptacao.anoReferencia || "não informado"} · fonte do período anual: {adaptacao.fontePeriodo || "não informada"}.</p>
+      <p>Fonte dos teores da colheita: {adaptacao.fonteTeorColheita || "não informada"}.</p>
+      <p>Referência dos teores do solo: {adaptacao.fonteTeorSolo || "não informada"}.</p>
+    </section>}
     {!!fontesCarbono.length && <section aria-label="Fontes de Carbono consideradas"><h4>Fontes de Carbono consideradas</h4><ul>{fontesCarbono.map((fonte, i) => <li key={`${fonte}-${i}`}>{fonte}</li>)}</ul></section>}
     {!!ambientais.length && <section aria-label="Dados ambientais considerados"><h4>Dados ambientais considerados</h4><ul>{ambientais.map((origem, i) => <li key={`${origem.campo}-${i}`}>{rotuloCampo(origem.campo)}: {numero(origem.valor)} {unidadeOrigem(origem.unidade)} · {origem.fonte || "Fonte pendente"}</li>)}</ul></section>}
     {!!biomassas.length && <OrigemQueimaDetalhe origens={biomassas} talhoes={talhoes} />}
@@ -522,11 +531,15 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
     {!!aplicacoes.length && <>{aplicacoes.map(a => {
       const talhao = a.talhaoId ? talhoes.find(t => t.id === a.talhaoId)?.nome ?? a.talhaoId : null;
       const tipo = rotuloTipoAplicacao(a);
+      const metais = detalhesMetaisAplicacao(a);
       return <section key={`${a.entradaId}-${a.talhaoId || "ciclo"}`} aria-label={talhao ? `Aplicação normalizada em ${talhao}` : "Aplicação consolidada normalizada"}><h4>{tipo}{talhao ? ` · ${talhao}` : ""}</h4>
         {a.areaAtividadeHa != null && <p>Área da aplicação: {inteiro(a.areaAtividadeHa)} ha</p>}
         {"classificacao" in a && <p>Fonte de CO₂ fóssil: {rotuloCo2Fossil(a.classificacao)} · {a.fonteClassificacao}.</p>}
         <p>Aplicação registrada · fonte: {fonteAplicacao(a)}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
         {quantidadeOriginal(a) && <p>Quantidade original: {quantidadeOriginal(a)}</p>}
+        {metais.quantidadeNaBaseTeor != null && <p>Quantidade na base do teor: {numero(metais.quantidadeNaBaseTeor)} {unidadeBaseTeor(metais.unidadeTeor)} · unidade do teor: {metais.unidadeTeor || "não informada"}.</p>}
+        {metais.fonteComposicaoNpk && <p>Fonte da composição NPK original: {metais.fonteComposicaoNpk}.</p>}
+        {metais.massaMetaisMgAno && <section aria-label="Massa de metais da aplicação"><h5>Massa de metais da aplicação</h5><ul>{Object.entries(metais.massaMetaisMgAno).map(([metal, valor]) => <li key={metal}>{metal.toUpperCase()}: {numero(valor)} mg/ano</li>)}</ul></section>}
         <dl>{Object.entries(valoresAplicacao(a)).map(([chave, valor]) => <div key={chave}><dt>{medidasAplicacao[chave] || rotuloCampo(chave)}</dt><dd>{numero(valor)}{unidadeCampo(chave)}</dd></div>)}</dl>
       </section>;
     })}</>}
@@ -672,6 +685,28 @@ function quantidadeOriginal(aplicacao: AplicacaoNormalizada) {
   return `${typeof aplicacao.quantidadeOriginal.valor === "number" ? numero(aplicacao.quantidadeOriginal.valor) : aplicacao.quantidadeOriginal.valor} ${aplicacao.quantidadeOriginal.unidade}`;
 }
 
+type DetalhesMetaisAplicacao = {
+  quantidadeNaBaseTeor?: number;
+  unidadeTeor?: string;
+  massaMetaisMgAno?: Record<string, number | null>;
+  fonteComposicaoNpk?: string;
+};
+
+function unidadeBaseTeor(unidade?: string) {
+  return ({
+    "mg/kg produto": "kg produto",
+    "mg/kg MS": "kg MS",
+    "mg/L": "L",
+    "mg/kg N": "kg N",
+    "mg/kg P2O5": "kg P₂O₅",
+    "mg/kg K2O": "kg K₂O",
+  } as Record<string, string>)[unidade || ""] || "unidade da base";
+}
+
+function detalhesMetaisAplicacao(aplicacao: AplicacaoNormalizada): DetalhesMetaisAplicacao {
+  return aplicacao as AplicacaoNormalizada & DetalhesMetaisAplicacao;
+}
+
 function valoresAplicacao(aplicacao: AplicacaoNormalizada): Record<string, number> {
   if ("tipo" in aplicacao) return aplicacao.valores ?? {};
   return {
@@ -719,6 +754,8 @@ function ResumoRecorte({ motor, resultado, adaptacao }: { motor: MotorCiclo; res
   if (motor === "CARBON_UPTAKE" && isCarbon(resultado)) return <p>{numero(resultado.co2CapturadoKgTalhao)} kg CO₂ · {numero(resultado.co2CapturadoKgHa)} kg CO₂/ha · remoção positiva pela produção.</p>;
   if (motor === "CO2_FOSSIL" && isCo2Fossil(resultado)) return <p>{numero(resultado.co2FossilKg)} kg CO₂ · {numero(resultado.co2FossilKgHa)} kg CO₂/ha · emissão fóssil das aplicações.</p>;
   if (motor === "LUC_BRLUC" && isLucBrluc(resultado)) return <p>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano · {numero(resultado.co2LucKgHaAno)} kg CO₂/ha/ano · taxa anual externa.</p>;
+  if (motor === "FOSFORO_AGUA" && isFosforo(resultado)) return <p>{numero(resultado.fosforoAguaKgPTalhaoAno)} kg P/ano · {numero(resultado.fosforoAguaKgPHaAno)} kg P/ha/ano{resultado.porToneladaKgP != null ? ` · ${numero(resultado.porToneladaKgP)} kg P/t` : ""}.</p>;
+  if (motor === "METAIS_PESADOS" && isMetais(resultado)) return <><p>Metais pesados calculados para este recorte.</p><ResultadoMetaisPesados resultado={resultado} /></>;
   return null;
 }
 
@@ -743,15 +780,22 @@ function isLucBrluc(resultado: ResultadoMotorCiclo): resultado is LucBrlucResult
 function isBiomassa(resultado: ResultadoMotorCiclo): resultado is BiomassaQueimadaResultado {
   return "emissoes" in resultado && typeof resultado.emissoes === "object" && resultado.emissoes !== null && "noxKg" in resultado.emissoes;
 }
+function isFosforo(resultado: ResultadoMotorCiclo): resultado is FosforoAguaResultado {
+  return "fosforoAguaKgPHaAno" in resultado;
+}
+function isMetais(resultado: ResultadoMotorCiclo): resultado is MetaisPesadosResultado {
+  return "erosaoAguaSuperficialKgHaAno" in resultado && "soloAgricolaKgHaAno" in resultado;
+}
 
 function substancia(motor: MotorCiclo) {
-  return motor === "AMONIA" ? "NH₃" : motor === "NITRATE_LEACHING" ? "NO₃" : motor === "NO2" ? "NO₂" : motor === "N2O_AR" ? "N₂O" : "CO₂";
+  return motor === "AMONIA" ? "NH₃" : motor === "NITRATE_LEACHING" ? "NO₃" : motor === "NO2" ? "NO₂" : motor === "N2O_AR" ? "N₂O" : motor === "FOSFORO_AGUA" ? "P" : motor === "METAIS_PESADOS" ? "metais" : "CO₂";
 }
 
 function unidadeContribuicao(motor: MotorCiclo, unidade: string) {
   const base = normalizarUnidade(unidade.trim());
   if (motor === "BIOMASSA_QUEIMADA") return base || "kg";
   const simbolo = substancia(motor);
+  if (motor === "METAIS_PESADOS") return base || "kg";
   if (motor === "N2O_AR" || motor === "NITRATE_LEACHING" || motor === "LUC_BRLUC") {
     if (base.includes(simbolo)) return base.includes("/ano") ? base : `${base}/ano`;
     return base.endsWith("/ano") ? `${base.slice(0, -4)} ${simbolo}/ano` : `${base || "kg"} ${simbolo}/ano`;
@@ -759,9 +803,13 @@ function unidadeContribuicao(motor: MotorCiclo, unidade: string) {
   return base.includes(simbolo) ? base : `${base || "kg"} ${simbolo}`;
 }
 
-function rotuloDirecao(direcao?: string) {
+function rotuloDirecao(direcao?: string, compartimento?: string, subcompartimento?: string) {
   if (direcao === "REMOCAO_DO_AR" || direcao === "REMOCAO") return "Direção: remoção do ar";
-  if (direcao === "SAIDA" || direcao === "EMISSAO") return "Direção: saída para o ar";
+  if (direcao === "SAIDA" || direcao === "EMISSAO") {
+    if (compartimento === "AGUA") return `Direção: saída para água${subcompartimento === "SUPERFICIAL" ? " superficial" : ""}`;
+    if (compartimento === "SOLO") return "Direção: saída para o solo";
+    return "Direção: saída para o ar";
+  }
   return "Direção registrada";
 }
 
@@ -795,10 +843,16 @@ function rotuloContribuicao(motor: MotorCiclo) {
             : motor === "CARBON_UPTAKE" ? "Remoção de CO₂ da atmosfera pela produção."
               : motor === "CO2_FOSSIL" ? "Emissão de CO₂ fóssil das aplicações."
                 : motor === "BIOMASSA_QUEIMADA" ? "Emissões separadas da queima de biomassa para o ar."
-                  : "Emissão anual externa por mudança de uso da terra.";
+                  : motor === "FOSFORO_AGUA" ? "Emissão anual de fósforo para água superficial pela erosão."
+                    : motor === "METAIS_PESADOS" ? "Emissões anuais de metais pesados para água e solo."
+                      : "Emissão anual externa por mudança de uso da terra.";
 }
 
 const rotulosCampo: Record<string, string> = {
+  soloErodidoMedidoKgHaAno: "Solo erodido medido",
+  fatorAcumulacaoMetais: "Fator de acumulação de metais",
+  fatorErosaoMetais: "Fator de erosão até a água",
+  fracaoMateriaSecaColheita: "Fração de matéria seca da colheita",
   rendimentoFrescoKgHa: "Rendimento fresco",
   fracaoMateriaSeca: "Fração de matéria seca",
   rendimentoMateriaSecaKgHa: "Rendimento de matéria seca",

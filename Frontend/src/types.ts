@@ -198,7 +198,7 @@ export type FosforoAguaResultado = {
   rErosividade: number;
   fosforoAguaKgPHaAno: number;
   fosforoAguaKgPTalhaoAno: number;
-  porToneladaKgP: number;
+  porToneladaKgP: number | null;
   detalhes: DetalheCalculoFosforoAgua[];
   alertas: string[];
 };
