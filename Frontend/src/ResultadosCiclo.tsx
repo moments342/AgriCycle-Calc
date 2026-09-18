@@ -10,6 +10,7 @@ import {
   type ContribuicaoCiclo,
   type DependenciaMotor,
   type Medida,
+  type MetaisComposicao,
   type MotorCiclo,
   type AplicacaoNormalizada,
   type OrigemAmbientalSnapshot,
@@ -538,6 +539,7 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
         <p>Aplicação registrada · fonte: {fonteAplicacao(a)}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
         {quantidadeOriginal(a) && <p>Quantidade original: {quantidadeOriginal(a)}</p>}
         {metais.quantidadeNaBaseTeor != null && <p>Quantidade na base do teor: {numero(metais.quantidadeNaBaseTeor)} {unidadeBaseTeor(metais.unidadeTeor)} · unidade do teor: {metais.unidadeTeor || "não informada"}.</p>}
+        {metais.unidadeTeor === "mg/kg MS" && metais.composicaoMetais?.fracaoMateriaSeca && <p>Matéria seca da aplicação: {metais.composicaoMetais.fracaoMateriaSeca.valor.replace(".", ",")} {unidadeOrigem(metais.composicaoMetais.fracaoMateriaSeca.unidade)} · fonte: {metais.composicaoMetais.fonteMateriaSeca || "Fonte pendente"}.</p>}
         {metais.fonteComposicaoNpk && <p>Fonte da composição NPK original: {metais.fonteComposicaoNpk}.</p>}
         {metais.massaMetaisMgAno && <section aria-label="Massa de metais da aplicação"><h5>Massa de metais da aplicação</h5><ul>{Object.entries(metais.massaMetaisMgAno).map(([metal, valor]) => <li key={metal}>{metal.toUpperCase()}: {numero(valor)} mg/ano</li>)}</ul></section>}
         <dl>{Object.entries(valoresAplicacao(a)).map(([chave, valor]) => <div key={chave}><dt>{medidasAplicacao[chave] || rotuloCampo(chave)}</dt><dd>{numero(valor)}{unidadeCampo(chave)}</dd></div>)}</dl>
@@ -690,6 +692,7 @@ type DetalhesMetaisAplicacao = {
   unidadeTeor?: string;
   massaMetaisMgAno?: Record<string, number | null>;
   fonteComposicaoNpk?: string;
+  composicaoMetais?: MetaisComposicao;
 };
 
 function unidadeBaseTeor(unidade?: string) {

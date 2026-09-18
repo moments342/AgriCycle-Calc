@@ -1,0 +1,32 @@
+{
+  "id": "issue30-contasol-ipe556-v1",
+  "escopo": "Cenário bibliográfico composto para validar rastreabilidade e cálculo; não é observação de campo nem validação de balanço analítico total.",
+  "fontes": {
+    "mineral": "CONTASOL, 31/08/2012, tab.49 p.117; nitrato de amônio sem MgO, CARAH, média em mg/kg matéria bruta; extração pseudototal por água régia (p.114). https://agraost.be/assets/pdf/projets_termines/3%29%20CONTASOL%20Rapport%20final.pdf",
+    "organico": "CONTASOL, 31/08/2012, tab.101 p.142, terceiro grupo; esterco bovino de corte/pastagem, Michamps, média em mg/kg MS; extração pseudototal (p.114). https://agraost.be/assets/pdf/projets_termines/3%29%20CONTASOL%20Rapport%20final.pdf",
+    "colheita": "Houba e Uittenbogaard, IPE 1994, material 556, p.19; grãos de Triticum aestivum, medianas em MS, material interlaboratorial com métodos próprios; sem LOD/LOQ individual publicado. https://edepot.wur.nl/411319",
+    "npk": "CONTASOL 2012, tab.46 p.109: nitrato de amônio sem MgO, 27% N, 0% P2O5/K2O.",
+    "msOrganico": "Hipótese do cenário issue30: 20% MS, dentro da classe 15-25% EOM4SOIL/CONTASOL; não é medição do material. https://doi.org/10.5281/zenodo.13969793",
+    "msColheita": "SALCA/Freiermuth 2006, tab.6 p.30: trigo de primavera 85% MS; parâmetro transferido, não umidade medida no IPE556. https://ira.agroscope.ch/de-CH/publication/44070",
+    "atividade": "Simulação bibliográfica issue30: 2 ha; 2026; 300 kg produto/ha de nitrato, 25 t fresca/ha de esterco e 3 t fresca/ha de trigo. Não constitui recomendação de adubação ou observação de campo.",
+    "erosao": "Hipótese do cenário issue30: 1000 kg solo/ha/ano; não é medição de campo. Teores fixos do motor são parâmetros normativos herdados SP35%/MG65%, com limites de Cd convertidos em números no legado."
+  },
+  "entradas": {
+    "areaHa": "2", "ano": "2026", "mineralKgHa": "300", "organicoTonHa": "25", "producaoTon": "6",
+    "msOrganico": "0.20", "msColheita": "0.85", "soloErodidoKgHaAno": "1000", "acumulacao": "1.86", "fracaoAteAgua": "0.2",
+    "mineral": {"cd":"0.184","cu":"0.179","pb":"0.299","cr":"0.524","hg":"0.014","as":"0.099"},
+    "organico": {"cd":"0.22","cu":"34.63","pb":"0.12","cr":"8.24","hg":"0.06","as":"0.34"},
+    "colheita": {"cd":"0.295","cu":"5.00","pb":"0.200","cr":"0.300","hg":"0.006","as":"0.366"},
+    "soloFixo": {"cd":"0.435","cu":"44.1","pb":"18.625","cr":"62.75","hg":"0.05","as":"6.425"}
+  },
+  "esperado": {
+    "rendimentoMateriaSecaKgHaAno": "2550.000000",
+    "entradaMineralMgHaAno": {"cd":"55.200000","cu":"53.700000","pb":"89.700000","cr":"157.200000","hg":"4.200000","as":"29.700000"},
+    "entradaManureMgHaAno": {"cd":"1100.000000","cu":"173150.000000","pb":"600.000000","cr":"41200.000000","hg":"300.000000","as":"1700.000000"},
+    "retiradaColheitaMgHaAno": {"cd":"752.250000","cu":"12750.000000","pb":"510.000000","cr":"765.000000","hg":"15.300000","as":"933.300000"},
+    "soloAgricolaMgHaAno": {"cd":"402.950000","cu":"160453.700000","pb":"179.700000","cr":"40592.200000","hg":"288.900000","as":"796.400000"},
+    "erosaoAguaSuperficialMgHaAno": {"cd":"161.820000","cu":"16405.200000","pb":"6928.500000","cr":"23343.000000","hg":"18.600000","as":"2390.100000"},
+    "soloAgricolaKgTalhaoAno": {"cd":"0.000806","cu":"0.320907","pb":"0.000359","cr":"0.081184","hg":"0.000578","as":"0.001593"},
+    "erosaoAguaSuperficialKgTalhaoAno": {"cd":"0.000324","cu":"0.032810","pb":"0.013857","cr":"0.046686","hg":"0.000037","as":"0.004780"}
+  }
+}

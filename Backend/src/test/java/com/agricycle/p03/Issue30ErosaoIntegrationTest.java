@@ -14,6 +14,79 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Fronteira HTTP. Oráculos do exemplo registrado em docs/implementacao/issue-30.md. */
 class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     @Test
+    void cenarioBibliograficoPreservaFontesEConfereSeisMetaisNaApiENaPrevia() throws Exception {
+        JsonNode ficha;
+        try (var arquivo = getClass().getResourceAsStream("/metais-cenario-bibliografico.json")) {
+            ficha = objectMapper.readTree(arquivo);
+        }
+        var fontes = ficha.path("fontes"); var entradas = ficha.path("entradas");
+        var caso = preparar();
+        var mineral = configurarMetais(caso);
+        caso.documento().put("nome", "Cenário bibliográfico CONTASOL/IPE556").put("culturaCodigo", "spring-wheat");
+        caso.documento().withObject("erosao").withObject("consolidada").withObject("origens")
+                .put("soloErodidoMedidoKgHaAno", fontes.path("erosao").asText());
+        var ambiente = caso.documento().withObject("contextoAmbiental");
+        ambiente.set("fracaoMateriaSecaManual", medida("85", "%"));
+        ambiente.withObject("origens").put("baseProducao", fontes.path("atividade").asText())
+                .put("fracaoMateriaSecaManual", fontes.path("msColheita").asText());
+        var metais = caso.documento().withObject("metais").put("fontePeriodo", fontes.path("atividade").asText());
+        metais.set("teoresColheita", teoresBibliograficos("mg/kg MS", fontes.path("colheita").asText(), entradas.path("colheita")));
+        mineral.put("produto", "Nitrato CONTASOL 27% N");
+        mineral.set("quantidade", medida("300", "kg/ha"));
+        mineral.withObject("mineral").put("grupo", "AMMONIUM_NITRATE_AN").putObject("composicaoManual")
+                .put("percentualN", "27").put("percentualP2o5", "0").put("percentualK2o", "0").put("fonte", fontes.path("npk").asText());
+        mineral.withObject("metais").set("teores", teoresBibliograficos("mg/kg produto", fontes.path("mineral").asText(), entradas.path("mineral")));
+        var etapa = (ObjectNode) caso.documento().path("etapas").get(0);
+        var organico = etapa.withArray("entradas").addObject().put("id", UUID.randomUUID().toString())
+                .put("produto", "Esterco bovino CONTASOL").put("tipo", "FERTILIZANTE_ORGANICO").put("declaracao", "INFORMADO");
+        organico.set("quantidade", medida("25", "t/ha"));
+        organico.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "STAPLE_MANURE");
+        var analiseOrganica = organico.putObject("metais").put("fonteMateriaSeca", fontes.path("msOrganico").asText());
+        analiseOrganica.set("fracaoMateriaSeca", medida("20", "%"));
+        analiseOrganica.set("teores", teoresBibliograficos("mg/kg MS", fontes.path("organico").asText(), entradas.path("organico")));
+        salvar(caso);
+        assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
+        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(snapshot.path("documento")).isEqualTo(caso.documento());
+        var resultado = snapshot.path("resultado");
+        assertThat(resultado.path("rendimentoMateriaSecaKgHaAno").decimalValue()).isEqualByComparingTo("2550");
+        for (String campo : List.of("entradaMineralMgHaAno", "entradaManureMgHaAno", "retiradaColheitaMgHaAno",
+                "soloAgricolaMgHaAno", "erosaoAguaSuperficialMgHaAno", "soloAgricolaKgTalhaoAno", "erosaoAguaSuperficialKgTalhaoAno")) {
+            for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as"))
+                assertThat(resultado.path(campo).path(metal).decimalValue()).as(campo + "/" + metal)
+                        .isEqualByComparingTo(ficha.path("esperado").path(campo).path(metal).asText());
+        }
+        var adaptacao = snapshot.path("adaptacao");
+        assertThat(adaptacao.path("fontePeriodo").asText()).isEqualTo(fontes.path("atividade").asText());
+        assertThat(adaptacao.path("fonteTeorColheita").asText()).isEqualTo(fontes.path("colheita").asText());
+        assertThat(adaptacao.path("origensAplicacoes")).hasSize(2);
+        assertThat(adaptacao.toString()).contains(fontes.path("mineral").asText(), fontes.path("organico").asText(), fontes.path("msOrganico").asText());
+        var previa = previa(caso);
+        assertThat(resultadoDoMotor(previa.path("motores"), "METAIS_PESADOS").path("snapshotAtual").path("id")).isEqualTo(snapshot.path("id"));
+        var contribuicoes = new java.util.ArrayList<JsonNode>();
+        previa.path("contribuicoes").forEach(c -> { if ("METAIS_PESADOS".equals(c.path("motor").asText())) contribuicoes.add(c); });
+        assertThat(contribuicoes).hasSize(12);
+        for (var contribuicao : contribuicoes) {
+            String compartimento = contribuicao.path("compartimento").asText();
+            assertThat(compartimento).isIn("AGUA", "SOLO");
+            assertThat(contribuicao.path("subcompartimento").asText()).isEqualTo("AGUA".equals(compartimento) ? "SUPERFICIAL" : "AGRICOLA");
+            assertThat(contribuicao.path("baseTemporal").asText()).isEqualTo("ANUAL");
+            assertThat(contribuicao.path("unidade").asText()).isEqualTo("kg");
+            String campo = "AGUA".equals(compartimento) ? "erosaoAguaSuperficialKgTalhaoAno" : "soloAgricolaKgTalhaoAno";
+            assertThat(contribuicao.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo(
+                    ficha.path("esperado").path(campo).path(contribuicao.path("substancia").asText().toLowerCase()).asText());
+        }
+        assertThat(resultadoDoMotor(previa.path("contribuicoes"), "FOSFORO_AGUA").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("0.409200");
+    }
+
+    private ObjectNode teoresBibliograficos(String unidade, String fonte, JsonNode valores) {
+        var teores = objectMapper.createObjectNode().put("unidade", unidade).put("fonte", fonte);
+        teores.set("valores", valores.deepCopy());
+        return teores;
+    }
+
+    @Test
     void pendenciaDeFonteDoUnicoCalculoInformadoOrientaOCampoCorreto() throws Exception {
         var caso = preparar();
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");

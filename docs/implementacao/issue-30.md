@@ -4,20 +4,81 @@
 
 Implementação na aplicação real: Documento agrícola schema 7, formulário, autosave, conclusão, snapshots, contribuições canônicas e prévia. O contexto de erosão é único e reutilizado pelos dois motores existentes, cujas fórmulas não foram alteradas. Código e verificação foram registrados no commit `3147175753bd4a3fc1662ba662da53e82788c76d`.
 
-Há uma lacuna documental para um catálogo completo e verificável de teores das seis espécies. O caminho implementado exige análise manual com unidade e fonte explícitas; os números sintéticos dos testes não constituem um catálogo agronômico. O aceite que depende de uma fonte real completa continua pendente, conforme o último critério do ticket.
+**A pendência de fontes foi resolvida localmente em 18/09/2026 no escopo de um cenário bibliográfico completo e reproduzível.** O cenário usa fontes originais para os seis metais em nitrato de amônio, esterco bovino e trigo; área, doses e condições de simulação estão explicitamente identificadas. API e navegador conferem entradas, retirada, água, saldo e proveniência. Não se trata de observação real de campo, equivalência analítica total entre materiais ou validação de todo o catálogo. A publicação e o encerramento do acompanhamento ainda não foram realizados nesta retomada.
 
-### Publicação e encerramento solicitados
+A #30 havia sido reaberta nesta data com nove dos dez critérios originais concluídos e o último bloqueado pelas fontes. O caminho implementado continua exigindo análise manual com unidade e fonte explícitas. Os testes sintéticos anteriores não foram promovidos a dados agronômicos; o novo [cenário de referência](../pesquisa-planilha/Metais%20Pesados/Cenario%20de%20referencia%20-%20issue%2030.md) acrescenta a evidência bibliográfica que faltava.
+
+### Histórico de publicação e encerramento administrativo
 
 Em 18/09/2026, após a comunicação dessa lacuna, o responsável solicitou explicitamente commit, push, fechamento da issue e atualização do Trello com a documentação. Essa autorização amplia o limite anterior de entrega exclusivamente local. A publicação usa a branch atual `main`, preservando as alterações e os protótipos alheios; não envolve PR, merge ou implantação.
 
-O encerramento solicitado é administrativo e não certifica o aceite integral: o GitHub usa o motivo `not_planned`, mantendo o último critério desmarcado. O cartão do Trello permanece com aceite bloqueado pela fonte externa, nove critérios concluídos e o último pendente. Fechar a issue não transforma a ausência de fonte em zero nem habilita contribuições sem teores válidos.
+O encerramento inicial foi administrativo e não certificou o aceite integral: o GitHub usou o motivo `not_planned`, mantendo o último critério desmarcado. Naquela entrega, o cartão do Trello permaneceu com aceite bloqueado pela fonte externa, nove critérios concluídos e o último pendente. Ainda em 18/09/2026, a reabertura foi autorizada para concentrar a implementação e a pendência obrigatória no ticket original. O fechamento administrativo anterior não transforma a ausência de fonte em zero nem habilita contribuições sem teores válidos.
 
 - Issue: https://github.com/moments342/AgriCycle-Calc/issues/30
 - Cartão: https://trello.com/c/UEtcsTbl
 - Mapa do MVP, cujo aceite não é encerrado por esta entrega: https://github.com/moments342/AgriCycle-Calc/issues/13
 - Dependência #25 já concluída; a pendência restante é documental/agronômica, descrita abaixo.
 
-Para completar o aceite afetado, é necessária uma fonte verificável para Cd, Cu, Pb, Cr, Hg e As nas aplicações e na colheita, declarando base de concentração e matéria seca/densidade quando aplicáveis. A fonte deve permitir repetir um cenário real pela API e pela prévia. Os testes sintéticos publicados demonstram o comportamento e as conversões, mas não substituem essa evidência.
+Para completar o aceite afetado, são necessárias fontes verificáveis para Cd, Cu, Pb, Cr, Hg e As nas aplicações efetivamente usadas e na colheita, declarando base de concentração e matéria seca/densidade quando aplicáveis. As fontes devem permitir repetir um cenário de referência completo pela API e pela prévia. Os testes sintéticos publicados demonstram o comportamento e as conversões, mas não substituem essa evidência.
+
+### Plano de conclusão do critério pendente
+
+O detalhamento abaixo foi incorporado do desdobramento temporário da issue 43 à #30. São sete etapas do único critério original ainda pendente; os nove já atendidos e suas evidências permanecem preservados. A #30 continua sendo a dependência de metais do [aceite integrado #41](https://github.com/moments342/AgriCycle-Calc/issues/41) e do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13).
+
+1. Documentar uma matriz de cobertura das fontes de aplicações minerais, orgânicas e colheita. Separar registros sustentados por evidência daqueles sem cobertura e identificar precisamente lacunas de As/Hg, matéria seca e densidade. A validação de um cenário não comprova todo o catálogo.
+2. Obter fontes primárias verificáveis suficientes para as seis espécies em cada aplicação utilizada e na colheita do cenário. Registrar autor/instituição, versão/data, referência acessível ou identificador, página/tabela/registro, material/cultura e contexto de aplicação. Uma referência genérica a WFLDB ou Agribalyse não basta.
+3. Registrar cada valor, unidade e base de concentração (produto, matéria seca, volume ou nutriente), massa/volume original, composição NPK e matéria seca/densidade quando necessárias, com suas fontes. Resolver divergências de base por evidência documental. Vazio, `na`, ausência e valores abaixo do limite de detecção/quantificação não viram zero arbitrariamente; qualquer tratamento exige fundamento explícito na fonte/metodologia.
+4. Produzir memória de cálculo independente da implementação, com entradas e resultados esperados literais para Cd, Cu, Pb, Cr, Hg e As. Conferir erosão para água, entradas mineral/orgânica aplicáveis, retirada da colheita e saldo no solo, com unidade, área, ano/período e precisão declarados. Identificar os teores fixos do solo como parâmetros herdados do motor, sem apresentá-los como medição ou regionalização do cenário. Hipóteses de simulação devem ser identificadas; o conjunto não pode ser apresentado como observação real de campo se contiver essas hipóteses.
+5. Reproduzir o cenário pela API HTTP pública e pela interface real: preencher, salvar, retomar, concluir e consultar snapshots, contribuições e prévia. Conferir as seis espécies, compartimentos, resultados esperados e proveniência congelada e visível em desktop 1440 px, tablet 768 px e tarefas essenciais em 390 px, preservando a fonte manual rastreável existente.
+6. Preservar regressões de dados/fonte ausentes, bases incompatíveis, confirmação anual, território incompleto e saldo negativo. Ausência não produz zero nem contribuição parcial; saldo negativo permanece diagnóstico. Manter a regressão de fósforo e a independência entre motores. Corrigir somente falhas demonstradas pela nova evidência, pela fronteira pública e sem substituir fórmulas silenciosamente.
+7. Registrar fontes, alcance, memória de cálculo e resultados de execução, com comandos e resultados de testes/build separados por suíte, atualizando esta documentação e o acompanhamento do MVP/#41. Se faltar fonte indispensável ao cenário completo, registrar exatamente o dado/documento necessário e manter a #30 aberta e o aceite afetado bloqueado.
+
+A implementação-base foi reutilizada. A pesquisa e o cenário estão registrados na seção seguinte; limites de acesso às fontes estão identificados nas notas. Permanecem as bases anuais e a ausência de rateio automático por dias ou por Talhão. Refatorações arquiteturais não bloqueantes e a certificação geral do MVP em PostgreSQL continuam fora desta pendência. Novas alterações preservam autorização, somente leitura, versão esperada, idempotência e auditoria; publicação e fechamento seguem autorização própria.
+
+Testes existentes para a retomada: `Backend/src/test/java/com/agricycle/p03/Issue30ErosaoIntegrationTest.java`, `Frontend/src/ErosaoCiclo.test.ts` e `Frontend/tests/erosao-ciclo.spec.ts`. As contagens das seções históricas de entrega ao final são da implementação já publicada; a verificação desta retomada está separada abaixo.
+
+## Retomada: fontes e cenário bibliográfico
+
+Três frentes de pesquisa trataram fontes de colheita, insumos e metodologia/proveniência. A integração e a correção da interface foram realizadas no trabalho principal; uma conferência documental e aritmética independente revisou o cenário antes dos testes. As revisões finais Standards/Spec usam Luna com esforço máximo.
+
+| Etapa do plano | Evidência produzida |
+| --- | --- |
+| 1. Cobertura | [Matriz de 41 registros](../pesquisa-planilha/Metais%20Pesados/Matriz%20de%20cobertura%20-%20issue%2030.md); nenhum com os seis teores numéricos; hash do XLSX preservado |
+| 2. Fontes primárias | [CONTASOL para os insumos](../pesquisa-planilha/Metais%20Pesados/Fontes%20de%20insumos%20-%20issue%2030.md), tabelas 49/p.117 e 101/p.142; [IPE1994 material556](../pesquisa-planilha/Metais%20Pesados/Fontes%20de%20colheita%20-%20issue%2030.md), p.19, para trigo |
+| 3. Bases | Mineral mg/kg produto; orgânico e colheita mg/kg MS; NPK27/0/0 do CONTASOL; MS20% hipotética do esterco e MS85% referencial SALCA; doses em massa dispensam densidade |
+| 4. Memória | [Cenário](../pesquisa-planilha/Metais%20Pesados/Cenario%20de%20referencia%20-%20issue%2030.md), ficha JSON literal e script Decimal independente; [revisão aritmética](../pesquisa-planilha/Metais%20Pesados/Revisao%20do%20cenario%20-%20issue%2030.md) |
+| 5. Integração | Novo teste HTTP salva/relê documento, conclui com idempotência, consulta snapshot e prévia, confere 42 parcelas e 12 contribuições; navegador preenche/salva/retoma/conclui e confere números/fontes em 1440/768/390px |
+| 6. Regressões | Preservados os 26 testes HTTP anteriores, inclusive ausências, incompatibilidade, anualidade, território, saldo negativo e independência do fósforo; percursos existentes de navegador preservados |
+| 7. Registro | Documentação local e evidências reunidas; publicação do conjunto e atualização de GitHub/MVP/#41/Trello aguardam a etapa de publicação, sem declarar esses itens remotos concluídos |
+
+O novo percurso revelou uma falha real: a fração de MS do insumo e sua fonte estavam congeladas em `composicaoMetais`, mas ausentes da prévia. O teste falhou ao procurar a hipótese de MS20% após concluir o Ciclo (`browser-red.log`). `ResultadosCiclo.tsx` passou a exibir valor, unidade e fonte do snapshot quando a base é mg/kg MS. O mesmo percurso passou nos três tamanhos. Não houve mudança de fórmula, default, schema ou catálogo.
+
+Os insumos CONTASOL usam extração **pseudototal**. O IPE reporta resultados interlaboratoriais com métodos próprios; não se demonstrou equivalência de recuperação total entre matrizes. Os anexos com limites individuais CONTASOL não estavam no original disponibilizado. O cenário usa estatísticas numéricas publicadas e preserva esses qualificadores, sem inventar zeros ou afirmar ausência de censura analítica.
+
+O [rastreio metodológico](../pesquisa-planilha/Metais%20Pesados/Metodologia%20e%20proveniencia%20-%20issue%2030.md) identificou que os teores fixos SP/MG vêm de referências normativas CETESB/COPAM. O legado perdeu `<` nos limites de Cd e utiliza pesos35/65 sem justificativa externa recuperada. A memória os mantém explicitamente como parâmetros herdados; a validação computacional não certifica sua representação de solo real. Não se altera silenciosamente o contrato SALCA/WFLDB adaptado.
+
+### Verificação desta retomada
+
+- `python "docs/pesquisa-planilha/Metais Pesados/scripts/rastrear_planilha.py"`: 41 registros, seis campos numéricos completos em zero registros, hash original preservado.
+- `python "docs/pesquisa-planilha/Metais Pesados/scripts/conferir_cenario.py"`: PASS, seis metais, sete parcelas por metal e rendimento de MS, sem dependência da implementação.
+- `mvn -f Backend/pom.xml -Dtest=Issue30ErosaoIntegrationTest test`: **27 testes, zero falhas/erros/ignorados**.
+- `mvn -f Backend/pom.xml test`: **310 testes, zero falhas/erros/ignorados**; suíte completa em 4min10s.
+- `npm run test -- --run`, em `Frontend`: **105 testes em 22 arquivos, todos aprovados**.
+- `npm run build`, em `Frontend`: **TypeScript e Vite aprovados**.
+- `npm run test:e2e -- tests/erosao-ciclo.spec.ts`: **15 percursos aprovados**, incluindo o cenário bibliográfico e as regressões em desktop1440/tablet768/celular390px. Sem erro JavaScript nem transbordamento horizontal; inspeção visual das capturas de formulário e resultados.
+- `npm run test:e2e`: **114 percursos aprovados**, suíte completa nos três tamanhos em aproximadamente 5 minutos.
+- HTTP e navegador usam Spring real com H2 em modo PostgreSQL. Esta retomada não certifica o MVP geral em PostgreSQL.
+- Evidências locais: `.scratch/issue30-fontes/`, incluindo logs, PDFs, extrações e capturas em `navegador/`. Os PDFs de consulta não integram o catálogo nem os testes.
+
+### Revisão Standards da retomada
+
+Revisão independente em GPT-5.6 Luna Max, base `dea9838e5372f5185ed6dfed96119951d7ca6749`, limitada aos arquivos desta retomada: **zero violações documentadas**. Fronteiras públicas, oráculos literais e correção mínima preservados; `git diff --check` limpo. Uma heurística não bloqueante: duas decisões sobre o compartimento `AGUA` no teste HTTP poderiam usar um mapa comum. Mantidas por serem duas asserções locais simples, sem impacto no produto.
+
+### Revisão Spec da retomada
+
+Revisão independente em GPT-5.6 Luna Max contra os sete passos: **zero achados técnicos confirmados**. Fontes, limites, memória, reprodução pública e regressões cobertos, sem ampliação para catálogo universal ou substituição de fórmulas. A etapa administrativa de publicação/atualização remota permanece explicitamente pendente; esta entrega não fecha #30, #13 ou #41 nem muda o Trello.
+
+Resultado da revisão desta retomada: Standards — zero violações e uma heurística não bloqueante; Spec — zero achados técnicos e uma etapa administrativa remota pendente.
 
 ## Fontes conferidas
 
@@ -114,4 +175,4 @@ Revisão independente em Luna, esforço máximo, contra a issue e suas fontes:
 - A ausência de fontes completas para As/Hg e de catálogo verificável está explicitamente registrada; não é substituída por dados inventados.
 - Rechecagem do revisor: **nenhum achado confirmado restante**.
 
-Resultado da revisão: Standards — zero violações pendentes e duas heurísticas de arquitetura não bloqueantes; Spec — zero achados confirmados restantes. O limite de aceite por falta de fonte agronômica completa continua indicado no início deste documento.
+Resultado da revisão da implementação inicial: Standards — zero violações pendentes e duas heurísticas de arquitetura não bloqueantes; Spec — zero achados confirmados restantes. Naquela entrega faltavam fontes agronômicas completas. A seção de retomada acima registra a evidência bibliográfica produzida posteriormente e seu alcance.

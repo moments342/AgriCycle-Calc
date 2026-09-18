@@ -1,5 +1,10 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const referenciaMetais: { fontes: Record<string, string>; entradas: Record<string, Record<string, string>>; esperado: Record<string, Record<string, string>> } = JSON.parse(
+  readFileSync(new URL("../../Backend/src/test/resources/metais-cenario-bibliografico.json", import.meta.url), "utf8"),
+);
 
 const backend = "http://127.0.0.1:18081";
 
@@ -89,6 +94,96 @@ async function concluir(page: Page) {
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
+
+test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na retomada e prévia", async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
+  const { email } = await preparar(request);
+  const { fontes, entradas, esperado } = referenciaMetais;
+  await iniciar(page, email);
+  await dadosErosao(page);
+  await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Cenário bibliográfico CONTASOL/IPE556");
+  await page.getByLabel("Cultura", { exact: true }).selectOption("spring-wheat");
+  await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill(fontes.erosao);
+  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await page.getByLabel("Fonte da base de produção", { exact: true }).fill(fontes.atividade);
+  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,85");
+  await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill(fontes.msColheita);
+  await page.getByLabel("Ano de referência dos metais", { exact: true }).fill("2026");
+  await page.getByRole("checkbox", { name: "Confirmo que os totais informados representam o ano de referência", exact: true }).check();
+  await page.getByLabel("Fonte do período anual", { exact: true }).fill(fontes.atividade);
+  const colheita = page.getByRole("region", { name: "Teores de metais na colheita", exact: true });
+  for (const [metal, valor] of Object.entries(entradas.colheita))
+    await colheita.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg MS)`, { exact: true }).fill(valor);
+  await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill(fontes.colheita);
+  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
+  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  const mineral = page.getByRole("region", { name: "Entrada 1", exact: true });
+  await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
+  await mineral.getByLabel("Produto do catálogo", { exact: true }).selectOption("MANUAL");
+  await mineral.getByLabel("Produto ou operação", { exact: true }).fill("Nitrato CONTASOL 27% N");
+  await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("AMMONIUM_NITRATE_AN");
+  await mineral.getByLabel("N (%)", { exact: true }).fill("27");
+  await mineral.getByLabel("P₂O₅ (%)", { exact: true }).fill("0");
+  await mineral.getByLabel("K₂O (%)", { exact: true }).fill("0");
+  await mineral.getByLabel("Fonte da composição", { exact: true }).fill(fontes.npk);
+  await mineral.getByLabel("Quantidade", { exact: true }).fill("300");
+  await mineral.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  for (const [metal, valor] of Object.entries(entradas.mineral))
+    await mineral.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg de produto)`, { exact: true }).fill(valor);
+  await mineral.getByLabel("Fonte dos teores de metais", { exact: true }).fill(fontes.mineral);
+  await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  const organico = page.getByRole("region", { name: "Entrada 2", exact: true });
+  await organico.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_ORGANICO");
+  await organico.getByLabel("Produto ou operação", { exact: true }).fill("Esterco bovino CONTASOL");
+  await organico.getByLabel("Grupo animal", { exact: true }).selectOption("CATTLE");
+  await organico.getByLabel("Tipo de esterco", { exact: true }).selectOption("STAPLE_MANURE");
+  await organico.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha");
+  await organico.getByLabel("Quantidade", { exact: true }).fill("25");
+  await organico.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  const analise = organico.getByRole("region", { name: "Teores de metais da entrada", exact: true });
+  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
+  await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
+  await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("20");
+  await analise.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill(fontes.msOrganico);
+  for (const [metal, valor] of Object.entries(entradas.organico))
+    await analise.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg MS)`, { exact: true }).fill(valor);
+  await analise.getByLabel("Fonte dos teores de metais", { exact: true }).fill(fontes.organico);
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await analise.screenshot({ path: testInfo.outputPath(`bibliografia-formulario-${testInfo.project.name}.png`) });
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue(fontes.colheita);
+  await expect(page.getByLabel("Fração manual de matéria seca (fração)", { exact: true })).toHaveValue("0,85");
+  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "2. Fertilização de base", exact: true }).click();
+  await expect(page.getByLabel("Fonte dos teores de metais", { exact: true }).last()).toHaveValue(fontes.organico);
+  await concluir(page);
+  const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ });
+  for (const [titulo, campo, unidade] of [
+    ["Erosão para água superficial", "erosaoAguaSuperficialKgTalhaoAno", "kg/ano"],
+    ["Saldo no solo agrícola", "soloAgricolaKgTalhaoAno", "kg/ano"],
+    ["Retirada pela colheita", "retiradaColheitaMgHaAno", "mg/ha/ano"],
+  ]) {
+    const tabela = resultado.getByRole("region", { name: titulo, exact: true });
+    for (const [metal, valor] of Object.entries(esperado[campo])) {
+      const linha = tabela.locator("dl > div").filter({ has: page.getByText(metal[0].toUpperCase() + metal.slice(1), { exact: true }) });
+      await expect(linha).toContainText(`${Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 })} ${unidade}`);
+    }
+  }
+  await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
+  await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  for (const fonte of [fontes.mineral, fontes.organico, fontes.colheita, fontes.atividade, fontes.msOrganico, fontes.msColheita])
+    await expect(resultado).toContainText(fonte);
+  await expect(page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ })).toContainText("0,409200 kg P/ano");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await resultado.screenshot({ path: testInfo.outputPath(`bibliografia-resultado-${testInfo.project.name}.png`) });
+  expect(erros).toEqual([]);
+});
 
 for (const negativo of [false, true]) {
   test(`edita, retoma e consulta fósforo e metais com saldo ${negativo ? "negativo" : "válido"}`, async ({ page, request }, testInfo) => {
