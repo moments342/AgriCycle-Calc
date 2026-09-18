@@ -26,6 +26,8 @@ import type { CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, L
 import { ErroTrabalho } from "./trabalhoApi";
 import { Dialogo } from "./Organizacao";
 import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
+import { OrigemOperacoes, ResultadoOperacoes } from "./OperacoesResultados";
+import type { OperacoesAgricolasResultado } from "./types";
 
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "A confirmação não chegou. Repita para confirmar o mesmo comando.";
 const numero = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
@@ -46,9 +48,10 @@ const inteiro = (valor: number | null | undefined) => typeof valor === "number" 
 const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:");
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
-  BIOMASSA_QUEIMADA: "Queima de biomassa",
+  BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas",
   CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
+  MAPEAMENTO_DIESEL_BX_PENDENTE: "A projeção de Diesel (BX) no ICV legado aguarda resolução da divergência entre litros e kg.",
   CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
   MOTORES_PENDENTES: "Há motores aguardando dados ou resultado.",
@@ -106,7 +109,7 @@ export function ConclusaoCiclo({ token, salvar, obterConfirmado, onConcluido, ao
     } finally { setOcupado(false); }
   }
   return <div className="mt-conclusion"><button className="mt-primary" disabled={ocupado} onClick={() => void preparar()}>Concluir Ciclo</button>
-    <p>Concluir valida o preenchimento e calcula as aplicações agrícolas e os motores de nitrogênio aplicáveis. O salvamento de rascunho mantém apenas os dados.</p>
+    <p>Concluir valida o preenchimento e executa os cálculos aplicáveis aos dados deste Ciclo. O salvamento de rascunho mantém apenas os dados.</p>
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
     {aberto && preparado && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={() => setAberto(false)}>
       <p>{preparado.ciclo.documento.nome || `Ciclo ${preparado.ciclo.numero}`} · {preparado.ciclo.documento.area.valor} ha · {(preparado.ciclo.producaoTotal ?? preparado.ciclo.documento.producao).valor} {(preparado.ciclo.producaoTotal ?? preparado.ciclo.documento.producao).unidade} colhidas.</p>
@@ -148,6 +151,7 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
     {resultado && <ResultadoMotor motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={snapshot?.adaptacao?.composicoesLegadas} />}
     {snapshot && <ResultadosPorRecorte snapshot={snapshot} />}
     {snapshot && <OrigemResultado snapshot={snapshot} />}
+    {snapshot && motor.motor === "OPERACOES_AGRICOLAS" && <OrigemOperacoes snapshot={snapshot} />}
   </article>;
 }
 
@@ -160,7 +164,8 @@ function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
 export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {
   const linhas = contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : [];
   return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
-    {linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Resultado calculado sem contribuição numérica atual. Confira o bloqueio e a origem antes de publicar.</p>}
+    {motor !== "OPERACOES_AGRICOLAS" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Resultado calculado sem contribuição numérica atual. Confira o bloqueio e a origem antes de publicar.</p>)}
+    {motor === "OPERACOES_AGRICOLAS" && <ResultadoOperacoes resultado={resultado as OperacoesAgricolasResultado} contribuicoes={linhas} />}
     {motor === "AMONIA" && <ResumoAmonia resultado={resultado as AmoniaResultadoCiclo} />}
     {motor === "NITRATE_LEACHING" && <ResumoNitrate resultado={resultado} />}
     {motor === "NO2" && <ResumoNo2 resultado={resultado} />}

@@ -87,7 +87,7 @@ public class CiclosService {
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
             etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais());
+            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -100,7 +100,7 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo ciclo = ler(usuario, id, revisao);
             if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
-            Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA"));
+            Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES"));
             ciclo.documento().etapas().forEach(etapa -> secoes.add("ETAPA:" + etapa.id()));
             if (!secoes.contains(comando.subsecao())) throw new ApiException(HttpStatus.BAD_REQUEST, "Subseção não pertence ao Ciclo.");
             PontoRetomada atual = ciclo.pontoRetomada();
@@ -154,7 +154,7 @@ public class CiclosService {
         if (pontos.isEmpty()) {
             String campo = pendencias.isEmpty() ? "etapas" : pendencias.get(0).campo();
             String secao = "producao".equals(campo) ? "PRODUCAO" : campo.startsWith("queima") ? "QUEIMA" : "etapas".equals(campo) ? "ETAPAS"
-                    : campo.startsWith("etapa:") ? "ETAPA:" + campo.substring(6).split("/", 2)[0] : "CULTURA";
+                    : campo.startsWith("operacoes") ? "OPERACOES" : campo.startsWith("etapa:") ? "ETAPA:" + campo.substring(6).split("/", 2)[0] : "CULTURA";
             if (campo.startsWith("entrada:")) secao = documento.etapas().stream()
                     .filter(e -> java.util.stream.Stream.concat(e.entradas().stream(), e.recortes() == null ? java.util.stream.Stream.empty()
                             : e.recortes().stream().flatMap(r -> r.entradas().stream())).anyMatch(entrada -> campo.equals("entrada:" + entrada.id())))

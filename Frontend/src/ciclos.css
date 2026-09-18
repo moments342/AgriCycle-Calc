@@ -103,3 +103,14 @@
 .mt-metais-result-table dd { margin: 0; text-align: right; }
 @media (max-width: 700px) { .mt-metais-results, .mt-metais-measure { grid-template-columns: 1fr; } .mt-erosao-parcel { padding-left: 14px; padding-right: 14px; } }
 @media (max-width: 390px) { .mt-metais-base, .mt-metais-entry, .mt-erosao-parcel { padding: 14px; } .mt-metais-result-table { padding: 12px; } }
+.mt-operation { margin: 1rem 0; padding: 1rem 0; border-bottom: 1px solid var(--mt-line); min-width: 0; }
+.mt-operation-table { width: 100%; overflow-x: auto; }
+.mt-operation-origin, .mt-operation { overflow-wrap: anywhere; }
+.mt-operation-form > label { display: block; margin: 1rem 0; }
+.mt-operation-table table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
+.mt-operation-table th, .mt-operation-table td { padding: .6rem; border-bottom: 1px solid var(--mt-line); vertical-align: top; }
+.mt-operation-table td:nth-last-child(-n+2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) {
+  .mt-operation-table table { font-size: .85rem; }
+  .mt-operation-table th, .mt-operation-table td { padding: .4rem; }
+}

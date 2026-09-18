@@ -17,6 +17,11 @@ import com.agricycle.p03.emissoes.nitrateleaching.NitrateLeachingResultado;
 import com.agricycle.p03.emissoes.carbonouptake.CarbonUptakeResultado;
 import com.agricycle.p03.emissoes.co2fossil.Co2FossilResultado;
 import com.agricycle.p03.emissoes.lucbrluc.LucBrlucResultado;
+import com.agricycle.p03.emissoes.operacoesagricolas.ConsumoCombustivelOperacao;
+import com.agricycle.p03.emissoes.operacoesagricolas.EmissaoOperacaoAgricola;
+import com.agricycle.p03.emissoes.operacoesagricolas.OperacoesAgricolasResultado;
+import com.agricycle.p03.emissoes.operacoesagricolas.OrigemOperacaoAgricola;
+import com.agricycle.p03.emissoes.operacoesagricolas.TipoCombustivelOperacao;
 import java.util.*;
 
 /** Projeção pura dos dados catalogados para o contrato de Snapshot e fluxo do Ciclo. */
@@ -140,6 +145,125 @@ class ResultadosCicloProjector {
             }
         }
         return fluxos;
+    }
+
+    /** Projeta consumo e emissões de operações sem misturá-los com os demais motores. */
+    List<ObjectNode> contribuicoesOperacoes(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                             String versao, OperacoesAgricolasResultado resultado, ObjectNode adaptacao) {
+        List<ObjectNode> fluxos = new ArrayList<>();
+        BigDecimal area = area(ciclo);
+        BigDecimal producao = producao(ciclo);
+        List<ObjectNode> origens = origens(adaptacao);
+        Map<String, Integer> ocorrenciasConsumo = new HashMap<>();
+        Map<String, Integer> ocorrencias = new HashMap<>();
+        for (ConsumoCombustivelOperacao consumo : resultado.consumos()) {
+            List<ObjectNode> origem = origemConsumo(consumo, origens, adaptacao, ocorrenciasConsumo);
+            ObjectNode diesel = contribuicaoMotor(snapshotId, ciclo, revisao, "OPERACOES_AGRICOLAS", versao,
+                    AdaptadorOperacoesCiclo.VERSAO, codigoConsumo(consumo.tierOrigem(), "DIESEL"), "DIESEL",
+                    consumo.dieselKgHa().multiply(area), "kg", "CICLO", area, producao, "TECNOSFERA", "COMBUSTIVEL");
+            enriquecerOperacao(diesel, consumo, "DIESEL", origem);
+            registrarRegraAlocacao(diesel, adaptacao);
+            fluxos.add(diesel);
+            ObjectNode biodiesel = contribuicaoMotor(snapshotId, ciclo, revisao, "OPERACOES_AGRICOLAS", versao,
+                    AdaptadorOperacoesCiclo.VERSAO, codigoConsumo(consumo.tierOrigem(), "BIODIESEL"), "BIODIESEL",
+                    consumo.biodieselKgHa().multiply(area), "kg", "CICLO", area, producao, "TECNOSFERA", "COMBUSTIVEL");
+            enriquecerOperacao(biodiesel, consumo, "BIODIESEL", origem);
+            registrarRegraAlocacao(biodiesel, adaptacao);
+            fluxos.add(biodiesel);
+        }
+        for (EmissaoOperacaoAgricola emissao : resultado.emissoes()) {
+            List<ObjectNode> origem = origemEmissao(emissao, origens, adaptacao, ocorrencias);
+            String tier = emissao.tierOrigem().name();
+            String combustivel = emissao.tipoCombustivel().name();
+            String codigo = "OPERACOES_" + tier + "_" + combustivel + "_" + emissao.poluente().name();
+            ObjectNode fluxo = contribuicaoMotor(snapshotId, ciclo, revisao, "OPERACOES_AGRICOLAS", versao,
+                    AdaptadorOperacoesCiclo.VERSAO, codigo, emissao.poluente().name(), emissao.emissaoKgHa().multiply(area),
+                    "kg", "CICLO", area, producao, "AR", "OPERACAO");
+            enriquecerOperacao(fluxo, emissao, origem);
+            registrarRegraAlocacao(fluxo, adaptacao);
+            fluxos.add(fluxo);
+        }
+        return fluxos;
+    }
+
+    private String codigoConsumo(OrigemOperacaoAgricola tier, String combustivel) {
+        return "OPERACOES_" + tier.name() + "_" + combustivel + "_CONSUMO";
+    }
+
+    private List<ObjectNode> origens(ObjectNode adaptacao) {
+        List<ObjectNode> resultado = new ArrayList<>();
+        if (adaptacao == null || !adaptacao.path("origensOperacoes").isArray()) return resultado;
+        for (JsonNode origem : adaptacao.path("origensOperacoes")) resultado.add((ObjectNode) origem);
+        return resultado;
+    }
+
+    private List<ObjectNode> origensTier(List<ObjectNode> origens, String tier) {
+        return origens.stream().filter(origem -> tier.equals(origem.path("tier").asText())).toList();
+    }
+
+    private List<ObjectNode> origemConsumo(ConsumoCombustivelOperacao consumo, List<ObjectNode> origens,
+                                           ObjectNode adaptacao, Map<String, Integer> ocorrencias) {
+        if (consumo.tierOrigem() == OrigemOperacaoAgricola.RESUMIDO) {
+            JsonNode resumo = adaptacao == null ? null : adaptacao.path("resumo");
+            return resumo != null && resumo.isObject() ? List.of((ObjectNode) resumo) : List.of();
+        }
+        List<ObjectNode> candidatos = origensTier(origens, consumo.tierOrigem().name());
+        String chave = consumo.tierOrigem().name();
+        int ordinal = ocorrencias.getOrDefault(chave, 0);
+        ocorrencias.put(chave, ordinal + 1);
+        return ordinal < candidatos.size() ? List.of(candidatos.get(ordinal)) : List.of();
+    }
+
+    private List<ObjectNode> origemEmissao(EmissaoOperacaoAgricola emissao, List<ObjectNode> origens,
+                                           ObjectNode adaptacao, Map<String, Integer> ocorrencias) {
+        if (emissao.tierOrigem() == OrigemOperacaoAgricola.RESUMIDO) {
+            JsonNode resumo = adaptacao == null ? null : adaptacao.path("resumo");
+            return resumo != null && resumo.isObject() ? List.of((ObjectNode) resumo) : List.of();
+        }
+        List<ObjectNode> candidatos = origensTier(origens, emissao.tierOrigem().name());
+        if (emissao.tierOrigem() == OrigemOperacaoAgricola.TIER_2) return candidatos;
+        String chave = emissao.tierOrigem().name();
+        int vistos = ocorrencias.getOrDefault(chave, 0);
+        int ordinal = vistos / com.agricycle.p03.emissoes.operacoesagricolas.CatalogoFatoresEmissaoOperacao.todos().size();
+        ocorrencias.put(chave, vistos + 1);
+        return ordinal < candidatos.size() ? List.of(candidatos.get(ordinal)) : List.of();
+    }
+
+    private void registrarRegraAlocacao(ObjectNode fluxo, ObjectNode adaptacao) {
+        String modo = adaptacao == null ? "SIMPLES" : adaptacao.path("modoAlocacao").asText("SIMPLES");
+        switch (modo) {
+            case "MANUAL" -> fluxo.put("alocacao", "MANUAL").put("regraAlocacao", "FATOR_MANUAL");
+            case "AVANCADA" -> fluxo.put("alocacao", "AVANCADA").put("regraAlocacao", "CALCULADORA_ALOCACAO_CULTURAS");
+            default -> fluxo.put("alocacao", "INTEGRAL").put("regraAlocacao", "SIMPLES_FATOR_1");
+        }
+    }
+
+    private void enriquecerOperacao(ObjectNode fluxo, ConsumoCombustivelOperacao consumo, String combustivel,
+                                    List<ObjectNode> origens) {
+        fluxo.put("tierOrigem", consumo.tierOrigem().name()).put("tipoCombustivel", combustivel)
+                .put("operacao", consumo.operacao()).put("tipo", "CONSUMO").put("direcao", "ENTRADA")
+                .put("versaoMapeamento", AdaptadorOperacoesCiclo.MAPEAMENTO);
+        adicionarFontes(fluxo, origens);
+    }
+
+    private void enriquecerOperacao(ObjectNode fluxo, EmissaoOperacaoAgricola emissao, List<ObjectNode> origens) {
+        fluxo.put("tierOrigem", emissao.tierOrigem().name()).put("tipoCombustivel", emissao.tipoCombustivel().name())
+                .put("operacao", emissao.operacaoOuCombustivel()).put("poluente", emissao.poluente().name())
+                .put("versaoMapeamento", AdaptadorOperacoesCiclo.MAPEAMENTO);
+        adicionarFontes(fluxo, origens);
+    }
+
+    private void adicionarFontes(ObjectNode fluxo, List<ObjectNode> origens) {
+        ArrayNode fontes = fluxo.putArray("fontesOperacao");
+        for (ObjectNode origem : origens) {
+            ObjectNode fonte = fontes.addObject().put("id", origem.path("id").asText()).put("fonte", origem.path("fonte").asText());
+            if (origem.has("nomeOperacao")) fonte.put("nomeOperacao", origem.path("nomeOperacao").asText());
+            if (origem.has("tier")) fonte.put("tier", origem.path("tier").asText());
+        }
+        if (origens.size() == 1) {
+            fluxo.put("operacaoId", origens.get(0).path("id").asText());
+            fluxo.put("fonteOperacao", origens.get(0).path("fonte").asText());
+        }
     }
 
     private record FluxoBiomassa(String codigo, String substancia, BigDecimal quantidade) { }

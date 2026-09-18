@@ -11,6 +11,7 @@ import { OcupacaoCiclo, tiposOcupacao } from "./OcupacaoCiclo";
 import { QueimaCicloForm, ResumoQueima } from "./QueimaCiclo";
 import { ErosaoCiclo, ResumoErosaoCiclo } from "./ErosaoCiclo";
 import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao } from "./MetaisCiclo";
+import { OperacoesCicloForm, ResumoOperacoes } from "./OperacoesCiclo";
 
 export type GuardarSaida = (guardar: (() => Promise<boolean>) | null) => void;
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente.";
@@ -149,7 +150,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     }}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
     {confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p>Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
-    <nav className="mt-cycle-tabs" aria-label="Preenchimento do Ciclo">{[["CULTURA", "Cultura e período"], ["PRODUCAO", "Produção"], ["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa"]].map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "step" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>
+    <nav className="mt-cycle-tabs" aria-label="Preenchimento do Ciclo">{[["CULTURA", "Cultura e período"], ["PRODUCAO", "Produção"], ["ETAPAS", "Etapas agrícolas"], ["OPERACOES", "Operações e combustíveis"], ["QUEIMA", "Queima de biomassa"]].map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "step" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura || conclusaoPendente}>
       {secao === "CULTURA" && <><legend>Cultura e período</legend><div className="mt-form-grid">
         <label className="mt-wide">Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
@@ -166,6 +167,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       {secao === "PRODUCAO" && <><legend>Produção</legend><Producao documento={documento} inventario={inventario} alterar={alterar}
         totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} /></>}
       {secao === "QUEIMA" && <><legend>Queima de biomassa</legend><QueimaCicloForm documento={documento} inventario={inventario} alterar={alterar} /></>}
+      {secao === "OPERACOES" && <><legend>Operações e combustíveis</legend><OperacoesCicloForm documento={documento} alterar={alterar} /></>}
       {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend><div className="mt-actions mt-stage-add"><Selecao rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><button onClick={adicionarEtapa}>Adicionar etapa</button></div>
         {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => <div className="mt-stage-nav" key={e.id}>
           <button aria-current={etapa?.id === e.id ? "step" : undefined} onClick={() => { setEtapaId(e.id); void navegar("ETAPA:" + e.id); }}>{posicao + 1}. {e.nome || etapasAgricolas[e.tipo]}</button>
@@ -502,6 +504,7 @@ function ResumoDocumento({ titulo, documento, inventario }: { titulo: string; do
     <section aria-label="Resumo de erosão e fósforo"><h5>Erosão e fósforo para água superficial</h5><ResumoErosaoCiclo documento={documento} inventario={inventario} /></section>
     <section aria-label="Resumo de metais pesados"><h5>Metais pesados</h5><ResumoMetaisCiclo metais={documento.metais} contextoAmbiental={documento.contextoAmbiental} /></section>
     <section aria-label="Resumo da queima"><h5>Queima de biomassa</h5><ResumoQueima documento={documento} inventario={inventario} /></section>
+    <section aria-label="Resumo das operações"><h5>Operações e combustíveis</h5><ResumoOperacoes operacoes={documento.operacoes} /></section>
     {documento.etapas.map(e => <div key={e.id}><strong>{e.nome} · {declaracoes[e.declaracao]}</strong><p>{etapasAgricolas[e.tipo]} · {e.fonte.modo === "CONSOLIDADA" ? "Fonte consolidada" : "Fonte distribuída"} · Talhões: {talhoes(e.fonte.talhaoIds)}</p>
       {e.solo && <p>pH da etapa: {e.solo.ph || "ausente"} · {e.solo.fonte || "Fonte pendente"}</p>}
       <ResumoEntradas entradas={e.entradas} />

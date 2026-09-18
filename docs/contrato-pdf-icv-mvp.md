@@ -293,6 +293,7 @@ Regras:
 - nitrato usa a saida comparavel ao LCI em `fluxos.csv`; o total tecnico fica no PDF e no manifesto;
 - amonia reconcilia `totalKgNh3Ha` com `BR - LCI!D796` e `porToneladaKgNh3 / 1000` com `E796`, depois de validar a mesma producao de referencia; total e componentes nao viram linhas duplicadas;
 - combustiveis de operacoes exigem uma regra explicita para `Diesel (BX)` e para o alinhamento do catalogo antes do status `VALIDADO`;
+- a auditoria da issue 31 comprovou a decomposição em diesel/biodiesel, mas encontrou `' Input Data'!C923/I926` em litros ligado diretamente a `BR - LCI!C785/D787`, rotulado em kg. A projeção legada permanece bloqueada por unidade; não presumir a correção do cabeçalho nem substituir volume por massa sem decisão documentada. Ver [evidência e oráculos](pesquisa-planilha/Operacoes%20Agricolas/Mapeamento%20Diesel%20BX%20issue%2031.md);
 - `mapeamento_origem` registra a celula ou regra primaria, como `BR - LCI!D800`, quando validada;
 - residuos solidos sao agrupados somente pelo mesmo identificador e versao do catalogo, alem das demais dimensoes ambientais; rotulo, tratamento e destino livres nao definem identidade nem compartimento;
 - uma declaracao de residuo `OUTRO` possui mapeamento `AUSENTE`, pode permanecer em Ciclo concluido e bloqueia a publicacao final ate ser substituida, removida ou reconhecida por nova versao do catalogo;

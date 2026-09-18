@@ -18,27 +18,28 @@ import java.util.*;
 public record DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
-        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao, MetaisAgricolas metais) {
+        ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao,
+        MetaisAgricolas metais, OperacoesCiclo operacoes) {
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
             ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, erosao, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, erosao, null, null);
     }
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
             ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, null, null, null);
     }
     /** Compatibilidade para documentos criados antes da integração dos motores de nitrogênio. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, null, null, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, null, null, null, null, null, null);
     }
     /** Compatibilidade para documentos com contexto ambiental, antes do contrato de Carbono. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
@@ -46,7 +47,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
             ContextoAmbiental contextoAmbiental) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, null, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, null, null, null, null, null);
     }
     /** Compatibilidade para documentos com contexto de Carbono antes do bloco canônico de queima. */
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
@@ -54,13 +55,17 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
             ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono) {
         this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
-                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, null);
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, null, null, null, null);
     }
     public enum Declaracao { AUSENTE, INFORMADO, NAO_OCORREU }
     public enum TipoEntrada { MATERIAL, FERTILIZANTE_MINERAL, FERTILIZANTE_ORGANICO, VINHACA, CORRETIVO, SEMENTE, DEFENSIVO, AGUA, COMBUSTIVEL, OPERACAO }
     public enum TipoEtapa { CORRECAO_SOLO, PLANTIO, FERTILIZACAO_BASE, FERTILIZACAO_COBERTURA, IRRIGACAO, DEFENSIVOS, COLHEITA, TRANSPORTE_INTERNO }
     public enum ModoFonte { CONSOLIDADA, DISTRIBUIDA }
     public enum TipoOcupacao { CONSORCIO, AREAS_SEPARADAS }
+    public enum ModoOperacoes { RESUMIDO, DETALHADO }
+    public enum ModoAlocacaoOperacoes { SIMPLES, MANUAL, AVANCADA }
+    public enum TierOperacao { TIER_2, TIER_3 }
+    public enum TratamentoAlocacaoOperacao { DONATE_LOADS, NEUTRAL, RECEIVE_LOADS }
     public record Ocupacao(UUID cicloId, UUID talhaoId, TipoOcupacao tipo) { }
     public record Medida(String valor, String unidade, int escala) { }
     public record Fonte(ModoFonte modo, List<UUID> talhaoIds) { }
@@ -124,6 +129,21 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public record AjusteSolo(String ph, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Etapa(UUID id, TipoEtapa tipo, String nome, Declaracao declaracao, Fonte fonte, List<Entrada> entradas, List<RecorteEtapa> recortes, AjusteSolo solo) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record OperacoesCiclo(ModoOperacoes modo, ModoAlocacaoOperacoes modoAlocacao, ResumoOperacoes resumo,
+                                 List<Operacao> operacoes, SistemaAlocacaoOperacoes alocacao) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ResumoOperacoes(UUID id, Medida consumo, String fracaoBiodiesel, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Operacao(UUID id, String nomeOperacao, TierOperacao tier, Medida consumo, Medida rendimento,
+                           String fracaoBiodiesel, String fatorAlocacao, String alvoAlocacao, String anosOperacao,
+                           String equipamento, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record SistemaAlocacaoOperacoes(String anosSistema, String dataPlantioPrimeiraCultura,
+                                           String dataColheitaUltimaCultura, List<LinhaAlocacaoOperacao> culturas) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record LinhaAlocacaoOperacao(UUID id, String nomeCultura, String fracaoArea, String diasInformados,
+                                        String diasPadrao, TratamentoAlocacaoOperacao tratamento) { }
     public record Pendencia(String campo, String mensagem) { }
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
@@ -156,7 +176,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 7, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 8, "Versão do Documento agrícola não suportada.");
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Contexto de erosão exige schema 7.");
             erosao.validarEstrutura();
@@ -164,6 +184,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (metais != null) {
             exigir(schemaVersao >= 7, "Teores de metais exigem schema 7.");
             metais.validarEstrutura();
+        }
+        if (operacoes != null) {
+            exigir(schemaVersao >= 8, "Operações agrícolas canônicas exigem schema 8.");
+            validarEstruturaOperacoes(operacoes);
         }
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
@@ -253,6 +277,50 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                     exigir(schemaVersao >= 5, "Dados de CO2 fóssil exigem schema 5.");
                     texto(item.co2Fossil().tipo(), 80); textoOpcional(item.co2Fossil().fonte(), 400);
                 }
+            }
+        }
+    }
+
+    private static void validarEstruturaOperacoes(OperacoesCiclo bloco) {
+        exigir(bloco.modo() != null && bloco.modoAlocacao() != null,
+                "O bloco de Operações Agrícolas precisa de modo e modo de alocação.");
+        if (bloco.resumo() != null) {
+            exigir(bloco.resumo().id() != null, "O resumo de Operações Agrícolas precisa de identidade.");
+            medida(bloco.resumo().consumo(), Set.of("L/ha"));
+            textoOpcional(bloco.resumo().fracaoBiodiesel(), 80);
+            textoOpcional(bloco.resumo().fonte(), 1200);
+        }
+        if (bloco.operacoes() != null) {
+            exigir(bloco.operacoes().size() <= 200, "Limite de 200 operações agrícolas.");
+            Set<UUID> ids = new HashSet<>();
+            for (Operacao operacao : bloco.operacoes()) {
+                exigir(operacao != null && operacao.id() != null && ids.add(operacao.id()),
+                        "Cada operação agrícola precisa de identidade distinta.");
+                textoOpcional(operacao.nomeOperacao(), 240);
+                textoOpcional(operacao.fracaoBiodiesel(), 80);
+                textoOpcional(operacao.fatorAlocacao(), 80);
+                textoOpcional(operacao.alvoAlocacao(), 240);
+                textoOpcional(operacao.anosOperacao(), 80);
+                textoOpcional(operacao.equipamento(), 240);
+                textoOpcional(operacao.fonte(), 1200);
+                if (operacao.consumo() != null) medida(operacao.consumo(), Set.of("L/ha", "kg/ha", "L/h"));
+                if (operacao.rendimento() != null) medida(operacao.rendimento(), Set.of("ha/h", "t/h"));
+            }
+        }
+        if (bloco.alocacao() != null) {
+            textoOpcional(bloco.alocacao().anosSistema(), 80);
+            textoOpcional(bloco.alocacao().dataPlantioPrimeiraCultura(), 40);
+            textoOpcional(bloco.alocacao().dataColheitaUltimaCultura(), 40);
+            exigir(bloco.alocacao().culturas() != null && bloco.alocacao().culturas().size() <= 100,
+                    "O sistema de alocação precisa de até 100 culturas.");
+            Set<UUID> ids = new HashSet<>();
+            for (LinhaAlocacaoOperacao linha : bloco.alocacao().culturas()) {
+                exigir(linha != null && linha.id() != null && ids.add(linha.id()),
+                        "Cada linha de alocação precisa de identidade distinta.");
+                textoOpcional(linha.nomeCultura(), 160);
+                textoOpcional(linha.fracaoArea(), 80);
+                textoOpcional(linha.diasInformados(), 80);
+                textoOpcional(linha.diasPadrao(), 80);
             }
         }
     }
@@ -371,6 +439,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         // si só a conclusão de um ciclo histórico. Quando o bloco existe, sua
         // declaração e sua completude passam a ser obrigatórias.
         if (schemaVersao >= 6) verificarQueima(pendencias, revisao);
+        if (schemaVersao >= 8) verificarOperacoes(pendencias);
         for (Etapa etapa : etapas) {
             String campo = "etapa:" + etapa.id();
             if (etapa.solo() != null) {
@@ -405,6 +474,168 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             }
         }
         return List.copyOf(pendencias);
+    }
+
+    private void verificarOperacoes(List<Pendencia> pendencias) {
+        if (operacoes == null) return;
+        String campo = "operacoes";
+        if (operacoes.modo() == null) {
+            pendencias.add(new Pendencia(campo, "Selecione o modo de Operações Agrícolas."));
+            return;
+        }
+        if (operacoes.modoAlocacao() == null)
+            pendencias.add(new Pendencia(campo, "Selecione o modo de alocação das operações."));
+        List<Operacao> linhas = operacoes.operacoes() == null ? List.of() : operacoes.operacoes();
+        if (operacoes.modo() == ModoOperacoes.RESUMIDO) {
+            if (operacoes.modoAlocacao() != ModoAlocacaoOperacoes.SIMPLES)
+                pendencias.add(new Pendencia(campo, "O modo resumido exige alocação simples."));
+            if (operacoes.resumo() == null)
+                pendencias.add(new Pendencia(campo, "Informe o resumo de combustível."));
+            else validarResumoOperacoes(pendencias, operacoes.resumo());
+            if (!linhas.isEmpty()) pendencias.add(new Pendencia(campo, "O modo resumido não admite operações detalhadas."));
+            if (operacoes.alocacao() != null) pendencias.add(new Pendencia(campo, "O modo resumido não admite sistema de alocação."));
+        } else {
+            if (operacoes.resumo() != null) pendencias.add(new Pendencia(campo, "O modo detalhado não admite resumo de combustível."));
+            if (linhas.isEmpty()) pendencias.add(new Pendencia(campo, "Informe pelo menos uma operação agrícola."));
+            verificarSistemaAlocacao(pendencias, operacoes.modoAlocacao(), operacoes.alocacao(), linhas);
+            for (int i = 0; i < linhas.size(); i++) verificarOperacao(pendencias, campo + ".operacoes[" + i + "]", linhas.get(i), operacoes.modoAlocacao(), operacoes.alocacao());
+        }
+        if (possuiEntradaGenericaDeOperacao())
+            pendencias.add(new Pendencia(campo, "Remova entradas genéricas de combustível/operação antes de usar o bloco canônico."));
+    }
+
+    private void validarResumoOperacoes(List<Pendencia> pendencias, ResumoOperacoes resumo) {
+        String campo = "operacoes.resumo";
+        if (resumo.id() == null) pendencias.add(new Pendencia(campo, "O resumo precisa de identidade estável."));
+        verificarMedidaOperacao(pendencias, campo + ".consumo", resumo.consumo(), Set.of("L/ha"), true);
+        verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", resumo.fracaoBiodiesel());
+        if (resumo.fonte() == null || resumo.fonte().isBlank()) pendencias.add(new Pendencia(campo, "Informe a fonte do combustível resumido."));
+    }
+
+    private void verificarOperacao(List<Pendencia> pendencias, String campo, Operacao operacao,
+                                   ModoAlocacaoOperacoes modo, SistemaAlocacaoOperacoes sistema) {
+        if (operacao == null) {
+            pendencias.add(new Pendencia(campo, "Informe a operação agrícola."));
+            return;
+        }
+        if (operacao.id() == null) pendencias.add(new Pendencia(campo, "A operação precisa de identidade estável."));
+        if (operacao.nomeOperacao() == null || operacao.nomeOperacao().isBlank()) pendencias.add(new Pendencia(campo, "Informe o nome da operação."));
+        if (operacao.tier() == null) pendencias.add(new Pendencia(campo, "Informe o tier da operação."));
+        verificarMedidaOperacao(pendencias, campo + ".consumo", operacao.consumo(), Set.of("L/ha", "kg/ha", "L/h"), true);
+        if (operacao.consumo() != null && "L/h".equals(operacao.consumo().unidade()))
+            verificarMedidaOperacao(pendencias, campo + ".rendimento", operacao.rendimento(), Set.of("ha/h", "t/h"), true);
+        else if (operacao.rendimento() != null)
+            pendencias.add(new Pendencia(campo, "Rendimento só pode ser informado para consumo em L/h."));
+        verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", operacao.fracaoBiodiesel());
+        if (operacao.fonte() == null || operacao.fonte().isBlank()) pendencias.add(new Pendencia(campo, "Informe a fonte da operação."));
+        if (modo == ModoAlocacaoOperacoes.SIMPLES) {
+            if (valorPreenchido(operacao.fatorAlocacao())) {
+                BigDecimal fator = decimal(operacao.fatorAlocacao());
+                if (fator == null)
+                    pendencias.add(new Pendencia(campo + ".fatorAlocacao", "Informe um fator decimal válido."));
+                else if (fator.compareTo(BigDecimal.ONE) != 0)
+                    pendencias.add(new Pendencia(campo, "A alocação simples exige fator igual a um."));
+            }
+            if (valorPreenchido(operacao.alvoAlocacao()) || valorPreenchido(operacao.anosOperacao()))
+                pendencias.add(new Pendencia(campo, "A alocação simples não admite alvo ou ajuste temporal."));
+        } else if (modo == ModoAlocacaoOperacoes.MANUAL) {
+            if (!valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia(campo, "Informe o fator de alocação manual."));
+            else verificarNaoNegativo(pendencias, campo + ".fatorAlocacao", operacao.fatorAlocacao());
+            if (valorPreenchido(operacao.alvoAlocacao()) || valorPreenchido(operacao.anosOperacao()))
+                pendencias.add(new Pendencia(campo, "A alocação manual não admite alvo ou ajuste temporal."));
+        } else if (modo == ModoAlocacaoOperacoes.AVANCADA) {
+            if (valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia(campo, "A alocação avançada calcula o fator pelo sistema de culturas."));
+            if (!valorPreenchido(operacao.alvoAlocacao())) pendencias.add(new Pendencia(campo, "Informe a cultura alvo da operação."));
+            else if (sistema != null && sistema.culturas() != null && sistema.culturas().stream().noneMatch(l -> l != null && l.nomeCultura() != null && l.nomeCultura().trim().equalsIgnoreCase(operacao.alvoAlocacao().trim())))
+                pendencias.add(new Pendencia(campo, "A cultura alvo precisa existir no sistema de alocação."));
+            if (!valorPreenchido(operacao.anosOperacao())) pendencias.add(new Pendencia(campo, "Informe os anos da operação no sistema."));
+            else verificarPositivo(pendencias, campo + ".anosOperacao", operacao.anosOperacao());
+        }
+    }
+
+    private void verificarSistemaAlocacao(List<Pendencia> pendencias, ModoAlocacaoOperacoes modo,
+                                          SistemaAlocacaoOperacoes sistema, List<Operacao> operacoes) {
+        if (modo == ModoAlocacaoOperacoes.AVANCADA && sistema == null) {
+            pendencias.add(new Pendencia("operacoes.alocacao", "Informe o sistema de culturas para a alocação avançada."));
+            return;
+        }
+        if (modo != ModoAlocacaoOperacoes.AVANCADA) {
+            if (sistema != null) pendencias.add(new Pendencia("operacoes.alocacao", "O sistema de culturas só é usado na alocação avançada."));
+            return;
+        }
+        if (sistema.culturas() == null || sistema.culturas().isEmpty()) {
+            pendencias.add(new Pendencia("operacoes.alocacao", "Informe as culturas do sistema de alocação."));
+            return;
+        }
+        boolean temAnos = valorPreenchido(sistema.anosSistema());
+        boolean temDatas = valorPreenchido(sistema.dataPlantioPrimeiraCultura()) && valorPreenchido(sistema.dataColheitaUltimaCultura());
+        if (!temAnos && !temDatas) pendencias.add(new Pendencia("operacoes.alocacao", "Informe anos do sistema ou as datas inicial e final."));
+        if (temAnos) verificarNaoNegativo(pendencias, "operacoes.alocacao.anosSistema", sistema.anosSistema());
+        if (valorPreenchido(sistema.dataPlantioPrimeiraCultura()) != valorPreenchido(sistema.dataColheitaUltimaCultura()))
+            pendencias.add(new Pendencia("operacoes.alocacao", "Informe as duas datas do sistema de alocação."));
+        if (temDatas) {
+            try {
+                if (LocalDate.parse(sistema.dataColheitaUltimaCultura()).isBefore(LocalDate.parse(sistema.dataPlantioPrimeiraCultura())))
+                    pendencias.add(new Pendencia("operacoes.alocacao", "A colheita final não pode anteceder o plantio inicial."));
+            } catch (DateTimeParseException erro) { pendencias.add(new Pendencia("operacoes.alocacao", "Informe datas válidas no sistema de alocação.")); }
+        }
+        for (int i = 0; i < sistema.culturas().size(); i++) {
+            LinhaAlocacaoOperacao linha = sistema.culturas().get(i);
+            String campo = "operacoes.alocacao.culturas[" + i + "]";
+            if (linha == null || linha.id() == null) { pendencias.add(new Pendencia(campo, "A linha de cultura precisa de identidade.")); continue; }
+            if (linha.nomeCultura() == null || linha.nomeCultura().isBlank()) pendencias.add(new Pendencia(campo, "Informe a cultura."));
+            verificarDecimalFaixa(pendencias, campo + ".fracaoArea", linha.fracaoArea(), BigDecimal.ZERO, BigDecimal.ONE, true);
+            if (valorPreenchido(linha.diasInformados())) verificarNaoNegativo(pendencias, campo + ".diasInformados", linha.diasInformados());
+            if (valorPreenchido(linha.diasPadrao())) verificarNaoNegativo(pendencias, campo + ".diasPadrao", linha.diasPadrao());
+            if (linha.tratamento() == null) pendencias.add(new Pendencia(campo, "Informe o tratamento da carga."));
+        }
+    }
+
+    private void verificarMedidaOperacao(List<Pendencia> pendencias, String campo, Medida medida, Set<String> unidades, boolean positivo) {
+        if (medida == null || medida.valor() == null || medida.valor().isBlank()) { pendencias.add(new Pendencia(campo, "Informe o valor e a unidade.")); return; }
+        if (!unidades.contains(medida.unidade())) { pendencias.add(new Pendencia(campo, "Unidade de operação não permitida.")); return; }
+        // A escala pertence à Medida e limita a conclusão; o rascunho continua
+        // persistível para que a UI possa corrigir o valor sem arredondamento.
+        verificarValor(pendencias, campo, medida, positivo);
+    }
+
+    private void verificarFracaoOperacao(List<Pendencia> pendencias, String campo, String valor) {
+        verificarDecimalFaixa(pendencias, campo, valor, BigDecimal.ZERO, BigDecimal.ONE, true);
+    }
+
+    private void verificarDecimalFaixa(List<Pendencia> pendencias, String campo, String valor, BigDecimal minimo, BigDecimal maximo, boolean obrigatorio) {
+        if (!valorPreenchido(valor)) { if (obrigatorio) pendencias.add(new Pendencia(campo, "Informe um valor decimal.")); return; }
+        BigDecimal numero = decimal(valor);
+        if (numero == null || numero.compareTo(minimo) < 0 || numero.compareTo(maximo) > 0)
+            pendencias.add(new Pendencia(campo, "O valor deve estar entre " + minimo.toPlainString() + " e " + maximo.toPlainString() + "."));
+    }
+
+    private void verificarPositivo(List<Pendencia> pendencias, String campo, String valor) {
+        BigDecimal numero = decimal(valor);
+        if (numero == null || numero.signum() <= 0) pendencias.add(new Pendencia(campo, "O valor deve ser maior que zero."));
+    }
+
+    private void verificarNaoNegativo(List<Pendencia> pendencias, String campo, String valor) {
+        BigDecimal numero = decimal(valor);
+        if (numero == null || numero.signum() < 0) pendencias.add(new Pendencia(campo, "O valor deve ser maior ou igual a zero."));
+    }
+
+    private BigDecimal decimal(String valor) {
+        if (!valorPreenchido(valor)) return null;
+        try { return new BigDecimal(valor); } catch (NumberFormatException erro) { return null; }
+    }
+
+    private boolean valorPreenchido(String valor) { return valor != null && !valor.isBlank(); }
+
+    private boolean possuiEntradaGenericaDeOperacao() {
+        for (Etapa etapa : etapas) {
+            if (etapa == null) continue;
+            List<Entrada> entradas = new ArrayList<>(etapa.entradas() == null ? List.of() : etapa.entradas());
+            if (etapa.recortes() != null) for (RecorteEtapa recorte : etapa.recortes()) if (recorte != null && recorte.entradas() != null) entradas.addAll(recorte.entradas());
+            if (entradas.stream().anyMatch(e -> e != null && e.declaracao() == Declaracao.INFORMADO
+                    && (e.tipo() == TipoEntrada.COMBUSTIVEL || e.tipo() == TipoEntrada.OPERACAO))) return true;
+        }
+        return false;
     }
 
     private void verificarQueima(List<Pendencia> pendencias, InventariosService.Revisao revisao) {
