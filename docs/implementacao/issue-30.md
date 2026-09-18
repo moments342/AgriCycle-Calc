@@ -2,9 +2,22 @@
 
 ## Entrega e limite de aceite
 
-Implementação local na aplicação real: Documento agrícola schema 7, formulário, autosave, conclusão, snapshots, contribuições canônicas e prévia. O contexto de erosão é único e reutilizado pelos dois motores existentes, cujas fórmulas não foram alteradas. A implementação não publica push, PR, merge, deploy nem encerra o ticket.
+Implementação na aplicação real: Documento agrícola schema 7, formulário, autosave, conclusão, snapshots, contribuições canônicas e prévia. O contexto de erosão é único e reutilizado pelos dois motores existentes, cujas fórmulas não foram alteradas. Código e verificação foram registrados no commit `3147175753bd4a3fc1662ba662da53e82788c76d`.
 
 Há uma lacuna documental para um catálogo completo e verificável de teores das seis espécies. O caminho implementado exige análise manual com unidade e fonte explícitas; os números sintéticos dos testes não constituem um catálogo agronômico. O aceite que depende de uma fonte real completa continua pendente, conforme o último critério do ticket.
+
+### Publicação e encerramento solicitados
+
+Em 18/09/2026, após a comunicação dessa lacuna, o responsável solicitou explicitamente commit, push, fechamento da issue e atualização do Trello com a documentação. Essa autorização amplia o limite anterior de entrega exclusivamente local. A publicação usa a branch atual `main`, preservando as alterações e os protótipos alheios; não envolve PR, merge ou implantação.
+
+O encerramento solicitado é administrativo e não certifica o aceite integral: o GitHub usa o motivo `not_planned`, mantendo o último critério desmarcado. O cartão do Trello permanece com aceite bloqueado pela fonte externa, nove critérios concluídos e o último pendente. Fechar a issue não transforma a ausência de fonte em zero nem habilita contribuições sem teores válidos.
+
+- Issue: https://github.com/moments342/AgriCycle-Calc/issues/30
+- Cartão: https://trello.com/c/UEtcsTbl
+- Mapa do MVP, cujo aceite não é encerrado por esta entrega: https://github.com/moments342/AgriCycle-Calc/issues/13
+- Dependência #25 já concluída; a pendência restante é documental/agronômica, descrita abaixo.
+
+Para completar o aceite afetado, é necessária uma fonte verificável para Cd, Cu, Pb, Cr, Hg e As nas aplicações e na colheita, declarando base de concentração e matéria seca/densidade quando aplicáveis. A fonte deve permitir repetir um cenário real pela API e pela prévia. Os testes sintéticos publicados demonstram o comportamento e as conversões, mas não substituem essa evidência.
 
 ## Fontes conferidas
 
