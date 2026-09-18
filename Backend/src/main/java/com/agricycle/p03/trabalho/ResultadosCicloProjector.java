@@ -25,7 +25,10 @@ class ResultadosCicloProjector {
     private static final String MAPEAMENTO = "amonia-nh3-ar-v1";
     private final ObjectMapper json;
     private final ResultadoEmissaoProjector comum;
-    ResultadosCicloProjector(ObjectMapper json, ResultadoEmissaoProjector comum) { this.json = json; this.comum = comum; }
+    private final ReconciliacaoComposicoesCiclo reconciliacao;
+    ResultadosCicloProjector(ObjectMapper json, ResultadoEmissaoProjector comum, ReconciliacaoComposicoesCiclo reconciliacao) {
+        this.json = json; this.comum = comum; this.reconciliacao = reconciliacao;
+    }
 
     /** Projeta qualquer motor integrado sem perder a entrada canônica nem a proveniência. */
     ObjectNode snapshotMotor(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
@@ -120,9 +123,9 @@ class ResultadosCicloProjector {
 
     private record FluxoBiomassa(String codigo, String substancia, BigDecimal quantidade) { }
 
-    ObjectNode composicoesLegadas(Object resultadoNo2, UUID snapshotNo2, Object resultadoN2o, UUID snapshotN2o,
-                                  BiomassaQueimadaResultado biomassa, UUID snapshotBiomassa) {
-        ObjectNode composicoes = json.createObjectNode().put("versao", "composicoes-legadas-v1")
+    ObjectNode composicoesLegadas(CiclosService.Ciclo ciclo, Object resultadoNo2, UUID snapshotNo2, Object resultadoN2o, UUID snapshotN2o,
+                                  BiomassaQueimadaResultado biomassa, UUID snapshotBiomassa, ObjectNode adaptacaoQueima) {
+        ObjectNode composicoes = json.createObjectNode().put("versao", "composicoes-legadas-v2")
                 .put("papel", "PROJECAO_LEGADA").put("regraNoX", "NOx permanece distinto de NO2");
         List<ObjectNode> d798 = new ArrayList<>();
         if (resultadoNo2 instanceof No2Resultado no2)
@@ -140,8 +143,14 @@ class ResultadosCicloProjector {
         }
         if (biomassa != null)
             d797.add(componente("BIOMASSA_QUEIMADA", "N2O", biomassa.emissoes().n2oKg(), "EVENTO", "G215", "N2O_BIOMASSA_AR", snapshotBiomassa));
-        composicoes.set("D798", composicao("NO2 + NOx", d798));
-        composicoes.set("D797", composicao("N2O + biomassa", d797));
+        ObjectNode nox = composicao("NO2 + NOx", d798);
+        nox.set("reconciliacao", reconciliacao.nox(ciclo, resultadoNo2 instanceof No2Resultado no2 ? no2 : null,
+                snapshotNo2, biomassa, snapshotBiomassa, adaptacaoQueima));
+        composicoes.set("D798", nox);
+        ObjectNode n2o = composicao("N2O + biomassa", d797);
+        n2o.set("reconciliacao", reconciliacao.n2o(ciclo, resultadoN2o instanceof N2OArResultado nitrogenio ? nitrogenio : null,
+                snapshotN2o, biomassa, snapshotBiomassa, adaptacaoQueima));
+        composicoes.set("D797", n2o);
         return composicoes;
     }
 
@@ -169,8 +178,7 @@ class ResultadosCicloProjector {
             resultado.put("somaNumericaLegada", componentes.stream()
                             .map(n -> n.path("quantidadeFonte").decimalValue()).reduce(BigDecimal.ZERO, BigDecimal::add))
                     .put("unidadeSoma", "BASES_DISTINTAS")
-                    .put("validacao", !mesmaUnidade ? "PENDENTE_UNIDADE_FONTE"
-                            : !mesmaBaseTemporal ? "PENDENTE_TEMPORALIDADE_FONTE" : "PROJECAO_LEGADA");
+                    .put("validacao", "DIAGNOSTICO_LEGADO");
             String alerta = !mesmaUnidade
                     ? "A soma legada preserva unidades de fonte distintas e não é subtotal canônico."
                     : !mesmaBaseTemporal

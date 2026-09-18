@@ -1,5 +1,7 @@
 # Issue #29: registro único de queima e emissões de biomassa
 
+Atualização: a [entrega da #42](./issue-42.md) complementa este registro histórico com a convenção dos fatores, a base por hectare de D54 e as projeções reconciliadas. As pendências descritas abaixo correspondem ao estado no encerramento da #29; os Snapshots v1 continuam preservados.
+
 Especificação: [issue #29](https://github.com/moments342/AgriCycle-Calc/issues/29), consultada em 17/09/2026. A dependência #25 está fechada. Base de implementação e revisão: `942202dac3132d11c57d3b7158b579a830099aca`, branch `main`.
 
 ## Escopo

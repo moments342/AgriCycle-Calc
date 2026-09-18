@@ -6,6 +6,7 @@ import {
   type BiomassaQueimadaResultadoCiclo as BiomassaQueimadaResultado,
   type Ciclo,
   type ComposicoesLegadasSnapshot,
+  type ReconciliacaoComposicao,
   type ContribuicaoCiclo,
   type DependenciaMotor,
   type Medida,
@@ -379,6 +380,7 @@ function ComposicoesLegadasBiomassa({ composicoes }: { composicoes?: Composicoes
     <p>Estas saídas preservam a leitura legada e apontam para cada contribuição de origem. Não entram novamente no total da queima.</p>
     {itens.map(item => <section key={item.nome} aria-label={item.nome}>
       <h5>{item.nome}</h5>
+      {item.dados.reconciliacao && <ReconciliacaoLegada dados={item.dados.reconciliacao} />}
       <p>Regra preservada: {item.regra} · {situacaoComposicao(item.dados.situacao)}.</p>
       {item.dados.situacao === "PENDENTE" && <p className="mt-result-pending">A composição aguarda todas as contribuições de origem e não possui saída composta publicada.</p>}
       {item.dados.alerta && <p className="mt-result-pending">{item.dados.alerta}</p>}
@@ -393,6 +395,26 @@ function ComposicoesLegadasBiomassa({ composicoes }: { composicoes?: Composicoes
 
 function situacaoComposicao(situacao: "ATUAL" | "PENDENTE") {
   return situacao === "ATUAL" ? "Atual" : "Pendente";
+}
+
+function ReconciliacaoLegada({ dados }: { dados: ReconciliacaoComposicao }) {
+  const compativel = dados.validacao === "COMPATIVEL" && dados.quantidadeComposta != null;
+  const base = dados.baseMassa === "NOX_COMO_NO2" ? "NOx expresso como NO₂" : "N₂O";
+  const data = (valor: string) => valor.split("-").reverse().join("/");
+  return <div>
+    <p><strong>{compativel ? `Composição em base comum: ${numero(dados.quantidadeComposta)} kg de ${base}` : "Composição em base comum indisponível"}</strong></p>
+    <p className={compativel ? undefined : "mt-result-pending"}>{dados.explicacao}</p>
+    <p>Área de referência: {inteiro(dados.areaAtividadeHa)} ha · período declarado: {data(dados.dataInicial)} a {data(dados.dataFinal)} · {dados.ocorrencias.length} {dados.ocorrencias.length === 1 ? "ocorrência de queima" : "ocorrências de queima"}.</p>
+    {compativel && <p>Projeção para conferência. As contribuições de origem permanecem separadas e esta composição não entra novamente nos totais.</p>}
+    {!!dados.parcelas?.length && <details><summary>Como as parcelas foram reconciliadas</summary>
+      <dl className="mt-result-details">{dados.parcelas.map(parcela => <div key={parcela.codigoFluxo}>
+        <dt>{rotuloSubstancia(parcela.substancia, parcela.codigoFluxo)} · {parcela.codigoFluxo.includes("BIOMASSA") ? "Queima" : "Solo e insumos"}</dt>
+        <dd>{numero(parcela.quantidadeAbsolutaFonte)} kg{parcela.baseMassaFonte === "NOX_COMO_NO" ? " de NOx como NO" : ""}
+          {parcela.fatorNumerador !== parcela.fatorDenominador && ` × ${parcela.fatorNumerador}/${parcela.fatorDenominador}`}
+          {` = ${numero(parcela.quantidadeNaBaseComum)} kg de ${base}`}</dd>
+      </div>)}</dl>
+    </details>}
+  </div>;
 }
 
 function rotuloMotorComposicao(motor?: string) {

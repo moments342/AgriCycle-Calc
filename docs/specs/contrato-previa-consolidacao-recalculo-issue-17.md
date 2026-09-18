@@ -100,6 +100,18 @@ Falha de infraestrutura provoca rollback integral. O cliente pode repetir o coma
 
 ## Dependencias entre motores
 
+### Reconciliação das composições legadas de nitrogênio (#42)
+
+Novas execuções preservam as somas literais de D798/D797 em `somaNumericaLegada`, com `validacao=DIAGNOSTICO_LEGADO`, e acrescentam `reconciliacao` em `composicoes-legadas-v2`. A reconciliação só recebe `quantidadeComposta` quando suas parcelas completas vêm do mesmo Ciclo/lote e cobrem a mesma área. Registra intervalo, Talhões, ocorrências, Snapshots e conversões. Sua função é conferir compatibilidade; não cria contribuição canônica nem agrega Ciclos.
+
+- NOx: massa absoluta de NO₂ do motor mais NOx da queima como NO multiplicado por `46/30`; base comum `NOX_COMO_NO2`. D54 por hectare e NOx original continuam rastreáveis.
+- N₂O: massa anual do solo mais a massa de cada queima uma vez. A convenção suportada exige exatamente um ano civil completo; intervalos curtos, cruzando anos ou multianuais recebem `PERIODO_ANUAL_INCOMPATIVEL`, sem rateio ou total composto.
+- Ausência/erro de uma parcela recebe `PENDENTE_COMPONENTE_OBRIGATORIO`; área incompatível recebe `ESCOPO_TERRITORIAL_INCOMPATIVEL`. Ausência não vira zero. Uma declaração explícita de não ocorrência em outro Talhão integra a cobertura, mas não a lista de eventos.
+- `COMPATIVEL` refere-se somente às bases desta projeção, dentro do período declarado. Não certifica medições de campo nem autoriza a publicação integral da Revisão. O calendário é decisão do produto documentada no [ADR 0026](../adr/0026-composicoes-legadas-exigem-bases-explicitas.md).
+- Snapshots v1 permanecem imutáveis e legíveis, inclusive com as antigas pendências de fonte. Somente nova execução produz v2. Motores e contribuições originais mantêm fórmulas, identidades e valores.
+
+### Ordem de execução
+
 A ordem minima confirmada e:
 
 ```text

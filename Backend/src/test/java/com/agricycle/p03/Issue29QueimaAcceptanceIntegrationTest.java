@@ -58,6 +58,12 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(resultado.path("emissoes").path("ch4Kg").decimalValue()).isEqualByComparingTo("1.080000");
         assertThat(resultado.path("emissoes").path("n2oKg").decimalValue()).isEqualByComparingTo("0.028000");
         assertThat(resultado.path("emissoes").path("noxKg").decimalValue()).isEqualByComparingTo("1.000000");
+        for (String composicao : List.of("D798", "D797")) {
+            JsonNode reconciliacao = snapshot.path("adaptacao").path("composicoesLegadas")
+                    .path(composicao).path("reconciliacao");
+            assertThat(reconciliacao.path("validacao").asText()).isEqualTo("PENDENTE_COMPONENTE_OBRIGATORIO");
+            assertThat(reconciliacao.has("quantidadeComposta")).isFalse();
+        }
     }
 
     @Test
@@ -261,6 +267,126 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void issue42ReconciliaNo2AbsolutoEBaseDeMassaDaQueimaPreservandoDiagnostico() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
+                .path("adaptacao").path("composicoesLegadas");
+        JsonNode reconciliacao = composicoes.path("D798").path("reconciliacao");
+        assertThat(reconciliacao.path("validacao").asText()).isEqualTo("COMPATIVEL");
+        // ADR 0026: 2 ha, total canônico 5.487066 kg e 1 kg NOx como NO.
+        assertThat(reconciliacao.path("quantidadeComposta").decimalValue()).isEqualByComparingTo("7.020399");
+        assertThat(reconciliacao.path("baseMassa").asText()).isEqualTo("NOX_COMO_NO2");
+        assertThat(reconciliacao.path("areaAtividadeHa").decimalValue()).isEqualByComparingTo("2");
+        assertThat(reconciliacao.path("dataInicial").asText()).isEqualTo("2026-01-01");
+        assertThat(reconciliacao.path("dataFinal").asText()).isEqualTo("2026-12-31");
+        assertThat(reconciliacao.path("ocorrencias")).hasSize(2);
+        assertThat(reconciliacao.path("parcelas").get(0).path("quantidadeAbsolutaFonte").decimalValue())
+                .isEqualByComparingTo("5.487066");
+        assertThat(reconciliacao.path("parcelas").get(1).path("quantidadeNaBaseComum").decimalValue())
+                .isEqualByComparingTo("1.533333");
+        assertThat(reconciliacao.path("parcelas").get(1).path("fatorNumerador").asInt()).isEqualTo(46);
+        assertThat(reconciliacao.path("parcelas").get(1).path("fatorDenominador").asInt()).isEqualTo(30);
+        assertThat(composicoes.path("D798").path("somaNumericaLegada").decimalValue()).isEqualByComparingTo("3.743533");
+        JsonNode previa = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        assertThat(previa.path("contribuicoes")).noneMatch(c -> c.has("quantidadeComposta"));
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "NO2_AR".equals(c.path("codigoFluxo").asText()))
+                .singleElement().satisfies(c -> assertThat(c.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.487066"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2026, 2024})
+    void issue42CompoeN2oAnualComDuasOcorrenciasSemRepetirParcelaDoSolo(int ano) throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true, ano + "-01-01", ano + "-12-31");
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        Map<String, Object> comando = conclusao(2, 3);
+        JsonNode concluido = postOk(caso.caminho() + "/conclusao", caso.token(), comando);
+        assertThat(postOk(caso.caminho() + "/conclusao", caso.token(), comando)).isEqualTo(concluido);
+        JsonNode lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(1);
+        JsonNode lote = lotes.get(0);
+        JsonNode reconciliacao = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
+                .path("adaptacao").path("composicoesLegadas").path("D797").path("reconciliacao");
+        assertThat(reconciliacao.path("validacao").asText()).isEqualTo("COMPATIVEL");
+        // Solo anual 8.188784 kg + duas queimas de 0.014 kg, cada uma contada uma vez.
+        assertThat(reconciliacao.path("quantidadeComposta").decimalValue()).isEqualByComparingTo("8.216784");
+        assertThat(reconciliacao.path("baseMassa").asText()).isEqualTo("N2O");
+        assertThat(reconciliacao.path("baseTemporal").asText()).isEqualTo("ANUAL");
+        assertThat(reconciliacao.path("ocorrencias")).hasSize(2);
+        assertThat(reconciliacao.path("parcelas")).hasSize(2);
+        assertThat(reconciliacao.path("parcelas").get(0).path("quantidadeAbsolutaFonte").decimalValue())
+                .isEqualByComparingTo("8.188784");
+        assertThat(reconciliacao.path("parcelas").get(1).path("quantidadeAbsolutaFonte").decimalValue())
+                .isEqualByComparingTo("0.028000");
+        assertThat(reconciliacao.path("parcelas").get(0).path("snapshotId"))
+                .isEqualTo(resultadoDoMotor(lote.path("snapshots"), "N2O_AR").path("id"));
+        assertThat(reconciliacao.path("parcelas").get(1).path("snapshotId"))
+                .isEqualTo(resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA").path("id"));
+        // A composição pertence ao Snapshot congelado, não é recalculada na leitura do histórico.
+        caso.documento().put("dataFinal", ano + "-06-30");
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 3)).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(lotes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "talhaoId"})
+    void issue42RejeitaDuplicacaoDaOcorrenciaOuDoRecorteAntesDeCalcular(String campo) throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        JsonNode recortes = caso.documento().path("queima").path("recortes");
+        ((ObjectNode) recortes.get(1)).set(campo, recortes.get(0).path(campo));
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
+
+    @Test
+    void issue42IncluiRecorteSemQueimaNaCoberturaSemInventarOcorrencia() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        ObjectNode semQueima = (ObjectNode) caso.documento().path("queima").path("recortes").get(1);
+        semQueima.put("declaracao", "NAO_OCORREU");
+        semQueima.remove(List.of("areaQueimadaHa", "massaCombustivelKgHa", "tipoResiduo", "categoriaFatorEmissao", "fonte"));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
+                .path("adaptacao").path("composicoesLegadas");
+        for (String campo : List.of("D798", "D797")) {
+            JsonNode reconciliacao = composicoes.path(campo).path("reconciliacao");
+            assertThat(reconciliacao.path("validacao").asText()).isEqualTo("COMPATIVEL");
+            assertThat(reconciliacao.path("areaAtividadeHa").decimalValue()).isEqualByComparingTo("2");
+            assertThat(reconciliacao.path("ocorrencias")).hasSize(1);
+            assertThat(reconciliacao.path("coberturaQueima")).hasSize(2);
+        }
+        // Mesmo NO2 absoluto 5.487066 kg, agora só 0.5 kg de NOx como NO.
+        assertThat(composicoes.path("D798").path("reconciliacao").path("quantidadeComposta").decimalValue())
+                .isEqualByComparingTo("6.253733");
+        assertThat(composicoes.path("D797").path("reconciliacao").path("parcelas").get(1)
+                .path("quantidadeAbsolutaFonte").decimalValue()).isEqualByComparingTo("0.014000");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-01-01,2026-06-30", "2025-07-01,2026-06-30", "2025-01-01,2026-12-31"})
+    void issue42NaoAnualizaCiclosCurtosOuQueAtravessamAnos(String inicio, String fim) throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true, inicio, fim);
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
+                .path("adaptacao").path("composicoesLegadas");
+        JsonNode n2o = composicoes.path("D797");
+        assertThat(n2o.path("somaNumericaLegada").decimalValue()).isEqualByComparingTo("8.216784");
+        assertThat(n2o.path("reconciliacao").path("validacao").asText()).isEqualTo("PERIODO_ANUAL_INCOMPATIVEL");
+        assertThat(n2o.path("reconciliacao").has("quantidadeComposta")).isFalse();
+        assertThat(composicoes.path("D798").path("reconciliacao").path("quantidadeComposta").decimalValue())
+                .isEqualByComparingTo("7.020399");
+        assertThat(resultadoDoMotor(lote.path("snapshots"), "N2O_AR").path("resultado").path("n2oTotalKg").decimalValue())
+                .isEqualByComparingTo("8.188784");
+    }
+
+    @Test
     void compartilhaQueimaEntreNitrogenioSemDuplicarOrigensEComposicoesLegadas() throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true);
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
@@ -327,7 +453,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         JsonNode composicoes = biomassa.path("adaptacao").path("composicoesLegadas");
         assertThat(composicoes.path("regraNoX").asText()).contains("NOx").doesNotContain("NO2 + NO2");
         assertThat(composicoes.path("D798").path("situacao").asText()).isEqualTo("ATUAL");
-        assertThat(composicoes.path("D798").path("validacao").asText()).isEqualTo("PENDENTE_UNIDADE_FONTE");
+        assertThat(composicoes.path("D798").path("validacao").asText()).isEqualTo("DIAGNOSTICO_LEGADO");
         assertThat(composicoes.path("D798").path("unidadeSoma").asText()).isEqualTo("BASES_DISTINTAS");
         assertThat(composicoes.path("D798").has("quantidadeComposta")).isFalse();
         assertThat(composicoes.path("D798").path("componentes"))
@@ -355,7 +481,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(composicoes.path("D798").path("somaNumericaLegada").decimalValue())
                 .isEqualByComparingTo("3.743533");
         assertThat(composicoes.path("D797").path("situacao").asText()).isEqualTo("ATUAL");
-        assertThat(composicoes.path("D797").path("validacao").asText()).isEqualTo("PENDENTE_TEMPORALIDADE_FONTE");
+        assertThat(composicoes.path("D797").path("validacao").asText()).isEqualTo("DIAGNOSTICO_LEGADO");
         assertThat(composicoes.path("D797").path("unidadeSoma").asText()).isEqualTo("BASES_DISTINTAS");
         assertThat(composicoes.path("D797").has("quantidadeComposta")).isFalse();
         assertThat(composicoes.path("D797").path("componentes"))
@@ -448,6 +574,10 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(n2oAvaliacao.path("decisao").asText()).isEqualTo("BLOQUEADO_POR_DEPENDENCIA");
         assertThat(n2oAvaliacao.path("motivo").asText()).contains("Nitrate Leaching");
         assertThat(n2oAvaliacao.hasNonNull("snapshotId")).isFalse();
+        JsonNode composicao = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
+                .path("adaptacao").path("composicoesLegadas").path("D797").path("reconciliacao");
+        assertThat(composicao.path("validacao").asText()).isEqualTo("PENDENTE_COMPONENTE_OBRIGATORIO");
+        assertThat(composicao.has("quantidadeComposta")).isFalse();
     }
 
     @Test
@@ -548,6 +678,10 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     }
 
     private Caso prepararCicloTerritorial() throws Exception {
+        return prepararCicloTerritorial("2026-01-01", "2026-12-31");
+    }
+
+    private Caso prepararCicloTerritorial(String inicio, String fim) throws Exception {
         String token = tokenUsuario("issue29-territorial-" + UUID.randomUUID() + "@agricycle.local");
         JsonNode projeto = postOk("/api/trabalho/projetos", token, Map.of(
                 "nome", "Issue 29 Queima territorial", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
@@ -559,8 +693,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         List<String> talhaoIds = fazenda.path("talhoes").findValuesAsText("id");
         Map<String, Object> inventarioComando = new java.util.HashMap<>();
         inventarioComando.put("nome", "Inventário Issue 29 territorial");
-        inventarioComando.put("dataInicial", "2026-01-01");
-        inventarioComando.put("dataFinal", "2026-12-31");
+        inventarioComando.put("dataInicial", inicio);
+        inventarioComando.put("dataFinal", fim);
         inventarioComando.put("modoTerritorial", "COM_TALHOES");
         inventarioComando.put("talhaoIds", talhaoIds);
         inventarioComando.put("condicaoClimatica", "WARM");
@@ -580,7 +714,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .orElseThrow().path("codigo").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
         documento.put("schemaVersao", 6).put("nome", "Queima territorial de milho")
-                .put("culturaCodigo", culturaCodigo).put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
+                .put("culturaCodigo", culturaCodigo).put("dataInicial", inicio).put("dataFinal", fim);
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("6", "t")));
         ArrayNode ids = documento.putArray("talhaoIds");
@@ -609,7 +743,11 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     }
 
     private Caso prepararCicloTerritorialComNitrogenio(boolean queimaDistribuida) throws Exception {
-        Caso caso = prepararCicloTerritorial();
+        return prepararCicloTerritorialComNitrogenio(queimaDistribuida, "2026-01-01", "2026-12-31");
+    }
+
+    private Caso prepararCicloTerritorialComNitrogenio(boolean queimaDistribuida, String inicio, String fim) throws Exception {
+        Caso caso = prepararCicloTerritorial(inicio, fim);
         ObjectNode documento = caso.documento();
         List<String> talhaoIds = new java.util.ArrayList<>();
         documento.path("talhaoIds").forEach(id -> talhaoIds.add(id.asText()));

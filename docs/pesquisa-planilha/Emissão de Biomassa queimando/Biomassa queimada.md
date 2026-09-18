@@ -244,6 +244,7 @@ Com essa selecao, `Cf = 0.8`, `CO2 biogenico = 0` e os demais gases usam a categ
 - O CO2 biogenico (`G212`) e zerado para alguns grupos, incluindo `Agricultural residues (Post-harvest field burning)`.
 - No LCI, N2O e NOx da queima entram somados a outros modulos em `D797` e `D798`; para auditar somente queima, usar `G215` e `G216`.
 - A linha `BR - LCI!C798` fala em `NO2`, mas a saida do bloco e `NOx` (`G216`). Essa diferenca precisa ser preservada como alerta.
+- A [pesquisa da issue #42 sobre a convencao de massa](Convencao%20de%20massa%20NOx%20-%20issue%2042.md) rastreou os fatores ate Andreae e Merlet (2001), Tabela 1, p. 959: `NOx (as NO)`. A [entrega da #42](../../implementacao/issue-42.md) documenta a normalizacao de area e massa e as condicoes da reconciliacao, mantendo a soma original como diagnostico.
 
 ## Verificacao programatica
 

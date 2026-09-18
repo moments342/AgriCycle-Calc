@@ -1,5 +1,7 @@
 # NO2 - emissao para o ar - WFLDB 2019
 
+A [pesquisa da issue #42](./Unidades%20e%20periodo%20das%20composicoes%20-%20issue%2042.md) confirma D54 por hectare, rastreia seus precedentes e documenta a composição com NOx da queima em uma base de massa comum, preservando a soma literal como diagnóstico.
+
 Este documento mapeia o calculo `Emissions of NO2 to the Air - WFLDB (2019)`, localizado nas linhas 48 a 54 do bloco BR.
 
 O objetivo e registrar a regra de calculo em linguagem agricola, separando este bloco do calculo de amonia.

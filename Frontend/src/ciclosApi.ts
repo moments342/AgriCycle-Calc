@@ -120,8 +120,16 @@ export type OrigemDependenciaSnapshot = { tipo?: "DEPENDENCIA"; motor: MotorCicl
 export type OrigemSnapshot = AplicacaoNormalizada | OrigemAmbientalSnapshot | OrigemDependenciaSnapshot | OrigemBiomassaSnapshot;
 export type ComponenteComposicaoLegada = { motor?: MotorCiclo | string; substancia?: string; quantidadeFonte: number;
   unidade: string; baseTemporal: string; origem?: string; papel?: string; snapshotId?: string; codigoFluxo?: string };
+export type ReconciliacaoComposicao = {
+  versao: string; validacao: string; explicacao: string; quantidadeComposta?: number; unidade: string;
+  baseMassa: "NOX_COMO_NO2" | "N2O"; baseTemporal: string; areaAtividadeHa: number;
+  dataInicial: string; dataFinal: string; ocorrencias: { id: string; talhaoId?: string | null }[];
+  parcelas?: { codigoFluxo: string; substancia: string; snapshotId: string; baseMassaFonte: string;
+    quantidadeAbsolutaFonte: number; quantidadeNaBaseComum: number; fatorNumerador: number; fatorDenominador: number }[];
+};
 export type ComposicaoLegadaSnapshot = { regra?: string; situacao: "ATUAL" | "PENDENTE"; componentesObrigatorios?: number;
-  componentes: ComponenteComposicaoLegada[]; somaNumericaLegada?: number; unidadeSoma?: string; validacao?: string; alerta?: string };
+  componentes: ComponenteComposicaoLegada[]; somaNumericaLegada?: number; unidadeSoma?: string; validacao?: string; alerta?: string;
+  reconciliacao?: ReconciliacaoComposicao };
 export type ComposicoesLegadasSnapshot = { versao: string; papel?: string; regraNoX?: string; D798?: ComposicaoLegadaSnapshot; D797?: ComposicaoLegadaSnapshot };
 export type AmoniaResultadoCiclo = { totalKgNh3Ha: number; totalKgNh3Talhao: number; porToneladaKgNh3: number;
   componentes: { fertilizantesMineraisKgNh3Ha: number; manureKgNh3Ha: number; vinhacaKgNh3Ha: number }; alertas: string[] };

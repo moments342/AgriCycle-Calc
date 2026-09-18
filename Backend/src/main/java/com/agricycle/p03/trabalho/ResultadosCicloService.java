@@ -19,7 +19,7 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final String GRAFO = "mvp-queima-v1";
+    private static final String GRAFO = "mvp-composicoes-v2";
     private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC");
     private static final List<String> NAO_INTEGRADAS = List.of("Fósforo para água", "Metais pesados", "Operações agrícolas", "PestLCI", "Resíduos sólidos");
     private final JdbcTemplate jdbc;
@@ -161,9 +161,9 @@ public class ResultadosCicloService {
             if (biomassa.invocacaoReal()) {
                 if (biomassa.adaptacao() != null)
                     biomassa.adaptacao().set("composicoesLegadas", projector.composicoesLegadas(
-                            no2 == null ? null : no2.resultado(), no2 != null && no2.invocacaoReal() ? no2Id : null,
+                            ciclo, no2 == null ? null : no2.resultado(), no2 != null && no2.invocacaoReal() ? no2Id : null,
                             nitrogenio.n2o().resultado(), nitrogenio.n2o().invocacaoReal() ? n2oId : null,
-                            biomassa.resultado(), biomassaId));
+                            biomassa.resultado(), biomassaId, biomassa.adaptacao()));
                 registrarMotor(biomassaId, loteId, usuario.id(), instante, ciclo, revisao, biomassa.motor(), biomassa.versaoMotor(), biomassa.adaptacao(), biomassa.resultado(), biomassa.erro(), true, json.createArrayNode(), biomassa.subexecucoes(), snapshots);
             } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
                 salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", "NAO_APLICAVEL", false, false, "A ocorrência de queima foi declarada como não ocorrida.", null, json.createArrayNode());
