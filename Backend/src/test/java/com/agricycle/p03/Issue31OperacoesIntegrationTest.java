@@ -66,6 +66,17 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 .isEqualTo(resumoId.toString());
         assertThat(motor.path("snapshotAtual").path("resultado").path("dieselKgHa").decimalValue())
                 .isEqualByComparingTo("68.000000000000");
+        JsonNode bx = motor.path("snapshotAtual").path("adaptacao").path("mapeamentoDieselBx");
+        assertThat(bx.path("projecaoLegada").asText()).isEqualTo("VALIDADA_EM_MASSA");
+        assertThat(bx.path("massaKgHa").decimalValue()).isEqualByComparingTo("85.6");
+        assertThat(bx.path("massaKgCiclo").decimalValue()).isEqualByComparingTo("856");
+        assertThat(bx.path("massaKgPorKgProduto").decimalValue()).isEqualByComparingTo("0.0428");
+        assertThat(bx.path("legado").path("volumeLHa").decimalValue()).isEqualByComparingTo("100");
+        assertThat(bx.path("legado").path("unidadeEfetiva").asText()).isEqualTo("L/ha");
+        assertThat(bx.path("origemIds")).hasSize(1);
+        assertThat(bx.path("origemIds").get(0).asText()).isEqualTo(resumoId.toString());
+        assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> "MAPEAMENTO_DIESEL_BX_PENDENTE".equals(b.asText()));
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "CONSUMO".equals(c.path("tipo").asText())).hasSize(2);
         assertThat(previa.path("contribuicoes")).anyMatch(c -> "OPERACOES_AGRICOLAS".equals(c.path("motor").asText()));
         assertThat(previa.path("contribuicoes")).anySatisfy(c -> {
             assertThat(c.path("codigoFluxo").asText()).isEqualTo("OPERACOES_RESUMIDO_DIESEL_CARBON_DIOXIDE_FOSSIL");
@@ -74,7 +85,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void calculaDetalhadoManualComMassaEConservaFonteNaContribuicao() throws Exception {
+    void calculaDetalhadoManualComMassaEProjetaBxSemIncluirTier3() throws Exception {
         String token = tokenUsuario("issue31-operacoes-detalhado@agricycle.local");
         JsonNode inventario = criarInventario(token, "Operações detalhadas", false);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -102,7 +113,9 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                         "fatorAlocacao", "0.5",
                         "equipamento", "Trator 01",
                         "fonte", "Ficha de campo 31-A"
-                ))
+                ), Map.of("id", UUID.randomUUID(), "nomeOperacao", "Colheita", "tier", "TIER_3",
+                        "consumo", Map.of("valor", "100", "unidade", "L/ha", "escala", 6),
+                        "fracaoBiodiesel", "0", "fatorAlocacao", "1", "fonte", "Horímetro 31-B"))
         )));
 
         putOk(cicloPath + "/documento", token, Map.of(
@@ -123,6 +136,15 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(motor.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultado.path("dieselKgHa").decimalValue()).isEqualByComparingTo("45.000000000000");
         assertThat(resultado.path("biodieselKgHa").decimalValue()).isEqualByComparingTo("5.000000000000");
+        JsonNode bx = motor.path("snapshotAtual").path("adaptacao").path("mapeamentoDieselBx");
+        assertThat(bx.path("escopo").asText()).isEqualTo("TIER_2");
+        assertThat(bx.path("massaKgHa").decimalValue()).isEqualByComparingTo("50");
+        assertThat(bx.path("massaKgCiclo").decimalValue()).isEqualByComparingTo("500");
+        assertThat(bx.path("massaKgPorKgProduto").decimalValue()).isEqualByComparingTo("0.025");
+        assertThat(bx.path("legado").path("volumeLHa").decimalValue()).isEqualByComparingTo("58.622994652406");
+        assertThat(bx.path("origemIds")).hasSize(1);
+        assertThat(bx.path("origemIds").get(0).asText()).isEqualTo(operacaoId.toString());
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "CONSUMO".equals(c.path("tipo").asText())).hasSize(4);
         assertThat(motor.path("snapshotAtual").path("adaptacao").path("origensOperacoes").get(0).path("id").asText())
                 .isEqualTo(operacaoId.toString());
         assertThat(previa.path("contribuicoes")).anySatisfy(c -> {
@@ -196,6 +218,10 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(adaptacao.path("alocacaoCalculada").path("anosTotais").decimalValue())
                 .isEqualByComparingTo("1.000000000000");
         assertThat(adaptacao.path("alocacaoCalculada").path("culturas")).hasSize(3);
+        assertThat(adaptacao.path("mapeamentoDieselBx").path("massaKgHa").decimalValue())
+                .isEqualByComparingTo("30.856164383550");
+        assertThat(adaptacao.path("mapeamentoDieselBx").path("legado").path("volumeLHa").decimalValue())
+                .isEqualByComparingTo("36.301369863000");
         JsonNode recebe = adaptacao.path("origensOperacoes").get(0);
         assertThat(recebe.path("fatorAlocacaoCalculado").decimalValue()).isEqualByComparingTo("0.726027397260");
         assertThat(recebe.path("ajusteTemporal").decimalValue()).isEqualByComparingTo("0.500000000000");
@@ -356,6 +382,11 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(ids).containsExactlyInAnyOrder(primeiraId.toString(), segundaId.toString());
         assertThat(emissoesTier3).hasSize(2);
         assertThat(idsConsumo).containsExactlyInAnyOrder(primeiraId.toString(), segundaId.toString());
+        JsonNode bx = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS")
+                .path("snapshotAtual").path("adaptacao").path("mapeamentoDieselBx");
+        assertThat(bx.path("projecaoLegada").asText()).isEqualTo("NAO_APLICAVEL");
+        assertThat(bx.has("massaKgHa")).isFalse();
+        assertThat(bx.path("origemIds")).isEmpty();
     }
 
     @Test
@@ -500,6 +531,8 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         JsonNode snapshot = motor.path("snapshotAtual");
         assertThat(motor.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(snapshot.path("resultado").path("dieselKgHa").decimalValue()).isNegative();
+        assertThat(snapshot.path("adaptacao").path("mapeamentoDieselBx").path("projecaoLegada").asText())
+                .isEqualTo("NAO_CALCULADA");
         assertThat(snapshot.path("adaptacao").path("diagnosticoResultado").path("codigo").asText())
                 .isEqualTo("FATOR_ALOCACAO_NEGATIVO");
         assertThat(previa.path("contribuicoes")).noneMatch(c -> snapshot.path("id").asText().equals(c.path("snapshotId").asText()));

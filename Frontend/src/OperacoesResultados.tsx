@@ -40,6 +40,7 @@ export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: Op
 export function OrigemOperacoes({ snapshot }: { snapshot: SnapshotCiclo }) {
   const bloco = snapshot.documento.operacoes;
   const alocacao = snapshot.adaptacao?.alocacaoCalculada;
+  const bx = snapshot.adaptacao?.mapeamentoDieselBx;
   if (!bloco) return null;
   return <section className="mt-operation-origin" aria-label="Origem das operações"><h4>Dados usados nas operações</h4><ResumoOperacoes operacoes={bloco} />
     {alocacao && <section aria-label="Fatores calculados de alocação"><h5>Cargas e fatores calculados</h5><p>Período do sistema: {numero(alocacao.anosTotais)} anos.</p><dl className="mt-result-components">
@@ -47,6 +48,16 @@ export function OrigemOperacoes({ snapshot }: { snapshot: SnapshotCiclo }) {
     </dl></section>}
     {snapshot.adaptacao?.origensOperacoes?.filter(o => o.ajusteTemporal != null).map(o => <p key={o.id}>{o.nomeOperacao} · ajuste temporal {numero(o.ajusteTemporal)} · fator efetivo {numero(o.fatorAlocacaoEfetivo)}</p>)}
     <details><summary>Identidades dos lançamentos</summary>{(bloco.operacoes ?? []).map(o => <p key={o.id}>{o.nomeOperacao}: {o.id}</p>)}{bloco.resumo && <p>Consumo resumido: {bloco.resumo.id}</p>}</details>
-    <p>Diesel (BX): a separação em diesel e biodiesel é rastreada. A projeção para o ICV legado permanece bloqueada pela divergência entre litros e kg na referência.</p>
+    {bx && <section aria-label="Projeção de Diesel BX"><h5>Diesel (BX)</h5>
+      {bx.projecaoLegada === "VALIDADA_EM_MASSA" ? <>
+        <p>Massa da mistura: {numero(bx.massaKgHa)} kg/ha · {numero(bx.massaKgCiclo)} kg no Ciclo · {numero(bx.massaKgPorKgProduto)} kg/kg de produto.</p>
+        <p>Este subtotal reúne diesel e biodiesel já alocados {bx.escopo === "TIER_2" ? "das operações Tier 2" : "do consumo resumido"}. Os componentes são contabilizados uma única vez. Tier 3 permanece nas operações individuais.</p>
+        {bx.legado && <details><summary>Conferência de unidades da referência</summary>
+          <p>Volume da mistura na referência: {numero(bx.legado.volumeLHa)} L/ha. A referência vincula esse volume a um campo rotulado em kg; a projeção em massa usa a soma dos componentes calculados.</p>
+        </details>}
+      </> : <p>{bx.projecaoLegada === "BLOQUEADO_UNIDADE"
+        ? "Este resultado foi gerado antes da resolução de unidades de Diesel (BX). Reabra e conclua novamente o Ciclo para aplicar o mapeamento em massa."
+        : bx.mensagem ?? "Projeção de Diesel (BX) ainda não calculada."}</p>}
+    </section>}
   </section>;
 }

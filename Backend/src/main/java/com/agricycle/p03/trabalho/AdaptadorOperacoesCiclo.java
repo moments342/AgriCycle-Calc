@@ -8,6 +8,7 @@ import com.agricycle.p03.alocacao.SistemaAlocacaoCulturasRequest;
 import com.agricycle.p03.alocacao.TratamentoCargaAlocacao;
 import com.agricycle.p03.emissoes.operacoesagricolas.EntradaOperacoesAgricolasRequest;
 import com.agricycle.p03.emissoes.operacoesagricolas.OperacaoAgricolaRequest;
+import com.agricycle.p03.emissoes.operacoesagricolas.OperacoesAgricolasResultado;
 import com.agricycle.p03.emissoes.operacoesagricolas.TierOperacaoAgricola;
 import com.agricycle.p03.emissoes.operacoesagricolas.UnidadeConsumoCombustivel;
 import com.agricycle.p03.emissoes.operacoesagricolas.UnidadeRendimentoOperacional;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +26,8 @@ import java.util.List;
 /** Converte o bloco schema 8 para o motor existente e congela suas origens. */
 @Component
 class AdaptadorOperacoesCiclo {
-    static final String VERSAO = "ciclo-operacoes-agricolas-v1";
-    static final String MAPEAMENTO = "operacoes-agricolas-canonico-v1";
+    static final String VERSAO = "ciclo-operacoes-agricolas-v2";
+    static final String MAPEAMENTO = "operacoes-agricolas-canonico-v2";
 
     private final ObjectMapper json;
     private final CalculadoraAlocacaoCulturas calculadora;
@@ -62,12 +64,7 @@ class AdaptadorOperacoesCiclo {
                 .put("produtividadeTonHa", produtividadeTonHa)
                 .put("baseTemporal", "CICLO")
                 .put("versaoMapeamento", MAPEAMENTO);
-        ObjectNode dieselBx = adaptacao.putObject("mapeamentoDieselBx")
-                .put("fonteCombustivel", "Input Data!C926; Vehicle_Fuel_emissions!C8:C13")
-                .put("componentes", "VALIDADO")
-                .put("projecaoLegada", "BLOQUEADO_UNIDADE")
-                .put("codigoBloqueio", "MAPEAMENTO_DIESEL_BX_PENDENTE")
-                .put("mensagem", "Input Data!C926/I926 está em litros, enquanto BR - LCI!C785/D787 rotula kg; a projeção legada não é convertida nem validada.");
+        adaptacao.putObject("mapeamentoDieselBx").put("projecaoLegada", "NAO_CALCULADA");
         ArrayNode origens = adaptacao.putArray("origensOperacoes");
         ArrayNode origensAplicacoes = adaptacao.putArray("origensAplicacoes");
 
@@ -131,6 +128,56 @@ class AdaptadorOperacoesCiclo {
         }
         adaptacao.set("origens", origens.deepCopy());
         return new Plano(entrada, produtividadeTonHa, adaptacao, alocacaoCalculada);
+    }
+
+    /** ADR 0027: projeção de leitura, sem criar uma terceira contribuição de combustível. */
+    void registrarMapeamentoDieselBx(Plano plano, OperacoesAgricolasResultado resultado) {
+        ObjectNode adaptacao = plano.adaptacao();
+        ObjectNode bx = adaptacao.putObject("mapeamentoDieselBx")
+                .put("versao", "diesel-bx-massa-v1")
+                .put("componentes", "VALIDADO")
+                .put("fonteCombustivel", "' Input Data'!C926")
+                .put("regra", "SOMA_MASSAS_COMPONENTES_JA_ALOCADAS")
+                .put("geraContribuicao", false)
+                .put("escopo", adaptacao.path("modo").asText().equals("RESUMIDO") ? "RESUMIDO" : "TIER_2");
+        bx.putObject("referencias")
+                .put("fracaoBiodieselResumo", "' Input Data'!D926")
+                .put("dieselKgHa", "Vehicle_Fuel_emissions!B2")
+                .put("biodieselKgHa", "Vehicle_Fuel_emissions!B4")
+                .put("dieselKgPorKgProduto", "Vehicle_Fuel_emissions!B3")
+                .put("biodieselKgPorKgProduto", "Vehicle_Fuel_emissions!B5")
+                .put("orientacaoTiers", "Guidance!E134");
+        ArrayNode origemIds = bx.putArray("origemIds");
+        for (var origem : adaptacao.path("origensOperacoes")) {
+            if ("RESUMO".equals(origem.path("tipo").asText()) || "TIER_2".equals(origem.path("tier").asText()))
+                origemIds.add(origem.path("id").asText());
+        }
+        if (origemIds.isEmpty()) {
+            bx.put("projecaoLegada", "NAO_APLICAVEL")
+                    .put("mensagem", "Os consumos Tier 3 permanecem nas operações individuais; não compõem o subtotal de Diesel (BX).");
+            return;
+        }
+        // Os totais do motor incluem somente resumo ou Tier 2, com alocação já aplicada.
+        BigDecimal massa = resultado.dieselKgHa().add(resultado.biodieselKgHa());
+        BigDecimal volume = "RESUMIDO".equals(bx.path("escopo").asText())
+                ? plano.entrada().combustivelTotalLHa()
+                : resultado.dieselKgHa().divide(new BigDecimal("0.85"), 12, RoundingMode.HALF_UP)
+                    .add(resultado.biodieselKgHa().divide(new BigDecimal("0.88"), 12, RoundingMode.HALF_UP));
+        bx.put("projecaoLegada", "VALIDADA_EM_MASSA")
+                .put("dieselKgHa", resultado.dieselKgHa()).put("biodieselKgHa", resultado.biodieselKgHa())
+                .put("massaKgHa", massa)
+                .put("massaKgCiclo", massa.multiply(adaptacao.path("areaHa").decimalValue()))
+                .put("massaKgPorKgProduto", massa.divide(resultado.produtividadeKgHa(), 12, RoundingMode.HALF_UP))
+                .put("mensagem", "Diesel (BX) expresso em massa pela soma dos componentes. O volume legado permanece identificado em litros para auditoria.");
+        bx.putObject("legado").put("celula", "BR - LCI!D787")
+                .put("precedente", "' Input Data'!I926")
+                .put("fonteUnidadeVolume", "' Input Data'!C923")
+                .put("fonteUnidadeRotulo", "BR - LCI!C785")
+                .put("origemValor", "RECONSTRUCAO_REGRA_PARA_DADOS_DO_CICLO")
+                .put("volumeLHa", volume).put("unidadeEfetiva", "L/ha").put("unidadeRotulo", "kg/ha")
+                .put("situacao", "DIVERGENCIA_UNIDADE")
+                .put("regra", "RESUMIDO".equals(bx.path("escopo").asText())
+                        ? "VOLUME_INFORMADO" : "MASSA_DIESEL_DIV_0_85_MAIS_MASSA_BIODIESEL_DIV_0_88");
     }
 
     private SistemaAlocacaoCulturasRequest mapearSistema(DocumentoAgricola.SistemaAlocacaoOperacoes sistema) {

@@ -64,7 +64,13 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   await expect(resultado).toContainText("8,800000 kg/ha");
   await expect(resultado).toContainText("238,680000 kg/ha");
   await expect(resultado).toContainText("Controle de abastecimento de teste");
-  await expect(page.getByRole("region", { name: "Bloqueios da publicação" })).toContainText("Diesel (BX)");
+  const bx = resultado.getByRole("region", { name: "Projeção de Diesel BX", exact: true });
+  await expect(bx).toContainText("85,300000 kg/ha");
+  await expect(bx).toContainText("170,600000 kg no Ciclo");
+  await bx.getByText("Conferência de unidades da referência", { exact: true }).click();
+  await expect(bx).toContainText("100,000000 L/ha");
+  await bx.screenshot({ path: testInfo.outputPath("diesel-bx.png") });
+  await expect(page.getByRole("region", { name: "Bloqueios da publicação" })).not.toContainText("Diesel (BX)");
   const previa = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/previa`, { headers: { Authorization: `Bearer ${token}` } });
   expect(previa.ok()).toBeTruthy();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -132,6 +138,7 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await expect(resultado.getByRole("region", { name: "Consumo alocado 3", exact: true })).toContainText("8,500000 kg/ha");
   await expect(resultado).toContainText("Tier 2"); await expect(resultado).toContainText("Tier 3");
   await expect(resultado).toContainText("79,560000 kg/ha");
+  await expect(resultado.getByRole("region", { name: "Projeção de Diesel BX", exact: true })).toContainText("58,500000 kg/ha");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await resultado.screenshot({ path: testInfo.outputPath("operacoes-tiers.png") });
 });

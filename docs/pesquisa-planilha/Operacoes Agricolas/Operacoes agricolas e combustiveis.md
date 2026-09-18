@@ -4,7 +4,7 @@ Este documento mapeia o calculo de combustiveis e emissoes de operacoes agricola
 
 Este calculo nao fica no bloco principal `BR - Calc`, mas possui formulas ativas e deve ser tratado como um motor faltante da codebase.
 
-Atualização da issue 31: o motor existente está integrado ao Documento persistente, à conclusão do Ciclo e à prévia da Revisão, com consumo resumido/detalhado e alocação simples/manual/avançada. O [rastreamento de Diesel (BX)](Mapeamento%20Diesel%20BX%20issue%2031.md) confirma os componentes e documenta a divergência de unidade que mantém bloqueada a projeção `BR - LCI!D787`. A recomendação histórica de motor faltante abaixo não representa o estado atual da implementação. Consulte o [registro da integração e verificação](../../implementacao/issue-31.md).
+Atualização da issue 31: o motor existente está integrado ao Documento persistente, à conclusão do Ciclo e à prévia da Revisão, com consumo resumido/detalhado e alocação simples/manual/avançada. O [rastreamento de Diesel (BX)](Mapeamento%20Diesel%20BX%20issue%2031.md) registra a divergência L/kg e sua resolução: projeção em massa pela soma dos componentes já alocados, com volume legado mantido como diagnóstico e Tier 3 separado, conforme a [ADR 0027](../../adr/0027-diesel-bx-projeta-massa-dos-componentes.md). A recomendação histórica de motor faltante abaixo não representa o estado atual da implementação. Consulte o [registro da integração e verificação](../../implementacao/issue-31.md).
 
 ## Papel no sistema
 

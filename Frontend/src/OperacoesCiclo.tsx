@@ -38,7 +38,7 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
         <DecimalAgricola nome="Consumo resumido (L/ha)" valor={resumo.consumo.valor} alterar={valor => atualizar({ ...bloco, resumo: { ...resumo, consumo: { ...resumo.consumo, valor } } })} />
         <DecimalAgricola nome="Fração de biodiesel (0 a 1)" valor={resumo.fracaoBiodiesel ?? ""} alterar={fracaoBiodiesel => atualizar({ ...bloco, resumo: { ...resumo, fracaoBiodiesel } })} />
         <label className="mt-wide">Fonte do consumo<input maxLength={1200} value={resumo.fonte ?? ""} onChange={e => atualizar({ ...bloco, resumo: { ...resumo, fonte: e.target.value } })} /></label>
-      </div></>}
+      </div><p>A fração de biodiesel é informada em volume: 0,1 corresponde a 10% dos litros da mistura.</p></>}
     {bloco.modo === "DETALHADO" && <>
       <EscolhaAgricola nome="Alocação das operações" valor={bloco.modoAlocacao} opcoes={{ SIMPLES: "Simples", MANUAL: "Manual", AVANCADA: "Avançada" }} alterar={valor => {
         if (!valor) return;
@@ -82,6 +82,7 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
     {operacao.consumo.unidade === "L/h" && <><DecimalAgricola nome="Rendimento operacional" valor={operacao.rendimento?.valor} alterar={valor => alterar({ ...operacao, rendimento: { ...(operacao.rendimento ?? medida("", "ha/h")), valor } })} />
       <EscolhaAgricola nome="Unidade do rendimento" valor={operacao.rendimento?.unidade ?? "ha/h"} opcoes={{ "ha/h": "ha/h", "t/h": "t/h" }} alterar={unidade => { if (unidade) alterar({ ...operacao, rendimento: { ...(operacao.rendimento ?? medida("", "ha/h")), unidade } }); }} /></>}
     <DecimalAgricola nome="Fração de biodiesel (0 a 1)" valor={operacao.fracaoBiodiesel} alterar={fracaoBiodiesel => alterar({ ...operacao, fracaoBiodiesel })} />
+    <p>Informe a fração de biodiesel em {operacao.consumo.unidade === "kg/ha" ? "massa" : "volume"}, conforme a unidade do consumo.</p>
     {bloco.modoAlocacao === "MANUAL" && <DecimalAgricola nome="Fator de alocação" valor={operacao.fatorAlocacao} alterar={fatorAlocacao => alterar({ ...operacao, fatorAlocacao })} />}
     {bloco.modoAlocacao === "AVANCADA" && <><EscolhaAgricola nome="Cultura que recebe esta operação" valor={operacao.alvoAlocacao} opcoes={Object.fromEntries((bloco.alocacao?.culturas ?? []).filter(c => c.nomeCultura?.trim()).map(c => [c.nomeCultura, c.nomeCultura]))} alterar={alvoAlocacao => alterar({ ...operacao, alvoAlocacao })} />
       <DecimalAgricola nome="Período da operação (anos)" valor={operacao.anosOperacao} alterar={anosOperacao => alterar({ ...operacao, anosOperacao })} /></>}

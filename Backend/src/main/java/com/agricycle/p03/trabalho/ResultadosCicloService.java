@@ -169,7 +169,7 @@ public class ResultadosCicloService {
                             erroOperacoes = diagnostico.mensagem();
                             planoOperacoes.adaptacao().putObject("diagnosticoResultado")
                                     .put("codigo", diagnostico.codigo()).put("mensagem", diagnostico.mensagem());
-                        }
+                        } else adaptadorOperacoes.registrarMapeamentoDieselBx(planoOperacoes, operacoes);
                     }
                 } catch (ApiException | IllegalArgumentException | ArithmeticException erro) {
                     erroOperacoes = erro.getMessage();

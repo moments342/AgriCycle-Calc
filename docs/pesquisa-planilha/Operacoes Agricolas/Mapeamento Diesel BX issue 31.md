@@ -15,6 +15,7 @@ Rastreamento em 18/09/2026 do arquivo `Planilhas/ICVCalc_jun2025_v1.1 (1).xlsx`,
 | `Vehicle_Fuel_emissions!C8:C13` | C8 identifica BX; C9 usa diesel para CO₂ fóssil; C10 usa biodiesel para CO₂ biogênico; C13 compõe N₂O com fatores distintos | Os poluentes preservam a origem fóssil/biogênica e o combustível. |
 | `Lista_eqps!A25:C47` | Fatores em g de poluente/kg de diesel ou biodiesel | Conversão para kg de poluente divide por 1.000; reutilizar o catálogo existente. |
 | `Agri_Op_emissions!C8:C9` e `C27` | Consumos filtrados por Tier 3, operação e grupo; emissão usa massa × fator/1.000 | Tier 3 permanece rastreável por operação, separado de Tier 2. |
+| `Guidance!E134`, STEP 10 | Orienta os níveis Tier 1/2/3, a apresentação das saídas de Tier 3 em kg/ha e a aplicação da alocação e do período às saídas | É a fonte da separação dos níveis; as massas numéricas de Tier 2 continuam vindo de `Vehicle_Fuel_emissions!B2/B4`. |
 | `Data processing!AF61:AG61` | Fator de Allocation multiplicado por `Allocation!D6 / 'Primary Data'!F64` | Alocação de carga e ajuste temporal pertencem ao consumo, antes das emissões. |
 | `BR - LCI!C785:C787` e `D787` | Cabeçalho `Vehicle fuels, kg`; linha `Diesel (BX)`; `D787=' Input Data'!I926` | Existe divergência entre a unidade do precedente (L) e a unidade declarada no destino (kg). Não há conversão nessa ligação. |
 
@@ -22,7 +23,11 @@ Rastreamento em 18/09/2026 do arquivo `Planilhas/ICVCalc_jun2025_v1.1 (1).xlsx`,
 
 A decomposição BX → diesel e biodiesel e os fatores de emissão são comprovados pelas fórmulas. O sistema mantém os dois consumos canônicos como entradas da tecnosfera em kg e cada poluente como saída para o ar em kg, com origem e Tier explícitos. Esses fluxos não são somados aos de outros motores.
 
-A projeção legada para `BR - LCI!D787` **não é validada**. Somar as massas de diesel e biodiesel e chamar essa soma de I926 alteraria o contrato volumétrico observado. Copiar litros e declarar kg reproduziria a inconsistência. A prévia deve manter `MAPEAMENTO_DIESEL_BX_PENDENTE` enquanto faltar uma decisão metodológica respaldada sobre a unidade do destino. A funcionalidade calculada não resolve esse bloqueio e não autoriza declarar aceite integral da issue.
+A pendência foi resolvida pela [ADR 0027](../../adr/0027-diesel-bx-projeta-massa-dos-componentes.md), fundamentada na [pesquisa bibliográfica](Referencias%20Diesel%20BX.md). O AgriCycle projeta **massa BX = diesel kg + biodiesel kg já alocados**, conservando o vínculo volumétrico de I926/D787 como diagnóstico em L/ha. A massa corrigida tem identidade própria; não é chamada de I926 nem inserida como terceira contribuição canônica. O mapeamento registra versão, massas por hectare/por produto/no Ciclo e UUIDs das origens.
+
+Para os dados novos do Ciclo, o volume diagnóstico é reconstruído pela regra da planilha: no resumo, o valor informado; no detalhe, diesel/0,85 + biodiesel/0,88, restrito a Tier 2. Não é leitura de um cache recalculado do workbook. Só Tier 3 implica `NAO_APLICAVEL` para esse subtotal. Resultados inválidos não recebem projeção validada. O bloqueio antigo continua nos Snapshots anteriores, que permanecem imutáveis; novos resultados válidos usam `VALIDADA_EM_MASSA`.
+
+A divergência original é comprovada; a correção dimensional é uma decisão documentada do software, não uma errata atribuída à Embrapa. A Circular Técnica 32, pp. 31–33, confirma a separação dos níveis e saídas de combustível em kg/ha; a ANP e o DOE/NREL confirmam a convenção volumétrica da mistura BX. As constantes 0,85/0,88 permanecem as do workbook. O ramo já existente em kg/ha conserva sua fração sobre massa e não recebe densidade novamente; esse parâmetro não é reinterpretado como percentual volumétrico comercial.
 
 Biomethane, Ethanol, Gasoline, Methane e Others não possuem entradas/fatores implementados por este motor. Nenhum desses combustíveis é convertido ou tratado como diesel por semelhança de rótulo.
 

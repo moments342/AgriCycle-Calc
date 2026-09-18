@@ -51,7 +51,7 @@ const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEAC
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas",
   CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
-  MAPEAMENTO_DIESEL_BX_PENDENTE: "A projeção de Diesel (BX) no ICV legado aguarda resolução da divergência entre litros e kg.",
+  MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser recalculado para aplicar o mapeamento em kg. Reabra e conclua novamente o Ciclo.",
   CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
   MOTORES_PENDENTES: "Há motores aguardando dados ou resultado.",

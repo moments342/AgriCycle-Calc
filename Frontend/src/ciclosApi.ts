@@ -124,6 +124,9 @@ export type AdaptacaoCiclo = { areaHa: number; producaoTon: number | null; versa
   catalogoFertilizantesVersao?: string; phOrigem?: string; entrada?: { contexto?: ContextoMotor | null };
   modo?: ModoFonte | "RESUMIDO" | "DETALHADO"; recortes?: unknown[];
   alocacaoCalculada?: { anosTotais: number; culturas: { nomeCultura: string; cargaCultura: number; fatorAlocacao: number }[] };
+  mapeamentoDieselBx?: { projecaoLegada: "VALIDADA_EM_MASSA" | "NAO_APLICAVEL" | "NAO_CALCULADA" | "BLOQUEADO_UNIDADE";
+    versao?: string; escopo?: "RESUMIDO" | "TIER_2"; massaKgHa?: number; massaKgCiclo?: number; massaKgPorKgProduto?: number;
+    mensagem?: string; legado?: { volumeLHa: number } };
   origensOperacoes?: { id: string; nomeOperacao?: string; tier?: string; fonte: string; anosSistemaCalculados?: number;
     cargaAlocacao?: number; fatorAlocacaoCalculado?: number; ajusteTemporal?: number; fatorAlocacaoEfetivo?: number }[];
   /** Os adaptadores publicam aplicações e dados ambientais separados para auditoria. */
