@@ -4,7 +4,7 @@
 
 Implementação na aplicação real: Documento agrícola schema 7, formulário, autosave, conclusão, snapshots, contribuições canônicas e prévia. O contexto de erosão é único e reutilizado pelos dois motores existentes, cujas fórmulas não foram alteradas. Código e verificação foram registrados no commit `3147175753bd4a3fc1662ba662da53e82788c76d`.
 
-**A pendência de fontes foi resolvida localmente em 18/09/2026 no escopo de um cenário bibliográfico completo e reproduzível.** O cenário usa fontes originais para os seis metais em nitrato de amônio, esterco bovino e trigo; área, doses e condições de simulação estão explicitamente identificadas. API e navegador conferem entradas, retirada, água, saldo e proveniência. Não se trata de observação real de campo, equivalência analítica total entre materiais ou validação de todo o catálogo. A publicação e o encerramento do acompanhamento ainda não foram realizados nesta retomada.
+**A pendência de fontes foi resolvida e publicada em 18/09/2026 no escopo de um cenário bibliográfico completo e reproduzível; a #30 está concluída com 10/10 critérios.** O cenário usa fontes originais para os seis metais em nitrato de amônio, esterco bovino e trigo; área, doses e condições de simulação estão explicitamente identificadas. API e navegador conferem entradas, retirada, água, saldo e proveniência. Não se trata de observação real de campo, equivalência analítica total entre materiais ou validação de todo o catálogo. Publicação, encerramento como `completed` e atualização do Trello foram autorizados após a validação e conferidos nos sistemas remotos.
 
 A #30 havia sido reaberta nesta data com nove dos dez critérios originais concluídos e o último bloqueado pelas fontes. O caminho implementado continua exigindo análise manual com unidade e fonte explícitas. Os testes sintéticos anteriores não foram promovidos a dados agronômicos; o novo [cenário de referência](../pesquisa-planilha/Metais%20Pesados/Cenario%20de%20referencia%20-%20issue%2030.md) acrescenta a evidência bibliográfica que faltava.
 
@@ -17,13 +17,13 @@ O encerramento inicial foi administrativo e não certificou o aceite integral: o
 - Issue: https://github.com/moments342/AgriCycle-Calc/issues/30
 - Cartão: https://trello.com/c/UEtcsTbl
 - Mapa do MVP, cujo aceite não é encerrado por esta entrega: https://github.com/moments342/AgriCycle-Calc/issues/13
-- Dependência #25 já concluída; a pendência restante é documental/agronômica, descrita abaixo.
+- Dependência #25 já concluída; a pendência documental/agronômica motivou o plano abaixo, posteriormente executado.
 
-Para completar o aceite afetado, são necessárias fontes verificáveis para Cd, Cu, Pb, Cr, Hg e As nas aplicações efetivamente usadas e na colheita, declarando base de concentração e matéria seca/densidade quando aplicáveis. As fontes devem permitir repetir um cenário de referência completo pela API e pela prévia. Os testes sintéticos publicados demonstram o comportamento e as conversões, mas não substituem essa evidência.
+Para completar o aceite afetado, eram necessárias fontes verificáveis para Cd, Cu, Pb, Cr, Hg e As nas aplicações efetivamente usadas e na colheita, declarando base de concentração e matéria seca/densidade quando aplicáveis. As fontes deveriam permitir repetir um cenário de referência completo pela API e pela prévia. Os testes sintéticos publicados demonstram o comportamento e as conversões, mas não substituem essa evidência.
 
-### Plano de conclusão do critério pendente
+### Plano executado para concluir o último critério
 
-O detalhamento abaixo foi incorporado do desdobramento temporário da issue 43 à #30. São sete etapas do único critério original ainda pendente; os nove já atendidos e suas evidências permanecem preservados. A #30 continua sendo a dependência de metais do [aceite integrado #41](https://github.com/moments342/AgriCycle-Calc/issues/41) e do [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13).
+O detalhamento abaixo foi incorporado do desdobramento temporário da issue 43 à #30. São sete etapas do único critério original que estava pendente; os nove já atendidos e suas evidências permanecem preservados. A dependência específica de metais foi resolvida; o [aceite integrado #41](https://github.com/moments342/AgriCycle-Calc/issues/41) e o [mapa #13](https://github.com/moments342/AgriCycle-Calc/issues/13) permanecem abertos pelos demais critérios.
 
 1. Documentar uma matriz de cobertura das fontes de aplicações minerais, orgânicas e colheita. Separar registros sustentados por evidência daqueles sem cobertura e identificar precisamente lacunas de As/Hg, matéria seca e densidade. A validação de um cenário não comprova todo o catálogo.
 2. Obter fontes primárias verificáveis suficientes para as seis espécies em cada aplicação utilizada e na colheita do cenário. Registrar autor/instituição, versão/data, referência acessível ou identificador, página/tabela/registro, material/cultura e contexto de aplicação. Uma referência genérica a WFLDB ou Agribalyse não basta.
@@ -49,7 +49,7 @@ Três frentes de pesquisa trataram fontes de colheita, insumos e metodologia/pro
 | 4. Memória | [Cenário](../pesquisa-planilha/Metais%20Pesados/Cenario%20de%20referencia%20-%20issue%2030.md), ficha JSON literal e script Decimal independente; [revisão aritmética](../pesquisa-planilha/Metais%20Pesados/Revisao%20do%20cenario%20-%20issue%2030.md) |
 | 5. Integração | Novo teste HTTP salva/relê documento, conclui com idempotência, consulta snapshot e prévia, confere 42 parcelas e 12 contribuições; navegador preenche/salva/retoma/conclui e confere números/fontes em 1440/768/390px |
 | 6. Regressões | Preservados os 26 testes HTTP anteriores, inclusive ausências, incompatibilidade, anualidade, território, saldo negativo e independência do fósforo; percursos existentes de navegador preservados |
-| 7. Registro | Documentação local e evidências reunidas; publicação do conjunto e atualização de GitHub/MVP/#41/Trello aguardam a etapa de publicação, sem declarar esses itens remotos concluídos |
+| 7. Registro | Pesquisa, cenário, regressões e correção da prévia publicados em `75cab3f`; #30 fechada como `completed`, 10/10 critérios; #13/#41 atualizadas e abertas; Trello conferido em Concluídos, cartão completo e checklist 10/10 |
 
 O novo percurso revelou uma falha real: a fração de MS do insumo e sua fonte estavam congeladas em `composicaoMetais`, mas ausentes da prévia. O teste falhou ao procurar a hipótese de MS20% após concluir o Ciclo (`browser-red.log`). `ResultadosCiclo.tsx` passou a exibir valor, unidade e fonte do snapshot quando a base é mg/kg MS. O mesmo percurso passou nos três tamanhos. Não houve mudança de fórmula, default, schema ou catálogo.
 
@@ -76,9 +76,17 @@ Revisão independente em GPT-5.6 Luna Max, base `dea9838e5372f5185ed6dfed9611995
 
 ### Revisão Spec da retomada
 
-Revisão independente em GPT-5.6 Luna Max contra os sete passos: **zero achados técnicos confirmados**. Fontes, limites, memória, reprodução pública e regressões cobertos, sem ampliação para catálogo universal ou substituição de fórmulas. A etapa administrativa de publicação/atualização remota permanece explicitamente pendente; esta entrega não fecha #30, #13 ou #41 nem muda o Trello.
+Revisão independente em GPT-5.6 Luna Max contra os sete passos: **zero achados técnicos confirmados**. Fontes, limites, memória, reprodução pública e regressões cobertos, sem ampliação para catálogo universal ou substituição de fórmulas. No momento da revisão, a etapa administrativa de publicação/atualização remota ainda estava pendente; foi autorizada e concluída posteriormente, conforme o registro abaixo.
 
-Resultado da revisão desta retomada: Standards — zero violações e uma heurística não bloqueante; Spec — zero achados técnicos e uma etapa administrativa remota pendente.
+Resultado da revisão desta retomada: Standards — zero violações e uma heurística não bloqueante; Spec — zero achados técnicos. A publicação posterior concluiu a etapa administrativa restante.
+
+### Publicação e encerramento conferidos
+
+Após autorização explícita do responsável, o commit [75cab3f6a1d7ef82c0ea8784b5beb56bded649d4](https://github.com/moments342/AgriCycle-Calc/commit/75cab3f6a1d7ef82c0ea8784b5beb56bded649d4) foi publicado na `main`; HEAD, `origin/main` e a referência remota foram conferidos. O commit contém somente os 13 arquivos desta retomada, preservando o trabalho local alheio.
+
+Em 18/09/2026, os dez critérios originais da #30 foram marcados e a issue foi fechada com estado `closed` e motivo `completed`. O [comentário de conclusão](https://github.com/moments342/AgriCycle-Calc/issues/30#issuecomment-5735064097) registra fontes, alcance e resultados. Os corpos de #13 e #41 foram atualizados; ambas permanecem abertas, com seus 11 e 8 critérios integrados, respectivamente, ainda desmarcados.
+
+No Trello, o cartão da #30 está em **Concluídos**, marcado como completo e com **10/10 itens** no checklist original. Os cartões de #13 e #41 tiveram as referências atualizadas, mantendo **Mapa** e **Bloqueados**, respectivamente; o checklist da #41 permaneceu inalterado. Descrições, listas, conclusão e checklists foram relidos após as alterações. O aceite continua limitado ao cenário bibliográfico e à integração descritos nesta documentação.
 
 ## Fontes conferidas
 
