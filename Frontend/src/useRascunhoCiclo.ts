@@ -13,16 +13,18 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
   const atual = useRef(inicial.documento), base = useRef(inicial);
   const tentativa = useRef<SalvarCiclo | null>(null), executando = useRef<Promise<boolean> | null>(null);
   const bloqueado = useRef(false), sessao = useRef(crypto.randomUUID());
+  const rejeitado = useRef(false);
   const diferente = () => JSON.stringify(atual.current) !== JSON.stringify(base.current.documento);
   function alterar(proximo: DocumentoAgricola) {
     atual.current = proximo; setDocumento(proximo);
+    if (rejeitado.current) { rejeitado.current = false; bloqueado.current = false; setErro(""); }
     if (!bloqueado.current) setEstado("Alterações aguardando salvamento");
   }
   const salvar = useCallback(async (repetir = false): Promise<boolean> => {
     if (somenteLeitura) return true;
     if (executando.current) return executando.current;
     if (bloqueado.current && !repetir) return false;
-    bloqueado.current = false; setErro("");
+    bloqueado.current = false; rejeitado.current = false; setErro("");
     const trabalho = (async () => {
       while (tentativa.current || diferente()) {
         tentativa.current ??= { documento: atual.current, versaoEsperada: base.current.versao, sessaoEdicao: sessao.current, chaveIdempotente: crypto.randomUUID() };
@@ -36,6 +38,13 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
           }
           base.current = resposta; setConfirmado(resposta); tentativa.current = null;
         } catch (error) {
+          if (error instanceof ErroTrabalho && error.status === 400) {
+            // Rejeição confirmada não é recibo incerto: a correção deve gerar outro comando.
+            const documentoRejeitado = tentativa.current?.documento;
+            tentativa.current = null;
+            if (atual.current !== documentoRejeitado) continue;
+            rejeitado.current = true;
+          }
           const versao = error instanceof ErroTrabalho && error.status === 409;
           bloqueado.current = true; setConflito(versao); setEstado("Alterações sem confirmação");
           setErro(versao ? "Outra aba alterou este Ciclo. Compare os dados antes de continuar."

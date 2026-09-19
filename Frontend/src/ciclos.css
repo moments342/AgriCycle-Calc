@@ -106,6 +106,16 @@
 .mt-operation { margin: 1rem 0; padding: 1rem 0; border-bottom: 1px solid var(--mt-line); min-width: 0; }
 .mt-operation-table { width: 100%; overflow-x: auto; }
 .mt-operation-origin, .mt-operation { overflow-wrap: anywhere; }
+.mt-pestlci { margin-top: 24px; min-width: 0; overflow-wrap: anywhere; }
+.mt-pestlci > section { margin: 24px 0; }
+.mt-pestlci header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 20px; }
+.mt-pestlci h5 { margin: 0; font-size: 1rem; }
+.mt-pestlci textarea { width: 100%; min-width: 0; min-height: 78px; padding: 10px 12px; color: var(--mt-ink); border: 1px solid #789087; border-radius: 8px; background: #fbfcfa; font: inherit; font-size: 16px; resize: vertical; }
+.mt-pestlci textarea:focus-visible { outline: 3px solid #165dbe; outline-offset: 3px; }
+.mt-pestlci fieldset { min-inline-size: 0; margin: 24px 0 0; padding: 16px 0 0; border: 0; }
+.mt-pestlci legend { font-weight: 600; padding: 0; }
+.mt-pestlci details { margin: 20px 0; }
+.mt-pestlci summary { cursor: pointer; padding: 8px 0; }
 .mt-operation-form > label { display: block; margin: 1rem 0; }
 .mt-operation-table table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
 .mt-operation-table th, .mt-operation-table td { padding: .6rem; border-bottom: 1px solid var(--mt-line); vertical-align: top; }

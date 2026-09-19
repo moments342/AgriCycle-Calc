@@ -114,7 +114,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public record Co2Fossil(String tipo, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
-                          Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais) {
+                          Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
+                          List<PestLciAgricola> pestLci) {
+        public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
+                       Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais) {
+            this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais, null);
+        }
         public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
                        Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil) {
             this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, null);
@@ -176,7 +181,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 8, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 9, "Versão do Documento agrícola não suportada.");
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Contexto de erosão exige schema 7.");
             erosao.validarEstrutura();
@@ -251,6 +256,14 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             for (Entrada item : entradas) {
                 exigir(item != null && item.id() != null && ids.add(item.id()) && item.declaracao() != null && item.tipo() != null, "Entrada sem identidade distinta, tipo ou declaração.");
                 texto(item.produto(), 240); medida(item.quantidade(), UNIDADES);
+                if (item.pestLci() != null) {
+                    exigir(schemaVersao >= 9 && item.tipo() == TipoEntrada.DEFENSIVO && item.pestLci().size() <= 200,
+                            "PestLCI exige uma aplicação de defensivo no schema 9 e até 200 substâncias.");
+                    for (var registro : item.pestLci()) {
+                        exigir(registro != null && registro.id() != null && ids.add(registro.id()), "Resultado PestLCI sem identidade distinta.");
+                        registro.validarEstrutura();
+                    }
+                }
                 if (item.metais() != null) {
                     exigir(schemaVersao >= 7, "Composição de metais exige schema 7.");
                     MetaisAgricolas.validarComposicao(item.metais());
@@ -725,9 +738,18 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 String entrada = "entrada:" + item.id();
                 if (item.declaracao() == Declaracao.AUSENTE) pendencias.add(new Pendencia(entrada, "Declare o que ocorreu nesta entrada."));
                 if (item.declaracao() == Declaracao.INFORMADO) {
-                    if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o produto ou operação."));
-                    verificarValor(pendencias, entrada, item.quantidade(), false);
+                    if (item.tipo() == TipoEntrada.DEFENSIVO) {
+                        if (item.pestLci() == null || item.pestLci().isEmpty())
+                            pendencias.add(new Pendencia(entrada, "Adicione os resultados PestLCI por substância desta aplicação."));
+                        else item.pestLci().forEach(p -> p.pendencias(pendencias, entrada));
+                        if (!item.quantidade().valor().isBlank()) verificarValor(pendencias, entrada, item.quantidade(), false);
+                    } else {
+                        if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o produto ou operação."));
+                        verificarValor(pendencias, entrada, item.quantidade(), false);
+                    }
                 } else if (!item.quantidade().valor().isBlank()) pendencias.add(new Pendencia(entrada, "Confira o valor preenchido junto à declaração da entrada."));
+                if (item.declaracao() != Declaracao.INFORMADO && item.pestLci() != null && !item.pestLci().isEmpty())
+                    pendencias.add(new Pendencia(entrada, "Concilie os resultados PestLCI com a declaração da aplicação."));
             }
     }
 

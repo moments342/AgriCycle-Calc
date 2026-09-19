@@ -57,7 +57,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "revisaoVersaoEsperada", 3,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        assertThat(conclusao.path("lote").path("versaoGrafo").asText()).isEqualTo("mvp-operacoes-v1");
+        assertThat(conclusao.path("lote").path("versaoGrafo").asText()).isEqualTo("mvp-pestlci-manual-v1");
 
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         JsonNode motor = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS");

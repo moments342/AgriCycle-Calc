@@ -86,7 +86,13 @@ export type Esterco = { grupoAnimal?: string; tipo?: string; densidadeKgM3?: str
 export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string };
 export type TipoCo2FossilCiclo = "CALCARIO_NAO_DOLOMITICO" | "CALCARIO_DOLOMITICO" | "UREIA" | "UAN" | "UAS";
 export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string };
-export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao };
+export type PestLciCampo = "AIR" | "FIELD_SOIL_SURFACE" | "LEAF_SURFACE" | "OFF_FIELD_SURFACE" | "LEAF_UPTAKE" | "GROUNDWATER" | "DEGRADATION";
+export type PestLciAgricola = { id: string; substancia: string; cas?: string; fonte?: string; versao?: string; inicial: Partial<Record<PestLciCampo, Medida>>; secundaria: Partial<Record<PestLciCampo, Medida>> };
+type PestLciQuantidade = { quantidadeKgHa?: number; quantidadeKg?: number; quantidadeKgPorKgProduto?: number | null };
+export type PestLciResultadoCiclo = { aviso: string; aplicacoes: { aplicacaoId: string; registroId: string; substancia: string; produto: string; fonte?: string; versao?: string; cas?: string;
+  areaHa: number; talhaoId?: string; inicial: PestLciAgricola["inicial"]; secundaria: PestLciAgricola["secundaria"];
+  ar: PestLciQuantidade & { origemValor: string }; projecoesLegadas: (PestLciQuantidade & { destinoPretendido: string; fatorIdentificado: string; fator?: number; celulaFormula: string; indiceBusca: number; colunaResolvida: string })[] }[] };
+export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao; pestLci?: PestLciAgricola[] };
 export type RecorteEtapa = { talhaoId: string; declaracao: Declaracao; entradas: EntradaAgricola[] };
 export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declaracao: Declaracao;
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
@@ -94,7 +100,7 @@ export type DocumentoAgricola = { schemaVersao: number; nome: string; culturaCod
   area: Medida; producao: Medida; talhaoIds: string[]; etapas: EtapaAgricola[]; areasTalhoes?: { talhaoId: string; area: Medida }[];
   producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola; erosao?: ErosaoAgricola; metais?: MetaisCiclo; operacoes?: OperacoesCiclo };
 export type PontoRetomada = { subsecao: string; versao: number };
-export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENTE"; produtos: { situacao: "VARIA_POR_TALHAO" | "INFORMADO" | "NAO_OCORREU" | "PENDENTE"; valores: string[] };
+export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENTE"; produtos: { situacao: "VARIA_POR_TALHAO" | "INFORMADO" | "NAO_OCORREU" | "NAO_INFORMADO" | "PENDENTE"; valores: string[] };
   quantidades: { tipo: keyof typeof tiposEntrada; medida: Medida; regra: "PONDERACAO_POR_AREA" | "SOMA" }[];
   campos?: { codigo: string; rotulo: string; unidade: string; regra: "PONDERACAO_POR_MASSA" | "PONDERACAO_POR_VOLUME" | "PRESERVADO_POR_ENTRADA";
     situacao: "DISPONIVEL" | "PENDENTE" | "SEM_BASE" | "VARIA_POR_TALHAO"; valor: string | null;
@@ -103,7 +109,7 @@ export const estadosCiclo = { RASCUNHO: "Rascunho", CONCLUIDO: "Concluído", DES
 export type Ciclo = { id: string; revisaoId: string; numero: number; estado: keyof typeof estadosCiclo; versao: number; documento: DocumentoAgricola;
   pendencias: { campo: string; mensagem: string }[]; pontoRetomada: PontoRetomada; producaoTotal?: Medida; overviewEtapas?: OverviewEtapa[]; distribuicaoTerritorial: { situacao: "APLICAVEL" | "NAO_APLICAVEL"; motivo: string } };
 export type SalvarCiclo = Comando & { documento: DocumentoAgricola; sessaoEdicao: string };
-export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC" | "FOSFORO_AGUA" | "METAIS_PESADOS" | "OPERACOES_AGRICOLAS";
+export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC" | "FOSFORO_AGUA" | "METAIS_PESADOS" | "OPERACOES_AGRICOLAS" | "PESTICIDAS_PESTLCI";
 export type ContextoMotor = { phSolo: number; condicaoClimatica: string };
 export type OrigemBiomassaSnapshot = {
   tipo: "QUEIMA";
@@ -175,7 +181,7 @@ export type BiomassaQueimadaResultadoCiclo = Omit<BiomassaQueimadaResultado, "ma
   fatorCombustao: number | null;
   fatoresEmissao: BiomassaQueimadaResultado["fatoresEmissao"] | null;
 };
-export type ResultadoMotorCiclo = AmoniaResultadoCiclo | NitrateLeachingResultado | No2Resultado | N2OArResultado | CarbonUptakeResultado | Co2FossilResultado | LucBrlucResultado | FosforoAguaResultado | MetaisPesadosResultado | BiomassaQueimadaResultadoCiclo | OperacoesAgricolasResultado;
+export type ResultadoMotorCiclo = AmoniaResultadoCiclo | NitrateLeachingResultado | No2Resultado | N2OArResultado | CarbonUptakeResultado | Co2FossilResultado | LucBrlucResultado | FosforoAguaResultado | MetaisPesadosResultado | BiomassaQueimadaResultadoCiclo | OperacoesAgricolasResultado | PestLciResultadoCiclo;
 export type SubexecucaoMotor = { etapaId: string | null; talhaoId: string | null; situacao: string; erro: string | null;
   adaptacao?: AdaptacaoCiclo; resultado: ResultadoMotorCiclo | null; aplicacoesNormalizadas?: OrigemSnapshot[];
   origens?: OrigemSnapshot[]; origensAmbientais?: OrigemAmbientalSnapshot[];
@@ -198,7 +204,8 @@ export type SnapshotFosforoAgua = SnapshotBase & { motor: "FOSFORO_AGUA"; result
 export type SnapshotMetaisPesados = SnapshotBase & { motor: "METAIS_PESADOS"; resultado?: MetaisPesadosResultado };
 export type SnapshotBiomassaQueimada = SnapshotBase & { motor: "BIOMASSA_QUEIMADA"; resultado?: BiomassaQueimadaResultadoCiclo };
 export type SnapshotOperacoes = SnapshotBase & { motor: "OPERACOES_AGRICOLAS"; resultado?: OperacoesAgricolasResultado };
-export type SnapshotCiclo = SnapshotAmonia | SnapshotNitrateLeaching | SnapshotNo2 | SnapshotN2OAr | SnapshotCarbonUptake | SnapshotCo2Fossil | SnapshotLucBrluc | SnapshotFosforoAgua | SnapshotMetaisPesados | SnapshotBiomassaQueimada | SnapshotOperacoes;
+export type SnapshotPestLci = SnapshotBase & { motor: "PESTICIDAS_PESTLCI"; resultado?: PestLciResultadoCiclo };
+export type SnapshotCiclo = SnapshotAmonia | SnapshotNitrateLeaching | SnapshotNo2 | SnapshotN2OAr | SnapshotCarbonUptake | SnapshotCo2Fossil | SnapshotLucBrluc | SnapshotFosforoAgua | SnapshotMetaisPesados | SnapshotBiomassaQueimada | SnapshotOperacoes | SnapshotPestLci;
 export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId: string; codigoFluxo: string; quantidadeAbsoluta: number; unidade: string;
   mapeamento: string; baseTemporal: string; motor?: MotorCiclo; substancia?: string; versaoMotor?: string; versaoAdaptador?: string;
   areaAtividadeHa?: number; producaoRealTon?: number | null; direcao?: string; natureza?: string; papel?: string;

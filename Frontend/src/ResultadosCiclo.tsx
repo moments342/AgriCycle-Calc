@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ResultadoPestLci } from "./PestLciCiclo";
+import type { PestLciResultadoCiclo } from "./ciclosApi";
 import {
   ciclosApi,
   estadosCiclo,
@@ -48,9 +50,10 @@ const inteiro = (valor: number | null | undefined) => typeof valor === "number" 
 const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:");
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
-  BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas",
+  BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
   CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
+  MAPEAMENTO_PESTLCI_PENDENTE: "PestLCI: o mapeamento de solo e água da referência é incompatível. Os diagnósticos estão separados das contribuições válidas e impedem a publicação.",
   MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser recalculado para aplicar o mapeamento em kg. Reabra e conclua novamente o Ciclo.",
   CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
@@ -164,8 +167,9 @@ function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
 export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {
   const linhas = contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : [];
   return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
-    {motor !== "OPERACOES_AGRICOLAS" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Resultado calculado sem contribuição numérica atual. Confira o bloqueio e a origem antes de publicar.</p>)}
+    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Resultado calculado sem contribuição numérica atual. Confira o bloqueio e a origem antes de publicar.</p>)}
     {motor === "OPERACOES_AGRICOLAS" && <ResultadoOperacoes resultado={resultado as OperacoesAgricolasResultado} contribuicoes={linhas} />}
+    {motor === "PESTICIDAS_PESTLCI" && <ResultadoPestLci resultado={resultado as PestLciResultadoCiclo} />}
     {motor === "AMONIA" && <ResumoAmonia resultado={resultado as AmoniaResultadoCiclo} />}
     {motor === "NITRATE_LEACHING" && <ResumoNitrate resultado={resultado} />}
     {motor === "NO2" && <ResumoNo2 resultado={resultado} />}
@@ -521,7 +525,7 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
     <p>Área preservada: {inteiro(adaptacao?.areaHa)} ha · produção: {inteiro(adaptacao?.producaoTon)} t. Cálculo: {snapshot.versaoMotor}. Adaptação: {adaptacao?.versaoAdaptador || "não informada"}.</p>
     {adaptacao?.phOrigem === "POR_RECORTE" && <p>Consulte o pH e sua fonte nos resultados por Talhão.</p>}
     {contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH utilizado: {numero(contexto.phSolo)} · condição climática: {climaRotulo[contexto.condicaoClimatica] || "não informada"} · fonte do pH: {origemPh(adaptacao?.phOrigem)}.</p>}
-    {!contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH e clima não participam destas aplicações.</p>}
+    {!contexto && adaptacao?.phOrigem !== "POR_RECORTE" && snapshot.motor !== "PESTICIDAS_PESTLCI" && <p>pH e clima não participam destas aplicações.</p>}
     {adaptacao?.catalogoFertilizantesVersao && <p>Catálogo de fertilizantes: {adaptacao.catalogoFertilizantesVersao}.</p>}
     <p>Snapshot: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
     {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Fontes dos metais e período anual">

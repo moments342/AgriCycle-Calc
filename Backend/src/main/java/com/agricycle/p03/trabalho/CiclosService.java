@@ -157,7 +157,7 @@ public class CiclosService {
                     : campo.startsWith("operacoes") ? "OPERACOES" : campo.startsWith("etapa:") ? "ETAPA:" + campo.substring(6).split("/", 2)[0] : "CULTURA";
             if (campo.startsWith("entrada:")) secao = documento.etapas().stream()
                     .filter(e -> java.util.stream.Stream.concat(e.entradas().stream(), e.recortes() == null ? java.util.stream.Stream.empty()
-                            : e.recortes().stream().flatMap(r -> r.entradas().stream())).anyMatch(entrada -> campo.equals("entrada:" + entrada.id())))
+                            : e.recortes().stream().flatMap(r -> r.entradas().stream())).anyMatch(entrada -> campo.equals("entrada:" + entrada.id()) || campo.startsWith("entrada:" + entrada.id() + "/")))
                     .map(e -> "ETAPA:" + e.id()).findFirst().orElse("ETAPAS");
             return new PontoRetomada(secao, 0);
         }
@@ -168,7 +168,8 @@ public class CiclosService {
     }
 
     private static DocumentoAgricola.Entrada copiarEntrada(DocumentoAgricola.Entrada entrada) {
-        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca(), entrada.co2Fossil(), entrada.metais());
+        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca(), entrada.co2Fossil(), entrada.metais(),
+                entrada.pestLci() == null ? null : entrada.pestLci().stream().map(PestLciAgricola::copiar).toList());
     }
 
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {

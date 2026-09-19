@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
 import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
@@ -69,7 +70,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
   const { documento, confirmado } = rascunho;
   const alterar = (proximo: DocumentoAgricola) => rascunho.alterar({ ...proximo, schemaVersao: Math.max(proximo.schemaVersao,
-    temDadosMetais(proximo) || proximo.erosao ? 7 : temDadosCarbono(proximo) ? 5 : proximo.contextoAmbiental || temNitrogenioTotalEsterco(proximo) ? 4
+    proximo.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.pestLci)) ? 9 : temDadosMetais(proximo) || proximo.erosao ? 7 : temDadosCarbono(proximo) ? 5 : proximo.contextoAmbiental || temNitrogenioTotalEsterco(proximo) ? 4
       : inventario.revisao.modoTerritorial === "COM_TALHOES" || proximo.ocupacoes || proximo.etapas.some(e => e.solo) ? 3 : 2) });
   const [secao, setSecao] = useState(inicial.pontoRetomada.subsecao);
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
@@ -442,7 +443,7 @@ function ResumoEtapa({ resumo, contexto }: { resumo?: OverviewEtapa; contexto: I
   const regras = { PONDERACAO_POR_MASSA: "Ponderação pela massa aplicada", PONDERACAO_POR_VOLUME: "Ponderação pelo volume aplicado", PRESERVADO_POR_ENTRADA: "Valores preservados por entrada; cada recorte usa seu próprio fator" };
   return <section className="mt-stage-overview" aria-label="Resumo derivado da etapa"><h4>Resumo da etapa</h4>
     {!resumo ? <p>Aguardando o salvamento dos campos atuais.</p> : resumo.situacao === "PENDENTE" ? <p>Confira as pendências da etapa e das áreas para consultar o resumo.</p> : <>
-      <p>{resumo.produtos.situacao === "VARIA_POR_TALHAO" ? "Varia por Talhão" : resumo.produtos.situacao === "NAO_OCORREU" ? "Não ocorreu" : "Produtos informados"}{resumo.produtos.valores.length > 0 ? ` · ${resumo.produtos.valores.join(", ")}` : ""}</p>
+      <p>{resumo.produtos.situacao === "VARIA_POR_TALHAO" ? "Varia por Talhão" : resumo.produtos.situacao === "NAO_OCORREU" ? "Não ocorreu" : resumo.produtos.situacao === "NAO_INFORMADO" ? "Produto comercial não informado" : "Produtos informados"}{resumo.produtos.valores.length > 0 ? ` · ${resumo.produtos.valores.join(", ")}` : ""}</p>
       <dl>{resumo.quantidades.map((q, i) => <div key={`${q.tipo}-${q.medida.unidade}-${i}`}><dt>{tiposEntrada[q.tipo]}</dt><dd>{q.medida.valor.replace(".", ",")} {q.medida.unidade}</dd>
         <dd><small>{q.regra === "PONDERACAO_POR_AREA" ? "Ponderação pela área do Ciclo" : "Soma das quantidades informadas"}</small></dd></div>)}</dl>
       {!!resumo.campos?.length && <dl>{resumo.campos.map(c => <div key={c.codigo}><dt>{c.rotulo}</dt>
@@ -459,7 +460,7 @@ function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover 
   return <section className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><header><h3>Entrada {posicao + 1}</h3><div className="mt-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>↑</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>↓</button><button onClick={onRemover}>Remover entrada</button></div></header>
     <div className="mt-form-grid"><label>Produto ou operação<input maxLength={240} value={item.produto} onChange={e => onChange({ ...item, produto: e.target.value })} /></label><Selecao rotulo="Tipo de entrada" valor={item.tipo} opcoes={tiposEntrada} onChange={tipo => onChange({ ...item, tipo: tipo as EntradaAgricola["tipo"] })} />
       <CampoMedida rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
-    <AplicacaoAgricola item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} alterar={onChange} /></section>;
+    <AplicacaoAgricola item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} alterar={onChange} /><PestLciEntrada item={item} alterar={onChange} /></section>;
 }
 function mover<T extends { id: string }>(itens: T[], id: string, direcao: number) {
   const origem = itens.findIndex(i => i.id === id), destino = origem + direcao;
@@ -520,5 +521,6 @@ function ResumoEntradas({ entradas }: { entradas: EntradaAgricola[] }) {
     {i.esterco && <p>Esterco: {i.esterco.grupoAnimal || "Grupo pendente"} · {i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte || "Fonte pendente"}` : " · N total não informado"}</p>}
     {i.vinhaca && <p>Vinhaça: {i.vinhaca.origemTeorN === "PADRAO_BR" ? "Teor padrão brasileiro" : `Teor manual de N: ${i.vinhaca.nitrogenioTotalKgNM3 || "ausente"} kg N/m³ · ${i.vinhaca.fonte || "Fonte pendente"}`}</p>}
     {i.metais && <p>Metais: {i.metais.teores?.unidade || "unidade pendente"} · {i.metais.teores?.fonte || "Fonte pendente"}</p>}
+    <ResumoPestLci registros={i.pestLci} />
   </li>)}</ul>;
 }

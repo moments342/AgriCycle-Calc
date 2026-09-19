@@ -21,9 +21,10 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final String GRAFO = "mvp-operacoes-v1";
-    private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC", "FOSFORO_AGUA", "METAIS_PESADOS", "OPERACOES_AGRICOLAS");
-    private static final List<String> NAO_INTEGRADAS = List.of("PestLCI", "Resíduos sólidos");
+    private static final String GRAFO = "mvp-pestlci-manual-v1";
+    private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC", "FOSFORO_AGUA", "METAIS_PESADOS", "OPERACOES_AGRICOLAS", "PESTICIDAS_PESTLCI");
+    private static final List<String> NAO_INTEGRADAS = List.of("Resíduos sólidos");
+    private final ExecucaoPestLciCiclo executorPestLci;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
@@ -52,7 +53,8 @@ public class ResultadosCicloService {
             AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes) {
+            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci) {
+        this.executorPestLci = executorPestLci;
         this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador;
@@ -175,7 +177,8 @@ public class ResultadosCicloService {
                     erroOperacoes = erro.getMessage();
                 }
             }
-            if (planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
+            var pestLci = executorPestLci.executar(ciclo.documento(), revisao);
+            if (pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
                     && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal() && !operacoesInvocadas)
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
                         operacoesDeclaradas && erroOperacoes != null ? erroOperacoes
@@ -234,6 +237,11 @@ public class ResultadosCicloService {
             else
                 salvarAvaliacao(loteId, "OPERACOES_AGRICOLAS", "NAO_APLICAVEL", false, false,
                         "O Documento não declarou operações agrícolas.", null, json.createArrayNode());
+            if (pestLci != null) registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao,
+                    pestLci.motor(), pestLci.versaoMotor(), pestLci.adaptacao(), pestLci.resultado(), pestLci.erro(), pestLci.invocacaoReal(),
+                    json.createArrayNode(), List.of(), snapshots);
+            else salvarAvaliacao(loteId, ExecucaoPestLciCiclo.MOTOR, "NAO_APLICAVEL", false, false,
+                    "Não há aplicações de defensivos declaradas.", null, json.createArrayNode());
             var concluido = ciclos.concluir(usuario, ciclo, revisao);
             comandos.auditar(cicloId, "CONCLUIR_CICLO", usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotIds", snapshots));
             return new Conclusao(concluido, lote);
@@ -280,6 +288,9 @@ public class ResultadosCicloService {
         dependencias.putArray("BIOMASSA_QUEIMADA");
         dependencias.putArray("CARBON_UPTAKE"); dependencias.putArray("CO2_FOSSIL"); dependencias.putArray("LUC_BRLUC"); dependencias.putArray("FOSFORO_AGUA"); dependencias.putArray("METAIS_PESADOS"); dependencias.putArray("OPERACOES_AGRICOLAS");
         var catalogos = lote.putObject("versoesCatalogos").put("fatoresRegionais", revisao.contexto().path("versaoRegional").asText());
+        ((ObjectNode) lote.path("versoesMotores")).put(ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO);
+        ((ObjectNode) lote.path("versoesAdaptadores")).put(ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO);
+        dependencias.putArray(ExecucaoPestLciCiclo.MOTOR);
         revisao.contexto().path("catalogos").fields().forEachRemaining(c -> catalogos.put(c.getKey(), c.getValue().path("versao").asText()));
         return lote;
     }
@@ -295,7 +306,9 @@ public class ResultadosCicloService {
             salvarSnapshot(projector.snapshotMotor(id, loteId, autorId, instante, ciclo, revisao, motor, versao, adaptacao, resultado, erro, dependencias, subexecucoes));
             snapshots.add(id);
             if (resultado != null && erro == null) {
-                if ("METAIS_PESADOS".equals(motor))
+                if (ExecucaoPestLciCiclo.MOTOR.equals(motor))
+                    projector.contribuicoesPestLci(id, ciclo, revisao, (JsonNode) resultado).forEach(this::salvarContribuicao);
+                else if ("METAIS_PESADOS".equals(motor))
                     projector.contribuicoesMetais(id, ciclo, revisao, versao, (JsonNode) resultado).forEach(this::salvarContribuicao);
                 else if (resultado instanceof BiomassaQueimadaResultado biomassa)
                     projector.contribuicoesBiomassa(id, ciclo, revisao, motor, versao, biomassa).forEach(this::salvarContribuicao);
@@ -360,12 +373,16 @@ public class ResultadosCicloService {
         List<ResumoCiclo> resumo = jdbc.query("select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero",
                 (rs, n) -> new ResumoCiclo(rs.getObject("id", UUID.class), rs.getInt("numero"), ler(rs.getString("documento")).path("nome").asText(), rs.getString("estado")), revisaoId);
         List<JsonNode> motores = new ArrayList<>(), contribuicoes = new ArrayList<>();
+        List<String> capacidadesNaoIntegradas = new ArrayList<>(NAO_INTEGRADAS);
         for (var ciclo : resumo) {
             if ("DESCARTADO".equals(ciclo.estado())) continue;
-            List<UUID> lotes = jdbc.query("select l.id from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' and l.ciclo_versao = c.versao and l.documento_versao = c.documento_versao", (rs, n) -> rs.getObject(1, UUID.class), ciclo.id());
+            List<JsonNode> lotes = jdbc.query("select l.dados from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' and l.ciclo_versao = c.versao and l.documento_versao = c.documento_versao", (rs, n) -> ler(rs.getString(1)), ciclo.id());
+            boolean anteriorAoPestLci = !lotes.isEmpty() && !lotes.get(0).path("versoesMotores").has(ExecucaoPestLciCiclo.MOTOR);
+            String capacidadeAnterior = "PestLCI não avaliado em conclusões anteriores";
+            if (anteriorAoPestLci && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
             Map<String, JsonNode> snapshots = new HashMap<>(), avaliacoes = new HashMap<>();
             if (!lotes.isEmpty()) {
-                UUID loteId = lotes.get(0);
+                UUID loteId = UUID.fromString(lotes.get(0).path("id").asText());
                 jdbc.query("select dados from snapshots_motor where lote_id = ?", rs -> {
                     JsonNode s = ler(rs.getString(1)); snapshots.put(s.path("motor").asText(), s);
                     contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), UUID.fromString(s.path("id").asText())));
@@ -373,6 +390,8 @@ public class ResultadosCicloService {
                 jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { JsonNode a = ler(rs.getString(1)); avaliacoes.put(a.path("motor").asText(), a); }, loteId);
             }
             for (String nome : MOTORES) {
+                // A leitura respeita o grafo congelado; não cria avaliação retroativa no lote histórico.
+                if (anteriorAoPestLci && ExecucaoPestLciCiclo.MOTOR.equals(nome)) continue;
                 var motor = json.createObjectNode().put("cicloId", ciclo.id().toString()).put("cicloNumero", ciclo.numero()).put("cicloNome", ciclo.nome()).put("motor", nome);
                 JsonNode snapshot = snapshots.get(nome), avaliacao = avaliacoes.get(nome);
                 if (avaliacao != null) {
@@ -393,8 +412,10 @@ public class ResultadosCicloService {
         if (motores.stream().anyMatch(m -> "MAPEAMENTO_DIESEL_BX_PENDENTE".equals(m.path("snapshotAtual").path("adaptacao").path("mapeamentoDieselBx").path("codigoBloqueio").asText())))
             bloqueios.add("MAPEAMENTO_DIESEL_BX_PENDENTE");
         if (contribuicoes.isEmpty()) bloqueios.add("SEM_CONTRIBUICOES_NUMERICAS");
+        if (motores.stream().anyMatch(m -> ExecucaoPestLciCiclo.BLOQUEIO.equals(m.path("snapshotAtual").path("adaptacao").path("codigoBloqueio").asText())))
+            bloqueios.add(ExecucaoPestLciCiclo.BLOQUEIO);
         if (resumo.stream().anyMatch(c -> "RASCUNHO".equals(c.estado()))) bloqueios.add("CICLOS_EM_RASCUNHO");
-        return new Previa(revisaoId, revisao.versao(), resumo, motores, contribuicoes, NAO_INTEGRADAS, bloqueios);
+        return new Previa(revisaoId, revisao.versao(), resumo, motores, contribuicoes, capacidadesNaoIntegradas, bloqueios);
     }
     private String escrever(Object objeto) { try { return json.writeValueAsString(objeto); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado não serializável", e); } }
     private JsonNode ler(String valor) { try { return json.readTree(valor); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado persistido ilegível", e); } }
