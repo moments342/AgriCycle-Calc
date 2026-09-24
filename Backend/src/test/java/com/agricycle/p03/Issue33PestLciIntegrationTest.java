@@ -17,7 +17,46 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
     org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
 
     @Test
-    void concluiComArDiretoESemPromoverDestinosAmbiguosNemSomarVetores() throws Exception {
+    void projetaDestinosValidadosDoSc42ComFatoresCongeladosDeMatoGrosso() throws Exception {
+        var f = preparar();
+        var registro = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0");
+        registro.put("substancia", "Cenário genérico SC42").put("cas", "")
+                .put("fonte", "DTU OLCA-Pest DefaultEmissions V1.0, NoBufferRes!43; fatores MT O1098:Q1098");
+        var inicial = (ObjectNode) registro.path("inicial");
+        inicial.set("AIR", medida("0.1", "kg/ha"));
+        inicial.set("FIELD_SOIL_SURFACE", medida("0.888763865", "kg/ha").put("escala", 12));
+        inicial.set("OFF_FIELD_SURFACE", medida("0.011236135", "kg/ha").put("escala", 12));
+        inicial.set("LEAF_SURFACE", medida("0", "kg/ha"));
+        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
+        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
+        var snapshot = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual");
+        var destinos = snapshot.at("/resultado/aplicacoes/0/destinos");
+        assertThat(destinos).hasSize(3);
+        // Oráculos do recálculo Excel e Python/Decimal independentes, registrados na auditoria da issue 33.
+        assertThat(destinos.get(0).path("quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.892803190891367"), within(new BigDecimal("1e-12")));
+        assertThat(destinos.get(1).path("quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.007105353462402956"), within(new BigDecimal("1e-12")));
+        assertThat(destinos.get(2).path("quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.00009145564623009314"), within(new BigDecimal("1e-12")));
+        assertThat(snapshot.path("versaoMotor").asText()).isEqualTo("pestlci-manual-destinos-v2");
+        assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> b.asText().equals("MAPEAMENTO_PESTLCI_PENDENTE"));
+        var contribuicoes = java.util.stream.StreamSupport.stream(previa.path("contribuicoes").spliterator(), false)
+                .filter(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).toList();
+        assertThat(contribuicoes).hasSize(4).allSatisfy(c -> {
+            assertThat(c.path("mapeamento").asText()).isEqualTo("VALIDADO");
+            assertThat(c.path("registroId").asText()).isEqualTo(registro.path("id").asText());
+            assertThat(c.path("areaAtividadeHa").decimalValue()).isEqualByComparingTo("2");
+            assertThat(c.path("versaoMotor").asText()).isEqualTo("pestlci-manual-destinos-v2");
+        });
+        assertThat(contribuicoes).extracting(c -> c.path("compartimento").asText() + "/" + c.path("subcompartimento").asText())
+                .containsExactlyInAnyOrder("AR/NAO_ESPECIFICADO", "SOLO/AGRICOLA", "SOLO/NATURAL", "AGUA/SUPERFICIAL");
+        assertThat(contribuicoes.stream().map(c -> c.path("quantidadeAbsoluta").decimalValue()).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isCloseTo(new BigDecimal("2"), within(new BigDecimal("1e-12")));
+        assertThat(getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token).path("contribuicoes")).isEqualTo(previa.path("contribuicoes"));
+        assertThat(getOk(f.path + "/resultados", f.token).toString()).contains(snapshot.path("id").asText());
+    }
+
+    @Test
+    void concluiComDestinosValidadosSemPromoverDiagnosticosNemSomarVetores() throws Exception {
         var f = preparar();
         var registro = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0");
         var inicial = (ObjectNode) registro.path("inicial");
@@ -39,8 +78,9 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(resultado.at("/projecoesLegadas/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.2510073832159570478"), within(new BigDecimal("0.000000000001")));
         assertThat(resultado.at("/projecoesLegadas/2/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.002020357668315863288"), within(new BigDecimal("0.000000000001")));
         assertThat(resultado.has("totalKgHa")).isFalse();
-        assertThat(previa.path("bloqueiosPublicacao")).anyMatch(b -> b.asText().equals("MAPEAMENTO_PESTLCI_PENDENTE"));
-        assertThat(previa.path("contribuicoes")).filteredOn(c -> "PESTICIDAS_PESTLCI".equals(c.path("motor").asText())).singleElement().satisfies(c -> {
+        assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> b.asText().equals("MAPEAMENTO_PESTLCI_PENDENTE"));
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "PESTICIDAS_PESTLCI".equals(c.path("motor").asText())).hasSize(4);
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "PESTICIDAS_PESTLCI".equals(c.path("motor").asText()) && "AR".equals(c.path("compartimento").asText())).singleElement().satisfies(c -> {
             assertThat(c.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("0.1");
             assertThat(c.path("registroId").asText()).isEqualTo(registro.path("id").asText());
             assertThat(c.path("compartimento").asText()).isEqualTo("AR");
@@ -69,20 +109,25 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(resultado.at("/ar/quantidadeKgHa").decimalValue()).isEqualByComparingTo(usarInicial ? "0" : "2");
         assertThat(resultado.at("/ar/origemValor").asText()).isEqualTo(usarInicial ? "INICIAL" : "SECUNDARIA");
         assertThat(resultado.at("/projecoesLegadas/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "12.767393685889162"), within(new BigDecimal("0.000000000001")));
+        assertThat(resultado.at("/destinos/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "2.7189884940625848"), within(new BigDecimal("1e-12")));
+        assertThat(resultado.at("/destinos/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "1.2647326616141504"), within(new BigDecimal("1e-12")));
+        assertThat(resultado.at("/destinos/2/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "0.016278844323264742"), within(new BigDecimal("1e-12")));
         assertThat(putResponse(f.path + "/documento", f.token, salvar(f.documento, 3)).getStatusCode().value()).isEqualTo(409);
     }
 
-    @Test
-    void parInicialParcialNaoCompletaComSecundariaEPermiteCorrigirRascunho() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE"})
+    void parInicialParcialNaoCompletaComSecundariaEPermiteCorrigirRascunho(String campoInicial) throws Exception {
         var f = preparar();
         var registro = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0");
-        ((ObjectNode) registro.path("inicial")).set("FIELD_SOIL_SURFACE", medida("0", "kg/ha"));
+        ((ObjectNode) registro.path("inicial")).set(campoInicial, medida("0", "kg/ha"));
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE"))
             ((ObjectNode) registro.path("secundaria")).set(campo, medida("2", "kg/ha"));
         var salvo = putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("Fora do campo: informe o valor inicial"));
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("informe o valor inicial"));
         assertThat(postResponse(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
         ((ObjectNode) registro.path("inicial")).set("OFF_FIELD_SURFACE", medida("0", "kg/ha"));
+        ((ObjectNode) registro.path("inicial")).set("FIELD_SOIL_SURFACE", medida("0", "kg/ha"));
         assertThat(putOk(f.path + "/documento", f.token, salvar(f.documento, 2)).path("pendencias")).isEmpty();
     }
 
@@ -159,7 +204,11 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(aplicacoes.get(0).at("/ar/quantidadeKg").decimalValue()).isEqualByComparingTo("0.05");
         assertThat(aplicacoes.get(1).at("/ar/quantidadeKg").decimalValue()).isEqualByComparingTo("0.1");
         assertThat(aplicacoes).allMatch(a -> a.at("/ar/quantidadeKgPorKgProduto").isNull());
-        assertThat(previa.path("contribuicoes")).filteredOn(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).hasSize(2);
+        assertThat(aplicacoes).allSatisfy(a -> {
+            assertThat(a.path("destinos")).hasSize(3).allMatch(d -> d.path("quantidadeKgPorKgProduto").isNull());
+            assertThat(a.at("/destinos/0/quantidadeKg").decimalValue()).isCloseTo(new BigDecimal("0.9460203576683159"), within(new BigDecimal("1e-12")));
+        });
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).hasSize(8);
     }
 
     private Fixture preparar() throws Exception {
@@ -189,8 +238,9 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(f.path, f.token).at("/pontoRetomada/subsecao").asText()).isEqualTo("ETAPA:" + etapa.path("id").asText());
     }
 
-    @Test
-    void falhaDeFatorPersistidoNaoDesfazConclusaoNemMotorIndependente() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"ilegivel", "ausente", "negativo", "maiorQueUm", "somaInvalida"})
+    void falhaDeFatorPersistidoNaoDesfazConclusaoNemMotorIndependente(String caso) throws Exception {
         var f = preparar();
         var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
@@ -198,7 +248,14 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         // Fixture de dado histórico ilegível; não existe comando público para corromper catálogo congelado.
         var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));
-        ((ObjectNode) contexto.path("fatoresRegionais")).put("soilPh", "ilegivel");
+        var fatores = (ObjectNode) contexto.path("fatoresRegionais");
+        if (caso.equals("ausente")) fatores.remove("waterFactor");
+        else fatores.put("waterFactor", switch (caso) {
+            case "negativo" -> "-0.1";
+            case "maiorQueUm" -> "1.1";
+            case "somaInvalida" -> "0.5";
+            default -> "ilegivel";
+        });
         fixtureJdbc.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(f.revisao));
         var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertThat(conclusao.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
@@ -231,6 +288,70 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         var historico = getOk(f.path + "/resultados", f.token);
         assertThat(historico.get(0).path("versaoGrafo").asText()).isEqualTo("mvp-operacoes-v1");
         assertThat(historico.get(0).path("avaliacoes")).noneMatch(a -> a.path("motor").asText().equals("PESTICIDAS_PESTLCI"));
+    }
+
+    @Test
+    void confereSc65PublicadoSemContarFolhasOuForaDoCampoDuasVezes() throws Exception {
+        var f = preparar();
+        var registro = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0");
+        registro.put("substancia", "SC65 Pooideae Hrb-post").put("cas", "").put("fonte", "Nemecek 2022, tabela 3; DTU NoBufferRes!66");
+        var inicial = (ObjectNode) registro.path("inicial");
+        inicial.set("AIR", medida("0.1", "kg/ha"));
+        inicial.set("FIELD_SOIL_SURFACE", medida("0.667104385", "kg/ha").put("escala", 12));
+        inicial.set("OFF_FIELD_SURFACE", medida("0.010527486", "kg/ha").put("escala", 12));
+        inicial.set("LEAF_SURFACE", medida("0.222368128", "kg/ha").put("escala", 12));
+        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
+        // Fixture controlada: a API não permite substituir o catálogo por defaults DTU.
+        var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));
+        ((ObjectNode) contexto.path("fatoresRegionais")).put("agriculturalSoilFactor", "0.4").put("naturalVegetationFactor", "0.58").put("waterFactor", "0.02").put("soilPh", "ilegivel");
+        fixtureJdbc.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(f.revisao));
+        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
+        var aplicacao = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").at("/snapshotAtual/resultado/aplicacoes/0");
+        assertThat(aplicacao.at("/destinos/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.6713153794"), within(new BigDecimal("1e-12")));
+        assertThat(aplicacao.at("/destinos/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.00610594188"), within(new BigDecimal("1e-12")));
+        assertThat(aplicacao.at("/destinos/2/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.00021054972"), within(new BigDecimal("1e-12")));
+        assertThat(aplicacao.at("/projecoesLegadas/0").has("quantidadeKgHa")).isFalse();
+        assertThat(aplicacao.at("/inicial/LEAF_SURFACE/valor").asText()).isEqualTo("0.222368128");
+        var contribuicoes = java.util.stream.StreamSupport.stream(previa.path("contribuicoes").spliterator(), false)
+                .filter(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).toList();
+        assertThat(contribuicoes).hasSize(4);
+        assertThat(contribuicoes.stream().map(c -> c.path("quantidadeAbsoluta").decimalValue()).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isCloseTo(new BigDecimal("1.555263742"), within(new BigDecimal("1e-12")));
+    }
+
+    @Test
+    void consultaSnapshotV1SemRecalcularDestinosOuRemoverBloqueioHistorico() throws Exception {
+        var f = preparar();
+        var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
+        for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
+        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
+        var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
+        var antigo = (ObjectNode) resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual").deepCopy();
+        String v1 = "pestlci-manual-workbook-v1";
+        antigo.put("versaoMotor", v1);
+        antigo.putObject("adaptacao").put("versaoAdaptador", v1).put("codigoBloqueio", "MAPEAMENTO_PESTLCI_PENDENTE");
+        ((ObjectNode) antigo.at("/resultado/aplicacoes/0")).remove("destinos");
+        ((ObjectNode) antigo.path("resultado")).put("aviso", "Destinos pendentes na versão original.");
+        var lote = (ObjectNode) conclusao.path("lote").deepCopy();
+        for (String campo : List.of("versoesMotores", "versoesAdaptadores")) ((ObjectNode) lote.path(campo)).put("PESTICIDAS_PESTLCI", v1);
+        // Fixture de formato v1, não mais produzido pela API. Consulta e asserções pela fronteira HTTP.
+        UUID snapshotId = UUID.fromString(antigo.path("id").asText());
+        fixtureJdbc.update("update snapshots_motor set dados = ? where id = ?", antigo.toString(), snapshotId);
+        fixtureJdbc.update("update lotes_calculo set dados = ? where id = ?", lote.toString(), UUID.fromString(lote.path("id").asText()));
+        fixtureJdbc.update("delete from contribuicoes_resultado where snapshot_id = ?", snapshotId);
+        var ar = (ObjectNode) java.util.stream.StreamSupport.stream(previa.path("contribuicoes").spliterator(), false)
+                .filter(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI") && c.path("compartimento").asText().equals("AR")).findFirst().orElseThrow().deepCopy();
+        ar.put("versaoMotor", v1).put("versaoAdaptador", v1).put("versaoMapeamento", "pestlci-ar-direto-v1");
+        fixtureJdbc.update("insert into contribuicoes_resultado (id, snapshot_id, dados) values (?, ?, ?)", UUID.fromString(ar.path("id").asText()), snapshotId, ar.toString());
+        var depois = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
+        var snapshot = resultadoDoMotor(depois.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual");
+        assertThat(snapshot.path("versaoMotor").asText()).isEqualTo(v1);
+        assertThat(snapshot.path("resultado")).isEqualTo(antigo.path("resultado"));
+        assertThat(depois.path("bloqueiosPublicacao")).anyMatch(b -> b.asText().equals("MAPEAMENTO_PESTLCI_PENDENTE"));
+        assertThat(depois.path("contribuicoes")).filteredOn(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).singleElement()
+                .satisfies(c -> assertThat(c.path("versaoMapeamento").asText()).isEqualTo("pestlci-ar-direto-v1"));
     }
 
     private void adicionarOperacoes(ObjectNode documento) {

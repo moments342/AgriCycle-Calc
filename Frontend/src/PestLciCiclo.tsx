@@ -6,6 +6,7 @@ const iniciais: PestLciCampo[] = ["AIR", "FIELD_SOIL_SURFACE", "LEAF_SURFACE", "
 const secundarios: PestLciCampo[] = [...iniciais.slice(0, 3), "LEAF_UPTAKE", "GROUNDWATER", "OFF_FIELD_SURFACE", "DEGRADATION"];
 const temValor = (m?: Medida) => !!m?.valor.trim();
 const numero = (n?: number | null) => n == null ? "não disponível" : n.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 12 });
+const origem = (valor: string) => valor.startsWith("INICIAL") ? "distribuição inicial" : "emissão secundária";
 
 export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alterar: (item: EntradaAgricola) => void }) {
   if (item.tipo !== "DEFENSIVO" && !item.pestLci?.length) return null;
@@ -58,9 +59,13 @@ export function ResultadoPestLci({ resultado }: { resultado: PestLciResultadoCic
     <h4>{a.substancia} · Aplicação {aplicacoes.indexOf(a.aplicacaoId) + 1}{a.produto ? ` · ${a.produto}` : ""}</h4>
     <p>Área de referência: {numero(a.areaHa)} ha{a.talhaoId ? " · Recorte de Talhão" : " · Ciclo consolidado"}.</p>
     <p>Ar: <strong>{numero(a.ar.quantidadeKgHa)} kg/ha</strong> · {numero(a.ar.quantidadeKg)} kg no escopo · {numero(a.ar.quantidadeKgPorKgProduto)} kg/kg de produto.</p>
-    <p>Origem selecionada: {a.ar.origemValor === "INICIAL" ? "distribuição inicial" : "emissão secundária"}.</p>
+    <p>Origem selecionada: {origem(a.ar.origemValor)}.</p>
+    {!!a.destinos?.length && <section aria-label="Destinos ambientais validados">{a.destinos.map(d => <div key={d.destinoPretendido}>
+      <p>{destinos[d.destinoPretendido]}: <strong>{numero(d.quantidadeKgHa)} kg/ha</strong> · {numero(d.quantidadeKg)} kg no escopo · {numero(d.quantidadeKgPorKgProduto)} kg/kg de produto.</p>
+      <p>Origem selecionada: {origem(d.origemValor)}.</p>
+    </div>)}</section>}
     <ResumoPestLci registros={[{ id: a.registroId, substancia: a.substancia, fonte: a.fonte, versao: a.versao, cas: a.cas, inicial: a.inicial, secundaria: a.secundaria }]} />
-    <details><summary>Conferir projeções da referência</summary><p>Destinos pendentes de validação. Estes valores não compõem os totais ambientais.</p>
+    <details><summary>Conferir projeções da referência</summary><p>{a.destinos?.length ? "Diagnósticos da referência original, cujo mapeamento de destinos é incompatível." : "Destinos pendentes de validação nesta versão do cálculo."} Estes valores não compõem os totais ambientais.</p>
       {a.projecoesLegadas.map(d => <p key={d.destinoPretendido}><strong>{destinos[d.destinoPretendido]}</strong>: {numero(d.quantidadeKgHa)} kg/ha (unidade declarada pela referência). Fator efetivamente utilizado: {fatores[d.fatorIdentificado]} ({numero(d.fator)}).</p>)}
     </details>
   </section>)}</section>;

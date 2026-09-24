@@ -1,0 +1,1403 @@
+{
+  "regional_rows_checked": 165,
+  "regional_rows_passed": 165,
+  "dtu_cached_scenarios_checked": 94,
+  "dtu_cached_scenarios_passed": 94,
+  "cache_is_not_native_recalculation": true,
+  "native_excel_tests_passed": 8,
+  "independent_decimal_checks_match_native_excel": true,
+  "original_hashes_match_native_audit": true,
+  "regional_rows": [
+    {
+      "row": 950,
+      "region": "WHOLE BRAZIL",
+      "factor_sum_error": "2E-11"
+    },
+    {
+      "row": 951,
+      "region": "AGRESTE ALAGOANO",
+      "factor_sum_error": "2.5E-17"
+    },
+    {
+      "row": 952,
+      "region": "AGRESTE PARAIBANO",
+      "factor_sum_error": "4.88E-17"
+    },
+    {
+      "row": 953,
+      "region": "AGRESTE PERNAMBUCANO",
+      "factor_sum_error": "5.56E-17"
+    },
+    {
+      "row": 954,
+      "region": "AGRESTE POTIGUAR",
+      "factor_sum_error": "1.8E-17"
+    },
+    {
+      "row": 955,
+      "region": "AGRESTE SERGIPANO",
+      "factor_sum_error": "6.77E-17"
+    },
+    {
+      "row": 956,
+      "region": "ARAÇATUBA",
+      "factor_sum_error": "1.0E-16"
+    },
+    {
+      "row": 957,
+      "region": "ARARAQUARA",
+      "factor_sum_error": "4.9E-17"
+    },
+    {
+      "row": 958,
+      "region": "ASSIS",
+      "factor_sum_error": "1E-17"
+    },
+    {
+      "row": 959,
+      "region": "BAIXADAS",
+      "factor_sum_error": "2E-16"
+    },
+    {
+      "row": 960,
+      "region": "BAIXO AMAZONAS",
+      "factor_sum_error": "4.1E-17"
+    },
+    {
+      "row": 961,
+      "region": "BAURU",
+      "factor_sum_error": "9.6E-17"
+    },
+    {
+      "row": 962,
+      "region": "BORBOREMA",
+      "factor_sum_error": "8.15E-17"
+    },
+    {
+      "row": 963,
+      "region": "CAMPINAS",
+      "factor_sum_error": "1.84E-16"
+    },
+    {
+      "row": 964,
+      "region": "CAMPO DAS VERTENTES",
+      "factor_sum_error": "1.07E-16"
+    },
+    {
+      "row": 965,
+      "region": "CENTRAL ESPÍRITO-SANTENSE",
+      "factor_sum_error": "9.05E-17"
+    },
+    {
+      "row": 966,
+      "region": "CENTRAL MINEIRA",
+      "factor_sum_error": "1.5E-17"
+    },
+    {
+      "row": 967,
+      "region": "CENTRAL POTIGUAR",
+      "factor_sum_error": "2.3E-17"
+    },
+    {
+      "row": 968,
+      "region": "CENTRO-NORTE PIAUIENSE",
+      "factor_sum_error": "8.8E-17"
+    },
+    {
+      "row": 969,
+      "region": "CENTRO-SUL CEARENSE",
+      "factor_sum_error": "2.3E-17"
+    },
+    {
+      "row": 970,
+      "region": "CENTRO-SUL MATO-GROSSENSE",
+      "factor_sum_error": "6E-17"
+    },
+    {
+      "row": 971,
+      "region": "CENTRO-SUL PARANAENSE",
+      "factor_sum_error": "1.0E-16"
+    },
+    {
+      "row": 972,
+      "region": "CENTRO AMAZONENSE",
+      "factor_sum_error": "1E-17"
+    },
+    {
+      "row": 973,
+      "region": "CENTRO FLUMINENSE",
+      "factor_sum_error": "7.2E-17"
+    },
+    {
+      "row": 974,
+      "region": "CENTRO GOIANO",
+      "factor_sum_error": "1.155E-16"
+    },
+    {
+      "row": 975,
+      "region": "CENTRO MARANHENSE",
+      "factor_sum_error": "1.317E-16"
+    },
+    {
+      "row": 976,
+      "region": "CENTRO NORTE BAIANO",
+      "factor_sum_error": "7E-18"
+    },
+    {
+      "row": 977,
+      "region": "CENTRO NORTE DE MATO GROSSO DO SUL",
+      "factor_sum_error": "3.1E-17"
+    },
+    {
+      "row": 978,
+      "region": "CENTRO OCIDENTAL PARANAENSE",
+      "factor_sum_error": "2.1E-17"
+    },
+    {
+      "row": 979,
+      "region": "CENTRO OCIDENTAL RIO-GRANDENSE",
+      "factor_sum_error": "1.3E-17"
+    },
+    {
+      "row": 980,
+      "region": "CENTRO ORIENTAL PARANAENSE",
+      "factor_sum_error": "5.8E-17"
+    },
+    {
+      "row": 981,
+      "region": "CENTRO ORIENTAL RIO-GRANDENSE",
+      "factor_sum_error": "1.6E-17"
+    },
+    {
+      "row": 982,
+      "region": "CENTRO SUL BAIANO",
+      "factor_sum_error": "3.3E-17"
+    },
+    {
+      "row": 983,
+      "region": "DISTRITO FEDERAL",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 984,
+      "region": "EXTREMO OESTE BAIANO",
+      "factor_sum_error": "1.703E-16"
+    },
+    {
+      "row": 985,
+      "region": "GRANDE FLORIANÓPOLIS",
+      "factor_sum_error": "9.6E-17"
+    },
+    {
+      "row": 986,
+      "region": "ITAPETININGA",
+      "factor_sum_error": "4.5E-17"
+    },
+    {
+      "row": 987,
+      "region": "JAGUARIBE",
+      "factor_sum_error": "2.1E-17"
+    },
+    {
+      "row": 988,
+      "region": "JEQUITINHONHA",
+      "factor_sum_error": "7.8E-17"
+    },
+    {
+      "row": 989,
+      "region": "LESTE ALAGOANO",
+      "factor_sum_error": "1.2E-17"
+    },
+    {
+      "row": 990,
+      "region": "LESTE DE MATO GROSSO DO SUL",
+      "factor_sum_error": "1.17E-16"
+    },
+    {
+      "row": 991,
+      "region": "LESTE GOIANO",
+      "factor_sum_error": "6.4E-17"
+    },
+    {
+      "row": 992,
+      "region": "LESTE MARANHENSE",
+      "factor_sum_error": "7.5E-17"
+    },
+    {
+      "row": 993,
+      "region": "LESTE POTIGUAR",
+      "factor_sum_error": "1.18E-16"
+    },
+    {
+      "row": 994,
+      "region": "LESTE RONDONIENSE",
+      "factor_sum_error": "7E-18"
+    },
+    {
+      "row": 995,
+      "region": "LESTE SERGIPANO",
+      "factor_sum_error": "6E-17"
+    },
+    {
+      "row": 996,
+      "region": "LITORAL NORTE ESPÍRITO-SANTENSE",
+      "factor_sum_error": "4.2E-17"
+    },
+    {
+      "row": 997,
+      "region": "LITORAL SUL PAULISTA",
+      "factor_sum_error": "4.8E-17"
+    },
+    {
+      "row": 998,
+      "region": "MACRO METROPOLITANA PAULISTA",
+      "factor_sum_error": "2.9E-17"
+    },
+    {
+      "row": 999,
+      "region": "MADEIRA-GUAPORÉ",
+      "factor_sum_error": "1.03E-16"
+    },
+    {
+      "row": 1000,
+      "region": "MARAJÓ",
+      "factor_sum_error": "2E-17"
+    },
+    {
+      "row": 1001,
+      "region": "MARÍLIA",
+      "factor_sum_error": "1.225E-16"
+    },
+    {
+      "row": 1002,
+      "region": "MATA PARAIBANA",
+      "factor_sum_error": "8E-18"
+    },
+    {
+      "row": 1003,
+      "region": "MATA PERNAMBUCANA",
+      "factor_sum_error": "5.4E-17"
+    },
+    {
+      "row": 1004,
+      "region": "METROPOLITANA DE BELÉM",
+      "factor_sum_error": "1.6E-16"
+    },
+    {
+      "row": 1005,
+      "region": "METROPOLITANA DE BELO HORIZONTE",
+      "factor_sum_error": "1.18E-16"
+    },
+    {
+      "row": 1006,
+      "region": "METROPOLITANA DE CURITIBA",
+      "factor_sum_error": "0E-17"
+    },
+    {
+      "row": 1007,
+      "region": "METROPOLITANA DE FORTALEZA",
+      "factor_sum_error": "6E-17"
+    },
+    {
+      "row": 1008,
+      "region": "METROPOLITANA DE PORTO ALEGRE",
+      "factor_sum_error": "2E-17"
+    },
+    {
+      "row": 1009,
+      "region": "METROPOLITANA DE RECIFE",
+      "factor_sum_error": "1E-17"
+    },
+    {
+      "row": 1010,
+      "region": "METROPOLITANA DE SALVADOR",
+      "factor_sum_error": "3E-17"
+    },
+    {
+      "row": 1011,
+      "region": "METROPOLITANA DE SÃO PAULO",
+      "factor_sum_error": "1.9E-16"
+    },
+    {
+      "row": 1012,
+      "region": "METROPOLITANA DO RIO DE JANEIRO",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1013,
+      "region": "NORDESTE BAIANO",
+      "factor_sum_error": "6.2E-18"
+    },
+    {
+      "row": 1014,
+      "region": "NORDESTE MATO-GROSSENSE",
+      "factor_sum_error": "2.1E-17"
+    },
+    {
+      "row": 1015,
+      "region": "NORDESTE PARAENSE",
+      "factor_sum_error": "1.6E-17"
+    },
+    {
+      "row": 1016,
+      "region": "NORDESTE RIO-GRANDENSE",
+      "factor_sum_error": "3.1E-17"
+    },
+    {
+      "row": 1017,
+      "region": "NOROESTE CEARENSE",
+      "factor_sum_error": "2.3E-17"
+    },
+    {
+      "row": 1018,
+      "region": "NOROESTE DE MINAS",
+      "factor_sum_error": "5.14E-17"
+    },
+    {
+      "row": 1019,
+      "region": "NOROESTE ESPÍRITO-SANTENSE",
+      "factor_sum_error": "1.125E-16"
+    },
+    {
+      "row": 1020,
+      "region": "NOROESTE FLUMINENSE",
+      "factor_sum_error": "5.2E-17"
+    },
+    {
+      "row": 1021,
+      "region": "NOROESTE GOIANO",
+      "factor_sum_error": "1.13E-16"
+    },
+    {
+      "row": 1022,
+      "region": "NOROESTE PARANAENSE",
+      "factor_sum_error": "1.28E-16"
+    },
+    {
+      "row": 1023,
+      "region": "NOROESTE RIO-GRANDENSE",
+      "factor_sum_error": "0E-17"
+    },
+    {
+      "row": 1024,
+      "region": "NORTE AMAZONENSE",
+      "factor_sum_error": "7.77E-17"
+    },
+    {
+      "row": 1025,
+      "region": "NORTE CATARINENSE",
+      "factor_sum_error": "3.4E-17"
+    },
+    {
+      "row": 1026,
+      "region": "NORTE CEARENSE",
+      "factor_sum_error": "9E-18"
+    },
+    {
+      "row": 1027,
+      "region": "NORTE CENTRAL PARANAENSE",
+      "factor_sum_error": "1.28E-16"
+    },
+    {
+      "row": 1028,
+      "region": "NORTE DE MINAS",
+      "factor_sum_error": "1.037E-16"
+    },
+    {
+      "row": 1029,
+      "region": "NORTE DE RORAIMA",
+      "factor_sum_error": "1.0E-16"
+    },
+    {
+      "row": 1030,
+      "region": "NORTE DO AMAPÁ",
+      "factor_sum_error": "8.3E-17"
+    },
+    {
+      "row": 1031,
+      "region": "NORTE FLUMINENSE",
+      "factor_sum_error": "1.0E-16"
+    },
+    {
+      "row": 1032,
+      "region": "NORTE GOIANO",
+      "factor_sum_error": "5.4E-17"
+    },
+    {
+      "row": 1033,
+      "region": "NORTE MARANHENSE",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1034,
+      "region": "NORTE MATO-GROSSENSE",
+      "factor_sum_error": "1.3E-17"
+    },
+    {
+      "row": 1035,
+      "region": "NORTE PIAUIENSE",
+      "factor_sum_error": "1.5E-17"
+    },
+    {
+      "row": 1036,
+      "region": "NORTE PIONEIRO PARANAENSE",
+      "factor_sum_error": "3E-18"
+    },
+    {
+      "row": 1037,
+      "region": "OCIDENTAL DO TOCANTINS",
+      "factor_sum_error": "5.9E-17"
+    },
+    {
+      "row": 1038,
+      "region": "OESTE CATARINENSE",
+      "factor_sum_error": "6.4E-17"
+    },
+    {
+      "row": 1039,
+      "region": "OESTE DE MINAS",
+      "factor_sum_error": "9.8E-17"
+    },
+    {
+      "row": 1040,
+      "region": "OESTE MARANHENSE",
+      "factor_sum_error": "2.4E-17"
+    },
+    {
+      "row": 1041,
+      "region": "OESTE PARANAENSE",
+      "factor_sum_error": "6E-17"
+    },
+    {
+      "row": 1042,
+      "region": "OESTE POTIGUAR",
+      "factor_sum_error": "5E-18"
+    },
+    {
+      "row": 1043,
+      "region": "ORIENTAL DO TOCANTINS",
+      "factor_sum_error": "3.9E-17"
+    },
+    {
+      "row": 1044,
+      "region": "PANTANAIS SUL MATO-GROSSENSE",
+      "factor_sum_error": "6E-17"
+    },
+    {
+      "row": 1045,
+      "region": "PIRACICABA",
+      "factor_sum_error": "9.3E-17"
+    },
+    {
+      "row": 1046,
+      "region": "PRESIDENTE PRUDENTE",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1047,
+      "region": "RIBEIRÃO PRETO",
+      "factor_sum_error": "2E-18"
+    },
+    {
+      "row": 1048,
+      "region": "SÃO FRANCISCO PERNAMBUCANO",
+      "factor_sum_error": "3E-18"
+    },
+    {
+      "row": 1049,
+      "region": "SÃO JOSÉ DO RIO PRETO",
+      "factor_sum_error": "1.6E-16"
+    },
+    {
+      "row": 1050,
+      "region": "SERRANA",
+      "factor_sum_error": "1.74E-16"
+    },
+    {
+      "row": 1051,
+      "region": "SERTÃO ALAGOANO",
+      "factor_sum_error": "7.5E-17"
+    },
+    {
+      "row": 1052,
+      "region": "SERTÃO PARAIBANO",
+      "factor_sum_error": "1.1E-17"
+    },
+    {
+      "row": 1053,
+      "region": "SERTÃO PERNAMBUCANO",
+      "factor_sum_error": "6.1E-17"
+    },
+    {
+      "row": 1054,
+      "region": "SERTÃO SERGIPANO",
+      "factor_sum_error": "2.65E-17"
+    },
+    {
+      "row": 1055,
+      "region": "SERTÕES CEARENSES",
+      "factor_sum_error": "1.9E-16"
+    },
+    {
+      "row": 1056,
+      "region": "SUDESTE MATO-GROSSENSE",
+      "factor_sum_error": "7.46E-17"
+    },
+    {
+      "row": 1057,
+      "region": "SUDESTE PARAENSE",
+      "factor_sum_error": "5.7E-17"
+    },
+    {
+      "row": 1058,
+      "region": "SUDESTE PARANAENSE",
+      "factor_sum_error": "3.6E-17"
+    },
+    {
+      "row": 1059,
+      "region": "SUDESTE PIAUIENSE",
+      "factor_sum_error": "1.207E-16"
+    },
+    {
+      "row": 1060,
+      "region": "SUDESTE RIO-GRANDENSE",
+      "factor_sum_error": "7E-17"
+    },
+    {
+      "row": 1061,
+      "region": "SUDOESTE AMAZONENSE",
+      "factor_sum_error": "5.2E-17"
+    },
+    {
+      "row": 1062,
+      "region": "SUDOESTE DE MATO GROSSO DO SUL",
+      "factor_sum_error": "1.746E-16"
+    },
+    {
+      "row": 1063,
+      "region": "SUDOESTE MATO-GROSSENSE",
+      "factor_sum_error": "1.51E-16"
+    },
+    {
+      "row": 1064,
+      "region": "SUDOESTE PARAENSE",
+      "factor_sum_error": "5.3E-17"
+    },
+    {
+      "row": 1065,
+      "region": "SUDOESTE PARANAENSE",
+      "factor_sum_error": "1.27E-16"
+    },
+    {
+      "row": 1066,
+      "region": "SUDOESTE PIAUIENSE",
+      "factor_sum_error": "4.64E-17"
+    },
+    {
+      "row": 1067,
+      "region": "SUDOESTE RIO-GRANDENSE",
+      "factor_sum_error": "7.8E-17"
+    },
+    {
+      "row": 1068,
+      "region": "SUL AMAZONENSE",
+      "factor_sum_error": "3.2E-17"
+    },
+    {
+      "row": 1069,
+      "region": "SUL BAIANO",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1070,
+      "region": "SUL CATARINENSE",
+      "factor_sum_error": "1.0E-16"
+    },
+    {
+      "row": 1071,
+      "region": "SUL CEARENSE",
+      "factor_sum_error": "6.76E-17"
+    },
+    {
+      "row": 1072,
+      "region": "SUL DE RORAIMA",
+      "factor_sum_error": "3.0E-17"
+    },
+    {
+      "row": 1073,
+      "region": "SUL DO AMAPÁ",
+      "factor_sum_error": "6.3E-17"
+    },
+    {
+      "row": 1074,
+      "region": "SUL ESPÍRITO-SANTENSE",
+      "factor_sum_error": "1.77E-16"
+    },
+    {
+      "row": 1075,
+      "region": "SUL FLUMINENSE",
+      "factor_sum_error": "0E-16"
+    },
+    {
+      "row": 1076,
+      "region": "SUL GOIANO",
+      "factor_sum_error": "8.7E-17"
+    },
+    {
+      "row": 1077,
+      "region": "SUL MARANHENSE",
+      "factor_sum_error": "3E-17"
+    },
+    {
+      "row": 1078,
+      "region": "SUL/SUDOESTE DE MINAS",
+      "factor_sum_error": "1.03E-16"
+    },
+    {
+      "row": 1079,
+      "region": "TRIÂNGULO MINEIRO/ALTO PARANAÍBA",
+      "factor_sum_error": "3E-17"
+    },
+    {
+      "row": 1080,
+      "region": "VALE DO ACRE",
+      "factor_sum_error": "1.117E-16"
+    },
+    {
+      "row": 1081,
+      "region": "VALE DO ITAJAÍ",
+      "factor_sum_error": "5.84E-17"
+    },
+    {
+      "row": 1082,
+      "region": "VALE DO JURUÁ",
+      "factor_sum_error": "4.0E-17"
+    },
+    {
+      "row": 1083,
+      "region": "VALE DO MUCURI",
+      "factor_sum_error": "4E-19"
+    },
+    {
+      "row": 1084,
+      "region": "VALE DO PARAÍBA PAULISTA",
+      "factor_sum_error": "1.27E-16"
+    },
+    {
+      "row": 1085,
+      "region": "VALE DO RIO DOCE",
+      "factor_sum_error": "5.2E-17"
+    },
+    {
+      "row": 1086,
+      "region": "VALE SÃO-FRANCISCANO DA BAHIA",
+      "factor_sum_error": "5.6E-17"
+    },
+    {
+      "row": 1087,
+      "region": "ZONA DA MATA",
+      "factor_sum_error": "3.12E-17"
+    },
+    {
+      "row": 1088,
+      "region": "Acre",
+      "factor_sum_error": "6.3E-18"
+    },
+    {
+      "row": 1089,
+      "region": "Alagoas",
+      "factor_sum_error": "4.5E-17"
+    },
+    {
+      "row": 1090,
+      "region": "Amapá",
+      "factor_sum_error": "2.1E-17"
+    },
+    {
+      "row": 1091,
+      "region": "Amazonas",
+      "factor_sum_error": "1.7E-17"
+    },
+    {
+      "row": 1092,
+      "region": "Bahia",
+      "factor_sum_error": "1.02E-16"
+    },
+    {
+      "row": 1093,
+      "region": "Ceará",
+      "factor_sum_error": "1.5E-16"
+    },
+    {
+      "row": 1094,
+      "region": "Distrito Federal",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1095,
+      "region": "Espírito Santo",
+      "factor_sum_error": "3E-17"
+    },
+    {
+      "row": 1096,
+      "region": "Goiás",
+      "factor_sum_error": "1.16E-16"
+    },
+    {
+      "row": 1097,
+      "region": "Maranhão",
+      "factor_sum_error": "2.57E-16"
+    },
+    {
+      "row": 1098,
+      "region": "Mato Grosso",
+      "factor_sum_error": "2.9E-17"
+    },
+    {
+      "row": 1099,
+      "region": "Mato Grosso do Sul",
+      "factor_sum_error": "1.08E-16"
+    },
+    {
+      "row": 1100,
+      "region": "Minas Gerais",
+      "factor_sum_error": "2E-18"
+    },
+    {
+      "row": 1101,
+      "region": "Pará",
+      "factor_sum_error": "3E-17"
+    },
+    {
+      "row": 1102,
+      "region": "Paraíba",
+      "factor_sum_error": "1.335E-16"
+    },
+    {
+      "row": 1103,
+      "region": "Paraná",
+      "factor_sum_error": "2E-17"
+    },
+    {
+      "row": 1104,
+      "region": "Pernambuco",
+      "factor_sum_error": "5.8E-17"
+    },
+    {
+      "row": 1105,
+      "region": "Piauí",
+      "factor_sum_error": "4.57E-17"
+    },
+    {
+      "row": 1106,
+      "region": "Rio de Janeiro",
+      "factor_sum_error": "4.5E-17"
+    },
+    {
+      "row": 1107,
+      "region": "Rio Grande do Norte",
+      "factor_sum_error": "2.34E-16"
+    },
+    {
+      "row": 1108,
+      "region": "Rio Grande do Sul",
+      "factor_sum_error": "7.5E-17"
+    },
+    {
+      "row": 1109,
+      "region": "Rondônia",
+      "factor_sum_error": "5E-17"
+    },
+    {
+      "row": 1110,
+      "region": "Roraima",
+      "factor_sum_error": "6.9E-17"
+    },
+    {
+      "row": 1111,
+      "region": "Santa Catarina",
+      "factor_sum_error": "2.82E-16"
+    },
+    {
+      "row": 1112,
+      "region": "São Paulo",
+      "factor_sum_error": "1.65E-16"
+    },
+    {
+      "row": 1113,
+      "region": "Sergipe",
+      "factor_sum_error": "1.54E-16"
+    },
+    {
+      "row": 1114,
+      "region": "Tocantins",
+      "factor_sum_error": "1.15E-16"
+    }
+  ],
+  "dtu_cached_scenarios": [
+    {
+      "scenario": "SC1",
+      "row": 2,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC2",
+      "row": 3,
+      "maximum_cache_difference": "5E-17",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC3",
+      "row": 4,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC4",
+      "row": 5,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC5",
+      "row": 6,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC6",
+      "row": 7,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC7",
+      "row": 8,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC8",
+      "row": 9,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC9",
+      "row": 10,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC10",
+      "row": 11,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC11",
+      "row": 12,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC12",
+      "row": 13,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC13",
+      "row": 14,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC14",
+      "row": 15,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC15",
+      "row": 16,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC16",
+      "row": 17,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC17",
+      "row": 18,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC18",
+      "row": 19,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC19",
+      "row": 20,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC20",
+      "row": 21,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC21",
+      "row": 22,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC22",
+      "row": 23,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC23",
+      "row": 24,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC24",
+      "row": 25,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC25",
+      "row": 26,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC26",
+      "row": 27,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC27",
+      "row": 28,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC28",
+      "row": 29,
+      "maximum_cache_difference": "1E-19",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC29",
+      "row": 30,
+      "maximum_cache_difference": "1E-19",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC30",
+      "row": 31,
+      "maximum_cache_difference": "1E-19",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC31",
+      "row": 32,
+      "maximum_cache_difference": "1E-19",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC32",
+      "row": 33,
+      "maximum_cache_difference": "1E-19",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC33",
+      "row": 34,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC34",
+      "row": 35,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC35",
+      "row": 36,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC36",
+      "row": 37,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC37",
+      "row": 38,
+      "maximum_cache_difference": "1E-18",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC38",
+      "row": 39,
+      "maximum_cache_difference": "4E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC39",
+      "row": 40,
+      "maximum_cache_difference": "4E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC40",
+      "row": 41,
+      "maximum_cache_difference": "4E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC41",
+      "row": 42,
+      "maximum_cache_difference": "4E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC42",
+      "row": 43,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC43",
+      "row": 44,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC44",
+      "row": 45,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC45",
+      "row": 46,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC46",
+      "row": 47,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC47",
+      "row": 48,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC48",
+      "row": 49,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC49",
+      "row": 50,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC50",
+      "row": 51,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC51",
+      "row": 52,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC52",
+      "row": 53,
+      "maximum_cache_difference": "5E-17",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC53",
+      "row": 54,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC54",
+      "row": 55,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC55",
+      "row": 56,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC56",
+      "row": 57,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC57",
+      "row": 58,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC58",
+      "row": 59,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC59",
+      "row": 60,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC60",
+      "row": 61,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC61",
+      "row": 62,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC62",
+      "row": 63,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC63",
+      "row": 64,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC64",
+      "row": 65,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC65",
+      "row": 66,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC66",
+      "row": 67,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC67",
+      "row": 68,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC68",
+      "row": 69,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC69",
+      "row": 70,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC70",
+      "row": 71,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC71",
+      "row": 72,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC72",
+      "row": 73,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC73",
+      "row": 74,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC74",
+      "row": 75,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC75",
+      "row": 76,
+      "maximum_cache_difference": "3E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC76",
+      "row": 77,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC77",
+      "row": 78,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC78",
+      "row": 79,
+      "maximum_cache_difference": "2E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC79",
+      "row": 80,
+      "maximum_cache_difference": "2E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC80",
+      "row": 81,
+      "maximum_cache_difference": "4E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC81",
+      "row": 82,
+      "maximum_cache_difference": "3E-20",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC82",
+      "row": 83,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC83",
+      "row": 84,
+      "maximum_cache_difference": "5E-17",
+      "rounded_input_sum": "0.999999999"
+    },
+    {
+      "scenario": "SC84",
+      "row": 85,
+      "maximum_cache_difference": "3E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC85",
+      "row": 86,
+      "maximum_cache_difference": "3E-17",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC86",
+      "row": 87,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC87",
+      "row": 88,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC88",
+      "row": 89,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC89",
+      "row": 90,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC90",
+      "row": 91,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC91",
+      "row": 92,
+      "maximum_cache_difference": "0.0",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC92",
+      "row": 93,
+      "maximum_cache_difference": "1E-17",
+      "rounded_input_sum": "1.000000001"
+    },
+    {
+      "scenario": "SC93",
+      "row": 94,
+      "maximum_cache_difference": "0.00",
+      "rounded_input_sum": "1.000000000"
+    },
+    {
+      "scenario": "SC94",
+      "row": 95,
+      "maximum_cache_difference": "1E-16",
+      "rounded_input_sum": "1.000000000"
+    }
+  ]
+}

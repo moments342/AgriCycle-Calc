@@ -345,19 +345,36 @@ class ResultadosCicloProjector {
     List<ObjectNode> contribuicoesPestLci(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao, JsonNode resultado) {
         List<ObjectNode> contribuicoes = new java.util.ArrayList<>();
         for (var aplicacao : resultado.path("aplicacoes")) {
-            // Só o ar possui destino demonstrado. Diagnósticos e vetor bruto permanecem no Snapshot.
-            var contribuicao = contribuicaoMotor(snapshotId, ciclo, revisao, ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO,
-                    ExecucaoPestLciCiclo.VERSAO, "PESTLCI_AR_" + aplicacao.path("registroId").asText(), aplicacao.path("substancia").asText(),
-                    aplicacao.path("ar").path("quantidadeKg").decimalValue(), "kg", "CICLO", aplicacao.path("areaHa").decimalValue(),
-                    aplicacao.path("producaoRealTon").isNumber() ? aplicacao.path("producaoRealTon").decimalValue() : null,
-                    "AR", "NAO_ESPECIFICADO", "EMISSAO", "SAIDA", "pestlci-ar-direto-v1");
-            for (String campo : List.of("aplicacaoId", "registroId", "etapaId", "talhaoId", "produto", "cas", "fonte", "versao"))
-                if (aplicacao.has(campo)) contribuicao.set(campo, aplicacao.get(campo));
-            contribuicao.put("origemValor", aplicacao.path("ar").path("origemValor").asText());
-            contribuicao.put("origemContribuicao", "RESULTADO_EXTERNO_DECLARADO");
-            contribuicoes.add(contribuicao);
+            contribuicoes.add(contribuicaoPestLci(snapshotId, ciclo, revisao, aplicacao, aplicacao.path("ar"), "AR", "AR", "NAO_ESPECIFICADO"));
+            for (var destino : aplicacao.path("destinos")) {
+                String nome = destino.path("destinoPretendido").asText();
+                String compartimento = "SURFACE_WATER".equals(nome) ? "AGUA" : "SOLO";
+                String subcompartimento = switch (nome) {
+                    case "FIELD_SOIL_SURFACE" -> "AGRICOLA";
+                    case "NATURAL_SOIL" -> "NATURAL";
+                    case "SURFACE_WATER" -> "SUPERFICIAL";
+                    default -> throw new IllegalArgumentException("Destino PestLCI desconhecido: " + nome);
+                };
+                contribuicoes.add(contribuicaoPestLci(snapshotId, ciclo, revisao, aplicacao, destino, nome, compartimento, subcompartimento));
+            }
         }
         return contribuicoes;
+    }
+
+    private ObjectNode contribuicaoPestLci(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                          JsonNode aplicacao, JsonNode valor, String destino, String compartimento, String subcompartimento) {
+        var contribuicao = contribuicaoMotor(snapshotId, ciclo, revisao, ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO,
+                    ExecucaoPestLciCiclo.VERSAO, "PESTLCI_" + destino + "_" + aplicacao.path("registroId").asText(), aplicacao.path("substancia").asText(),
+                    valor.path("quantidadeKg").decimalValue(), "kg", "CICLO", aplicacao.path("areaHa").decimalValue(),
+                    aplicacao.path("producaoRealTon").isNumber() ? aplicacao.path("producaoRealTon").decimalValue() : null,
+                    compartimento, subcompartimento, "EMISSAO", "SAIDA", ExecucaoPestLciCiclo.MAPEAMENTO);
+        for (String campo : List.of("aplicacaoId", "registroId", "etapaId", "talhaoId", "produto", "cas", "fonte", "versao"))
+            if (aplicacao.has(campo)) contribuicao.set(campo, aplicacao.get(campo));
+        contribuicao.put("origemValor", valor.path("origemValor").asText());
+        contribuicao.put("origemContribuicao", "RESULTADO_EXTERNO_DECLARADO");
+        for (String campo : List.of("fator", "fatorIdentificado", "colunaResolvida", "indiceBusca", "celulaFormula"))
+            if (valor.has(campo)) contribuicao.set(campo, valor.get(campo));
+        return contribuicao;
     }
 
     private ObjectNode contribuicaoMotor(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,

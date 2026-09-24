@@ -89,9 +89,10 @@ export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string
 export type PestLciCampo = "AIR" | "FIELD_SOIL_SURFACE" | "LEAF_SURFACE" | "OFF_FIELD_SURFACE" | "LEAF_UPTAKE" | "GROUNDWATER" | "DEGRADATION";
 export type PestLciAgricola = { id: string; substancia: string; cas?: string; fonte?: string; versao?: string; inicial: Partial<Record<PestLciCampo, Medida>>; secundaria: Partial<Record<PestLciCampo, Medida>> };
 type PestLciQuantidade = { quantidadeKgHa?: number; quantidadeKg?: number; quantidadeKgPorKgProduto?: number | null };
+type PestLciDestino = PestLciQuantidade & { destinoPretendido: string; origemValor: string; fatorIdentificado: string; fator?: number | null; celulaFormula: string; indiceBusca: number; colunaResolvida: string };
 export type PestLciResultadoCiclo = { aviso: string; aplicacoes: { aplicacaoId: string; registroId: string; substancia: string; produto: string; fonte?: string; versao?: string; cas?: string;
   areaHa: number; talhaoId?: string; inicial: PestLciAgricola["inicial"]; secundaria: PestLciAgricola["secundaria"];
-  ar: PestLciQuantidade & { origemValor: string }; projecoesLegadas: (PestLciQuantidade & { destinoPretendido: string; fatorIdentificado: string; fator?: number; celulaFormula: string; indiceBusca: number; colunaResolvida: string })[] }[] };
+  ar: PestLciQuantidade & { origemValor: string }; destinos?: PestLciDestino[]; projecoesLegadas: PestLciDestino[] }[] };
 export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao; pestLci?: PestLciAgricola[] };
 export type RecorteEtapa = { talhaoId: string; declaracao: Declaracao; entradas: EntradaAgricola[] };
 export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declaracao: Declaracao;

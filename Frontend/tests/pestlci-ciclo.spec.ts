@@ -46,7 +46,7 @@ async function concluir(page: Page) {
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
-test("digita resultados externos, retoma o rascunho e consulta ar e diagnósticos separados", async ({ page, request }, testInfo) => {
+test("digita resultados externos, retoma o rascunho e consulta os quatro destinos validados", async ({ page, request }, testInfo) => {
   const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
   const { email } = await preparar(request);
   await iniciar(page, email);
@@ -76,10 +76,17 @@ test("digita resultados externos, retoma o rascunho e consulta ar e diagnóstico
   await expect(resultado).toContainText("Glifosato");
   await expect(resultado).toContainText("Consensus 1.0");
   await expect(resultado).not.toContainText("CO₂");
+  const destinos = resultado.getByRole("region", { name: "Destinos ambientais validados" });
+  await expect(destinos).toContainText("Solo agrícola");
+  await expect(destinos).toContainText("0,946020357668 kg/ha");
+  await expect(destinos).toContainText("Solo natural");
+  await expect(destinos).toContainText("0,003553898779 kg/ha");
+  await expect(destinos).toContainText("Água superficial");
+  await expect(destinos).toContainText("0,000045743553 kg/ha");
   await resultado.getByText("Conferir projeções da referência", { exact: true }).click();
   await expect(resultado).toContainText("pH do solo");
   await expect(resultado).not.toContainText("BR - LCI!");
-  await expect(page.getByRole("region", { name: "Bloqueios da publicação" })).toContainText("PestLCI");
+  await expect(page.getByRole("region", { name: "Bloqueios da publicação" }).getByText(/PestLCI/)).toHaveCount(0);
   await resultado.screenshot({ path: testInfo.outputPath("pestlci-resultado.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
@@ -118,5 +125,14 @@ test("corrige valor rejeitado e preserva zero inicial entre várias substâncias
   expect(resposta.ok()).toBeTruthy();
   const previa = await resposta.json();
   const contribuicoes = previa.contribuicoes.filter((c: { motor: string }) => c.motor === "PESTICIDAS_PESTLCI");
-  expect(contribuicoes.map((c: { quantidadeAbsoluta: number }) => c.quantidadeAbsoluta).sort()).toEqual([0, 0.5]);
+  expect(contribuicoes).toHaveLength(8);
+  expect(contribuicoes.filter((c: { compartimento: string }) => c.compartimento === "AR").map((c: { quantidadeAbsoluta: number }) => c.quantidadeAbsoluta).sort()).toEqual([0, 0.5]);
+  const solos = contribuicoes.filter((c: { compartimento: string; subcompartimento: string }) => c.compartimento === "SOLO" && c.subcompartimento === "AGRICOLA");
+  expect(solos.map((c: { quantidadeAbsoluta: number }) => c.quantidadeAbsoluta).sort()[1]).toBeCloseTo(1.0718988494062585, 12);
+  expect(contribuicoes.filter((c: { quantidadeAbsoluta: number }) => c.quantidadeAbsoluta === 0)).toHaveLength(4);
+  expect(previa.bloqueiosPublicacao).not.toContain("MAPEAMENTO_PESTLCI_PENDENTE");
+  await page.reload();
+  await page.getByRole("button", { name: "Abrir inventário Safra PestLCI", exact: true }).click();
+  await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
+  await expect(page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true }).getByRole("region", { name: "Destinos ambientais validados" })).toHaveCount(2);
 });

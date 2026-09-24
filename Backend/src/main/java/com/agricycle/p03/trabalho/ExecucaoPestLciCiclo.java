@@ -10,11 +10,13 @@ import java.util.List;
 import static com.agricycle.p03.trabalho.PestLciAgricola.Campo.*;
 import static com.agricycle.p03.trabalho.PestLciAgricola.valor;
 
-/** Projeção manual versionada. Índices incompatíveis do workbook são somente diagnóstico. */
+/** Repartição regional validada (ADR 0028); projeções literais permanecem diagnósticas. */
 @Component
 class ExecucaoPestLciCiclo {
     static final String MOTOR = "PESTICIDAS_PESTLCI";
-    static final String VERSAO = "pestlci-manual-workbook-v1";
+    static final String VERSAO = "pestlci-manual-destinos-v2";
+    static final String MAPEAMENTO = "pestlci-destinos-regionais-v2";
+    // Preservado para consultas de Snapshots v1, nunca aplicado às execuções v2.
     static final String BLOQUEIO = "MAPEAMENTO_PESTLCI_PENDENTE";
     private final ObjectMapper json;
     ExecucaoPestLciCiclo(ObjectMapper json) { this.json = json; }
@@ -25,7 +27,9 @@ class ExecucaoPestLciCiclo {
         var adaptacao = json.createObjectNode().put("versaoAdaptador", VERSAO)
                 .put("unidadeEntrada", "kg/ha").put("baseTemporal", "CICLO")
                 .put("origem", "BR - Calc!C322:F322; C496:I496; BR - LCI!D806/D1339/D1510/D1157")
-                .put("codigoBloqueio", BLOQUEIO);
+                .put("versaoMapeamento", MAPEAMENTO).put("decisao", "ADR 0028")
+                .put("fonteMapeamento", "DTU OLCA-Pest DefaultEmissions V1.0, NoBufferRes!S:U; Params!A3:A5")
+                .put("correcaoReferencia", "Índices 14/15/16 (O/P/Q) substituem 12/13/14 (M/N/O) somente nos destinos canônicos.");
         try {
             for (var etapa : documento.etapas()) {
                 if (etapa.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
@@ -34,6 +38,7 @@ class ExecucaoPestLciCiclo {
                     for (var entrada : recorte.entradas()) {
                         if (entrada.tipo() != DocumentoAgricola.TipoEntrada.DEFENSIVO || entrada.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
                         for (var registro : entrada.pestLci()) {
+                            validarFatores(revisao);
                             var item = aplicacoes.addObject().put("etapaId", etapa.id().toString()).put("aplicacaoId", entrada.id().toString())
                                     .put("registroId", registro.id().toString()).put("substancia", registro.substancia())
                                     .put("produto", entrada.produto()).put("cas", registro.cas()).put("fonte", registro.fonte()).put("versao", registro.versao())
@@ -51,6 +56,13 @@ class ExecucaoPestLciCiclo {
                             BigDecimal campo = valor(par, FIELD_SOIL_SURFACE), foraCampo = valor(par, OFF_FIELD_SURFACE);
                             BigDecimal foraInicial = valor(registro.inicial(), OFF_FIELD_SURFACE);
                             BigDecimal fora = foraInicial != null ? foraInicial : valor(registro.secundaria(), OFF_FIELD_SURFACE);
+                            var destinos = item.putArray("destinos");
+                            destinos.add(destino("FIELD_SOIL_SURFACE", "BR - LCI!D1339", 14, "O", "agriculturalSoilFactor", campo, foraCampo,
+                                    inicialCampo ? "INICIAL_CAMPO_MAIS_FORA" : "SECUNDARIA_CAMPO_MAIS_FORA", recorte, revisao));
+                            destinos.add(destino("NATURAL_SOIL", "BR - LCI!D1510", 15, "P", "naturalVegetationFactor", BigDecimal.ZERO, fora,
+                                    foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
+                            destinos.add(destino("SURFACE_WATER", "BR - LCI!D1157", 16, "Q", "waterFactor", BigDecimal.ZERO, fora,
+                                    foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
                             var diagnosticos = item.putArray("projecoesLegadas");
                             diagnosticos.add(diagnostico("FIELD_SOIL_SURFACE", "BR - LCI!D1339", 12, "M", "soilPh", campo, foraCampo,
                                     inicialCampo ? "INICIAL_CAMPO_MAIS_FORA" : "SECUNDARIA_CAMPO_MAIS_FORA", recorte, revisao));
@@ -63,7 +75,7 @@ class ExecucaoPestLciCiclo {
                 }
             }
             if (aplicacoes.isEmpty()) return null;
-            resultado.put("aviso", "Os destinos de solo e água usam colunas incompatíveis na referência. São diagnósticos, excluídos das contribuições válidas. Os vetores inicial e secundário não são somados.");
+            resultado.put("aviso", "Ar, solo agrícola, solo natural e água superficial são apresentados por destino. Os valores fora do campo já estão distribuídos entre solos e água; os vetores inicial e secundário não são somados.");
             return new ExecucaoMotorCiclo(MOTOR, VERSAO, adaptacao, List.of(), resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException erro) {
             return new ExecucaoMotorCiclo(MOTOR, VERSAO, adaptacao, List.of(), null,
@@ -71,14 +83,45 @@ class ExecucaoPestLciCiclo {
         }
     }
 
+    private void validarFatores(InventariosService.Revisao revisao) {
+        BigDecimal soma = BigDecimal.ZERO;
+        for (String chave : List.of("agriculturalSoilFactor", "naturalVegetationFactor", "waterFactor")) {
+            JsonNode fator = revisao.contexto().path("fatoresRegionais").path(chave);
+            if (!fator.isNumber() && !fator.isTextual()) throw new IllegalArgumentException("Fator regional ausente: " + chave);
+            BigDecimal numero = new BigDecimal(fator.asText());
+            if (numero.signum() < 0 || numero.compareTo(BigDecimal.ONE) > 0) throw new IllegalArgumentException("Fração regional inválida: " + chave);
+            soma = soma.add(numero);
+        }
+        if (soma.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("0.000000001")) > 0)
+            throw new IllegalArgumentException("As frações regionais não conservam a distribuição fora do campo.");
+    }
+
+    private ObjectNode destino(String destino, String celula, int indice, String coluna, String chave,
+                               BigDecimal campo, BigDecimal fora, String origem, RecortesCiclo.Recorte recorte,
+                               InventariosService.Revisao revisao) {
+        BigDecimal fator = new BigDecimal(revisao.contexto().path("fatoresRegionais").path(chave).asText());
+        return projecao(destino, celula, indice, coluna, chave, campo, fora, origem, fator, recorte)
+                .put("mapeamento", "VALIDADO").put("papel", "CANONICA").put("versaoMapeamento", MAPEAMENTO);
+    }
+
     private ObjectNode diagnostico(String destino, String celula, int indice, String coluna, String chave,
                                   BigDecimal campo, BigDecimal fora, String origem, RecortesCiclo.Recorte recorte,
                                   InventariosService.Revisao revisao) {
         JsonNode fator = revisao.contexto().path("fatoresRegionais").path(chave);
-        BigDecimal numero = fator.isNumber() || fator.isTextual() ? new BigDecimal(fator.asText()) : null;
+        BigDecimal numero = null;
+        try { if (fator.isNumber() || fator.isTextual()) numero = new BigDecimal(fator.asText()); }
+        catch (NumberFormatException ignorado) { /* Diagnóstico ilegível não invalida os fatores canônicos. */ }
+        var d = projecao(destino, celula, indice, coluna, chave, campo, fora, origem, numero, recorte)
+                .put("mapeamento", "INCOMPATIVEL").put("papel", "DIAGNOSTICO");
+        if (numero == null) d.put("aviso", "Fator legado ausente ou ilegível; projeção não calculada.");
+        return d;
+    }
+
+    private ObjectNode projecao(String destino, String celula, int indice, String coluna, String chave,
+                               BigDecimal campo, BigDecimal fora, String origem, BigDecimal numero, RecortesCiclo.Recorte recorte) {
         var d = json.createObjectNode().put("destinoPretendido", destino).put("celulaFormula", celula)
                 .put("indiceBusca", indice).put("colunaResolvida", coluna).put("fatorIdentificado", chave)
-                .put("origemValor", origem).put("mapeamento", "PENDENTE").put("papel", "DIAGNOSTICO")
+                .put("origemValor", origem)
                 .put("campoKgHa", campo).put("foraCampoKgHa", fora).put("fator", numero);
         if (numero != null) d.setAll(quantidade(campo.add(fora.multiply(numero)), recorte.areaHa(), recorte.producaoTon()));
         return d;

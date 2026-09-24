@@ -1,0 +1,165 @@
+{
+  "timestamp": "2026-09-24T12:47:39.5772593-04:00",
+  "excel_version": "16.0",
+  "tolerance": 1E-10,
+  "originals_opened": false,
+  "copies_opened_readonly": true,
+  "copies_saved": false,
+  "source_icv": "C:\\Users\\User\\Desktop\\AGRICYCLE\\SOFTWARE\\Planilhas\\ICVCalc_jun2025_v1.1 (1).xlsx",
+  "source_dtu": "C:\\Users\\User\\Desktop\\AGRICYCLE\\SOFTWARE\\.scratch\\issue32\\fontes\\olca-default-emissions-v1-0.xlsx",
+  "sha256_icv": "9A2373172FCB05CD200376A93E013AC790FB89EAD97D6DD8E8F96917EDE9F6EC",
+  "sha256_dtu": "BD3425265FE242192E7E07DB2EC4ADD828800809DE6BD33B2AF824DC1000A756",
+  "regional_factors": [
+    0.3594942470312924,
+    0.6323663308070752,
+    0.008139422161632371
+  ],
+  "original_formulas": {
+    "D806": "=IF('BR - Calc'!C325<>\"\",'BR - Calc'!C325,'BR - Calc'!C499)",
+    "D1339": "=IF(OR('BR - Calc'!D325<>\"\",'BR - Calc'!F325<>\"\"),'BR - Calc'!D325+'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,12,FALSE)),'BR - Calc'!D499+('BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,12,FALSE))))",
+    "D1510": "=IF('BR - Calc'!F325<>\"\",'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,13,FALSE)),'BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,13,FALSE)))",
+    "D1157": "=IF('BR - Calc'!F325<>\"\",'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$Q$1114,14,FALSE)),'BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$Q$1114,14,FALSE)))"
+  },
+  "candidate_formulas": {
+    "D1339": "=IF(OR('BR - Calc'!D325<>\"\",'BR - Calc'!F325<>\"\"),'BR - Calc'!D325+'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,14,FALSE)),'BR - Calc'!D499+('BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,14,FALSE))))",
+    "D1510": "=IF('BR - Calc'!F325<>\"\",'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,15,FALSE)),'BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$P$1114,15,FALSE)))",
+    "D1157": "=IF('BR - Calc'!F325<>\"\",'BR - Calc'!F325*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$Q$1114,16,FALSE)),'BR - Calc'!H499*IF('BR - Calc'!$C$5=\"[Select]\",0,VLOOKUP('BR - Calc'!$C$5,'BR - Calc'!$B$950:$Q$1114,16,FALSE)))"
+  },
+  "tests": [
+    {
+      "name": "native_lookup_indices",
+      "region": "Mato Grosso",
+      "values": {
+        "12": 5.383696842944581,
+        "13": 44.66323544767919,
+        "14": 0.3594942470312924,
+        "15": 0.6323663308070752,
+        "16": 0.008139422161632371
+      },
+      "pass": true
+    },
+    {
+      "name": "published_dtu_sc42_recalculated",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.8932583190000001,
+        "natural_soil": 0.0065169582999999994,
+        "water": 0.0002247227,
+        "sum": 1.0
+      },
+      "expected": {
+        "air": 0.1,
+        "agricultural_soil": 0.893258319,
+        "natural_soil": 0.0065169583,
+        "water": 0.0002247227,
+        "sum": 1.0
+      },
+      "pass": true
+    },
+    {
+      "name": "original_indices_mato_grosso",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.9492558095263992,
+        "natural_soil": 0.5018421430269088,
+        "water": 0.004039325891366951,
+        "sum": 1.555137278444675
+      },
+      "expected": {
+        "air": 0.1,
+        "agricultural_soil": 0.9492558095263991,
+        "natural_soil": 0.5018421430269088,
+        "water": 0.004039325891366951,
+        "sum": 1.5551372784446749
+      },
+      "expected_mismatch_to_conservation": true,
+      "pass": true
+    },
+    {
+      "name": "candidate_mato_grosso_vs_dtu_regional",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.892803190891367,
+        "natural_soil": 0.007105353462402955,
+        "water": 9.145564623009313E-05,
+        "sum": 1.0
+      },
+      "dtu": {
+        "air": 0.1,
+        "agricultural_soil": 0.892803190891367,
+        "natural_soil": 0.007105353462402955,
+        "water": 9.145564623009313E-05,
+        "sum": 1.0
+      },
+      "independent_oracle": {
+        "air": 0.1,
+        "agricultural_soil": 0.892803190891367,
+        "natural_soil": 0.007105353462402956,
+        "water": 9.145564623009314E-05,
+        "sum": 1.0
+      },
+      "pass": true
+    },
+    {
+      "name": "candidate_with_injected_dtu_defaults",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.8932583190000001,
+        "natural_soil": 0.0065169582999999994,
+        "water": 0.0002247227,
+        "sum": 1.0
+      },
+      "expected": {
+        "air": 0.1,
+        "agricultural_soil": 0.893258319,
+        "natural_soil": 0.0065169583,
+        "water": 0.0002247227,
+        "sum": 1.0
+      },
+      "pass": true
+    },
+    {
+      "name": "candidate_and_native_dtu_sc65_published_example",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.6713153794,
+        "natural_soil": 0.00610594188,
+        "water": 0.00021054972000000003,
+        "sum": 0.9999999989999999,
+        "crop": 0.222368128
+      },
+      "expected": {
+        "air": 0.1,
+        "agricultural_soil": 0.6713153794,
+        "natural_soil": 0.00610594188,
+        "water": 0.00021054972,
+        "crop": 0.222368128,
+        "sum": 0.999999999
+      },
+      "pass": true
+    },
+    {
+      "name": "secondary_only_fallback",
+      "actual": {
+        "air": 0.1,
+        "agricultural_soil": 0.8932583190000001,
+        "natural_soil": 0.0065169582999999994,
+        "water": 0.0002247227,
+        "sum": 1.0
+      },
+      "pass": true
+    },
+    {
+      "name": "initial_zero_overrides_secondary",
+      "actual": {
+        "air": 0.0,
+        "agricultural_soil": 0.0,
+        "natural_soil": 0.0,
+        "water": 0.0,
+        "sum": 0.0
+      },
+      "pass": true
+    }
+  ],
+  "original_hashes_unchanged": true
+}
