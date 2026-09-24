@@ -144,7 +144,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(previa.path("motores")).filteredOn(m -> "AMONIA".equals(m.path("motor").asText())).hasSize(1);
         assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").hasNonNull("snapshotAtual")).isFalse();
-        assertThat(previa.path("capacidadesNaoIntegradas")).isNotEmpty();
+        assertThat(previa.path("capacidadesNaoIntegradas")).isEmpty();
         assertThat(previa.path("bloqueiosPublicacao")).anySatisfy(b -> assertThat(b.asText()).isEqualTo("SEM_CONTRIBUICOES_NUMERICAS"));
     }
     @Test
@@ -275,7 +275,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(atual.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("3.150000");
         assertThat(atual.path("adaptacao").path("aplicacoes").get(0).path("origemComposicao").asText()).isEqualTo("CATALOGO_CONGELADO");
         assertThat(atual.path("contextoRevisao")).isEqualTo(inventario.path("revisao").path("contexto"));
-        assertThat(previa.path("capacidadesNaoIntegradas")).isNotEmpty();
+        assertThat(previa.path("capacidadesNaoIntegradas")).isEmpty();
         assertThat(getOk(caminho, token).path("documento")).isEqualTo(documento);
         String admin = tokenAdmin();
         assertThat(getOk("/api/trabalho/revisoes/" + revisao + "/previa", admin)).isEqualTo(previa);

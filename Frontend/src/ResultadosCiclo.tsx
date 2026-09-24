@@ -1,3 +1,4 @@
+import { PreviaResiduos } from "./ResiduosCiclo";
 import { useEffect, useState } from "react";
 import { ResultadoPestLci } from "./PestLciCiclo";
 import type { PestLciResultadoCiclo } from "./ciclosApi";
@@ -132,6 +133,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar }: { token: string; re
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
     {dados && <>{!dados.contribuicoes.length && <p>Ainda não há contribuições numéricas atuais.</p>}
       {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
+      <PreviaResiduos dados={dados} />
       {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={dados.contribuicoes} />)}
       <section className="mt-cycle-pending"><h3>Capacidades ainda não integradas</h3>{dados.capacidadesNaoIntegradas.length
         ? <><p>As capacidades abaixo continuam pendentes e impedem tratar esta Revisão como completa.</p><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></>

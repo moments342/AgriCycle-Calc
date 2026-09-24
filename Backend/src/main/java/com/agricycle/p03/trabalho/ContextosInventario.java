@@ -55,6 +55,9 @@ public class ContextosInventario {
         });
         catalogos.set("culturas", catalogo(culturas, "culturas; PerfilFcrCultura"));
         catalogos.set("fertilizantes", catalogo(fertilizantes.listar(), "CatalogoComposicaoFertilizantes; fontes declaradas por composição"));
+        contexto.putObject("referenciaResiduos").put("versao", ResiduoSolido.REFERENCIA)
+                .put("fonte", "ICVCalc_jun2025_v1.1; BR - Calc!B313:C317; BR - LCI!1332:1336")
+                .put("identidade", "DECLARACAO_INDIVIDUAL").put("unidade", "kg/ha");
         return contexto;
     }
 

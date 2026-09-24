@@ -1,0 +1,65 @@
+import type { DocumentoAgricola, PreviaRevisao, ResiduoSolido } from "./ciclosApi";
+import type { ContextoInventario } from "./trabalhoApi";
+import { DecimalAgricola } from "./AplicacoesAgricolas";
+
+const naturezas = { APLICADO_AO_SOLO: "Aplicado ao solo", GERADO_PARA_DESTINO: "Gerado para outro destino" };
+const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
+
+export function ResiduosCicloForm({ documento, contexto, alterar }: {
+  documento: DocumentoAgricola; contexto: ContextoInventario; alterar: (documento: DocumentoAgricola) => void;
+}) {
+  const residuos = documento.residuosSolidos ?? [];
+  const atualizar = (residuosSolidos: ResiduoSolido[]) => alterar({ ...documento, schemaVersao: Math.max(10, documento.schemaVersao), residuosSolidos });
+  const editar = (id: string, mudanca: Partial<ResiduoSolido>) => atualizar(residuos.map(r => r.id === id ? { ...r, ...mudanca } : r));
+  return <section className="mt-residuos" aria-label="Declarações de resíduos sólidos">
+    <p>Informe o nome e a quantidade de cada resíduo por hectare do Ciclo. A quantidade aplicada ao solo entra diretamente nos resultados, sem fator de emissão.</p>
+    <p>Resíduos gerados para outro destino ficam registrados separadamente, fora dos totais ambientais.</p>
+    {!residuos.length && <p>Nenhum resíduo declarado.</p>}
+    {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id}>
+      <h4>Resíduo {i + 1}</h4><div className="mt-form-grid">
+        <label>Tipo de resíduo<input maxLength={240} value={r.tipoResiduo} onChange={e => editar(r.id, { tipoResiduo: e.target.value })} /></label>
+        <label>Natureza do resíduo<select aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
+          <option value="">Selecione a natureza</option>{Object.entries(naturezas).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
+        </select></label>
+        <DecimalAgricola nome="Quantidade (kg/ha)" valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
+        <label>Tratamento ou destino<input maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
+        <label className="mt-wide">Observação<textarea maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
+      </div>
+      {r.natureza && <p>{r.natureza === "APLICADO_AO_SOLO" ? "A quantidade declarada será projetada em solo agrícola." : "Sem projeção ambiental: esta declaração não entra nos totais."}</p>}
+      <button onClick={() => atualizar(residuos.filter(item => item.id !== r.id))}>Remover resíduo {i + 1}</button>
+    </section>)}
+    <button onClick={() => atualizar([...residuos, { id: crypto.randomUUID(), tipoResiduo: "", natureza: null,
+      versaoReferencia: contexto.referenciaResiduos?.versao ?? "workbook-residuos-manual-v1",
+      quantidade: { valor: "", unidade: "kg/ha", escala: 6 }, destino: "", observacao: "" }])}>Adicionar resíduo</button>
+  </section>;
+}
+
+export function ResumoResiduos({ residuos }: { residuos?: ResiduoSolido[] }) {
+  if (!residuos?.length) return null;
+  return <section className="mt-residuos" aria-label="Resumo dos resíduos"><h5>Resíduos sólidos</h5><ul>{residuos.map(r => <li key={r.id}>
+    {r.tipoResiduo || "Tipo não informado"}: {r.quantidade.valor || "Quantidade não informada"} {r.quantidade.unidade}
+    {r.natureza ? ` · ${naturezas[r.natureza]}` : " · Natureza pendente"} · {r.destino || "Destino pendente"}
+    {r.observacao && <p>{r.observacao}</p>}
+  </li>)}</ul></section>;
+}
+
+export function PreviaResiduos({ dados }: { dados: PreviaRevisao }) {
+  const contrib = dados.contribuicoes.filter(c => c.tipo === "RESIDUO_SOLIDO");
+  const semProjecao = dados.declaracoesSemProjecao ?? [];
+  const legado = dados.projecaoLegadaResiduos;
+  return <>
+    {!!contrib.length && <section className="mt-form-panel mt-residuos" aria-label="Resíduos com projeção"><h3>Resíduos com projeção</h3>
+      <p>Quantidades declaradas diretamente em solo agrícola.</p><ul>{contrib.map(c => <li key={c.id}>
+        <strong>{c.substancia}</strong>: {numero(c.quantidadePorHa!)} kg/ha · {numero(c.quantidadeAbsoluta)} kg no Ciclo
+        {c.quantidadePorKgProduto != null && <> · {numero(c.quantidadePorKgProduto)} kg/kg de produto</>}
+      </li>)}</ul></section>}
+    {!!semProjecao.length && <section className="mt-form-panel mt-residuos" aria-label="Resíduos sem projeção"><h3>Resíduos sem projeção ambiental</h3>
+      <p>Declarações preservadas fora dos totais ambientais.</p>{semProjecao.map(d => <div key={`${d.cicloId}/${d.id}`}>
+        <p>{d.cicloNome}</p><ResumoResiduos residuos={[d.declaracao]} /></div>)}
+    </section>}
+    {!!legado?.bloqueios.length && <section className="mt-cycle-pending mt-residuos" aria-label="Limite do perfil legado"><h3>Limite do perfil legado</h3>
+      <p>Há {legado.quantidadeFluxos} fluxos de resíduos para um perfil com cinco posições. Somente essa projeção está bloqueada; todas as declarações permanecem disponíveis.</p>
+      <ul>{legado.fluxos.map(f => <li key={f.codigoFluxo}>{f.nome}</li>)}</ul>
+    </section>}
+  </>;
+}

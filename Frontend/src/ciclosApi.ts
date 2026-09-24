@@ -2,6 +2,9 @@ import { solicitar, type Comando, type Solo, type ContextoInventario } from "./t
 import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado, N2OArResultado, NitrateLeachingResultado, No2Resultado, OperacoesAgricolasResultado } from "./types";
 import type { OperacoesCiclo } from "./OperacoesCiclo";
 
+export type ResiduoSolido = { id: string; tipoResiduo: string; versaoReferencia: string;
+  natureza: "APLICADO_AO_SOLO" | "GERADO_PARA_DESTINO" | null; quantidade: Medida; destino: string; observacao: string };
+export type DeclaracaoSemProjecao = { id: string; cicloId: string; cicloNome: string; situacao: string; declaracao: ResiduoSolido };
 export type Declaracao = "AUSENTE" | "INFORMADO" | "NAO_OCORREU";
 export type Medida = { valor: string; unidade: string; escala: number };
 export type LucBrlucCiclo = {
@@ -99,7 +102,7 @@ export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declara
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
 export type DocumentoAgricola = { schemaVersao: number; nome: string; culturaCodigo: string; dataInicial: string; dataFinal: string;
   area: Medida; producao: Medida; talhaoIds: string[]; etapas: EtapaAgricola[]; areasTalhoes?: { talhaoId: string; area: Medida }[];
-  producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola; erosao?: ErosaoAgricola; metais?: MetaisCiclo; operacoes?: OperacoesCiclo };
+  producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola; erosao?: ErosaoAgricola; metais?: MetaisCiclo; operacoes?: OperacoesCiclo; residuosSolidos?: ResiduoSolido[] };
 export type PontoRetomada = { subsecao: string; versao: number };
 export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENTE"; produtos: { situacao: "VARIA_POR_TALHAO" | "INFORMADO" | "NAO_OCORREU" | "NAO_INFORMADO" | "PENDENTE"; valores: string[] };
   quantidades: { tipo: keyof typeof tiposEntrada; medida: Medida; regra: "PONDERACAO_POR_AREA" | "SOMA" }[];
@@ -207,8 +210,8 @@ export type SnapshotBiomassaQueimada = SnapshotBase & { motor: "BIOMASSA_QUEIMAD
 export type SnapshotOperacoes = SnapshotBase & { motor: "OPERACOES_AGRICOLAS"; resultado?: OperacoesAgricolasResultado };
 export type SnapshotPestLci = SnapshotBase & { motor: "PESTICIDAS_PESTLCI"; resultado?: PestLciResultadoCiclo };
 export type SnapshotCiclo = SnapshotAmonia | SnapshotNitrateLeaching | SnapshotNo2 | SnapshotN2OAr | SnapshotCarbonUptake | SnapshotCo2Fossil | SnapshotLucBrluc | SnapshotFosforoAgua | SnapshotMetaisPesados | SnapshotBiomassaQueimada | SnapshotOperacoes | SnapshotPestLci;
-export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId: string; codigoFluxo: string; quantidadeAbsoluta: number; unidade: string;
-  mapeamento: string; baseTemporal: string; motor?: MotorCiclo; substancia?: string; versaoMotor?: string; versaoAdaptador?: string;
+export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId?: string; codigoFluxo: string; quantidadeAbsoluta: number; unidade: string;
+  quantidadePorHa?: number; quantidadePorKgProduto?: number; declaracaoId?: string; mapeamento: string; baseTemporal: string; motor?: MotorCiclo; substancia?: string; versaoMotor?: string; versaoAdaptador?: string;
   areaAtividadeHa?: number; producaoRealTon?: number | null; direcao?: string; natureza?: string; papel?: string;
   tipo?: string; compartimento?: string; subcompartimento?: string; regiao?: string; versaoMapeamento?: string;
   versaoSemantica?: string; produtoReferencia?: string; alocacao?: string; dataInicial?: string; dataFinal?: string;
@@ -218,7 +221,8 @@ export type MotorPrevia = { cicloId: string; cicloNumero: number; cicloNome: str
   orientacao?: string; dependencias?: DependenciaMotor[]; snapshotAtual?: SnapshotCiclo };
 export type DependenciaMotor = { motor: MotorCiclo; situacao: string; snapshotId?: string; versaoMotor?: string; motivo?: string };
 export type PreviaRevisao = { revisaoId: string; revisaoVersao: number; resumoCiclos: { id: string; numero: number; nome: string; estado: keyof typeof estadosCiclo }[];
-  motores: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; capacidadesNaoIntegradas: string[]; bloqueiosPublicacao: string[] };
+  motores: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; capacidadesNaoIntegradas: string[]; bloqueiosPublicacao: string[]; declaracoesSemProjecao?: DeclaracaoSemProjecao[];
+  projecaoLegadaResiduos?: { quantidadeFluxos: number; fluxos: { codigoFluxo: string; nome: string }[]; bloqueios: string[] } };
 export const ciclosApi = {
   previa: (token: string, revisaoId: string) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa`),
   concluir: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/conclusao`, "POST", comando),

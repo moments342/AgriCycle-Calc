@@ -195,6 +195,8 @@ A orientacao leva a primeira entrada agricola incompleta capaz de tornar um moto
 
 ## Declaracoes ambientais e residuos solidos
 
+> Decisão posterior (24/09/2026): a [ADR 0029](../adr/0029-residuos-mantem-declaracao-livre-da-planilha.md) substitui, para resíduos, catálogo de tipos e a categoria OUTRO por nome livre como na planilha. A referência manual é versionada, a natureza continua explícita e nomes iguais não autorizam agrupamento. Os requisitos de catálogo/OUTRO abaixo registram o contrato original.
+
 Declaracao ambiental nao cria motor nem Snapshot. Quando possui identidade e mapeamento validado, pode originar Contribuicao de resultado com proveniencia `DECLARADA`.
 
 Para Residuos Solidos:

@@ -1,5 +1,7 @@
 # Residuos solidos separam natureza e projecao legada
 
+> Atualização de 24/09/2026: a ADR 0029 substitui a exigência de catálogo e OUTRO por nome livre conforme decisão do usuário para a issue 34. A evidência da planilha abaixo permanece válida.
+
 O workbook de referencia oferece cinco linhas livres de Residuos Solidos e posiciona todas sob emissoes ao solo agricola, mas nao possui taxonomia, destino, fator ou regra que diferencie um residuo aplicado ao solo de um residuo gerado para outro destino. O produto precisa representar mais declaracoes e destinos do que esse layout permite sem atribuir um compartimento ambiental por semelhanca textual.
 
 Cada declaracao registra a Natureza do residuo solido como `APLICADO_AO_SOLO` ou `GERADO_PARA_DESTINO` e referencia um Tipo catalogado de residuo por identificador e versao estaveis. Somente `APLICADO_AO_SOLO` pode ser mapeado as linhas de solo agricola do workbook; tratamento, destino e observacao livres nunca inferem natureza, fluxo ou compartimento. O valor `OUTRO` aceita descricao livre na Revisao rascunho e pode permanecer em Ciclo concluido, mas conserva mapeamento `AUSENTE` e bloqueia a publicacao ate ser substituido, removido ou reconhecido por uma versao futura do catalogo. Um tipo catalogado `GERADO_PARA_DESTINO` sem fluxo ambiental aplicavel recebe a situacao `SEM_PROJECAO_AMBIENTAL`: nao bloqueia por si so, aparece fora dos totais, nunca e convertido em zero e nao satisfaz a contribuicao numerica minima.

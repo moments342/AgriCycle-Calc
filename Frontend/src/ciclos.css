@@ -110,8 +110,8 @@
 .mt-pestlci > section { margin: 24px 0; }
 .mt-pestlci header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 20px; }
 .mt-pestlci h5 { margin: 0; font-size: 1rem; }
-.mt-pestlci textarea { width: 100%; min-width: 0; min-height: 78px; padding: 10px 12px; color: var(--mt-ink); border: 1px solid #789087; border-radius: 8px; background: #fbfcfa; font: inherit; font-size: 16px; resize: vertical; }
-.mt-pestlci textarea:focus-visible { outline: 3px solid #165dbe; outline-offset: 3px; }
+.mt-pestlci textarea, .mt-residuos textarea { width: 100%; min-width: 0; min-height: 78px; padding: 10px 12px; color: var(--mt-ink); border: 1px solid #789087; border-radius: 8px; background: #fbfcfa; font: inherit; font-size: 16px; resize: vertical; }
+.mt-pestlci textarea:focus-visible, .mt-residuos textarea:focus-visible { outline: 3px solid #165dbe; outline-offset: 3px; }
 .mt-pestlci fieldset { min-inline-size: 0; margin: 24px 0 0; padding: 16px 0 0; border: 0; }
 .mt-pestlci legend { font-weight: 600; padding: 0; }
 .mt-pestlci details { margin: 20px 0; }
@@ -124,3 +124,5 @@
   .mt-operation-table table { font-size: .85rem; }
   .mt-operation-table th, .mt-operation-table td { padding: .4rem; }
 }
+
+.mt-residuos { min-width: 0; overflow-wrap: anywhere; }

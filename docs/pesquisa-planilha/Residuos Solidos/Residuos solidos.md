@@ -1,5 +1,7 @@
 # Residuos solidos
 
+> Atualização de 24/09/2026: a ADR 0029 substitui a exigência de catálogo e OUTRO por nome livre conforme decisão do usuário para a issue 34. A evidência da planilha abaixo permanece válida.
+
 Fonte auditada: `Planilhas/ICVCalc_jun2025_v1.1 (1).xlsx`, SHA-256 `9a2373172fcb05cd200376a93e013ac790fb89ead97d6dd8e8f96917ede9f6ec`.
 
 ## Tratamento real na planilha

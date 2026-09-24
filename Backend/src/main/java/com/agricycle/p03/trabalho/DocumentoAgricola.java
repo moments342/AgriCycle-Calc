@@ -19,7 +19,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
         ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao,
-        MetaisAgricolas metais, OperacoesCiclo operacoes) {
+        MetaisAgricolas metais, OperacoesCiclo operacoes, List<ResiduoSolido> residuosSolidos) {
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao,
+            MetaisAgricolas metais, OperacoesCiclo operacoes) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, erosao, metais, operacoes, null);
+    }
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
@@ -181,7 +189,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 9, "Versão do Documento agrícola não suportada.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 10, "Versão do Documento agrícola não suportada.");
+        if (residuosSolidos != null) {
+            exigir(schemaVersao >= 10, "Declarações de resíduos exigem schema 10.");
+            Set<UUID> identidades = new HashSet<>();
+            for (var residuo : residuosSolidos) {
+                exigir(residuo != null && residuo.id() != null && identidades.add(residuo.id()), "Cada resíduo precisa de identidade distinta.");
+                residuo.validarEstrutura();
+            }
+        }
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Contexto de erosão exige schema 7.");
             erosao.validarEstrutura();
@@ -425,6 +441,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     public List<Pendencia> pendencias(InventariosService.Revisao revisao) {
         List<Pendencia> pendencias = new ArrayList<>();
+        if (residuosSolidos != null) residuosSolidos.forEach(r -> r.pendencias(pendencias, revisao.contexto()));
         boolean culturaExiste = false;
         for (JsonNode cultura : revisao.contexto().path("catalogos").path("culturas").path("dados")) {
             if (cultura.path("codigo").asText().equals(culturaCodigo)) culturaExiste = true;
