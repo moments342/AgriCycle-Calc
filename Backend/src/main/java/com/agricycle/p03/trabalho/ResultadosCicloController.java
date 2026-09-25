@@ -22,6 +22,9 @@ public class ResultadosCicloController {
     @GetMapping("/ciclos/{id}/resultados")
     public List<JsonNode> historico(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return resultados.historico(usuario, id); }
     @GetMapping("/revisoes/{id}/previa")
-    public ResultadosCicloService.Previa previa(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return resultados.previa(usuario, id); }
+    public ResultadosCicloService.Previa previa(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+            @RequestParam(required = false) UUID cicloId, @RequestParam(required = false) String motor, @RequestParam(required = false) String produto) {
+        return resultados.previa(usuario, id, cicloId, motor, produto);
+    }
     public record Concluir(@NotNull @Positive Long versaoEsperada, @NotNull @Positive Long revisaoVersaoEsperada, @NotNull UUID chaveIdempotente) { }
 }

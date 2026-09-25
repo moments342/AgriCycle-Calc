@@ -52,7 +52,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
     try { setAtivo(await ciclosApi.obter(token, ciclo.id)); setErro(""); }
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
-  if (previa) return <PreviaCiclos token={token} revisaoId={inventario.revisao.id} onVoltar={() => { setPrevia(false); void carregar(); }} />;
+  if (previa) return <PreviaCiclos token={token} revisaoId={inventario.revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} />;
   if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO"}
     guardarSaida={guardarSaida} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setAtivo(null); setPrevia(true); }} />;
   return <section className="mt-section" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>

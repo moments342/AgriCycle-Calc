@@ -1,5 +1,8 @@
 import { PreviaResiduos } from "./ResiduosCiclo";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
+import { PreparacaoEntrega } from "./PreparacaoEntrega";
+import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
 import type { PestLciResultadoCiclo } from "./ciclosApi";
 import {
@@ -54,6 +57,8 @@ const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEAC
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
   CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
+  CONTRIBUICOES_NAO_VALIDADAS: "Há contribuições com mapeamento ou dados ainda não validados.",
+  MOTORES_DESATUALIZADOS: "Há resultados calculados com dados anteriores, separados dos totais.",
   MAPEAMENTO_PESTLCI_PENDENTE: "PestLCI: o mapeamento de solo e água da referência é incompatível. Os diagnósticos estão separados das contribuições válidas e impedem a publicação.",
   MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser recalculado para aplicar o mapeamento em kg. Reabra e conclua novamente o Ciclo.",
   CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
@@ -124,14 +129,33 @@ export function ConclusaoCiclo({ token, salvar, obterConfirmado, onConcluido, ao
   </div>;
 }
 
-export function PreviaCiclos({ token, revisaoId, onVoltar }: { token: string; revisaoId: string; onVoltar: () => void }) {
+export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true, guardarSaida = () => {} }: { token: string; revisaoId: string; onVoltar: () => void; somenteLeitura?: boolean; guardarSaida?: GuardarSaida }) {
   const [dados, setDados] = useState<PreviaRevisao | null>(null), [erro, setErro] = useState("");
-  async function carregar() { try { setDados(await ciclosApi.previa(token, revisaoId)); setErro(""); } catch (e) { setErro(mensagem(e)); } }
-  useEffect(() => { void carregar(); }, [token, revisaoId]);
-  return <section className="mt-preview" aria-label="Prévia da Revisão"><div className="mt-section-head"><div><h2>Prévia da Revisão</h2><p>Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial.</p></div><button onClick={onVoltar}>Voltar aos Ciclos</button></div>
+  const [filtros, setFiltros] = useState({ cicloId: "", motor: "", produto: "" }), [produtos, setProdutos] = useState<string[]>([]), [qualidade, setQualidade] = useState(false);
+  const sequencia = useRef(0), salvarPendente = useRef<(() => Promise<boolean>) | null>(null);
+  async function carregar() {
+    const pedido = ++sequencia.current;
+    try { const resposta = await ciclosApi.previa(token, revisaoId, filtros); if (pedido !== sequencia.current) return;
+      setDados(resposta); setErro(""); if (!Object.values(filtros).some(Boolean)) setProdutos([...new Set(resposta.contribuicoes.map(c => c.produtoReferencia).filter((p): p is string => !!p))]);
+    } catch (e) { if (pedido === sequencia.current) setErro(mensagem(e)); }
+  }
+  useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros]);
+  async function sair() { if (!salvarPendente.current || await salvarPendente.current()) onVoltar(); }
+  return <section className="mt-preview" aria-label="Prévia da Revisão"><div className="mt-section-head"><div><h2>Prévia da Revisão</h2><p>Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial.</p></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
     {dados && <>{!dados.contribuicoes.length && <p>Ainda não há contribuições numéricas atuais.</p>}
+      <div className="mt-preview-filters">
+        <label>Filtrar por Ciclo<select disabled={qualidade} value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{dados.resumoCiclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero} · {c.nome}</option>)}</select></label>
+        <label>Filtrar por origem<select disabled={qualidade} value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{Object.entries(nomesMotor).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="DECLARACOES">Declarações</option></select></label>
+        <label>Filtrar por cultura<select disabled={qualidade} value={filtros.produto} onChange={e => setFiltros(f => ({ ...f, produto: e.target.value }))}><option value="">Todas as culturas</option>{produtos.map(p => <option key={p} value={p}>{nomeProduto(dados, p)}</option>)}</select></label>
+      </div>
+      <ResumoPrevia dados={dados} nomesMotor={nomesMotor} />
+      {!!dados.orientacoes?.length && <p>Complete as entradas agrícolas nos Ciclos para obter contribuições atuais. Você pode continuar salvando e concluir declarações completas.</p>}
+      <button onClick={async () => { if (!salvarPendente.current || await salvarPendente.current()) { setQualidade(!qualidade); void carregar(); } }}>{qualidade ? "Fechar avaliação de qualidade" : "Avaliar qualidade dos fluxos"}</button>
+      {qualidade && <PreparacaoEntrega token={token} revisaoId={revisaoId} somenteLeitura={somenteLeitura} fluxos={dados.contribuicoes}
+        rotulosFluxos={Object.fromEntries(dados.contribuicoes.map(c => [c.id, `${c.substancia} · ${nomeProduto(dados, c.produtoReferencia ?? "")} · Ciclo ${dados.resumoCiclos.find(item => item.id === c.cicloId)?.numero} · ${c.quantidadeAbsoluta.toLocaleString("pt-BR")} ${c.unidade}`]))}
+        guardarSaida={salvar => { salvarPendente.current = salvar; guardarSaida(salvar); }} />}
       {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
       <PreviaResiduos dados={dados} />
       {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={dados.contribuicoes} />)}
@@ -148,7 +172,7 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
   const resultado = snapshot?.resultado;
   const contribuicoesMotor = snapshot ? contribuicoes.filter(c => c.snapshotId === snapshot.id) : [];
   const titulo = `${nomesMotor[motor.motor]} · Ciclo ${motor.cicloNumero} · ${situacaoMotor(motor.situacao)}`;
-  return <article className="mt-form-panel" aria-label={titulo}><h3>{titulo}</h3>
+  return <article className="mt-form-panel" id={snapshot ? `resultado-${snapshot.id}` : undefined} aria-label={titulo}><h3>{titulo}</h3>
     {motor.cicloNome && <p>{motor.cicloNome}</p>}
     {motor.motivo && <p>{motor.motivo} {motor.orientacao}</p>}
     {motor.dependencias?.length ? <Dependencias dependencias={motor.dependencias} /> : null}

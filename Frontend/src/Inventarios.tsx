@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PreparacaoEntrega } from "./PreparacaoEntrega";
+import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
@@ -64,7 +66,14 @@ function DadoAmbientalInput({ rotulo, unidade, valor, fonte, alterarValor, alter
 export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
   const { revisao } = item;
   const contexto = revisao.contexto;
+  const [secao, setSecao] = useState("Ciclos produtivos");
+  const saida = useRef<(() => Promise<boolean>) | null>(null);
+  function guardar(salvar: (() => Promise<boolean>) | null) { saida.current = salvar; guardarSaida(salvar); }
+  async function navegar(destino: string) { if (!saida.current || await saida.current()) setSecao(destino); }
   return <>
+    <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
+    {secao === "Exportações" ? <PreparacaoEntrega token={token} revisaoId={revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
+      : secao === "Resultados" ? <PreviaCiclos token={token} revisaoId={revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : <>
     <div className="mt-inventory-detail">
       <section className="mt-form-panel"><p className="mt-revision-state">Revisão {revisao.numero} · Rascunho</p><h2>Preparação salva</h2>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
@@ -76,7 +85,8 @@ export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }:
       </section>
     </div>
     {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
-    <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} />
+    <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
+    </>}
   </>;
 }
 

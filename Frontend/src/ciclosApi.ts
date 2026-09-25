@@ -220,11 +220,18 @@ export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId?: stri
 export type MotorPrevia = { cicloId: string; cicloNumero: number; cicloNome: string; motor: MotorCiclo; situacao: string; motivo?: string;
   orientacao?: string; dependencias?: DependenciaMotor[]; snapshotAtual?: SnapshotCiclo };
 export type DependenciaMotor = { motor: MotorCiclo; situacao: string; snapshotId?: string; versaoMotor?: string; motivo?: string };
+export type TotalPrevia = Pick<ContribuicaoCiclo, "codigoFluxo" | "substancia" | "compartimento" | "subcompartimento" | "direcao" | "unidade" | "baseTemporal" | "regiao" | "quantidadeAbsoluta"> & {
+  dataInicial?: string; dataFinal?: string; versaoReferencia?: string; versaoMapeamento?: string;
+  contribuicaoIds: string[]; normalizacoes: { produtoReferencia: string; alocacao: string; areaAtividadeHa?: number; producaoRealTon?: number; quantidadePorHa?: number; quantidadePorKgProduto?: number; pendencia?: string }[];
+};
 export type PreviaRevisao = { revisaoId: string; revisaoVersao: number; resumoCiclos: { id: string; numero: number; nome: string; estado: keyof typeof estadosCiclo }[];
+  revisao?: { numero: number; nome: string; contexto?: ContextoInventario }; contagens?: Record<string, number>; orientacoes?: string[];
+  subtotalValidado?: TotalPrevia[]; estimativaProvisoria?: ContribuicaoCiclo[]; contribuicoesExcluidas?: ContribuicaoCiclo[];
+  historicoResultadosExcluidos?: { cicloId: string; motor: MotorCiclo; motivo: string; snapshot: SnapshotCiclo }[];
   motores: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; capacidadesNaoIntegradas: string[]; bloqueiosPublicacao: string[]; declaracoesSemProjecao?: DeclaracaoSemProjecao[];
   projecaoLegadaResiduos?: { quantidadeFluxos: number; fluxos: { codigoFluxo: string; nome: string }[]; bloqueios: string[] } };
 export const ciclosApi = {
-  previa: (token: string, revisaoId: string) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa`),
+  previa: (token: string, revisaoId: string, filtros: Record<string, string> = {}) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa?${new URLSearchParams(Object.entries(filtros).filter(([, v]) => !!v))}`),
   concluir: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/conclusao`, "POST", comando),
   listar: (token: string, revisaoId: string) => solicitar<{ revisaoVersao: number; ciclos: Ciclo[] }>(token, `/revisoes/${revisaoId}/ciclos`),
   criar: (token: string, revisaoId: string, comando: Comando) => solicitar<Ciclo>(token, `/revisoes/${revisaoId}/ciclos`, "POST", comando),

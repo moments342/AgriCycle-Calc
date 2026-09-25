@@ -371,10 +371,14 @@ public class ResultadosCicloService {
     }
     @Transactional
     public Previa previa(UsuarioAutenticado usuario, UUID revisaoId) {
+        return previa(usuario, revisaoId, null, null, null);
+    }
+    @Transactional
+    public Previa previa(UsuarioAutenticado usuario, UUID revisaoId, UUID filtroCiclo, String filtroMotor, String filtroProduto) {
         var revisao = ciclos.autorizarRevisao(usuario, revisaoId, false);
         List<ResumoCiclo> resumo = jdbc.query("select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero",
                 (rs, n) -> new ResumoCiclo(rs.getObject("id", UUID.class), rs.getInt("numero"), ler(rs.getString("documento")).path("nome").asText(), rs.getString("estado")), revisaoId);
-        List<JsonNode> motores = new ArrayList<>(), contribuicoes = new ArrayList<>(), declaracoes = new ArrayList<>();
+        List<JsonNode> motores = new ArrayList<>(), contribuicoes = new ArrayList<>(), declaracoes = new ArrayList<>(), historicoExcluido = new ArrayList<>();
         List<String> capacidadesNaoIntegradas = new ArrayList<>(NAO_INTEGRADAS);
         for (var ciclo : resumo) {
             if ("DESCARTADO".equals(ciclo.estado())) continue;
@@ -383,6 +387,11 @@ public class ResultadosCicloService {
             String capacidadeAnterior = "PestLCI não avaliado em conclusões anteriores";
             if (anteriorAoPestLci && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
             Map<String, JsonNode> snapshots = new HashMap<>(), avaliacoes = new HashMap<>();
+            Map<String, JsonNode> ultimosSucessos = new LinkedHashMap<>();
+            jdbc.query("select s.dados from snapshots_motor s join lotes_calculo l on l.id = s.lote_id where l.ciclo_id = ? order by l.ciclo_versao desc", rs -> {
+                var s = ler(rs.getString(1));
+                if ("ATUAL".equals(s.path("situacao").asText())) ultimosSucessos.putIfAbsent(s.path("motor").asText(), s);
+            }, ciclo.id());
             if (!lotes.isEmpty()) {
                 UUID loteId = UUID.fromString(lotes.get(0).path("id").asText());
                 lotes.get(0).path("declaracoesAmbientais").forEach(d -> {
@@ -390,7 +399,8 @@ public class ResultadosCicloService {
                 });
                 jdbc.query("select dados from snapshots_motor where lote_id = ?", rs -> {
                     JsonNode s = ler(rs.getString(1)); snapshots.put(s.path("motor").asText(), s);
-                    contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), UUID.fromString(s.path("id").asText())));
+                    if ("ATUAL".equals(s.path("situacao").asText()) && revisao.contexto().equals(s.path("contextoRevisao")))
+                        contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), UUID.fromString(s.path("id").asText())));
                 }, loteId);
                 jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { JsonNode a = ler(rs.getString(1)); avaliacoes.put(a.path("motor").asText(), a); }, loteId);
             }
@@ -407,10 +417,21 @@ public class ResultadosCicloService {
                         .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Não há avaliação deste motor na versão atual do Ciclo.")
                         .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
                 if (snapshot != null) motor.set("snapshotAtual", snapshot);
+                if (snapshot != null && !revisao.contexto().equals(snapshot.path("contextoRevisao"))) {
+                    motor.remove("snapshotAtual"); motor.put("situacao", "DESATUALIZADO").put("motivo", "O contexto mudou desde a tentativa registrada.");
+                }
+                JsonNode ultimoSucesso = ultimosSucessos.get(nome);
+                if (ultimoSucesso != null && !ultimoSucesso.path("id").equals(motor.path("snapshotAtual").path("id"))) {
+                    motor.set("ultimoSucessoConhecido", ultimoSucesso);
+                    if (snapshot == null) motor.put("situacao", "DESATUALIZADO");
+                    historicoExcluido.add(json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", nome)
+                            .put("motivo", "O último sucesso não corresponde à versão ou ao contexto corrente do Ciclo.").set("snapshot", ultimoSucesso));
+                }
                 motores.add(motor);
             }
         }
-        contribuicoes.sort(Comparator.comparing((JsonNode c) -> c.path("motor").asText()).thenComparing(c -> c.path("cicloId").asText()));
+        contribuicoes.sort(Comparator.comparing((JsonNode c) -> c.path("motor").asText()).thenComparing(c -> c.path("cicloId").asText())
+                .thenComparing(c -> c.path("codigoFluxo").asText()).thenComparing(c -> c.path("id").asText()));
         List<String> bloqueios = new ArrayList<>();
         if (!capacidadesNaoIntegradas.isEmpty()) bloqueios.add("CAPACIDADES_NAO_INTEGRADAS");
         if (declaracoes.stream().anyMatch(d -> d.path("bloqueiaPublicacao").asBoolean())) bloqueios.add("MAPEAMENTO_RESIDUOS_PENDENTE");
@@ -418,7 +439,9 @@ public class ResultadosCicloService {
         if (motores.stream().anyMatch(m -> Set.of("PENDENTE", "BLOQUEADO").contains(m.path("situacao").asText()))) bloqueios.add("MOTORES_PENDENTES");
         if (motores.stream().anyMatch(m -> "MAPEAMENTO_DIESEL_BX_PENDENTE".equals(m.path("snapshotAtual").path("adaptacao").path("mapeamentoDieselBx").path("codigoBloqueio").asText())))
             bloqueios.add("MAPEAMENTO_DIESEL_BX_PENDENTE");
-        if (contribuicoes.isEmpty()) bloqueios.add("SEM_CONTRIBUICOES_NUMERICAS");
+        if (contribuicoes.stream().noneMatch(ConsolidacaoPrevia::validada)) bloqueios.add("SEM_CONTRIBUICOES_NUMERICAS");
+        if (contribuicoes.stream().anyMatch(c -> !ConsolidacaoPrevia.validada(c))) bloqueios.add("CONTRIBUICOES_NAO_VALIDADAS");
+        if (motores.stream().anyMatch(m -> "DESATUALIZADO".equals(m.path("situacao").asText()))) bloqueios.add("MOTORES_DESATUALIZADOS");
         if (motores.stream().anyMatch(m -> ExecucaoPestLciCiclo.BLOQUEIO.equals(m.path("snapshotAtual").path("adaptacao").path("codigoBloqueio").asText())))
             bloqueios.add(ExecucaoPestLciCiclo.BLOQUEIO);
         if (resumo.stream().anyMatch(c -> "RASCUNHO".equals(c.estado()))) bloqueios.add("CICLOS_EM_RASCUNHO");
@@ -429,11 +452,34 @@ public class ResultadosCicloService {
         perfilLegado.put("quantidadeFluxos", fluxos.size());
         var bloqueiosLegados = perfilLegado.putArray("bloqueios");
         if (fluxos.size() > 5) bloqueiosLegados.add("LIMITE_RESIDUOS_LEGADO_EXCEDIDO");
-        return new Previa(revisaoId, revisao.versao(), resumo, motores, contribuicoes, capacidadesNaoIntegradas, bloqueios, declaracoes, perfilLegado);
+        Set<String> ciclosSelecionados = new HashSet<>();
+        for (var ciclo : resumo) {
+            if (filtroCiclo != null && !filtroCiclo.equals(ciclo.id())) continue;
+            if (filtroProduto != null && !filtroProduto.isBlank() && !filtroProduto.equals(ciclos.obter(usuario, ciclo.id()).documento().culturaCodigo())) continue;
+            ciclosSelecionados.add(ciclo.id().toString());
+        }
+        contribuicoes.removeIf(c -> !ciclosSelecionados.contains(c.path("cicloId").asText()) || !motorSelecionado(filtroMotor, c.path("motor").asText()));
+        motores.removeIf(m -> !ciclosSelecionados.contains(m.path("cicloId").asText()) || !motorSelecionado(filtroMotor, m.path("motor").asText()));
+        declaracoes.removeIf(d -> !ciclosSelecionados.contains(d.path("cicloId").asText()) || !motorSelecionado(filtroMotor, ""));
+        historicoExcluido.removeIf(h -> !ciclosSelecionados.contains(h.path("cicloId").asText()) || !motorSelecionado(filtroMotor, h.path("motor").asText()));
+        var validas = contribuicoes.stream().filter(ConsolidacaoPrevia::validada).toList();
+        var provisorias = contribuicoes.stream().filter(c -> "PROVISORIO".equals(c.path("mapeamento").asText())).toList();
+        var excluidas = contribuicoes.stream().filter(c -> !ConsolidacaoPrevia.validada(c) && !"PROVISORIO".equals(c.path("mapeamento").asText())).toList();
+        var contagens = json.createObjectNode();
+        for (String estado : List.of("CONCLUIDO", "RASCUNHO", "DESCARTADO")) contagens.put("ciclos" + estado, resumo.stream().filter(c -> ciclosSelecionados.contains(c.id().toString()) && estado.equals(c.estado())).count());
+        contagens.put("ciclosIncluidos", validas.stream().map(c -> c.path("cicloId").asText()).distinct().count());
+        for (String estado : List.of("ATUAL", "PENDENTE", "COM_ERRO", "DESATUALIZADO", "NAO_APLICAVEL", "BLOQUEADO")) contagens.put("motores" + estado, motores.stream().filter(m -> estado.equals(m.path("situacao").asText())).count());
+        contagens.put("motoresIncluidos", validas.stream().filter(c -> c.has("snapshotId")).map(c -> c.path("snapshotId").asText()).distinct().count());
+        contagens.put("mapeamentosAusentes", excluidas.size()).put("mapeamentosProvisorios", provisorias.size());
+        return new Previa(revisaoId, revisao.versao(), resumo, motores, contribuicoes, capacidadesNaoIntegradas, bloqueios, declaracoes, perfilLegado,
+                revisao, contagens, new ConsolidacaoPrevia(json).consolidar(validas), provisorias, excluidas, historicoExcluido,
+                validas.isEmpty() ? List.of("SEM_CONTRIBUICOES_NUMERICAS") : List.of());
     }
+    private boolean motorSelecionado(String filtro, String motor) { return filtro == null || filtro.isBlank() || filtro.equals(motor) || ("DECLARACOES".equals(filtro) && motor.isBlank()); }
     private String escrever(Object objeto) { try { return json.writeValueAsString(objeto); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado não serializável", e); } }
     private JsonNode ler(String valor) { try { return json.readTree(valor); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado persistido ilegível", e); } }
     public record Conclusao(CiclosService.Ciclo ciclo, JsonNode lote) { }
     public record ResumoCiclo(UUID id, int numero, String nome, String estado) { }
-    public record Previa(UUID revisaoId, long revisaoVersao, List<ResumoCiclo> resumoCiclos, List<JsonNode> motores, List<JsonNode> contribuicoes, List<String> capacidadesNaoIntegradas, List<String> bloqueiosPublicacao, List<JsonNode> declaracoesSemProjecao, JsonNode projecaoLegadaResiduos) { }
+    public record Previa(UUID revisaoId, long revisaoVersao, List<ResumoCiclo> resumoCiclos, List<JsonNode> motores, List<JsonNode> contribuicoes, List<String> capacidadesNaoIntegradas, List<String> bloqueiosPublicacao, List<JsonNode> declaracoesSemProjecao, JsonNode projecaoLegadaResiduos, InventariosService.Revisao revisao, JsonNode contagens, List<JsonNode> subtotalValidado,
+            List<JsonNode> estimativaProvisoria, List<JsonNode> contribuicoesExcluidas, List<JsonNode> historicoResultadosExcluidos, List<String> orientacoes) { }
 }
