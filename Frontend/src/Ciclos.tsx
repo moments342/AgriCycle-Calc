@@ -1,4 +1,5 @@
 import { ResiduosCicloForm, ResumoResiduos } from "./ResiduosCiclo";
+import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { useEffect, useRef, useState } from "react";
 import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
@@ -53,14 +54,15 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida }: {
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
   if (previa) return <PreviaCiclos token={token} revisaoId={inventario.revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} />;
-  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO"}
+  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 10}
     guardarSaida={guardarSaida} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setAtivo(null); setPrevia(true); }} />;
   return <section className="mt-section" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
     <div className="mt-actions"><button onClick={() => setPrevia(true)}>Ver prévia</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length ? <p>Nenhum Ciclo cadastrado.</p> : <div className="mt-inventory-list">{lista.map(ciclo => <article key={ciclo.id}>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3><small>Ciclo {ciclo.numero} · {estadosCiclo[ciclo.estado]}</small><p>{ciclo.pendencias.length} pendências de preenchimento</p></div>
-      <button disabled={ocupado} aria-label={`Retomar Ciclo ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>Retomar preenchimento</button></article>)}</div>}
+      <div className="mt-actions"><button disabled={ocupado} aria-label={`Retomar Ciclo ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 10 ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
+      {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
   </section>;
 }
 

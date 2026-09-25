@@ -136,7 +136,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   const lista = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers });
   expect(lista.ok()).toBeTruthy();
   const ciclo = (await lista.json()).ciclos[0];
-  const documento = { ...ciclo.documento, schemaVersao: 4, contextoAmbiental: {
+  const documento = { ...ciclo.documento, schemaVersao: 10, contextoAmbiental: {
     areaQueimadaHa: { valor: "0.5", unidade: "ha", escala: 6 }, tipoResiduoQueimado: "MAIZE_RESIDUES",
     origens: { areaQueimadaHa: "Medição de área anterior", tipoResiduoQueimado: "Registro de resíduos anterior" },
   } };
@@ -164,7 +164,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
   const salvo = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers });
   const migrado = (await salvo.json()).documento;
-  expect(migrado.schemaVersao).toBe(6);
+  expect(migrado.schemaVersao).toBe(10);
   expect(migrado.contextoAmbiental.areaQueimadaHa).toBeUndefined();
   expect(migrado.contextoAmbiental.tipoResiduoQueimado).toBeUndefined();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-migrada-${testInfo.project.name}.png`) });

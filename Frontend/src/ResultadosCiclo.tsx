@@ -177,7 +177,7 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
     {motor.motivo && <p>{motor.motivo} {motor.orientacao}</p>}
     {motor.dependencias?.length ? <Dependencias dependencias={motor.dependencias} /> : null}
     {snapshot?.erro && <p role="alert" className="mt-error">{snapshot.erro.mensagem} O erro foi registrado; este Ciclo não contribui com {nomesMotor[motor.motor]} na prévia.</p>}
-    {resultado && <ResultadoMotor motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={snapshot?.adaptacao?.composicoesLegadas} />}
+    {resultado && <ResultadoMotor motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={motor.composicoesLegadas ?? snapshot?.adaptacao?.composicoesLegadas} />}
     {snapshot && <ResultadosPorRecorte snapshot={snapshot} />}
     {snapshot && <OrigemResultado snapshot={snapshot} />}
     {snapshot && motor.motor === "OPERACOES_AGRICOLAS" && <OrigemOperacoes snapshot={snapshot} />}

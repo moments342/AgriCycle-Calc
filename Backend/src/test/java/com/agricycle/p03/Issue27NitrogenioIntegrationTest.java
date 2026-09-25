@@ -22,7 +22,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 2).put("nome", "NO2 compartilhado")
+        documento.put("schemaVersao", 10).put("nome", "NO2 compartilhado")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
@@ -78,7 +78,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 2).put("nome", "NO2 bloqueado por Amônia")
+        documento.put("schemaVersao", 10).put("nome", "NO2 bloqueado por Amônia")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText());
         documento.put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
@@ -119,7 +119,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 2).put("nome", "NO2 sem N total de esterco")
+        documento.put("schemaVersao", 10).put("nome", "NO2 sem N total de esterco")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
@@ -153,7 +153,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 4).put("nome", "NO2 com N total de esterco")
+        documento.put("schemaVersao", 10).put("nome", "NO2 com N total de esterco")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
@@ -194,7 +194,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 3).put("nome", "NO2 recortes sem produção")
+        documento.put("schemaVersao", 10).put("nome", "NO2 recortes sem produção")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("5", "ha")));

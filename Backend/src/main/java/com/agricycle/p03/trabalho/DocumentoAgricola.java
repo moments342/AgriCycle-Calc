@@ -161,7 +161,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
     public static DocumentoAgricola vazio() {
-        return new DocumentoAgricola(2, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
+        return new DocumentoAgricola(10, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
     }
 
     public boolean referenciaTalhao(UUID id) {

@@ -397,7 +397,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         String revisao = inventario.path("revisao").path("id").asText();
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode doc = ciclo.path("documento").deepCopy();
-        doc.put("schemaVersao", 7).put("nome", "Seis meses").put("culturaCodigo", "maize")
+        doc.put("schemaVersao", 10).put("nome", "Seis meses").put("culturaCodigo", "maize")
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
         doc.set("area", medida("2", "ha")); doc.set("producao", medida("6", "t"));
         if (territorial) {

@@ -184,7 +184,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token,
                 Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 5).put("nome", "Ciclo carbono").put("culturaCodigo", culturaCodigo)
+        documento.put("schemaVersao", 10).put("nome", "Ciclo carbono").put("culturaCodigo", culturaCodigo)
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("6", "t")));
@@ -226,7 +226,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token,
                 Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 5).put("nome", "Ciclo territorial").put("culturaCodigo", "maize")
+        documento.put("schemaVersao", 10).put("nome", "Ciclo territorial").put("culturaCodigo", "maize")
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("8", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("", "t")));

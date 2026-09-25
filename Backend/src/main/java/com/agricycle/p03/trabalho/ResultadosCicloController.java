@@ -19,6 +19,10 @@ public class ResultadosCicloController {
     public ResultadosCicloService.Conclusao concluir(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
         return resultados.concluir(usuario, id, comando);
     }
+    @PostMapping("/ciclos/{id}/recalculos")
+    public ResultadosCicloService.Conclusao recalcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
+        return resultados.recalcular(usuario, id, comando);
+    }
     @GetMapping("/ciclos/{id}/resultados")
     public List<JsonNode> historico(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return resultados.historico(usuario, id); }
     @GetMapping("/revisoes/{id}/previa")

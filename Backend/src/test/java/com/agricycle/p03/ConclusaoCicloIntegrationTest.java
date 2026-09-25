@@ -283,7 +283,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
 
     private ObjectNode documento(JsonNode ciclo, JsonNode inventario) {
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 2).put("nome", "Safra").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
+        documento.put("schemaVersao", 10).put("nome", "Safra").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados").get(0).path("codigo").asText());
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("6", "t")));

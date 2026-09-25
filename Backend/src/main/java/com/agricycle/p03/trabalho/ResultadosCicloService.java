@@ -21,7 +21,8 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final String GRAFO = "mvp-pestlci-manual-v1";
+    private static final String GRAFO = AtualidadeResultados.VERSAO_GRAFO;
+    private final AtualidadeResultados atualidade;
     private static final List<String> MOTORES = List.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC", "FOSFORO_AGUA", "METAIS_PESADOS", "OPERACOES_AGRICOLAS", "PESTICIDAS_PESTLCI");
     private static final List<String> NAO_INTEGRADAS = List.of();
     private final ExecucaoPestLciCiclo executorPestLci;
@@ -53,7 +54,8 @@ public class ResultadosCicloService {
             AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci) {
+            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade) {
+        this.atualidade = atualidade;
         this.executorPestLci = executorPestLci;
         this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
@@ -67,22 +69,43 @@ public class ResultadosCicloService {
 
     @Transactional
     public Conclusao concluir(UsuarioAutenticado usuario, UUID cicloId, ResultadosCicloController.Concluir comando) {
-        return comandos.executar(usuario, comando.chaveIdempotente(), "CONCLUIR_CICLO/" + cicloId, comando, Conclusao.class, () -> {
+        return calcular(usuario, cicloId, comando, false);
+    }
+    @Transactional
+    public Conclusao recalcular(UsuarioAutenticado usuario, UUID cicloId, ResultadosCicloController.Concluir comando) {
+        return calcular(usuario, cicloId, comando, true);
+    }
+    private Conclusao calcular(UsuarioAutenticado usuario, UUID cicloId, ResultadosCicloController.Concluir comando, boolean recalculo) {
+        String acao = recalculo ? "RECALCULAR_CICLO" : "CONCLUIR_CICLO";
+        return comandos.executar(usuario, comando.chaveIdempotente(), acao + "/" + cicloId, comando, Conclusao.class, () -> {
             var revisao = ciclos.revisaoDoCiclo(usuario, cicloId, true);
             var ciclo = ciclos.obter(usuario, cicloId);
-            if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
+            if (!(recalculo ? "CONCLUIDO" : "RASCUNHO").equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
                 throw new ApiException(HttpStatus.CONFLICT, "Ciclo ou Revisão mudou. Confira os dados antes de concluir.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
+            var anteriores = ultimasAvaliacoes(cicloId);
+            var documentoAtual = json.valueToTree(ciclo.documento());
+            Set<String> afetados = new LinkedHashSet<>();
+            for (String motor : MOTORES) {
+                var anterior = anteriores.get(motor);
+                if (anterior == null || !Set.of("ATUAL", "NAO_APLICAVEL").contains(anterior.path("situacao").asText())
+                        || !atualidade.corresponde(anterior, motor, documentoAtual, revisao.contexto())) afetados.add(motor);
+            }
+            var executar = atualidade.fecharDependentes(afetados);
+            if (recalculo && executar.isEmpty())
+                throw new ApiException(HttpStatus.CONFLICT, "Todos os motores aplicáveis já estão atuais. Não há resultados para recalcular.");
             UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
             UUID no2Id = UUID.randomUUID(), n2oId = UUID.randomUUID();
             UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
             UUID operacoesId = UUID.randomUUID();
+            if (!executar.contains("AMONIA")) amoniaId = snapshotId(anteriores.get("AMONIA"));
+            if (!executar.contains("NITRATE_LEACHING")) nitrateId = snapshotId(anteriores.get("NITRATE_LEACHING"));
             Instant instante = Instant.now();
             AdaptadorAmoniaCiclo.Plano planoAmonia = null;
             ExecucaoAmoniaCiclo.Tentativa amonia;
             try {
                 planoAmonia = adaptador.planejar(ciclo.documento(), revisao);
-                amonia = executor.executar(planoAmonia);
+                amonia = executar.contains("AMONIA") ? executor.executar(planoAmonia) : restaurarAmonia(snapshot(amoniaId), planoAmonia);
             } catch (ApiException erro) {
                 if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
                 amonia = new ExecucaoAmoniaCiclo.Tentativa(null, erro.getMessage(), List.of());
@@ -92,19 +115,21 @@ public class ResultadosCicloService {
             try {
                 planoNitrogenio = adaptadorNitrogenio.planejar(ciclo.documento(), revisao);
                 nitrogenio = executorNitrogenio.executar(planoNitrogenio, amonia,
-                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)));
+                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
+                        executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId), executar.contains("N2O_AR"));
             } catch (ApiException erro) {
                 if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
                 nitrogenio = executorNitrogenio.executar(null, amonia,
-                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)));
+                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
+                        executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId), executar.contains("N2O_AR"));
             }
             ExecucaoNo2Ciclo.MotorExecucao no2 = null;
-            if (planoAmonia != null && amonia.resultado() != null && adaptadorNo2.aplicavel(ciclo.documento()))
+            if (executar.contains("NO2") && planoAmonia != null && amonia.resultado() != null && adaptadorNo2.aplicavel(ciclo.documento()))
                 no2 = executorNo2.executar(planoAmonia, amonia, ciclo.documento());
             AdaptadorCarbonUptakeCiclo.Plano planoCarbon = null;
             ExecucaoCarbonoCiclo.MotorExecucao carbon = null;
             boolean carbonDeclarado = ciclo.documento().contextoAmbiental() != null;
-            if (carbonDeclarado) {
+            if (executar.contains("CARBON_UPTAKE") && carbonDeclarado) {
                 try {
                     planoCarbon = adaptadorCarbon.planejar(ciclo.documento(), revisao);
                     if (planoCarbon != null) carbon = executorCarbono.executarCarbon(planoCarbon);
@@ -114,7 +139,7 @@ public class ResultadosCicloService {
             }
             AdaptadorCo2FossilCiclo.Plano planoCo2 = null;
             ExecucaoCarbonoCiclo.MotorExecucao co2 = null;
-            try {
+            if (executar.contains("CO2_FOSSIL")) try {
                 planoCo2 = adaptadorCo2.planejar(ciclo.documento(), revisao);
                 if (planoCo2 != null) co2 = executorCarbono.executarCo2(planoCo2);
             } catch (ApiException | IllegalArgumentException erro) {
@@ -124,7 +149,7 @@ public class ResultadosCicloService {
             ExecucaoCarbonoCiclo.MotorExecucao luc = null;
             boolean lucDeclarado = ciclo.documento().contextoCarbono() != null
                     && ciclo.documento().contextoCarbono().lucBrluc() != null;
-            if (lucDeclarado) {
+            if (executar.contains("LUC_BRLUC") && lucDeclarado) {
                 try {
                     planoLuc = adaptadorLuc.planejar(ciclo.documento(), revisao);
                     if (planoLuc != null) luc = executorCarbono.executarLuc(planoLuc);
@@ -133,8 +158,8 @@ public class ResultadosCicloService {
                 }
             }
             AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
-            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa;
-            try {
+            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa = executorBiomassa.executar(null);
+            if (executar.contains("BIOMASSA_QUEIMADA")) try {
                 planoBiomassa = adaptadorBiomassa.planejar(ciclo.documento(), revisao);
                 biomassa = executorBiomassa.executar(planoBiomassa);
             } catch (ApiException | IllegalArgumentException erro) {
@@ -142,15 +167,15 @@ public class ResultadosCicloService {
                         null, json.createArrayNode(), List.of(), null, erro.getMessage(), false);
             }
             AdaptadorErosaoCiclo.Plano contextoErosao = null;
-            ExecucaoMotorCiclo fosforo;
+            ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", AtualidadeResultados.versaoMotor("FOSFORO_AGUA"), "Avaliação preservada.");
             try {
                 contextoErosao = adaptadorErosao.planejar(ciclo.documento(), revisao);
-                fosforo = executorFosforo.executar(adaptadorErosao.paraFosforo(contextoErosao));
+                if (executar.contains("FOSFORO_AGUA")) fosforo = executorFosforo.executar(adaptadorErosao.paraFosforo(contextoErosao));
             } catch (ApiException | IllegalArgumentException erro) {
                 fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua.VERSAO, erro.getMessage());
             }
-            ExecucaoMotorCiclo metais;
-            try {
+            ExecucaoMotorCiclo metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", AtualidadeResultados.versaoMotor("METAIS_PESADOS"), "Avaliação preservada.");
+            if (executar.contains("METAIS_PESADOS")) try {
                 metais = executorMetais.executar(adaptadorMetais.planejar(ciclo.documento(), revisao, contextoErosao));
             } catch (ApiException | IllegalArgumentException erro) {
                 metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, erro.getMessage());
@@ -160,7 +185,7 @@ public class ResultadosCicloService {
             OperacoesAgricolasResultado operacoes = null;
             String erroOperacoes = null;
             boolean operacoesInvocadas = false;
-            if (operacoesDeclaradas) {
+            if (executar.contains("OPERACOES_AGRICOLAS") && operacoesDeclaradas) {
                 try {
                     planoOperacoes = adaptadorOperacoes.planejar(ciclo.documento());
                     if (planoOperacoes != null) {
@@ -177,8 +202,8 @@ public class ResultadosCicloService {
                     erroOperacoes = erro.getMessage();
                 }
             }
-            var pestLci = executorPestLci.executar(ciclo.documento(), revisao);
-            if (pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
+            var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
+            if (anteriores.isEmpty() && pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
                     && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal() && !operacoesInvocadas
                     && (ciclo.documento().residuosSolidos() == null || ciclo.documento().residuosSolidos().isEmpty()))
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -189,65 +214,147 @@ public class ResultadosCicloService {
             long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
             var lote = novoLote(loteId, ciclo, revisao, usuario, comando, documentoVersao, instante);
             lote.set("declaracoesAmbientais", ProjecaoResiduos.registrar(json, ciclo, revisao));
+            lote.set("assinaturaDeclaracoes", atualidade.assinaturaDeclaracoes(documentoAtual, revisao.contexto()));
             jdbc.update("insert into lotes_calculo (id, ciclo_id, revisao_id, documento_versao, ciclo_versao, dados) values (?, ?, ?, ?, ?, ?)", loteId, cicloId, revisao.id(), documentoVersao, ciclo.versao() + 1, escrever(lote));
             List<UUID> snapshots = new ArrayList<>();
-            if (planoAmonia != null) {
-                salvarSnapshot(projector.snapshot(amoniaId, loteId, usuario.id(), instante, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado(), amonia.erro(), amonia.subexecucoes()));
-                snapshots.add(amoniaId);
-                if (amonia.resultado() != null) salvarContribuicao(projector.contribuicao(amoniaId, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado().totalKgNh3Talhao()));
+            if (executar.contains("AMONIA")) {
+                if (planoAmonia != null) {
+                    salvarSnapshot(projector.snapshot(amoniaId, loteId, usuario.id(), instante, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado(), amonia.erro(), amonia.subexecucoes()));
+                    snapshots.add(amoniaId);
+                    if (amonia.resultado() != null) salvarContribuicao(projector.contribuicao(amoniaId, ciclo, revisao, planoAmonia.consolidado(), amonia.resultado().totalKgNh3Talhao()));
+                }
+                salvarAvaliacao(loteId, "AMONIA", planoAmonia != null, amonia.resultado() != null, amonia.erro(), planoAmonia == null ? null : amoniaId, json.createArrayNode());
             }
-            salvarAvaliacao(loteId, "AMONIA", planoAmonia != null, amonia.resultado() != null, amonia.erro(), planoAmonia == null ? null : amoniaId, json.createArrayNode());
             var depAmonia = dependenciaAmonia(planoAmonia == null ? null : amoniaId, amonia);
-            if (no2 != null) registrarMotor(no2Id, loteId, usuario.id(), instante, ciclo, revisao, "NO2", no2.versaoMotor(), no2.adaptacao(), no2.resultado(), no2.erro(), no2.invocacaoReal(), completarDependencias(no2.dependencias(), depAmonia), no2.subexecucoes(), snapshots);
-            else salvarAvaliacao(loteId, "NO2", false, false, "NO₂ depende de Amônia válida no mesmo escopo. " + Objects.toString(amonia.erro(), ""), null, depAmonia);
-            registrarNitrogenio(nitrateId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.nitrate(), snapshots, json.createArrayNode());
+            if (executar.contains("NO2")) {
+                if (no2 != null) registrarMotor(no2Id, loteId, usuario.id(), instante, ciclo, revisao, "NO2", no2.versaoMotor(), no2.adaptacao(), no2.resultado(), no2.erro(), no2.invocacaoReal(), completarDependencias(no2.dependencias(), depAmonia), no2.subexecucoes(), snapshots);
+                else salvarAvaliacao(loteId, "NO2", false, false, "NO₂ depende de Amônia válida no mesmo escopo. " + Objects.toString(amonia.erro(), ""), null, depAmonia);
+            }
+            if (executar.contains("NITRATE_LEACHING")) {
+                registrarNitrogenio(nitrateId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.nitrate(), snapshots, json.createArrayNode());
+            }
             var depsN2o = depAmonia.deepCopy();
             var depNitrate = depsN2o.addObject().put("motor", "NITRATE_LEACHING").put("versaoMotor", MotorNitrateLeaching.VERSAO)
                     .put("campo", "resultado.nitratoTotalTecnicoKgNo3TalhaoAno").put("unidade", "kg NO3/ano").put("baseTemporal", "ANUAL")
                     .put("situacao", nitrogenio.nitrate().resultado() != null ? "ATUAL" : "BLOQUEADO");
             if (nitrogenio.nitrate().invocacaoReal()) depNitrate.put("snapshotId", nitrateId.toString());
-            registrarNitrogenio(n2oId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.n2o(), snapshots, depsN2o);
-            if (carbon != null) registrarMotor(carbonId, loteId, usuario.id(), instante, ciclo, revisao, carbon.motor(), carbon.versaoMotor(), carbon.adaptacao(), carbon.resultado(), carbon.erro(), carbon.invocacaoReal(), json.createArrayNode(), carbon.subexecucoes(), snapshots);
-            else if (carbonDeclarado) salvarAvaliacao(loteId, "CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Não há contexto de Carbon Uptake aplicável neste Documento.", null, json.createArrayNode());
-            else salvarAvaliacao(loteId, "CARBON_UPTAKE", false, false, "Informe o contexto de produção fresca e sua fonte.", null, json.createArrayNode());
-            if (co2 != null) registrarMotor(co2Id, loteId, usuario.id(), instante, ciclo, revisao, co2.motor(), co2.versaoMotor(), co2.adaptacao(), co2.resultado(), co2.erro(), co2.invocacaoReal(), json.createArrayNode(), co2.subexecucoes(), snapshots);
-            else if (adaptadorCo2.ausenciaDeclarada(ciclo.documento(), revisao)) salvarAvaliacao(loteId, "CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
-            else salvarAvaliacao(loteId, "CO2_FOSSIL", false, false, "Informe uma fonte de CO2 fóssil ou declare sua ausência.", null, json.createArrayNode());
-            if (luc != null) registrarMotor(lucId, loteId, usuario.id(), instante, ciclo, revisao, luc.motor(), luc.versaoMotor(), luc.adaptacao(), luc.resultado(), luc.erro(), luc.invocacaoReal(), json.createArrayNode(), luc.subexecucoes(), snapshots);
-            else salvarAvaliacao(loteId, "LUC_BRLUC", false, false, "Informe uma taxa externa BRLUC ou declare o dado pendente.", null, json.createArrayNode());
-            if (biomassa.invocacaoReal()) {
-                if (biomassa.adaptacao() != null)
-                    biomassa.adaptacao().set("composicoesLegadas", projector.composicoesLegadas(
-                            ciclo, no2 == null ? null : no2.resultado(), no2 != null && no2.invocacaoReal() ? no2Id : null,
-                            nitrogenio.n2o().resultado(), nitrogenio.n2o().invocacaoReal() ? n2oId : null,
-                            biomassa.resultado(), biomassaId, biomassa.adaptacao()));
-                registrarMotor(biomassaId, loteId, usuario.id(), instante, ciclo, revisao, biomassa.motor(), biomassa.versaoMotor(), biomassa.adaptacao(), biomassa.resultado(), biomassa.erro(), true, json.createArrayNode(), biomassa.subexecucoes(), snapshots);
-            } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
-                salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", "NAO_APLICAVEL", false, false, "A ocorrência de queima foi declarada como não ocorrida.", null, json.createArrayNode());
-            } else {
-                salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", false, false, biomassa.erro() == null ? "Informe uma ocorrência canônica de queima para calcular Biomassa queimada." : biomassa.erro(), null, json.createArrayNode());
+            if (executar.contains("N2O_AR")) {
+                registrarNitrogenio(n2oId, loteId, usuario.id(), instante, ciclo, revisao, nitrogenio.n2o(), snapshots, depsN2o);
             }
-            registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, fosforo.motor(), fosforo.versaoMotor(), fosforo.adaptacao(), fosforo.resultado(), fosforo.erro(), fosforo.invocacaoReal(), json.createArrayNode(), fosforo.subexecucoes(), snapshots);
-            registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, metais.motor(), metais.versaoMotor(), metais.adaptacao(), metais.resultado(), metais.erro(), metais.invocacaoReal(), json.createArrayNode(), metais.subexecucoes(), snapshots);
-            if (planoOperacoes != null)
-                registrarMotor(operacoesId, loteId, usuario.id(), instante, ciclo, revisao, "OPERACOES_AGRICOLAS", MotorOperacoesAgricolas.VERSAO,
-                        planoOperacoes.adaptacao(), operacoes, erroOperacoes, operacoesInvocadas, json.createArrayNode(), List.of(), snapshots);
-            else if (operacoesDeclaradas)
-                salvarAvaliacao(loteId, "OPERACOES_AGRICOLAS", false, false,
-                        erroOperacoes == null ? "Operações agrícolas não puderam ser adaptadas." : erroOperacoes,
-                        null, json.createArrayNode());
-            else
-                salvarAvaliacao(loteId, "OPERACOES_AGRICOLAS", "NAO_APLICAVEL", false, false,
-                        "O Documento não declarou operações agrícolas.", null, json.createArrayNode());
-            if (pestLci != null) registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao,
-                    pestLci.motor(), pestLci.versaoMotor(), pestLci.adaptacao(), pestLci.resultado(), pestLci.erro(), pestLci.invocacaoReal(),
-                    json.createArrayNode(), List.of(), snapshots);
-            else salvarAvaliacao(loteId, ExecucaoPestLciCiclo.MOTOR, "NAO_APLICAVEL", false, false,
-                    "Não há aplicações de defensivos declaradas.", null, json.createArrayNode());
+            if (executar.contains("CARBON_UPTAKE")) {
+                if (carbon != null) registrarMotor(carbonId, loteId, usuario.id(), instante, ciclo, revisao, carbon.motor(), carbon.versaoMotor(), carbon.adaptacao(), carbon.resultado(), carbon.erro(), carbon.invocacaoReal(), json.createArrayNode(), carbon.subexecucoes(), snapshots);
+                else if (carbonDeclarado) salvarAvaliacao(loteId, "CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Não há contexto de Carbon Uptake aplicável neste Documento.", null, json.createArrayNode());
+                else salvarAvaliacao(loteId, "CARBON_UPTAKE", false, false, "Informe o contexto de produção fresca e sua fonte.", null, json.createArrayNode());
+            }
+            if (executar.contains("CO2_FOSSIL")) {
+                if (co2 != null) registrarMotor(co2Id, loteId, usuario.id(), instante, ciclo, revisao, co2.motor(), co2.versaoMotor(), co2.adaptacao(), co2.resultado(), co2.erro(), co2.invocacaoReal(), json.createArrayNode(), co2.subexecucoes(), snapshots);
+                else if (adaptadorCo2.ausenciaDeclarada(ciclo.documento(), revisao)) salvarAvaliacao(loteId, "CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
+                else salvarAvaliacao(loteId, "CO2_FOSSIL", false, false, "Informe uma fonte de CO2 fóssil ou declare sua ausência.", null, json.createArrayNode());
+            }
+            if (executar.contains("LUC_BRLUC")) {
+                if (luc != null) registrarMotor(lucId, loteId, usuario.id(), instante, ciclo, revisao, luc.motor(), luc.versaoMotor(), luc.adaptacao(), luc.resultado(), luc.erro(), luc.invocacaoReal(), json.createArrayNode(), luc.subexecucoes(), snapshots);
+                else salvarAvaliacao(loteId, "LUC_BRLUC", false, false, "Informe uma taxa externa BRLUC ou declare o dado pendente.", null, json.createArrayNode());
+            }
+            if (executar.contains("BIOMASSA_QUEIMADA")) {
+                if (biomassa.invocacaoReal()) {
+                    if (biomassa.adaptacao() != null)
+                        biomassa.adaptacao().set("composicoesLegadas", projector.composicoesLegadas(
+                                ciclo, executar.contains("NO2") ? no2 == null ? null : no2.resultado() : resultado(snapshot(snapshotId(anteriores.get("NO2"))), No2Resultado.class),
+                                executar.contains("NO2") ? no2 != null && no2.invocacaoReal() ? no2Id : null : snapshotId(anteriores.get("NO2")),
+                                executar.contains("N2O_AR") ? nitrogenio.n2o().resultado() : resultado(snapshot(snapshotId(anteriores.get("N2O_AR"))), N2OArResultado.class),
+                                executar.contains("N2O_AR") ? nitrogenio.n2o().invocacaoReal() ? n2oId : null : snapshotId(anteriores.get("N2O_AR")),
+                                biomassa.resultado(), biomassaId, biomassa.adaptacao()));
+                    registrarMotor(biomassaId, loteId, usuario.id(), instante, ciclo, revisao, biomassa.motor(), biomassa.versaoMotor(), biomassa.adaptacao(), biomassa.resultado(), biomassa.erro(), true, json.createArrayNode(), biomassa.subexecucoes(), snapshots);
+                } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
+                    salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", "NAO_APLICAVEL", false, false, "A ocorrência de queima foi declarada como não ocorrida.", null, json.createArrayNode());
+                } else {
+                    salvarAvaliacao(loteId, "BIOMASSA_QUEIMADA", false, false, biomassa.erro() == null ? "Informe uma ocorrência canônica de queima para calcular Biomassa queimada." : biomassa.erro(), null, json.createArrayNode());
+                }
+            }
+            if (executar.contains("FOSFORO_AGUA")) {
+                registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, fosforo.motor(), fosforo.versaoMotor(), fosforo.adaptacao(), fosforo.resultado(), fosforo.erro(), fosforo.invocacaoReal(), json.createArrayNode(), fosforo.subexecucoes(), snapshots);
+            }
+            if (executar.contains("METAIS_PESADOS")) {
+                registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao, metais.motor(), metais.versaoMotor(), metais.adaptacao(), metais.resultado(), metais.erro(), metais.invocacaoReal(), json.createArrayNode(), metais.subexecucoes(), snapshots);
+            }
+            if (executar.contains("OPERACOES_AGRICOLAS")) {
+                if (planoOperacoes != null)
+                    registrarMotor(operacoesId, loteId, usuario.id(), instante, ciclo, revisao, "OPERACOES_AGRICOLAS", MotorOperacoesAgricolas.VERSAO,
+                            planoOperacoes.adaptacao(), operacoes, erroOperacoes, operacoesInvocadas, json.createArrayNode(), List.of(), snapshots);
+                else if (operacoesDeclaradas)
+                    salvarAvaliacao(loteId, "OPERACOES_AGRICOLAS", false, false,
+                            erroOperacoes == null ? "Operações agrícolas não puderam ser adaptadas." : erroOperacoes,
+                            null, json.createArrayNode());
+                else
+                    salvarAvaliacao(loteId, "OPERACOES_AGRICOLAS", "NAO_APLICAVEL", false, false,
+                            "O Documento não declarou operações agrícolas.", null, json.createArrayNode());
+            }
+            if (executar.contains("PESTICIDAS_PESTLCI")) {
+                if (pestLci != null) registrarMotor(UUID.randomUUID(), loteId, usuario.id(), instante, ciclo, revisao,
+                        pestLci.motor(), pestLci.versaoMotor(), pestLci.adaptacao(), pestLci.resultado(), pestLci.erro(), pestLci.invocacaoReal(),
+                        json.createArrayNode(), List.of(), snapshots);
+                else salvarAvaliacao(loteId, ExecucaoPestLciCiclo.MOTOR, "NAO_APLICAVEL", false, false,
+                        "Não há aplicações de defensivos declaradas.", null, json.createArrayNode());
+            }
+            for (String motor : MOTORES) {
+                ObjectNode avaliacao;
+                if (!executar.contains(motor)) {
+                    avaliacao = anteriores.get(motor).deepCopy();
+                    jdbc.update("insert into avaliacoes_aplicabilidade (lote_id, motor, dados) values (?, ?, ?)", loteId, motor, escrever(avaliacao));
+                } else {
+                    avaliacao = (ObjectNode) jdbc.queryForObject("select dados from avaliacoes_aplicabilidade where lote_id = ? and motor = ?", (rs, n) -> ler(rs.getString(1)), loteId, motor);
+                }
+                avaliacao.set("assinatura", atualidade.assinatura(motor, documentoAtual, revisao.contexto()));
+                jdbc.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = ?", escrever(avaliacao), loteId, motor);
+            }
+            Map<String, JsonNode> parcelasAtuais = new HashMap<>();
+            jdbc.query("select motor, dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> {
+                var id = snapshotId(ler(rs.getString(2)));
+                if (id != null) parcelasAtuais.put(rs.getString(1), snapshot(id));
+            }, loteId);
+            var composicoes = composicoesAtuais(ciclo, parcelasAtuais);
+            if (composicoes != null) lote.set("composicoesLegadas", composicoes);
+            jdbc.update("update lotes_calculo set dados = ? where id = ?", escrever(lote), loteId);
             var concluido = ciclos.concluir(usuario, ciclo, revisao);
-            comandos.auditar(cicloId, "CONCLUIR_CICLO", usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotIds", snapshots));
+            comandos.auditar(cicloId, acao, usuario.id(), ciclo.versao(), concluido.versao(), Map.of("loteId", loteId, "snapshotIds", snapshots));
             return new Conclusao(concluido, lote);
         });
+    }
+
+    private <T> T resultado(JsonNode snapshot, Class<T> tipo) {
+        return snapshot != null && "ATUAL".equals(snapshot.path("situacao").asText()) && snapshot.hasNonNull("resultado")
+                ? json.convertValue(snapshot.path("resultado"), tipo) : null;
+    }
+    private ObjectNode composicoesAtuais(CiclosService.Ciclo ciclo, Map<String, JsonNode> parcelas) {
+        var biomassa = parcelas.get("BIOMASSA_QUEIMADA");
+        if (biomassa == null) return null;
+        var no2 = parcelas.get("NO2"); var n2o = parcelas.get("N2O_AR");
+        return projector.composicoesLegadas(ciclo, resultado(no2, No2Resultado.class), idDoSnapshot(no2),
+                resultado(n2o, N2OArResultado.class), idDoSnapshot(n2o), resultado(biomassa, BiomassaQueimadaResultado.class),
+                idDoSnapshot(biomassa), (ObjectNode) biomassa.path("adaptacao"));
+    }
+    private UUID idDoSnapshot(JsonNode snapshot) { return snapshot == null ? null : UUID.fromString(snapshot.path("id").asText()); }
+
+    private Map<String, JsonNode> ultimasAvaliacoes(UUID cicloId) {
+        var lotes = jdbc.query("select id from lotes_calculo where ciclo_id = ? order by ciclo_versao desc fetch first 1 row only", (rs, n) -> rs.getObject(1, UUID.class), cicloId);
+        Map<String, JsonNode> avaliacoes = new LinkedHashMap<>();
+        if (!lotes.isEmpty()) jdbc.query("select motor, dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { avaliacoes.put(rs.getString(1), ler(rs.getString(2))); }, lotes.get(0));
+        return avaliacoes;
+    }
+    private UUID snapshotId(JsonNode avaliacao) {
+        return avaliacao != null && avaliacao.hasNonNull("snapshotId") ? UUID.fromString(avaliacao.path("snapshotId").asText()) : null;
+    }
+    private JsonNode snapshot(UUID id) {
+        return id == null ? null : jdbc.queryForObject("select dados from snapshots_motor where id = ?", (rs, n) -> ler(rs.getString(1)), id);
+    }
+    private ExecucaoAmoniaCiclo.Tentativa restaurarAmonia(JsonNode snapshot, AdaptadorAmoniaCiclo.Plano plano) {
+        List<ExecucaoAmoniaCiclo.Subexecucao> subexecucoes = new ArrayList<>();
+        for (int i = 0; i < plano.recortes().size(); i++) {
+            var recorte = plano.recortes().get(i);
+            var resultado = json.convertValue(snapshot.path("subexecucoes").get(i).path("resultado"), com.agricycle.p03.emissoes.amonia.AmoniaResultado.class);
+            subexecucoes.add(new ExecucaoAmoniaCiclo.Subexecucao(recorte.etapaId(), recorte.talhaoId(), recorte.adaptacao(), "ATUAL", resultado, null));
+        }
+        return new ExecucaoAmoniaCiclo.Tentativa(json.convertValue(snapshot.path("resultado"), com.agricycle.p03.emissoes.amonia.AmoniaResultado.class), null, List.copyOf(subexecucoes));
     }
 
     private DiagnosticoOperacoes diagnosticoOperacoes(OperacoesAgricolasResultado resultado) {
@@ -286,9 +393,10 @@ public class ResultadosCicloService {
                 .put("CARBON_UPTAKE", AdaptadorCarbonUptakeCiclo.VERSAO).put("CO2_FOSSIL", AdaptadorCo2FossilCiclo.VERSAO).put("LUC_BRLUC", AdaptadorLucBrlucCiclo.VERSAO).put("FOSFORO_AGUA", AdaptadorErosaoCiclo.VERSAO).put("METAIS_PESADOS", AdaptadorMetaisCiclo.VERSAO)
                 .put("OPERACOES_AGRICOLAS", AdaptadorOperacoesCiclo.VERSAO);
         var dependencias = lote.putObject("dependencias");
-        dependencias.putArray("AMONIA"); dependencias.putArray("NITRATE_LEACHING"); dependencias.putArray("NO2").add("AMONIA"); dependencias.putArray("N2O_AR").add("AMONIA").add("NITRATE_LEACHING");
-        dependencias.putArray("BIOMASSA_QUEIMADA");
-        dependencias.putArray("CARBON_UPTAKE"); dependencias.putArray("CO2_FOSSIL"); dependencias.putArray("LUC_BRLUC"); dependencias.putArray("FOSFORO_AGUA"); dependencias.putArray("METAIS_PESADOS"); dependencias.putArray("OPERACOES_AGRICOLAS");
+        MOTORES.forEach(motor -> dependencias.set(motor, json.valueToTree(AtualidadeResultados.DEPENDENCIAS.getOrDefault(motor, List.of()))));
+        lote.set("consumidoresVersionados", json.valueToTree(AtualidadeResultados.DEPENDENCIAS));
+        lote.putObject("projecoesVersionadas").put("versao", "composicoes-legadas-v2")
+                .set("dependencias", json.valueToTree(Map.of("D798", List.of("NO2", "BIOMASSA_QUEIMADA"), "D797", List.of("N2O_AR", "BIOMASSA_QUEIMADA"))));
         var catalogos = lote.putObject("versoesCatalogos").put("fatoresRegionais", revisao.contexto().path("versaoRegional").asText());
         ((ObjectNode) lote.path("versoesMotores")).put(ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO);
         ((ObjectNode) lote.path("versoesAdaptadores")).put(ExecucaoPestLciCiclo.MOTOR, ExecucaoPestLciCiclo.VERSAO);
@@ -382,7 +490,7 @@ public class ResultadosCicloService {
         List<String> capacidadesNaoIntegradas = new ArrayList<>(NAO_INTEGRADAS);
         for (var ciclo : resumo) {
             if ("DESCARTADO".equals(ciclo.estado())) continue;
-            List<JsonNode> lotes = jdbc.query("select l.dados from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' and l.ciclo_versao = c.versao and l.documento_versao = c.documento_versao", (rs, n) -> ler(rs.getString(1)), ciclo.id());
+            List<JsonNode> lotes = jdbc.query("select l.dados from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' order by l.ciclo_versao desc fetch first 1 row only", (rs, n) -> ler(rs.getString(1)), ciclo.id());
             boolean anteriorAoPestLci = !lotes.isEmpty() && !lotes.get(0).path("versoesMotores").has(ExecucaoPestLciCiclo.MOTOR);
             String capacidadeAnterior = "PestLCI não avaliado em conclusões anteriores";
             if (anteriorAoPestLci && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
@@ -394,15 +502,28 @@ public class ResultadosCicloService {
             }, ciclo.id());
             if (!lotes.isEmpty()) {
                 UUID loteId = UUID.fromString(lotes.get(0).path("id").asText());
-                lotes.get(0).path("declaracoesAmbientais").forEach(d -> {
+                var documento = json.valueToTree(ciclos.obter(usuario, ciclo.id()).documento());
+                boolean declaracoesAtuais = !"RASCUNHO".equals(revisao.estado()) || !lotes.get(0).has("assinaturaDeclaracoes")
+                        || lotes.get(0).path("assinaturaDeclaracoes").equals(atualidade.assinaturaDeclaracoes(documento, revisao.contexto()));
+                lotes.get(0).path("declaracoesAmbientais").forEach(original -> {
+                    ObjectNode d = original.deepCopy();
+                    if (!declaracoesAtuais) { d.remove("contribuicao"); d.put("situacao", "DESATUALIZADO").put("bloqueiaPublicacao", true); }
                     if (d.has("contribuicao")) contribuicoes.add(d.path("contribuicao")); else declaracoes.add(d);
                 });
-                jdbc.query("select dados from snapshots_motor where lote_id = ?", rs -> {
-                    JsonNode s = ler(rs.getString(1)); snapshots.put(s.path("motor").asText(), s);
-                    if ("ATUAL".equals(s.path("situacao").asText()) && revisao.contexto().equals(s.path("contextoRevisao")))
-                        contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), UUID.fromString(s.path("id").asText())));
-                }, loteId);
                 jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { JsonNode a = ler(rs.getString(1)); avaliacoes.put(a.path("motor").asText(), a); }, loteId);
+                for (var entry : avaliacoes.entrySet()) {
+                    var avaliacao = entry.getValue();
+                    var idSnapshot = snapshotId(avaliacao);
+                    JsonNode s = idSnapshot == null ? null : snapshot(idSnapshot);
+                    boolean atual = !"RASCUNHO".equals(revisao.estado()) || atualidade.corresponde(avaliacao, entry.getKey(), documento, revisao.contexto());
+                    // Lotes anteriores ao grafo seletivo seguem válidos apenas com documento e contexto idênticos.
+                    if ("RASCUNHO".equals(revisao.estado()) && !avaliacao.has("assinatura") && s != null) atual = documento.equals(s.path("documento")) && revisao.contexto().equals(s.path("contextoRevisao"));
+                    if (!atual) { ((ObjectNode) avaliacao).put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto ou versão obrigatória mudaram. Recalcule o Ciclo."); continue; }
+                    if (s != null) {
+                        snapshots.put(entry.getKey(), s);
+                        if ("ATUAL".equals(avaliacao.path("situacao").asText())) contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), idSnapshot));
+                    }
+                }
             }
             for (String nome : MOTORES) {
                 // A leitura respeita o grafo congelado; não cria avaliação retroativa no lote histórico.
@@ -416,14 +537,18 @@ public class ResultadosCicloService {
                 } else motor.put("situacao", snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText())
                         .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Não há avaliação deste motor na versão atual do Ciclo.")
                         .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
-                if (snapshot != null) motor.set("snapshotAtual", snapshot);
-                if (snapshot != null && !revisao.contexto().equals(snapshot.path("contextoRevisao"))) {
-                    motor.remove("snapshotAtual"); motor.put("situacao", "DESATUALIZADO").put("motivo", "O contexto mudou desde a tentativa registrada.");
+                if (snapshot != null) {
+                    motor.set("snapshotAtual", snapshot);
+                    if ("BIOMASSA_QUEIMADA".equals(nome)) {
+                        var composicoes = "RASCUNHO".equals(revisao.estado()) ? composicoesAtuais(ciclos.obter(usuario, ciclo.id()), snapshots)
+                                : lotes.get(0).path("composicoesLegadas").isMissingNode() ? snapshot.path("adaptacao").path("composicoesLegadas") : lotes.get(0).path("composicoesLegadas");
+                        motor.set("composicoesLegadas", composicoes);
+                    }
                 }
                 JsonNode ultimoSucesso = ultimosSucessos.get(nome);
                 if (ultimoSucesso != null && !ultimoSucesso.path("id").equals(motor.path("snapshotAtual").path("id"))) {
                     motor.set("ultimoSucessoConhecido", ultimoSucesso);
-                    if (snapshot == null) motor.put("situacao", "DESATUALIZADO");
+                    if (snapshot == null && avaliacao == null) motor.put("situacao", "DESATUALIZADO");
                     historicoExcluido.add(json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", nome)
                             .put("motivo", "O último sucesso não corresponde à versão ou ao contexto corrente do Ciclo.").set("snapshot", ultimoSucesso));
                 }

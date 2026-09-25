@@ -159,7 +159,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token,
                 Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode doc = ciclo.path("documento").deepCopy();
-        doc.put("schemaVersao", 5).put("nome", "Seis meses").put("culturaCodigo", "maize")
+        doc.put("schemaVersao", 10).put("nome", "Seis meses").put("culturaCodigo", "maize")
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
         doc.set("area", objectMapper.valueToTree(medida("2", "ha")));
         doc.set("producao", objectMapper.valueToTree(medida("6", "t")));

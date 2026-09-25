@@ -6,6 +6,8 @@ export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area
 export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
   areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[]; bloqueadoParaEdicao: boolean };
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
+export type ComparacaoContexto = { versaoEsperada: number; comparacao: string; anterior: ContextoInventario; proposto: ContextoInventario;
+  diferencas: { campo: string; anterior: unknown; proposto: unknown }[]; ciclosReabertura: string[] };
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
 export type DadoAmbiental = { valor: string; unidade: string; fonte: string };
 export type Solo = { ph?: string; fonte?: string; teorArgilaPercentual?: DadoAmbiental; carbonoOrganicoSolo?: DadoAmbiental };
@@ -44,6 +46,8 @@ export async function solicitar<T>(token: string, path: string, method = "GET", 
 }
 
 export const trabalhoApi = {
+  compararContexto: (token: string, id: string) => solicitar<ComparacaoContexto>(token, `/revisoes/${id}/atualizacoes-contexto`),
+  adotarContexto: (token: string, id: string, comando: Comando & { comparacao: string }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/atualizacoes-contexto`, "POST", comando),
   arquivarProjeto: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Projeto>(token, `/projetos/${id}/arquivamento`, "POST", comando),
   arquivarFazenda: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}/arquivamento`, "POST", comando),
   arquivarInventario: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Inventario>(token, `/inventarios/${id}/arquivamento`, "POST", comando),

@@ -27,7 +27,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
 
         JsonNode salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         JsonNode documentoPersistido = getOk(caso.caminho(), caso.token()).path("documento");
-        assertThat(salvo.path("documento").path("schemaVersao").asInt()).isEqualTo(6);
+        assertThat(salvo.path("documento").path("schemaVersao").asInt()).isEqualTo(10);
         assertThat(documentoPersistido.path("queima").path("modo").asText()).isEqualTo("CONSOLIDADA");
         assertThat(documentoPersistido.path("queima").path("recortes")).isEmpty();
         assertThat(documentoPersistido.path("queima").path("consolidada").path("declaracao").asText())
@@ -210,7 +210,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .orElseThrow().path("codigo").asText();
 
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 6).put("nome", "Rascunho de queima fora do escopo")
+        documento.put("schemaVersao", 10).put("nome", "Rascunho de queima fora do escopo")
                 .put("culturaCodigo", culturaCodigo).put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("1", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("1", "t")));
@@ -654,7 +654,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .filter(c -> "MAIZE".equals(c.path("perfil_fcr").asText())).findFirst()
                 .orElseThrow().path("codigo").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 6).put("nome", "Queima de milho")
+        documento.put("schemaVersao", 10).put("nome", "Queima de milho")
                 .put("culturaCodigo", culturaCodigo).put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("6", "t")));
@@ -713,7 +713,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .filter(c -> "MAIZE".equals(c.path("perfil_fcr").asText())).findFirst()
                 .orElseThrow().path("codigo").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 6).put("nome", "Queima territorial de milho")
+        documento.put("schemaVersao", 10).put("nome", "Queima territorial de milho")
                 .put("culturaCodigo", culturaCodigo).put("dataInicial", inicio).put("dataFinal", fim);
         documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
         documento.set("producao", objectMapper.valueToTree(medida("6", "t")));

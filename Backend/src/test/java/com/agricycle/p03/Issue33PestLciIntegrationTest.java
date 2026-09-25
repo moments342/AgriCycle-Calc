@@ -269,7 +269,7 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
     @Test
     void consultaLoteAnteriorSemAcrescentarAvaliacaoRetroativaPestLci() throws Exception {
         var f = preparar();
-        f.documento.put("schemaVersao", 8).putArray("etapas");
+        f.documento.put("schemaVersao", 10).putArray("etapas");
         adicionarOperacoes(f.documento);
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
@@ -371,7 +371,7 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         String revisao = inventario.at("/revisao/id").asText();
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 9).put("nome", "Soja Norte MT").put("culturaCodigo", "soybean").put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
+        documento.put("schemaVersao", 10).put("nome", "Soja Norte MT").put("culturaCodigo", "soybean").put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
         documento.put("culturaCodigo", inventario.at("/revisao/contexto/catalogos/culturas/dados/0/codigo").asText());
         documento.set("area", medida("2", "ha")); documento.set("producao", medida("6", "t"));
         if (comTalhoes) {

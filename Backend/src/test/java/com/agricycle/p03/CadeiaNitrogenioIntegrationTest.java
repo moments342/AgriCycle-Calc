@@ -211,7 +211,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         String cultura = java.util.stream.StreamSupport.stream(culturas.spliterator(), false)
                 .filter(c -> "MAIZE".equals(c.path("perfil_fcr").asText())).findFirst().orElseThrow().path("codigo").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 4).put("nome", "Milho").put("culturaCodigo", cultura).put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
+        documento.put("schemaVersao", 10).put("nome", "Milho").put("culturaCodigo", cultura).put("dataInicial", "2026-01-01").put("dataFinal", "2026-06-30");
         documento.set("area", medida("2", "ha")); documento.set("producao", medida("6", "t"));
         var ambiente = documento.putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA").put("tipoResiduoQueimado", "MAIZE_RESIDUES").put("tipoSoloOrganico", "SELECT");
         var origens = ambiente.putObject("origens").put("baseProducao", "Pesagem da produção fresca").put("tipoResiduoQueimado", "Registro da operação de queima").put("tipoSoloOrganico", "Laudo: solo mineral");

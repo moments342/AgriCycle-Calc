@@ -234,7 +234,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
 
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 5).put("nome", "CO2 fossil consolidado")
+        documento.put("schemaVersao", 10).put("nome", "CO2 fossil consolidado")
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
@@ -308,7 +308,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         String revisao = inventario.path("revisao").path("id").asText();
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 5).put("nome", prefixo)
+        documento.put("schemaVersao", 10).put("nome", prefixo)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");

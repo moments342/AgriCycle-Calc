@@ -57,7 +57,7 @@ class ContextoNitrogenioIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void salvaEMigraContextoDoCicloSemAceitarCamposLivres() throws Exception {
+    void salvaContextoDoDocumentoCorrenteSemAceitarCamposLivres() throws Exception {
         String token = tokenUsuario("contexto-ciclo-" + UUID.randomUUID() + "@agricycle.local");
         var fazenda = fazenda(token);
         var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token, preparacao());
@@ -65,7 +65,7 @@ class ContextoNitrogenioIntegrationTest extends IntegrationTestSupport {
                 Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 4);
+        documento.put("schemaVersao", 10);
         documento.putObject("contextoAmbiental").set("irrigacaoMmAno", objectMapper.valueToTree(Map.of("valor", "0", "unidade", "mm/ano", "escala", 6)));
         documento.withObject("/contextoAmbiental").putObject("origens").put("irrigacaoMmAno", "Sem irrigação nesta safra");
         var comando = Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
@@ -75,7 +75,7 @@ class ContextoNitrogenioIntegrationTest extends IntegrationTestSupport {
         documento.withObject("/contextoAmbiental/origens").put("campoInventado", "Não é fonte de um dado reconhecido");
         assertThat(putResponse(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(400);
         var eventos = getOk("/api/trabalho/projetos/" + inventario.path("projetoId").asText() + "/auditoria", token);
-        assertThat(eventos).anySatisfy(e -> assertThat(e.path("acao").asText()).isEqualTo("MIGRAR_DOCUMENTO"));
+        assertThat(eventos).anySatisfy(e -> assertThat(e.path("acao").asText()).isEqualTo("SALVAR_CICLO"));
     }
 
     @Test

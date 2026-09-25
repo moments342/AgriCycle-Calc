@@ -72,6 +72,7 @@ public class ComandosTrabalho {
                 select * from auditoria_trabalho
                 where agregado_id = ? or agregado_id in (select id from fazendas_trabalho where projeto_id = ?)
                     or agregado_id in (select i.id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
+                    or agregado_id in (select r.id from revisoes r join inventarios i on i.id = r.inventario_id join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
                     or agregado_id in (select c.id from ciclos c join revisoes r on r.id = c.revisao_id
                         join inventarios i on i.id = r.inventario_id join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
                 order by instante, id
@@ -83,7 +84,7 @@ public class ComandosTrabalho {
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException("Evento de auditoria ilegível", e);
             }
-        }, projetoId, projetoId, projetoId, projetoId);
+        }, projetoId, projetoId, projetoId, projetoId, projetoId);
         return agruparAutosaves(eventos);
     }
 

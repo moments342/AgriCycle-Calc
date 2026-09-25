@@ -133,6 +133,10 @@ public class CiclosService {
         return inventario.revisao();
     }
 
+    List<UUID> invariantesRompidos(UsuarioAutenticado usuario, InventariosService.Revisao revisao) {
+        return jdbc.query("select id from ciclos where revisao_id = ? and estado = 'CONCLUIDO'", (rs, n) -> rs.getObject(1, UUID.class), revisao.id())
+                .stream().filter(id -> !ler(usuario, id, revisao).pendencias().isEmpty()).toList();
+    }
     private Ciclo ler(UsuarioAutenticado usuario, UUID id, InventariosService.Revisao revisao) {
         return jdbc.queryForObject("select c.*, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", (rs, linha) -> {
             try {
@@ -192,9 +196,65 @@ public class CiclosService {
         atualizarRevisao(ciclo.revisaoId());
         return ler(usuario, ciclo.id(), revisao);
     }
+    @Transactional
+    public Ciclo transicionar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando, String acao, String origem, String destino) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), acao + "/" + id, comando, Ciclo.class, () -> {
+            var revisao = revisaoDoCiclo(usuario, id, true);
+            var ciclo = ler(usuario, id, revisao);
+            conferirVersao(ciclo.versao(), comando.versaoEsperada());
+            if (!origem.equals(ciclo.estado())) throw conflito("Confira o estado do Ciclo. Reabra um Ciclo concluído antes de editar ou descartar.");
+            jdbc.update("update ciclos set estado = ?, versao = versao + 1, atualizado_em = ? where id = ?", destino, OffsetDateTime.now(ZoneOffset.UTC), id);
+            atualizarRevisao(ciclo.revisaoId());
+            comandos.auditar(id, acao, usuario.id(), ciclo.versao(), ciclo.versao() + 1, Map.of("estadoAnterior", origem, "estadoPosterior", destino));
+            return ler(usuario, id, revisao);
+        });
+    }
     private void conferirEditavel(Ciclo ciclo, long esperada) {
         if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
         conferirVersao(ciclo.versao(), esperada);
+        if (ciclo.documento().schemaVersao() < 10) throw conflito("Atualize explicitamente o Documento antes de editar. Os dados anteriores serão preservados.");
+    }
+    @Transactional
+    public Ciclo migrar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "MIGRAR_DOCUMENTO/" + id, comando, Ciclo.class, () -> {
+            var revisao = revisaoDoCiclo(usuario, id, true);
+            var ciclo = ler(usuario, id, revisao);
+            conferirVersao(ciclo.versao(), comando.versaoEsperada());
+            if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.documento().schemaVersao() >= 10)
+                throw conflito("A migração exige um Ciclo reaberto com Documento de versão anterior.");
+            com.fasterxml.jackson.databind.node.ObjectNode documento = json.valueToTree(ciclo.documento());
+            documento.put("schemaVersao", 10);
+            migrarQueimaLegada(documento);
+            persistir(usuario, ciclo, DocumentoAgricola.ler(json, documento), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
+            return ler(usuario, id, revisao);
+        });
+    }
+    private void migrarQueimaLegada(com.fasterxml.jackson.databind.node.ObjectNode documento) {
+        if (documento.hasNonNull("queima") || !documento.hasNonNull("contextoAmbiental")) return;
+        var ambiente = (com.fasterxml.jackson.databind.node.ObjectNode) documento.path("contextoAmbiental");
+        if (!ambiente.hasNonNull("areaQueimadaHa") && !ambiente.hasNonNull("tipoResiduoQueimado")) return;
+        var origens = ambiente.withObject("/origens");
+        String fonte = java.util.stream.Stream.of(origens.path("areaQueimadaHa").asText(""), origens.path("tipoResiduoQueimado").asText(""))
+                .filter(s -> !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining("; "));
+        String area = ambiente.path("areaQueimadaHa").path("valor").asText("");
+        boolean ausencia = false;
+        try { ausencia = !area.isBlank() && new java.math.BigDecimal(area).signum() == 0 && !fonte.isBlank(); }
+        catch (NumberFormatException incompleto) { /* Rascunhos incompletos continuam editáveis com pendência. */ }
+        var queima = documento.putObject("queima").put("modo", "CONSOLIDADA");
+        queima.putArray("recortes");
+        var ocorrencia = queima.putObject("consolidada").put("id", UUID.randomUUID().toString())
+                .put("declaracao", ausencia ? "NAO_OCORREU" : "INFORMADO").put("fonte", fonte);
+        if (!ausencia) {
+            if (ambiente.hasNonNull("areaQueimadaHa")) ocorrencia.set("areaQueimadaHa", ambiente.path("areaQueimadaHa"));
+            String legado = ambiente.path("tipoResiduoQueimado").asText("");
+            for (var tipo : com.agricycle.p03.emissoes.biomassaqueimada.TipoResiduoBiomassa.values())
+                if (tipo.name().equalsIgnoreCase(legado) || tipo.rotulo().equalsIgnoreCase(legado)) ocorrencia.put("tipoResiduo", tipo.name());
+            // Texto sem correspondência segura permanece no documento anterior e na auditoria;
+            // o novo tipo fica pendente, sem inventar uma categoria.
+            // Massa e categoria exigem decisão humana e permanecem nas pendências normais da ocorrência.
+        }
+        ambiente.remove(List.of("areaQueimadaHa", "tipoResiduoQueimado"));
+        origens.remove(List.of("areaQueimadaHa", "tipoResiduoQueimado"));
     }
     private static void conferirVersao(long atual, long esperada) {
         if (atual != esperada) throw conflito("Há alterações no servidor. Compare as versões antes de continuar.");

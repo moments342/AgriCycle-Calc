@@ -228,7 +228,7 @@ test("retoma rascunhos da API preservando a escala e aceitando campos incompleto
   const ciclo = (await lista.json()).ciclos[0];
   const salvar = async (operacoes: unknown, versao: number) => {
     const resposta = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
-      documento: { ...ciclo.documento, schemaVersao: 8, operacoes }, sessaoEdicao: randomUUID(), versaoEsperada: versao, chaveIdempotente: randomUUID(),
+      documento: { ...ciclo.documento, schemaVersao: 10, operacoes }, sessaoEdicao: randomUUID(), versaoEsperada: versao, chaveIdempotente: randomUUID(),
     } });
     expect(resposta.ok(), await resposta.text()).toBeTruthy(); return resposta.json();
   };

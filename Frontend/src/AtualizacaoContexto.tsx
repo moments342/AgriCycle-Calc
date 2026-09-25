@@ -1,0 +1,54 @@
+import { useState } from "react";
+import { Dialogo } from "./Organizacao";
+import { trabalhoApi, type ComparacaoContexto, type Inventario, ErroTrabalho } from "./trabalhoApi";
+import { useComando } from "./useComando";
+
+const nomes: Record<string, string> = { fazenda: "Fazenda", nome: "Nome", produtor: "Produtor", areaTotal: "Área total (ha)", areaProdutiva: "Área produtiva (ha)",
+  regiao: "Região", talhoes: "Talhões", fatoresRegionais: "Fatores regionais", versaoRegional: "Referência regional", catalogos: "Catálogos", culturas: "Culturas",
+  fertilizantes: "Fertilizantes", dados: "Dados", versao: "Versão", fonte: "Fonte", referenciaResiduos: "Referência de resíduos", solo: "Solo", ph: "pH", precipitacao: "Precipitação" };
+function valor(dado: unknown): string {
+  if (dado == null) return "Não informado";
+  if (Array.isArray(dado)) return dado.map(valor).join("; ");
+  if (typeof dado === "object") return Object.entries(dado).filter(([chave]) => !["id", "fazendaId", "projetoId"].includes(chave))
+    .map(([chave, item]) => `${nomes[chave] || chave}: ${valor(item)}`).join(" · ");
+  return String(dado);
+}
+export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado }: {
+  token: string; revisaoId: string; antesDeAbrir: () => Promise<boolean>; onAdotado: (revisao: Inventario["revisao"]) => void;
+}) {
+  const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState("");
+  const [comparacao, setComparacao] = useState<ComparacaoContexto | null>(null), [conflito, setConflito] = useState(false);
+  const comando = useComando();
+  async function comparar() {
+    setOcupado(true); setErro(""); setComparacao(null);
+    try { setComparacao(await trabalhoApi.compararContexto(token, revisaoId)); setConflito(false); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível comparar o contexto."); }
+    finally { setOcupado(false); }
+  }
+  async function adotar() {
+    if (!comparacao || conflito) return;
+    setOcupado(true); setErro("");
+    try {
+      const revisao = await trabalhoApi.adotarContexto(token, revisaoId, comando({ versaoEsperada: comparacao.versaoEsperada, comparacao: comparacao.comparacao }));
+      onAdotado(revisao); setAberto(false);
+    } catch (e) { setErro(e instanceof Error ? e.message : "A confirmação não chegou. Tente novamente."); setConflito(e instanceof ErroTrabalho && e.status === 409); }
+    finally { setOcupado(false); }
+  }
+  return <>
+    <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
+    {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
+      <p>Confira os cadastros e as referências disponíveis. A confirmação preserva o histórico e retira da prévia apenas os resultados afetados.</p>
+      {ocupado && <p role="status">Consultando…</p>}
+      {erro && <p role="alert" className="mt-error">{erro}</p>}
+      {comparacao && (comparacao.diferencas.length ? <>
+        <div className="mt-context-diff">{comparacao.diferencas.map(d => <section key={d.campo}>
+          <h3>{d.campo.split(".").map(p => nomes[p] || p).join(" · ")}</h3>
+          <dl><div><dt>Preservado na Revisão</dt><dd>{valor(d.anterior)}</dd></div><div><dt>Disponível para adoção</dt><dd>{valor(d.proposto)}</dd></div></dl>
+        </section>)}</div>
+        {!!comparacao.ciclosReabertura.length && <p>{comparacao.ciclosReabertura.length} Ciclo(s) serão reabertos porque seus dados deixam de atender ao novo contexto. Confira as pendências após a atualização.</p>}
+        <button className="mt-primary" disabled={ocupado || conflito} onClick={() => void adotar()}>Confirmar atualização</button>
+      </> : <p>O contexto já está atualizado. Nenhum dado foi alterado.</p>)}
+      <button disabled={ocupado} onClick={() => void comparar()}>Comparar novamente</button>
+    </Dialogo>}
+  </>;
+}

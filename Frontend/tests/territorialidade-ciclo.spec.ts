@@ -91,7 +91,7 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   expect(resposta.ok()).toBeTruthy(); const ciclo = await resposta.json();
   const ids: string[] = inventario.revisao.contexto.talhoes.map((t: { id: string }) => t.id);
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
-  const documento = { ...ciclo.documento, schemaVersao: 3, nome: "Comparação territorial", culturaCodigo: inventario.revisao.contexto.catalogos.culturas.dados[0].codigo,
+  const documento = { ...ciclo.documento, schemaVersao: 10, nome: "Comparação territorial", culturaCodigo: inventario.revisao.contexto.catalogos.culturas.dados[0].codigo,
     dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("5", "ha"), producao: medida("", "t"), talhaoIds: ids,
     areasTalhoes: ids.map((talhaoId, i) => ({ talhaoId, area: medida(i === 0 ? "2" : "3", "ha") })),
     producaoTerritorial: { modo: "DISTRIBUIDA", parcelas: ids.map((talhaoId, i) => ({ talhaoId, declaracao: "INFORMADO", quantidade: medida(i === 0 ? "2" : "3", "t") })) },

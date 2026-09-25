@@ -32,7 +32,7 @@ async function preparar(request: APIRequestContext, cenario: "anual" | "curto" |
   }, token);
   const ciclo = await post(request, `/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   const cultura = inventario.revisao.contexto.catalogos.culturas.dados.find((c: { perfil_fcr: string }) => c.perfil_fcr === "MAIZE");
-  const documento = { ...ciclo.documento, schemaVersao: 6, nome: "Conferência territorial", culturaCodigo: cultura.codigo,
+  const documento = { ...ciclo.documento, schemaVersao: 10, nome: "Conferência territorial", culturaCodigo: cultura.codigo,
     dataInicial: "2026-01-01", dataFinal: cenario === "curto" ? "2026-06-30" : "2026-12-31",
     area: medida("2", "ha"), producao: medida("", "t"), talhaoIds: ids,
     areasTalhoes: ids.map(talhaoId => ({ talhaoId, area: medida("1", "ha") })),

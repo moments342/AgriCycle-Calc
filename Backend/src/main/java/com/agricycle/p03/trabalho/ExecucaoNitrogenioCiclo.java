@@ -74,15 +74,22 @@ class ExecucaoNitrogenioCiclo {
 
     Resultado executar(AdaptadorNitrogenioCiclo.Plano plano, ExecucaoAmoniaCiclo.Tentativa amonia,
                        SnapshotIds snapshotIds) {
+        return executar(plano, amonia, snapshotIds, null, true);
+    }
+
+    Resultado executar(AdaptadorNitrogenioCiclo.Plano plano, ExecucaoAmoniaCiclo.Tentativa amonia,
+                       SnapshotIds snapshotIds, com.fasterxml.jackson.databind.JsonNode nitrateAtual, boolean calcularN2o) {
         if (plano == null) {
             MotorExecucao erro = erroNitrate("Plano de Nitrogênio ausente.");
             return new Resultado(erro, erroN2o("N2O Ar bloqueado porque o plano de Nitrogênio está ausente."));
         }
         SnapshotIds ids = snapshotIds == null ? SnapshotIds.vazios() : snapshotIds;
-        List<NitrateRun> nitrateRuns = executarNitrateRuns(plano);
+        List<NitrateRun> nitrateRuns = nitrateAtual == null ? executarNitrateRuns(plano) : restaurarNitrate(plano, nitrateAtual);
         MotorExecucao nitrate = projetarNitrate(nitrateRuns);
         MotorExecucao n2o;
-        if (nitrateRuns.stream().anyMatch(run -> run.resultado() == null)) {
+        if (!calcularN2o) {
+            n2o = erroN2o("Avaliação atual preservada, sem nova execução.");
+        } else if (nitrateRuns.stream().anyMatch(run -> run.resultado() == null)) {
             n2o = erroN2o("N2O Ar bloqueado: Nitrate Leaching não produziu resultado válido em todos os escopos.");
         } else if (amonia == null || amonia.resultado() == null) {
             String detalhe = amonia == null || amonia.erro() == null ? "resultado de Amônia indisponível" : amonia.erro();
@@ -91,6 +98,18 @@ class ExecucaoNitrogenioCiclo {
             n2o = executarN2o(plano, nitrateRuns, amonia, ids);
         }
         return new Resultado(nitrate, n2o);
+    }
+
+    private List<NitrateRun> restaurarNitrate(AdaptadorNitrogenioCiclo.Plano plano, com.fasterxml.jackson.databind.JsonNode snapshot) {
+        List<NitrateRun> runs = new ArrayList<>();
+        for (var escopo : plano.escopos()) {
+            com.fasterxml.jackson.databind.JsonNode resultado = null;
+            for (var sub : snapshot.path("subexecucoes"))
+                if (Objects.equals(sub.path("talhaoId").asText(null), escopo.talhaoId() == null ? null : escopo.talhaoId().toString())) resultado = sub.path("resultado");
+            if (resultado == null || resultado.isMissingNode()) throw new IllegalStateException("Snapshot de Nitrate sem o recorte necessário.");
+            runs.add(new NitrateRun(escopo, adaptador.prepararNitrate(plano, escopo), json.convertValue(resultado, NitrateLeachingResultado.class), null, false));
+        }
+        return List.copyOf(runs);
     }
 
     private List<NitrateRun> executarNitrateRuns(AdaptadorNitrogenioCiclo.Plano plano) {

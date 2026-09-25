@@ -6,6 +6,7 @@ import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
+import { AtualizacaoContexto } from "./AtualizacaoContexto";
 
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
@@ -63,7 +64,9 @@ function DadoAmbientalInput({ rotulo, unidade, valor, fonte, alterarValor, alter
     <small>Campo manual opcional. Sem valor, a referência regional congelada será usada.</small></div>;
 }
 
-export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
+export function InventarioDetalhe({ item: inicial, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
+  const [item, setItem] = useState(inicial);
+  useEffect(() => setItem(inicial), [inicial]);
   const { revisao } = item;
   const contexto = revisao.contexto;
   const [secao, setSecao] = useState("Ciclos produtivos");
@@ -82,10 +85,12 @@ export function InventarioDetalhe({ item, token, somenteLeitura, guardarSaida }:
       </section>
       <section className="mt-form-panel"><h2>Contexto ambiental preservado</h2><ContextoAmbiental contexto={contexto} />
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
+        {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} antesDeAbrir={async () => !saida.current || await saida.current()}
+          onAdotado={nova => { guardar(null); setItem(atual => ({ ...atual, revisao: nova })); }} />}
       </section>
     </div>
     {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
-    <Ciclos token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
+    <Ciclos key={`${revisao.id}:${revisao.versao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
     </>}
   </>;
 }

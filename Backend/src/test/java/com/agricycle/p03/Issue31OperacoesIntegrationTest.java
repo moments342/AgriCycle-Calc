@@ -24,7 +24,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
 
         UUID resumoId = UUID.randomUUID();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -57,7 +57,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "revisaoVersaoEsperada", 3,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        assertThat(conclusao.path("lote").path("versaoGrafo").asText()).isEqualTo("mvp-pestlci-manual-v1");
+        assertThat(conclusao.path("lote").path("versaoGrafo").asText()).isEqualTo("consumidores-ciclo-v1");
 
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         JsonNode motor = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS");
@@ -94,7 +94,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         UUID operacaoId = UUID.randomUUID();
 
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -171,7 +171,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 Map.of("id", UUID.randomUUID(), "nomeCultura", "Recebe", "fracaoArea", "1", "diasInformados", "100", "tratamento", "RECEIVE_LOADS")
         );
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -240,7 +240,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisaoId + "/ciclos", token, comando(1));
         String cicloPath = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -282,7 +282,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisaoId + "/ciclos", token, comando(1));
         String cicloPath = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -334,7 +334,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         UUID primeiraId = UUID.randomUUID();
         UUID segundaId = UUID.randomUUID();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -397,7 +397,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisaoId + "/ciclos", token, comando(1));
         String cicloPath = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -442,7 +442,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisaoId + "/ciclos", token, comando(1));
         String cicloPath = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
@@ -490,7 +490,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         String cicloPath = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         UUID operacaoId = UUID.randomUUID();
         ObjectNode documento = ciclo.path("documento").deepCopy();
-        documento.put("schemaVersao", 8)
+        documento.put("schemaVersao", 10)
                 .put("culturaCodigo", inventario.path("revisao").path("contexto").path("catalogos")
                         .path("culturas").path("dados").get(0).path("codigo").asText())
                 .put("dataInicial", "2026-01-01")
