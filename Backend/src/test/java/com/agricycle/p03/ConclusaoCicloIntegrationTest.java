@@ -104,10 +104,15 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = documento(ciclo, inventario);
         adicionarEtapa(documento, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        FalhaAuditoria.ativa.set(true);
-        banco.execute("CREATE TRIGGER falha_conclusao BEFORE INSERT ON auditoria_trabalho FOR EACH ROW CALL 'com.agricycle.p03.ConclusaoCicloIntegrationTest$FalhaAuditoria'");
+        // Falha real na borda do banco, compatível com H2 e PostgreSQL e restrita a este Ciclo.
+        UUID cicloId = UUID.fromString(ciclo.path("id").asText());
+        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_conclusao CHECK (acao <> 'CONCLUIR_CICLO' OR agregado_id <> CAST('" + cicloId + "' AS UUID))");
         var comando = conclusao(2, 3);
-        assertThat(postResponse(caminho + "/conclusao", token, comando).getStatusCode().value()).isEqualTo(500);
+        try {
+            assertThat(postResponse(caminho + "/conclusao", token, comando).getStatusCode().value()).isEqualTo(500);
+        } finally {
+            banco.execute("ALTER TABLE auditoria_trabalho DROP CONSTRAINT falha_conclusao");
+        }
         assertThat(getOk(caminho, token).path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk(caminho, token).path("versao").asInt()).isEqualTo(2);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
@@ -119,12 +124,6 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
                 .filteredOn(a -> a.path("acao").asText().equals("CONCLUIR_CICLO")).hasSize(1);
     }
 
-    public static class FalhaAuditoria implements org.h2.api.Trigger {
-        static final java.util.concurrent.atomic.AtomicBoolean ativa = new java.util.concurrent.atomic.AtomicBoolean();
-        @Override public void fire(java.sql.Connection connection, Object[] anterior, Object[] novo) throws java.sql.SQLException {
-            if ("CONCLUIR_CICLO".equals(novo[2]) && ativa.compareAndSet(true, false)) throw new java.sql.SQLException("Falha de infraestrutura simulada na borda do banco.");
-        }
-    }
     @Test
     void rejeitaConclusaoSemContribuicaoCalculavelSemCriarSnapshot() throws Exception {
         String token = tokenUsuario("conclusao-sem-motor@agricycle.local");

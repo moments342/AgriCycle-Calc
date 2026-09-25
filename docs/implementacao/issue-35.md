@@ -37,3 +37,13 @@ Fronteiras: HTTP público e Chrome real em desktop, tablet e 390 px.
 - Os revisores independentes confirmaram a resolução dos achados Standards e dos cinco comportamentos Spec. A ressalva de nomenclatura foi atendida preservando `versaoMapeamento` e `versaoReferencia` no total manual e na tipagem pública.
 
 Após as correções, passaram novamente o build, os 34 testes HTTP de prévia/conclusão/resíduos (incluindo os 8 da issue 35) e os 12 percursos Chrome de preparação/resíduos nos três tamanhos. Os percursos novos conferem também os literais 17,82 kg NH3, 8,91 kg/ha e 0,00297 kg/kg. Capturas finais de desktop e celular foram inspecionadas, com controles legíveis e sem transbordamento horizontal nos percursos verificados.
+
+## Validação nativa no PostgreSQL e autorização de publicação
+
+Em 24/09/2026, após o commit de implementação `e573ad1`, o usuário autorizou validar PostgreSQL, fazer push, fechar a issue e atualizar o Trello.
+
+- PostgreSQL local **18.4**, em banco exclusivo e inicialmente vazio: as **15 migrações Flyway**, incluindo V15, foram aplicadas com sucesso. A leitura direta após encerrar a aplicação confirmou os registros versionados de metadados/qualidade e as respectivas ações de auditoria.
+- **34 testes HTTP aprovados**, sem falhas, erros ou ignorados: 8 de `Issue35PreviaIntegrationTest`, 7 de `Issue34ResiduosIntegrationTest`, 2 de `ResiduosSolidosIntegrationTest` e 17 de `ConclusaoCicloIntegrationTest`. Evidência local: `.scratch/issue35-postgres-final.log` e `.scratch/issue35-postgres-evidence.txt`.
+- A primeira execução encontrou uma limitação da fixture de rollback: o gatilho Java era exclusivo do H2. A simulação foi substituída por uma restrição SQL temporária, restrita ao Ciclo do teste e removida em `finally`. As mesmas asserções HTTP comprovam rollback integral e repetição idempotente; os 17 testes de conclusão passaram também no H2 após a mudança. Nenhum código de produção precisou mudar para o PostgreSQL.
+- O Flyway empacotado avisa que sua faixa testada vai até PostgreSQL 17. A execução em 18.4 acima é evidência empírica desta entrega; não altera a declaração de suporte da biblioteca.
+- A senha foi fornecida somente ao ambiente dos processos de validação, sem inclusão em arquivos ou commits. Os bancos temporários de validação são removidos ao terminar; os bancos existentes são preservados.
