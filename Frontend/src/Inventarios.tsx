@@ -4,6 +4,7 @@ import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
 import { formatarDecimal as decimal } from "./formatacaoTrabalho";
+import type { DestinoRequisito } from "./ciclosApi";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
 import { AtualizacaoContexto } from "./AtualizacaoContexto";
@@ -52,7 +53,7 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
   const precipitacao = contexto.precipitacao;
   return <dl className="mt-context-values">
     <div><dt>Região</dt><dd>{contexto.fazenda.regiao.nome}</dd></div>
-    <div><dt>pH do solo</dt><dd><span>{ph ? decimal(ph) : "Não disponível nesta Revisão"}</span> · {contexto.solo?.ph ? `Ajuste da Revisão: ${contexto.solo.fonte || "Fonte pendente"}` : "Referência regional"}</dd></div>
+    <div tabIndex={-1} data-requisito-campo="ph"><dt>pH do solo</dt><dd><span>{ph ? decimal(ph) : "Não disponível nesta Revisão"}</span> · {contexto.solo?.ph ? `Ajuste da Revisão: ${contexto.solo.fonte || "Fonte pendente"}` : "Referência regional"}</dd></div>
     <div><dt>Teor de argila (%)</dt><dd>{argila ? `${decimal(argila.valor)} ${argila.unidade} · ${argila.fonte}` : exibirFator(contexto.fatoresRegionais, "%", "clayContent")}</dd></div>
     <div><dt>Precipitação (mm/ano)</dt><dd>{precipitacao ? `${decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.fonte}` : exibirFator(contexto.fatoresRegionais, "mm/ano", "precipitationFactor")}</dd></div>
     <div><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{corg ? `${decimal(corg.valor)} ${corg.unidade} · ${corg.fonte}` : exibirFator(contexto.fatoresRegionais, "t C/ha", "corg", "CORG")}</dd></div>
@@ -73,16 +74,26 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const somenteLeitura = bloqueado || revisao.estado !== "RASCUNHO" || revisao.id !== item.rascunhoAtivoId;
   const contexto = revisao.contexto;
   const [secao, setSecao] = useState("Ciclos produtivos");
+  const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
+  const painelContexto = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (secao !== "Escopo e contexto" || !retornoCalculos) return;
+    const { destino } = retornoCalculos;
+    const talhao = destino.campo !== "condicaoClimatica" && destino.talhaoId && painelContexto.current?.querySelector<HTMLElement>(`[data-talhao-id="${CSS.escape(destino.talhaoId)}"]`);
+    const campo = talhao || painelContexto.current?.querySelector<HTMLElement>(`[data-requisito-campo="${CSS.escape(destino.campo)}"]`);
+    campo?.focus(); campo?.scrollIntoView({ block: "center" });
+  }, [secao, retornoCalculos]);
   const saida = useRef<(() => Promise<boolean>) | null>(null);
   function guardar(salvar: (() => Promise<boolean>) | null) { saida.current = salvar; guardarSaida(salvar); }
   async function navegar(destino: string) { if (!saida.current || await saida.current()) setSecao(destino); }
-  function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
+  function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setRetornoCalculos(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
   return <>
     <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
       onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }} />
     <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Visão geral", "Escopo e contexto", "Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
     {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
-      : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <>
+      : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
+    {retornoCalculos && <button onClick={() => void navegar("Ciclos produtivos")}>Voltar a Cálculos deste Ciclo</button>}
     <div className="mt-inventory-detail">
       <section className="mt-form-panel"><h2>Preparação salva</h2>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
@@ -91,12 +102,13 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       </section>
       <section className="mt-form-panel"><h2>Contexto ambiental preservado</h2><ContextoAmbiental contexto={contexto} />
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
-        {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} antesDeAbrir={async () => !saida.current || await saida.current()}
+        {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} climaAtual={contexto.condicaoClimatica} antesDeAbrir={async () => !saida.current || await saida.current()}
           onAdotado={nova => { guardar(null); setItem(atual => ({ ...atual, revisao: nova })); }} />}
       </section>
     </div>
-    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
-    </> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"} />}
+    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id} tabIndex={-1} data-talhao-id={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
+    </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
+      retomarCalculos={retornoCalculos?.cicloId} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
   </>;
 }
 

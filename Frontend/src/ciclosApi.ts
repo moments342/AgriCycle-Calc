@@ -231,6 +231,7 @@ export type PreviaRevisao = { revisaoId: string; revisaoVersao: number; resumoCi
   motores: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; capacidadesNaoIntegradas: string[]; bloqueiosPublicacao: string[]; declaracoesSemProjecao?: DeclaracaoSemProjecao[];
   projecaoLegadaResiduos?: { quantidadeFluxos: number; fluxos: { codigoFluxo: string; nome: string }[]; bloqueios: string[] } };
 export const ciclosApi = {
+  requisitos: (token: string, id: string) => solicitar<RequisitosCalculo>(token, `/ciclos/${id}/requisitos-calculo`),
   reabrir: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/reabertura`, "POST", comando),
   descartar: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/descarte`, "POST", comando),
   restaurar: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/restauracao`, "POST", comando),
@@ -245,3 +246,12 @@ export const ciclosApi = {
   retomar: (token: string, id: string, comando: Comando & { subsecao: string }) => solicitar<PontoRetomada>(token, `/ciclos/${id}/retomada`, "PUT", comando),
   copiar: (token: string, id: string, comando: Comando & { origemCicloId: string; origemVersaoEsperada: number; etapaId: string }) => solicitar<Ciclo>(token, `/ciclos/${id}/copiar-etapa`, "POST", comando),
 };
+
+export type DestinoRequisito = { secao: string; campo: string; etapaId: string | null; entradaId: string | null; talhaoId: string | null };
+export type RequisitoCalculo = { id: string; codigo: string; rotulo: string; finalidade: string; unidade: string;
+  baseTerritorial: string; baseTemporal: string; condicao: string; situacao: string; motivo: string;
+  origem: { tipo: string; valor: string; fonte: string }; consumidores: MotorCiclo[]; destino: DestinoRequisito };
+export type DiagnosticoCalculo = { motor: MotorCiclo; nome: string; finalidade: string; cobertura: string; aplicabilidade: string;
+  situacaoDados: string; situacaoResultado: string; motivo: string; dependencias: MotorCiclo[]; consumidores: MotorCiclo[]; requisitos: RequisitoCalculo[] };
+export type RequisitosCalculo = { cicloId: string; revisaoId: string; cicloVersao: number; revisaoVersao: number;
+  schemaVersao: number; avaliacaoVersao: string; somenteLeitura: boolean; aviso: string; calculos: DiagnosticoCalculo[] };

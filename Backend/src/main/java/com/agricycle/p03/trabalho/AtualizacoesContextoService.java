@@ -28,12 +28,17 @@ public class AtualizacoesContextoService {
 
     @Transactional
     public Comparacao comparar(UsuarioAutenticado usuario, UUID id) {
+        return comparar(usuario, id, null);
+    }
+
+    @Transactional
+    public Comparacao comparar(UsuarioAutenticado usuario, UUID id, InventariosController.Clima climaConfirmado) {
         var revisao = ciclos.autorizarRevisao(usuario, id, false);
         var anterior = revisao.contexto();
         var fazenda = fazendas.obter(usuario, UUID.fromString(anterior.path("fazenda").path("id").asText()));
         List<UUID> selecionados = new ArrayList<>();
         anterior.path("talhoes").forEach(t -> selecionados.add(UUID.fromString(t.path("id").asText())));
-        var clima = anterior.path("condicaoClimatica").asText(null);
+        var clima = climaConfirmado == null ? anterior.path("condicaoClimatica").asText(null) : climaConfirmado.name();
         var proposto = contextos.preparar(fazenda, selecionados, clima == null ? null : InventariosController.Clima.valueOf(clima));
         // Ajustes confirmados da Revisão continuam explícitos; cadastro novo não apaga medições locais.
         for (String campo : List.of("solo", "precipitacao")) if (anterior.has(campo)) proposto.set(campo, anterior.path(campo));
@@ -54,7 +59,7 @@ public class AtualizacoesContextoService {
     public InventariosService.Revisao adotar(UsuarioAutenticado usuario, UUID id, AtualizacoesContextoController.Adotar comando) {
         return comandos.executar(usuario, comando.chaveIdempotente(), "ATUALIZAR_CONTEXTO/" + id, comando, InventariosService.Revisao.class, () -> {
             var revisao = ciclos.autorizarRevisao(usuario, id, true);
-            var comparacao = comparar(usuario, id);
+            var comparacao = comparar(usuario, id, comando.condicaoClimatica());
             if (revisao.versao() != comando.versaoEsperada() || !comparacao.comparacao().equals(comando.comparacao()))
                 throw new ApiException(HttpStatus.CONFLICT, "A Revisão ou os dados da Fazenda foram atualizados. Faça uma nova comparação antes de confirmar quais dados deseja usar.");
             if (comparacao.diferencas().isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "O contexto já corresponde aos cadastros e catálogos disponíveis.");

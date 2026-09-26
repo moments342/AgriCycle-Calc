@@ -46,8 +46,8 @@ export async function solicitar<T>(token: string, path: string, method = "GET", 
 }
 
 export const trabalhoApi = {
-  compararContexto: (token: string, id: string) => solicitar<ComparacaoContexto>(token, `/revisoes/${id}/atualizacoes-contexto`),
-  adotarContexto: (token: string, id: string, comando: Comando & { comparacao: string }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/atualizacoes-contexto`, "POST", comando),
+  compararContexto: (token: string, id: string, condicaoClimatica?: Clima) => solicitar<ComparacaoContexto>(token, `/revisoes/${id}/atualizacoes-contexto${condicaoClimatica ? `?condicaoClimatica=${condicaoClimatica}` : ""}`),
+  adotarContexto: (token: string, id: string, comando: Comando & { comparacao: string; condicaoClimatica?: Clima }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/atualizacoes-contexto`, "POST", comando),
   arquivarProjeto: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Projeto>(token, `/projetos/${id}/arquivamento`, "POST", comando),
   arquivarFazenda: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}/arquivamento`, "POST", comando),
   arquivarInventario: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Inventario>(token, `/inventarios/${id}/arquivamento`, "POST", comando),

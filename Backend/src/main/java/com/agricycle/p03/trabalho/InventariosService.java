@@ -179,6 +179,16 @@ public class InventariosService {
         return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), lerRevisao(revisaoId), inventario.bloqueadoParaEdicao(), inventario.nome());
     }
 
+    /** Reusa a autorização existente sem gerar eventos de consulta durante o diagnóstico. */
+    ConsultaRevisao revisaoParaDiagnostico(UsuarioAutenticado usuario, UUID id) {
+        var revisao = lerRevisao(id);
+        var inventario = ler(revisao.inventarioId());
+        autorizarFazenda(usuario, inventario.fazendaId());
+        return new ConsultaRevisao(revisao, usuario.administrador() || inventario.bloqueadoParaEdicao()
+                || !id.equals(inventario.rascunhoAtivoId()));
+    }
+    record ConsultaRevisao(Revisao revisao, boolean somenteLeitura) { }
+
     @Transactional
     public Revisao revisao(UsuarioAutenticado usuario, UUID id) {
         var revisao = lerRevisao(id);

@@ -3,14 +3,14 @@ import type { EntradaAgricola } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 
-export function EscolhaAgricola({ nome, valor, opcoes, alterar }: { nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void }) {
+export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo?: string; nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void }) {
   const id = useId();
-  return <label><span id={id}>{nome}</span><select aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
+  return <label><span id={id}>{nome}</span><select data-requisito-campo={campo} aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
     <option value="">Selecione</option>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}
   </select></label>;
 }
-export function DecimalAgricola({ nome, valor, alterar }: { nome: string; valor?: string; alterar: (v: string) => void }) {
-  return <label>{nome}<input inputMode="decimal" maxLength={80} value={(valor || "").replace(".", ",")} onChange={e => alterar(e.target.value.replace(",", "."))} /></label>;
+export function DecimalAgricola({ nome, valor, alterar, campo }: { campo?: string; nome: string; valor?: string; alterar: (v: string) => void }) {
+  return <label>{nome}<input data-requisito-campo={campo} inputMode="decimal" maxLength={80} value={(valor || "").replace(".", ",")} onChange={e => alterar(e.target.value.replace(",", "."))} /></label>;
 }
 const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
   CALCIUM_AMMONIUM_NITRATE_CAN: "Nitrato de cálcio e amônio", AMMONIUM_PHOSPHATE_AP: "Fosfatos de amônio (MAP/DAP)",
@@ -64,11 +64,11 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
     const conhecida = encontrarComposicaoCatalogada(catalogo, item.produto);
     const manual = mineral.composicaoManual || { percentualN: "", percentualP2o5: "", percentualK2o: "", fonte: "" };
     return <div className="mt-application"><h4>Composição do fertilizante</h4><div className="mt-form-grid">
-      <EscolhaAgricola nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, c.nome])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />
-      <EscolhaAgricola nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
-      {item.quantidade.unidade === "L/ha" && <DecimalAgricola nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
-      {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola key={chave} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
-        <label>Fonte da composição<input maxLength={240} value={manual.fonte} onChange={e => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, fonte: e.target.value } } })} /></label></>}
+      <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, c.nome])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />
+      <EscolhaAgricola campo="mineral.grupo" nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
+      {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
+      {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
+        <label>Fonte da composição<input data-requisito-campo="mineral.composicaoManual.fonte" maxLength={240} value={manual.fonte} onChange={e => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, fonte: e.target.value } } })} /></label></>}
     </div>{conhecida && <p>Composição preservada nesta Revisão: N {(conhecida.fracaoNitrogenio * 100).toLocaleString("pt-BR")}% · P₂O₅ {(conhecida.fracaoP2o5 * 100).toLocaleString("pt-BR")}% · K₂O {(conhecida.fracaoK2o * 100).toLocaleString("pt-BR")}% · Fonte: {conhecida.fonte}.</p>}
     <ClassificacaoCo2Fossil item={item} alterar={alterar} />
     <p>O nitrato de potássio exige escolher um único grupo: solução nitrogenada ou NK.</p></div>;
@@ -76,10 +76,10 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
     return <div className="mt-application"><h4>Origem do esterco</h4><div className="mt-form-grid">
-      <EscolhaAgricola nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
-      <EscolhaAgricola nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
-      <DecimalAgricola nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
-      <DecimalAgricola nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
+      <EscolhaAgricola campo="esterco.grupoAnimal" nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
+      <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
+      <DecimalAgricola campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
+      <DecimalAgricola campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
       <DecimalAgricola nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
       <label>Fonte do N total<input maxLength={240} value={esterco.fonte || ""} onChange={e => alterar({ ...item, esterco: { ...esterco, fonte: e.target.value } })} /></label>
     </div><p>Densidade obrigatória para esterco líquido e unidades de volume. Informe o fator sazonal de 0 a 100%; as datas não o determinam automaticamente. O teor de TAN vem da referência AGRAMMON por grupo e tipo. O N total é uma informação independente: preencha-o somente com uma fonte rastreável; ele não é inferido do TAN.</p></div>;
@@ -87,9 +87,9 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
   if (item.tipo === "VINHACA") {
     const vinhaca = item.vinhaca || {};
     return <div className="mt-application"><h4>Nitrogênio da vinhaça</h4><div className="mt-form-grid">
-      <EscolhaAgricola nome="Origem do teor de N" valor={vinhaca.origemTeorN} opcoes={{ PADRAO_BR: "Padrão brasileiro · 0,38 kg N/m³", MANUAL: "Teor informado com fonte" }} alterar={origemTeorN => alterar({ ...item, vinhaca: origemTeorN === "PADRAO_BR" ? { origemTeorN } : { ...vinhaca, origemTeorN } })} />
-      {vinhaca.origemTeorN === "MANUAL" && <><DecimalAgricola nome="Teor de N da vinhaça (kg N/m³)" valor={vinhaca.nitrogenioTotalKgNM3} alterar={nitrogenioTotalKgNM3 => alterar({ ...item, vinhaca: { ...vinhaca, nitrogenioTotalKgNM3 } })} />
-        <label>Fonte do teor de N<input maxLength={240} value={vinhaca.fonte || ""} onChange={e => alterar({ ...item, vinhaca: { ...vinhaca, fonte: e.target.value } })} /></label></>}
+      <EscolhaAgricola campo="vinhaca.origemTeorN" nome="Origem do teor de N" valor={vinhaca.origemTeorN} opcoes={{ PADRAO_BR: "Padrão brasileiro · 0,38 kg N/m³", MANUAL: "Teor informado com fonte" }} alterar={origemTeorN => alterar({ ...item, vinhaca: { ...vinhaca, origemTeorN } })} />
+      {(vinhaca.origemTeorN === "MANUAL" || !!vinhaca.nitrogenioTotalKgNM3 || !!vinhaca.fonte) && <><DecimalAgricola campo="vinhaca.nitrogenioTotalKgNM3" nome="Teor de N da vinhaça (kg N/m³)" valor={vinhaca.nitrogenioTotalKgNM3} alterar={nitrogenioTotalKgNM3 => alterar({ ...item, vinhaca: { ...vinhaca, nitrogenioTotalKgNM3 } })} />
+        <label>Fonte do teor de N<input data-requisito-campo="vinhaca.fonte" maxLength={240} value={vinhaca.fonte || ""} onChange={e => alterar({ ...item, vinhaca: { ...vinhaca, fonte: e.target.value } })} /></label></>}
     </div>{vinhaca.origemTeorN === "PADRAO_BR" && <p>Será usada a referência brasileira documentada: 0,38 kg N/m³.</p>}</div>;
   }
   if (item.tipo === "CORRETIVO") return <div className="mt-application"><ClassificacaoCo2Fossil item={item} alterar={alterar} /></div>;

@@ -5,9 +5,7 @@ import com.agricycle.p03.comum.RotulosCampos;
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.*;
 import com.agricycle.p03.fertilizantes.*;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
@@ -18,23 +16,20 @@ import java.util.*;
 @Component
 class AdaptadorAmoniaCiclo {
     static final String VERSAO = "documento-amonia-v2";
-    private final ObjectMapper json;
-    AdaptadorAmoniaCiclo(ObjectMapper json) { this.json = json; }
+    private final RequisitosAmoniaCiclo requisitos;
+    AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
     record RecortePreparado(UUID etapaId, UUID talhaoId, Adaptacao adaptacao) { }
     record Plano(Adaptacao consolidado, List<RecortePreparado> recortes) { }
     private record AplicacoesEtapa(DocumentoAgricola.Etapa etapa, List<DocumentoAgricola.Entrada> entradas) { }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
+        requisitos.avaliar(documento, revisao).exigir();
         if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA || e.solo() != null)) {
             var adaptacao = preparar(documento, revisao);
             return new Plano(adaptacao, List.of(new RecortePreparado(null, null, adaptacao)));
         }
-        var pendencias = documento.pendencias(revisao);
-        if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
         BigDecimal area = decimal(documento.area().valor(), "Área");
-        if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
-            throw invalido("A área do Ciclo é maior que a área produtiva registrada na Revisão. Confira as áreas antes de continuar.");
         BigDecimal producao = toneladas(documento.producaoTotal());
         List<RecortePreparado> recortes = new ArrayList<>();
         for (var etapa : documento.etapas()) {
@@ -63,20 +58,16 @@ class AdaptadorAmoniaCiclo {
         return "kg".equals(medida.unidade()) ? valor.movePointLeft(3) : valor;
     }
 
-    Adaptacao preparar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
-        var pendencias = documento.pendencias(revisao);
-        if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
+    private Adaptacao preparar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         if (documento.etapas().stream().anyMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA))
             throw invalido("Nesta Revisão, as etapas precisam informar os dados para o Ciclo inteiro. Confira a forma de preenchimento de cada etapa.");
         BigDecimal area = decimal(documento.area().valor(), "Área");
-        if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
-            throw invalido("A área do Ciclo é maior que a área produtiva registrada na Revisão. Confira as áreas antes de continuar.");
         BigDecimal producao = toneladas(documento.producaoTotal());
         return prepararAplicacoes(documento.etapas().stream().map(e -> new AplicacoesEtapa(e, e.entradas())).toList(), area, producao, revisao, null);
     }
 
     private Adaptacao prepararAplicacoes(List<AplicacoesEtapa> blocos, BigDecimal area, BigDecimal producao, InventariosService.Revisao revisao, JsonNode soloTalhao) {
-        var catalogo = new CatalogoComposicaoFertilizantes(json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"), new TypeReference<List<ComposicaoFertilizante>>() { }));
+        var catalogo = requisitos.catalogo(revisao);
         List<FertilizanteMineralEntrada> minerais = new ArrayList<>();
         List<ManureEntrada> estercos = new ArrayList<>();
         List<VinhacaEntrada> vinhacas = new ArrayList<>();
@@ -98,20 +89,15 @@ class AdaptadorAmoniaCiclo {
             }
             if (entrada.tipo() != DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL) continue;
             var mineral = entrada.mineral();
-            if (mineral == null || mineral.grupo() == null) throw invalido("Informe o grupo do fertilizante mineral.");
-            GrupoFertilizante grupo;
-            try { grupo = GrupoFertilizante.valueOf(mineral.grupo()); }
-            catch (IllegalArgumentException e) { throw invalido("Selecione um dos grupos de fertilizante disponíveis no formulário."); }
+            GrupoFertilizante grupo = GrupoFertilizante.valueOf(mineral.grupo());
             UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
                 case "kg/ha" -> UnidadeAplicacao.KG_HA;
                 case "L/ha" -> UnidadeAplicacao.L_HA;
                 default -> throw invalido("Informe a quantidade do fertilizante mineral em kg/ha ou L/ha.");
             };
             BigDecimal densidade = opcional(mineral.densidadeKgM3(), "Densidade");
-            if (unidade == UnidadeAplicacao.L_HA && (densidade == null || densidade.signum() <= 0)) throw invalido("Informe uma densidade maior que zero, em kg/m³, para converter o volume aplicado.");
             var conhecida = catalogo.buscar(entrada.produto());
             var manual = mineral.composicaoManual();
-            if (conhecida.isEmpty() && (manual == null || manual.fonte().isBlank())) throw invalido("Este produto não está no catálogo. Informe sua composição manual e a fonte dos teores.");
             BigDecimal n = conhecida.isPresent() ? null : percentual(manual.percentualN(), "N");
             BigDecimal p = conhecida.isPresent() ? null : percentual(manual.percentualP2o5(), "P2O5");
             BigDecimal k = conhecida.isPresent() ? null : percentual(manual.percentualK2o(), "K2O");
@@ -124,18 +110,9 @@ class AdaptadorAmoniaCiclo {
         String phOrigem = "NAO_UTILIZADO";
         if (!minerais.isEmpty()) {
             String clima = revisao.contexto().path("condicaoClimatica").asText("");
-            if (clima.isBlank()) throw invalido("Confirme a condição climática na preparação do Inventário.");
-            var soloBloco = blocos.get(0).etapa().solo();
-            boolean explicito = soloBloco != null;
-            boolean territorial = !explicito && soloTalhao != null && soloTalhao.hasNonNull("ph");
-            JsonNode ajuste = explicito ? json.valueToTree(soloBloco) : territorial ? soloTalhao : revisao.contexto().path("solo");
-            boolean manual = ajuste.hasNonNull("ph");
-            String valorPh = manual ? ajuste.path("ph").asText("") : revisao.contexto().path("fatoresRegionais").path("soilPh").asText("");
-            if (valorPh.isBlank()) throw invalido("Informe o pH do solo e sua fonte na preparação da Revisão.");
-            BigDecimal ph = manual ? decimal(valorPh, "pH") : new BigDecimal(valorPh);
-            if (ph.compareTo(new BigDecimal("14")) > 0) throw invalido("pH deve estar entre 0 e 14.");
-            contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), ph);
-            phOrigem = manual ? (explicito ? "AJUSTE_BLOCO: " : territorial ? "AJUSTE_TALHAO: " : "AJUSTE_REVISAO: ") + ajuste.path("fonte").asText() : "REGIONAL: " + revisao.contexto().path("origemFatores").asText();
+            var ph = requisitos.ph(blocos.get(0).etapa(), soloTalhao, revisao);
+            contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), new BigDecimal(ph.valor()));
+            phOrigem = (ph.manual() ? ph.tipo() : "REGIONAL") + ": " + ph.fonte();
         }
         var entrada = new EntradaAmoniaRequest(contexto, minerais, estercos, vinhacas);
         return new Adaptacao(entrada, area, producao, producao == null ? null : producao.divide(area, 18, RoundingMode.HALF_UP), aplicacoes, VERSAO,
@@ -152,27 +129,19 @@ class AdaptadorAmoniaCiclo {
     }
     private ManureEntrada esterco(DocumentoAgricola.Entrada entrada) {
         var esterco = entrada.esterco();
-        if (esterco == null || esterco.grupoAnimal() == null || esterco.tipo() == null) throw invalido("Informe o grupo animal e o tipo de esterco.");
-        GrupoAnimal grupo; TipoManure tipo;
-        try { grupo = GrupoAnimal.valueOf(esterco.grupoAnimal()); tipo = TipoManure.valueOf(esterco.tipo()); }
-        catch (IllegalArgumentException e) { throw invalido("Grupo ou tipo de esterco não reconhecido."); }
+        GrupoAnimal grupo = GrupoAnimal.valueOf(esterco.grupoAnimal());
+        TipoManure tipo = TipoManure.valueOf(esterco.tipo());
         UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
             case "kg/ha" -> UnidadeAplicacao.KG_HA; case "t/ha" -> UnidadeAplicacao.TON_HA;
             case "L/ha" -> UnidadeAplicacao.L_HA; case "m3/ha" -> UnidadeAplicacao.M3_HA;
             default -> throw invalido("Esterco admite kg/ha, t/ha, L/ha ou m3/ha.");
         };
         BigDecimal densidade = opcional(esterco.densidadeKgM3(), "Densidade");
-        if ((tipo == TipoManure.LIQUID_MANURE || tipo == TipoManure.LOW_EXCREMENT_LIQUID_MANURE || unidade == UnidadeAplicacao.L_HA || unidade == UnidadeAplicacao.M3_HA)
-                && (densidade == null || densidade.signum() <= 0)) throw invalido("Informe a densidade positiva do esterco em kg/m3.");
         return new ManureEntrada(grupo, tipo, decimal(entrada.quantidade().valor(), "Quantidade"), unidade, densidade, percentual(esterco.fatorSazonalPercentual(), "Fator sazonal"));
     }
     private VinhacaEntrada vinhaca(DocumentoAgricola.Entrada entrada) {
         var vinhaca = entrada.vinhaca();
-        if (vinhaca == null || !Set.of("PADRAO_BR", "MANUAL").contains(vinhaca.origemTeorN() == null ? "" : vinhaca.origemTeorN()))
-            throw invalido("Escolha o teor de N informado ou o padrão brasileiro da vinhaça.");
         boolean manual = "MANUAL".equals(vinhaca.origemTeorN());
-        if (manual && (vinhaca.fonte() == null || vinhaca.fonte().isBlank())) throw invalido("Informe a fonte do teor de N da vinhaça.");
-        if (!manual && vinhaca.nitrogenioTotalKgNM3() != null && !vinhaca.nitrogenioTotalKgNM3().isBlank()) throw invalido("Concilie o teor de N preenchido com a origem selecionada.");
         UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
             case "m3/ha" -> UnidadeAplicacao.M3_HA; case "L/ha" -> UnidadeAplicacao.L_HA; case "mm" -> UnidadeAplicacao.MM_LAMINA;
             default -> throw invalido("Vinhaça admite m3/ha, L/ha ou mm de lâmina.");

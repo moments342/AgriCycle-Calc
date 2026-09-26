@@ -44,6 +44,14 @@ enum MotorCiclo {
         this.dependencias = List.of(dependencias);
     }
 
+    String nome() {
+        return switch (this) {
+            case AMONIA -> "Amônia"; case NITRATE_LEACHING -> "Lixiviação de nitrato"; case NO2 -> "NO₂"; case N2O_AR -> "N₂O no ar";
+            case BIOMASSA_QUEIMADA -> "Queima de biomassa"; case CARBON_UPTAKE -> "Captura de carbono"; case CO2_FOSSIL -> "CO₂ fóssil";
+            case LUC_BRLUC -> "Mudança de uso da terra"; case FOSFORO_AGUA -> "Fósforo na água"; case METAIS_PESADOS -> "Metais pesados";
+            case OPERACOES_AGRICOLAS -> "Operações agrícolas"; case PESTICIDAS_PESTLCI -> "Pesticidas PestLCI";
+        };
+    }
     String versaoMotor() { return versaoMotor; }
     String versaoAdaptador() { return versaoAdaptador; }
     List<String> dependencias() { return dependencias; }

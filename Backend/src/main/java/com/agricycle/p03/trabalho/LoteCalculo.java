@@ -32,8 +32,7 @@ public class LoteCalculo {
     private final ObjectMapper json;
     private final ComandosTrabalho comandos;
     private final CiclosService ciclos;
-    private final AdaptadorAmoniaCiclo adaptador;
-    private final ExecucaoAmoniaCiclo executor;
+    private final ModuloAmoniaCiclo moduloAmonia;
     private final ResultadosCicloProjector projector;
     private final AdaptadorNo2Ciclo adaptadorNo2;
     private final ExecucaoNo2Ciclo executorNo2;
@@ -52,7 +51,7 @@ public class LoteCalculo {
     private final AdaptadorErosaoCiclo adaptadorErosao;
     private final ExecucaoFosforoCiclo executorFosforo;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
-            AdaptadorAmoniaCiclo adaptador, ExecucaoAmoniaCiclo executor, ResultadosCicloProjector projector,
+            ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
@@ -61,8 +60,8 @@ public class LoteCalculo {
         this.executorPestLci = executorPestLci;
         this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
-        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.adaptador = adaptador;
-        this.executor = executor; this.projector = projector; this.adaptadorNo2 = adaptadorNo2; this.executorNo2 = executorNo2;
+        this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
+        this.projector = projector; this.adaptadorNo2 = adaptadorNo2; this.executorNo2 = executorNo2;
         this.adaptadorNitrogenio = adaptadorNitrogenio; this.executorNitrogenio = executorNitrogenio;
         this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
         this.executorCarbono = executorCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
@@ -103,15 +102,9 @@ public class LoteCalculo {
             if (!executar.contains("AMONIA")) amoniaId = snapshotId(anteriores.get("AMONIA"));
             if (!executar.contains("NITRATE_LEACHING")) nitrateId = snapshotId(anteriores.get("NITRATE_LEACHING"));
             Instant instante = Instant.now();
-            AdaptadorAmoniaCiclo.Plano planoAmonia = null;
-            ExecucaoAmoniaCiclo.Tentativa amonia;
-            try {
-                planoAmonia = adaptador.planejar(ciclo.documento(), revisao);
-                amonia = executar.contains("AMONIA") ? executor.executar(planoAmonia) : restaurarAmonia(snapshot(amoniaId), planoAmonia);
-            } catch (ApiException erro) {
-                if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
-                amonia = new ExecucaoAmoniaCiclo.Tentativa(null, MensagemCalculo.de(erro), List.of());
-            }
+            var preparacaoAmonia = moduloAmonia.executar(ciclo.documento(), revisao, executar.contains("AMONIA") ? null : snapshot(amoniaId));
+            var planoAmonia = preparacaoAmonia.plano();
+            var amonia = preparacaoAmonia.tentativa();
             AdaptadorNitrogenioCiclo.Plano planoNitrogenio = null;
             ExecucaoNitrogenioCiclo.Resultado nitrogenio;
             try {
@@ -319,16 +312,6 @@ public class LoteCalculo {
     private JsonNode snapshot(UUID id) {
         return id == null ? null : jdbc.queryForObject("select dados from snapshots_motor where id = ?", (rs, n) -> ler(rs.getString(1)), id);
     }
-    private ExecucaoAmoniaCiclo.Tentativa restaurarAmonia(JsonNode snapshot, AdaptadorAmoniaCiclo.Plano plano) {
-        List<ExecucaoAmoniaCiclo.Subexecucao> subexecucoes = new ArrayList<>();
-        for (int i = 0; i < plano.recortes().size(); i++) {
-            var recorte = plano.recortes().get(i);
-            var resultado = json.convertValue(snapshot.path("subexecucoes").get(i).path("resultado"), com.agricycle.p03.emissoes.amonia.AmoniaResultado.class);
-            subexecucoes.add(new ExecucaoAmoniaCiclo.Subexecucao(recorte.etapaId(), recorte.talhaoId(), recorte.adaptacao(), "ATUAL", resultado, null));
-        }
-        return new ExecucaoAmoniaCiclo.Tentativa(json.convertValue(snapshot.path("resultado"), com.agricycle.p03.emissoes.amonia.AmoniaResultado.class), null, List.copyOf(subexecucoes));
-    }
-
     private DiagnosticoOperacoes diagnosticoOperacoes(OperacoesAgricolasResultado resultado) {
         if (resultado == null) return null;
         if (negativo(resultado.dieselKgHa()) || negativo(resultado.biodieselKgHa())

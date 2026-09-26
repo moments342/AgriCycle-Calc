@@ -1,3 +1,5 @@
+import { CalculosDoCiclo } from "./CalculosDoCiclo";
+import type { DestinoRequisito } from "./ciclosApi";
 import { ResiduosCicloForm, ResumoResiduos } from "./ResiduosCiclo";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { useEffect, useRef, useState } from "react";
@@ -27,8 +29,8 @@ const percurso = [
 ];
 const manejos = [["ETAPAS", "Etapas agrícolas"], ["OPERACOES", "Operações e combustíveis"], ["QUEIMA", "Queima de biomassa"], ["RESIDUOS", "Resíduos sólidos"]];
 const grupoSecao = (secao: string) => secao === "PRODUCAO" ? "CULTURA" : secao.startsWith("ETAPA") || manejos.some(([id]) => id === secao) ? "ETAPAS" : secao;
-export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false }: {
-  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean;
+export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, retomarCalculos }: {
+  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; retomarCalculos?: string;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
   const [ativo, setAtivo] = useState<Ciclo | null>(null), [erro, setErro] = useState("");
@@ -43,6 +45,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     catch (error) { setErro(mensagem(error)); } finally { setCarregando(false); }
   }
   useEffect(() => { void carregar(); }, [token, inventario.revisao.id]);
+  useEffect(() => { if (retomarCalculos) void ciclosApi.obter(token, retomarCalculos).then(setAtivo).catch(error => setErro(mensagem(error))); }, [token, retomarCalculos]);
   async function iniciar() {
     setOcupado(true); setErro("");
     try { setAtivo(await ciclosApi.criar(token, inventario.revisao.id, comando({ versaoEsperada: versao }))); setInicioConsulta(undefined); setPrevia(false); setConcluido(null); }
@@ -60,7 +63,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
   if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 10}
-    guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
+    guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onContexto={onContexto} consultaInicial={retomarCalculos === ativo.id} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
   return <section className="mt-section" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
     <div className="mt-actions"><button onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
@@ -72,8 +75,8 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   </section>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido }: {
-  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onVoltar: () => void; onConcluido: () => void;
+function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto, consultaInicial = false }: {
+  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; consultaInicial?: boolean; onVoltar: () => void; onConcluido: () => void;
 }) {
   const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta, onConcluido,
     comTalhoes: inventario.revisao.modoTerritorial === "COM_TALHOES" });
@@ -85,15 +88,36 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const contexto = inventario.revisao.contexto;
   const grupo = grupoSecao(secao);
   const passo = Math.max(0, percurso.findIndex(p => p.id === grupo));
+  const [consultaAberta, setConsultaAberta] = useState(consultaInicial), [retornoConsulta, setRetornoConsulta] = useState(false);
+  const [foco, setFoco] = useState<DestinoRequisito | null>(null);
+  const editor = useRef<HTMLElement>(null), botaoConsulta = useRef<HTMLButtonElement>(null);
   const tituloSecao = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { tituloSecao.current?.focus(); }, [secao]);
+  useEffect(() => {
+    if (!foco || consultaAberta) return;
+    const container = foco.entradaId ? editor.current?.querySelector(`[data-entrada-id="${CSS.escape(foco.entradaId)}"]`)
+      : foco.talhaoId ? editor.current?.querySelector(`[data-talhao-id="${CSS.escape(foco.talhaoId)}"]`) : editor.current;
+    const seletor = `[data-requisito-campo="${CSS.escape(foco.campo)}"]`;
+    const campo = container?.querySelector<HTMLElement>(seletor)
+      ?? ((foco.campo === "ph" || foco.campo === "solo.fonte") ? editor.current?.querySelector<HTMLElement>(seletor) : null);
+    const destino = campo ?? container?.querySelector<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)") ?? tituloSecao.current;
+    destino?.focus(); destino?.scrollIntoView({ block: "center" }); setFoco(null);
+  }, [foco, consultaAberta, secao, etapa?.id]);
+  async function irAoRequisito(destino: DestinoRequisito) {
+    if (!await fluxo.guardarSaida()) return;
+    if (destino.secao === "CONTEXTO") { onContexto?.(inicial.id, destino); return; }
+    if (destino.etapaId) setEtapaId(destino.etapaId);
+    await navegar(destino.secao); setConsultaAberta(false); setRetornoConsulta(true); setFoco(destino);
+  }
+  function fecharConsulta() { setConsultaAberta(false); botaoConsulta.current?.focus(); }
+
+  useEffect(() => { if (!foco && !consultaAberta) tituloSecao.current?.focus(); }, [secao]);
   useEffect(() => { guardarSaida(fluxo.guardarSaida); return () => guardarSaida(null); }, [guardarSaida, fluxo.guardarSaida]);
   function atualizarEtapa(proxima: EtapaAgricola) { alterar({ ...documento, etapas: documento.etapas.map(e => e.id === proxima.id ? proxima : e) }); }
   function adicionarEtapa() {
     const nova: EtapaAgricola = { id: crypto.randomUUID(), tipo: tipoEtapa, nome: etapasAgricolas[tipoEtapa], declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] }, entradas: [] };
     alterar({ ...documento, etapas: [...documento.etapas, nova] }); setEtapaId(nova.id); void navegar("ETAPA:" + nova.id);
   }
-  return <section className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
+  return <section ref={editor} className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
     <header className="mt-cycle-head"><div><small>Ciclo {inicial.numero} · {estadosCiclo[inicial.estado]}</small><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><p role="status">{somenteLeitura ? "Somente leitura" : rascunho.estado}</p></div>
       <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></header>
     {conclusaoPendente && <p role="status" className="mt-cycle-pending">Ainda não recebemos a confirmação da conclusão. Seus campos ficam protegidos até você usar Concluir Ciclo novamente para conferir o resultado.</p>}
@@ -105,6 +129,11 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>Usar dados do servidor</button><button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button></div></section>}
     {erroRetomada && <div role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={() => void fluxo.confirmarSecao()}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
+    <div className="mt-guidance-return"><button ref={botaoConsulta} disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>Cálculos deste Ciclo</button>
+      {retornoConsulta && !consultaAberta && <button className="mt-text" onClick={() => setConsultaAberta(true)}>Voltar a Cálculos deste Ciclo</button>}</div>
+    <CalculosDoCiclo token={token} ciclo={confirmado} contexto={contexto} aberto={consultaAberta} somenteLeitura={somenteLeitura}
+      confirmado={somenteLeitura || (rascunho.estado === "Salvo no servidor" && !rascunho.conflito && !rascunho.erro && JSON.stringify(documento) === JSON.stringify(confirmado.documento))}
+      onDestino={irAoRequisito} onFechar={fecharConsulta} />
     <div className="mt-cycle-layout"><aside className="mt-cycle-guide">
       <nav aria-label="Preenchimento do Ciclo"><p>Percurso do Ciclo</p>{percurso.map((p, i) => <button key={p.id} aria-current={grupo === p.id ? "step" : undefined} onClick={() => void navegar(p.id)}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><strong>{p.nome}</strong></button>)}</nav>
       <section className="mt-cycle-scope" aria-label="Contexto do Ciclo"><h3>{contexto.fazenda.nome}</h3><p>{inventario.nome} · Revisão {inventario.revisao.numero}</p>
@@ -117,11 +146,11 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura || conclusaoPendente}>
       {grupo === "CULTURA" && <><legend>Perfil produtivo</legend><section className="mt-profile-part" aria-label="Cultura e período"><h3>1. Cultura e período</h3><p>Identifique a cultura e o intervalo de produção deste Ciclo.</p><div className="mt-form-grid">
         <label>Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
-        <Selecao rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(contexto.catalogos.culturas.dados.map(c => [c.codigo, c.nome])) }} />
-        <label>Início do Ciclo<input type="date" value={documento.dataInicial} onChange={e => alterar({ ...documento, dataInicial: e.target.value })} /></label>
+        <Selecao campo="culturaCodigo" rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(contexto.catalogos.culturas.dados.map(c => [c.codigo, c.nome])) }} />
+        <label>Início do Ciclo<input data-requisito-campo="periodo" type="date" value={documento.dataInicial} onChange={e => alterar({ ...documento, dataInicial: e.target.value })} /></label>
         <label>Fim do Ciclo<input type="date" value={documento.dataFinal} onChange={e => alterar({ ...documento, dataFinal: e.target.value })} /></label>
       </div></section><section className="mt-profile-part" aria-label="Área e produção"><h3>2. Área e produção</h3><p>Informe os números da mesma cultura e do período acima.</p>
-        <div className="mt-form-grid"><CampoMedida rotulo="Área do Ciclo" medida={documento.area} onChange={area => alterar({ ...documento, area })} /></div>
+        <div className="mt-form-grid"><CampoMedida campo="area" rotulo="Área do Ciclo" medida={documento.area} onChange={area => alterar({ ...documento, area })} /></div>
         {inventario.revisao.modoTerritorial === "COM_TALHOES" && <AreasTerritoriais documento={documento} contexto={contexto} alterar={alterar} />}
         <Producao documento={documento} inventario={inventario} alterar={alterar} totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} />
         <OcupacaoCiclo token={token} cicloId={inicial.id} documento={documento} inventario={inventario} alterar={alterar} /></section></>}
@@ -135,17 +164,17 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       {secao === "RESIDUOS" && <><legend>Resíduos sólidos</legend><ResiduosCicloForm documento={documento} contexto={contexto} alterar={alterar} /></>}
       {secao === "QUEIMA" && <><legend>Queima de biomassa</legend><QueimaCicloForm documento={documento} inventario={inventario} alterar={alterar} /></>}
       {secao === "OPERACOES" && <><legend>Operações e combustíveis</legend><OperacoesCicloForm documento={documento} alterar={alterar} /></>}
-      {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend><div className="mt-actions mt-stage-add"><Selecao rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><button onClick={adicionarEtapa}>Adicionar etapa</button></div>
+      {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend><div className="mt-actions mt-stage-add"><Selecao campo="etapas" rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><button onClick={adicionarEtapa}>Adicionar etapa</button></div>
         {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => <div className="mt-stage-nav" key={e.id}>
           <button aria-current={etapa?.id === e.id ? "step" : undefined} onClick={() => { setEtapaId(e.id); void navegar("ETAPA:" + e.id); }}>{posicao + 1}. {e.nome || etapasAgricolas[e.tipo]}</button>
           <div><button aria-label={`Mover etapa ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => alterar({ ...documento, etapas: mover(documento.etapas, e.id, -1) })}>↑</button><button aria-label={`Mover etapa ${posicao + 1} para baixo`} disabled={posicao === documento.etapas.length - 1} onClick={() => alterar({ ...documento, etapas: mover(documento.etapas, e.id, 1) })}>↓</button></div></div>)}</nav>
-          {etapa && <section className="mt-stage-detail"><div className="mt-section-head"><h3>{etapasAgricolas[etapa.tipo]}</h3><button onClick={() => { alterar({ ...documento, etapas: documento.etapas.filter(e => e.id !== etapa.id) }); void navegar("ETAPAS"); }}>Remover etapa</button></div>
-            <div className="mt-form-grid"><label>Nome da etapa<input maxLength={160} value={etapa.nome} onChange={e => atualizarEtapa({ ...etapa, nome: e.target.value })} /></label><Selecao rotulo="Situação da etapa" valor={etapa.declaracao} opcoes={declaracoes} onChange={v => atualizarEtapa({ ...etapa, declaracao: v as Declaracao })} /></div>
+          {etapa && <section className="mt-stage-detail" data-etapa-id={etapa.id}><div className="mt-section-head"><h3>{etapasAgricolas[etapa.tipo]}</h3><button onClick={() => { alterar({ ...documento, etapas: documento.etapas.filter(e => e.id !== etapa.id) }); void navegar("ETAPAS"); }}>Remover etapa</button></div>
+            <div className="mt-form-grid"><label>Nome da etapa<input maxLength={160} value={etapa.nome} onChange={e => atualizarEtapa({ ...etapa, nome: e.target.value })} /></label><Selecao campo="declaracao" rotulo="Situação da etapa" valor={etapa.declaracao} opcoes={declaracoes} onChange={v => atualizarEtapa({ ...etapa, declaracao: v as Declaracao })} /></div>
             <section className="mt-area-distribution" aria-label="Contexto específico da etapa"><label className="mt-check"><input type="checkbox" checked={!!etapa.solo}
               onChange={e => atualizarEtapa({ ...etapa, solo: e.target.checked ? { ph: "", fonte: "" } : undefined })} />Informar pH específico desta etapa</label>
               {etapa.solo && <><p>Este pH será usado nas aplicações minerais da etapa e prevalece sobre o contexto do Talhão e da Revisão.</p><div className="mt-form-grid">
-                <DecimalAgricola nome="pH específico da etapa" valor={etapa.solo.ph} alterar={ph => atualizarEtapa({ ...etapa, solo: { ph, fonte: etapa.solo?.fonte || "" } })} />
-                <label>Fonte do pH da etapa<input maxLength={240} value={etapa.solo.fonte} onChange={e => atualizarEtapa({ ...etapa, solo: { ph: etapa.solo?.ph || "", fonte: e.target.value } })} /></label>
+                <DecimalAgricola campo="ph" nome="pH específico da etapa" valor={etapa.solo.ph} alterar={ph => atualizarEtapa({ ...etapa, solo: { ph, fonte: etapa.solo?.fonte || "" } })} />
+                <label>Fonte do pH da etapa<input data-requisito-campo="solo.fonte" maxLength={240} value={etapa.solo.fonte} onChange={e => atualizarEtapa({ ...etapa, solo: { ph: etapa.solo?.ph || "", fonte: e.target.value } })} /></label>
               </div></>}
             </section>
             <EntradasDaEtapa key={etapa.id} etapa={etapa} documento={documento} inventario={inventario} alterar={atualizarEtapa} />
@@ -162,17 +191,17 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   </section>;
 }
 
-function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel }: { rotulo: string; valor: string; opcoes: Record<string, string>; onChange: (v: string) => void; rotuloVisivel?: string }) {
+function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel, campo }: { campo?: string; rotulo: string; valor: string; opcoes: Record<string, string>; onChange: (v: string) => void; rotuloVisivel?: string }) {
   const id = useRef(crypto.randomUUID());
-  return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><select aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</select></label>;
+  return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><select data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</select></label>;
 }
 function unidadeHumana(unidade: string) {
   return (({ fracao: "fração", razao: "razão" } as Record<string, string>)[unidade] || unidade)
     .replace(/CO2/g, "CO₂").replace(/NO3/g, "NO₃").replace(/N2O/g, "N₂O");
 }
-function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta }: { rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean }) {
-  return <div className="mt-measure"><label>{rotulo}<input inputMode="decimal" maxLength={80} value={medida.valor.replace(".", ",")} onChange={e => onChange({ ...medida, valor: e.target.value.replace(",", ".") })} /></label>
-    {unidadesPermitidas ? <Selecao rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} rotuloVisivel={unidadeCompacta ? "Unidade" : undefined} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, unidadeHumana(u)]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{unidadeHumana(medida.unidade)}</span>}
+function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta, campo }: { campo?: string; rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean }) {
+  return <div className="mt-measure"><label>{rotulo}<input data-requisito-campo={campo} inputMode="decimal" maxLength={80} value={medida.valor.replace(".", ",")} onChange={e => onChange({ ...medida, valor: e.target.value.replace(",", ".") })} /></label>
+    {unidadesPermitidas ? <Selecao campo={campo?.replace(/\.valor$/, ".unidade")} rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} rotuloVisivel={unidadeCompacta ? "Unidade" : undefined} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, unidadeHumana(u)]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{unidadeHumana(medida.unidade)}</span>}
     <small>Até {medida.escala} casas decimais. Valores incompletos ficam pendentes.</small></div>;
 }
 type CampoMedidaContexto = "irrigacaoMmAno" | "profundidadeRaizM" | "nitrogenioAbsorvidoCulturaKgNHa"
@@ -314,7 +343,7 @@ function Producao({ documento, inventario, alterar, totalConfirmado }: { documen
   }
   return <><p>Informe a produção colhida quando estiver disponível. O rascunho pode permanecer incompleto.</p>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao rotulo="Fonte da produção" valor={modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== modo) setTroca(v as ModoFonte); }} />}
-    {modo === "CONSOLIDADA" ? <div className="mt-form-grid"><CampoMedida rotulo="Produção colhida" medida={documento.producao} onChange={producao => alterar({ ...documento, producao })} unidadesPermitidas={["t", "kg"]} unidadeCompacta /></div>
+    {modo === "CONSOLIDADA" ? <div className="mt-form-grid"><CampoMedida campo="producao" rotulo="Produção colhida" medida={documento.producao} onChange={producao => alterar({ ...documento, producao })} unidadesPermitidas={["t", "kg"]} unidadeCompacta /></div>
       : <section aria-label="Produção por Talhão"><p>O total soma a produção informada em cada Talhão. Declare também onde não houve colheita.</p>
         {!documento.talhaoIds.length && <p>Selecione os Talhões no Perfil produtivo.</p>}
         <div className="mt-form-grid">{ids.map(id => {
@@ -351,9 +380,9 @@ function AreasTerritoriais({ documento, contexto, alterar }: { documento: Docume
         recortes: e.recortes?.filter(r => r.talhaoId !== remover) })) });
     setRemover(null);
   }
-  return <section className="mt-area-distribution"><h3>Talhões participantes</h3>
+  return <section data-requisito-campo="areasTalhoes" tabIndex={-1} className="mt-area-distribution"><h3>Talhões participantes</h3>
     <p>Distribua a área do Ciclo nos recortes ocupados. A soma deve coincidir exatamente com a área informada acima.</p>
-    <div className="mt-form-grid">{talhoes.map(t => <div key={t.id} className="mt-area-parcel">
+    <div className="mt-form-grid">{talhoes.map(t => <div data-talhao-id={t.id} key={t.id} className="mt-area-parcel">
       <div className="mt-territory-options"><label><input type="checkbox" disabled={!contexto.talhoes.some(atual => atual.id === t.id)} checked={documento.talhaoIds.includes(t.id)} onChange={e => selecionar(t.id, e.target.checked)} />{t.nome}</label></div>
       {t.area && <small>Área disponível: {t.area.replace(".", ",")} ha</small>}
       {!documento.talhaoIds.includes(t.id) && idsComDados.includes(t.id) && <><p>Fora dos participantes. Os dados permanecem salvos até sua remoção explícita.</p><button onClick={() => setRemover(t.id)}>Remover dados de {t.nome}</button></>}
@@ -386,9 +415,9 @@ function EntradasDaEtapa({ etapa, documento, inventario, alterar }: { etapa: Eta
         {ids.map(id => {
           const nome = contexto.talhoes.find(t => t.id === id)?.nome ?? "Talhão fora do contexto";
           const recorte = etapa.recortes?.find(r => r.talhaoId === id) ?? vazio(id);
-          return <section className="mt-stage-parcel" aria-label={`Recorte ${nome}`} key={id}><h3>{nome}</h3>
+          return <section data-talhao-id={id} className="mt-stage-parcel" aria-label={`Recorte ${nome}`} key={id}><h3>{nome}</h3>
             {!documento.talhaoIds.includes(id) && <p>Fora dos participantes. Reselecione o Talhão ou remova seus dados no Perfil produtivo.</p>}
-            <Selecao rotulo="Situação do recorte" valor={recorte.declaracao} opcoes={declaracoes} onChange={v => atualizar({ ...recorte, declaracao: v as Declaracao })} />
+            <Selecao campo="declaracao" rotulo="Situação do recorte" valor={recorte.declaracao} opcoes={declaracoes} onChange={v => atualizar({ ...recorte, declaracao: v as Declaracao })} />
             {(recorte.declaracao === "INFORMADO" || recorte.entradas.length > 0) && <ListaEntradas entradas={recorte.entradas} contexto={contexto} alterar={entradas => atualizar({ ...recorte, entradas })} />}
           </section>;
         })}</>}
@@ -425,9 +454,9 @@ function ResumoEtapa({ resumo, contexto }: { resumo?: OverviewEtapa; contexto: I
   </section>;
 }
 function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void }) {
-  return <section className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><header><h3>Entrada {posicao + 1}</h3><div className="mt-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>↑</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>↓</button><button onClick={onRemover}>Remover entrada</button></div></header>
-    <div className="mt-form-grid"><label>Produto ou operação<input maxLength={240} value={item.produto} onChange={e => onChange({ ...item, produto: e.target.value })} /></label><Selecao rotulo="Tipo de entrada" valor={item.tipo} opcoes={tiposEntrada} onChange={tipo => onChange({ ...item, tipo: tipo as EntradaAgricola["tipo"] })} />
-      <CampoMedida rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
+  return <section data-entrada-id={item.id} className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><header><h3>Entrada {posicao + 1}</h3><div className="mt-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>↑</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>↓</button><button onClick={onRemover}>Remover entrada</button></div></header>
+    <div className="mt-form-grid"><label>Produto ou operação<input data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => onChange({ ...item, produto: e.target.value })} /></label><Selecao rotulo="Tipo de entrada" valor={item.tipo} opcoes={tiposEntrada} onChange={tipo => onChange({ ...item, tipo: tipo as EntradaAgricola["tipo"] })} />
+      <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
     <AplicacaoAgricola item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} alterar={onChange} /><PestLciEntrada item={item} alterar={onChange} /></section>;
 }
 function mover<T extends { id: string }>(itens: T[], id: string, direcao: number) {
