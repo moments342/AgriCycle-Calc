@@ -54,6 +54,9 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   await expect(consulta.getByText("Dados pendentes", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("pendencias.png") });
+  await consulta.getByRole("button", { name: "Preencher Preenchimento agrícola", exact: true }).first().click();
+  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeFocused();
+  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   const preencher = consulta.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).first();
   await preencher.focus(); await preencher.press("Enter");
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeFocused();
@@ -66,7 +69,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
   await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
-  await expect(consulta.getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article").getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("suficientes.png") });
   await consulta.getByText("Demais cálculos e cobertura da orientação", { exact: true }).click();
   await expect(consulta.getByText(/orientação detalhada.*ainda não.*disponível/).first()).toBeVisible();
@@ -187,4 +190,41 @@ test("exige reabrir o Inventário quando o contexto é adotado em outra sessão"
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("alert").getByText(/contexto da Revisão mudou/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true })).toHaveCount(0);
+});
+
+test("produção distribuída foca a quantidade e a declaração do Talhão pendente", async ({ page, request }) => {
+  const { ciclo, headers, fazenda } = await rascunho(request, page, true);
+  const doc = ciclo.documento;
+  doc.producao.valor = "";
+  doc.producaoTerritorial = { modo: "DISTRIBUIDA", parcelas: fazenda.talhoes.map((t: { id: string }, i: number) => ({
+    talhaoId: t.id, declaracao: i === 0 ? "INFORMADO" : "AUSENTE", quantidade: { valor: "", unidade: "t", escala: 6 },
+  })) };
+  doc.etapas[0].entradas[0].quantidade.valor = "100";
+  expect((await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers,
+    data: { documento: doc, versaoEsperada: ciclo.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Preencher Produção colhida no Talhão", exact: true }).click();
+  const quantidade = page.getByLabel(`Produção em ${fazenda.talhoes[0].nome}`, { exact: true });
+  await expect(quantidade).toBeFocused(); await quantidade.fill("6");
+  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Preencher Situação da produção no Talhão", exact: true }).click();
+  const declaracao = page.getByRole("combobox", { name: `Situação da produção em ${fazenda.talhoes[1].nome}`, exact: true });
+  await expect(declaracao).toBeFocused(); await declaracao.selectOption("NAO_OCORREU");
+  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await expect(page.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+});
+
+test("retorno do contexto não reabre a consulta ao navegar para outra seção", async ({ page, request }) => {
+  await rascunho(request, page, false, false, false);
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Preencher Condição climática", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Visão geral do Inventário", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retomar Ciclo 1", exact: true })).toBeVisible();
 });

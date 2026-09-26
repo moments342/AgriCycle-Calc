@@ -361,7 +361,7 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
   await expect(page.getByText("Revisão 1 · Rascunho", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(page.getByText("Frio (Cool)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^Frio \(Cool\)$/ })).toBeVisible();
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra consolidada");

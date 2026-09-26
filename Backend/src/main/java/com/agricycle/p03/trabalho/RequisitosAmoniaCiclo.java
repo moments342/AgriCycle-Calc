@@ -44,8 +44,21 @@ class RequisitosAmoniaCiclo {
         perfil.numero("AREA", "Área do Ciclo", "area", documento.area().valor(), "ha", true, null, "Integra a emissão por hectare uma única vez.");
         var producao = documento.producaoTotal();
         boolean distribuida = documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA;
-        if (distribuida) perfil.adicionar("PRODUCAO", "Produção colhida", "producao", producao.unidade(), "Soma das parcelas; cada parcela mantém seus limites de entrada",
-                vazio(producao.valor()) ? "AUSENTE" : "DISPONIVEL", "Produção derivada dos Talhões; a soma não recebe o limite de uma única entrada.", origem("DERIVADA", producao.valor(), "Parcelas de produção do Ciclo"));
+        if (distribuida) {
+            perfil.adicionar("PRODUCAO", "Produção colhida", "producao", producao.unidade(), "Soma das parcelas; cada parcela mantém seus limites de entrada",
+                    vazio(producao.valor()) ? "AUSENTE" : "DISPONIVEL", "Produção derivada dos Talhões; a soma não recebe o limite de uma única entrada.", origem("DERIVADA", producao.valor(), "Parcelas de produção do Ciclo"));
+            for (var talhao : documento.talhaoIds()) {
+                var c = new Coleta(itens, null, null, talhao);
+                var parcela = documento.producaoTerritorial().parcelas().stream().filter(p -> talhao.equals(p.talhaoId())).findFirst().orElse(null);
+                if (parcela == null || parcela.declaracao() == Declaracao.AUSENTE)
+                    c.adicionar("DECLARACAO_PRODUCAO", "Situação da produção no Talhão", "declaracaoProducao", "", "Cada Talhão participante precisa de uma declaração",
+                            "AUSENTE", "Informe a produção ou declare que não ocorreu colheita neste Talhão.", origem("MANUAL", "", "Documento do Ciclo"));
+                else if (parcela.declaracao() == Declaracao.INFORMADO)
+                    c.numero("PRODUCAO_TALHAO", "Produção colhida no Talhão", "producao", parcela.quantidade().valor(), parcela.quantidade().unidade(), true, null, "Parcela informada; normaliza o resultado deste Talhão.");
+                else c.adicionar("DECLARACAO_PRODUCAO", "Situação da produção no Talhão", "declaracaoProducao", "", "Não houve colheita declarada",
+                            "NAO_OCORREU", "O recorte mantém indicadores por área, sem inventar produção.", origem("MANUAL", "Não ocorreu", "Documento do Ciclo"));
+            }
+        }
         else perfil.numero("PRODUCAO", "Produção colhida", "producao", producao.valor(), producao.unidade(), true, null, "Normaliza o resultado pela produção do mesmo Ciclo.");
         var area = numero(documento.area().valor(), true, null, 6);
         var limite = numero(revisao.contexto().path("fazenda").path("areaProdutiva").asText(), true, null, 18);
@@ -174,6 +187,8 @@ class RequisitosAmoniaCiclo {
     }
     private static Destino destinoAgricola(DocumentoAgricola doc, Pendencia pendencia) {
         String campo = pendencia.campo();
+        String campoEntrada = pendencia.mensagem().startsWith("Confira o número:") ? "quantidade.valor"
+                : pendencia.mensagem().equals("Declare o que ocorreu nesta entrada.") || pendencia.mensagem().equals("Confira o valor preenchido junto à declaração da entrada.") ? "declaracao" : "produto";
         for (var etapa : doc.etapas()) {
             if (campo.startsWith("etapa:" + etapa.id())) {
                 UUID talhao = null;
@@ -181,9 +196,9 @@ class RequisitosAmoniaCiclo {
                 String alvo = pendencia.mensagem().contains("pH") ? pendencia.mensagem().contains("de onde") ? "solo.fonte" : "ph" : "declaracao";
                 return new Destino("ETAPA:" + etapa.id(), alvo, etapa.id(), null, talhao);
             }
-            for (var e : etapa.entradas()) if (campo.startsWith("entrada:" + e.id())) return new Destino("ETAPA:" + etapa.id(), "produto", etapa.id(), e.id(), null);
+            for (var e : etapa.entradas()) if (campo.startsWith("entrada:" + e.id())) return new Destino("ETAPA:" + etapa.id(), campoEntrada, etapa.id(), e.id(), null);
             for (var r : etapa.recortes() == null ? List.<RecorteEtapa>of() : etapa.recortes())
-                for (var e : r.entradas()) if (campo.startsWith("entrada:" + e.id())) return new Destino("ETAPA:" + etapa.id(), "produto", etapa.id(), e.id(), r.talhaoId());
+                for (var e : r.entradas()) if (campo.startsWith("entrada:" + e.id())) return new Destino("ETAPA:" + etapa.id(), campoEntrada, etapa.id(), e.id(), r.talhaoId());
         }
         String secao = campo.startsWith("queima") ? "QUEIMA" : campo.startsWith("operacoes") ? "OPERACOES" : campo.startsWith("residuosSolidos") ? "RESIDUOS" : "etapas".equals(campo) ? "ETAPAS" : "CULTURA";
         return new Destino(secao, campo, null, null, null);
@@ -219,7 +234,7 @@ class RequisitosAmoniaCiclo {
                     "Unidades: " + String.join(", ", new TreeSet<>(permitidas)) + ".", origem("MANUAL", unidade, "Documento do Ciclo"));
         }
         private List<String> consumidoresDoRequisito(String codigo) {
-            if (Set.of("AREA", "LIMITE_AREA", "PRODUCAO").contains(codigo)) return MotorCiclo.codigos();
+            if (Set.of("AREA", "LIMITE_AREA", "PRODUCAO", "PRODUCAO_TALHAO", "DECLARACAO_PRODUCAO").contains(codigo)) return MotorCiclo.codigos();
             var consumidores = new LinkedHashSet<MotorCiclo>(List.of(MotorCiclo.AMONIA, MotorCiclo.NO2, MotorCiclo.N2O_AR));
             if (Set.of("PRODUTO", "DOSE", "UNIDADE", "COMPOSICAO", "N_MANUAL", "P_MANUAL", "K_MANUAL", "FONTE_COMPOSICAO", "DENSIDADE_MINERAL", "DENSIDADE_ESTERCO", "ORIGEM_N_VINHACA", "N_VINHACA", "FONTE_N_VINHACA").contains(codigo)) consumidores.add(MotorCiclo.NITRATE_LEACHING);
             if (Set.of("PRODUTO", "DOSE", "UNIDADE", "COMPOSICAO", "N_MANUAL", "P_MANUAL", "K_MANUAL", "FONTE_COMPOSICAO", "DENSIDADE_MINERAL", "DENSIDADE_ESTERCO").contains(codigo)) {

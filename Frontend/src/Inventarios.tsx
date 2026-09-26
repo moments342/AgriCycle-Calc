@@ -85,7 +85,12 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   }, [secao, retornoCalculos]);
   const saida = useRef<(() => Promise<boolean>) | null>(null);
   function guardar(salvar: (() => Promise<boolean>) | null) { saida.current = salvar; guardarSaida(salvar); }
-  async function navegar(destino: string) { if (!saida.current || await saida.current()) setSecao(destino); }
+  async function navegar(destino: string, retornarAosCalculos = false) {
+    if (!saida.current || await saida.current()) {
+      if (!retornarAosCalculos) setRetornoCalculos(null);
+      setSecao(destino);
+    }
+  }
   function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setRetornoCalculos(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
   return <>
     <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
@@ -93,7 +98,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
     <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Visão geral", "Escopo e contexto", "Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
     {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
       : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
-    {retornoCalculos && <button onClick={() => void navegar("Ciclos produtivos")}>Voltar a Cálculos deste Ciclo</button>}
+    {retornoCalculos && <button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button>}
     <div className="mt-inventory-detail">
       <section className="mt-form-panel"><h2>Preparação salva</h2>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>

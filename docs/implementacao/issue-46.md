@@ -24,7 +24,7 @@ Todas as aplicações são lidas somente quando declaradas `INFORMADO`. Campos a
 | Dados / código | Condição e unidade/base | Origem e precedência | Consumidores e destino | Evidência principal |
 |---|---|---|---|---|
 | Área / `AREA`, `LIMITE_AREA` | ha positivos, dentro da área produtiva congelada | Documento e contexto da Revisão | Bases comuns dos motores; Perfil produtivo | Rascunho incompleto; regressão territorial |
-| Produção / `PRODUCAO` | t ou kg positivos; total derivado quando distribuída; recorte sem colheita conserva resultado por área | Total informado ou soma das parcelas; a soma não recebe o limite de uma única entrada | Bases comuns; Perfil produtivo/produção por Talhão | Regressão de produção distribuída; equivalência territorial |
+| Produção / `PRODUCAO`, `PRODUCAO_TALHAO`, `DECLARACAO_PRODUCAO` | t ou kg positivos; total derivado quando distribuída; recorte sem colheita conserva resultado por área | Total informado ou soma das parcelas; a soma não recebe o limite de uma única entrada | Bases comuns; quantidade ou declaração do Talhão identificado por UUID | Regressão HTTP de parcelas incompletas, correção e literal 9,45; foco no navegador |
 | Cultura, período, Talhões e parcelas de área | Identidades congeladas; datas dentro do Inventário; parcelas fecham a área | Validação agrícola existente (`VALIDADE_AGRICOLA`) | Preparação comum; Perfil produtivo e respectiva seção | Suítes de territorialidade e conclusão |
 | Declarações da etapa/recorte/aplicação / `APLICACOES` | Ausência é indeterminada; não ocorrência precisa ser declarada | Documento salvo | Amônia e cadeia de nitrogênio; etapa/recorte por UUID | Ausência versus não ocorrência, distribuída no navegador |
 | Produto / `PRODUTO` | Identificação da aplicação | Registro único compartilhado | Amônia, NO₂, nitrato, N₂O, metais; CO₂ fóssil em mineral; aplicação | Manual e catálogo |
@@ -56,4 +56,36 @@ A preparação original não oferecia alteração posterior do clima. O fluxo ex
 
 Testes de integração públicos: `RequisitosCalculoIntegrationTest`. Testes de navegador reais: `Frontend/tests/requisitos-calculo.spec.ts`. As expectativas numéricas são literais, independentes da implementação: mineral 9,45; esterco 0,683886; vinhaça padrão 16,611429; soma orgânica 17,295315 kg NH₃/ha; zero manual preservado. O recálculo compara o snapshot/entrada normalizada anterior e confirma ausência de novo snapshot para Amônia atual.
 
-As execuções desta entrega usam H2 em modo PostgreSQL; não constituem validação PostgreSQL nativo. Resultados finais de suítes, inspeção visual e revisão serão registrados após sua execução. Publicação, encerramento do issue e sincronização de trackers não fazem parte da autorização local.
+As execuções desta entrega usam **H2 em modo PostgreSQL**; não constituem validação PostgreSQL nativo. Publicação, encerramento do issue e sincronização de trackers não fazem parte da autorização local.
+
+Resultados de 26/09/2026:
+
+- Caracterização inicial: 63 testes de conclusão, territorialidade e correção aprovados antes das alterações.
+- Suíte completa do backend: 404 testes, sem falhas, erros ou skips. Depois dos ajustes da revisão, 56 testes de requisitos/territorialidade/correção passaram; após corrigir o destino da pendência agrícola de quantidade, os 10 testes HTTP de requisitos passaram novamente. Os totais se sobrepõem: não representam 470 testes diferentes nem uma segunda execução completa.
+- Vitest: 109 testes em 23 arquivos aprovados. Build TypeScript/Vite aprovado.
+- A execução completa inicial do navegador teve 201 aprovados e 15 falhas entre 216 casos. Nove falhas eram um seletor de texto ambíguo nos novos cenários, três eram um seletor antigo de clima e três exigiam atualizar a ação explícita de limpeza do teor manual antes de usar o padrão de vinhaça. Os seletores foram delimitados ao componente pertinente; as expectativas numéricas originais foram mantidas.
+- Reexecução dos 33 cenários afetados: 30 aprovados e três timeouts na preparação do teste novo de produção distribuída, que tentava reabrir uma aba já ativa. Depois de usar o botão real **Voltar aos Ciclos**, os três casos passaram em desktop, tablet e celular. Assim, todos os 33 cenários afetados ficaram aprovados nas reexecuções. Com os demais 189 cenários da suíte inicial, há evidência de aprovação dos 222 casos atuais, distribuída entre execuções; não houve uma nova execução integral de 222 casos.
+- Foram conferidos teclado, foco, rótulos, retomada e ausência de rolagem horizontal nas janelas 1440×1000, 768×1024 e 390×844. As [18 capturas selecionadas](evidencias-issue46/README.md) mostram pendências e dados suficientes nos três modos territoriais; a inspeção visual cobriu os três tamanhos.
+
+Comandos reproduzíveis, dentro de `Backend` ou `Frontend`, respectivamente:
+
+```text
+mvn test
+mvn -Dtest=RequisitosCalculoIntegrationTest,TerritorialidadeCicloIntegrationTest,CorrecaoCicloIntegrationTest test
+npm test -- --run
+npm run build
+npm run test:e2e
+npm run test:e2e -- tests/requisitos-calculo.spec.ts tests/meu-trabalho.spec.ts tests/amonia-ciclo.spec.ts --grep "requisitos-calculo|prepara Inventários independentes|login até prévia real"
+```
+
+No Windows desta execução, os testes de backend usaram o Maven 3.9.9 do cache do wrapper; o inicializador do navegador selecionou automaticamente o Maven 3.8.7 também disponível no cache. Vite/Playwright precisaram executar fora do sandbox para iniciar seus subprocessos; falhas `spawn EPERM` do ambiente não foram contabilizadas como testes aprovados. Os logs completos permanecem em `.scratch/issue46-*.log`; a documentação e as capturas selecionadas são versionadas.
+
+## Standards
+
+Revisão por subagente GPT-6 Luna, esforço máximo: nenhum achado de padrões documentados ou smell acionável. A revisão considerou as interfaces públicas, a separação entre avaliação e persistência e o registro único de motores.
+
+## Spec
+
+Revisão independente por subagente GPT-6 Luna, esforço máximo: dois achados P2, ambos corrigidos e reavaliados. Produção distribuída precisava de destinos para quantidade/declaração por Talhão; o estado de retorno do contexto precisava ser limpo na navegação comum para não reabrir o Ciclo. Foram acrescentados testes HTTP e de navegador. A inspeção visual identificou ainda uma pendência agrícola genérica de quantidade que apontava para produto; o destino foi corrigido e coberto pelo HTTP e pelo navegador.
+
+Achados de revisão: Standards 0; Spec 2 P2 corrigidos, nenhum desses achados pendente. As revisões estáticas não substituem as execuções registradas acima.

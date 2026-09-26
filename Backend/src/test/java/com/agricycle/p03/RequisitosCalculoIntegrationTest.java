@@ -71,6 +71,11 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("destino").path("campo").asText()).isEqualTo("quantidade.valor");
         });
         assertThat(requisitos).anySatisfy(r -> {
+            assertThat(r.path("codigo").asText()).isEqualTo("VALIDADE_AGRICOLA");
+            assertThat(r.path("destino").path("entradaId")).isEqualTo(entrada.path("id"));
+            assertThat(r.path("destino").path("campo").asText()).isEqualTo("quantidade.valor");
+        });
+        assertThat(requisitos).anySatisfy(r -> {
             assertThat(r.path("codigo").asText()).isEqualTo("PH");
             assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
             assertThat(r.path("origem").path("tipo").asText()).isEqualTo("REGIONAL_CONGELADO");
@@ -289,6 +294,42 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(s.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("7.1");
             assertThat(s.at("/resultado/totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("9.45");
         });
+    }
+
+    @Test
+    void producaoDistribuidaIdentificaCampoEPendenciasDeCadaTalhao() throws Exception {
+        String token = tokenUsuario("requisitos-parcelas@agricycle.local");
+        var inv = inventario(token, true, true, true);
+        String rev = inv.at("/revisao/id").asText();
+        var ciclo = postOk("/api/trabalho/revisoes/" + rev + "/ciclos", token, comando(1));
+        var doc = documento(ciclo, inv);
+        ((ObjectNode) doc.path("producao")).put("valor", "");
+        var parcelas = doc.putObject("producaoTerritorial").put("modo", "DISTRIBUIDA").putArray("parcelas");
+        var ids = doc.putArray("talhaoIds"); var areas = doc.putArray("areasTalhoes");
+        var talhoes = inv.at("/revisao/contexto/talhoes");
+        for (var t : talhoes) {
+            ids.add(t.path("id")); var a = areas.addObject(); a.set("talhaoId", t.path("id")); a.set("area", objectMapper.valueToTree(medida("1", "ha")));
+            var p = parcelas.addObject().put("declaracao", "AUSENTE"); p.set("talhaoId", t.path("id")); p.set("quantidade", objectMapper.valueToTree(medida("", "t")));
+        }
+        ((ObjectNode) parcelas.get(0)).put("declaracao", "INFORMADO");
+        adicionarEtapa(doc, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
+        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 1));
+        var requisitos = amonia(ciclo, token).path("requisitos");
+        var quantidade = requisito(requisitos, "PRODUCAO_TALHAO");
+        assertThat(quantidade.path("situacao").asText()).isEqualTo("AUSENTE");
+        assertThat(quantidade.at("/destino/talhaoId")).isEqualTo(talhoes.get(0).path("id"));
+        assertThat(quantidade.at("/destino/campo").asText()).isEqualTo("producao");
+        var declaracao = requisito(requisitos, "DECLARACAO_PRODUCAO");
+        assertThat(declaracao.at("/destino/talhaoId")).isEqualTo(talhoes.get(1).path("id"));
+        assertThat(declaracao.at("/destino/campo").asText()).isEqualTo("declaracaoProducao");
+        ((ObjectNode) parcelas.get(0).path("quantidade")).put("valor", "6");
+        ((ObjectNode) parcelas.get(1)).put("declaracao", "NAO_OCORREU");
+        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 2));
+        assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(requisito(amonia(ciclo, token).path("requisitos"), "PRODUCAO_TALHAO").path("id")).isEqualTo(quantidade.path("id"));
+        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.45");
     }
 
     private JsonNode amonia(JsonNode ciclo, String token) throws Exception { return resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA"); }

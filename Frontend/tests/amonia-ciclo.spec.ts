@@ -59,6 +59,13 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true }).fill("0,5");
   await vinhaca.getByLabel("Fonte do teor de N", { exact: true }).fill("Laudo anterior");
   await vinhaca.getByLabel("Origem do teor de N", { exact: true }).selectOption("PADRAO_BR");
+  await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveValue("0,5");
+  await expect(vinhaca.getByLabel("Fonte do teor de N", { exact: true })).toHaveValue("Laudo anterior");
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
+  await expect(vinhaca.getByLabel("Origem do teor de N", { exact: true })).toBeFocused();
+  await vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true }).fill("");
+  await vinhaca.getByLabel("Fonte do teor de N", { exact: true }).fill("");
   await page.screenshot({ path: testInfo.outputPath("aplicacoes-amonia.png"), fullPage: true });
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");

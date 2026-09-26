@@ -94,9 +94,9 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const tituloSecao = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!foco || consultaAberta) return;
-    const container = foco.entradaId ? editor.current?.querySelector(`[data-entrada-id="${CSS.escape(foco.entradaId)}"]`)
-      : foco.talhaoId ? editor.current?.querySelector(`[data-talhao-id="${CSS.escape(foco.talhaoId)}"]`) : editor.current;
     const seletor = `[data-requisito-campo="${CSS.escape(foco.campo)}"]`;
+    const container = foco.entradaId ? editor.current?.querySelector(`[data-entrada-id="${CSS.escape(foco.entradaId)}"]`)
+      : foco.talhaoId ? [...(editor.current?.querySelectorAll(`[data-talhao-id="${CSS.escape(foco.talhaoId)}"]`) ?? [])].find(p => p.querySelector(seletor)) : editor.current;
     const campo = container?.querySelector<HTMLElement>(seletor)
       ?? ((foco.campo === "ph" || foco.campo === "solo.fonte") ? editor.current?.querySelector<HTMLElement>(seletor) : null);
     const destino = campo ?? container?.querySelector<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)") ?? tituloSecao.current;
@@ -344,14 +344,14 @@ function Producao({ documento, inventario, alterar, totalConfirmado }: { documen
   return <><p>Informe a produção colhida quando estiver disponível. O rascunho pode permanecer incompleto.</p>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao rotulo="Fonte da produção" valor={modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== modo) setTroca(v as ModoFonte); }} />}
     {modo === "CONSOLIDADA" ? <div className="mt-form-grid"><CampoMedida campo="producao" rotulo="Produção colhida" medida={documento.producao} onChange={producao => alterar({ ...documento, producao })} unidadesPermitidas={["t", "kg"]} unidadeCompacta /></div>
-      : <section aria-label="Produção por Talhão"><p>O total soma a produção informada em cada Talhão. Declare também onde não houve colheita.</p>
+      : <section aria-label="Produção por Talhão" data-requisito-campo="producao" tabIndex={-1}><p>O total soma a produção informada em cada Talhão. Declare também onde não houve colheita.</p>
         {!documento.talhaoIds.length && <p>Selecione os Talhões no Perfil produtivo.</p>}
         <div className="mt-form-grid">{ids.map(id => {
           const nome = inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome ?? "Talhão fora do contexto";
           const parcela = parcelas.find(p => p.talhaoId === id) ?? vazia(id);
-          return <section className="mt-area-parcel" key={id}><h3>{nome}</h3><Selecao rotulo={`Situação da produção em ${nome}`} valor={parcela.declaracao} opcoes={declaracoes} onChange={v => atualizar({ ...parcela, declaracao: v as Declaracao })} />
+          return <section className="mt-area-parcel" data-talhao-id={id} key={id}><h3>{nome}</h3><Selecao campo="declaracaoProducao" rotulo={`Situação da produção em ${nome}`} valor={parcela.declaracao} opcoes={declaracoes} onChange={v => atualizar({ ...parcela, declaracao: v as Declaracao })} />
             {!documento.talhaoIds.includes(id) && <p>Fora dos participantes. Reselecione o Talhão ou remova seus dados no Perfil produtivo.</p>}
-            {(parcela.declaracao === "INFORMADO" || parcela.quantidade.valor !== "") && <CampoMedida rotulo={`Produção em ${nome}`} medida={parcela.quantidade} unidadesPermitidas={["t", "kg"]} onChange={quantidade => atualizar({ ...parcela, quantidade })} />}
+            {(parcela.declaracao === "INFORMADO" || parcela.quantidade.valor !== "") && <CampoMedida campo="producao" rotulo={`Produção em ${nome}`} medida={parcela.quantidade} unidadesPermitidas={["t", "kg"]} onChange={quantidade => atualizar({ ...parcela, quantidade })} />}
           </section>;
         })}</div>
         <p role="status">{totalConfirmado?.valor ? `Produção total: ${totalConfirmado.valor.replace(".", ",")} ${totalConfirmado.unidade}` : "Produção total aguardando preenchimento e salvamento das parcelas."}</p>
@@ -456,7 +456,7 @@ function ResumoEtapa({ resumo, contexto }: { resumo?: OverviewEtapa; contexto: I
 function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void }) {
   return <section data-entrada-id={item.id} className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><header><h3>Entrada {posicao + 1}</h3><div className="mt-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>↑</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>↓</button><button onClick={onRemover}>Remover entrada</button></div></header>
     <div className="mt-form-grid"><label>Produto ou operação<input data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => onChange({ ...item, produto: e.target.value })} /></label><Selecao rotulo="Tipo de entrada" valor={item.tipo} opcoes={tiposEntrada} onChange={tipo => onChange({ ...item, tipo: tipo as EntradaAgricola["tipo"] })} />
-      <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
+      <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao campo="declaracao" rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
     <AplicacaoAgricola item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} alterar={onChange} /><PestLciEntrada item={item} alterar={onChange} /></section>;
 }
 function mover<T extends { id: string }>(itens: T[], id: string, direcao: number) {
