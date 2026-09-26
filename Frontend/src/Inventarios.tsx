@@ -7,6 +7,8 @@ import { formatarDecimal as decimal } from "./formatacaoTrabalho";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
 import { AtualizacaoContexto } from "./AtualizacaoContexto";
+import { GestaoRevisoes } from "./RevisoesInventario";
+import { estadosRevisao } from "./revisoesApi";
 
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
@@ -35,7 +37,7 @@ export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAb
     <div className="mt-section-head"><h2>Inventários <span>({itens.length})</span></h2><label className="mt-search">Buscar inventário<input type="search" value={busca} onChange={e => setBusca(e.target.value)} /></label></div>
     {!itens.length ? <div className="mt-empty"><h2>Seus Inventários aparecerão aqui</h2><p>Abra uma Fazenda para preparar o primeiro Inventário.</p></div>
       : <div className="mt-inventory-list">{visiveis.map(item => <article key={item.id}>
-        <div><h3>{item.nome}</h3><p>{item.revisao.contexto.fazenda.nome}</p><small>Revisão {item.revisao.numero} · Rascunho{item.bloqueadoParaEdicao ? " · Somente leitura" : ""}</small></div>
+        <div><h3>{item.nome}</h3><p>{item.revisao.contexto.fazenda.nome}</p><small>Revisão {item.revisao.numero} · {estadosRevisao[item.revisao.estado]}{item.bloqueadoParaEdicao ? " · Somente leitura" : ""}</small></div>
         <p>{dataCivil(item.revisao.dataInicial)} a {dataCivil(item.revisao.dataFinal)}</p>
         <button onClick={() => onAbrir(item)} aria-label={`Abrir inventário ${item.nome}`}>Abrir inventário</button>
       </article>)}</div>}
@@ -64,21 +66,25 @@ function DadoAmbientalInput({ rotulo, unidade, valor, fonte, alterarValor, alter
     <small>Campo manual opcional. Sem valor, a referência regional congelada será usada.</small></div>;
 }
 
-export function InventarioDetalhe({ item: inicial, token, somenteLeitura, guardarSaida }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida }) {
+export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloqueado, guardarSaida, onAtualizado }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida; onAtualizado: (item: Inventario) => void }) {
   const [item, setItem] = useState(inicial);
   useEffect(() => setItem(inicial), [inicial]);
   const { revisao } = item;
+  const somenteLeitura = bloqueado || revisao.estado !== "RASCUNHO" || revisao.id !== item.rascunhoAtivoId;
   const contexto = revisao.contexto;
   const [secao, setSecao] = useState("Ciclos produtivos");
   const saida = useRef<(() => Promise<boolean>) | null>(null);
   function guardar(salvar: (() => Promise<boolean>) | null) { saida.current = salvar; guardarSaida(salvar); }
   async function navegar(destino: string) { if (!saida.current || await saida.current()) setSecao(destino); }
+  function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
   return <>
+    <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
+      onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }} />
     <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
-    {secao === "Exportações" ? <PreparacaoEntrega token={token} revisaoId={revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
-      : secao === "Resultados" ? <PreviaCiclos token={token} revisaoId={revisao.id} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : <>
+    {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
+      : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : <>
     <div className="mt-inventory-detail">
-      <section className="mt-form-panel"><p className="mt-revision-state">Revisão {revisao.numero} · Rascunho</p><h2>Preparação salva</h2>
+      <section className="mt-form-panel"><h2>Preparação salva</h2>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
         <p>{revisao.modoTerritorial === "COM_TALHOES" ? "Com Talhões" : "Sem Talhões"} · {decimal(contexto.fazenda.areaProdutiva)} ha produtivos</p>
         <p>Os dados desta Revisão permanecem como estavam na preparação, mesmo que o cadastro da Fazenda mude.</p>

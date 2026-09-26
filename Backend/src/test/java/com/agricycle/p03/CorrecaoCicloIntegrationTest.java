@@ -168,7 +168,8 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var outro = tokenUsuario("outro-correcao-" + UUID.randomUUID() + "@agricycle.local");
         assertThat(postResponse(caso.caminho() + "/recalculos", outro, calculo(3, 4)).getStatusCode().value()).isEqualTo(404);
         var comando = calculo(3, 4);
-        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_recalculo CHECK (acao <> 'RECALCULAR_CICLO')");
+        UUID cicloDaFixture = UUID.fromString(caso.caminho().substring(caso.caminho().lastIndexOf('/') + 1));
+        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_recalculo CHECK (acao <> 'RECALCULAR_CICLO' OR agregado_id <> '" + cicloDaFixture + "')");
         try { assertThat(postResponse(caso.caminho() + "/recalculos", caso.token(), comando).getStatusCode().value()).isEqualTo(500); }
         finally { banco.execute("ALTER TABLE auditoria_trabalho DROP CONSTRAINT falha_recalculo"); }
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(antes);

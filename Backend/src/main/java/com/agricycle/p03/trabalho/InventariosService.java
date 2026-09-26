@@ -175,19 +175,40 @@ public class InventariosService {
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Inventário não encontrado.");
         Inventario inventario = encontrados.get(0);
         UUID revisaoId = inventario.rascunhoAtivoId() != null ? inventario.rascunhoAtivoId() : inventario.revisaoOficialId();
-        Revisao revisao = jdbc.queryForObject("select * from revisoes where id = ?", (rs, linha) -> {
+        if (revisaoId == null) revisaoId = jdbc.queryForObject("select id from revisoes where inventario_id = ? order by numero desc fetch first 1 row only", UUID.class, id);
+        return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), lerRevisao(revisaoId), inventario.bloqueadoParaEdicao(), inventario.nome());
+    }
+
+    @Transactional
+    public Revisao revisao(UsuarioAutenticado usuario, UUID id) {
+        var revisao = lerRevisao(id);
+        obter(usuario, revisao.inventarioId());
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_REVISAO", usuario.id(), revisao.versao(), revisao.versao(), Map.of());
+        return revisao;
+    }
+
+    @Transactional
+    public List<Revisao> revisoes(UsuarioAutenticado usuario, UUID id) {
+        obter(usuario, id);
+        return jdbc.query("select id from revisoes where inventario_id = ? order by numero desc", (rs, n) -> rs.getObject(1, UUID.class), id)
+                .stream().map(this::lerRevisao).toList();
+    }
+
+    private Revisao lerRevisao(UUID revisaoId) {
+        var encontradas = jdbc.query("select * from revisoes where id = ?", (rs, linha) -> {
             try {
-                return new Revisao(revisaoId, id, rs.getInt("numero"), rs.getString("estado"), rs.getString("nome"),
+                return new Revisao(revisaoId, rs.getObject("inventario_id", UUID.class), rs.getInt("numero"), rs.getString("estado"), rs.getString("nome"),
                         rs.getObject("data_inicial", LocalDate.class), rs.getObject("data_final", LocalDate.class),
                         rs.getString("modo_territorial"), rs.getInt("schema_versao"), json.readTree(rs.getString("contexto")),
-                        rs.getLong("versao"), rs.getObject("autor_id", UUID.class), rs.getObject("criado_em", OffsetDateTime.class).toInstant());
+                        rs.getLong("versao"), rs.getObject("autor_id", UUID.class), rs.getObject("criado_em", OffsetDateTime.class).toInstant(), rs.getObject("origem_id", UUID.class));
             } catch (JsonProcessingException e) { throw new IllegalStateException("Contexto do Inventário ilegível", e); }
         }, revisaoId);
-        return new Inventario(id, inventario.fazendaId(), inventario.projetoId(), inventario.arquivado(), inventario.versao(), inventario.rascunhoAtivoId(), inventario.revisaoOficialId(), revisao, inventario.bloqueadoParaEdicao(), inventario.nome());
+        if (encontradas.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Revisão não encontrada.");
+        return encontradas.get(0);
     }
 
     public record Inventario(UUID id, UUID fazendaId, UUID projetoId, boolean arquivado, long versao, UUID rascunhoAtivoId, UUID revisaoOficialId, Revisao revisao, boolean bloqueadoParaEdicao, String nome) { }
     public record Revisao(UUID id, UUID inventarioId, int numero, String estado, String nome, LocalDate dataInicial,
                            LocalDate dataFinal, String modoTerritorial, int schemaVersao, JsonNode contexto, long versao,
-                           UUID autorId, Instant criadoEm) { }
+                           UUID autorId, Instant criadoEm, UUID origemId) { }
 }

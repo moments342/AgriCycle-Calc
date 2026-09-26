@@ -45,7 +45,7 @@ public class AtualizacoesContextoService {
         List<Diferenca> diferencas = new ArrayList<>();
         diferencas(anterior, proposto, "", diferencas);
         var simulada = new InventariosService.Revisao(revisao.id(), revisao.inventarioId(), revisao.numero(), revisao.estado(), revisao.nome(), revisao.dataInicial(),
-                revisao.dataFinal(), revisao.modoTerritorial(), revisao.schemaVersao(), proposto, revisao.versao(), revisao.autorId(), revisao.criadoEm());
+                revisao.dataFinal(), revisao.modoTerritorial(), revisao.schemaVersao(), proposto, revisao.versao(), revisao.autorId(), revisao.criadoEm(), revisao.origemId());
         var reabrir = ciclos.invariantesRompidos(usuario, simulada);
         return new Comparacao(revisao.versao(), assinatura(proposto), anterior, proposto, List.copyOf(diferencas), reabrir);
     }

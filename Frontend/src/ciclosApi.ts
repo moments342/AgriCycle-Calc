@@ -225,7 +225,7 @@ export type TotalPrevia = Pick<ContribuicaoCiclo, "codigoFluxo" | "substancia" |
   contribuicaoIds: string[]; normalizacoes: { produtoReferencia: string; alocacao: string; areaAtividadeHa?: number; producaoRealTon?: number; quantidadePorHa?: number; quantidadePorKgProduto?: number; pendencia?: string }[];
 };
 export type PreviaRevisao = { revisaoId: string; revisaoVersao: number; resumoCiclos: { id: string; numero: number; nome: string; estado: keyof typeof estadosCiclo }[];
-  revisao?: { numero: number; nome: string; contexto?: ContextoInventario }; contagens?: Record<string, number>; orientacoes?: string[];
+  revisao?: { numero: number; nome: string; estado?: string; contexto?: ContextoInventario }; contagens?: Record<string, number>; orientacoes?: string[];
   subtotalValidado?: TotalPrevia[]; estimativaProvisoria?: ContribuicaoCiclo[]; contribuicoesExcluidas?: ContribuicaoCiclo[];
   historicoResultadosExcluidos?: { cicloId: string; motor: MotorCiclo; motivo: string; snapshot: SnapshotCiclo }[];
   motores: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; capacidadesNaoIntegradas: string[]; bloqueiosPublicacao: string[]; declaracoesSemProjecao?: DeclaracaoSemProjecao[];

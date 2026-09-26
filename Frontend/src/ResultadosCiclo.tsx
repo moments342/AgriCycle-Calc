@@ -2,6 +2,7 @@ import { PreviaResiduos } from "./ResiduosCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
 import { PreparacaoEntrega } from "./PreparacaoEntrega";
+import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
 import type { PestLciResultadoCiclo } from "./ciclosApi";
@@ -129,31 +130,37 @@ export function ConclusaoCiclo({ token, salvar, obterConfirmado, onConcluido, ao
   </div>;
 }
 
-export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true, guardarSaida = () => {} }: { token: string; revisaoId: string; onVoltar: () => void; somenteLeitura?: boolean; guardarSaida?: GuardarSaida }) {
+export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true, guardarSaida = () => {}, finalizada = false, oficial = false }: { token: string; revisaoId: string; onVoltar: () => void; somenteLeitura?: boolean; guardarSaida?: GuardarSaida; finalizada?: boolean; oficial?: boolean }) {
   const [dados, setDados] = useState<PreviaRevisao | null>(null), [erro, setErro] = useState("");
+  const [registro, setRegistro] = useState<ResultadoFinalizado | null>(null);
+  const titulo = finalizada ? (oficial ? "Resultado oficial" : "Resultado finalizado") : "Prévia da Revisão";
   const [filtros, setFiltros] = useState({ cicloId: "", motor: "", produto: "" }), [produtos, setProdutos] = useState<string[]>([]), [qualidade, setQualidade] = useState(false);
   const sequencia = useRef(0), salvarPendente = useRef<(() => Promise<boolean>) | null>(null);
   async function carregar() {
     const pedido = ++sequencia.current;
-    try { const resposta = await ciclosApi.previa(token, revisaoId, filtros); if (pedido !== sequencia.current) return;
+    try {
+      const preservado = finalizada ? await revisoesApi.resultado(token, revisaoId) : null;
+      const resposta = preservado?.resultados ?? await ciclosApi.previa(token, revisaoId, filtros); if (pedido !== sequencia.current) return;
+      setRegistro(preservado);
       setDados(resposta); setErro(""); if (!Object.values(filtros).some(Boolean)) setProdutos([...new Set(resposta.contribuicoes.map(c => c.produtoReferencia).filter((p): p is string => !!p))]);
     } catch (e) { if (pedido === sequencia.current) setErro(mensagem(e)); }
   }
-  useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros]);
+  useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
   async function sair() { if (!salvarPendente.current || await salvarPendente.current()) onVoltar(); }
-  return <section className="mt-preview" aria-label="Prévia da Revisão"><div className="mt-section-head"><div><h2>Prévia da Revisão</h2><p>Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial.</p></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><h2>{titulo}</h2><p>{finalizada ? "Resultados preservados na finalização desta Revisão." : "Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial."}</p></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
+    {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{!registro.preparacaoEntrega.preparacaoCompleta && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
     {dados && <>{!dados.contribuicoes.length && <p>Ainda não há contribuições numéricas atuais.</p>}
-      <div className="mt-preview-filters">
+      {!finalizada && <div className="mt-preview-filters">
         <label>Filtrar por Ciclo<select disabled={qualidade} value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{dados.resumoCiclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero} · {c.nome}</option>)}</select></label>
         <label>Filtrar por origem<select disabled={qualidade} value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{Object.entries(nomesMotor).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="DECLARACOES">Declarações</option></select></label>
         <label>Filtrar por cultura<select disabled={qualidade} value={filtros.produto} onChange={e => setFiltros(f => ({ ...f, produto: e.target.value }))}><option value="">Todas as culturas</option>{produtos.map(p => <option key={p} value={p}>{nomeProduto(dados, p)}</option>)}</select></label>
-      </div>
+      </div>}
       <ResumoPrevia dados={dados} nomesMotor={nomesMotor} />
       {!!dados.orientacoes?.length && <p>Complete as entradas agrícolas nos Ciclos para obter contribuições atuais. Você pode continuar salvando e concluir declarações completas.</p>}
-      <button onClick={async () => { if (!salvarPendente.current || await salvarPendente.current()) { setQualidade(!qualidade); void carregar(); } }}>{qualidade ? "Fechar avaliação de qualidade" : "Avaliar qualidade dos fluxos"}</button>
-      {qualidade && <PreparacaoEntrega token={token} revisaoId={revisaoId} somenteLeitura={somenteLeitura} fluxos={dados.contribuicoes}
+      <button onClick={async () => { if (!salvarPendente.current || await salvarPendente.current()) { setQualidade(!qualidade); void carregar(); } }}>{qualidade ? "Fechar avaliação de qualidade" : finalizada ? "Consultar qualidade dos fluxos" : "Avaliar qualidade dos fluxos"}</button>
+      {qualidade && <PreparacaoEntrega token={token} revisaoId={revisaoId} finalizada={finalizada} somenteLeitura={somenteLeitura} fluxos={dados.contribuicoes}
         rotulosFluxos={Object.fromEntries(dados.contribuicoes.map(c => [c.id, `${c.substancia} · ${nomeProduto(dados, c.produtoReferencia ?? "")} · Ciclo ${dados.resumoCiclos.find(item => item.id === c.cicloId)?.numero} · ${c.quantidadeAbsoluta.toLocaleString("pt-BR")} ${c.unidade}`]))}
         guardarSaida={salvar => { salvarPendente.current = salvar; guardarSaida(salvar); }} />}
       {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}

@@ -121,16 +121,13 @@ public class CiclosService {
     }
 
     InventariosService.Revisao autorizarRevisao(UsuarioAutenticado usuario, UUID id, boolean editar) {
-        var encontrados = jdbc.query("select inventario_id from revisoes where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
-        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Revisão não encontrada.");
-        var inventario = inventarios.obter(usuario, encontrados.get(0));
-        if (!inventario.revisao().id().equals(id)) throw new ApiException(HttpStatus.NOT_FOUND, "Revisão não está disponível nesta avaliação.");
+        var revisao = inventarios.revisao(usuario, id);
         if (editar) {
-            Boolean fazendaOuProjetoArquivados = jdbc.queryForObject("select (f.arquivado or p.arquivado) from fazendas_trabalho f join projetos p on p.id = f.projeto_id where f.id = ?", Boolean.class, inventario.fazendaId());
-            if (inventario.arquivado() || Boolean.TRUE.equals(fazendaOuProjetoArquivados) || !id.equals(inventario.rascunhoAtivoId()) || !"RASCUNHO".equals(inventario.revisao().estado()))
+            var inventario = inventarios.obter(usuario, revisao.inventarioId());
+            if (inventario.bloqueadoParaEdicao() || !id.equals(inventario.rascunhoAtivoId()) || !"RASCUNHO".equals(revisao.estado()))
                 throw conflito("Este Inventário é somente leitura.");
         }
-        return inventario.revisao();
+        return revisao;
     }
 
     List<UUID> invariantesRompidos(UsuarioAutenticado usuario, InventariosService.Revisao revisao) {
@@ -147,7 +144,7 @@ public class CiclosService {
                         ? new Aplicabilidade("NAO_APLICAVEL", "O Inventário foi preparado sem Talhões.")
                         : new Aplicabilidade("APLICAVEL", "O Inventário foi preparado com Talhões.");
                 return new Ciclo(id, revisao.id(), rs.getInt("numero"), rs.getString("estado"), rs.getLong("versao"), documento,
-                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(), OverviewCiclo.derivar(documento, pendencias, revisao));
+                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(), OverviewCiclo.derivar(documento, pendencias, revisao), rs.getObject("origem_id", UUID.class));
             } catch (java.io.IOException e) { throw new IllegalStateException("Documento persistido ilegível", e); }
         }, id);
     }
@@ -222,12 +219,17 @@ public class CiclosService {
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
             if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.documento().schemaVersao() >= 10)
                 throw conflito("A migração exige um Ciclo reaberto com Documento de versão anterior.");
-            com.fasterxml.jackson.databind.node.ObjectNode documento = json.valueToTree(ciclo.documento());
-            documento.put("schemaVersao", 10);
-            migrarQueimaLegada(documento);
-            persistir(usuario, ciclo, DocumentoAgricola.ler(json, documento), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
+            persistir(usuario, ciclo, migrarDocumento(json.valueToTree(ciclo.documento())), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
             return ler(usuario, id, revisao);
         });
+    }
+    DocumentoAgricola migrarDocumento(com.fasterxml.jackson.databind.JsonNode original) {
+        com.fasterxml.jackson.databind.node.ObjectNode documento = original.deepCopy();
+        if (documento.path("schemaVersao").asInt() < 10) {
+            documento.put("schemaVersao", 10);
+            migrarQueimaLegada(documento);
+        }
+        return DocumentoAgricola.ler(json, documento);
     }
     private void migrarQueimaLegada(com.fasterxml.jackson.databind.node.ObjectNode documento) {
         if (documento.hasNonNull("queima") || !documento.hasNonNull("contextoAmbiental")) return;
@@ -264,6 +266,6 @@ public class CiclosService {
     public record Aplicabilidade(String situacao, String motivo) { }
     public record Ciclo(UUID id, UUID revisaoId, int numero, String estado, long versao, DocumentoAgricola documento,
                          List<DocumentoAgricola.Pendencia> pendencias, PontoRetomada pontoRetomada, Aplicabilidade distribuicaoTerritorial,
-                         DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas) { }
+                         DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas, UUID origemId) { }
     public record Listagem(long revisaoVersao, List<Ciclo> ciclos) { }
 }

@@ -128,7 +128,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
         </>}
         {rota.pagina === "novo-inventario" && fazenda && !fazenda.bloqueadoParaEdicao && !administrador && <InventarioForm token={token} fazenda={fazenda} onVoltar={() => abrirFazenda(fazenda)} onAtualizar={async () => setFazenda(await trabalhoApi.fazenda(token, fazenda.id))} onSalvo={abrirInventario} />}
         {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} token={token} guardarSaida={guardarSaida}
-          somenteLeitura={administrador || inventario.bloqueadoParaEdicao || inventario.revisao.estado !== "RASCUNHO"} />}
+          somenteLeitura={administrador || inventario.bloqueadoParaEdicao} onAtualizado={setInventario} />}
         {rota.pagina === "admin" && administracao}
       </>}
     </main>

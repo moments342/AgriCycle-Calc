@@ -1,0 +1,12 @@
+.mt-revisions { padding: 1.25rem; margin-block: 1rem; background: #fff; border-radius: 14px; }
+.mt-revisions h2 { margin: 0; }
+.mt-revisions p { margin-block: .5rem; }
+.mt-revision-history { list-style: none; padding: 0; }
+.mt-revision-history li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding-block: 1rem; border-bottom: 1px solid var(--mt-line); }
+.mt-readiness { list-style: none; padding: 0; }
+.mt-readiness li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .75rem; margin-block: .8rem; align-items: start; }
+.mt-ready { color: #155043; font-weight: 600; }
+.mt-pending { color: #83530e; font-weight: 600; }
+.mt-new-revision { display: grid; gap: 1rem; border: 0; padding: 0; min-width: 0; }
+.mt-official-summary { padding: 1rem; background: #e8f5ed; border-radius: 8px; overflow-wrap: anywhere; }
+@media (max-width: 580px) { .mt-revisions { padding: 1rem; } .mt-readiness li { grid-template-columns: 5.5rem minmax(0, 1fr); gap: .5rem; } }

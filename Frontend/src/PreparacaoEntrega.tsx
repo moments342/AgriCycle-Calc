@@ -5,22 +5,31 @@ import type { ContribuicaoCiclo } from "./ciclosApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ErroTrabalho } from "./trabalhoApi";
 import "./preparacaoEntrega.css";
+import { revisoesApi } from "./revisoesApi";
 
-export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSaida, fluxos, rotulosFluxos = {} }: {
+export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSaida, fluxos, rotulosFluxos = {}, finalizada = false }: {
   token: string; revisaoId: string; somenteLeitura: boolean; guardarSaida: GuardarSaida; fluxos?: ContribuicaoCiclo[]; rotulosFluxos?: Record<string, string>;
+  finalizada?: boolean;
 }) {
   const [dados, setDados] = useState<PreparacaoEntregaDados | null>(null), [erro, setErro] = useState("");
   const [selecionado, setSelecionado] = useState("");
   const salvarPendente = useRef<(() => Promise<boolean>) | null>(null);
+  const sequencia = useRef(0);
   function guardar(salvar: (() => Promise<boolean>) | null) { salvarPendente.current = salvar; guardarSaida(salvar); }
-  async function carregar() { try { setDados(await preparacaoEntregaApi.obter(token, revisaoId)); setErro(""); } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível carregar os dados."); } }
-  useEffect(() => { void carregar(); }, [token, revisaoId]);
+  async function carregar() {
+    const pedido = ++sequencia.current;
+    try {
+      const resposta = finalizada ? (await revisoesApi.resultado(token, revisaoId)).preparacaoEntrega : await preparacaoEntregaApi.obter(token, revisaoId);
+      if (pedido === sequencia.current) { setDados(resposta); setErro(""); }
+    } catch (e) { if (pedido === sequencia.current) setErro(e instanceof Error ? e.message : "Não foi possível carregar os dados."); }
+  }
+  useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, finalizada]);
   const fluxoId = selecionado || fluxos?.[0]?.id;
   const qualidade = dados?.qualidades.find(q => q.chave === fluxoId && q.atual);
   return <section className="mt-delivery" aria-label={fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}>
     <h2>{fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}</h2>
     <p>{fluxos ? "Avalie cada contribuição a partir de suas fontes. As notas não são preenchidas automaticamente." : "Registre as fontes, a cobertura e o produto de referência. Você pode salvar e retomar com campos pendentes."}</p>
-    {!fluxos && <p>As entregas finais dependem da finalização da Revisão. A preparação ainda não gera arquivos.</p>}
+    {!fluxos && <p>{finalizada ? "Metadados preservados na finalização. Exportação indisponível nesta versão; os campos pendentes estão indicados abaixo." : "As entregas finais dependem da finalização da Revisão. A preparação ainda não gera arquivos."}</p>}
     {erro && <p role="alert">{erro}<button onClick={() => void carregar()}>Tentar novamente</button></p>}
     {!dados && !erro && <p role="status">Carregando preparação…</p>}
     {dados && <>

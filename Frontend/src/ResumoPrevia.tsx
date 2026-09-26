@@ -7,7 +7,7 @@ export function nomeProduto(dados: PreviaRevisao, codigo: string) {
   return dados.revisao?.contexto?.catalogos.culturas.dados.find(c => c.codigo === codigo)?.nome || "Produto não identificado";
 }
 export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nomesMotor: Record<string, string> }) {
-  return <section aria-label="Consolidação da prévia">
+  return <section aria-label={dados.revisao?.estado === "FINALIZADA" ? "Consolidação finalizada" : "Consolidação da prévia"}>
     <h3>Contribuições consolidadas</h3>
     {dados.revisao && <p>{dados.revisao.nome} · Revisão {dados.revisao.numero} · Versão {dados.revisaoVersao}</p>}
     {dados.contagens && <p>{dados.contagens.ciclosIncluidos} Ciclos e {dados.contagens.motoresIncluidos} cálculos incluídos nos totais.
