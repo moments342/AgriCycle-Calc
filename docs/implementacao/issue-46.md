@@ -1,6 +1,6 @@
 # Issue #46 — orientação de Amônia no Ciclo
 
-Implementação local de [#46](https://github.com/moments342/AgriCycle-Calc/issues/46), sobre `b019e1e6048e0197aad440cd6c21d3f0eb17ff2e`. A consulta opcional **Cálculos deste Ciclo** acompanha o preenchimento e a revisão final. Não constitui nova etapa nem altera os critérios agrícolas de conclusão.
+Implementação de [#46](https://github.com/moments342/AgriCycle-Calc/issues/46), sobre `b019e1e6048e0197aad440cd6c21d3f0eb17ff2e`. A consulta opcional **Cálculos deste Ciclo** acompanha o preenchimento e a revisão final. Não constitui nova etapa nem altera os critérios agrícolas de conclusão.
 
 ## Contrato de leitura
 
@@ -56,7 +56,7 @@ A preparação original não oferecia alteração posterior do clima. O fluxo ex
 
 Testes de integração públicos: `RequisitosCalculoIntegrationTest`. Testes de navegador reais: `Frontend/tests/requisitos-calculo.spec.ts`. As expectativas numéricas são literais, independentes da implementação: mineral 9,45; esterco 0,683886; vinhaça padrão 16,611429; soma orgânica 17,295315 kg NH₃/ha; zero manual preservado. O recálculo compara o snapshot/entrada normalizada anterior e confirma ausência de novo snapshot para Amônia atual.
 
-As execuções desta entrega usam **H2 em modo PostgreSQL**; não constituem validação PostgreSQL nativo. Publicação, encerramento do issue e sincronização de trackers não fazem parte da autorização local.
+As execuções desta entrega usam **H2 em modo PostgreSQL**; não constituem validação PostgreSQL nativo. A publicação e a atualização dos trackers foram autorizadas pelo usuário após a implementação local; o registro da entrega está abaixo.
 
 Resultados de 26/09/2026:
 
@@ -89,3 +89,11 @@ Revisão por subagente GPT-6 Luna, esforço máximo: nenhum achado de padrões d
 Revisão independente por subagente GPT-6 Luna, esforço máximo: dois achados P2, ambos corrigidos e reavaliados. Produção distribuída precisava de destinos para quantidade/declaração por Talhão; o estado de retorno do contexto precisava ser limpo na navegação comum para não reabrir o Ciclo. Foram acrescentados testes HTTP e de navegador. A inspeção visual identificou ainda uma pendência agrícola genérica de quantidade que apontava para produto; o destino foi corrigido e coberto pelo HTTP e pelo navegador.
 
 Achados de revisão: Standards 0; Spec 2 P2 corrigidos, nenhum desses achados pendente. As revisões estáticas não substituem as execuções registradas acima.
+
+## Entrega remota — 26/09/2026
+
+- Código publicado em `main`: commits `94e86a2` e `3eeec516ef61168087790afbd6d578d0dacfb094`. O primeiro push levou também o ancestral local `b019e1e`, usado como base da implementação; o SHA `3eeec51` foi conferido em `HEAD` e na main remota após o envio.
+- [Issue #46](https://github.com/moments342/AgriCycle-Calc/issues/46) atualizado com relatório, evidências e 10/10 critérios; encerrado como `completed` e relido para confirmar.
+- [Cartão no Trello](https://trello.com/c/27BxfE3Y) atualizado com escopo, commits, testes e limites; checklist 10/10, lista **Concluídos**, cartão marcado como completo. Descrição, checklist, lista e conclusão foram conferidos após as alterações.
+- O GitHub confirmou, por `blockedBy`, que #47–#52 têm somente #46 como dependência, agora encerrada. Os seis cartões foram atualizados e movidos de **Bloqueados** para **A Fazer**, mantendo seus critérios pendentes e os issues abertos.
+- As alterações locais preexistentes ficaram fora dos commits desta entrega. Não foram executados novos testes nesta etapa, que publicou o código já validado e atualizou somente o registro de entrega.
