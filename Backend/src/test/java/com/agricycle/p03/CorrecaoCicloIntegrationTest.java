@@ -9,6 +9,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
     @Test
+    void lotePreservaVersoesCompletasDaAdaptacaoUsadaNaAtualidade() throws Exception {
+        var caso = preparar();
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        // NO2 também consome a adaptação de Nitrogênio e seu mapeamento canônico.
+        assertThat(lote.path("versoesAdaptadores").path("NO2").asText())
+                .isEqualTo("ciclo-no2-v1/ciclo-nitrogenio-v2/ciclo-nitrogenio-canonico-v1");
+        assertThat(lote.path("versoesAdaptadores").path("OPERACOES_AGRICOLAS").asText())
+                .isEqualTo("ciclo-operacoes-agricolas-v2/operacoes-agricolas-canonico-v2");
+        assertThat(lote.path("avaliacoes")).hasSize(12);
+        for (var avaliacao : lote.path("avaliacoes")) {
+            String motor = avaliacao.path("motor").asText();
+            assertThat(lote.path("versoesAdaptadores").path(motor))
+                    .as("Proveniência da adaptação de %s", motor)
+                    .isEqualTo(avaliacao.path("assinatura").path("versaoAdaptador"));
+        }
+    }
+
+    @Test
     void novaVersaoDoAdaptadorInvalidaConsumidorSemAlterarSnapshotHistorico() throws Exception {
         var caso = preparar();
         var antes = getOk(caso.previa(), caso.token());

@@ -14,14 +14,18 @@ import java.util.UUID;
 @RequestMapping("/api/trabalho")
 public class ResultadosCicloController {
     private final ResultadosCicloService resultados;
-    public ResultadosCicloController(ResultadosCicloService resultados) { this.resultados = resultados; }
+    private final LoteCalculo lotes;
+    public ResultadosCicloController(ResultadosCicloService resultados, LoteCalculo lotes) {
+        this.resultados = resultados;
+        this.lotes = lotes;
+    }
     @PostMapping("/ciclos/{id}/conclusao")
-    public ResultadosCicloService.Conclusao concluir(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
-        return resultados.concluir(usuario, id, comando);
+    public LoteCalculo.Conclusao concluir(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
+        return lotes.concluir(usuario, id, comando);
     }
     @PostMapping("/ciclos/{id}/recalculos")
-    public ResultadosCicloService.Conclusao recalcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
-        return resultados.recalcular(usuario, id, comando);
+    public LoteCalculo.Conclusao recalcular(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Concluir comando) {
+        return lotes.recalcular(usuario, id, comando);
     }
     @GetMapping("/ciclos/{id}/resultados")
     public List<JsonNode> historico(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return resultados.historico(usuario, id); }

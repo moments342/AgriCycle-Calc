@@ -79,6 +79,14 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeDisabled();
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeVisible();
+  const avisoDeSaida = page.waitForEvent("dialog");
+  // Recarregamento real: a chamada do teste termina antes do diálogo nativo.
+  await page.evaluate(() => { window.setTimeout(() => window.location.reload(), 0); });
+  const aviso = await avisoDeSaida;
+  expect(aviso.type()).toBe("beforeunload");
+  await aviso.dismiss();
+  expect(page.isClosed(), "O usuário pode permanecer para recuperar o recibo da conclusão").toBe(false);
+  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeDisabled();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();

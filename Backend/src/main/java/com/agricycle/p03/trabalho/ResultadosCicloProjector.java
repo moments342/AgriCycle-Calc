@@ -35,6 +35,20 @@ class ResultadosCicloProjector {
         this.json = json; this.comum = comum; this.reconciliacao = reconciliacao;
     }
 
+    private <T> T resultado(JsonNode snapshot, Class<T> tipo) {
+        return snapshot != null && "ATUAL".equals(snapshot.path("situacao").asText()) && snapshot.hasNonNull("resultado")
+                ? json.convertValue(snapshot.path("resultado"), tipo) : null;
+    }
+    ObjectNode composicoesAtuais(CiclosService.Ciclo ciclo, Map<String, JsonNode> parcelas) {
+        var biomassa = parcelas.get("BIOMASSA_QUEIMADA");
+        if (biomassa == null) return null;
+        var no2 = parcelas.get("NO2"); var n2o = parcelas.get("N2O_AR");
+        return composicoesLegadas(ciclo, resultado(no2, No2Resultado.class), idDoSnapshot(no2),
+                resultado(n2o, N2OArResultado.class), idDoSnapshot(n2o), resultado(biomassa, BiomassaQueimadaResultado.class),
+                idDoSnapshot(biomassa), (ObjectNode) biomassa.path("adaptacao"));
+    }
+    private UUID idDoSnapshot(JsonNode snapshot) { return snapshot == null ? null : UUID.fromString(snapshot.path("id").asText()); }
+
     /** Projeta qualquer motor integrado sem perder a entrada canônica nem a proveniência. */
     ObjectNode snapshotMotor(UUID snapshotId, UUID loteId, UUID autorId, Instant instante, CiclosService.Ciclo ciclo,
                              InventariosService.Revisao revisao, String motor, String versaoMotor,
@@ -65,6 +79,19 @@ class ResultadosCicloProjector {
             if (!detalhes.isMissingNode()) snapshot.set("detalhes", detalhes);
         }
         return snapshot;
+    }
+
+    /** A projeção conhece a cardinalidade e a semântica de cada resultado integrado. */
+    List<ObjectNode> contribuicoes(UUID id, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                  String motor, String versao, ObjectNode adaptacao, Object resultado,
+                                  List<ObjectNode> subexecucoes) {
+        return switch (MotorCiclo.valueOf(motor)) {
+            case PESTICIDAS_PESTLCI -> contribuicoesPestLci(id, ciclo, revisao, (JsonNode) resultado);
+            case METAIS_PESADOS -> contribuicoesMetais(id, ciclo, revisao, versao, (JsonNode) resultado);
+            case BIOMASSA_QUEIMADA -> contribuicoesBiomassa(id, ciclo, revisao, motor, versao, (BiomassaQueimadaResultado) resultado);
+            case OPERACOES_AGRICOLAS -> contribuicoesOperacoes(id, ciclo, revisao, versao, (OperacoesAgricolasResultado) resultado, adaptacao);
+            default -> List.of(contribuicaoMotor(id, ciclo, revisao, motor, versao, resultado, subexecucoes));
+        };
     }
 
     ObjectNode contribuicaoMotor(UUID id, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,

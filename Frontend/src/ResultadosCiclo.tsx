@@ -11,7 +11,6 @@ import {
   estadosCiclo,
   type AmoniaResultadoCiclo,
   type BiomassaQueimadaResultadoCiclo as BiomassaQueimadaResultado,
-  type Ciclo,
   type ComposicoesLegadasSnapshot,
   type ReconciliacaoComposicao,
   type ContribuicaoCiclo,
@@ -30,7 +29,7 @@ import {
   type SnapshotCiclo,
 } from "./ciclosApi";
 import type { CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado } from "./types";
-import { ErroTrabalho } from "./trabalhoApi";
+import type { ControleConclusaoCiclo } from "./usePercursoCiclo";
 import { Dialogo } from "./Organizacao";
 import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
 import { OrigemOperacoes, ResultadoOperacoes } from "./OperacoesResultados";
@@ -88,44 +87,16 @@ export function textoBloqueio(codigo: string) {
   return rotulosBloqueio[codigo] || "Há um bloqueio de publicação que precisa de revisão.";
 }
 
-export function ConclusaoCiclo({ token, salvar, obterConfirmado, onConcluido, aoAguardarConfirmacao }: {
-  token: string; salvar: () => Promise<boolean>; obterConfirmado: () => Ciclo; onConcluido: () => void; aoAguardarConfirmacao: (pendente: boolean) => void;
-}) {
-  const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState("");
-  const [conflito, setConflito] = useState(false), [incerta, setIncerta] = useState(false);
-  const [preparado, setPreparado] = useState<{ ciclo: Ciclo; comando: Parameters<typeof ciclosApi.concluir>[2] } | null>(null);
-  async function preparar() {
-    if (incerta && preparado) { setAberto(true); return; }
-    setOcupado(true); setErro("");
-    try {
-      if (!await salvar()) return;
-      const ciclo = obterConfirmado(), revisao = await ciclosApi.listar(token, ciclo.revisaoId);
-      const servidor = revisao.ciclos.find(c => c.id === ciclo.id);
-      if (!servidor || servidor.versao !== ciclo.versao || servidor.estado !== "RASCUNHO") throw new Error("O Ciclo mudou. Volte aos Ciclos e reabra para conferir antes de concluir.");
-      setPreparado({ ciclo, comando: { versaoEsperada: ciclo.versao, revisaoVersaoEsperada: revisao.revisaoVersao, chaveIdempotente: crypto.randomUUID() } });
-      setConflito(false); setAberto(true);
-    } catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
-  }
-  async function concluir() {
-    if (!preparado || conflito || ocupado) return;
-    setOcupado(true); setErro(""); aoAguardarConfirmacao(true);
-    try {
-      await ciclosApi.concluir(token, preparado.ciclo.id, preparado.comando);
-      setIncerta(false); setAberto(false); onConcluido();
-    } catch (error) {
-      setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409);
-      const respostaIncerta = !(error instanceof ErroTrabalho) || error.status >= 500;
-      setIncerta(respostaIncerta); aoAguardarConfirmacao(respostaIncerta);
-    } finally { setOcupado(false); }
-  }
+export function ConclusaoCiclo({ controle }: { controle: ControleConclusaoCiclo }) {
+  const { aberto, ocupado, erro, conflito, ciclo, preparar, confirmar, fechar } = controle;
   return <div className="mt-conclusion"><button className="mt-primary" disabled={ocupado} onClick={() => void preparar()}>Concluir Ciclo</button>
     <p>Concluir valida o preenchimento e executa os cálculos aplicáveis aos dados deste Ciclo. O salvamento de rascunho mantém apenas os dados.</p>
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
-    {aberto && preparado && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={() => setAberto(false)}>
-      <p>{preparado.ciclo.documento.nome || `Ciclo ${preparado.ciclo.numero}`} · {preparado.ciclo.documento.area.valor} ha · {(preparado.ciclo.producaoTotal ?? preparado.ciclo.documento.producao).valor} {(preparado.ciclo.producaoTotal ?? preparado.ciclo.documento.producao).unidade} colhidas.</p>
+    {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar}>
+      <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {ciclo.documento.area.valor} ha · {(ciclo.producaoTotal ?? ciclo.documento.producao).valor} {(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas.</p>
       <p>Confira as aplicações. O Documento ficará somente leitura após a conclusão. Os cálculos aplicáveis usam as aplicações e os contextos salvos. NO₂ usa o resultado atual de Amônia; N₂O usa Amônia e nitrato. Resultados independentes permanecem disponíveis quando uma dependência está bloqueada.</p>
       {erro && <div role="alert" className="mt-error">{erro}{conflito && <p>Feche esta janela, volte aos Ciclos e reabra para conferir as versões atuais.</p>}</div>}
-      <div className="mt-actions"><button disabled={ocupado} onClick={() => setAberto(false)}>Voltar ao preenchimento</button><button className="mt-primary" disabled={ocupado || conflito} onClick={() => void concluir()}>{ocupado ? "Concluindo…" : "Confirmar conclusão"}</button></div>
+      <div className="mt-actions"><button disabled={ocupado} onClick={fechar}>Voltar ao preenchimento</button><button className="mt-primary" disabled={ocupado || conflito} onClick={() => void confirmar()}>{ocupado ? "Concluindo…" : "Confirmar conclusão"}</button></div>
     </Dialogo>}
   </div>;
 }

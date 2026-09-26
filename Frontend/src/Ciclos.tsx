@@ -5,7 +5,7 @@ import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
 import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
-import { useRascunhoCiclo } from "./useRascunhoCiclo";
+import { usePercursoCiclo } from "./usePercursoCiclo";
 import "./ciclos.css";
 import { AplicacaoAgricola, unidadesAplicacao, DecimalAgricola, nomesGruposAnimais } from "./AplicacoesAgricolas";
 import { ConclusaoCiclo, PreviaCiclos } from "./ResultadosCiclo";
@@ -27,16 +27,6 @@ const percurso = [
 ];
 const manejos = [["ETAPAS", "Etapas agrícolas"], ["OPERACOES", "Operações e combustíveis"], ["QUEIMA", "Queima de biomassa"], ["RESIDUOS", "Resíduos sólidos"]];
 const grupoSecao = (secao: string) => secao === "PRODUCAO" ? "CULTURA" : secao.startsWith("ETAPA") || manejos.some(([id]) => id === secao) ? "ETAPAS" : secao;
-const temNitrogenioTotalEsterco = (documento: DocumentoAgricola) => documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]
-  .some(entrada => entrada.esterco?.percentualN !== undefined || entrada.esterco?.fonte !== undefined));
-const temDadosCarbono = (documento: DocumentoAgricola) => {
-  const contexto = documento.contextoCarbono;
-  const contextoPreenchido = !!contexto && (!!contexto.fracaoCarbonoMateriaSeca?.valor || !!contexto.fonteFracaoCarbono || Object.values(contexto.lucBrluc ?? {}).some(valor => typeof valor === "string" ? !!valor : !!valor?.valor));
-  const entradaClassificada = documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])].some(entrada => !!entrada.co2Fossil));
-  return contextoPreenchido || entradaClassificada;
-};
-const temDadosMetais = (documento: DocumentoAgricola) => !!documento.metais || documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])].some(entrada => !!entrada.metais));
-
 export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false }: {
   token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean;
 }) {
@@ -85,109 +75,35 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
 function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido }: {
   token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onVoltar: () => void; onConcluido: () => void;
 }) {
-  const [conclusaoPendente, setConclusaoPendente] = useState(false);
-  const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
-  const { documento, confirmado } = rascunho;
-  const alterar = (proximo: DocumentoAgricola) => rascunho.alterar({ ...proximo, schemaVersao: Math.max(proximo.schemaVersao,
-    proximo.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.pestLci)) ? 9 : temDadosMetais(proximo) || proximo.erosao ? 7 : temDadosCarbono(proximo) ? 5 : proximo.contextoAmbiental || temNitrogenioTotalEsterco(proximo) ? 4
-      : inventario.revisao.modoTerritorial === "COM_TALHOES" || proximo.ocupacoes || proximo.etapas.some(e => e.solo) ? 3 : 2) });
-  const [secao, setSecao] = useState(inicioConsulta ?? inicial.pontoRetomada.subsecao);
+  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta, onConcluido,
+    comTalhoes: inventario.revisao.modoTerritorial === "COM_TALHOES" });
+  const { documento, confirmado, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
+  const { destinos, destinoId, selecionarDestino: setDestinoId, mensagem: mensagemCopia, ocupada: copiando } = fluxo.copia;
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
   const [etapaId, setEtapaId] = useState(inicial.pontoRetomada.subsecao.startsWith("ETAPA:") ? inicial.pontoRetomada.subsecao.slice(6) : documento.etapas[0]?.id);
-  const [erroRetomada, setErroRetomada] = useState("");
-  const ponto = useRef(inicial.pontoRetomada), pontoExecutando = useRef<Promise<void> | null>(null);
-  const [destinos, setDestinos] = useState<Ciclo[]>([]), [destinoId, setDestinoId] = useState("");
-  const [mensagemCopia, setMensagemCopia] = useState(""), [copiando, setCopiando] = useState(false);
-  const comandoCopia = useComando();
-  const copiaPendente = useRef<{ destinoId: string; comando: Parameters<typeof ciclosApi.copiar>[2] } | null>(null);
   const etapa = documento.etapas.find(e => e.id === etapaId) ?? documento.etapas[0];
   const contexto = inventario.revisao.contexto;
   const grupo = grupoSecao(secao);
   const passo = Math.max(0, percurso.findIndex(p => p.id === grupo));
   const tituloSecao = useRef<HTMLHeadingElement>(null);
   useEffect(() => { tituloSecao.current?.focus(); }, [secao]);
-  const retomadaPendente = () => !somenteLeitura && ponto.current.subsecao !== secao;
-  async function guardarAtual() {
-    if (conclusaoPendente) return false;
-    const salvo = await rascunho.salvar();
-    await pontoExecutando.current;
-    if (retomadaPendente()) {
-      setErroRetomada("A seção visitada não foi confirmada. Confirme a seção atual antes de sair para retomar neste mesmo ponto.");
-      return false;
-    }
-    return salvo;
-  }
-  useEffect(() => { guardarSaida(guardarAtual); return () => guardarSaida(null); }, [guardarSaida, rascunho.salvar, conclusaoPendente, secao, somenteLeitura]);
-  useEffect(() => {
-    const prevenir = (event: BeforeUnloadEvent) => { if (retomadaPendente()) { event.preventDefault(); event.returnValue = ""; } };
-    window.addEventListener("beforeunload", prevenir);
-    return () => window.removeEventListener("beforeunload", prevenir);
-  }, [secao, somenteLeitura]);
-  async function navegar(proxima: string) {
-    setSecao(proxima);
-    if (somenteLeitura || conclusaoPendente) return;
-    const trabalho = (pontoExecutando.current ?? Promise.resolve()).then(async () => {
-      if (ponto.current.subsecao === proxima) return;
-      try {
-        if (!await rascunho.salvar()) return;
-        ponto.current = await ciclosApi.retomar(token, inicial.id, { subsecao: proxima, versaoEsperada: ponto.current.versao, chaveIdempotente: crypto.randomUUID() });
-        setErroRetomada("");
-      } catch (error) { setErroRetomada("A seção visitada não foi confirmada. " + mensagem(error)); }
-    });
-    pontoExecutando.current = trabalho;
-    await trabalho;
-  }
+  useEffect(() => { guardarSaida(fluxo.guardarSaida); return () => guardarSaida(null); }, [guardarSaida, fluxo.guardarSaida]);
   function atualizarEtapa(proxima: EtapaAgricola) { alterar({ ...documento, etapas: documento.etapas.map(e => e.id === proxima.id ? proxima : e) }); }
   function adicionarEtapa() {
     const nova: EtapaAgricola = { id: crypto.randomUUID(), tipo: tipoEtapa, nome: etapasAgricolas[tipoEtapa], declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] }, entradas: [] };
     alterar({ ...documento, etapas: [...documento.etapas, nova] }); setEtapaId(nova.id); void navegar("ETAPA:" + nova.id);
   }
-  async function prepararCopia() {
-    setMensagemCopia("");
-    if (!await rascunho.salvar()) return;
-    try {
-      const encontrados = (await ciclosApi.listar(token, inicial.revisaoId)).ciclos.filter(c => c.id !== inicial.id && c.estado === "RASCUNHO");
-      setDestinos(encontrados);
-      if (!encontrados.length) setMensagemCopia("Inicie outro Ciclo neste Inventário para receber a cópia.");
-    }
-    catch (error) { setMensagemCopia(mensagem(error)); }
-  }
-  async function copiar() {
-    if (!etapa || !destinoId) return;
-    const destino = destinos.find(c => c.id === destinoId);
-    if (!destino || !await rascunho.salvar()) return;
-    setCopiando(true);
-    try {
-      if (!copiaPendente.current) {
-        const origem = rascunho.confirmadoAtual();
-        copiaPendente.current = { destinoId, comando: comandoCopia({ origemCicloId: inicial.id, origemVersaoEsperada: origem.versao, etapaId: etapa.id, versaoEsperada: destino.versao }) };
-      }
-      await ciclosApi.copiar(token, copiaPendente.current.destinoId, copiaPendente.current.comando);
-      copiaPendente.current = null;
-      setMensagemCopia("Etapa copiada. As próximas edições serão independentes."); setDestinos([]); setDestinoId("");
-    } catch (error) {
-      setMensagemCopia(mensagem(error));
-      // Um conflito não aplicou o comando. Nova conferência explícita permite refazê-lo.
-      if (error instanceof Error && "status" in error && error.status === 409) {
-        copiaPendente.current = null; setDestinos([]); setDestinoId("");
-        setMensagemCopia("A origem ou o destino mudou. Volte aos Ciclos e reabra o preenchimento para conferir antes de copiar novamente.");
-      }
-    } finally { setCopiando(false); }
-  }
   return <section className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
     <header className="mt-cycle-head"><div><small>Ciclo {inicial.numero} · {estadosCiclo[inicial.estado]}</small><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><p role="status">{somenteLeitura ? "Somente leitura" : rascunho.estado}</p></div>
-      <button disabled={conclusaoPendente} onClick={async () => { if (await guardarAtual()) onVoltar(); }}>Voltar aos Ciclos</button></header>
+      <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></header>
     {conclusaoPendente && <p role="status" className="mt-cycle-pending">Conclusão aguardando confirmação. Use Concluir Ciclo para confirmar o mesmo comando antes de editar ou sair.</p>}
     {rascunho.erro && <div className="mt-error" role="alert"><p>{rascunho.erro}</p>{rascunho.conflito
       ? <button onClick={() => void rascunho.comparar()}>Comparar com o servidor</button>
-      : <button onClick={() => void rascunho.salvar(true)}>Tentar salvar novamente</button>}</div>}
+      : <button onClick={() => void rascunho.tentarSalvar()}>Tentar salvar novamente</button>}</div>}
     {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3><p>Confira as duas versões. Usar os campos desta tela substituirá o documento do servidor mostrado abaixo.</p>
       <div className="mt-cycle-comparison"><ResumoDocumento titulo="Nesta tela" documento={documento} inventario={inventario} /><ResumoDocumento titulo="No servidor" documento={rascunho.servidor.documento} inventario={inventario} /></div>
       <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>Usar dados do servidor</button><button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button></div></section>}
-    {erroRetomada && <div role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={async () => {
-      try { ponto.current = (await ciclosApi.obter(token, inicial.id)).pontoRetomada; setErroRetomada(""); await navegar(secao); }
-      catch (error) { setErroRetomada(mensagem(error)); }
-    }}>Confirmar seção atual</button></div>}
+    {erroRetomada && <div role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={() => void fluxo.confirmarSecao()}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
     <div className="mt-cycle-layout"><aside className="mt-cycle-guide">
       <nav aria-label="Preenchimento do Ciclo"><p>Percurso do Ciclo</p>{percurso.map((p, i) => <button key={p.id} aria-current={grupo === p.id ? "step" : undefined} onClick={() => void navegar(p.id)}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><strong>{p.nome}</strong></button>)}</nav>
@@ -234,14 +150,14 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
             </section>
             <EntradasDaEtapa key={etapa.id} etapa={etapa} documento={documento} inventario={inventario} alterar={atualizarEtapa} />
             <ResumoEtapa contexto={contexto} resumo={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.overviewEtapas?.find(r => r.etapaId === etapa.id) : undefined} />
-            <div className="mt-actions"><button onClick={() => void prepararCopia()}>Copiar para outro Ciclo</button></div>
-            {!!destinos.length && <div className="mt-stage-copy"><Selecao rotulo="Ciclo de destino" valor={destinoId} opcoes={{ "": "Selecione o destino", ...Object.fromEntries(destinos.map(c => [c.id, `Ciclo ${c.numero} · ${c.documento.nome || "Sem nome"}`])) }} onChange={setDestinoId} /><button disabled={!destinoId || copiando} onClick={() => void copiar()}>Confirmar cópia</button></div>}
+            <div className="mt-actions"><button onClick={() => void fluxo.copia.preparar()}>Copiar para outro Ciclo</button></div>
+            {!!destinos.length && <div className="mt-stage-copy"><Selecao rotulo="Ciclo de destino" valor={destinoId} opcoes={{ "": "Selecione o destino", ...Object.fromEntries(destinos.map(c => [c.id, `Ciclo ${c.numero} · ${c.documento.nome || "Sem nome"}`])) }} onChange={setDestinoId} /><button disabled={!destinoId || copiando} onClick={() => void fluxo.copia.confirmar(etapa.id)}>Confirmar cópia</button></div>}
             {mensagemCopia && <p role="status">{mensagemCopia}</p>}
           </section>}</div>}</>}
     </fieldset>
-    <div className="mt-cycle-navigation">{passo > 0 && <button className="mt-text" onClick={() => void navegar(percurso[passo - 1].id)}>Voltar</button>}{passo < percurso.length - 1 && <button className="mt-primary" disabled={conclusaoPendente} onClick={async () => { if (await rascunho.salvar()) await navegar(percurso[passo + 1].id); }}>Salvar e continuar</button>}</div>
+    <div className="mt-cycle-navigation">{passo > 0 && <button className="mt-text" onClick={() => void navegar(percurso[passo - 1].id)}>Voltar</button>}{passo < percurso.length - 1 && <button className="mt-primary" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(percurso[passo + 1].id)}>Salvar e continuar</button>}</div>
     <details className="mt-cycle-pending"><summary>Pendências do último salvamento ({confirmado.pendencias.length})</summary><p>Você pode continuar preenchendo e sair com os dados incompletos.</p><ul>{confirmado.pendencias.map((p, i) => <li key={`${p.campo}-${i}`}>{p.mensagem}</li>)}</ul></details>
-    {!somenteLeitura && <ConclusaoCiclo token={token} salvar={rascunho.salvar} obterConfirmado={rascunho.confirmadoAtual} onConcluido={onConcluido} aoAguardarConfirmacao={setConclusaoPendente} />}
+    {!somenteLeitura && <ConclusaoCiclo controle={fluxo.conclusao} />}
     </div></div>
   </section>;
 }

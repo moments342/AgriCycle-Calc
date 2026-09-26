@@ -225,6 +225,46 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   await outra.close();
 });
 
+test("copia a etapa exibida na confirmação e preserva a origem quando o recibo se perde", async ({ page, request }) => {
+  const { headers, inv } = await organizacaoPreparada(request, page);
+  for (const versaoEsperada of [1, 2]) {
+    expect((await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, {
+      headers, data: { versaoEsperada, chaveIdempotente: randomUUID() },
+    })).ok()).toBeTruthy();
+  }
+  const ciclos = (await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers })).json()).ciclos;
+  const destino = ciclos.find((ciclo: { numero: number }) => ciclo.numero === 2);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  for (const tipo of ["PLANTIO", "COLHEITA"]) {
+    await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(tipo);
+    await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "1. Plantio / semeadura", exact: true }).click();
+  await page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true }).click();
+  await page.getByLabel("Ciclo de destino", { exact: true }).selectOption(destino.id);
+  await page.getByRole("button", { name: "2. Colheita", exact: true }).click();
+  await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Colheita");
+  let perderResposta = true;
+  await page.route(`**/ciclos/${destino.id}/copiar-etapa`, async route => {
+    if (perderResposta) {
+      expect((await route.fetch()).ok()).toBeTruthy(); perderResposta = false;
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  const respostaPerdida = page.waitForEvent("requestfailed", request => request.url().endsWith(`/ciclos/${destino.id}/copiar-etapa`));
+  await page.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
+  await respostaPerdida;
+  const etapasCopiadas = async () => (await (await request.get(`${backend}/api/trabalho/ciclos/${destino.id}`, { headers })).json()).documento.etapas;
+  expect((await etapasCopiadas()).map((etapa: { tipo: string }) => etapa.tipo)).toEqual(["COLHEITA"]);
+  await page.getByRole("button", { name: "1. Plantio / semeadura", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
+  await expect(page.getByText("Etapa copiada. As próximas edições serão independentes.", { exact: true })).toBeVisible();
+  expect((await etapasCopiadas()).map((etapa: { tipo: string }) => etapa.tipo)).toEqual(["COLHEITA"]);
+});
+
 test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nova sessão", async ({ page, request }, testInfo) => {
   const token = await sessaoAtiva(request, page);
   const headers = { Authorization: `Bearer ${token}` };

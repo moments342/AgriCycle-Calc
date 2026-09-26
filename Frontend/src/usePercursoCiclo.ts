@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from "react";
+import { ciclosApi, type Ciclo, type DocumentoAgricola } from "./ciclosApi";
+import { ErroTrabalho } from "./trabalhoApi";
+import { useRascunhoCiclo } from "./useRascunhoCiclo";
+
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "A confirmação não chegou. Repita para confirmar o mesmo comando.";
+
+const temNitrogenioTotalEsterco = (documento: DocumentoAgricola) => documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]
+  .some(entrada => entrada.esterco?.percentualN !== undefined || entrada.esterco?.fonte !== undefined));
+const temDadosCarbono = (documento: DocumentoAgricola) => {
+  const contexto = documento.contextoCarbono;
+  const contextoPreenchido = !!contexto && (!!contexto.fracaoCarbonoMateriaSeca?.valor || !!contexto.fonteFracaoCarbono || Object.values(contexto.lucBrluc ?? {}).some(valor => typeof valor === "string" ? !!valor : !!valor?.valor));
+  return contextoPreenchido || documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])].some(entrada => !!entrada.co2Fossil));
+};
+const temDadosMetais = (documento: DocumentoAgricola) => !!documento.metais || documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])].some(entrada => !!entrada.metais));
+
+type OpcoesPercurso = {
+  token: string; inicial: Ciclo; somenteLeitura: boolean; comTalhoes: boolean;
+  inicioConsulta?: string; onConcluido: () => void;
+};
+
+/** Coordena o percurso sem misturar o Documento agrícola com o Ponto de retomada. */
+export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido }: OpcoesPercurso) {
+  const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
+  const [secao, setSecao] = useState(inicioConsulta ?? inicial.pontoRetomada.subsecao);
+  const secaoAtual = useRef(secao);
+  const ponto = useRef(inicial.pontoRetomada), pontoExecutando = useRef<Promise<void> | null>(null);
+  const [erroRetomada, setErroRetomada] = useState("");
+  const [conclusaoPendente, setConclusaoPendente] = useState(false);
+  const pendente = useRef(false);
+
+  const [destinos, setDestinos] = useState<Ciclo[]>([]), [destinoId, setDestinoId] = useState("");
+  const [mensagemCopia, setMensagemCopia] = useState(""), [copiando, setCopiando] = useState(false);
+  const copiaPendente = useRef<{ destinoId: string; comando: Parameters<typeof ciclosApi.copiar>[2] } | null>(null);
+
+  const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [erroConclusao, setErroConclusao] = useState("");
+  const [conflitoConclusao, setConflitoConclusao] = useState(false), [incerta, setIncerta] = useState(false);
+  const [preparado, setPreparado] = useState<{ ciclo: Ciclo; comando: Parameters<typeof ciclosApi.concluir>[2] } | null>(null);
+  const confirmando = useRef(false);
+
+  function alterar(documento: DocumentoAgricola) {
+    if (somenteLeitura || pendente.current) return;
+    const versao = documento.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.pestLci)) ? 9
+      : temDadosMetais(documento) || documento.erosao ? 7 : temDadosCarbono(documento) ? 5
+        : documento.contextoAmbiental || temNitrogenioTotalEsterco(documento) ? 4
+          : comTalhoes || documento.ocupacoes || documento.etapas.some(e => e.solo) ? 3 : 2;
+    rascunho.alterar({ ...documento, schemaVersao: Math.max(documento.schemaVersao, versao) });
+  }
+  const retomadaPendente = () => !somenteLeitura && ponto.current.subsecao !== secaoAtual.current;
+
+  async function guardarSaida() {
+    if (pendente.current) return false;
+    const salvo = await rascunho.salvar();
+    await pontoExecutando.current;
+    if (retomadaPendente()) {
+      setErroRetomada("A seção visitada não foi confirmada. Confirme a seção atual antes de sair para retomar neste mesmo ponto.");
+      return false;
+    }
+    return salvo && !pendente.current;
+  }
+  useEffect(() => {
+    const prevenir = (event: BeforeUnloadEvent) => {
+      if (pendente.current || retomadaPendente()) { event.preventDefault(); event.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", prevenir);
+    return () => window.removeEventListener("beforeunload", prevenir);
+  }, [somenteLeitura]);
+
+  async function navegar(proxima: string) {
+    if (pendente.current) return;
+    secaoAtual.current = proxima;
+    setSecao(proxima);
+    if (somenteLeitura) return;
+    const trabalho = (pontoExecutando.current ?? Promise.resolve()).then(async () => {
+      if (ponto.current.subsecao === proxima || pendente.current) return;
+      try {
+        if (!await rascunho.salvar()) return;
+        ponto.current = await ciclosApi.retomar(token, inicial.id, { subsecao: proxima, versaoEsperada: ponto.current.versao, chaveIdempotente: crypto.randomUUID() });
+        setErroRetomada("");
+      } catch (error) { setErroRetomada("A seção visitada não foi confirmada. " + mensagem(error)); }
+    });
+    pontoExecutando.current = trabalho;
+    await trabalho;
+  }
+  async function avancar(proxima: string) {
+    if (!pendente.current && await rascunho.salvar()) await navegar(proxima);
+  }
+  async function confirmarSecao() {
+    try {
+      await pontoExecutando.current;
+      ponto.current = (await ciclosApi.obter(token, inicial.id)).pontoRetomada;
+      setErroRetomada("");
+      await navegar(secaoAtual.current);
+    } catch (error) { setErroRetomada(mensagem(error)); }
+  }
+
+  async function prepararCopia() {
+    if (somenteLeitura || pendente.current) return;
+    setMensagemCopia("");
+    if (!await rascunho.salvar()) return;
+    try {
+      const encontrados = (await ciclosApi.listar(token, inicial.revisaoId)).ciclos.filter(c => c.id !== inicial.id && c.estado === "RASCUNHO");
+      setDestinos(encontrados);
+      if (!encontrados.length) setMensagemCopia("Inicie outro Ciclo neste Inventário para receber a cópia.");
+    } catch (error) { setMensagemCopia(mensagem(error)); }
+  }
+  async function copiar(etapaId: string) {
+    if (somenteLeitura || pendente.current || copiando || !destinoId) return;
+    const destino = destinos.find(c => c.id === destinoId);
+    if (!destino || !await rascunho.salvar()) return;
+    setCopiando(true);
+    try {
+      copiaPendente.current ??= {
+        destinoId, comando: { origemCicloId: inicial.id, origemVersaoEsperada: rascunho.confirmadoAtual().versao,
+          etapaId, versaoEsperada: destino.versao, chaveIdempotente: crypto.randomUUID() },
+      };
+      await ciclosApi.copiar(token, copiaPendente.current.destinoId, copiaPendente.current.comando);
+      copiaPendente.current = null;
+      setMensagemCopia("Etapa copiada. As próximas edições serão independentes.");
+      setDestinos([]); setDestinoId("");
+    } catch (error) {
+      setMensagemCopia(mensagem(error));
+      if (error instanceof ErroTrabalho && error.status === 409) {
+        copiaPendente.current = null; setDestinos([]); setDestinoId("");
+        setMensagemCopia("A origem ou o destino mudou. Volte aos Ciclos e reabra o preenchimento para conferir antes de copiar novamente.");
+      }
+    } finally { setCopiando(false); }
+  }
+
+  async function prepararConclusao() {
+    if (somenteLeitura || ocupado) return;
+    if (incerta && preparado) { setAberto(true); return; }
+    setOcupado(true); setErroConclusao("");
+    try {
+      if (!await rascunho.salvar()) return;
+      const ciclo = rascunho.confirmadoAtual(), revisao = await ciclosApi.listar(token, ciclo.revisaoId);
+      const servidor = revisao.ciclos.find(c => c.id === ciclo.id);
+      if (!servidor || servidor.versao !== ciclo.versao || servidor.estado !== "RASCUNHO")
+        throw new Error("O Ciclo mudou. Volte aos Ciclos e reabra para conferir antes de concluir.");
+      setPreparado({ ciclo, comando: { versaoEsperada: ciclo.versao, revisaoVersaoEsperada: revisao.revisaoVersao, chaveIdempotente: crypto.randomUUID() } });
+      setConflitoConclusao(false); setAberto(true);
+    } catch (error) { setErroConclusao(mensagem(error)); } finally { setOcupado(false); }
+  }
+  function aguardarConfirmacao(valor: boolean) { pendente.current = valor; setConclusaoPendente(valor); }
+  async function concluir() {
+    if (!preparado || conflitoConclusao || confirmando.current || ocupado || somenteLeitura) return;
+    confirmando.current = true;
+    setOcupado(true); setErroConclusao(""); aguardarConfirmacao(true);
+    try {
+      await ciclosApi.concluir(token, preparado.ciclo.id, preparado.comando);
+      setIncerta(false); setAberto(false); aguardarConfirmacao(false); onConcluido();
+    } catch (error) {
+      setErroConclusao(mensagem(error));
+      setConflitoConclusao(error instanceof ErroTrabalho && error.status === 409);
+      const respostaIncerta = !(error instanceof ErroTrabalho) || error.status >= 500;
+      setIncerta(respostaIncerta); aguardarConfirmacao(respostaIncerta);
+    } finally { confirmando.current = false; setOcupado(false); }
+  }
+
+  return {
+    documento: rascunho.documento, confirmado: rascunho.confirmado, alterar,
+    rascunho: { estado: rascunho.estado, erro: rascunho.erro, conflito: rascunho.conflito, servidor: rascunho.servidor,
+      comparar: rascunho.comparar, reconciliar: rascunho.reconciliar, tentarSalvar: () => rascunho.salvar(true) },
+    secao, navegar, avancar, guardarSaida, erroRetomada, confirmarSecao, conclusaoPendente,
+    copia: { destinos, destinoId, selecionarDestino: setDestinoId, mensagem: mensagemCopia, ocupada: copiando, preparar: prepararCopia, confirmar: copiar },
+    conclusao: { aberto, ocupado, erro: erroConclusao, conflito: conflitoConclusao, ciclo: preparado?.ciclo,
+      preparar: prepararConclusao, confirmar: concluir, fechar: () => setAberto(false) },
+  };
+}
+export type ControleConclusaoCiclo = ReturnType<typeof usePercursoCiclo>["conclusao"];
