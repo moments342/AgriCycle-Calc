@@ -32,8 +32,8 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01"); await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-12-31");
   await expect(page.getByLabel("pH do solo", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Produção", exact: true }).click(); await page.getByLabel("Produção colhida", { exact: true }).fill("6");
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await page.getByLabel("Produção colhida", { exact: true }).fill("6");
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE"); await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   const mineral = page.getByRole("region", { name: "Entrada 1", exact: true });

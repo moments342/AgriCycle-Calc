@@ -47,15 +47,15 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Produção colhida", { exact: true }).fill("6");
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByLabel("Situação da etapa", { exact: true }).selectOption("NAO_OCORREU");
 }
 
 async function dadosErosao(page: Page) {
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("1000");
   await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill("Medição sintética anual de campo");
 }
@@ -72,7 +72,7 @@ async function dadosMetais(page: Page, negativo = false) {
   const colheita = page.getByRole("region", { name: "Teores de metais na colheita", exact: true });
   for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) await colheita.getByLabel(`Teor de ${metal} (mg/kg MS)`, { exact: true }).fill(negativo && metal === "Cd" ? "1" : "0,1");
   await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill("Laudo sintético da colheita");
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -102,8 +102,10 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   const { fontes, entradas, esperado } = referenciaMetais;
   await iniciar(page, email);
   await dadosErosao(page);
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Cenário bibliográfico CONTASOL/IPE556");
   await page.getByLabel("Cultura", { exact: true }).selectOption("spring-wheat");
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill(fontes.erosao);
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
   await page.getByLabel("Fonte da base de produção", { exact: true }).fill(fontes.atividade);
@@ -116,7 +118,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   for (const [metal, valor] of Object.entries(entradas.colheita))
     await colheita.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg MS)`, { exact: true }).fill(valor);
   await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill(fontes.colheita);
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -156,10 +158,10 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await analise.screenshot({ path: testInfo.outputPath(`bibliografia-formulario-${testInfo.project.name}.png`) });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue(fontes.colheita);
   await expect(page.getByLabel("Fração manual de matéria seca (fração)", { exact: true })).toHaveValue("0,85");
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "2. Fertilização de base", exact: true }).click();
   await expect(page.getByLabel("Fonte dos teores de metais", { exact: true }).last()).toHaveValue(fontes.organico);
   await concluir(page);
@@ -206,7 +208,7 @@ for (const negativo of [false, true]) {
     await page.getByRole("region", { name: "Teores de metais da entrada", exact: true }).screenshot({ path: testInfo.outputPath(`teores-${testInfo.project.name}.png`) });
     await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
     await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
-    await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+    await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
     await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("1000");
     await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue("Laudo sintético da colheita");
     await page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }).screenshot({ path: testInfo.outputPath(`erosao-${testInfo.project.name}.png`) });
@@ -238,10 +240,12 @@ for (const negativo of [false, true]) {
 test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request, true);
   await iniciar(page, email); await dadosErosao(page);
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   for (const nome of ["Norte", "Sul"]) {
     await page.getByRole("checkbox", { name: nome, exact: true }).check();
     await page.getByLabel(`Área do Ciclo em ${nome}`, { exact: true }).fill("1");
   }
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await page.getByLabel("Fonte territorial da erosão", { exact: true }).selectOption("DISTRIBUIDA");
   await expect(page.getByRole("dialog", { name: "Trocar fonte da erosão" })).toBeVisible();
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
@@ -270,13 +274,13 @@ test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", asyn
 test("confirma e retoma fatores regionais com metais pendentes por falta de teores", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request, false, "MESORREGIAO:AGRESTE ALAGOANO");
   await iniciar(page, email);
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   const form = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
   await form.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(form).toContainText("fatores regionais confirmados");
   await concluir(page);
   const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });

@@ -100,7 +100,7 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo ciclo = ler(usuario, id, revisao);
             if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
-            Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES", "RESIDUOS"));
+            Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES", "RESIDUOS", "PARAMETROS", "CONCLUSAO"));
             ciclo.documento().etapas().forEach(etapa -> secoes.add("ETAPA:" + etapa.id()));
             if (!secoes.contains(comando.subsecao())) throw new ApiException(HttpStatus.BAD_REQUEST, "Subseção não pertence ao Ciclo.");
             PontoRetomada atual = ciclo.pontoRetomada();

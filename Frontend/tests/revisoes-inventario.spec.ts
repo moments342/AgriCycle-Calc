@@ -125,6 +125,7 @@ test("sem oficial cria revisão vazia com novo período e preserva histórico", 
   await expect(page.getByRole("heading", { name: "Revisão 1 · Descartada", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Retomar rascunho", exact: true }).click();
+  await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(page.getByText("01/01/2027 a 31/12/2027, incluindo as duas datas.", { exact: true })).toBeVisible();
 });
 test("confere pendências, descarta e restaura o primeiro rascunho", async ({ page, request }, info) => {

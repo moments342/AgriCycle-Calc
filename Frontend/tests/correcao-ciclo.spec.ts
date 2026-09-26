@@ -65,6 +65,7 @@ test("compara contexto, rejeita confirmação concorrente e adota a comparação
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra Correções", exact: true }).click();
+  await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(page.getByRole("button", { name: "Comparar contexto", exact: true })).toBeVisible();
   await renomear("Fazenda atualizada");
   await page.getByRole("button", { name: "Comparar contexto", exact: true }).click();

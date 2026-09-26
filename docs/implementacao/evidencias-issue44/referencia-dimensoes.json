@@ -1,0 +1,92 @@
+[
+  {
+    "name": "desktop",
+    "screen": "productive",
+    "width": 1440,
+    "contentWidth": 1440
+  },
+  {
+    "name": "desktop",
+    "screen": "inputs",
+    "width": 1440,
+    "contentWidth": 1440
+  },
+  {
+    "name": "desktop",
+    "screen": "parameters",
+    "width": 1440,
+    "contentWidth": 1440
+  },
+  {
+    "name": "desktop",
+    "screen": "quality",
+    "width": 1440,
+    "contentWidth": 1440
+  },
+  {
+    "name": "desktop",
+    "screen": "results",
+    "width": 1440,
+    "contentWidth": 1440
+  },
+  {
+    "name": "tablet",
+    "screen": "productive",
+    "width": 768,
+    "contentWidth": 1120
+  },
+  {
+    "name": "tablet",
+    "screen": "inputs",
+    "width": 768,
+    "contentWidth": 1120
+  },
+  {
+    "name": "tablet",
+    "screen": "parameters",
+    "width": 768,
+    "contentWidth": 1120
+  },
+  {
+    "name": "tablet",
+    "screen": "quality",
+    "width": 768,
+    "contentWidth": 1120
+  },
+  {
+    "name": "tablet",
+    "screen": "results",
+    "width": 768,
+    "contentWidth": 1120
+  },
+  {
+    "name": "celular",
+    "screen": "productive",
+    "width": 390,
+    "contentWidth": 1120
+  },
+  {
+    "name": "celular",
+    "screen": "inputs",
+    "width": 390,
+    "contentWidth": 1120
+  },
+  {
+    "name": "celular",
+    "screen": "parameters",
+    "width": 390,
+    "contentWidth": 1120
+  },
+  {
+    "name": "celular",
+    "screen": "quality",
+    "width": 390,
+    "contentWidth": 1120
+  },
+  {
+    "name": "celular",
+    "screen": "results",
+    "width": 390,
+    "contentWidth": 1120
+  }
+]

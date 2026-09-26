@@ -42,17 +42,18 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
   await page.getByLabel("Fonte da base de produção", { exact: true }).fill("Pesagem da colheita fresca da regressão");
 }
 
 async function producao(page: Page) {
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Produção colhida", { exact: true }).fill("6");
 }
 
 async function ureia(page: Page) {
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -97,10 +98,12 @@ test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhã
 test("calcula pela área ocupada do Talhão e admite LUC zero sem metadados", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request, true);
   await iniciar(page, email);
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByRole("checkbox", { name: "Norte", exact: true }).check();
   await page.getByLabel("Área do Ciclo em Norte", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("0");
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   await page.getByLabel("Situação da produção em Norte", { exact: true }).selectOption("INFORMADO");
@@ -138,7 +141,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Dados de Carbono do Ciclo", exact: true }).screenshot({ path: testInfo.outputPath(`carbono-formulario-${testInfo.project.name}.png`) });
   await producao(page);
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("CORRECAO_SOLO");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -155,7 +158,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await page.getByRole("button", { name: "Abrir inventário Safra do Carbono", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
   await expect(page.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true })).toHaveValue("Ficha do corretivo da regressão");
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");
   await expect(page.getByLabel("Fração manual de carbono da matéria seca (fração)", { exact: true })).toHaveValue("0,4");
   await expect(page.getByLabel("Fonte da base de produção", { exact: true })).toHaveValue("Pesagem da colheita fresca da regressão");

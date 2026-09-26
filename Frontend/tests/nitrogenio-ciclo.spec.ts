@@ -46,6 +46,7 @@ async function entrar(page: Page, email: string) {
 }
 
 async function preencherContextoCiclo(page: Page) {
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   const contexto = page.getByRole("region", { name: "Dados ambientais do Ciclo", exact: true });
   await contexto.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
   await contexto.getByLabel("Fonte da base de produção", { exact: true }).fill("Declaração de colheita fresca 2026");
@@ -67,15 +68,16 @@ async function preencherContextoCiclo(page: Page) {
   await contexto.getByLabel("Fonte da área de solo orgânico", { exact: true }).fill("Cadastro de solo do Ciclo");
   await contexto.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("12");
   await contexto.getByLabel("Fonte da relação C/N da matéria orgânica", { exact: true }).fill("Análise de matéria orgânica 2026");
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
   await page.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro de queima do Ciclo");
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   return contexto;
 }
 
 async function preencherAplicacao(page: Page, territorial = false) {
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   if (territorial) {
@@ -117,9 +119,10 @@ test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-12-31");
   const contexto = await preencherContextoCiclo(page);
   await contexto.screenshot({ path: testInfo.outputPath(`nitrogenio-contexto-${testInfo.project.name}.png`) });
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByRole("checkbox", { name: "Norte", exact: true }).check();
   await page.getByLabel("Área do Ciclo em Norte", { exact: true }).fill("2");
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   await page.getByLabel("Situação da produção em Norte", { exact: true }).selectOption("INFORMADO");

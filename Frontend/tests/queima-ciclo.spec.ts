@@ -42,9 +42,9 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Produção colhida", { exact: true }).fill("6");
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByLabel("Situação da etapa", { exact: true }).selectOption("NAO_OCORREU");
 }
@@ -54,6 +54,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   page.on("pageerror", erro => erros.push(erro.message));
   const { email } = await preparar(request);
   await iniciar(page, email);
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByLabel("Situação da queima", { exact: true }).selectOption("INFORMADO");
   await page.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0,5");
@@ -89,11 +90,12 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
 test("valida a área ocupada e combina queima em um Talhão com ausência em outro", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request, true);
   await iniciar(page, email);
-  await page.getByRole("button", { name: "Cultura e período", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   for (const nome of ["Norte", "Sul"]) {
     await page.getByRole("checkbox", { name: nome, exact: true }).check();
     await page.getByLabel(`Área do Ciclo em ${nome}`, { exact: true }).fill("1");
   }
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByLabel("Fonte territorial da queima", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
@@ -145,6 +147,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   } });
   expect(legado.ok(), await legado.text()).toBeTruthy();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByRole("button", { name: "Migrar registro de queima", exact: true }).click();
   await expect(page.getByLabel("Área efetivamente queimada (ha)", { exact: true })).toHaveValue("0,5");

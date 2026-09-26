@@ -10,6 +10,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CicloIntegrationTest extends IntegrationTestSupport {
     @Test
+    void retomaParametrosERevisaoDaFichaSemAlterarDocumentoOuCalcular() throws Exception {
+        String token = tokenUsuario("flow-a-retomada@agricycle.local");
+        JsonNode inv = inventario(token, "Ficha unificada", false);
+        String revisao = "/api/trabalho/revisoes/" + inv.path("revisao").path("id").asText();
+        JsonNode ciclo = postOk(revisao + "/ciclos", token, comando(1));
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        long versao = 0;
+        for (String secao : List.of("PARAMETROS", "CONCLUSAO", "PRODUCAO", "CULTURA")) {
+            var navegar = Map.of("subsecao", secao, "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID());
+            JsonNode ponto = putOk(caminho + "/retomada", token, navegar);
+            assertThat(putOk(caminho + "/retomada", token, navegar)).isEqualTo(ponto);
+            JsonNode retomado = getOk(caminho, token);
+            assertThat(retomado.path("pontoRetomada").path("subsecao").asText()).isEqualTo(secao);
+            assertThat(retomado.path("documento")).isEqualTo(ciclo.path("documento"));
+            assertThat(retomado.path("versao").asLong()).isEqualTo(1);
+            assertThat(retomado.path("estado").asText()).isEqualTo("RASCUNHO");
+            versao++;
+        }
+        assertThat(getOk(revisao + "/ciclos", token).path("revisaoVersao").asLong()).isEqualTo(2);
+    }
+
+    @Test
     void agrupaAutosavesConsecutivosSemMisturarComandosSemanticos() throws Exception {
         String token = tokenUsuario("ciclo-auditoria@agricycle.local");
         JsonNode inv = inventario(token, "Auditoria de rascunho", false);

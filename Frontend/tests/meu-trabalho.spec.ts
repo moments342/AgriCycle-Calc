@@ -186,7 +186,7 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   await outra.getByRole("button", { name: "Usar meus campos após comparação", exact: true }).click();
   await expect(outra.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect((await (await request.get(`${backend}/api/trabalho/ciclos/${primeiro.id}`, { headers })).json()).documento.nome).toBe("Segunda aba");
-  await outra.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await outra.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("PLANTIO"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await outra.getByLabel("Produto ou operação", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
@@ -243,7 +243,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   const criado = await (await criadoPromise).json();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Soja verão");
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   let perder = true;
   await page.route(`**/ciclos/${criado.id}/documento`, async route => {
     if (perder) { expect((await route.fetch()).ok()).toBeTruthy(); perder = false; await route.abort("failed"); }
@@ -253,7 +253,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await expect(page.getByRole("alert")).toContainText("confirmação");
   await page.getByRole("button", { name: "Tentar salvar novamente", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
-  await page.getByRole("button", { name: "Etapas agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -272,7 +272,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
   await expect(page.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Ureia");
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,000001");
-  await page.getByRole("button", { name: "Produção", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,230000");
 });
 
@@ -320,6 +320,7 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   expect(await (await request.get(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers })).json()).toHaveLength(1);
   await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
   await expect(page.getByText("Revisão 1 · Rascunho", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(page.getByText("Frio (Cool)", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
