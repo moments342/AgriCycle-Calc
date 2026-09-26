@@ -6,6 +6,7 @@ import { InventarioDetalhe, InventarioForm, ListaInventarios } from "./Inventari
 import { useComando } from "./useComando";
 import { formatarDecimal as area } from "./formatacaoTrabalho";
 import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro } from "./Organizacao";
+import { CalculosAnteriores } from "./CalculosAnteriores";
 import "./meuTrabalho.css";
 
 type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores"; projetoId?: string; fazendaId?: string; inventarioId?: string };
@@ -14,13 +15,17 @@ type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; area
 const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
 
-export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriores }: {
-  token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode; anteriores: ReactNode;
+export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
+  token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode;
 }) {
-  const [rota, setRotaConfirmada] = useState<Rota>({ pagina: "inicio" });
+  const [rota, setRotaConfirmada] = useState<Rota>(() => ({ pagina: window.location.hash.startsWith("#calculos-anteriores") ? "anteriores" : "inicio" }));
   const antesDeSair = useRef<(() => Promise<boolean>) | null>(null);
   const guardarSaida = useCallback((guardar: (() => Promise<boolean>) | null) => { antesDeSair.current = guardar; }, []);
-  async function setRota(proxima: Rota) { if (!antesDeSair.current || await antesDeSair.current()) setRotaConfirmada(proxima); }
+  async function setRota(proxima: Rota) { if (rota.pagina === "anteriores" && proxima.pagina === "anteriores") return;
+    if (!antesDeSair.current || await antesDeSair.current()) {
+    window.history.replaceState(null, "", proxima.pagina === "anteriores" ? "#calculos-anteriores" : window.location.pathname + window.location.search);
+    setRotaConfirmada(proxima);
+  } }
   async function salvarAntesDeOrganizar() { return !antesDeSair.current || await antesDeSair.current(); }
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [regioes, setRegioes] = useState<Regiao[]>([]);
@@ -42,6 +47,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
     let ativo = true;
     setCarregando(true); setErro(""); setProjeto(null); setFazenda(null); setInventario(null);
     async function carregar() {
+      if (rota.pagina === "anteriores") return;
       const [lista, catalogo, avaliacoes] = await Promise.all([trabalhoApi.projetos(token), trabalhoApi.regioes(token), trabalhoApi.inventarios(token)]);
       const atual = rota.projetoId ? await trabalhoApi.projeto(token, rota.projetoId) : null;
       const propriedades = atual ? await trabalhoApi.fazendas(token, atual.id) : [];
@@ -65,17 +71,16 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
   }
   const nomePagina = rota.pagina === "inicio" ? "Meu trabalho" : rota.pagina === "nova-fazenda" ? "Adicionar Fazenda"
     : rota.pagina === "novo-inventario" ? "Novo inventário" : rota.pagina === "inventario" ? inventario?.nome
-    : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : projeto?.nome;
+    : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : rota.pagina === "anteriores" ? "Cálculos anteriores" : projeto?.nome;
 
-  if (rota.pagina === "anteriores") return <><div className="mt-retorno"><button onClick={() => setRota({ pagina: "inicio" })}>Voltar a Meu trabalho</button></div>{anteriores}</>;
   return <div className="mt-app">
-    <a className="mt-skip" href="#mt-conteudo">Ir para o conteúdo</a>
+    <a className="mt-skip" href="#mt-conteudo" onClick={e => { e.preventDefault(); titulo.current?.focus(); }}>Ir para o conteúdo</a>
     <header className="mt-header"><div className="mt-header-inner">
       <button className="mt-brand" aria-label="Agricycle, Meu trabalho" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
       <nav aria-label="Navegação principal">
         <button aria-current={rota.pagina === "inicio" ? "page" : undefined} onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
         {administrador && <button onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
-        <button onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
+        <button aria-current={rota.pagina === "anteriores" ? "page" : undefined} onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
       </nav>
       <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={async () => { if (!antesDeSair.current || await antesDeSair.current()) onLogout(); }}>Sair</button></div>
     </div></header>
@@ -130,6 +135,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao, anteriore
         {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} token={token} guardarSaida={guardarSaida}
           somenteLeitura={administrador || inventario.bloqueadoParaEdicao} onAtualizado={setInventario} />}
         {rota.pagina === "admin" && administracao}
+        {rota.pagina === "anteriores" && <CalculosAnteriores token={token} guardarSaida={guardarSaida} onVoltar={() => setRota({ pagina: "inicio" })} />}
       </>}
     </main>
     {modal && <ProjetoForm token={token} projeto={modal === "renomear" ? projeto : null} onFechar={() => setModal(null)} onSalvo={item => { setModal(null); abrirProjeto(item.id); }} />}

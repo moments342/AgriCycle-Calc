@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public interface CadastroEmissaoRepository extends JpaRepository<CadastroEmissao, UUID> {
 
+    List<CadastroEmissao> findAllByUsuarioIdOrderByDataReferenciaDesc(UUID usuarioId);
+
     Optional<CadastroEmissao> findByIdAndUsuarioId(UUID id, UUID usuarioId);
 
     List<CadastroEmissao> findAllByUsuarioIdAndStatusOrderByDataReferenciaDesc(UUID usuarioId, StatusRegistro status);

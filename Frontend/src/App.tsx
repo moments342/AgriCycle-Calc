@@ -57,7 +57,7 @@ function App() {
   }
 
   return <MeuTrabalho key={usuario.id} token={token} usuario={usuario} onLogout={handleLogout}
-    administracao={<AdminView token={token} />} anteriores={<Shell token={token} usuario={usuario} onLogout={handleLogout} />} />;
+    administracao={<AdminView token={token} />} />;
 }
 
 function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: string) => void; onLogin: (email: string, senha: string) => Promise<void> }) {

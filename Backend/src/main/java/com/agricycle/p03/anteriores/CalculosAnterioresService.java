@@ -1,0 +1,211 @@
+package com.agricycle.p03.anteriores;
+
+import com.agricycle.p03.comum.ApiException;
+import com.agricycle.p03.comum.StatusRegistro;
+import com.agricycle.p03.emissoes.*;
+import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
+import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
+import com.agricycle.p03.seguranca.UsuarioAutenticado;
+import com.agricycle.p03.usuarios.StatusUsuario;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
+/** Consulta bruta dos snapshots e novas execuções isoladas, sem converter cadastros em Ciclos. */
+@Service
+public class CalculosAnterioresService {
+    private final CadastroEmissaoRepository cadastros;
+    private final ResultadoEmissaoRepository resultados;
+    private final CatalogoCalculosEmissao motores;
+    private final ObjectMapper mapper;
+    private final JdbcTemplate jdbc;
+
+    public CalculosAnterioresService(CadastroEmissaoRepository cadastros, ResultadoEmissaoRepository resultados,
+                                    CatalogoCalculosEmissao motores, ObjectMapper mapper, JdbcTemplate jdbc) {
+        this.cadastros = cadastros; this.resultados = resultados; this.motores = motores; this.mapper = mapper; this.jdbc = jdbc;
+    }
+
+    public record Contexto(@NotNull @Positive BigDecimal areaHa, @NotNull @Positive BigDecimal producaoTon,
+                           @NotBlank @Size(max=200) String cultura, @NotNull LocalDate dataInicial,
+                           @NotNull LocalDate dataFinal, @NotBlank @Size(max=2000) String fonte) {}
+    public record Comando(@NotNull @PositiveOrZero Integer versaoEsperada, @NotBlank @Size(max=100) String chaveIdempotente,
+                          @NotBlank @Size(max=2000) String motivo, @NotNull @Valid Contexto contexto, @NotNull JsonNode entrada,
+                          @NotNull TipoCalculoEmissao tipoEsperado, boolean aplicacoesConferidas) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter
+        public void rejeitarCampo(String campo, JsonNode valor) {
+            throw new IllegalArgumentException("Campo não permitido nesta execução: " + campo);
+        }
+    }
+    public record Resumo(String id, String fazendaNome, String talhaoNome, LocalDate dataReferencia,
+                         String tipoCalculo, String estado, String status, String origemIdentificacao,
+                         boolean podeExecutar, String orientacao) {}
+    public record Detalhe(Resumo registro, JsonNode entradaSalva, List<JsonNode> historico, int versao) {}
+
+    @Transactional(readOnly=true)
+    public List<Resumo> listar(UsuarioAutenticado usuario) {
+        var visiveis = usuario.administrador() ? cadastros.findAll() : cadastros.findAllByUsuarioIdOrderByDataReferenciaDesc(usuario.id());
+        return visiveis.stream()
+                .sorted(Comparator.comparing(CadastroEmissao::getDataReferencia).reversed().thenComparing(CadastroEmissao::getId))
+                .map(c -> resumo(usuario, c, resultados.findAllByCadastroIdOrderByCriadoEmAscIdAsc(c.getId()))).toList();
+    }
+
+    @Transactional
+    public Detalhe consultar(UsuarioAutenticado usuario, UUID id) {
+        var detalhe = detalhe(usuario, buscar(usuario, id));
+        if (usuario.administrador()) auditar(usuario, id, "CONSULTAR_CALCULO_ANTERIOR", detalhe.versao(), detalhe.versao());
+        return detalhe;
+    }
+
+    private Detalhe detalhe(UsuarioAutenticado usuario, CadastroEmissao cadastro) {
+        var snapshots = resultados.findAllByCadastroIdOrderByCriadoEmAscIdAsc(cadastro.getId());
+        List<JsonNode> historico = new ArrayList<>();
+        for (var r : snapshots) {
+            var contexto = mapper.createObjectNode();
+            contexto.put("fazenda", r.getFazendaNomeSnapshot()).put("talhao", r.getTalhaoNomeSnapshot())
+                    .put("cultura", r.getCulturaNomeSnapshot()).put("areaHa", r.getHectaresTalhaoSnapshot())
+                    .put("produtividadeTonHa", r.getProdutividadeTonHaSnapshot());
+            var item = mapper.createObjectNode();
+            item.put("id", r.getId().toString()).put("origem", "P0.3 · resultado histórico")
+                    .put("tipoCalculo", r.getTipoCalculo().name()).put("criadoEm", r.getCriadoEm().toString())
+                    .put("dataReferencia", r.getDataReferencia().toString()).put("versaoMotor", r.getVersaoMotor())
+                    .put("ativoNoLegado", r.isAtivo());
+            item.set("contexto", contexto); item.set("entrada", ler(r.getEntradaSnapshot()));
+            item.set("resultado", ler(r.getResultadoJson())); historico.add(item);
+        }
+        var novos = jdbc.query("select documento_json from execucoes_calculos_anteriores where cadastro_id = ? order by numero",
+                (rs, n) -> ler(rs.getString(1)), cadastro.getId());
+        historico.addAll(novos);
+        return new Detalhe(resumo(usuario, cadastro, snapshots), decimaisComoTexto(ler(cadastro.getEntradaJson())), historico.stream().map(this::decimaisComoTexto).toList(), novos.size());
+    }
+
+    @Transactional
+    public Detalhe executar(UsuarioAutenticado usuario, UUID id, Comando comando) {
+        jdbc.queryForList("select id from cadastros_emissao where id = ? for update", id);
+        var cadastro = buscar(usuario, id);
+        if (!podeEditar(usuario, cadastro)) throw new ApiException(HttpStatus.FORBIDDEN, "Este registro está disponível somente para consulta.");
+        if (!compativel(cadastro)) throw new ApiException(HttpStatus.CONFLICT, orientacao(cadastro.getTipoCalculo()));
+        if (comando.tipoEsperado() != cadastro.getTipoCalculo()) throw new ApiException(HttpStatus.CONFLICT, "O tipo do cadastro foi alterado. Reabra o registro.");
+        if (cadastro.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR && !comando.aplicacoesConferidas())
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Confirme as aplicações, inclusive a ausência de uso nas listas vazias.");
+        var repetidos = jdbc.queryForList("select comando_json from execucoes_calculos_anteriores where cadastro_id = ? and chave_idempotente = ?", String.class, id, comando.chaveIdempotente());
+        if (!repetidos.isEmpty()) {
+            if (!ler(repetidos.getFirst()).equals(ler(json(comando)))) throw new ApiException(HttpStatus.CONFLICT, "A tentativa já foi usada com outros dados. Reabra o registro.");
+            return detalhe(usuario, cadastro);
+        }
+        var anterior = detalhe(usuario, cadastro);
+        if (comando.versaoEsperada() != anterior.versao()) throw new ApiException(HttpStatus.CONFLICT, "Outra execução foi salva. Reabra o registro antes de continuar.");
+        if (comando.contexto().dataFinal().isBefore(comando.contexto().dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "O fim do período deve ser igual ou posterior ao início.");
+        Object entrada = entradaCompativel(cadastro.getTipoCalculo(), comando.entrada());
+        Object resultado;
+        try {
+            var contexto = comando.contexto();
+            resultado = motores.calcular(cadastro.getTipoCalculo(), entrada, new CatalogoCalculosEmissao.ContextoCalculo(
+                    contexto.areaHa(), contexto.producaoTon().divide(contexto.areaHa(), 18, RoundingMode.HALF_UP), null));
+        } catch (IllegalArgumentException e) { throw new ApiException(HttpStatus.BAD_REQUEST, e.getMessage()); }
+        var documento = mapper.createObjectNode();
+        var novoId = UUID.randomUUID();
+        documento.put("id", novoId.toString()).put("origem", "Nova execução avulsa · não integra Inventário")
+                .put("tipoCalculo", cadastro.getTipoCalculo().name()).put("criadoEm", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString())
+                .put("motivo", comando.motivo()).put("autorId", usuario.id().toString()).put("numero", anterior.versao()+1);
+        documento.set("contexto", mapper.valueToTree(comando.contexto())); documento.set("entrada", mapper.valueToTree(entrada));
+        documento.set("resultado", mapper.valueToTree(resultado));
+        // A primeira execução também conserva a entrada de rascunho que pode nunca ter gerado snapshot.
+        documento.set("entradaAnterior", anterior.entradaSalva());
+        documento.set("identificacao", mapper.valueToTree(anterior.registro()));
+        jdbc.update("insert into execucoes_calculos_anteriores(id,cadastro_id,numero,chave_idempotente,comando_json,documento_json) values (?,?,?,?,?,?)",
+                novoId, id, anterior.versao()+1, comando.chaveIdempotente(), json(comando), documento.toString());
+        auditar(usuario, id, "EXECUTAR_CALCULO_ANTERIOR", anterior.versao(), anterior.versao()+1);
+        return detalhe(usuario, cadastro);
+    }
+
+    private Object entradaCompativel(TipoCalculoEmissao tipo, JsonNode entrada) {
+        try {
+            if (tipo == TipoCalculoEmissao.CO2_FOSSIL) {
+                for (String campo : List.of("calcarioNaoDolomiticoKg", "calcarioDolomiticoKg", "ureiaKg", "uanKg", "uasKg")) {
+                    if (decimal(entrada.path(campo)).signum() < 0)
+                        throw new IllegalArgumentException("Informe todas as massas em kg; use zero somente quando confirmado.");
+                }
+                return mapper.readerFor(EntradaCo2FossilRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
+            }
+            for (String campo : List.of("fertilizantesMinerais", "manures", "vinhacas")) {
+                if (!entrada.path(campo).isArray()) throw new IllegalArgumentException("Confirme as aplicações de fertilizantes, dejetos e vinhaça.");
+                for (var item : entrada.path(campo)) {
+                    var quantidade = item.path(campo.equals("vinhacas") ? "volume" : "quantidade");
+                    if (decimal(quantidade).signum() < 0 || !item.path("unidade").isTextual())
+                        throw new IllegalArgumentException("Informe a quantidade e a unidade de cada aplicação.");
+                }
+            }
+            var ph = entrada.path("contexto").path("phSolo");
+            if (!ph.isNull() && !ph.isMissingNode() && (decimal(ph).signum() < 0 || decimal(ph).compareTo(new BigDecimal("14")) > 0))
+                throw new IllegalArgumentException("O pH deve ficar entre 0 e 14.");
+            return mapper.readerFor(EntradaAmoniaRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Entrada incompatível: " + e.getMessage());
+        }
+    }
+
+    private CadastroEmissao buscar(UsuarioAutenticado usuario, UUID id) {
+        return cadastros.findById(id).filter(c -> podeLer(usuario, c))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cálculo anterior não encontrado ou sem acesso."));
+    }
+    private boolean podeLer(UsuarioAutenticado usuario, CadastroEmissao c) {
+        return usuario.administrador() || c.getUsuario().getId().equals(usuario.id());
+    }
+    private boolean podeEditar(UsuarioAutenticado usuario, CadastroEmissao c) {
+        return usuario.usuarioProduto() && c.getUsuario().getId().equals(usuario.id()) && c.getUsuario().getStatus() == StatusUsuario.ATIVO
+                && c.getStatus() == StatusRegistro.ATIVO;
+    }
+    private boolean compativel(CadastroEmissao c) {
+        return c.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR || c.getTipoCalculo() == TipoCalculoEmissao.CO2_FOSSIL;
+    }
+    private Resumo resumo(UsuarioAutenticado usuario, CadastroEmissao c, List<ResultadoEmissao> snapshots) {
+        var r = snapshots.isEmpty() ? null : snapshots.getLast();
+        var novas = r == null ? jdbc.query("select documento_json from execucoes_calculos_anteriores where cadastro_id = ? order by numero fetch first 1 row only",
+                (rs, n) -> ler(rs.getString(1)).path("identificacao"), c.getId()) : List.<JsonNode>of();
+        var identificacao = novas.isEmpty() ? null : novas.getFirst();
+        return new Resumo(c.getId().toString(), r != null ? r.getFazendaNomeSnapshot() : identificacao != null ? identificacao.path("fazendaNome").asText() : c.getFazenda().getNome(),
+                r != null ? r.getTalhaoNomeSnapshot() : identificacao != null ? identificacao.path("talhaoNome").asText() : c.getTalhao().getNome(), c.getDataReferencia(), c.getTipoCalculo().name(),
+                c.getEstado().name(), c.getStatus().name(), r != null ? "Identificação do último resultado P0.3" : identificacao != null ? "Identificação congelada na primeira execução avulsa" : "Cadastro atual · sem identificação histórica congelada",
+                podeEditar(usuario, c) && compativel(c), orientacao(c.getTipoCalculo()));
+    }
+    private String orientacao(TipoCalculoEmissao tipo) {
+        return switch(tipo) {
+            case AMONIA_BR, CO2_FOSSIL -> "Nova execução avulsa exige confirmação de área, produção, cultura, período e fonte. O resultado anterior permanece preservado.";
+            case PESTICIDAS_PESTLCI -> "Para corrigir PestLCI, abra um Ciclo e digite os resultados externos manualmente. Confirme Região e fatores de destino, área, produção e vetores inicial/secundário. Dose não distribui emissões; o motor P0.3 não está certificado.";
+            case RESIDUOS_SOLIDOS -> "Para corrigir resíduos, abra um Ciclo e confirme nome livre, kg/ha, natureza (aplicado ao solo ou gerado para destino), destino e observação. A declaração histórica não comprova natureza e não é emissão zero.";
+            case N2O_AR, NO2, NITRATE_LEACHING -> "Para nova execução, abra um Ciclo e confirme contexto agrícola e dependências de nitrogênio. Não reutilize totais históricos de outros cálculos como dependências atuais.";
+            default -> "Para nova execução deste tipo, abra um Ciclo e confirme Região, período, cultura, área, produção e entradas aplicáveis. O cadastro anterior não contém o contrato completo da Revisão.";
+        };
+    }
+    private JsonNode ler(String texto) {
+        if (texto == null || texto.isBlank()) return mapper.nullNode();
+        try { return mapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(texto); } catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("Registro histórico ilegível.", e); }
+    }
+    private BigDecimal decimal(JsonNode valor) {
+        if ((!valor.isNumber() && !valor.isTextual()) || !valor.asText().matches("[+-]?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"))
+            throw new IllegalArgumentException("Informe a quantidade; campo vazio não equivale a zero.");
+        return new BigDecimal(valor.asText());
+    }
+    private JsonNode decimaisComoTexto(JsonNode valor) {
+        if (valor.isNumber()) return mapper.getNodeFactory().textNode(valor.decimalValue().toPlainString());
+        if (valor.isArray()) { var lista = mapper.createArrayNode(); valor.forEach(v -> lista.add(decimaisComoTexto(v))); return lista; }
+        if (valor.isObject()) { var objeto = mapper.createObjectNode(); valor.fields().forEachRemaining(e -> objeto.set(e.getKey(), decimaisComoTexto(e.getValue()))); return objeto; }
+        return valor;
+    }
+    private void auditar(UsuarioAutenticado usuario, UUID id, String acao, int antes, int depois) {
+        jdbc.update("insert into auditoria_trabalho(id,agregado_id,acao,ator_id,instante,versao_anterior,versao_posterior,dados) values (?,?,?,?,?,?,?,?)",
+                UUID.randomUUID(), id, acao, usuario.id(), java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC), antes, depois, "{}");
+    }
+    private String json(Object valor) {
+        try { return mapper.writeValueAsString(valor); } catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+}

@@ -199,6 +199,11 @@ public class ResultadoEmissao extends EntidadeComId {
         return ativo;
     }
 
+    public String getFazendaNomeSnapshot() { return fazendaNomeSnapshot; }
+    public String getTalhaoNomeSnapshot() { return talhaoNomeSnapshot; }
+    public String getEntradaSnapshot() { return entradaSnapshot; }
+    public LocalDateTime getCriadoEm() { return criadoEm; }
+
     public LocalDate getDataReferencia() {
         return dataReferencia;
     }

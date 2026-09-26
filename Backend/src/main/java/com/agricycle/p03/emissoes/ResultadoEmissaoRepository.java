@@ -8,6 +8,8 @@ import java.util.UUID;
 
 public interface ResultadoEmissaoRepository extends JpaRepository<ResultadoEmissao, UUID> {
 
+    List<ResultadoEmissao> findAllByCadastroIdOrderByCriadoEmAscIdAsc(UUID cadastroId);
+
     Optional<ResultadoEmissao> findFirstByCadastroIdAndAtivoTrue(UUID cadastroId);
 
     List<ResultadoEmissao> findAllByCadastro_Usuario_IdAndAtivoTrue(UUID usuarioId);
