@@ -1,6 +1,6 @@
 # Issue 37: finalização e Revisões corretivas
 
-Escopo: [issue #37](https://github.com/moments342/AgriCycle-Calc/issues/37), implementação e verificação locais. Base anterior: `9f24fec434bf53595ce1221bb283371d9bd86f41`. Não inclui push, PR, merge, implantação ou fechamento da issue.
+Escopo: [issue #37](https://github.com/moments342/AgriCycle-Calc/issues/37), inicialmente implementação e verificação locais. Base anterior: `9f24fec434bf53595ce1221bb283371d9bd86f41`. Após a validação, o usuário autorizou push, merge, fechamento da issue e atualização do Trello. Não houve implantação.
 
 ## Comandos públicos
 
@@ -79,3 +79,9 @@ Nenhuma violação documentada. Foram corrigidos o nome ambíguo da preparação
 Nenhum achado confirmado de requisito ausente, implementação incorreta ou ampliação indevida do escopo. A revisão conferiu versões esperadas, idempotência após resposta incerta, transação e auditoria, ausência de recálculo na finalização, separação da oficial e da prévia, permissões, concorrência, descarte/restauração e cópia de contexto/schema/identidades sem resultados.
 
 Resultado: Standards com **0 violações e 2 sugestões não bloqueantes**; Spec com **0 achados confirmados**. Verificações concluídas para o escopo local da issue 37; geração de PDF/ICV permanece nos tickets próprios.
+
+## Publicação e rastreamento
+
+Em 25/09/2026, após autorização explícita do usuário, o commit de implementação `30a8b024940e1942c5d2b67e04f43c8e1d45173b` foi publicado em `codex/issue-37`, integrado por fast-forward à `main` e publicado nessa branch. A igualdade dos commits local e remoto foi conferida após o push.
+
+A issue #37 foi fechada como concluída, com os 12 critérios marcados. O critério de resíduos foi alinhado à ADR 0029 vigente. O [cartão no Trello](https://trello.com/c/xICQ6X82) foi movido para `Concluídos`, marcado como completo e conferido com checklist **12/12**, descrição de entrega e evidências atualizadas. As alterações locais alheias ao ticket foram preservadas.
