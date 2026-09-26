@@ -6,7 +6,7 @@ import java.util.UUID;
 /** Contrato de leitura versionado, independente das versões numéricas dos motores. */
 public record RequisitosCalculo(UUID cicloId, UUID revisaoId, long cicloVersao, long revisaoVersao,
         int schemaVersao, String avaliacaoVersao, boolean somenteLeitura, String aviso, List<Calculo> calculos) {
-    static final String VERSAO = "requisitos-calculo-v1";
+    static final String VERSAO = "requisitos-calculo-v2";
 
     public record Calculo(String motor, String nome, String finalidade, String cobertura, String aplicabilidade,
             String situacaoDados, String situacaoResultado, String motivo, List<String> dependencias,

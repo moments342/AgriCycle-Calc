@@ -12,7 +12,7 @@ export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo
 export function DecimalAgricola({ nome, valor, alterar, campo }: { campo?: string; nome: string; valor?: string; alterar: (v: string) => void }) {
   return <label>{nome}<input data-requisito-campo={campo} inputMode="decimal" maxLength={80} value={(valor || "").replace(".", ",")} onChange={e => alterar(e.target.value.replace(",", "."))} /></label>;
 }
-const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
+export const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
   CALCIUM_AMMONIUM_NITRATE_CAN: "Nitrato de cálcio e amônio", AMMONIUM_PHOSPHATE_AP: "Fosfatos de amônio (MAP/DAP)",
   ANHYDROUS_AMMONIA: "Amônia anidra ou aquosa", N_SOLUTIONS: "Soluções nitrogenadas", NK_FERTILIZER: "Fertilizante NK",
   NP_FERTILIZER: "Fertilizante NP", NPK_FERTILIZER: "Fertilizante NPK", OTHER_STRAIGHT_COMPOUNDS: "Outros compostos nitrogenados" };
@@ -23,7 +23,7 @@ const tiposCo2Fossil = {
   UAN: "UAN",
   UAS: "UAS",
 };
-const tiposEsterco: Record<string, Record<string, string>> = {
+export const tiposEsterco: Record<string, Record<string, string>> = {
   CATTLE: { LIQUID_MANURE: "Esterco líquido", LOW_EXCREMENT_LIQUID_MANURE: "Líquido com baixo excremento", STAPLE_MANURE: "Esterco sólido", SOLID_MANURE_FORM_LOOSE_HOUSING: "Sólido de alojamento solto" },
   PIGS: { LIQUID_MANURE: "Esterco líquido", SOLID_MANURE: "Esterco sólido" },
   POULTRY: { BROILER_MANURE: "Cama de frangos", LAYING_HEN_MANURE: "Esterco de poedeiras", LAYING_HEN_LITTER: "Cama de poedeiras", DRIED_POULTRY_LITTER: "Cama seca de aves" },
@@ -80,8 +80,8 @@ export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAg
       <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
       <DecimalAgricola campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
       <DecimalAgricola campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
-      <DecimalAgricola nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
-      <label>Fonte do N total<input maxLength={240} value={esterco.fonte || ""} onChange={e => alterar({ ...item, esterco: { ...esterco, fonte: e.target.value } })} /></label>
+      <DecimalAgricola campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
+      <label>Fonte do N total<input data-requisito-campo="esterco.fonte" maxLength={240} value={esterco.fonte || ""} onChange={e => alterar({ ...item, esterco: { ...esterco, fonte: e.target.value } })} /></label>
     </div><p>Densidade obrigatória para esterco líquido e unidades de volume. Informe o fator sazonal de 0 a 100%; as datas não o determinam automaticamente. O teor de TAN vem da referência AGRAMMON por grupo e tipo. O N total é uma informação independente: preencha-o somente com uma fonte rastreável; ele não é inferido do TAN.</p></div>;
   }
   if (item.tipo === "VINHACA") {

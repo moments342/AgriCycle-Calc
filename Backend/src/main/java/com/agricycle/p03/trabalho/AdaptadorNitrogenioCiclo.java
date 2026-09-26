@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import static com.agricycle.p03.trabalho.DadosNitrogenioCiclo.*;
+
 import com.agricycle.p03.comum.MensagemCalculo;
 
 import com.agricycle.p03.comum.RotulosCampos;
@@ -84,8 +86,7 @@ class AdaptadorNitrogenioCiclo {
                          ArrayNode origens, ArrayNode dependencias) {
     }
 
-    private record Campo(BigDecimal valor, String unidade, String fonte) {
-    }
+
 
     private record Totais(BigDecimal mineralKgNHa, BigDecimal vinacaKgNHa,
                           BigDecimal manureKgNHa, BigDecimal organicoKgNHa,
@@ -145,16 +146,7 @@ class AdaptadorNitrogenioCiclo {
         // A produção distribuída não muda o escopo das aplicações. Uma etapa
         // consolidada continua consolidada mesmo quando seu total de produção
         // foi informado por parcelas territoriais.
-        boolean temAplicacaoDistribuida = documento.etapas().stream()
-                .filter(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
-                        && e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA)
-                .flatMap(e -> e.recortes() == null
-                        ? java.util.stream.Stream.<DocumentoAgricola.RecorteEtapa>empty()
-                        : e.recortes().stream())
-                .anyMatch(r -> r.declaracao() == DocumentoAgricola.Declaracao.INFORMADO && temAplicacao(r.entradas()));
-        boolean queimaDistribuida = documento.queima() != null
-                && documento.queima().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA;
-        boolean distribuida = temAplicacaoDistribuida || queimaDistribuida;
+        boolean distribuida = escoposDistribuidos(documento);
 
         if (distribuida) {
             Map<UUID, BigDecimal> areas = new LinkedHashMap<>();
@@ -187,15 +179,7 @@ class AdaptadorNitrogenioCiclo {
         }
         if (builders.isEmpty()) throw bloquear("Não há área com dados suficientes para calcular nitrogênio. Confira a área do Ciclo e a distribuição por Talhão.");
         List<Escopo> escopos = builders.values().stream().map(EscopoBuilder::concluir).toList();
-        boolean temAplicacaoConsolidada = documento.etapas().stream()
-                .filter(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
-                        && e.fonte().modo() == DocumentoAgricola.ModoFonte.CONSOLIDADA)
-                .anyMatch(e -> temAplicacao(e.entradas()));
-        String erro = temAplicacaoConsolidada && distribuida
-                ? queimaDistribuida
-                    ? "Nitrate Leaching exige aplicações por Talhão quando a queima é distribuída; não é permitido somar escopos incompatíveis nem ratear aplicações consolidadas."
-                    : "Nitrate Leaching exige aplicações todas consolidadas ou todas distribuídas; não é permitido somar escopos incompatíveis."
-                : null;
+        String erro = incompatibilidadeEscopos(documento);
         return new Plano(documento, revisao, escopos, VERSAO, erro);
     }
 
@@ -246,14 +230,7 @@ class AdaptadorNitrogenioCiclo {
         TipoResiduoCombustaoNitrateLeaching tipoQueimado = tipoQueimadoNitrate(queima == null
                 ? texto(ambiente, "tipoResiduoQueimado", null) : queima.tipoResiduo() == null ? null : queima.tipoResiduo().name());
         BigDecimal queimada = areaQueimada == null ? null : areaQueimada.valor();
-        if (queima != null && escopo.talhaoId() != null
-                && plano.documento().queima().modo() == DocumentoAgricola.ModoFonte.CONSOLIDADA
-                && queimada != null && queimada.signum() > 0)
-            throw bloquear("Queima consolidada positiva não pode ser replicada em escopos de Talhão; distribua a ocorrência por recorte.");
-        if (queima == null && escopo.talhaoId() != null && queimada != null && queimada.signum() > 0)
-            throw bloquear("A área de queima precisa estar distribuída por Talhão antes de calcular Nitrate Leaching.");
-        if (queimada != null && queimada.compareTo(escopo.areaHa()) > 0)
-            throw bloquear("A área queimada não pode superar a área produtiva considerada no cálculo. Confira a área do Ciclo ou do Talhão.");
+        validarQueimaNoEscopo(plano.documento(), queima, escopo, queimada);
         if (queimada != null && queimada.signum() > 0 && tipoQueimado == null)
             throw bloquear("Você informou uma área queimada. Selecione também o tipo de resíduo queimado.");
 
@@ -447,13 +424,7 @@ class AdaptadorNitrogenioCiclo {
         }
     }
 
-    private boolean temAplicacao(List<DocumentoAgricola.Entrada> entradas) {
-        if (entradas == null) return false;
-        return entradas.stream().anyMatch(e -> e != null && e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
-                && Set.of(DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL,
-                DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO,
-                DocumentoAgricola.TipoEntrada.VINHACA).contains(e.tipo()));
-    }
+
 
     /**
      * Ponto compartilhável para NO2: o total de N de esterco é composição
@@ -552,28 +523,7 @@ class AdaptadorNitrogenioCiclo {
         return new Totais(mineral, vin, manure, vin.add(manure), Map.copyOf(porCampo));
     }
 
-    private String campoManure(GrupoAnimal grupo, TipoManure tipo) {
-        return switch (grupo) {
-            case CATTLE -> switch (tipo) {
-                case LIQUID_MANURE, LOW_EXCREMENT_LIQUID_MANURE -> "cattleLiquidManureKgNHa";
-                case CATTLE_SLURRY -> "cattleSlurryKgNHa";
-                case STAPLE_MANURE -> "cattleStapleManureKgNHa";
-                case SOLID_MANURE_FORM_LOOSE_HOUSING -> "cattleLooseHousingManureKgNHa";
-                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
-            };
-            case PIGS -> switch (tipo) {
-                case LIQUID_MANURE -> "pigLiquidManureKgNHa";
-                case SOLID_MANURE -> "pigSolidManureKgNHa";
-                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
-            };
-            case POULTRY -> switch (tipo) {
-                case LAYING_HEN_LITTER -> "layingHenLitterKgNHa";
-                case BROILER_MANURE, DRIED_POULTRY_LITTER -> "broilerLitterKgNHa";
-                case LAYING_HEN_MANURE -> "layingHenManureKgNHa";
-                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
-            };
-        };
-    }
+
 
     private BigDecimal doseMineral(DocumentoAgricola.Entrada entrada) {
         UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
@@ -615,18 +565,7 @@ class AdaptadorNitrogenioCiclo {
         };
     }
 
-    private PerfilFcrCultura perfilCongelado(String codigo, InventariosService.Revisao revisao) {
-        for (JsonNode cultura : revisao.contexto().path("catalogos").path("culturas").path("dados")) {
-            if (!codigo.equals(cultura.path("codigo").asText())) continue;
-            String perfil = texto(cultura, "perfilFcr", texto(cultura, "perfil_fcr", ""));
-            if (perfil.isBlank()) throw bloquear("A cultura selecionada não tem uma referência de matéria seca disponível para este cálculo. Confira a cultura e os catálogos da Revisão.");
-            for (PerfilFcrCultura candidato : PerfilFcrCultura.values()) {
-                if (candidato.name().equalsIgnoreCase(perfil) || candidato.getCodigoCultura().equalsIgnoreCase(perfil)) return candidato;
-            }
-            throw bloquear("Não conseguimos usar a referência de matéria seca salva para esta cultura. Confira os catálogos da Revisão.");
-        }
-        throw bloquear("Não encontramos a cultura no catálogo salvo na Revisão. Confira a cultura selecionada e as referências da Revisão.");
-    }
+
 
     private Map<UUID, BigDecimal> producoesPorTalhao(DocumentoAgricola documento) {
         Map<UUID, BigDecimal> result = new LinkedHashMap<>();
@@ -661,16 +600,7 @@ class AdaptadorNitrogenioCiclo {
         return documento.queima() == null ? null : documento.queima().paraTalhao(escopo.talhaoId()).orElse(null);
     }
 
-    private Campo campoAreaQueimada(JsonNode ambiente, QueimaAgricola.Ocorrencia queima, Map<String, String> origens) {
-        if (queima == null)
-            return obrigatorioMedida(ambiente.path("areaQueimadaHa"), "areaQueimadaHa", Set.of("ha"), origens);
-        if (queima.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU)
-            return new Campo(BigDecimal.ZERO, "ha", queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte());
-        if (queima.areaQueimadaHa() == null)
-            throw bloquear("Informe a área efetivamente queimada em Queima de biomassa.");
-        String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
-        return new Campo(decimal(queima.areaQueimadaHa().valor(), "areaQueimadaHa"), queima.areaQueimadaHa().unidade(), fonte);
-    }
+
 
     private void adicionarOrigemQueima(Map<String, String> origens, QueimaAgricola.Ocorrencia queima) {
         String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
@@ -680,71 +610,19 @@ class AdaptadorNitrogenioCiclo {
         origens.put("categoriaFatorEmissao", fonte);
     }
 
-    private Map<String, String> origensAmbientais(JsonNode ambiente, JsonNode revisao) {
-        Map<String, String> result = new LinkedHashMap<>();
-        ambiente.path("origens").fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
-        revisao.path("origens").fields().forEachRemaining(e -> result.putIfAbsent(e.getKey(), e.getValue().asText()));
-        return result;
-    }
 
-    private Campo campoComRegional(JsonNode revisao, String revisaoNome, String legadoNome, String fator,
-                                   String unidade, Map<String, String> origens) {
-        JsonNode manual = primeiro(revisao.path(revisaoNome), revisao.path(legadoNome));
-        Campo valor = opcionalMedida(manual, legadoNome, Set.of(unidade), origens);
-        if (valor != null) return valor;
-        String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(legadoNome) + " ou confira a referência regional salva na Revisão.");
-        return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
-    }
 
-    private Campo campoSoloComRegional(Escopo escopo, JsonNode revisao, JsonNode ambiente, String campo,
-                                       String fator, String unidade, Map<String, String> origens) {
-        JsonNode soloTalhao = escopo.soloTalhao() == null ? JsonNodeFactory.instance.missingNode() : escopo.soloTalhao();
-        JsonNode soloRevisao = revisao.path("solo");
-        JsonNode manual = primeiro(soloTalhao.path(campo), soloRevisao.path(campo), revisao.path(campo), ambiente.path(campo));
-        Campo valor = opcionalMedida(manual, campo, Set.of(unidade), origens);
-        if (valor != null) return valor;
-        String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(campo) + " nos dados de solo ou confira a referência regional salva na Revisão.");
-        return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
-    }
 
-    private String fatorRegional(JsonNode revisao, String chave) {
-        JsonNode fatores = revisao.path("fatoresRegionais");
-        JsonNode valor = fatores.path(chave);
-        if (valor.isObject()) valor = valor.path("valor");
-        String texto = valor.asText("");
-        return texto.isBlank() ? null : texto;
-    }
 
-    private JsonNode primeiro(JsonNode... nodes) {
-        for (JsonNode node : nodes) {
-            if (node == null || node.isMissingNode() || node.isNull()) continue;
-            if (node.isObject()) return node;
-            if (!node.asText("").isBlank()) return node;
-        }
-        return JsonNodeFactory.instance.missingNode();
-    }
 
-    private Campo obrigatorioMedida(JsonNode node, String nome, Set<String> unidades, Map<String, String> origens) {
-        Campo valor = opcionalMedida(node, nome, unidades, origens);
-        if (valor == null) throw bloquear("Informe " + nome + " com valor, unidade e fonte antes de calcular Nitrate Leaching.");
-        return valor;
-    }
 
-    private Campo opcionalMedida(JsonNode node, String nome, Set<String> unidades, Map<String, String> origens) {
-        if (node == null || node.isMissingNode() || node.isNull() || node.isTextual() && node.asText().isBlank()) return null;
-        String raw = node.has("valor") ? node.path("valor").asText("") : node.asText("");
-        if (raw.isBlank()) return null;
-        String unidade = node.has("unidade") ? node.path("unidade").asText("") : "";
-        if (!unidades.contains(unidade)) throw bloquear("Unidade de " + nome + " não é compatível: esperado " + unidades + ".");
-        BigDecimal valor = decimal(raw, nome);
-        if (valor.signum() < 0) throw bloquear(nome + " não pode ser negativo.");
-        String fonte = node.path("fonte").asText("");
-        if (fonte.isBlank()) fonte = origens.getOrDefault(nome, "");
-        if (fonte.isBlank()) throw bloquear("Informe a fonte de " + nome + ".");
-        return new Campo(valor, unidade, fonte);
-    }
+
+
+
+
+
+
+
 
     private BigDecimal perdaCarbonoPorHa(Campo campo, BigDecimal area) {
         if (campo == null) return null;
@@ -760,42 +638,15 @@ class AdaptadorNitrogenioCiclo {
         return "kg N/ha".equals(campo.unidade()) ? campo.valor().multiply(area) : campo.valor();
     }
 
-    private void exigirExtensivoDistribuido(Campo campo, Escopo escopo, String nome) {
-        if (escopo.talhaoId() != null && campo != null && campo.valor().signum() > 0
-                && Set.of("kg N", "t C", "kg C").contains(campo.unidade()))
-            throw bloquear(nome + " está em unidade extensiva e não pode ser replicado em cada Talhão; informe kg N/ha ou a distribuição territorial.");
-    }
 
-    private BigDecimal fracao(Campo campo) {
-        if (campo == null) return null;
-        BigDecimal valor = "%".equals(campo.unidade())
-                ? campo.valor().divide(CEM, 12, RoundingMode.HALF_UP)
-                : campo.valor();
-        if (valor.compareTo(BigDecimal.ONE) > 0)
-            throw bloquear("Uma medida de fração deve estar entre 0 e 1 (ou percentual entre 0 e 100).");
-        return valor;
-    }
 
-    private TipoResiduoCombustaoNitrateLeaching tipoQueimadoNitrate(String valor) {
-        if (valor == null || valor.isBlank()) return null;
-        for (TipoResiduoCombustaoNitrateLeaching tipo : TipoResiduoCombustaoNitrateLeaching.values())
-            if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("Selecione um tipo de resíduo queimado disponível para o cálculo de lixiviação de nitrato.");
-    }
 
-    private TipoResiduoCombustaoN2OAr tipoQueimadoN2o(String valor) {
-        if (valor == null || valor.isBlank()) return null;
-        for (TipoResiduoCombustaoN2OAr tipo : TipoResiduoCombustaoN2OAr.values())
-            if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("Selecione um tipo de resíduo queimado disponível para o cálculo de N₂O.");
-    }
 
-    private TipoSoloOrganicoN2OAr tipoSolo(String valor) {
-        if (valor == null || valor.isBlank()) return null;
-        for (TipoSoloOrganicoN2OAr tipo : TipoSoloOrganicoN2OAr.values())
-            if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("Selecione um tipo de solo orgânico disponível para o cálculo de N₂O.");
-    }
+
+
+
+
+
 
     private ObjectNode origemAplicacao(Aplicacao aplicacao) {
         ObjectNode origem = json.createObjectNode().put("entradaId", aplicacao.entradaId().toString())
@@ -891,16 +742,7 @@ class AdaptadorNitrogenioCiclo {
         return AdaptadorAmoniaCiclo.decimal(raw, campo);
     }
 
-    private BigDecimal decimalRegional(String raw, String campo) {
-        try {
-            if (raw == null || !raw.matches("\\d+(\\.\\d+)?")) throw new NumberFormatException();
-            BigDecimal valor = new BigDecimal(raw);
-            if (valor.precision() - valor.scale() > 18) throw new NumberFormatException();
-            return valor;
-        } catch (NumberFormatException ex) {
-            throw bloquear("Não conseguimos ler a referência regional de " + RotulosCampos.nome(campo) + ". Confira os dados salvos na Revisão.");
-        }
-    }
+
 
     private BigDecimal decimalObrigatorio(String raw, String campo) {
         return decimal(raw, campo);
@@ -923,11 +765,7 @@ class AdaptadorNitrogenioCiclo {
         throw bloquear(mensagem);
     }
 
-    private String texto(JsonNode node, String campo, String padrao) {
-        if (node == null || node.isMissingNode() || node.isNull()) return padrao;
-        String valor = node.path(campo).asText("");
-        return valor.isBlank() ? padrao : valor;
-    }
+
 
     private BigDecimal nz(BigDecimal valor) {
         return valor == null ? BigDecimal.ZERO : valor;
@@ -937,9 +775,7 @@ class AdaptadorNitrogenioCiclo {
         return mapa.get(chave);
     }
 
-    private void exigirFonte(Map<String, String> origens, String campo, String mensagem) {
-        if (origens.getOrDefault(campo, "").isBlank()) throw bloquear(mensagem);
-    }
+
 
     private ApiException bloquear(String mensagem) {
         return new ApiException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, mensagem);

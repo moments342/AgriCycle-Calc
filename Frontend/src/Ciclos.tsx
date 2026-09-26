@@ -98,7 +98,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     const container = foco.entradaId ? editor.current?.querySelector(`[data-entrada-id="${CSS.escape(foco.entradaId)}"]`)
       : foco.talhaoId ? [...(editor.current?.querySelectorAll(`[data-talhao-id="${CSS.escape(foco.talhaoId)}"]`) ?? [])].find(p => p.querySelector(seletor)) : editor.current;
     const campo = container?.querySelector<HTMLElement>(seletor)
-      ?? ((foco.campo === "ph" || foco.campo === "solo.fonte") ? editor.current?.querySelector<HTMLElement>(seletor) : null);
+      ?? ((foco.secao === "PARAMETROS" || foco.campo === "ph" || foco.campo === "solo.fonte") ? editor.current?.querySelector<HTMLElement>(seletor) : null);
     const destino = campo ?? container?.querySelector<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)") ?? tituloSecao.current;
     destino?.focus(); destino?.scrollIntoView({ block: "center" }); setFoco(null);
   }, [foco, consultaAberta, secao, etapa?.id]);
@@ -201,7 +201,7 @@ function unidadeHumana(unidade: string) {
 }
 function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta, campo }: { campo?: string; rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean }) {
   return <div className="mt-measure"><label>{rotulo}<input data-requisito-campo={campo} inputMode="decimal" maxLength={80} value={medida.valor.replace(".", ",")} onChange={e => onChange({ ...medida, valor: e.target.value.replace(",", ".") })} /></label>
-    {unidadesPermitidas ? <Selecao campo={campo?.replace(/\.valor$/, ".unidade")} rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} rotuloVisivel={unidadeCompacta ? "Unidade" : undefined} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, unidadeHumana(u)]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{unidadeHumana(medida.unidade)}</span>}
+    {unidadesPermitidas ? <Selecao campo={campo?.endsWith(".valor") ? campo.replace(/\.valor$/, ".unidade") : campo ? `${campo}.unidade` : undefined} rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} rotuloVisivel={unidadeCompacta ? "Unidade" : undefined} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, unidadeHumana(u)]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{unidadeHumana(medida.unidade)}</span>}
     <small>Até {medida.escala} casas decimais. Valores incompletos ficam pendentes.</small></div>;
 }
 type CampoMedidaContexto = "irrigacaoMmAno" | "profundidadeRaizM" | "nitrogenioAbsorvidoCulturaKgNHa"
@@ -238,10 +238,10 @@ function CampoContextoMedida({ contexto, definicao, alterar }: { contexto: Conte
     } else alterar({ ...contexto, [definicao.campo]: proximo });
   }
   return <div className="mt-cycle-context-field">
-    <CampoMedida rotulo={`${definicao.rotulo} (${unidadeHumana(medida.unidade)})`} medida={medida} unidadeCompacta unidadesPermitidas={definicao.unidades}
+    <CampoMedida campo={definicao.campo} rotulo={`${definicao.rotulo} (${unidadeHumana(medida.unidade)})`} medida={medida} unidadeCompacta unidadesPermitidas={definicao.unidades}
       onChange={alterarMedida} />
     {definicao.ajuda && <small>{definicao.ajuda}</small>}
-    <label>{definicao.fonteRotulo}<input maxLength={400} required={!!medida.valor && (definicao.campo !== "fracaoMateriaSecaManual" || medidaPositiva(medida))} value={fonte}
+    <label>{definicao.fonteRotulo}<input data-requisito-campo={`origens.${definicao.campo}`} maxLength={400} required={!!medida.valor && (definicao.campo !== "fracaoMateriaSecaManual" || medidaPositiva(medida))} value={fonte}
       onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), [definicao.campo]: e.target.value } })} /></label>
   </div>;
 }
@@ -251,7 +251,7 @@ const tiposResiduoQueimado: Record<string, string> = { "": "Não informar resíd
 function CampoContextoTexto({ contexto, campo, rotulo, opcoes, alterar }: { contexto: ContextoAmbientalCiclo; campo: "tipoSoloOrganico" | "tipoResiduoQueimado"; rotulo: string; opcoes: Record<string, string>; alterar: (proximo: ContextoAmbientalCiclo) => void }) {
   const valor = contexto[campo] ?? "", fonte = contexto.origens?.[campo] ?? "";
   return <div className="mt-cycle-context-field">
-    <Selecao rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => { const origens = { ...(contexto.origens ?? {}) }; if (!proximo) delete origens[campo]; alterar({ ...contexto, [campo]: proximo || undefined, origens }); }} />
+    <Selecao campo={campo} rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => { const origens = { ...(contexto.origens ?? {}) }; if (!proximo) delete origens[campo]; alterar({ ...contexto, [campo]: proximo || undefined, origens }); }} />
     <label>Fonte do {rotulo.toLocaleLowerCase()}<input maxLength={400} required={!!valor && !(campo === "tipoSoloOrganico" && valor === "SELECT")} value={fonte}
       onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), [campo]: e.target.value } })} /></label>
   </div>;
@@ -263,9 +263,9 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
   return <section className="mt-cycle-context" aria-label="Dados ambientais do Ciclo">
     <h3>Dados ambientais do Ciclo</h3>
     <p>Informe somente medidas próprias deste Ciclo e registre a fonte. Chuva, argila e carbono orgânico do solo continuam usando as referências salvas na Revisão ou no Talhão.</p>
-    <label className="mt-check"><input type="checkbox" checked={contexto.baseProducao === "MASSA_FRESCA"}
+    <label className="mt-check"><input data-requisito-campo="baseProducao" type="checkbox" checked={contexto.baseProducao === "MASSA_FRESCA"}
       onChange={e => { const origens = { ...(contexto.origens ?? {}) }; if (e.target.checked) alterar({ ...contexto, baseProducao: "MASSA_FRESCA" }); else { delete origens.baseProducao; alterar({ ...contexto, baseProducao: undefined, origens }); } }} />A produção informada corresponde à massa fresca colhida</label>
-    {contexto.baseProducao === "MASSA_FRESCA" && <label>Fonte da base de produção<input maxLength={400} required value={contexto.origens?.baseProducao ?? ""}
+    {contexto.baseProducao === "MASSA_FRESCA" && <label>Fonte da base de produção<input data-requisito-campo="origens.baseProducao" maxLength={400} required value={contexto.origens?.baseProducao ?? ""}
       onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), baseProducao: e.target.value } })} /></label>}
     <section aria-label="Água, raiz e nitrogênio"><h4>Água, raiz e nitrogênio</h4><div className="mt-form-grid">
       {definicoesMedidaContexto.slice(0, 7).map(definicao => <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
@@ -409,7 +409,7 @@ function EntradasDaEtapa({ etapa, documento, inventario, alterar }: { etapa: Eta
     setTroca(null);
   }
   return <div className="mt-stage-source">
-    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao rotulo="Fonte territorial" valor={etapa.fonte.modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== etapa.fonte.modo) setTroca(v as ModoFonte); }} />}
+    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao campo="fonte.modo" rotulo="Fonte territorial" valor={etapa.fonte.modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== etapa.fonte.modo) setTroca(v as ModoFonte); }} />}
     {etapa.fonte.modo === "CONSOLIDADA" ? <ListaEntradas entradas={etapa.entradas} contexto={contexto} alterar={entradas => alterar({ ...etapa, entradas })} />
       : <><p>Preencha as aplicações de cada Talhão ou declare Não ocorreu.</p>{!documento.talhaoIds.length && <p>Selecione os Talhões no Perfil produtivo.</p>}
         {ids.map(id => {

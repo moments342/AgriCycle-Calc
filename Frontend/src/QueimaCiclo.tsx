@@ -18,14 +18,14 @@ const medida = (valor: string, unidade: string): Medida => ({ valor, unidade, es
 
 function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueima; alterar: (proximo: OcorrenciaQueima) => void }) {
   return <div className="mt-form-grid">
-    <EscolhaAgricola nome="Situação da queima" valor={ocorrencia.declaracao} opcoes={declaracoes}
+    <EscolhaAgricola campo="declaracao" nome="Situação da queima" valor={ocorrencia.declaracao} opcoes={declaracoes}
       alterar={declaracao => { if (declaracao) alterar({ ...ocorrencia, declaracao: declaracao as Declaracao }); }} />
     {(ocorrencia.declaracao === "INFORMADO" || ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <>
-      <DecimalAgricola nome="Área efetivamente queimada (ha)" valor={ocorrencia.areaQueimadaHa?.valor}
+      <DecimalAgricola campo="areaQueimadaHa" nome="Área efetivamente queimada (ha)" valor={ocorrencia.areaQueimadaHa?.valor}
         alterar={valor => alterar({ ...ocorrencia, areaQueimadaHa: medida(valor, "ha") })} />
       <DecimalAgricola nome="Massa seca disponível (kg/ha)" valor={ocorrencia.massaCombustivelKgHa?.valor}
         alterar={valor => alterar({ ...ocorrencia, massaCombustivelKgHa: medida(valor, "kg/ha") })} />
-      <EscolhaAgricola nome="Tipo de resíduo queimado" valor={ocorrencia.tipoResiduo} opcoes={tiposResiduoQueima}
+      <EscolhaAgricola campo="tipoResiduo" nome="Tipo de resíduo queimado" valor={ocorrencia.tipoResiduo} opcoes={tiposResiduoQueima}
         alterar={tipoResiduo => alterar({ ...ocorrencia, tipoResiduo: tipoResiduo || undefined })} />
       <EscolhaAgricola nome="Categoria dos fatores de emissão" valor={ocorrencia.categoriaFatorEmissao} opcoes={categoriasQueima}
         alterar={categoriaFatorEmissao => alterar({ ...ocorrencia, categoriaFatorEmissao: categoriaFatorEmissao || undefined })} />
@@ -80,7 +80,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
           : <>{!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}{ids.map(talhaoId => {
             const nome = inventario.revisao.contexto.talhoes.find(t => t.id === talhaoId)?.nome ?? "Talhão fora do contexto";
             const recorte = queima?.recortes.find(r => r.talhaoId === talhaoId);
-            return <section className="mt-stage-parcel" aria-label={`Queima em ${nome}`} key={talhaoId}><h3>{nome}</h3>
+            return <section className="mt-stage-parcel" aria-label={`Queima em ${nome}`} data-talhao-id={talhaoId} key={talhaoId}><h3>{nome}</h3>
               {!documento.talhaoIds.includes(talhaoId) && <p>Este Talhão está fora dos participantes. Confira sua seleção em Cultura e período.</p>}
               <CamposOcorrencia ocorrencia={recorte ?? vazia} alterar={ocorrencia => atualizar({ modo, recortes: [...(queima?.recortes.filter(r => r.talhaoId !== talhaoId) ?? []), { ...ocorrencia, id: recorte?.id ?? crypto.randomUUID(), talhaoId }] })} />
             </section>;

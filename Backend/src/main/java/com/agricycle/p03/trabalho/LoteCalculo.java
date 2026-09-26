@@ -34,10 +34,7 @@ public class LoteCalculo {
     private final CiclosService ciclos;
     private final ModuloAmoniaCiclo moduloAmonia;
     private final ResultadosCicloProjector projector;
-    private final AdaptadorNo2Ciclo adaptadorNo2;
-    private final ExecucaoNo2Ciclo executorNo2;
-    private final AdaptadorNitrogenioCiclo adaptadorNitrogenio;
-    private final ExecucaoNitrogenioCiclo executorNitrogenio;
+    private final ModuloNitrogenioCiclo moduloNitrogenio;
     private final AdaptadorCarbonUptakeCiclo adaptadorCarbon;
     private final AdaptadorCo2FossilCiclo adaptadorCo2;
     private final AdaptadorLucBrlucCiclo adaptadorLuc;
@@ -52,7 +49,7 @@ public class LoteCalculo {
     private final ExecucaoFosforoCiclo executorFosforo;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
-            AdaptadorNo2Ciclo adaptadorNo2, ExecucaoNo2Ciclo executorNo2, AdaptadorNitrogenioCiclo adaptadorNitrogenio, ExecucaoNitrogenioCiclo executorNitrogenio,
+            ModuloNitrogenioCiclo moduloNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
             AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade) {
@@ -61,8 +58,7 @@ public class LoteCalculo {
         this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
-        this.projector = projector; this.adaptadorNo2 = adaptadorNo2; this.executorNo2 = executorNo2;
-        this.adaptadorNitrogenio = adaptadorNitrogenio; this.executorNitrogenio = executorNitrogenio;
+        this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
         this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
         this.executorCarbono = executorCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
         this.adaptadorOperacoes = adaptadorOperacoes; this.motorOperacoes = motorOperacoes;
@@ -105,22 +101,12 @@ public class LoteCalculo {
             var preparacaoAmonia = moduloAmonia.executar(ciclo.documento(), revisao, executar.contains("AMONIA") ? null : snapshot(amoniaId));
             var planoAmonia = preparacaoAmonia.plano();
             var amonia = preparacaoAmonia.tentativa();
-            AdaptadorNitrogenioCiclo.Plano planoNitrogenio = null;
-            ExecucaoNitrogenioCiclo.Resultado nitrogenio;
-            try {
-                planoNitrogenio = adaptadorNitrogenio.planejar(ciclo.documento(), revisao);
-                nitrogenio = executorNitrogenio.executar(planoNitrogenio, amonia,
-                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
-                        executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId), executar.contains("N2O_AR"));
-            } catch (ApiException erro) {
-                if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
-                nitrogenio = executorNitrogenio.executar(null, amonia,
-                        new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
-                        executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId), executar.contains("N2O_AR"));
-            }
-            ExecucaoNo2Ciclo.MotorExecucao no2 = null;
-            if (executar.contains("NO2") && planoAmonia != null && amonia.resultado() != null && adaptadorNo2.aplicavel(ciclo.documento()))
-                no2 = executorNo2.executar(planoAmonia, amonia, ciclo.documento());
+            var familia = moduloNitrogenio.executar(ciclo.documento(), revisao, planoAmonia, amonia,
+                    new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
+                    executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId),
+                    executar.contains("N2O_AR"), executar.contains("NO2"));
+            var nitrogenio = familia.nitrogenio();
+            var no2 = familia.no2();
             AdaptadorCarbonUptakeCiclo.Plano planoCarbon = null;
             ExecucaoCarbonoCiclo.MotorExecucao carbon = null;
             boolean carbonDeclarado = ciclo.documento().contextoAmbiental() != null;

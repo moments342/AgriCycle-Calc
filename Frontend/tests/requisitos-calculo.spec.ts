@@ -52,24 +52,24 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const { ciclo, headers, inv } = await rascunho(request, page, modo !== "sem Talhões", modo === "distribuída");
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
-  await expect(consulta.getByText("Dados pendentes", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados pendentes", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("pendencias.png") });
   await consulta.getByRole("button", { name: "Preencher Preenchimento agrícola", exact: true }).first().click();
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeFocused();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  const preencher = consulta.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).first();
+  const preencher = consulta.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).first();
   await preencher.focus(); await preencher.press("Enter");
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeFocused();
   await page.getByLabel("Quantidade", { exact: true }).first().fill("100");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   if (modo === "distribuída") {
-    await consulta.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).click();
+    await consulta.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).click();
     await expect(page.getByLabel("Quantidade", { exact: true }).nth(1)).toBeFocused();
     await page.getByLabel("Quantidade", { exact: true }).nth(1).fill("100");
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
-  await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
-  await expect(consulta.getByRole("article").getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("suficientes.png") });
   await consulta.getByText("Demais cálculos e cobertura da orientação", { exact: true }).click();
   await expect(consulta.getByText(/orientação detalhada.*ainda não.*disponível/).first()).toBeVisible();
@@ -81,7 +81,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toHaveValue("100");
   await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
@@ -111,7 +111,7 @@ test("clima pendente abre o contexto com foco e retorna depois da adoção expl�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
-  await expect(consulta.getByText("Dados pendentes", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados pendentes", { exact: true })).toBeVisible();
   await expect(consulta.getByRole("button", { name: "Preencher Condição climática", exact: true })).toHaveCount(0);
   const atual = await (await request.get(`${backend}/api/trabalho/inventarios/${inv.id}`, { headers })).json();
   expect(atual.revisao.contexto.condicaoClimatica).toBe("WARM");
@@ -120,7 +120,7 @@ test("clima pendente abre o contexto com foco e retorna depois da adoção expl�
 test("descarta diagnóstico atrasado e suspende orientação durante conflito até reconciliar", async ({ page, request }) => {
   const { ciclo, headers } = await rascunho(request, page);
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).click();
+  await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).click();
   let liberar!: () => void;
   const espera = new Promise<void>(resolve => { liberar = resolve; });
   let interceptada = false, entregou = false;
@@ -136,9 +136,9 @@ test("descarta diagnóstico atrasado e suspende orientação durante conflito at
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   await expect(consulta.getByText(/Avaliação pendente/)).toBeVisible();
-  await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
   liberar(); await expect.poll(() => entregou).toBe(true);
-  await expect(consulta.getByText("Dados pendentes", { exact: true })).toHaveCount(0);
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados pendentes", { exact: true })).toHaveCount(0);
   const servidor = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
   servidor.documento.etapas[0].entradas[0].quantidade.valor = "300";
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers,
@@ -147,10 +147,10 @@ test("descarta diagnóstico atrasado e suspende orientação durante conflito at
   await page.getByLabel("Quantidade", { exact: true }).fill("400");
   await page.getByRole("button", { name: "Comparar com o servidor", exact: true }).click();
   await expect(consulta.getByText(/Avaliação pendente/)).toBeVisible();
-  await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toHaveCount(0);
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Usar dados do servidor", exact: true }).click();
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("300");
-  await expect(consulta.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
 });
 
 test("recusa resposta de outro Ciclo e mantém consulta administrativa sem edição", async ({ page, request }) => {
@@ -167,7 +167,7 @@ test("recusa resposta de outro Ciclo e mantém consulta administrativa sem ediç
   await expect(page.getByRole("alert").getByText(/não corresponde às versões confirmadas/)).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await page.getByRole("button", { name: "Atualizar consulta", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
   await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
@@ -189,7 +189,7 @@ test("exige reabrir o Inventário quando o contexto é adotado em outra sessão"
   expect(adocao.ok()).toBeTruthy();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("alert").getByText(/contexto da Revisão mudou/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Preencher Quantidade aplicada", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true })).toHaveCount(0);
 });
 
 test("produção distribuída foca a quantidade e a declaração do Talhão pendente", async ({ page, request }) => {
@@ -205,15 +205,15 @@ test("produção distribuída foca a quantidade e a declaração do Talhão pend
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Preencher Produção colhida no Talhão", exact: true }).click();
+  await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Produção colhida no Talhão", exact: true }).click();
   const quantidade = page.getByLabel(`Produção em ${fazenda.talhoes[0].nome}`, { exact: true });
   await expect(quantidade).toBeFocused(); await quantidade.fill("6");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Preencher Situação da produção no Talhão", exact: true }).click();
+  await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Situação da produção no Talhão", exact: true }).click();
   const declaracao = page.getByRole("combobox", { name: `Situação da produção em ${fazenda.talhoes[1].nome}`, exact: true });
   await expect(declaracao).toBeFocused(); await declaracao.selectOption("NAO_OCORREU");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await expect(page.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Amônia", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
 });
 
 test("retorno do contexto não reabre a consulta ao navegar para outra seção", async ({ page, request }) => {

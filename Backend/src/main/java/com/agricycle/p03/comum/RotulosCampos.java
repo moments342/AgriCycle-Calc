@@ -136,6 +136,8 @@ public final class RotulosCampos {
             Map.entry("nitrogenioAbsorvidoCulturaKgNHa", "Nitrogênio absorvido pela cultura (kg N/ha)"),
             Map.entry("suprimentoNitrogenioManualKgNHa", "Suprimento de nitrogênio informado (kg N/ha)"),
             Map.entry("nitrogenioPastejoKgNHa", "Nitrogênio do pastejo (kg N/ha)"),
+            Map.entry("nitrogenioPastejoCppKgN", "Nitrogênio do pastejo de bovinos, aves e suínos"),
+            Map.entry("nitrogenioPastejoSoKgN", "Nitrogênio do pastejo de ovinos e outros animais"),
             Map.entry("nitrogenioResiduosCulturaKgNHa", "Nitrogênio nos resíduos da cultura (kg N/ha)"),
             Map.entry("nitrogenioFertilizantesMineraisKgN", "Nitrogênio dos fertilizantes minerais (kg N)"),
             Map.entry("nitrogenioFontesOrganicasKgN", "Nitrogênio das fontes orgânicas (kg N)"),

@@ -25,7 +25,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         assertThat(diagnostico.path("cicloVersao").asInt()).isEqualTo(1);
         assertThat(diagnostico.path("revisaoVersao").asInt()).isEqualTo(2);
         assertThat(diagnostico.path("schemaVersao").asInt()).isEqualTo(10);
-        assertThat(diagnostico.path("avaliacaoVersao").asText()).isEqualTo("requisitos-calculo-v1");
+        assertThat(diagnostico.path("avaliacaoVersao").asText()).isEqualTo("requisitos-calculo-v2");
         var amonia = resultadoDoMotor(diagnostico.path("calculos"), "AMONIA");
         assertThat(amonia.path("cobertura").asText()).isEqualTo("DISPONIVEL");
         assertThat(amonia.path("aplicabilidade").asText()).isEqualTo("INDETERMINADA");
@@ -35,7 +35,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("codigo").asText()).isEqualTo("APLICACOES");
             assertThat(r.path("destino").path("secao").asText()).isEqualTo("ETAPAS");
         });
-        assertThat(diagnostico.path("calculos")).filteredOn(c -> !"AMONIA".equals(c.path("motor").asText()))
+        assertThat(diagnostico.path("calculos")).filteredOn(c -> !java.util.Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR").contains(c.path("motor").asText()))
                 .allSatisfy(c -> {
                     assertThat(c.path("cobertura").asText()).isEqualTo("NAO_DISPONIVEL");
                     assertThat(c.path("aplicabilidade").asText()).isEqualTo("NAO_AVALIADA");

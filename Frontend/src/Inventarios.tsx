@@ -54,9 +54,9 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
   return <dl className="mt-context-values">
     <div><dt>Região</dt><dd>{contexto.fazenda.regiao.nome}</dd></div>
     <div tabIndex={-1} data-requisito-campo="ph"><dt>pH do solo</dt><dd><span>{ph ? decimal(ph) : "Não disponível nesta Revisão"}</span> · {contexto.solo?.ph ? `Ajuste da Revisão: ${contexto.solo.fonte || "Fonte pendente"}` : "Referência regional"}</dd></div>
-    <div><dt>Teor de argila (%)</dt><dd>{argila ? `${decimal(argila.valor)} ${argila.unidade} · ${argila.fonte}` : exibirFator(contexto.fatoresRegionais, "%", "clayContent")}</dd></div>
-    <div><dt>Precipitação (mm/ano)</dt><dd>{precipitacao ? `${decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.fonte}` : exibirFator(contexto.fatoresRegionais, "mm/ano", "precipitationFactor")}</dd></div>
-    <div><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{corg ? `${decimal(corg.valor)} ${corg.unidade} · ${corg.fonte}` : exibirFator(contexto.fatoresRegionais, "t C/ha", "corg", "CORG")}</dd></div>
+    <div tabIndex={-1} data-requisito-campo="teorArgilaPercentual"><dt>Teor de argila (%)</dt><dd>{argila ? `${decimal(argila.valor)} ${argila.unidade} · ${argila.fonte}` : exibirFator(contexto.fatoresRegionais, "%", "clayContent")}</dd></div>
+    <div tabIndex={-1} data-requisito-campo="precipitacao"><dt>Precipitação (mm/ano)</dt><dd>{precipitacao ? `${decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.fonte}` : exibirFator(contexto.fatoresRegionais, "mm/ano", "precipitationFactor")}</dd></div>
+    <div tabIndex={-1} data-requisito-campo="carbonoOrganicoSolo"><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{corg ? `${decimal(corg.valor)} ${corg.unidade} · ${corg.fonte}` : exibirFator(contexto.fatoresRegionais, "t C/ha", "corg", "CORG")}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
   </dl>;
 }
@@ -79,8 +79,10 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   useEffect(() => {
     if (secao !== "Escopo e contexto" || !retornoCalculos) return;
     const { destino } = retornoCalculos;
-    const talhao = destino.campo !== "condicaoClimatica" && destino.talhaoId && painelContexto.current?.querySelector<HTMLElement>(`[data-talhao-id="${CSS.escape(destino.talhaoId)}"]`);
-    const campo = talhao || painelContexto.current?.querySelector<HTMLElement>(`[data-requisito-campo="${CSS.escape(destino.campo)}"]`);
+    const talhao = ["ph", "teorArgilaPercentual", "carbonoOrganicoSolo"].includes(destino.campo) && destino.talhaoId
+      ? painelContexto.current?.querySelector<HTMLElement>(`[data-talhao-id="${CSS.escape(destino.talhaoId)}"]`) : null;
+    const seletor = `[data-requisito-campo="${CSS.escape(destino.campo)}"]`;
+    const campo = talhao?.querySelector<HTMLElement>(seletor) || talhao || painelContexto.current?.querySelector<HTMLElement>(seletor);
     campo?.focus(); campo?.scrollIntoView({ block: "center" });
   }, [secao, retornoCalculos]);
   const saida = useRef<(() => Promise<boolean>) | null>(null);
@@ -111,7 +113,13 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
           onAdotado={nova => { guardar(null); setItem(atual => ({ ...atual, revisao: nova })); }} />}
       </section>
     </div>
-    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id} tabIndex={-1} data-talhao-id={t.id}><div><strong>{t.nome}</strong>{t.solo && <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
+    {revisao.modoTerritorial === "COM_TALHOES" && <section className="mt-section" aria-label="Talhões selecionados"><h2>Talhões selecionados</h2><ul className="mt-plot-list">{contexto.talhoes.map(t => <li key={t.id} tabIndex={-1} data-talhao-id={t.id}><div><strong>{t.nome}</strong>{t.solo && <>
+      <p>{t.solo.ph ? `pH ${decimal(t.solo.ph)} · ${t.solo.fonte || "Fonte pendente"}` : "Ajustes ambientais informados no Talhão"}</p>
+      {([['teorArgilaPercentual', 'Teor de argila'], ['carbonoOrganicoSolo', 'Carbono orgânico do solo']] as const).map(([campo, nome]) => {
+        const medida = t.solo?.[campo];
+        return medida ? <p key={campo} tabIndex={-1} data-requisito-campo={campo}>{nome}: {decimal(medida.valor)} {medida.unidade} · {medida.fonte || "Fonte pendente"}</p> : null;
+      })}
+    </>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
     </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
       retomarCalculos={retornoCalculos?.cicloId} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
   </>;
