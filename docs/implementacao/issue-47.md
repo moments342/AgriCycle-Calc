@@ -99,4 +99,10 @@ Revisão obrigatória independente com GPT-6 Sol, esforço ultra: dois achados P
 
 Achados: Standards 1 corrigido; Spec 2 P2 corrigidos. Nenhum achado de revisão permanece aberto; as revisões estáticas não substituem os testes registrados acima.
 
-Entrega limitada a implementação e commit local. Publicação, encerramento do issue e Trello dependem de autorização específica.
+## Entrega remota — 26/09/2026
+
+- Após autorização do usuário, o commit de implementação `b09e82fa7341a96526cfc1693998ddf075c918c6` foi publicado na `main`. O SHA local e o remoto foram relidos e coincidiram após o push.
+- A [issue #47](https://github.com/moments342/AgriCycle-Calc/issues/47) recebeu os nove critérios marcados e o relatório com commit, validações e limites; foi encerrada como `completed`. Estado e corpo foram relidos para confirmar.
+- O [cartão do Trello](https://trello.com/c/9yx70cMT) recebeu o resumo da entrega, ficou com checklist 9/9, foi movido para **Concluídos** e marcado como completo. Descrição, lista, conclusão e cada item foram conferidos após as alterações.
+- Na execução local posterior aos testes, o backend conectou ao PostgreSQL 18.4 e respondeu `UP`; o frontend respondeu HTTP 200. Isso é evidência de inicialização, não de execução da suíte em PostgreSQL nativo. Backend/frontend foram encerrados a pedido do usuário; as portas 8080 e 5173 ficaram livres.
+- As alterações locais preexistentes foram preservadas fora dos commits. A etapa de entrega não executou novos testes nem alterou a implementação validada; este registro documental acompanha a publicação.
