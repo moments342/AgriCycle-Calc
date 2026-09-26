@@ -61,7 +61,7 @@ public class CiclosService {
             Ciclo anterior = ler(usuario, id, revisao);
             conferirEditavel(anterior, comando.versaoEsperada());
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
-            if (documento.schemaVersao() < anterior.documento().schemaVersao()) throw conflito("Não é permitido retroceder o schema do Documento.");
+            if (documento.schemaVersao() < anterior.documento().schemaVersao()) throw conflito("Este Ciclo já usa um formulário mais recente. Abra o preenchimento atual para continuar sem perder os dados novos.");
             if (documento.schemaVersao() != anterior.documento().schemaVersao())
                 comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,
                         Map.of("schemaAnterior", anterior.documento().schemaVersao(), "schemaPosterior", documento.schemaVersao()));
@@ -80,7 +80,7 @@ public class CiclosService {
             Ciclo destino = ler(usuario, destinoId, destinoRevisao);
             conferirEditavel(destino, comando.versaoEsperada());
             var etapa = origem.documento().etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
-                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Etapa de origem não encontrada."));
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
             var entradas = etapa.entradas().stream().map(CiclosService::copiarEntrada).toList();
             var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
                     r.entradas().stream().map(CiclosService::copiarEntrada).toList())).toList();
@@ -99,10 +99,10 @@ public class CiclosService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "RETOMAR_CICLO/" + id, comando, PontoRetomada.class, () -> {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo ciclo = ler(usuario, id, revisao);
-            if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
+            if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
             Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES", "RESIDUOS", "PARAMETROS", "CONCLUSAO"));
             ciclo.documento().etapas().forEach(etapa -> secoes.add("ETAPA:" + etapa.id()));
-            if (!secoes.contains(comando.subsecao())) throw new ApiException(HttpStatus.BAD_REQUEST, "Subseção não pertence ao Ciclo.");
+            if (!secoes.contains(comando.subsecao())) throw new ApiException(HttpStatus.BAD_REQUEST, "Esta seção não está disponível neste Ciclo. Escolha uma seção do percurso de preenchimento.");
             PontoRetomada atual = ciclo.pontoRetomada();
             conferirVersao(atual.versao(), comando.versaoEsperada());
             long versao = atual.versao() + 1;
@@ -116,7 +116,7 @@ public class CiclosService {
 
     InventariosService.Revisao revisaoDoCiclo(UsuarioAutenticado usuario, UUID id, boolean editar) {
         var encontrados = jdbc.query("select revisao_id from ciclos where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
-        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Ciclo não encontrado.");
+        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Ciclo. Volte ao Inventário e confira a lista de Ciclos.");
         return autorizarRevisao(usuario, encontrados.get(0), editar);
     }
 
@@ -125,7 +125,7 @@ public class CiclosService {
         if (editar) {
             var inventario = inventarios.obter(usuario, revisao.inventarioId());
             if (inventario.bloqueadoParaEdicao() || !id.equals(inventario.rascunhoAtivoId()) || !"RASCUNHO".equals(revisao.estado()))
-                throw conflito("Este Inventário é somente leitura.");
+                throw conflito("Este Inventário está disponível somente para consulta. Confira se ele está arquivado e se a Revisão permite edição.");
         }
         return revisao;
     }
@@ -199,7 +199,7 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             var ciclo = ler(usuario, id, revisao);
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
-            if (!origem.equals(ciclo.estado())) throw conflito("Confira o estado do Ciclo. Reabra um Ciclo concluído antes de editar ou descartar.");
+            if (!origem.equals(ciclo.estado())) throw conflito("Este Ciclo não está aberto para edição. Se ele já foi concluído, use Reabrir antes de editar ou descartar.");
             jdbc.update("update ciclos set estado = ?, versao = versao + 1, atualizado_em = ? where id = ?", destino, OffsetDateTime.now(ZoneOffset.UTC), id);
             atualizarRevisao(ciclo.revisaoId());
             comandos.auditar(id, acao, usuario.id(), ciclo.versao(), ciclo.versao() + 1, Map.of("estadoAnterior", origem, "estadoPosterior", destino));
@@ -207,9 +207,9 @@ public class CiclosService {
         });
     }
     private void conferirEditavel(Ciclo ciclo, long esperada) {
-        if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("O Ciclo é somente leitura.");
+        if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
         conferirVersao(ciclo.versao(), esperada);
-        if (ciclo.documento().schemaVersao() < 10) throw conflito("Atualize explicitamente o Documento antes de editar. Os dados anteriores serão preservados.");
+        if (ciclo.documento().schemaVersao() < 10) throw conflito("Este Ciclo usa um formulário anterior. Use Atualizar documento para editar os dados; a versão anterior ficará no histórico.");
     }
     @Transactional
     public Ciclo migrar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando) {
@@ -218,7 +218,7 @@ public class CiclosService {
             var ciclo = ler(usuario, id, revisao);
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
             if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.documento().schemaVersao() >= 10)
-                throw conflito("A migração exige um Ciclo reaberto com Documento de versão anterior.");
+                throw conflito("A atualização do formulário está disponível apenas para um Ciclo reaberto que ainda usa a versão anterior. Confira a situação do Ciclo.");
             persistir(usuario, ciclo, migrarDocumento(json.valueToTree(ciclo.documento())), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
             return ler(usuario, id, revisao);
         });

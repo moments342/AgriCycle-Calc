@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.emissoes.metaispesados.EntradaMetaisPesadosRequest;
 import com.agricycle.p03.fertilizantes.*;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -29,7 +31,7 @@ class AdaptadorMetaisCiclo {
     record Plano(BigDecimal areaHa, BigDecimal producaoTon, List<Recorte> recortes, ObjectNode adaptacao) { }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao, AdaptadorErosaoCiclo.Plano contextoErosao) {
-        if (contextoErosao == null) throw bloquear("Metais dependem do contexto de erosão completo.");
+        if (contextoErosao == null) throw bloquear("Complete os dados de erosão antes de calcular metais pesados.");
         MetaisAgricolas dados = documento.metais();
         if (dados == null) throw bloquear("Informe os teores da colheita e a referência anual das aplicações e produção.");
         if (!Boolean.TRUE.equals(dados.baseAnualConfirmada()) || dados.anoReferencia() == null
@@ -95,11 +97,11 @@ class AdaptadorMetaisCiclo {
             cobertura = true;
             if (etapa.declaracao() == Declaracao.NAO_OCORREU) continue;
             if (talhaoId != null && etapa.fonte().modo() == ModoFonte.CONSOLIDADA)
-                throw bloquear("Metais com erosão por Talhão exigem aplicações por Talhão; não há rateio das aplicações consolidadas.");
+                throw bloquear("Como a erosão foi informada por Talhão, preencha também as aplicações de cada Talhão. As quantidades do Ciclo inteiro não serão repartidas automaticamente.");
             for (var recorte : RecortesCiclo.daEtapa(documento, etapa, revisao)) {
                 if (talhaoId != null && !talhaoId.equals(recorte.talhaoId())) continue;
                 if (recorte.declaracao() == Declaracao.NAO_OCORREU) continue;
-                if (recorte.declaracao() != Declaracao.INFORMADO) throw bloquear("Declare as aplicações de cada recorte antes de calcular metais.");
+                if (recorte.declaracao() != Declaracao.INFORMADO) throw bloquear("Informe as aplicações de cada Talhão ou declare onde não houve aplicação antes de calcular metais.");
                 for (var item : recorte.entradas()) {
                     if (!TIPOS.contains(item.tipo()) || item.declaracao() == Declaracao.NAO_OCORREU) continue;
                     if (item.metais() == null) throw bloquear("Informe os seis teores e a fonte de metais de " + item.produto() + ".");
@@ -129,7 +131,7 @@ class AdaptadorMetaisCiclo {
         if (unidade.endsWith("/ha")) quantidade = quantidade.multiply(area);
         boolean volume = Set.of("L", "L/ha", "m3", "m3/ha").contains(unidade);
         if (Set.of("t", "t/ha", "m3", "m3/ha").contains(unidade)) quantidade = quantidade.multiply(new BigDecimal("1000"));
-        if (!volume && !Set.of("kg", "kg/ha", "t", "t/ha").contains(unidade)) throw bloquear("Unidade de aplicação incompatível com teores de metais.");
+        if (!volume && !Set.of("kg", "kg/ha", "t", "t/ha").contains(unidade)) throw bloquear("Confira a unidade da aplicação e a unidade dos teores de metais. Selecione uma combinação de massa ou volume disponível no formulário.");
         String base = item.metais().teores().unidade();
         if ("mg/L".equals(base) != volume) {
             BigDecimal densidade = densidade(item).movePointLeft(3); // kg/L
@@ -169,7 +171,7 @@ class AdaptadorMetaisCiclo {
             case "mg/kg N" -> nutrientes.nitrogenioKgHa().multiply(area);
             case "mg/kg P2O5" -> nutrientes.p2o5KgHa().multiply(area);
             case "mg/kg K2O" -> nutrientes.k2oKgHa().multiply(area);
-            default -> throw bloquear("Base de nutriente não suportada.");
+            default -> throw bloquear("Escolha uma das bases de nutriente disponíveis: nitrogênio, P₂O₅ ou K₂O.");
         };
     }
 
@@ -200,7 +202,7 @@ class AdaptadorMetaisCiclo {
             fonte(origem, "matéria seca colhida");
         } else {
             var perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao);
-            if (perfil == null) throw bloquear("A cultura exige matéria seca manual e fonte; não há perfil FCR documentado.");
+            if (perfil == null) throw bloquear("Esta cultura não possui referência de matéria seca disponível. Informe a fração manual e sua fonte.");
             fracao = perfil.getFracaoMateriaSeca(); origem = "FCR:" + perfil.name() + "; catálogo congelado " + revisao.contexto().path("catalogos").path("culturas").path("versao").asText();
         }
         origens.addObject().put("tipo", "AMBIENTAL").put("campo", "fracaoMateriaSecaColheita").put("valor", fracao).put("unidade", "fracao").put("fonte", origem);
@@ -209,7 +211,7 @@ class AdaptadorMetaisCiclo {
     private BigDecimal producao(DocumentoAgricola documento, UUID id) {
         if (id == null) return AdaptadorCarbonoComum.positivoToneladas(documento.producaoTotal());
         if (documento.producaoTerritorial() == null || documento.producaoTerritorial().modo() != ModoFonte.DISTRIBUIDA)
-            throw bloquear("Metais com erosão por Talhão exigem produção por Talhão para calcular a retirada, sem rateio automático.");
+            throw bloquear("Como a erosão foi informada por Talhão, informe também a produção de cada Talhão para calcular os metais retirados pela colheita. O total não será repartido automaticamente.");
         var parcela = documento.producaoTerritorial().parcelas().stream().filter(p -> id.equals(p.talhaoId())).findFirst()
                 .orElseThrow(() -> bloquear("Informe a produção de cada Talhão para a retirada de metais."));
         return parcela.declaracao() == Declaracao.NAO_OCORREU ? BigDecimal.ZERO : AdaptadorCarbonoComum.positivoToneladas(parcela.quantidade());
@@ -217,14 +219,14 @@ class AdaptadorMetaisCiclo {
     private BigDecimal fracao(Medida medida, String campo) {
         BigDecimal valor = AdaptadorErosaoCiclo.decimal(medida, campo);
         if ("%".equals(medida.unidade())) valor = valor.movePointLeft(2);
-        if (valor.signum() <= 0 || valor.compareTo(BigDecimal.ONE) > 0) throw bloquear(campo + " deve ser maior que zero e até um (ou 100%).");
+        if (valor.signum() <= 0 || valor.compareTo(BigDecimal.ONE) > 0) throw bloquear(RotulosCampos.nome(campo) + " deve ser maior que zero e até um (ou 100%).");
         return valor;
     }
     private static void fonte(String fonte, String campo) {
-        if (fonte == null || fonte.isBlank()) throw bloquear("Informe uma fonte verificável para " + campo + ".");
+        if (fonte == null || fonte.isBlank()) throw bloquear("Informe uma fonte verificável para " + RotulosCampos.nome(campo) + ".");
     }
     private MetaisPesadosValores teores(MetaisAgricolas.Teores teores, String campo) {
-        if (teores == null || teores.valores() == null) throw bloquear("Informe os seis teores de " + campo + "; ausência não equivale a zero.");
+        if (teores == null || teores.valores() == null) throw bloquear("Informe os seis teores de " + RotulosCampos.nome(campo) + "; ausência não equivale a zero.");
         fonte(teores.fonte(), "teores de " + campo);
         var v = teores.valores();
         return new MetaisPesadosValores(teor(v.cd(), campo, "Cd"), teor(v.cu(), campo, "Cu"), teor(v.pb(), campo, "Pb"),

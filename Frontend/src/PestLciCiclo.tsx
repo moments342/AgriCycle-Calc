@@ -35,7 +35,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
             return <div key={campo}><label>{campos[campo]} {qualificacao} (kg/ha)
               <input inputMode="decimal" maxLength={80} value={(medida?.valor ?? "").replace('.', ',')} aria-invalid={invalido} aria-describedby={invalido ? erroId : undefined}
                 onChange={e => salvar({ ...r, [grupo]: { ...r[grupo], [campo]: { valor: e.target.value.replace(',', '.'), unidade: "kg/ha", escala: medida?.escala ?? 12 } } })} />
-            </label>{invalido && <span id={erroId} role="alert">Informe decimal não negativo, com até {medida?.escala ?? 12} casas.</span>}</div>;
+            </label>{invalido && <span id={erroId} role="alert">Informe zero ou um valor positivo, com até {medida?.escala ?? 12} casas.</span>}</div>;
           })}</div></fieldset>)}
         {!!pendentes.length && <p>Falta preencher: {pendentes.join(", ")}. O rascunho pode ser salvo.</p>}
       </section>;
@@ -65,7 +65,7 @@ export function ResultadoPestLci({ resultado }: { resultado: PestLciResultadoCic
       <p>Origem selecionada: {origem(d.origemValor)}.</p>
     </div>)}</section>}
     <ResumoPestLci registros={[{ id: a.registroId, substancia: a.substancia, fonte: a.fonte, versao: a.versao, cas: a.cas, inicial: a.inicial, secundaria: a.secundaria }]} />
-    <details><summary>Conferir projeções da referência</summary><p>{a.destinos?.length ? "Diagnósticos da referência original, cujo mapeamento de destinos é incompatível." : "Destinos pendentes de validação nesta versão do cálculo."} Estes valores não compõem os totais ambientais.</p>
+    <details><summary>Conferir projeções da referência</summary><p>{a.destinos?.length ? "Valores da referência original com destinos ambientais incompatíveis. Consulte-os apenas para conferência; eles não entram nos totais validados." : "Os destinos ambientais deste resultado ainda precisam ser validados antes de usar os valores nos totais."} Estes valores não compõem os totais ambientais.</p>
       {a.projecoesLegadas.map(d => <p key={d.destinoPretendido}><strong>{destinos[d.destinoPretendido]}</strong>: {numero(d.quantidadeKgHa)} kg/ha (unidade declarada pela referência). Fator efetivamente utilizado: {fatores[d.fatorIdentificado]} ({numero(d.fator)}).</p>)}
     </details>
   </section>)}</section>;

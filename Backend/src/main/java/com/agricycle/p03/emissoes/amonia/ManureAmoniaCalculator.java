@@ -50,31 +50,30 @@ final class ManureAmoniaCalculator {
 
     private ParametrosManure validarEObterParametros(ManureEntrada entrada) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Aplicacao de manure nao pode ser nula.");
+            throw new IllegalArgumentException("Preencha os dados da aplicação de esterco antes de calcular.");
         }
         if (entrada.grupoAnimal() == null) {
-            throw new IllegalArgumentException("grupoAnimal e obrigatorio para manure.");
+            throw new IllegalArgumentException("Selecione o grupo animal de origem do esterco.");
         }
         if (entrada.tipo() == null) {
-            throw new IllegalArgumentException("tipo e obrigatorio para manure.");
+            throw new IllegalArgumentException("Selecione o tipo de esterco aplicado.");
         }
         if (entrada.tipo() == TipoManure.CATTLE_SLURRY) {
-            throw new IllegalArgumentException("Cattle slurry nao faz parte do bloco AGRAMMON de amonia v1.");
+            throw new IllegalArgumentException("O cálculo de Amônia disponível nesta versão não inclui esterco bovino líquido (Cattle slurry). Confira o tipo informado e os limites do método.");
         }
         if (entrada.unidade() == null
                 || (entrada.unidade() != UnidadeAplicacao.KG_HA
                 && entrada.unidade() != UnidadeAplicacao.TON_HA
                 && entrada.unidade() != UnidadeAplicacao.L_HA
                 && entrada.unidade() != UnidadeAplicacao.M3_HA)) {
-            throw new IllegalArgumentException("Unidade invalida para manure: " + entrada.unidade());
+            throw new IllegalArgumentException("Para o esterco, selecione kg/ha, t/ha, L/ha ou m³/ha.");
         }
         AmoniaMath.exigirNaoNegativo(entrada.quantidade(), "manures.quantidade");
         AmoniaMath.exigirPercentual(entrada.fatorSazonalPercentual(), "manures.fatorSazonalPercentual");
 
         ParametrosManure parametros = parametros(entrada.grupoAnimal(), entrada.tipo());
         if (parametros == null) {
-            throw new IllegalArgumentException("Grupo animal e tipo de manure nao mapeados para amonia: "
-                    + entrada.grupoAnimal() + " " + entrada.tipo());
+            throw new IllegalArgumentException("Esta combinação de grupo animal e tipo de esterco não está disponível no cálculo de Amônia. Confira as duas opções selecionadas.");
         }
         if (parametros.tanPorM3()
                 || entrada.unidade() == UnidadeAplicacao.L_HA
@@ -90,7 +89,7 @@ final class ManureAmoniaCalculator {
             case TON_HA -> entrada.quantidade().multiply(AmoniaMath.MIL);
             case L_HA -> entrada.quantidade().multiply(entrada.densidadeKgM3()).divide(AmoniaMath.MIL);
             case M3_HA -> entrada.quantidade().multiply(entrada.densidadeKgM3());
-            case MM_LAMINA -> throw new IllegalArgumentException("MM_LAMINA nao e unidade valida para manure.");
+            case MM_LAMINA -> throw new IllegalArgumentException("Para esterco, use uma unidade de massa ou volume disponível no formulário. A lâmina em milímetros não é aceita.");
         };
     }
 

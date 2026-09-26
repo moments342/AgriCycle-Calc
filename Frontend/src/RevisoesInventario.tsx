@@ -9,7 +9,7 @@ import "./revisoes.css";
 type Acao = "finalizar" | "descartar" | "restaurar" | "corrigir" | "novo";
 const titulos: Record<Acao, string> = { finalizar: "Finalizar inventário", descartar: "Descartar rascunho", restaurar: "Restaurar rascunho", corrigir: "Corrigir inventário", novo: "Criar rascunho vazio" };
 const confirmacoes: Record<Acao, string> = { finalizar: "Confirmar finalização", descartar: "Confirmar descarte", restaurar: "Confirmar restauração", corrigir: "Criar revisão corretiva", novo: "Criar novo rascunho" };
-const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível confirmar a operação.";
+const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemos a confirmação desta ação. Mantenha esta tela aberta e tente novamente.";
 
 export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado }: {
   token: string; item: Inventario; bloqueado: boolean; antesDeAbrir: () => Promise<boolean>;
@@ -32,7 +32,7 @@ export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecio
     <div className="mt-section-head"><div><h2>Revisão {item.revisao.numero} · {item.revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[item.revisao.estado]}</h2>
       {!item.rascunhoAtivoId && <p>Sem rascunho ativo</p>}
       {item.revisao.id === item.rascunhoAtivoId && item.revisaoOficialId && <p>Correção em andamento. O Resultado oficial permanece preservado.</p>}
-      {!item.revisaoOficialId && <p>Este Inventário ainda não tem Resultado oficial.</p>}
+      {!item.revisaoOficialId && <p>Este Inventário ainda não tem resultado oficial. Conclua os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.</p>}
     </div><div className="mt-actions">
       {editavel && <button className="mt-primary" onClick={() => void abrir("finalizar")}>Conferir finalização</button>}
       {item.revisaoOficialId && <button disabled={ocupado} onClick={() => void selecionar(item.revisaoOficialId!)}>Ver Resultado oficial</button>}
@@ -107,7 +107,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       {acao === "descartar" && <p>A Revisão {revisao?.numero} sairá do trabalho corrente. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && <p>A Revisão {revisao?.numero} voltará ao trabalho corrente com o mesmo conteúdo e número.</p>}
       {acao === "corrigir" && <p>A nova Revisão copiará os dados da oficial mais recente com o contexto cadastral e os catálogos atuais. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p>}
-      {acao === "novo" && <><p>Sem uma oficial, a nova Revisão começa vazia. Informe sua preparação.</p>
+      {acao === "novo" && <><p>Como ainda não há uma Revisão oficial, a nova Revisão começará vazia. Preencha os dados para prepará-la.</p>
         <fieldset disabled={ocupado || incerta} className="mt-new-revision"><label>Data inicial da nova Revisão<input type="date" required value={preparacao.dataInicial} onChange={e => setPreparacao(p => ({ ...p, dataInicial: e.target.value }))} /></label>
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>
           <label>Organização territorial<select value={preparacao.modoTerritorial} onChange={e => setPreparacao(p => ({ ...p, modoTerritorial: e.target.value as PreparacaoNovaRevisao["modoTerritorial"], talhaoIds: [] }))}><option value="SEM_TALHOES">Sem Talhões</option><option value="COM_TALHOES">Com Talhões</option></select></label>
@@ -115,7 +115,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
           <label>Condição climática<select value={preparacao.condicaoClimatica ?? ""} onChange={e => setPreparacao(p => ({ ...p, condicaoClimatica: (e.target.value || null) as PreparacaoNovaRevisao["condicaoClimatica"] }))}><option value="">Confirmar quando necessário</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option></select></label>
         </fieldset></>}
       {erro && <p role="alert" className="mt-error">{erro}</p>}
-      {incerta && <p role="status">A confirmação não chegou. Repita o mesmo comando para conferir seu resultado.</p>}
+      {incerta && <p role="status">Não recebemos a confirmação. Use novamente o botão de confirmar para recuperar o resultado da mesma tentativa.</p>}
       {(conflito || (!atual && erro)) && <button type="button" disabled={ocupado} onClick={() => void carregar()}>Conferir novamente</button>}
       <div className="mt-form-footer"><button type="button" className="mt-text" disabled={ocupado || incerta} onClick={onFechar}>Voltar</button>
         <button className="mt-primary" disabled={ocupado || !atual || conflito || (acao === "finalizar" && !pronta?.pronta) || (acao === "novo" && preparacao.modoTerritorial === "COM_TALHOES" && !preparacao.talhaoIds.length)}>{confirmacoes[acao]}</button></div>

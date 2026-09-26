@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.*;
 import com.agricycle.p03.fertilizantes.*;
@@ -32,7 +34,7 @@ class AdaptadorAmoniaCiclo {
         if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
         BigDecimal area = decimal(documento.area().valor(), "Área");
         if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
-            throw invalido("A área do Ciclo excede a área produtiva congelada.");
+            throw invalido("A área do Ciclo é maior que a área produtiva registrada na Revisão. Confira as áreas antes de continuar.");
         BigDecimal producao = toneladas(documento.producaoTotal());
         List<RecortePreparado> recortes = new ArrayList<>();
         for (var etapa : documento.etapas()) {
@@ -65,10 +67,10 @@ class AdaptadorAmoniaCiclo {
         var pendencias = documento.pendencias(revisao);
         if (!pendencias.isEmpty()) throw invalido(pendencias.get(0).mensagem());
         if (documento.etapas().stream().anyMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA))
-            throw invalido("A preparação consolidada exige etapas consolidadas.");
+            throw invalido("Nesta Revisão, as etapas precisam informar os dados para o Ciclo inteiro. Confira a forma de preenchimento de cada etapa.");
         BigDecimal area = decimal(documento.area().valor(), "Área");
         if (area.compareTo(new BigDecimal(revisao.contexto().path("fazenda").path("areaProdutiva").asText())) > 0)
-            throw invalido("A área do Ciclo excede a área produtiva congelada.");
+            throw invalido("A área do Ciclo é maior que a área produtiva registrada na Revisão. Confira as áreas antes de continuar.");
         BigDecimal producao = toneladas(documento.producaoTotal());
         return prepararAplicacoes(documento.etapas().stream().map(e -> new AplicacoesEtapa(e, e.entradas())).toList(), area, producao, revisao, null);
     }
@@ -99,17 +101,17 @@ class AdaptadorAmoniaCiclo {
             if (mineral == null || mineral.grupo() == null) throw invalido("Informe o grupo do fertilizante mineral.");
             GrupoFertilizante grupo;
             try { grupo = GrupoFertilizante.valueOf(mineral.grupo()); }
-            catch (IllegalArgumentException e) { throw invalido("Grupo de fertilizante não reconhecido."); }
+            catch (IllegalArgumentException e) { throw invalido("Selecione um dos grupos de fertilizante disponíveis no formulário."); }
             UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
                 case "kg/ha" -> UnidadeAplicacao.KG_HA;
                 case "L/ha" -> UnidadeAplicacao.L_HA;
-                default -> throw invalido("Fertilizante mineral admite kg/ha ou L/ha.");
+                default -> throw invalido("Informe a quantidade do fertilizante mineral em kg/ha ou L/ha.");
             };
             BigDecimal densidade = opcional(mineral.densidadeKgM3(), "Densidade");
-            if (unidade == UnidadeAplicacao.L_HA && (densidade == null || densidade.signum() <= 0)) throw invalido("Informe densidade positiva em kg/m3.");
+            if (unidade == UnidadeAplicacao.L_HA && (densidade == null || densidade.signum() <= 0)) throw invalido("Informe uma densidade maior que zero, em kg/m³, para converter o volume aplicado.");
             var conhecida = catalogo.buscar(entrada.produto());
             var manual = mineral.composicaoManual();
-            if (conhecida.isEmpty() && (manual == null || manual.fonte().isBlank())) throw invalido("Produto fora do catálogo exige composição manual e sua fonte.");
+            if (conhecida.isEmpty() && (manual == null || manual.fonte().isBlank())) throw invalido("Este produto não está no catálogo. Informe sua composição manual e a fonte dos teores.");
             BigDecimal n = conhecida.isPresent() ? null : percentual(manual.percentualN(), "N");
             BigDecimal p = conhecida.isPresent() ? null : percentual(manual.percentualP2o5(), "P2O5");
             BigDecimal k = conhecida.isPresent() ? null : percentual(manual.percentualK2o(), "K2O");
@@ -117,7 +119,7 @@ class AdaptadorAmoniaCiclo {
             aplicacoes.add(origem(etapa, entrada, "MINERAL", unidade == UnidadeAplicacao.KG_HA ? "kg/ha direto" : "L/ha × densidade kg/m3 / 1000 = kg/ha",
                     conhecida.isPresent() ? "CATALOGO_CONGELADO" : "MANUAL", null, conhecida.isPresent() ? conhecida.get().fonte() : manual.fonte(), "kg N/kg produto"));
         }
-        if (aplicacoes.isEmpty()) throw invalido("O Ciclo precisa de uma contribuição calculável ou declaração ambiental completa. Nesta integração, informe mineral, esterco ou vinhaça.");
+        if (aplicacoes.isEmpty()) throw invalido("Preencha uma aplicação de fertilizante mineral, esterco ou vinhaça para calcular Amônia.");
         ContextoAmonia contexto = null;
         String phOrigem = "NAO_UTILIZADO";
         if (!minerais.isEmpty()) {
@@ -184,12 +186,12 @@ class AdaptadorAmoniaCiclo {
             BigDecimal numero = new BigDecimal(valor);
             if (numero.scale() > 6 || numero.precision() - numero.scale() > 18) throw new NumberFormatException();
             return numero;
-        } catch (NumberFormatException e) { throw invalido(campo + ": informe um decimal não negativo com até seis casas."); }
+        } catch (NumberFormatException e) { throw invalido(RotulosCampos.nome(campo) + ": informe um decimal não negativo com até seis casas."); }
     }
     static BigDecimal opcional(String valor, String campo) { return valor == null || valor.isBlank() ? null : decimal(valor, campo); }
     private static BigDecimal percentual(String valor, String campo) {
         BigDecimal numero = decimal(valor, campo);
-        if (numero.compareTo(new BigDecimal("100")) > 0) throw invalido(campo + " deve estar entre 0 e 100%.");
+        if (numero.compareTo(new BigDecimal("100")) > 0) throw invalido(RotulosCampos.nome(campo) + " deve estar entre 0 e 100%.");
         return numero;
     }
     static ApiException invalido(String mensagem) { return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, mensagem); }

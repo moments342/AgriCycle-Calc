@@ -57,6 +57,6 @@ class MotorCarbonUptakeTest {
                 null,
                 null
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("fracao de materia seca manual ou uma cultura FCR");
+                .hasMessageContaining("fração de matéria seca ou selecione uma cultura");
     }
 }

@@ -71,7 +71,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
   return <section aria-label="Registro de queima">
     <p>Registre a queima uma única vez. A área e o resíduo também serão usados no cálculo do nitrogênio dos resíduos da cultura.</p>
     <p>A massa disponível é a matéria seca por hectare antes da combustão. A área queimada deve caber na área ocupada pelo Ciclo ou pelo recorte.</p>
-    {legado ? <div className="mt-cycle-pending"><p>Este documento tem um registro anterior de queima. Ao migrar, a área, o resíduo e as fontes serão preservados. Confira os dados e complete a massa e a categoria quando houve queima.</p>
+    {legado ? <div className="mt-cycle-pending"><p>Este documento tem um registro anterior de queima. Ao atualizar o registro, a área, o resíduo e as fontes serão preservados. Confira os dados e complete a massa e a categoria quando houve queima.</p>
       <ResumoQueima documento={documento} inventario={inventario} /><button onClick={migrar}>Migrar registro de queima</button></div>
       : <>
         {inventario.revisao.modoTerritorial === "COM_TALHOES" && <EscolhaAgricola nome="Fonte territorial da queima" valor={modo}
@@ -86,7 +86,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
             </section>;
           })}</>}
       </>}
-    {troca && <Dialogo titulo="Trocar fonte da queima" ocupado={false} onFechar={() => setTroca(null)}><p>A fonte anterior ficará no histórico. Preencha novamente a queima em cada recorte; os valores não serão rateados.</p>
+    {troca && <Dialogo titulo="Trocar fonte da queima" ocupado={false} onFechar={() => setTroca(null)}><p>A fonte anterior ficará no histórico. Preencha novamente os dados de queima para a fonte escolhida; os valores não serão repartidos automaticamente.</p>
       <button onClick={confirmarTroca}>Confirmar troca de fonte</button></Dialogo>}
   </section>;
 }

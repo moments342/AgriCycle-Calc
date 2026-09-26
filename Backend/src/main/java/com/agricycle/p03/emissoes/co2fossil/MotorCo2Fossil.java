@@ -24,7 +24,7 @@ public class MotorCo2Fossil {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de CO2 fossil nao foi informada.");
+            throw new IllegalArgumentException("Preencha as aplicações que podem emitir CO2 fóssil antes de calcular.");
         }
         BigDecimal hectares = Co2FossilMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = Co2FossilMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");

@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.emissoes.CatalogoCalculosEmissao;
 import com.agricycle.p03.emissoes.TipoCalculoEmissao;
 import com.agricycle.p03.emissoes.amonia.*;
@@ -28,7 +30,7 @@ class ExecucaoAmoniaCiclo {
                         new CatalogoCalculosEmissao.ContextoCalculo(adaptacao.areaHa(), null, adaptacao.catalogo(), false));
                 resultado = new AmoniaResultado(resultado.versaoMotor(), resultado.componentes(), resultado.totalKgNh3Ha(), resultado.totalKgNh3Talhao(),
                         adaptacao.producaoTon() == null ? null : dividir(resultado.totalKgNh3Talhao(), adaptacao.producaoTon()), resultado.detalhes(), resultado.alertas());
-            } catch (IllegalArgumentException | ArithmeticException e) { erro = e.getMessage(); }
+            } catch (IllegalArgumentException | ArithmeticException e) { erro = MensagemCalculo.de(e); }
             execucoes.add(new Subexecucao(recorte.etapaId(), recorte.talhaoId(), adaptacao, resultado == null ? "COM_ERRO" : "ATUAL", resultado, erro));
         }
         var falha = execucoes.stream().filter(e -> e.resultado() == null).findFirst();
@@ -39,7 +41,7 @@ class ExecucaoAmoniaCiclo {
         Set<String> alertas = new LinkedHashSet<>();
         for (var execucao : execucoes) {
             var resultado = execucao.resultado();
-            if (!MotorAmoniaBr.VERSAO.equals(resultado.versaoMotor())) throw new IllegalStateException("Subexecuções com versões incompatíveis.");
+            if (!MotorAmoniaBr.VERSAO.equals(resultado.versaoMotor())) throw new IllegalStateException("Os resultados das áreas foram gerados com versões diferentes do cálculo. Recalcule o Ciclo para obter resultados compatíveis.");
             var area = execucao.adaptacao().areaHa();
             total = total.add(resultado.totalKgNh3Talhao());
             mineral = mineral.add(resultado.componentes().fertilizantesMineraisKgNh3Ha().multiply(area));

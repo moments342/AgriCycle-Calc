@@ -150,6 +150,6 @@ class MotorN2OArTest {
                 null,
                 null
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("nitrogenioFertilizantesMineraisKgN");
+                .hasMessageContaining("Nitrogênio dos fertilizantes minerais (kg N)");
     }
 }

@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaEmissoes;
 import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaFatoresEmissao;
 import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaResultado;
@@ -35,7 +37,7 @@ class ExecucaoBiomassaQueimadaCiclo {
 
     MotorExecucao executar(AdaptadorBiomassaQueimadaCiclo.Plano plano) {
         if (plano == null || !plano.invocavel())
-            return erro(plano == null ? "Plano de Biomassa queimada ausente." : plano.erro());
+            return erro(plano == null ? "Ainda faltam dados para calcular a queima de biomassa. Confira a ocorrência, a área e a massa seca informadas." : plano.erro());
         if (plano.declaradaNaoOcorrencia())
             return new MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
                     null, json.createArrayNode(), List.of(), null, null, false);
@@ -50,7 +52,7 @@ class ExecucaoBiomassaQueimadaCiclo {
             return new MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
                     runs.stream().map(Run::adaptacao).filter(a -> a != null).findFirst().orElse(null),
                     json.createArrayNode(), subexecucoes,
-                    null, erro == null ? "Biomassa queimada falhou em um escopo obrigatório." : erro,
+                    null, erro == null ? "Não foi possível calcular a queima em toda a área necessária. Confira o motivo indicado em cada Talhão ou no Ciclo." : erro,
                     runs.stream().anyMatch(Run::invocacaoReal));
         if (informados.isEmpty())
             return new MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
@@ -88,7 +90,7 @@ class ExecucaoBiomassaQueimadaCiclo {
             adaptacao.set("resultado", json.valueToTree(resultado));
             return new Run(escopo, adaptacao, resultado, null, true, subexecucao(escopo, adaptacao, resultado, null));
         } catch (IllegalArgumentException | ArithmeticException ex) {
-            return new Run(escopo, adaptacao, null, ex.getMessage(), invocada, subexecucao(escopo, adaptacao, null, ex.getMessage()));
+            return new Run(escopo, adaptacao, null, MensagemCalculo.de(ex), invocada, subexecucao(escopo, adaptacao, null, MensagemCalculo.de(ex)));
         }
     }
 

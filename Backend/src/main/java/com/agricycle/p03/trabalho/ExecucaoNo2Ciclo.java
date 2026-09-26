@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.no2.MotorNo2;
 import com.agricycle.p03.emissoes.no2.No2Resultado;
@@ -37,19 +39,19 @@ class ExecucaoNo2Ciclo {
                            DocumentoAgricola documento) {
         if (plano == null) {
             return new MotorExecucao("NO2", MotorNo2.VERSAO, null, null, List.of(), null,
-                    "Plano de Amônia ausente para NO2.", false);
+                    "O cálculo de NO2 precisa dos dados de Amônia. Confira as aplicações e as pendências de Amônia antes de recalcular.", false);
         }
         if (amonia == null || amonia.resultado() == null) {
             String detalhe = amonia == null || amonia.erro() == null
                     ? "resultado de Amônia indisponível" : amonia.erro();
             return new MotorExecucao("NO2", MotorNo2.VERSAO, null, null, List.of(), null,
-                    "Dependência AMONIA inválida para NO2: " + detalhe, false);
+                    "O resultado de Amônia necessário para calcular NO2 não está válido. Confira o motivo: " + detalhe, false);
         }
         List<AdaptadorNo2Ciclo.Escopo> escopos;
         try {
             escopos = adaptador.escopos(plano, amonia, documento);
         } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
-            return new MotorExecucao("NO2", MotorNo2.VERSAO, null, null, List.of(), null, ex.getMessage(), false);
+            return new MotorExecucao("NO2", MotorNo2.VERSAO, null, null, List.of(), null, MensagemCalculo.de(ex), false);
         }
         List<No2Resultado> resultados = new ArrayList<>();
         List<ObjectNode> subexecucoes = new ArrayList<>();
@@ -70,7 +72,7 @@ class ExecucaoNo2Ciclo {
                 invocacaoReal = true;
                 No2Resultado resultado = motor.calcular(preparacao.entrada(), escopo.areaHa(), produtividade(escopo));
                 if (resultado.nitrogenioBaseNo2KgNHa().compareTo(BigDecimal.ZERO) < 0) {
-                    throw new IllegalArgumentException("Base de nitrogênio para NO2 ficou negativa após consumir Amônia; resultado bloqueado.");
+                    throw new IllegalArgumentException("A base de nitrogênio para NO2 ficou negativa após descontar a Amônia. O resultado ficou fora dos totais; confira as quantidades, as unidades e o resultado de Amônia.");
                 }
                 resultados.add(resultado);
                 ObjectNode sub = json.createObjectNode();
@@ -80,18 +82,18 @@ class ExecucaoNo2Ciclo {
                 sub.set("resultado", json.valueToTree(resultado));
                 subexecucoes.add(sub);
             } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
-                erro = erro == null ? ex.getMessage() : erro;
+                erro = erro == null ? MensagemCalculo.de(ex) : erro;
                 ObjectNode sub = json.createObjectNode();
                 sub.put("talhaoId", escopo.talhaoId() == null ? (String) null : escopo.talhaoId().toString());
                 if (preparacao != null) sub.set("adaptacao", preparacao.adaptacao().deepCopy());
-                sub.put("situacao", "COM_ERRO").put("erro", ex.getMessage());
+                sub.put("situacao", "COM_ERRO").put("erro", MensagemCalculo.de(ex));
                 subexecucoes.add(sub);
             }
         }
         if (erro != null || resultados.size() != escopos.size()) {
             return new MotorExecucao("NO2", MotorNo2.VERSAO, primeiraAdaptacao == null ? null : primeiraAdaptacao,
                     dependencias, List.copyOf(subexecucoes), null,
-                    erro == null ? "NO2 não foi executado em todos os escopos obrigatórios." : erro,
+                    erro == null ? "Não foi possível calcular NO2 em toda a área necessária. Confira as pendências de cada Talhão ou do Ciclo." : erro,
                     invocacaoReal);
         }
         No2Resultado resultado = agregar(resultados, escopos, plano.consolidado().areaHa(), plano.consolidado().producaoTon());

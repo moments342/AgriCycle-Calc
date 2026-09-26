@@ -54,8 +54,8 @@ public class RevisoesService {
             var revisao = ciclos.autorizarRevisao(usuario, id, true);
             var pronta = prontidao(usuario, id);
             if (pronta.revisaoVersao() != comando.versaoEsperada() || !pronta.versoesCiclos().equals(comando.versoesCiclos()))
-                throw new ApiException(HttpStatus.CONFLICT, "A Revisão ou seus Ciclos mudaram. Confira a prontidão novamente.");
-            if (!pronta.pronta()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Complete o checklist de prontidão antes de finalizar.");
+                throw new ApiException(HttpStatus.CONFLICT, "A Revisão ou seus Ciclos foram alterados. Confira novamente as pendências antes de finalizar.");
+            if (!pronta.pronta()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Ainda há pendências para finalizar. Confira a lista apresentada e complete os itens indicados.");
             var instante = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
             jdbc.update("update revisoes set estado = 'FINALIZADA', rascunho_do_inventario = null, versao = versao + 1, atualizado_em = ? where id = ?", instante, id);
             jdbc.update("update inventarios set revisao_oficial_id = ?, rascunho_ativo_id = null, versao = versao + 1, atualizado_em = ? where id = ?", id, instante, revisao.inventarioId());
@@ -74,17 +74,17 @@ public class RevisoesService {
     @Transactional
     public JsonNode oficial(UsuarioAutenticado usuario, UUID id) {
         var inventario = inventarios.obter(usuario, id);
-        if (inventario.revisaoOficialId() == null) throw new ApiException(HttpStatus.NOT_FOUND, "Este Inventário ainda não tem Resultado oficial.");
+        if (inventario.revisaoOficialId() == null) throw new ApiException(HttpStatus.NOT_FOUND, "Este Inventário ainda não tem resultado oficial. Conclua os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.");
         return finalizado(usuario, inventario.revisaoOficialId());
     }
     @Transactional
     public JsonNode finalizado(UsuarioAutenticado usuario, UUID id) {
         var revisao = ciclos.autorizarRevisao(usuario, id, false);
-        if (!"FINALIZADA".equals(revisao.estado())) throw new ApiException(HttpStatus.CONFLICT, "Esta Revisão ainda não foi finalizada.");
+        if (!"FINALIZADA".equals(revisao.estado())) throw new ApiException(HttpStatus.CONFLICT, "Esta Revisão ainda está em preparação. Confira as pendências e finalize-a para consultar o resultado oficial.");
         var registros = jdbc.query("select registro from finalizacoes_revisao where revisao_id = ?", (rs, n) -> {
             try { return json.readTree(rs.getString(1)); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado oficial ilegível", e); }
         }, id);
-        if (registros.isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "A Revisão não possui registro de finalização verificável.");
+        if (registros.isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Não conseguimos confirmar o registro de finalização desta Revisão. Informe ao responsável pelo sistema qual Inventário você está consultando.");
         return registros.get(0);
     }
     @Transactional
@@ -97,11 +97,11 @@ public class RevisoesService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_REVISAO/" + id, comando, InventariosService.Inventario.class, () -> {
             var inventario = inventarios.obter(usuario, id);
             if (inventario.bloqueadoParaEdicao() || inventario.versao() != comando.versaoEsperada() || inventario.rascunhoAtivoId() != null)
-                throw new ApiException(HttpStatus.CONFLICT, "Confira a versão e o acesso ao Inventário. Só pode existir um rascunho ativo.");
+                throw new ApiException(HttpStatus.CONFLICT, "Não foi possível abrir outro rascunho. Confira seu acesso e se o Inventário já tem um rascunho ativo; só é permitido um por vez.");
             if (!Objects.equals(inventario.revisaoOficialId(), comando.origemRevisaoId()))
-                throw new ApiException(HttpStatus.CONFLICT, "A correção deve partir da Revisão oficial mais recente.");
+                throw new ApiException(HttpStatus.CONFLICT, "Para iniciar uma correção, selecione a Revisão oficial mais recente do Inventário.");
             var origem = inventario.revisaoOficialId() == null ? null : inventarios.revisao(usuario, inventario.revisaoOficialId());
-            if (origem != null && !"FINALIZADA".equals(origem.estado())) throw new ApiException(HttpStatus.CONFLICT, "A origem precisa ser uma Revisão finalizada.");
+            if (origem != null && !"FINALIZADA".equals(origem.estado())) throw new ApiException(HttpStatus.CONFLICT, "Selecione uma Revisão finalizada para iniciar a correção.");
             UUID nova = copia.criar(usuario, inventario, origem, comando);
             jdbc.update("update inventarios set rascunho_ativo_id = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", nova, id);
             comandos.auditar(id, "CRIAR_REVISAO", usuario.id(), inventario.versao(), inventario.versao() + 1,
@@ -116,11 +116,11 @@ public class RevisoesService {
             var revisao = inventarios.revisao(usuario, id);
             var inventario = inventarios.obter(usuario, revisao.inventarioId());
             if (inventario.bloqueadoParaEdicao() || inventario.versao() != comando.inventarioVersaoEsperada() || revisao.versao() != comando.versaoEsperada())
-                throw new ApiException(HttpStatus.CONFLICT, "O Inventário ou a Revisão mudou ou está somente leitura. Recarregue antes de continuar.");
+                throw new ApiException(HttpStatus.CONFLICT, "O Inventário ou a Revisão mudou, ou não permite mais edição. Confira a situação atual antes de continuar.");
             if (restaurar ? !"DESCARTADA".equals(revisao.estado()) || inventario.rascunhoAtivoId() != null
                     : !"RASCUNHO".equals(revisao.estado()) || !id.equals(inventario.rascunhoAtivoId()))
-                throw new ApiException(HttpStatus.CONFLICT, restaurar ? "A restauração exige uma Revisão descartada e nenhum outro rascunho ativo."
-                        : "Somente o rascunho ativo pode ser descartado. A Revisão finalizada é imutável.");
+                throw new ApiException(HttpStatus.CONFLICT, restaurar ? "Só é possível restaurar uma Revisão descartada quando não há outro rascunho ativo. Confira os rascunhos deste Inventário."
+                        : "Você pode descartar apenas o rascunho ativo. Uma Revisão finalizada permanece no histórico e não pode ser alterada.");
             jdbc.update("update revisoes set estado = ?, rascunho_do_inventario = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?",
                     restaurar ? "RASCUNHO" : "DESCARTADA", restaurar ? inventario.id() : null, id);
             jdbc.update("update inventarios set rascunho_ativo_id = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", restaurar ? id : null, inventario.id());

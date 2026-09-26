@@ -1,5 +1,7 @@
 package com.agricycle.p03.alocacao;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -20,13 +22,13 @@ public class CalculadoraAlocacaoCulturas {
 
     public ResultadoAlocacaoCulturas calcular(SistemaAlocacaoCulturasRequest sistema) {
         if (sistema == null) {
-            throw new IllegalArgumentException("Sistema de alocacao nao foi informado.");
+            throw new IllegalArgumentException("Informe como o consumo será distribuído entre as culturas.");
         }
         BigDecimal diasTotais = diasTotais(sistema);
         BigDecimal anosTotais = diasTotais.divide(DIAS_ANO, ESCALA, RoundingMode.HALF_UP);
         List<LinhaAlocacaoCulturaRequest> linhas = sistema.culturas() == null ? List.of() : sistema.culturas();
         if (linhas.isEmpty()) {
-            throw new IllegalArgumentException("Informe pelo menos uma cultura no sistema de alocacao.");
+            throw new IllegalArgumentException("Adicione pelo menos uma cultura ao sistema de alocação.");
         }
 
         List<CargaCultura> cargas = new ArrayList<>();
@@ -35,7 +37,7 @@ public class CalculadoraAlocacaoCulturas {
             LinhaAlocacaoCulturaRequest linha = linhas.get(indice);
             String prefixo = "alocacao.culturas[" + indice + "]";
             if (linha == null || linha.nomeCultura() == null || linha.nomeCultura().isBlank()) {
-                throw new IllegalArgumentException(prefixo + ".nomeCultura deve ser informado.");
+                throw new IllegalArgumentException(RotulosCampos.nome(prefixo) + ": informe o nome da cultura.");
             }
             String nome = linha.nomeCultura().trim();
             if (!nomes.add(nome.toLowerCase(Locale.ROOT))) {
@@ -48,7 +50,7 @@ public class CalculadoraAlocacaoCulturas {
             }
             dias = naoNegativo(dias, prefixo + ".dias");
             if (linha.tratamento() == null) {
-                throw new IllegalArgumentException(prefixo + ".tratamento deve ser informado.");
+                throw new IllegalArgumentException(RotulosCampos.nome(prefixo) + ": escolha como a cultura participa da distribuição da carga.");
             }
             BigDecimal carga = diasTotais.signum() == 0
                     ? BigDecimal.ZERO
@@ -91,7 +93,7 @@ public class CalculadoraAlocacaoCulturas {
             return naoNegativo(BigDecimal.valueOf(dias), "alocacao.diasTotais");
         }
         if (anosSistema == null) {
-            throw new IllegalArgumentException("Informe anosSistema ou as datas inicial e final do sistema de alocacao.");
+            throw new IllegalArgumentException("Informe a duração do sistema em anos ou suas datas inicial e final.");
         }
         return BigDecimal.ZERO;
     }
@@ -115,14 +117,14 @@ public class CalculadoraAlocacaoCulturas {
 
     private BigDecimal naoNegativo(BigDecimal valor, String campo) {
         if (valor == null || valor.signum() < 0) {
-            throw new IllegalArgumentException(campo + " deve ser maior ou igual a zero.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + " deve ser maior ou igual a zero.");
         }
         return valor;
     }
 
     private BigDecimal fracao(BigDecimal valor, String campo) {
         if (valor == null || valor.signum() < 0 || valor.compareTo(BigDecimal.ONE) > 0) {
-            throw new IllegalArgumentException(campo + " deve estar entre zero e um.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + " deve estar entre zero e um.");
         }
         return valor;
     }

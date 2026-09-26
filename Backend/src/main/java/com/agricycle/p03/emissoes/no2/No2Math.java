@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.no2;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -27,14 +29,14 @@ final class No2Math {
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para NO2: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular NO2.");
         }
         return valor;
     }
 
     static void exigirNaoNegativo(BigDecimal valor, String campo) {
         if (valor != null && valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para NO2: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular NO2.");
         }
     }
 }

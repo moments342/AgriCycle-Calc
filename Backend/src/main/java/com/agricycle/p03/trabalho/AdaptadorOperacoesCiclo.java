@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.alocacao.CalculadoraAlocacaoCulturas;
 import com.agricycle.p03.alocacao.LinhaAlocacaoCulturaRequest;
 import com.agricycle.p03.alocacao.ResultadoAlocacaoCultura;
@@ -181,7 +183,7 @@ class AdaptadorOperacoesCiclo {
     }
 
     private SistemaAlocacaoCulturasRequest mapearSistema(DocumentoAgricola.SistemaAlocacaoOperacoes sistema) {
-        if (sistema == null) throw new IllegalArgumentException("Sistema de alocação não foi informado.");
+        if (sistema == null) throw new IllegalArgumentException("Informe como o consumo será distribuído entre as culturas.");
         BigDecimal anos = decimalOpcional(sistema.anosSistema(), null);
         LocalDate inicio = dataOpcional(sistema.dataPlantioPrimeiraCultura());
         LocalDate fim = dataOpcional(sistema.dataColheitaUltimaCultura());
@@ -192,26 +194,26 @@ class AdaptadorOperacoesCiclo {
     }
 
     private UnidadeConsumoCombustivel unidadeConsumo(String unidade) {
-        return switch (unidade) { case "L/ha" -> UnidadeConsumoCombustivel.L_HA; case "kg/ha" -> UnidadeConsumoCombustivel.KG_HA; case "L/h" -> UnidadeConsumoCombustivel.L_H; default -> throw new IllegalArgumentException("Unidade de consumo não permitida: " + unidade); };
+        return switch (unidade) { case "L/ha" -> UnidadeConsumoCombustivel.L_HA; case "kg/ha" -> UnidadeConsumoCombustivel.KG_HA; case "L/h" -> UnidadeConsumoCombustivel.L_H; default -> throw new IllegalArgumentException("Selecione uma unidade de consumo disponível: L/ha, kg/ha ou L/h."); };
     }
 
     private UnidadeRendimentoOperacional unidadeRendimento(String unidade) {
-        return switch (unidade) { case "ha/h" -> UnidadeRendimentoOperacional.HA_H; case "t/h" -> UnidadeRendimentoOperacional.T_H; default -> throw new IllegalArgumentException("Unidade de rendimento não permitida: " + unidade); };
+        return switch (unidade) { case "ha/h" -> UnidadeRendimentoOperacional.HA_H; case "t/h" -> UnidadeRendimentoOperacional.T_H; default -> throw new IllegalArgumentException("Selecione uma unidade de rendimento disponível: ha/h ou t/h."); };
     }
 
     private BigDecimal decimal(String valor, String campo) {
         BigDecimal numero = decimalOpcional(valor, null);
-        if (numero == null) throw new IllegalArgumentException(campo + " deve ser um decimal.");
+        if (numero == null) throw new IllegalArgumentException(RotulosCampos.nome(campo) + " deve ser um decimal.");
         return numero;
     }
 
     private BigDecimal decimalOpcional(String valor, BigDecimal padrao) {
         if (valor == null || valor.isBlank()) return padrao;
-        try { return new BigDecimal(valor); } catch (NumberFormatException erro) { throw new IllegalArgumentException("Valor decimal inválido: " + valor); }
+        try { return new BigDecimal(valor); } catch (NumberFormatException erro) { throw new IllegalArgumentException("Confira o número informado nas operações agrícolas e as casas decimais permitidas."); }
     }
 
     private LocalDate dataOpcional(String valor) {
         if (valor == null || valor.isBlank()) return null;
-        try { return LocalDate.parse(valor); } catch (java.time.format.DateTimeParseException erro) { throw new IllegalArgumentException("Data de alocação inválida: " + valor); }
+        try { return LocalDate.parse(valor); } catch (java.time.format.DateTimeParseException erro) { throw new IllegalArgumentException("Confira as datas da alocação entre culturas. Informe uma data válida no calendário."); }
     }
 }

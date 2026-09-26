@@ -3,7 +3,7 @@ import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Projeto, type Tal
 import { useComando } from "./useComando";
 import { formatarDecimal } from "./formatacaoTrabalho";
 
-const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 type Cadastro = { id: string; nome: string; arquivado: boolean; versao: number };
 type TipoCadastro = "Projeto" | "Fazenda" | "Inventário";
 const operacoesArquivamento = {

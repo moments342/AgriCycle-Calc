@@ -192,6 +192,6 @@ class MotorNitrateLeachingTest {
                 null,
                 null
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("irrigacaoMmAno");
+                .hasMessageContaining("Irrigação anual (mm/ano)");
     }
 }

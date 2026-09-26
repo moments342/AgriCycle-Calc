@@ -1,5 +1,7 @@
 package com.agricycle.p03.fertilizantes;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -15,7 +17,7 @@ public class NormalizadorNutrientesFertilizante {
 
     public NutrientesFertilizanteResultado normalizar(AplicacaoFertilizante aplicacao) {
         if (aplicacao == null) {
-            throw new IllegalArgumentException("Aplicacao de fertilizante nao pode ser nula.");
+            throw new IllegalArgumentException("Preencha os dados da aplicação de fertilizante antes de continuar.");
         }
         validarQuantidade(aplicacao.quantidadeKgHa());
 
@@ -45,7 +47,7 @@ public class NormalizadorNutrientesFertilizante {
         if (aplicacao.fracaoNitrogenioCustomizada() == null
                 || aplicacao.fracaoP2o5Customizada() == null
                 || aplicacao.fracaoK2oCustomizada() == null) {
-            throw new IllegalArgumentException("Fertilizante fora do catalogo exige composicao manual de N, P2O5 e K2O.");
+            throw new IllegalArgumentException("Este fertilizante não está no catálogo. Informe sua composição de N, P2O5 e K2O manualmente.");
         }
         validarFracao(aplicacao.fracaoNitrogenioCustomizada(), "fracaoNitrogenioCustomizada");
         validarFracao(aplicacao.fracaoP2o5Customizada(), "fracaoP2o5Customizada");
@@ -61,13 +63,13 @@ public class NormalizadorNutrientesFertilizante {
 
     private void validarQuantidade(BigDecimal quantidade) {
         if (quantidade == null || quantidade.signum() < 0) {
-            throw new IllegalArgumentException("quantidadeKgHa deve ser maior ou igual a zero.");
+            throw new IllegalArgumentException("Quantidade (kg/ha): informe zero ou um valor positivo.");
         }
     }
 
     private void validarFracao(BigDecimal fracao, String campo) {
         if (fracao.signum() < 0 || fracao.compareTo(BigDecimal.ONE) > 0) {
-            throw new IllegalArgumentException(campo + " deve estar entre 0 e 1.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + " deve estar entre 0 e 1.");
         }
     }
 }

@@ -24,7 +24,7 @@ final class FertilizanteMineralAmoniaCalculator {
             return new ResultadoParcialAmonia(AmoniaMath.ZERO.setScale(AmoniaMath.SCALE), List.of(), List.of());
         }
         if (contexto == null || contexto.condicaoClimatica() == null || contexto.phSolo() == null) {
-            throw new IllegalArgumentException("Condicao climatica e pH do solo sao obrigatorios quando ha fertilizante mineral.");
+            throw new IllegalArgumentException("Para calcular o uso de fertilizante mineral, informe a condição climática e o pH do solo.");
         }
 
         boolean phAlto = contexto.phSolo().compareTo(new BigDecimal("7")) > 0;
@@ -60,16 +60,16 @@ final class FertilizanteMineralAmoniaCalculator {
 
     private void validarEntrada(FertilizanteMineralEntrada entrada) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Aplicacao de fertilizante mineral nao pode ser nula.");
+            throw new IllegalArgumentException("Preencha os dados da aplicação de fertilizante mineral antes de calcular.");
         }
         if (ehPotassiumNitrate(entrada.fertilizante()) && entrada.grupoCalculo() == null) {
-            throw new IllegalArgumentException("Potassium Nitrate exige grupoCalculo para evitar dupla contagem.");
+            throw new IllegalArgumentException("Selecione o grupo de cálculo do nitrato de potássio para evitar contar a mesma aplicação duas vezes.");
         }
         if (entrada.grupoCalculo() == null) {
-            throw new IllegalArgumentException("grupoCalculo e obrigatorio para fertilizante mineral.");
+            throw new IllegalArgumentException("Selecione o grupo de cálculo do fertilizante mineral.");
         }
         if (entrada.unidade() != UnidadeAplicacao.KG_HA && entrada.unidade() != UnidadeAplicacao.L_HA) {
-            throw new IllegalArgumentException("Unidade invalida para fertilizante mineral: " + entrada.unidade());
+            throw new IllegalArgumentException("Para o fertilizante mineral, selecione kg/ha ou L/ha.");
         }
         AmoniaMath.exigirNaoNegativo(entrada.quantidade(), "fertilizantesMinerais.quantidade");
         if (entrada.unidade() == UnidadeAplicacao.L_HA) {

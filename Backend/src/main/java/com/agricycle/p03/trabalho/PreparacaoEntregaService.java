@@ -58,7 +58,7 @@ public class PreparacaoEntregaService {
         String chave = contribuicaoId == null ? "dataset" : contribuicaoId.toString();
         return comandos.executar(usuario, comando.chaveIdempotente(), "PREPARAR_ENTREGA/" + revisaoId + "/" + chave, comando, JsonNode.class, () -> {
             var revisao = ciclos.autorizarRevisao(usuario, revisaoId, true);
-            if (revisao.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Revisão mudou. Recarregue antes de salvar.");
+            if (revisao.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Revisão mudou desde que você abriu esta tela. Confira os dados salvos e compare suas alterações antes de tentar salvar novamente.");
             ContratoPreparacaoEntrega.validar(comando.dados(), contribuicaoId != null);
             var registro = json.createObjectNode().put("chave", chave).put("autorId", usuario.id().toString()).put("autorNome", usuario.nome()).put("atualizadoEm", Instant.now().toString()).put("versao", revisao.versao() + 1);
             registro.set("dados", comando.dados());

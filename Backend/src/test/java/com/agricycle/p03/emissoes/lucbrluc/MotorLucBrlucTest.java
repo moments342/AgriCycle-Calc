@@ -55,7 +55,7 @@ class MotorLucBrlucTest {
                 "Cana-de-acucar",
                 "Ribeirao Preto/SP"
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("fonteLuc");
+                .hasMessageContaining("Fonte da taxa de mudança de uso da terra");
     }
 
     @Test
@@ -67,6 +67,6 @@ class MotorLucBrlucTest {
                 "Cana-de-acucar",
                 "Ribeirao Preto/SP"
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("emissaoLucTco2HaAno");
+                .hasMessageContaining("Taxa de mudança de uso da terra (t CO₂/ha/ano)");
     }
 }

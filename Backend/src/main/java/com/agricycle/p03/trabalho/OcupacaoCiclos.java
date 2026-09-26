@@ -23,9 +23,9 @@ class OcupacaoCiclos {
             Set<UUID> talhoes = new HashSet<>();
             revisao.contexto().path("talhoes").forEach(t -> talhoes.add(UUID.fromString(t.path("id").asText())));
             for (var declaracao : documento.ocupacoes()) {
-                if (!permitidos.contains(declaracao.cicloId())) pendencias.add(new DocumentoAgricola.Pendencia("ocupacao", "A ocupação deve referenciar outro Ciclo desta Revisão."));
+                if (!permitidos.contains(declaracao.cicloId())) pendencias.add(new DocumentoAgricola.Pendencia("ocupacao", "Selecione outro Ciclo desta mesma Revisão para declarar a ocupação compartilhada."));
                 if ("SEM_TALHOES".equals(revisao.modoTerritorial()) ? declaracao.talhaoId() != null : !talhoes.contains(declaracao.talhaoId()))
-                    pendencias.add(new DocumentoAgricola.Pendencia("ocupacao", "Confira o escopo da classificação no contexto territorial desta Revisão."));
+                    pendencias.add(new DocumentoAgricola.Pendencia("ocupacao", "Confira a área e os Talhões aos quais a declaração de ocupação se aplica nesta Revisão."));
             }
         }
         var atual = ocupante(cicloId, numero, documento, revisao);

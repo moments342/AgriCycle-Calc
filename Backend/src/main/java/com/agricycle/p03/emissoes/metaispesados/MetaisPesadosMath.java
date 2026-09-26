@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.metaispesados;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.function.BiFunction;
@@ -37,14 +39,14 @@ final class MetaisPesadosMath {
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para Metais Pesados: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular Metais Pesados.");
         }
         return valor;
     }
 
     static void exigirNaoNegativo(BigDecimal valor, String campo) {
         if (valor != null && valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para Metais Pesados: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular Metais Pesados.");
         }
     }
 

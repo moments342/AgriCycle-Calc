@@ -5,7 +5,7 @@ export type ResiduosSolidosIntake = {
   observacoes: string;
 };
 
-export const AVISO_RESIDUOS_SOLIDOS = "Este dado esta registrado para inventario, mas ainda nao gera emissao calculada.";
+export const AVISO_RESIDUOS_SOLIDOS = "Este dado está registrado no inventário, mas não gera uma emissão calculada nesta versão. Ele não deve ser interpretado como emissão zero.";
 
 export type EntradaResiduosSolidosRequest = {
   tipoResiduo: string;

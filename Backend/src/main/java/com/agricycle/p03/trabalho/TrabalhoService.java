@@ -40,7 +40,7 @@ public class TrabalhoService {
     public Projeto projeto(UsuarioAutenticado usuario, UUID id) {
         var encontrados = jdbc.query(CONSULTA + " where p.id = ?", PROJETO, id);
         if (encontrados.isEmpty() || (!usuario.administrador() && !encontrados.get(0).responsavelId().equals(usuario.id()))) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Projeto não encontrado.");
+            throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Projeto. Volte à lista de Projetos e confira seu acesso.");
         }
         return encontrados.get(0);
     }
@@ -76,10 +76,10 @@ public class TrabalhoService {
 
     void exigirEditavel(Projeto projeto, long versao) {
         if (projeto.bloqueadoParaEdicao()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Este Projeto está arquivado e é somente leitura.");
+            throw new ApiException(HttpStatus.CONFLICT, "Este Projeto está arquivado. Desarquive-o para voltar a editar os dados; o histórico permanece disponível para consulta.");
         }
         if (projeto.versao() != versao) {
-            throw new ApiException(HttpStatus.CONFLICT, "O Projeto foi alterado em outra sessão. Recarregue antes de continuar.");
+            throw new ApiException(HttpStatus.CONFLICT, "O Projeto foi alterado em outra sessão. Use a opção de recarregar os dados, confira o nome e confirme novamente.");
         }
     }
 
@@ -92,7 +92,7 @@ public class TrabalhoService {
         var repetidos = jdbc.queryForList("select id from projetos where responsavel_id = ? and nome_ativo = ? and id <> ?",
                 responsavel, nome.toLowerCase(Locale.ROOT), exceto);
         if (!repetidos.isEmpty()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Projeto ativo com esse nome.");
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Projeto ativo com esse nome. Escolha outro nome para identificá-lo.");
         }
     }
 
@@ -104,7 +104,7 @@ public class TrabalhoService {
 
     private Projeto inserirProjeto(UsuarioAutenticado usuario, TrabalhoController.NomeProjeto comando) {
         if (comando.versaoEsperada() != 0) {
-            throw new ApiException(HttpStatus.CONFLICT, "A criação exige versão inicial zero.");
+            throw new ApiException(HttpStatus.CONFLICT, "Não foi possível iniciar este cadastro a partir dos dados enviados. Volte à lista e abra novamente o formulário de criação.");
         }
         UUID id = UUID.randomUUID();
         String nome = comando.nome().strip();
@@ -123,10 +123,10 @@ public class TrabalhoService {
     public Projeto arquivar(UsuarioAutenticado usuario, UUID id, TrabalhoController.Arquivamento comando) {
         return comandos.executar(usuario, comando.chaveIdempotente(), "ARQUIVAMENTO_PROJETO/" + id, comando, Projeto.class, () -> {
             Projeto atual = projeto(usuario, id);
-            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto mudou. Recarregue antes de continuar.");
-            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto já está nessa condição de arquivamento.");
+            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto mudou desde que você abriu esta tela. Use a opção de recarregar os dados, confira o nome e confirme novamente.");
+            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Projeto já está na situação solicitada. Confira a lista atualizada antes de tentar novamente.");
             String nome = comando.novoNome() == null || comando.novoNome().isBlank() ? atual.nome() : comando.novoNome().strip();
-            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "O novo nome é informado apenas ao desarquivar.");
+            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "Mantenha o nome atual para arquivar. Você poderá escolher outro nome ao desarquivar o cadastro.");
             if (!comando.arquivado()) exigirNomeDisponivel(atual.responsavelId(), nome, id);
             jdbc.update("update projetos set arquivado = ?, nome = ?, nome_ativo = ?, versao = versao + 1, atualizado_em = ? where id = ?",
                     comando.arquivado(), nome, comando.arquivado() ? null : nome.toLowerCase(Locale.ROOT), OffsetDateTime.now(ZoneOffset.UTC), id);

@@ -85,10 +85,10 @@ class AdaptadorNo2Ciclo {
         for (var recorte : recortes) {
             var adaptacao = recorte.adaptacao();
             if (adaptacao.areaHa() == null || adaptacao.areaHa().compareTo(primeiro.areaHa()) != 0)
-                throw new IllegalArgumentException("O mesmo escopo territorial recebeu áreas diferentes entre etapas; NO2 foi bloqueado.");
+                throw new IllegalArgumentException("A mesma área tem valores diferentes nas etapas. Confira a área do Ciclo e dos Talhões antes de calcular NO2.");
             if (primeiro.producaoTon() != null && adaptacao.producaoTon() != null
                     && adaptacao.producaoTon().compareTo(primeiro.producaoTon()) != 0)
-                throw new IllegalArgumentException("O mesmo escopo territorial recebeu produções diferentes entre etapas; NO2 foi bloqueado.");
+                throw new IllegalArgumentException("A produção da mesma área está diferente entre as etapas. Confira a produção do Ciclo e dos Talhões antes de calcular NO2.");
         }
     }
 
@@ -281,10 +281,10 @@ class AdaptadorNo2Ciclo {
                                                           AdaptadorAmoniaCiclo.OrigemAplicacao origem,
                                                           Escopo escopo) {
         if (origem == null || origem.entradaId() == null)
-            throw new IllegalArgumentException("Origem canônica da aplicação não encontrada para NO2.");
+            throw new IllegalArgumentException("Não encontramos a aplicação agrícola necessária para calcular NO2. Confira as aplicações do Ciclo antes de recalcular.");
         DocumentoAgricola.Entrada entrada = escopo.entradas().get(origem.entradaId());
         if (entrada == null)
-            throw new IllegalArgumentException("Entrada agrícola original não encontrada para NO2: " + origem.entradaId());
+            throw new IllegalArgumentException("Não encontramos a aplicação agrícola usada no cálculo de NO₂. Confira as aplicações e atualize o resultado de Amônia.");
         return adaptadorNitrogenio.normalizar(entrada, origem.etapaId(), adaptacao.catalogo());
     }
 

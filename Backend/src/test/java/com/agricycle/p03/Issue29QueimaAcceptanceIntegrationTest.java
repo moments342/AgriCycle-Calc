@@ -153,7 +153,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("área do escopo");
+        assertThat(conclusao.getBody()).contains("área do Ciclo ou do Talhão");
     }
 
     @Test
@@ -176,7 +176,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("área do escopo");
+        assertThat(conclusao.getBody()).contains("área do Ciclo ou do Talhão");
     }
 
     @Test
@@ -241,7 +241,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 "versaoFazenda", fazendaAtual.path("versao").asLong(),
                 "chaveIdempotente", UUID.randomUUID()));
         assertThat(exclusao.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(exclusao.getBody()).contains("Talhão", "referenciado", "histórico");
+        assertThat(exclusao.getBody()).contains("Talhão", "já foi usado em um Inventário", "histórico");
         assertThat(getOk(fazendaPath, token).path("talhoes")).anySatisfy(talhao ->
                 assertThat(talhao.path("id").asText()).isEqualTo(talhaoId));
     }
@@ -506,7 +506,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(composicoes.path("D797").path("somaNumericaLegada").decimalValue())
                 .isEqualByComparingTo(n2oTerritorialEsperado.add(new BigDecimal("0.028")));
         assertThat(composicoes.path("D798").path("alerta").asText()).contains("unidades");
-        assertThat(composicoes.path("D797").path("alerta").asText()).contains("bases temporais");
+        assertThat(composicoes.path("D797").path("alerta").asText()).contains("períodos de cálculo diferentes");
 
         JsonNode previa = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         JsonNode contribuicoes = previa.path("contribuicoes");
@@ -572,7 +572,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(nitrateAvaliacao.hasNonNull("snapshotId")).isFalse();
         JsonNode n2oAvaliacao = resultadoDoMotor(lote.path("avaliacoes"), "N2O_AR");
         assertThat(n2oAvaliacao.path("decisao").asText()).isEqualTo("BLOQUEADO_POR_DEPENDENCIA");
-        assertThat(n2oAvaliacao.path("motivo").asText()).contains("Nitrate Leaching");
+        assertThat(n2oAvaliacao.path("motivo").asText()).contains("lixiviação de nitrato");
         assertThat(n2oAvaliacao.hasNonNull("snapshotId")).isFalse();
         JsonNode composicao = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas").path("D797").path("reconciliacao");

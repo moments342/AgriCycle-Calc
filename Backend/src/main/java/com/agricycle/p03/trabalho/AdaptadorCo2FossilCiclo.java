@@ -86,7 +86,7 @@ class AdaptadorCo2FossilCiclo {
                 if (!fonteNoRecorte) continue;
                 BigDecimal areaRecorte = recorte.areaHa();
                 if (areaRecorte == null || areaRecorte.signum() <= 0)
-                    throw AdaptadorCarbonoComum.bloquear("O cálculo de CO2 fóssil foi bloqueado por recorte sem área válida.");
+                    throw AdaptadorCarbonoComum.bloquear("Confira a área de cada Talhão antes de calcular CO₂ fóssil. Todas as áreas utilizadas precisam ser maiores que zero.");
                 ArrayNode origensRecorte = json.createArrayNode();
                 totais = processarEntradas(etapa.id(), recorte.talhaoId(), recorte.entradas(), areaRecorte,
                         catalogo, normalizador, totais, origensRecorte);
@@ -207,21 +207,21 @@ class AdaptadorCo2FossilCiclo {
         DocumentoAgricola.Co2Fossil declarado = entrada.co2Fossil();
         String tipo = declarado == null || declarado.tipo() == null ? "" : declarado.tipo().strip().toUpperCase(Locale.ROOT);
         if (declarado != null) {
-            if (!TIPOS.contains(tipo)) throw AdaptadorCarbonoComum.bloquear("Tipo de fonte de CO2 fóssil não reconhecido: " + declarado.tipo());
+            if (!TIPOS.contains(tipo)) throw AdaptadorCarbonoComum.bloquear("Selecione uma das fontes de CO₂ fóssil disponíveis no formulário.");
             if (declarado.fonte() == null || declarado.fonte().isBlank())
                 throw AdaptadorCarbonoComum.bloquear("A classificação manual de CO2 fóssil exige sua fonte.");
         }
         if (conhecido != null) {
             if (declarado != null && !conhecido.equals(tipo))
                 throw AdaptadorCarbonoComum.bloquear("A classificação de CO2 fóssil de " + entrada.produto()
-                        + " diverge do catálogo congelado. Remova a classificação manual ou use " + conhecido + ".");
+                        + " difere da referência salva. Retire a classificação manual para usar a referência do catálogo.");
             return new Classificacao(conhecido, declarado == null ? composicao.get().fonte() : declarado.fonte(),
                     declarado == null ? "CATALOGO_CONGELADO" : "DECLARADA", nomeCanonico(conhecido), composicao.get());
         }
         if (declarado == null) {
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL && composicao.isEmpty())
                 throw AdaptadorCarbonoComum.bloquear("O produto " + entrada.produto()
-                        + " não possui mapeamento congelado de CO2 fóssil. Informe uma classificação com fonte compatível.");
+                        + " não possui uma classificação de CO₂ fóssil salva na Revisão. Informe a classificação e sua fonte.");
             return null;
         }
         // A manual classification is metadata only.  It must not replace an
@@ -257,7 +257,7 @@ class AdaptadorCo2FossilCiclo {
     private CatalogoComposicaoFertilizantes catalogoDaRevisao(InventariosService.Revisao revisao) {
         List<ComposicaoFertilizante> dados = json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"),
                 new TypeReference<List<ComposicaoFertilizante>>() { });
-        if (dados.isEmpty()) throw AdaptadorCarbonoComum.bloquear("O catálogo congelado de fertilizantes está vazio.");
+        if (dados.isEmpty()) throw AdaptadorCarbonoComum.bloquear("A Revisão não tem referências de fertilizantes salvas. Confira os catálogos na atualização do contexto da Revisão.");
         return new CatalogoComposicaoFertilizantes(dados);
     }
 

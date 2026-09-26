@@ -262,7 +262,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
             var salvo = putOk(caminho + "/documento", token, salvar(documento, versao++));
             assertThat(salvo.path("pendencias")).anySatisfy(p -> {
                 assertThat(p.path("campo").asText()).isEqualTo("ocupacao");
-                assertThat(p.path("mensagem").asText()).contains("outro Ciclo desta Revisão");
+                assertThat(p.path("mensagem").asText()).contains("outro Ciclo desta mesma Revisão");
             });
         }
     }
@@ -734,7 +734,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) norte.path("quantidade")).put("valor", "2");
         ((ObjectNode) documento.path("producao")).put("valor", "10");
         var concorrente = putOk(caminho + "/documento", token, salvar(documento, 5));
-        assertThat(concorrente.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("concorrente"));
+        assertThat(concorrente.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("Retire o total digitado para manter uma única fonte"));
         assertThat(concorrente.path("producaoTotal").path("valor").asText()).isEmpty();
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
     }

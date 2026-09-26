@@ -123,7 +123,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.AMONIA_BR,
                 EntradaAmoniaRequest.class,
                 EntradasCalculoEmissao::amonia,
-                "Informe a entrada estruturada de amonia antes de calcular.",
+                "Preencha as aplicações e os dados de Amônia antes de calcular.",
                 (contexto, entrada) -> {
                     MotorAmoniaBr executor = contexto.fertilizantes() == null ? motor
                             : new MotorAmoniaBr(new com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante(contexto.fertilizantes()));
@@ -138,7 +138,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.CARBON_UPTAKE,
                 EntradaCarbonUptakeRequest.class,
                 EntradasCalculoEmissao::carbonUptake,
-                "Informe a entrada estruturada de Carbon Uptake antes de calcular.",
+                "Preencha os dados de produção e matéria seca antes de calcular a remoção de carbono.",
                 (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
@@ -149,7 +149,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.CO2_FOSSIL,
                 EntradaCo2FossilRequest.class,
                 EntradasCalculoEmissao::co2Fossil,
-                "Informe a entrada estruturada de CO2 fossil antes de calcular.",
+                "Preencha as aplicações que podem emitir CO2 fóssil antes de calcular.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -159,7 +159,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.BIOMASSA_QUEIMADA,
                 EntradaBiomassaQueimadaRequest.class,
                 EntradasCalculoEmissao::biomassaQueimada,
-                "Informe a entrada estruturada de biomassa queimada antes de calcular.",
+                "Preencha a área queimada, a massa seca e o tipo de resíduo antes de calcular.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -169,7 +169,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.FOSFORO_AGUA,
                 EntradaFosforoAguaRequest.class,
                 EntradasCalculoEmissao::fosforoAgua,
-                "Informe a entrada estruturada de Fosforo agua antes de calcular.",
+                "Preencha os dados de erosão e fósforo antes de calcular.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -179,7 +179,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.LUC_BRLUC,
                 EntradaLucBrlucRequest.class,
                 EntradasCalculoEmissao::lucBrluc,
-                "Informe a entrada estruturada de LUC BRLUC antes de calcular.",
+                "Preencha a taxa de mudança de uso da terra e seus dados de referência antes de calcular.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -189,7 +189,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.METAIS_PESADOS,
                 EntradaMetaisPesadosRequest.class,
                 EntradasCalculoEmissao::metaisPesados,
-                "Informe a entrada estruturada de Metais Pesados antes de calcular.",
+                "Preencha os teores e as quantidades necessários ao cálculo de metais pesados.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -199,7 +199,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.N2O_AR,
                 EntradaN2OArRequest.class,
                 EntradasCalculoEmissao::n2oAr,
-                "Informe a entrada estruturada de N2O Ar antes de calcular.",
+                "Preencha as entradas de nitrogênio e os dados necessários ao cálculo de N2O.",
                 (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
@@ -210,7 +210,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.NITRATE_LEACHING,
                 EntradaNitrateLeachingRequest.class,
                 EntradasCalculoEmissao::nitrateLeaching,
-                "Informe a entrada estruturada de Nitrate Leaching antes de calcular.",
+                "Preencha os dados de água, solo e nitrogênio antes de calcular a lixiviação de nitrato.",
                 (cadastro, entrada) -> entrada.comCulturaDoTalhao(perfilFcrDoTalhao(cadastro)),
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
@@ -221,7 +221,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.NO2,
                 EntradaNo2Request.class,
                 EntradasCalculoEmissao::no2,
-                "Informe a entrada estruturada de NO2 antes de calcular.",
+                "Preencha as fontes de nitrogênio e os dados de Amônia antes de calcular NO2.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -231,7 +231,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.PESTICIDAS_PESTLCI,
                 EntradaPesticidasPestLciRequest.class,
                 EntradasCalculoEmissao::pesticidasPestLci,
-                "Informe a entrada estruturada de Pesticidas PestLCI antes de calcular.",
+                "Preencha os resultados externos do PestLCI antes de continuar.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())
         );
     }
@@ -241,7 +241,7 @@ public class CatalogoCalculosEmissao {
                 TipoCalculoEmissao.OPERACOES_AGRICOLAS,
                 EntradaOperacoesAgricolasRequest.class,
                 EntradasCalculoEmissao::operacoesAgricolas,
-                "Informe a entrada estruturada de Operacoes Agricolas antes de calcular.",
+                "Preencha as operações agrícolas e os consumos de combustível antes de calcular.",
                 (contexto, entrada) -> motor.calcular(entrada, contexto.produtividadeTonHa())
         );
     }
@@ -249,14 +249,14 @@ public class CatalogoCalculosEmissao {
     private Calculo<?> exigir(TipoCalculoEmissao tipo) {
         Calculo<?> calculo = calculos.get(tipo);
         if (calculo == null) {
-            throw new IllegalArgumentException("Tipo de calculo de emissao nao catalogado: " + tipo);
+            throw new IllegalArgumentException("Este cálculo não está disponível. Escolha uma das opções da lista de cálculos.");
         }
         return calculo;
     }
 
     private <E> E normalizarEntrada(Calculo<E> calculo, Object entrada, ObjectMapper objectMapper) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de " + calculo.tipo().name() + " nao foi informada.");
+            throw new IllegalArgumentException("Preencha os dados do cálculo selecionado antes de continuar.");
         }
         if (calculo.entradaClass().isInstance(entrada)) {
             return calculo.entradaClass().cast(entrada);
@@ -265,7 +265,7 @@ public class CatalogoCalculosEmissao {
             try {
                 return objectMapper.treeToValue(jsonNode, calculo.entradaClass());
             } catch (JsonProcessingException exception) {
-                throw new IllegalArgumentException("Entrada de " + calculo.tipo().name() + " nao pode ser lida.", exception);
+                throw new IllegalArgumentException("Não conseguimos ler os dados deste cálculo. Confira os campos e as opções selecionadas.", exception);
             }
         }
         return objectMapper.convertValue(entrada, calculo.entradaClass());

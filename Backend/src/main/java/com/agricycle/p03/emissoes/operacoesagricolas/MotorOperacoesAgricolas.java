@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.operacoesagricolas;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.alocacao.CalculadoraAlocacaoCulturas;
 import com.agricycle.p03.alocacao.ResultadoAlocacaoCultura;
 import com.agricycle.p03.alocacao.ResultadoAlocacaoCulturas;
@@ -26,7 +28,7 @@ public class MotorOperacoesAgricolas {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Operacoes Agricolas nao foi informada.");
+            throw new IllegalArgumentException("Preencha as operações agrícolas e seus consumos de combustível antes de calcular.");
         }
         BigDecimal produtividadeKgHa = OperacoesAgricolasMath.exigirPositivo(
                 produtividadeTonHa,
@@ -104,13 +106,13 @@ public class MotorOperacoesAgricolas {
             OperacaoAgricolaRequest operacao = operacoes.get(indice);
             String campo = "operacoes[" + indice + "]";
             if (operacao == null) {
-                throw new IllegalArgumentException(campo + " deve ser informada.");
+                throw new IllegalArgumentException(RotulosCampos.nome(campo) + " deve ser informada.");
             }
             if (operacao.nomeOperacao() == null || operacao.nomeOperacao().isBlank()) {
-                throw new IllegalArgumentException(campo + ".nomeOperacao deve ser informado.");
+                throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe o nome da operação.");
             }
             if (operacao.tier() == null) {
-                throw new IllegalArgumentException(campo + ".tier deve ser informado.");
+                throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": selecione o método de cálculo, Tier 2 ou Tier 3.");
             }
             ConsumoNormalizado consumoNormalizado = consumoNormalizado(operacao, produtividadeTonHa, campo);
             BigDecimal fracaoBiodiesel = OperacoesAgricolasMath.fracao(
@@ -140,7 +142,7 @@ public class MotorOperacoesAgricolas {
                 campo + ".consumoCombustivel"
         );
         if (operacao.unidadeConsumo() == null) {
-            throw new IllegalArgumentException(campo + ".unidadeConsumo deve ser informada.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": selecione a unidade do consumo de combustível.");
         }
         if (operacao.unidadeConsumo() == UnidadeConsumoCombustivel.L_HA) {
             return new ConsumoNormalizado(consumo, false);
@@ -153,7 +155,7 @@ public class MotorOperacoesAgricolas {
                 campo + ".rendimentoOperacional"
         );
         if (operacao.unidadeRendimento() == null) {
-            throw new IllegalArgumentException(campo + ".unidadeRendimento deve ser informada para consumo em L/h.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": selecione a unidade do rendimento operacional para converter o consumo em L/h.");
         }
         BigDecimal litrosPorUnidade = consumo.divide(
                 rendimento,

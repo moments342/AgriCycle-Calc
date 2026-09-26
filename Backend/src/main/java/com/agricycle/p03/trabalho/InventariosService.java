@@ -40,8 +40,8 @@ public class InventariosService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_INVENTARIO/" + fazendaId, comando, Inventario.class, () -> {
             var fazenda = fazendas.obter(usuario, fazendaId);
             var projeto = projetos.projeto(usuario, fazenda.projetoId());
-            if (projeto.arquivado() || fazenda.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "Este cadastro está arquivado e é somente leitura.");
-            if (fazenda.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda foi alterada. Recarregue antes de continuar.");
+            if (projeto.arquivado() || fazenda.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "Este cadastro está arquivado. Restaure-o para voltar a editar; os dados existentes continuam disponíveis para consulta.");
+            if (fazenda.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Fazenda foi alterada desde que você abriu esta tela. Use a opção de recarregar os dados, confira os campos e confirme novamente.");
             validarPreparacao(fazenda, comando);
             UUID id = UUID.randomUUID();
             UUID revisaoId = UUID.randomUUID();
@@ -76,14 +76,14 @@ public class InventariosService {
     private void validarPreparacao(FazendasTrabalhoService.Fazenda fazenda, InventariosController.NovoInventario comando) {
         validarDadoAmbiental(comando.precipitacao(), "mm/ano", null);
         validarSolo(comando.solo());
-        if (comando.dataFinal().isBefore(comando.dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "A data final deve ser igual ou posterior à inicial.");
+        if (comando.dataFinal().isBefore(comando.dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "A data final está antes da data inicial. Confira as duas datas; o período pode começar e terminar no mesmo dia.");
         boolean comTalhoes = comando.modoTerritorial() == InventariosController.ModoTerritorial.COM_TALHOES;
         if (comTalhoes == comando.talhaoIds().isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,
-                comTalhoes ? "Selecione ao menos um Talhão." : "O modo sem Talhões não aceita seleção de Talhões.");
+                comTalhoes ? "Selecione ao menos um Talhão." : "Este Inventário está organizado sem Talhões. Retire a seleção de Talhões ou escolha a organização com Talhões.");
         var selecionados = new HashSet<>(comando.talhaoIds());
         if (selecionados.size() != comando.talhaoIds().size()
                 || !fazenda.talhoes().stream().map(FazendasTrabalhoService.Talhao::id).toList().containsAll(selecionados)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione Talhões distintos desta Fazenda.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione apenas Talhões desta Fazenda, sem repetir o mesmo Talhão.");
         }
         if (comando.solosTalhoes() != null) {
             comando.solosTalhoes().forEach(ajuste -> validarSolo(ajuste.solo()));
@@ -93,7 +93,7 @@ public class InventariosService {
         }
         if (!jdbc.queryForList("select id from inventarios where fazenda_id = ? and nome_ativo = ?",
                 fazenda.id(), comando.nome().strip().toLowerCase(Locale.ROOT)).isEmpty()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda.");
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda. Escolha outro nome para diferenciá-los.");
         }
     }
 
@@ -144,7 +144,7 @@ public class InventariosService {
 
     private void autorizarFazenda(UsuarioAutenticado usuario, UUID id) {
         var pais = jdbc.query("select projeto_id from fazendas_trabalho where id = ?", (rs, linha) -> rs.getObject(1, UUID.class), id);
-        if (pais.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Fazenda não encontrada.");
+        if (pais.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos esta Fazenda. Volte à lista e confira o cadastro.");
         projetos.projeto(usuario, pais.get(0));
     }
 
@@ -154,12 +154,12 @@ public class InventariosService {
             Inventario atual = obter(usuario, id);
             var fazenda = fazendas.obter(usuario, atual.fazendaId());
             if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Restaure a Fazenda e o Projeto antes de alterar o Inventário.");
-            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário mudou. Recarregue antes de continuar.");
-            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário já está nessa condição de arquivamento.");
+            if (atual.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário mudou desde que você abriu esta tela. Confira os dados mais recentes antes de confirmar novamente.");
+            if (atual.arquivado() == comando.arquivado()) throw new ApiException(HttpStatus.CONFLICT, "O Inventário já está na situação solicitada. Confira a lista atualizada antes de tentar novamente.");
             String nome = comando.novoNome() == null || comando.novoNome().isBlank() ? atual.nome() : comando.novoNome().strip();
-            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "O novo nome é informado apenas ao desarquivar.");
+            if (comando.arquivado() && !nome.equals(atual.nome())) throw new ApiException(HttpStatus.BAD_REQUEST, "Mantenha o nome atual para arquivar. Você poderá escolher outro nome ao desarquivar o cadastro.");
             if (!comando.arquivado() && !jdbc.queryForList("select id from inventarios where fazenda_id = ? and nome_ativo = ? and id <> ?",
-                    atual.fazendaId(), nome.toLowerCase(Locale.ROOT), id).isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda.");
+                    atual.fazendaId(), nome.toLowerCase(Locale.ROOT), id).isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Já existe um Inventário ativo com esse nome nesta Fazenda. Escolha outro nome para diferenciá-los.");
             jdbc.update("update inventarios set arquivado = ?, nome = ?, nome_ativo = ?, versao = versao + 1, atualizado_em = ? where id = ?",
                     comando.arquivado(), nome, comando.arquivado() ? null : nome.toLowerCase(Locale.ROOT), OffsetDateTime.now(ZoneOffset.UTC), id);
             Inventario resultado = ler(id);
@@ -172,7 +172,7 @@ public class InventariosService {
         var encontrados = jdbc.query("select i.*, f.projeto_id, (i.arquivado or f.arquivado or p.arquivado or u.status <> 'ATIVO' or u.papel <> 'USUARIO' or u.senha_temporaria) as bloqueado_para_edicao from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id join projetos p on p.id = f.projeto_id join usuarios u on u.id = p.responsavel_id where i.id = ?", (rs, linha) -> new Inventario(id,
                 rs.getObject("fazenda_id", UUID.class), rs.getObject("projeto_id", UUID.class), rs.getBoolean("arquivado"), rs.getLong("versao"),
                 rs.getObject("rascunho_ativo_id", UUID.class), rs.getObject("revisao_oficial_id", UUID.class), null, rs.getBoolean("bloqueado_para_edicao"), rs.getString("nome")), id);
-        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Inventário não encontrado.");
+        if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Inventário. Volte à Fazenda e confira a lista de Inventários.");
         Inventario inventario = encontrados.get(0);
         UUID revisaoId = inventario.rascunhoAtivoId() != null ? inventario.rascunhoAtivoId() : inventario.revisaoOficialId();
         if (revisaoId == null) revisaoId = jdbc.queryForObject("select id from revisoes where inventario_id = ? order by numero desc fetch first 1 row only", UUID.class, id);
@@ -203,7 +203,7 @@ public class InventariosService {
                         rs.getLong("versao"), rs.getObject("autor_id", UUID.class), rs.getObject("criado_em", OffsetDateTime.class).toInstant(), rs.getObject("origem_id", UUID.class));
             } catch (JsonProcessingException e) { throw new IllegalStateException("Contexto do Inventário ilegível", e); }
         }, revisaoId);
-        if (encontradas.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Revisão não encontrada.");
+        if (encontradas.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos esta Revisão. Abra o histórico do Inventário e confira as revisões disponíveis.");
         return encontradas.get(0);
     }
 

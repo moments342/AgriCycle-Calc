@@ -72,7 +72,7 @@ class NormalizadorNutrientesFertilizanteTest {
         assertThatThrownBy(() -> normalizador.normalizar(
                 new AplicacaoFertilizante("Unspecified", BigDecimal.TEN, null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("composicao manual");
+                .hasMessageContaining("composição de N, P2O5 e K2O manualmente");
 
         assertThatThrownBy(() -> normalizador.normalizar(
                 new AplicacaoFertilizante("NPK customizado", BigDecimal.TEN, new BigDecimal("1.01"), BigDecimal.ZERO, BigDecimal.ZERO)))

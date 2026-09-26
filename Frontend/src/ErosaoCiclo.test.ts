@@ -52,7 +52,7 @@ describe("formulário público de erosão e fósforo", () => {
     expect(html).toContain("Distribuída nos Talhões");
     expect(html).toContain("Erosão em Norte");
     expect(resumo).toContain("Pendente");
-    expect(html).toContain("não rateia seus valores");
+    expect(html).toContain("não serão repartidos automaticamente");
   });
 });
 

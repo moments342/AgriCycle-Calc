@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.fosforoagua;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -26,14 +28,14 @@ final class FosforoAguaMath {
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para Fosforo agua: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular Fósforo na água.");
         }
         return valor;
     }
 
     static BigDecimal exigirNaoNegativo(BigDecimal valor, String campo) {
         if (valor != null && valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para Fosforo agua: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular Fósforo na água.");
         }
         return valor;
     }

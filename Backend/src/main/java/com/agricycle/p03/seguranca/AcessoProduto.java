@@ -9,7 +9,7 @@ public class AcessoProduto {
 
     public void exigirUsuario(UsuarioAutenticado usuario) {
         if (usuario == null || !usuario.usuarioProduto()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Este recurso pertence aos usuarios do produto.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Esta ação está disponível para o Assistente técnico responsável pelo trabalho. O acesso de administrador permite apenas a consulta desses dados.");
         }
     }
 }

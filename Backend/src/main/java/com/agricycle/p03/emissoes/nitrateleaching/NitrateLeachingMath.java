@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.nitrateleaching;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -32,14 +34,14 @@ final class NitrateLeachingMath {
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para Nitrate Leaching: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular Nitrate Leaching.");
         }
         return valor;
     }
 
     static void exigirNaoNegativo(BigDecimal valor, String campo) {
         if (valor != null && valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para Nitrate Leaching: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular Nitrate Leaching.");
         }
     }
 

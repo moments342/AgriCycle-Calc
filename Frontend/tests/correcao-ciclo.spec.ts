@@ -38,7 +38,7 @@ test("reabre, exclui da prévia, corrige e recupera resultados preservando o his
   await page.getByRole("button", { name: "Confirmar reabertura", exact: true }).click();
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Últimos sucessos fora dos totais", exact: true })).toBeVisible();
-  await expect(page.getByText("Ainda não há contribuições numéricas atuais.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("correcao-excluidos.png"), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
@@ -74,7 +74,7 @@ test("compara contexto, rejeita confirmação concorrente e adota a comparação
   await page.getByRole("dialog").screenshot({ path: info.outputPath("comparacao-contexto.png") });
   await renomear("Fazenda definitiva");
   await page.getByRole("button", { name: "Confirmar atualização", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("mudou");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Faça uma nova comparação");
   await page.getByRole("button", { name: "Comparar novamente", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Fazenda definitiva");
   await page.getByRole("button", { name: "Confirmar atualização", exact: true }).click();

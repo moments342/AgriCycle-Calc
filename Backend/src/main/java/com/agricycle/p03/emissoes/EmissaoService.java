@@ -65,11 +65,11 @@ public class EmissaoService {
     @Transactional
     public CadastroEmissaoResponse criar(UUID usuarioId, UUID talhaoId, LocalDate dataReferencia) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Usuario nao encontrado."));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Não encontramos esta conta. Volte à lista de usuários e confira o cadastro."));
         Talhao talhao = talhaoService.buscarDoUsuario(usuarioId, talhaoId);
         Fazenda fazenda = talhao.getFazenda();
         if (talhao.getStatus() != StatusRegistro.ATIVO || fazenda.getStatus() != StatusRegistro.ATIVO) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione uma fazenda e um talhao ativos.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Selecione uma Fazenda e um Talhão ativos para iniciar o cálculo.");
         }
         CadastroEmissao cadastro = cadastroRepository.save(new CadastroEmissao(usuario, fazenda, talhao, dataReferencia));
         return workflow.toResponse(cadastro);
@@ -224,6 +224,6 @@ public class EmissaoService {
 
     private CadastroEmissao buscarCadastro(UUID usuarioId, UUID cadastroId) {
         return cadastroRepository.findByIdAndUsuarioId(cadastroId, usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cadastro de emissao nao encontrado."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este cadastro de cálculo. Volte à lista e confira o registro."));
     }
 }

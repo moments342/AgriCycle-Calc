@@ -9,11 +9,11 @@ public record ResultadoAlocacaoCulturas(
 ) {
     public ResultadoAlocacaoCultura exigir(String nomeCultura) {
         if (nomeCultura == null || nomeCultura.isBlank()) {
-            throw new IllegalArgumentException("alvoAlocacao deve ser informado quando ha sistema de alocacao.");
+            throw new IllegalArgumentException("Selecione a cultura que receberá a alocação do consumo.");
         }
         return culturas.stream()
                 .filter(cultura -> cultura.nomeCultura().equalsIgnoreCase(nomeCultura.trim()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Cultura de alocacao nao encontrada: " + nomeCultura));
+                .orElseThrow(() -> new IllegalArgumentException("Confira a cultura selecionada para receber a alocação: " + nomeCultura));
     }
 }

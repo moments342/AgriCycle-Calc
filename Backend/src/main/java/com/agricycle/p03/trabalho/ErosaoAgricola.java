@@ -18,13 +18,13 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
                         Map<String, String> origens) { }
 
     void validarEstrutura() {
-        exigir(modo != null && recortes != null && recortes.size() <= 1000, "Contexto de erosão ilegível.");
+        exigir(modo != null && recortes != null && recortes.size() <= 1000, "Confira a forma de informar a erosão e os Talhões selecionados. O limite é de 1000 Talhões.");
         exigir(modo == ModoFonte.CONSOLIDADA ? recortes.isEmpty() : consolidada == null,
-                "A erosão deve ter uma única fonte: consolidada ou por Talhão.");
+                "Escolha uma única forma de informar a erosão: para o Ciclo inteiro ou separadamente por Talhão.");
         if (consolidada != null) validarDados(consolidada);
         Set<UUID> ids = new java.util.HashSet<>();
         for (var recorte : recortes) {
-            exigir(recorte != null && recorte.talhaoId() != null && ids.add(recorte.talhaoId()), "Recorte de erosão sem Talhão distinto.");
+            exigir(recorte != null && recorte.talhaoId() != null && ids.add(recorte.talhaoId()), "Selecione o Talhão de cada registro de erosão, sem repetir o mesmo Talhão.");
             if (recorte.dados() != null) validarDados(recorte.dados());
         }
     }
@@ -38,7 +38,7 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
                 dados.fatorPraticaConservacionista(), dados.fatorEnriquecimentoFosforo(), dados.fracaoSoloErodidoChegaRio(),
                 dados.fatorAcumulacaoMetais(), dados.fatorErosaoMetais()}) medidaOpcional(medida, Set.of("fracao"));
         if (dados.origens() != null) {
-            exigir(dados.origens().size() <= 12 && !dados.origens().containsValue(null), "Origens de erosão ilegíveis.");
+            exigir(dados.origens().size() <= 12 && !dados.origens().containsValue(null), "Confira as fontes dos dados de erosão. Preencha somente os campos disponíveis, até o limite de 12 fontes.");
             dados.origens().forEach((campo, fonte) -> { texto(campo, 80); texto(fonte, 400); });
         }
     }

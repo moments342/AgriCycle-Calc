@@ -17,13 +17,13 @@ public class MotorBiomassaQueimada {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de biomassa queimada nao foi informada.");
+            throw new IllegalArgumentException("Preencha a ocorrência de queima de biomassa antes de calcular.");
         }
         BigDecimal hectares = BiomassaQueimadaMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BiomassaQueimadaMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
         BigDecimal areaQueimada = BiomassaQueimadaMath.exigirPositivo(entrada.areaQueimadaHa(), "areaQueimadaHa");
         if (areaQueimada.compareTo(hectares) > 0) {
-            throw new IllegalArgumentException("Campo areaQueimadaHa nao pode ser maior que a area do talhao.");
+            throw new IllegalArgumentException("A área queimada não pode superar a área do Talhão. Confira as áreas informadas.");
         }
         BigDecimal massaCombustivel = BiomassaQueimadaMath.exigirPositivo(entrada.massaCombustivelKgHa(), "massaCombustivelKgHa");
         TipoResiduoBiomassa tipoResiduo = exigirTipoResiduo(entrada.tipoResiduo());
@@ -71,21 +71,21 @@ public class MotorBiomassaQueimada {
                 ),
                 List.of(
                         "CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.",
-                        "NOx preservado como saida do bloco; no LCI a linha consolidada aparece rotulada como NO2."
+                        "A queima calcula NOx. Na referência de inventário, a linha que reúne esse resultado é apresentada como NO2. Considere essa diferença de identificação ao interpretar o total."
                 )
         );
     }
 
     private TipoResiduoBiomassa exigirTipoResiduo(TipoResiduoBiomassa tipoResiduo) {
         if (tipoResiduo == null) {
-            throw new IllegalArgumentException("Informe o tipo de residuo de biomassa queimada.");
+            throw new IllegalArgumentException("Selecione o tipo de resíduo da queima de biomassa.");
         }
         return tipoResiduo;
     }
 
     private CategoriaFatorEmissaoBiomassa exigirCategoria(CategoriaFatorEmissaoBiomassa categoria) {
         if (categoria == null) {
-            throw new IllegalArgumentException("Informe a categoria de fator de emissao da biomassa queimada.");
+            throw new IllegalArgumentException("Selecione a categoria dos fatores de emissão da queima de biomassa.");
         }
         return categoria;
     }

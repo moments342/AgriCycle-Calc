@@ -129,7 +129,7 @@ class FluxoP03IntegrationTest {
 
         JsonNode recalculado = post("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calcular", tokenUsuario, Map.of());
         assertThat(recalculado.get("estado").asText()).isEqualTo("CALCULADO");
-        assertThat(recalculado.get("resultado").get("alertas").get(0).asText()).contains("0.38");
+        assertThat(recalculado.get("resultado").get("alertas").get(0).asText()).contains("0,38");
 
         JsonNode semestral = get("/api/dashboards/semestral", tokenUsuario);
         JsonNode anual = get("/api/dashboards/anual", tokenUsuario);

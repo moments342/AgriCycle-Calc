@@ -34,14 +34,14 @@ public class TalhaoService {
 
     public Talhao buscarDoUsuario(UUID usuarioId, UUID talhaoId) {
         return talhaoRepository.findByIdAndFazendaUsuarioId(talhaoId, usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Talhao nao encontrado."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Talhão. Volte à Fazenda e confira a lista de Talhões."));
     }
 
     @Transactional
     public Talhao criar(UUID usuarioId, UUID fazendaId, TalhaoCommand command) {
         Fazenda fazenda = fazendaService.buscarDoUsuario(usuarioId, fazendaId);
         Cultura cultura = culturaRepository.findById(command.culturaId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cultura nao encontrada."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a cultura selecionada. Escolha uma cultura disponível no formulário."));
         validarSomaTalhoes(fazenda, null, command.hectares());
         return talhaoRepository.save(new Talhao(fazenda, cultura, command.nome(), command.hectares()));
     }
@@ -50,7 +50,7 @@ public class TalhaoService {
     public Talhao atualizar(UUID usuarioId, UUID talhaoId, TalhaoCommand command) {
         Talhao talhao = buscarDoUsuario(usuarioId, talhaoId);
         Cultura cultura = culturaRepository.findById(command.culturaId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cultura nao encontrada."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a cultura selecionada. Escolha uma cultura disponível no formulário."));
         validarSomaTalhoes(talhao.getFazenda(), talhaoId, command.hectares());
         talhao.atualizar(cultura, command.nome(), command.hectares());
         return talhaoRepository.save(talhao);
@@ -71,7 +71,7 @@ public class TalhaoService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .add(novaArea);
         if (soma.compareTo(fazenda.getHectaresProdutivos()) > 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "A soma dos talhoes ativos nao pode ultrapassar os hectares produtivos da fazenda.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A soma das áreas dos Talhões ativos ultrapassa a área produtiva da Fazenda. Confira as áreas antes de salvar.");
         }
     }
 

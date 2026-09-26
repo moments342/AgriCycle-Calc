@@ -67,7 +67,7 @@ export const EMISSION_CALCULATION_MODULES = [
     validate: (intake) => {
       const entrada = toEntradaAmoniaRequest(intake);
       return entrada.fertilizantesMinerais.length === 0 && entrada.manures.length === 0 && entrada.vinhacas.length === 0
-        ? "Informe pelo menos uma aplicacao para calcular amonia."
+        ? "Adicione pelo menos uma aplicação para calcular Amônia."
         : null;
     },
   },
@@ -86,7 +86,7 @@ export const EMISSION_CALCULATION_MODULES = [
     validate: (intake) => {
       const entrada = toEntradaCo2FossilRequest(intake);
       const totalAplicado = Object.values(entrada).reduce((total, valor) => total + valor, 0);
-      return totalAplicado <= 0 ? "Informe pelo menos uma aplicacao para calcular CO2 fossil." : null;
+      return totalAplicado <= 0 ? "Adicione pelo menos uma aplicação que possa emitir CO2 fóssil." : null;
     },
   },
   {
@@ -97,7 +97,7 @@ export const EMISSION_CALCULATION_MODULES = [
     validate: (intake) => {
       const entrada = toEntradaBiomassaQueimadaRequest(intake);
       return entrada.areaQueimadaHa <= 0 || entrada.massaCombustivelKgHa <= 0
-        ? "Informe area queimada e massa seca disponivel para calcular biomassa queimada."
+        ? "Informe a área queimada e a massa seca disponível para calcular as emissões da queima."
         : null;
     },
   },
@@ -108,7 +108,7 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarECalcularFosforoAgua(token, cadastroId, toEntradaFosforoAguaRequest(intake)),
     validate: (intake) => {
       const entrada = toEntradaFosforoAguaRequest(intake);
-      return temSoloMedidoOuFatoresErosao(entrada) ? null : "Informe solo erodido medido ou os fatores de erosao para calcular fosforo.";
+      return temSoloMedidoOuFatoresErosao(entrada) ? null : "Informe a medição do solo erodido ou os fatores de erosão para calcular fósforo.";
     },
   },
   {
@@ -121,7 +121,7 @@ export const EMISSION_CALCULATION_MODULES = [
       const taxaLuc = entrada.emissaoLucTco2HaAno ?? 0;
       if (taxaLuc < 0) return "Informe uma taxa de LUC maior ou igual a zero.";
       if (taxaLuc > 0 && (!entrada.fonteLuc || !entrada.periodoBrluc || !entrada.produtoAgricola || !entrada.geografiaBrluc)) {
-        return "Informe fonte, periodo, produto e geografia usados para obter a taxa LUC.";
+        return "Informe a fonte, o período, o produto e a região usados para obter a taxa de mudança de uso da terra (LUC).";
       }
       return null;
     },
@@ -139,7 +139,7 @@ export const EMISSION_CALCULATION_MODULES = [
         somaMetaisPesadosValores(entrada.teorCropMgKgMateriaSeca);
       return temSoloMedidoOuFatoresErosao(entrada) || somaEntradasSolo > 0
         ? null
-        : "Informe solo erodido/fatores de erosao ou valores agregados por metal para calcular Metais Pesados.";
+        : "Informe a medição do solo erodido, os fatores de erosão ou os valores totais por metal para calcular metais pesados.";
     },
   },
   {
@@ -151,7 +151,7 @@ export const EMISSION_CALCULATION_MODULES = [
       const entrada = toEntradaN2OArRequest(intake);
       const temFcrCalculavel = entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
       return somaCamposNumericosN2OAr(entrada) <= 0 && !temFcrCalculavel
-        ? "Informe pelo menos uma entrada de nitrogenio, FCR, NH3 ou nitrato para calcular N2O Ar."
+        ? "Informe pelo menos uma fonte de nitrogênio, resíduos da cultura (FCR), Amônia (NH3) ou nitrato para calcular N2O."
         : null;
     },
   },
@@ -164,7 +164,7 @@ export const EMISSION_CALCULATION_MODULES = [
       const entrada = toEntradaNitrateLeachingRequest(intake);
       const temFcrCalculavel = entrada.rendimentoFrescoKgHa !== null && entrada.rendimentoFrescoKgHa > 0;
       return somaCamposNumericosNitrateLeaching(entrada) <= 0 && !temFcrCalculavel
-        ? "Informe agua/solo/nitrogenio ou dados de residuos de cultura para calcular Nitrate Leaching."
+        ? "Informe os dados de água, solo e nitrogênio ou os resíduos da cultura para calcular a lixiviação de nitrato."
         : null;
     },
   },
@@ -175,7 +175,7 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarECalcularNo2(token, cadastroId, toEntradaNo2Request(intake)),
     validate: (intake) => {
       const entrada = toEntradaNo2Request(intake);
-      return somaCamposNumericosNo2(entrada) <= 0 ? "Informe fontes de nitrogenio ou emissoes de amonia para calcular NO2." : null;
+      return somaCamposNumericosNo2(entrada) <= 0 ? "Informe as fontes de nitrogênio ou as emissões de Amônia para calcular NO2." : null;
     },
   },
   {
@@ -199,8 +199,8 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarECalcularPesticidasPestLci(token, cadastroId, toEntradaPesticidasPestLciRequest(intake)),
     validate: (intake) => {
       const entrada = toEntradaPesticidasPestLciRequest(intake);
-      if (!entrada.unidadeTerritorialRegional) return "Informe a unidade territorial regional para aplicar fatores PestLCI.";
-      return temValoresPestLciInformados(entrada) ? null : "Informe ou importe pelo menos um valor PestLCI para calcular pesticidas.";
+      if (!entrada.unidadeTerritorialRegional) return "Selecione a região para aplicar os fatores regionais do PestLCI.";
+      return temValoresPestLciInformados(entrada) ? null : "Informe ou importe pelo menos um resultado do PestLCI para os defensivos.";
     },
   },
   {
@@ -212,9 +212,9 @@ export const EMISSION_CALCULATION_MODULES = [
     submit: (token, cadastroId, intake) => api.salvarEntradaResiduosSolidos(token, cadastroId, toEntradaResiduosSolidosRequest(intake)),
     validate: (intake) => {
       const entrada = toEntradaResiduosSolidosRequest(intake);
-      if (!entrada.tipoResiduo) return "Informe o tipo de residuo solido.";
-      if (entrada.quantidadeKgHa <= 0) return "Informe a quantidade de residuo solido em kg/ha maior que zero.";
-      return entrada.tratamentoOuDestino ? null : "Informe o tratamento ou destino do residuo solido.";
+      if (!entrada.tipoResiduo) return "Informe o nome ou o tipo do resíduo sólido.";
+      if (entrada.quantidadeKgHa <= 0) return "Informe uma quantidade de resíduo sólido maior que zero, em kg/ha.";
+      return entrada.tratamentoOuDestino ? null : "Informe o tratamento ou o destino do resíduo sólido.";
     },
   },
 ] satisfies { [K in TipoCalculoEmissao]: EmissionCalculationModule<K> }[TipoCalculoEmissao][];
@@ -316,40 +316,40 @@ function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | n
     }
     return intake.combustivelTotalLHa !== null && intake.combustivelTotalLHa > 0
       ? null
-      : "Informe o consumo total de combustivel em L/ha.";
+      : "Informe o consumo total de combustível em L/ha.";
   }
   if (intake.operacoes.length === 0) return "Adicione pelo menos uma operacao agricola.";
   for (const operacao of intake.operacoes) {
-    if (!operacao.nomeOperacao.trim()) return "Informe o nome de todas as operacoes agricolas.";
+    if (!operacao.nomeOperacao.trim()) return "Preencha o nome de cada operação agrícola.";
     if (operacao.consumoCombustivel === null || operacao.consumoCombustivel <= 0) {
-      return "Informe um consumo de combustivel maior que zero em todas as operacoes.";
+      return "Informe um consumo de combustível maior que zero para cada operação.";
     }
     if (operacao.fracaoBiodieselPercentual < 0 || operacao.fracaoBiodieselPercentual > 100) {
-      return "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.";
+      return "Informe a mistura de biodiesel de cada operação entre 0% e 100%.";
     }
     if (intake.modoAlocacao === "MANUAL" && operacao.fatorAlocacao < 0) {
-      return "Informe um fator de alocacao maior ou igual a zero.";
+      return "Informe zero ou um valor positivo para o fator de alocação.";
     }
     if (operacao.unidadeConsumo === "L_H" && (operacao.rendimentoOperacional === null || operacao.rendimentoOperacional <= 0)) {
       return "Informe o rendimento operacional para consumos em L/h.";
     }
     if (intake.modoAlocacao === "AVANCADA" && (!operacao.alvoAlocacao.trim() || operacao.anosOperacao === null || operacao.anosOperacao <= 0)) {
-      return "Informe a cultura de alocacao e os anos da operacao.";
+      return "Selecione a cultura que recebe a alocação e informe a duração da operação em anos.";
     }
   }
   if (intake.modoAlocacao === "AVANCADA") {
     const temPeriodo = (intake.alocacao.anosSistema !== null && intake.alocacao.anosSistema >= 0)
       || Boolean(intake.alocacao.dataPlantioPrimeiraCultura && intake.alocacao.dataColheitaUltimaCultura);
-    if (!temPeriodo) return "Informe os anos do sistema ou as datas inicial e final da alocacao.";
+    if (!temPeriodo) return "Informe a duração do sistema em anos ou as datas inicial e final da alocação.";
     if (intake.alocacao.culturas.length === 0) return "Adicione pelo menos uma cultura para alocacao.";
     for (const cultura of intake.alocacao.culturas) {
-      if (!cultura.nomeCultura.trim()) return "Informe o nome de todas as culturas da alocacao.";
+      if (!cultura.nomeCultura.trim()) return "Preencha o nome de cada cultura do sistema de alocação.";
       if (cultura.fracaoAreaPercentual < 0 || cultura.fracaoAreaPercentual > 100) {
-        return "Informe a area de cada cultura entre 0% e 100%.";
+        return "Informe a participação de área de cada cultura entre 0% e 100%.";
       }
       const diasCultura = cultura.diasInformados ?? cultura.diasPadrao;
       if (diasCultura !== null && diasCultura < 0) {
-        return "Informe os dias da cultura maior ou igual a zero.";
+        return "Informe zero ou um número positivo de dias para a cultura.";
       }
     }
   }

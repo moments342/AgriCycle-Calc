@@ -25,7 +25,7 @@ public record MetaisAgricolas(String anoReferencia, Boolean baseAnualConfirmada,
     }
     private static void validarTeores(Teores teores, Set<String> unidades) {
         if (teores == null) return;
-        exigir(teores.unidade() != null && unidades.contains(teores.unidade()), "Unidade de teor de metais não permitida.");
+        exigir(teores.unidade() != null && unidades.contains(teores.unidade()), "Selecione uma das unidades disponíveis para o teor de metais.");
         opcional(teores.fonte(), 1200);
         if (teores.valores() == null) return;
         for (var valor : new String[]{teores.valores().cd(), teores.valores().cu(), teores.valores().pb(),

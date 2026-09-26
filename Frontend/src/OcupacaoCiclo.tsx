@@ -13,7 +13,7 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
   async function carregar() {
     setCarregando(true);
     try { setCiclos((await ciclosApi.listar(token, inventario.revisao.id)).ciclos); setErro(""); }
-    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível consultar os outros Ciclos."); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível consultar os outros Ciclos. Confira sua conexão e tente novamente antes de classificar a ocupação da área."); }
     finally { setCarregando(false); }
   }
   useEffect(() => { void carregar(); }, [token, inventario.revisao.id, cicloId]);
@@ -52,6 +52,6 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
       <ul>{inativas.map(o => <li key={chave(o)}>Ciclo {ciclos.find(c => c.id === o.cicloId)?.numero ?? o.cicloId} · {nomeEscopo(o.talhaoId)} · {tiposOcupacao[o.tipo]}
         <button onClick={() => alterar({ ...documento, ocupacoes: ocupacoes.filter(atual => chave(atual) !== chave(o)) })}>Retirar esta classificação</button></li>)}</ul>
     </details>}
-    {!!compartilhados.length && <p>Nas áreas separadas, a soma de todos os cultivos simultâneos deve caber na capacidade congelada. No consórcio, os hectares podem ser compartilhados.</p>}
+    {!!compartilhados.length && <p>Nas áreas separadas, a soma de todos os cultivos simultâneos deve caber na área disponível registrada na Revisão. No consórcio, os hectares podem ser compartilhados.</p>}
   </section>;
 }

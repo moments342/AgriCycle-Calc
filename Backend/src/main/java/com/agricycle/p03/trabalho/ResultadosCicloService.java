@@ -101,7 +101,7 @@ public class ResultadosCicloService {
                     motor.set("motivo", avaliacao.path("motivo")); motor.set("orientacao", avaliacao.path("orientacao"));
                     motor.set("dependencias", avaliacao.path("dependencias")); motor.set("avaliacao", avaliacao);
                 } else motor.put("situacao", snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText())
-                        .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Não há avaliação deste motor na versão atual do Ciclo.")
+                        .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Este cálculo ainda não foi avaliado com os dados atuais do Ciclo. Confira as pendências e conclua ou recalcule o Ciclo.")
                         .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
                 if (snapshot != null) {
                     motor.set("snapshotAtual", snapshot);
@@ -116,7 +116,7 @@ public class ResultadosCicloService {
                     motor.set("ultimoSucessoConhecido", ultimoSucesso);
                     if (snapshot == null && avaliacao == null) motor.put("situacao", "DESATUALIZADO");
                     historicoExcluido.add(json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", nome)
-                            .put("motivo", "O último sucesso não corresponde à versão ou ao contexto corrente do Ciclo.").set("snapshot", ultimoSucesso));
+                            .put("motivo", "O último resultado válido foi calculado com dados anteriores. Confira o histórico e recalcule para usar os dados atuais.").set("snapshot", ultimoSucesso));
                 }
                 motores.add(motor);
             }

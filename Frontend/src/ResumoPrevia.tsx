@@ -21,7 +21,7 @@ export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nome
         <div><dt>Região</dt><dd>{total.regiao?.split(":").slice(1).join(":") || total.regiao}</dd></div>
         <div><dt>Destino ambiental</dt><dd>{rotulos[total.subcompartimento ?? ""] || total.subcompartimento}</dd></div></dl>
       {total.dataInicial && <p>Período de referência: {total.dataInicial} a {total.dataFinal}</p>}
-      {total.normalizacoes.map((n, j) => <div key={j}><h5>Produto: {nomeProduto(dados, n.produtoReferencia)}</h5>{n.pendencia ? <p>As bases de área e produção não são compatíveis para normalização.</p> : <p>
+      {total.normalizacoes.map((n, j) => <div key={j}><h5>Produto: {nomeProduto(dados, n.produtoReferencia)}</h5>{n.pendencia ? <p>Não é possível apresentar o resultado por hectare ou por produto porque as referências de área e produção são diferentes. Confira os Ciclos incluídos neste total.</p> : <p>
         {numero(n.areaAtividadeHa)} ha de atividade · {numero(n.producaoRealTon)} t produzidas<br />
         {numero(n.quantidadePorHa)} {total.unidade}/ha · {numero(n.quantidadePorKgProduto)} {total.unidade}/kg de produto
       </p>}</div>)}

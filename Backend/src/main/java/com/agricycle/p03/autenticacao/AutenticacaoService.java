@@ -40,9 +40,9 @@ public class AutenticacaoService {
     @Transactional
     public EntradaResponse entrar(String email, String senha) {
         Usuario usuario = usuarioRepository.findByEmail(Usuario.normalizarEmail(email))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha invalidos."));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos. Confira os dados e tente novamente."));
         if (usuario.getStatus() != StatusUsuario.ATIVO || !passwordEncoder.matches(senha, usuario.getSenhaHash())) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha invalidos.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos. Confira os dados e tente novamente.");
         }
         String token = tokenService.novoToken();
         LocalDateTime expiraEm = LocalDateTime.now().plus(tokenTtl);
@@ -61,12 +61,12 @@ public class AutenticacaoService {
     @Transactional
     public UsuarioResponse trocarSenhaTemporaria(UsuarioAutenticado autenticado, String senhaAtual, String novaSenha) {
         Usuario usuario = usuarioRepository.findById(autenticado.id())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sessao invalida."));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sua sessão não está mais ativa. Entre novamente para continuar."));
         if (!usuario.isSenhaTemporaria()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "A senha atual nao e temporaria.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Sua senha já foi atualizada. Entre novamente com a senha que você definiu.");
         }
         if (!passwordEncoder.matches(senhaAtual, usuario.getSenhaHash())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Senha atual invalida.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A senha atual não confere. Digite a senha usada para entrar e tente novamente.");
         }
         usuario.trocarSenha(passwordEncoder.encode(novaSenha), false);
         return UsuarioResponse.from(usuarioRepository.save(usuario));
@@ -74,7 +74,7 @@ public class AutenticacaoService {
 
     public UsuarioResponse sessao(UsuarioAutenticado autenticado) {
         Usuario usuario = usuarioRepository.findById(autenticado.id())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sessao invalida."));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sua sessão não está mais ativa. Entre novamente para continuar."));
         return UsuarioResponse.from(usuario);
     }
 

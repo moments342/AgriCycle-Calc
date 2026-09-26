@@ -27,7 +27,7 @@ class AmoniaBrMotorTest {
 
         assertThat(resultado.componentes().vinhacaKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
         assertThat(resultado.totalKgNh3Ha()).isEqualByComparingTo(new BigDecimal("16.611429"));
-        assertThat(resultado.alertas()).anySatisfy(alerta -> assertThat(alerta).contains("0.38"));
+        assertThat(resultado.alertas()).anySatisfy(alerta -> assertThat(alerta).contains("0,38"));
     }
 
     @Test
@@ -265,7 +265,7 @@ class AmoniaBrMotorTest {
                 List.of(new FertilizanteMineralEntrada("UREA", GrupoFertilizante.UREA, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("46"), null, null)),
                 List.of(),
                 List.of()
-        ))).hasMessageContaining("Condicao climatica");
+        ))).hasMessageContaining("condição climática");
 
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal("6.5")),
@@ -279,7 +279,7 @@ class AmoniaBrMotorTest {
                 List.of(),
                 List.of(new ManureEntrada(GrupoAnimal.CATTLE, TipoManure.LIQUID_MANURE, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("100"))),
                 List.of()
-        ))).hasMessageContaining("densidade");
+        ))).hasMessageContaining("Densidade");
 
         assertThatThrownBy(() -> calcular(new EntradaAmoniaRequest(
                 null,
@@ -293,7 +293,7 @@ class AmoniaBrMotorTest {
                 List.of(new FertilizanteMineralEntrada("POTASSIUM_NITRATE", null, BigDecimal.TEN, UnidadeAplicacao.KG_HA, null, new BigDecimal("13"), null, null)),
                 List.of(),
                 List.of()
-        ))).hasMessageContaining("Potassium Nitrate");
+        ))).hasMessageContaining("nitrato de potássio");
     }
 
     private AmoniaResultado calcular(EntradaAmoniaRequest entrada) {

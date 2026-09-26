@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,7 +52,7 @@ class AdaptadorCarbonUptakeCiclo {
             perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao);
         }
         if ((fracaoSecaManual == null || fracaoSecaManual.signum() == 0) && perfil == null)
-            throw AdaptadorCarbonoComum.bloquear("Informe matéria seca manual com fonte: esta cultura não possui perfil FCR documentado.");
+            throw AdaptadorCarbonoComum.bloquear("Esta cultura não possui uma referência de matéria seca disponível. Informe a fração de matéria seca e sua fonte.");
         DocumentoAgricola.ContextoCarbono contextoCarbono = documento.contextoCarbono();
         BigDecimal fracaoCarbono = contextoCarbono == null ? null
                 : AdaptadorCarbonoComum.fracao(contextoCarbono.fracaoCarbonoMateriaSeca(), "fracaoCarbonoMateriaSeca");
@@ -110,7 +112,7 @@ class AdaptadorCarbonUptakeCiclo {
         if (entrada.culturaFcr() != null) {
             JsonNode perfil = culturaCongelada(revisao, documento.culturaCodigo());
             if (!perfil.has("parametrosFcr") || !perfil.path("parametrosFcr").hasNonNull("fracaoMateriaSeca"))
-                throw AdaptadorCarbonoComum.bloquear("O perfil FCR congelado não possui fração de matéria seca.");
+                throw AdaptadorCarbonoComum.bloquear("A referência de matéria seca salva para esta cultura está incompleta. Confira os catálogos da Revisão antes de calcular novamente.");
             BigDecimal seca = perfil.path("parametrosFcr").path("fracaoMateriaSeca").decimalValue();
             AdaptadorCarbonoComum.origemAmbiental(json, origens, "fracaoMateriaSecaFcr", seca, "fracao",
                     revisao.contexto().path("catalogos").path("culturas").path("fonte").asText("catalogo-culturas-congelado"));
@@ -150,6 +152,6 @@ class AdaptadorCarbonUptakeCiclo {
 
     private void exigirFonteSePositiva(DocumentoAgricola.Medida medida, BigDecimal valor, String fonte, String campo) {
         if (medida != null && valor != null && valor.signum() > 0 && (fonte == null || fonte.isBlank()))
-            throw AdaptadorCarbonoComum.bloquear("Informe a fonte de " + campo + ".");
+            throw AdaptadorCarbonoComum.bloquear("Informe a fonte de " + RotulosCampos.nome(campo) + ".");
     }
 }

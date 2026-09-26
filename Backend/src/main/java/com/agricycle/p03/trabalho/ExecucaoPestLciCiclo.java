@@ -79,7 +79,7 @@ class ExecucaoPestLciCiclo {
             return new ExecucaoMotorCiclo(MOTOR, VERSAO, adaptacao, List.of(), resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException erro) {
             return new ExecucaoMotorCiclo(MOTOR, VERSAO, adaptacao, List.of(), null,
-                    "Não foi possível interpretar os valores ou fatores preservados para os resultados PestLCI.", true);
+                    "Não foi possível ler os valores ou os fatores regionais destes resultados PestLCI. Confira os resultados externos e os dados da região antes de tentar novamente.", true);
         }
     }
 
@@ -93,7 +93,7 @@ class ExecucaoPestLciCiclo {
             soma = soma.add(numero);
         }
         if (soma.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("0.000000001")) > 0)
-            throw new IllegalArgumentException("As frações regionais não conservam a distribuição fora do campo.");
+            throw new IllegalArgumentException("As frações regionais não distribuem corretamente o total fora do campo. Confira os fatores da região antes de usar estes resultados.");
     }
 
     private ObjectNode destino(String destino, String celula, int indice, String coluna, String chave,
@@ -113,7 +113,7 @@ class ExecucaoPestLciCiclo {
         catch (NumberFormatException ignorado) { /* Diagnóstico ilegível não invalida os fatores canônicos. */ }
         var d = projecao(destino, celula, indice, coluna, chave, campo, fora, origem, numero, recorte)
                 .put("mapeamento", "INCOMPATIVEL").put("papel", "DIAGNOSTICO");
-        if (numero == null) d.put("aviso", "Fator legado ausente ou ilegível; projeção não calculada.");
+        if (numero == null) d.put("aviso", "Falta um fator válido na referência anterior. Não foi possível calcular este valor; consulte os dados de origem.");
         return d;
     }
 

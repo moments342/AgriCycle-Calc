@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.amonia;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
@@ -23,7 +25,7 @@ final class AmoniaMath {
 
     static BigDecimal exigirNaoNulo(BigDecimal valor, String campo) {
         if (valor == null) {
-            throw new IllegalArgumentException("Campo obrigatorio para amonia: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe este valor para calcular Amônia.");
         }
         return valor;
     }
@@ -31,7 +33,7 @@ final class AmoniaMath {
     static BigDecimal exigirNaoNegativo(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNulo(valor, campo);
         if (validado.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para amonia: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular Amônia.");
         }
         return validado;
     }
@@ -39,7 +41,7 @@ final class AmoniaMath {
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNulo(valor, campo);
         if (validado.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para amonia: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular Amônia.");
         }
         return validado;
     }
@@ -47,7 +49,7 @@ final class AmoniaMath {
     static void exigirPercentual(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNegativo(valor, campo);
         if (validado.compareTo(CEM) > 0) {
-            throw new IllegalArgumentException("Campo percentual deve ficar entre 0 e 100 para amonia: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um percentual entre 0 e 100 para calcular Amônia.");
         }
     }
 

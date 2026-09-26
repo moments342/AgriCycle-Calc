@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.carbonouptake;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -19,7 +21,7 @@ final class CarbonUptakeMath {
 
     static BigDecimal exigirNaoNulo(BigDecimal valor, String campo) {
         if (valor == null) {
-            throw new IllegalArgumentException("Campo obrigatorio para Carbon Uptake: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe este valor para calcular Carbon Uptake.");
         }
         return valor;
     }
@@ -27,7 +29,7 @@ final class CarbonUptakeMath {
     static BigDecimal exigirNaoNegativo(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNulo(valor, campo);
         if (validado.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para Carbon Uptake: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular Carbon Uptake.");
         }
         return validado;
     }
@@ -35,7 +37,7 @@ final class CarbonUptakeMath {
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNulo(valor, campo);
         if (validado.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para Carbon Uptake: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular Carbon Uptake.");
         }
         return validado;
     }
@@ -43,7 +45,7 @@ final class CarbonUptakeMath {
     static BigDecimal exigirFracaoAteUm(BigDecimal valor, String campo) {
         BigDecimal validado = exigirNaoNegativo(valor, campo);
         if (validado.compareTo(UM) > 0) {
-            throw new IllegalArgumentException("Campo fracionario deve ficar entre 0 e 1 para Carbon Uptake: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe uma fração entre 0 e 1 para calcular Carbon Uptake.");
         }
         return validado;
     }

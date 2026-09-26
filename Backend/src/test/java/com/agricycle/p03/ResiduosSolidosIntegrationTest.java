@@ -53,7 +53,7 @@ class ResiduosSolidosIntegrationTest extends IntegrationTestSupport {
         );
         assertThat(calculo.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(body(calculo).get("message").asText())
-                .isEqualTo("Este dado esta registrado para inventario, mas ainda nao gera emissao calculada.");
+                .isEqualTo("Este dado está registrado no inventário, mas não gera uma emissão calculada nesta versão. Ele não deve ser interpretado como emissão zero.");
 
         JsonNode persistido = getOk("/api/emissoes/cadastros/" + cadastro.get("id").asText(), token);
         assertThat(persistido.get("estado").asText()).isEqualTo("DADO_DECLARADO");
@@ -75,22 +75,22 @@ class ResiduosSolidosIntegrationTest extends IntegrationTestSupport {
                 "tipoResiduo", "",
                 "quantidadeKgHa", new BigDecimal("12.5"),
                 "tratamentoOuDestino", "Logistica reversa"
-        ), "tipoResiduo");
+        ), "Tipo de resíduo: preencha este campo para continuar.");
         assertCampoInvalido(path, token, Map.of(
                 "tipoResiduo", "Embalagens",
                 "quantidadeKgHa", BigDecimal.ZERO,
                 "tratamentoOuDestino", "Logistica reversa"
-        ), "quantidadeKgHa");
+        ), "Quantidade (kg/ha): informe um valor maior que zero.");
         assertCampoInvalido(path, token, Map.of(
                 "tipoResiduo", "Embalagens",
                 "quantidadeKgHa", new BigDecimal("12.5"),
                 "tratamentoOuDestino", ""
-        ), "tratamentoOuDestino");
+        ), "Tratamento ou destino: preencha este campo para continuar.");
     }
 
     private void assertCampoInvalido(String path, String token, Map<String, Object> entrada, String campo) throws Exception {
         ResponseEntity<String> response = putResponse(path, token, entrada);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(response).get("message").asText()).isEqualTo("Campo invalido: " + campo);
+        assertThat(body(response).get("message").asText()).isEqualTo(campo);
     }
 }

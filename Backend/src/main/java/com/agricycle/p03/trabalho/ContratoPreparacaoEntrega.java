@@ -31,18 +31,18 @@ final class ContratoPreparacaoEntrega {
         for (int i = 0; i < pares.length; i += 2) CAMPOS.add(new Campo(grupo, pares[i], pares[i + 1], tipo));
     }
     static void validar(JsonNode dados, boolean qualidade) {
-        if (dados == null || !dados.isObject()) throw invalido("Informe os dados como objeto.");
+        if (dados == null || !dados.isObject()) throw invalido("Não conseguimos ler os campos enviados. Confira os dados no formulário atual antes de salvar.");
         if (qualidade) validarGrupo(dados, "qualidade");
         else {
-            dados.fieldNames().forEachRemaining(k -> { if (!Set.of("metadados", "fluxoReferencia").contains(k)) throw invalido("Campo desconhecido: " + k); });
+            dados.fieldNames().forEachRemaining(k -> { if (!Set.of("metadados", "fluxoReferencia").contains(k)) throw invalido("Alguns campos não fazem parte deste formulário. Confira os dados na versão atual antes de salvar."); });
             for (String grupo : List.of("metadados", "fluxoReferencia")) if (dados.has(grupo)) validarGrupo(dados.path(grupo), grupo);
         }
     }
     private static void validarGrupo(JsonNode dados, String grupo) {
-        if (!dados.isObject()) throw invalido("Confira " + grupo + ".");
+        if (!dados.isObject()) throw invalido("Não conseguimos ler esta seção da preparação da entrega. Confira os campos antes de salvar.");
         dados.fields().forEachRemaining(e -> {
             Campo campo = CAMPOS.stream().filter(c -> c.grupo.equals(grupo) && c.codigo.equals(e.getKey())).findFirst()
-                    .orElseThrow(() -> invalido("Campo desconhecido: " + e.getKey()));
+                    .orElseThrow(() -> invalido("Alguns campos não fazem parte desta seção. Confira os dados na versão atual do formulário antes de salvar."));
             JsonNode valor = e.getValue();
             if (valor.isNull()) return;
             if (campo.tipo.equals("nota")) {

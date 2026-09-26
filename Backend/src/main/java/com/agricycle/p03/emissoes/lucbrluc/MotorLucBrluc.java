@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.lucbrluc;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -18,7 +20,7 @@ public class MotorLucBrluc {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de LUC BRLUC nao foi informada.");
+            throw new IllegalArgumentException("Preencha a taxa e os dados de mudança de uso da terra antes de calcular.");
         }
         BigDecimal hectares = LucBrlucMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = LucBrlucMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -57,15 +59,16 @@ public class MotorLucBrluc {
                 LucBrlucMath.escala(co2LucKgTalhaoAno),
                 LucBrlucMath.escala(porTonelada),
                 List.of(detalhe),
+                // Legado BR - Calc!D227 vazio: taxa ausente vira zero somente neste motor anterior.
                 emissaoLucTco2HaAno.compareTo(LucBrlucMath.ZERO) == 0
-                        ? List.of("LUC BRLUC sem taxa informada; resultado tratado como zero conforme D227 vazio.")
+                        ? List.of("Sem taxa informada, o cálculo anterior de mudança de uso da terra usa zero conforme a metodologia legada. Isso não confirma ausência de emissão.")
                         : List.of()
         );
     }
 
     private void exigirTexto(String valor, String campo) {
         if (valor == null || valor.isBlank()) {
-            throw new IllegalArgumentException("Informe " + campo + " para auditar LUC BRLUC.");
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": preencha este dado para identificar a origem da taxa de mudança de uso da terra.");
         }
     }
 

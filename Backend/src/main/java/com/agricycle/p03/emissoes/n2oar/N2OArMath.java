@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.n2oar;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -33,14 +35,14 @@ final class N2OArMath {
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para N2O Ar: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular N2O Ar.");
         }
         return valor;
     }
 
     static void exigirNaoNegativo(BigDecimal valor, String campo) {
         if (valor != null && valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para N2O Ar: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular N2O Ar.");
         }
     }
 

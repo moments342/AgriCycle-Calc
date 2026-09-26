@@ -1,5 +1,9 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.agricycle.p03.emissoes.amonia.GrupoAnimal;
@@ -133,7 +137,7 @@ class AdaptadorNitrogenioCiclo {
      */
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         if (documento == null || revisao == null)
-            throw bloquear("Documento e Revisão são obrigatórios para Nitrogênio.");
+            throw bloquear("Não foi possível localizar os dados do Ciclo e da Revisão para calcular nitrogênio. Reabra o Ciclo e confira os dados.");
         List<DocumentoAgricola.Pendencia> pendencias = documento.pendencias(revisao);
         if (!pendencias.isEmpty()) throw bloquear(pendencias.get(0).mensagem());
 
@@ -181,7 +185,7 @@ class AdaptadorNitrogenioCiclo {
                     adicionarEntradas(alvo, etapa.id(), recorte.entradas(), catalogo);
             }
         }
-        if (builders.isEmpty()) throw bloquear("Não há escopo territorial calculável para Nitrogênio.");
+        if (builders.isEmpty()) throw bloquear("Não há área com dados suficientes para calcular nitrogênio. Confira a área do Ciclo e a distribuição por Talhão.");
         List<Escopo> escopos = builders.values().stream().map(EscopoBuilder::concluir).toList();
         boolean temAplicacaoConsolidada = documento.etapas().stream()
                 .filter(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
@@ -196,7 +200,7 @@ class AdaptadorNitrogenioCiclo {
     }
 
     PreparacaoNitrate prepararNitrate(Plano plano, Escopo escopo) {
-        if (plano == null) throw bloquear("Plano de Nitrogênio ausente.");
+        if (plano == null) throw bloquear("Ainda faltam dados para preparar os cálculos de nitrogênio. Confira as pendências do Ciclo.");
         if (plano.erro() != null) throw bloquear(plano.erro());
         exigirEscopo(escopo);
         JsonNode ambiente = ambiente(plano.documento());
@@ -206,8 +210,8 @@ class AdaptadorNitrogenioCiclo {
         if (queima != null) adicionarOrigemQueima(origensAmbientais, queima);
         String baseProducao = texto(ambiente, "baseProducao", texto(revisao, "baseProducao", null));
         if (!BASE_MASSA_FRESCA.equals(baseProducao))
-            throw bloquear("Nitrate Leaching exige baseProducao=MASSA_FRESCA explicitamente; não é permitido inferir a base da produção.");
-        exigirFonte(origensAmbientais, "baseProducao", "Declare a fonte de baseProducao=MASSA_FRESCA.");
+            throw bloquear("Para calcular a lixiviação de nitrato, confirme que a produção está em massa fresca. O sistema não escolhe essa base automaticamente.");
+        exigirFonte(origensAmbientais, "baseProducao", "Informe a fonte que confirma a produção em massa fresca.");
         if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0)
             throw bloquear("Nitrate Leaching exige área positiva no escopo.");
         if (escopo.producaoTon() == null || escopo.producaoTon().signum() <= 0)
@@ -236,7 +240,7 @@ class AdaptadorNitrogenioCiclo {
         Campo cn = opcionalMedida(ambiente.path("relacaoCnMateriaOrganicaSolo"), "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), origensAmbientais);
         BigDecimal perdaCHa = perdaCarbonoPorHa(perdaC, escopo.areaHa());
         if (perdaCHa != null && perdaCHa.signum() > 0 && (cn == null || cn.valor().signum() <= 0))
-            throw bloquear("Nitrate Leaching exige relacaoCnMateriaOrganicaSolo quando perdaCarbonoSoloTC é informada.");
+            throw bloquear("Você informou perda de carbono do solo. Informe também a relação C/N da matéria orgânica do solo para calcular a lixiviação de nitrato.");
 
         BigDecimal fracaoArea = fracao(renovada);
         TipoResiduoCombustaoNitrateLeaching tipoQueimado = tipoQueimadoNitrate(queima == null
@@ -249,9 +253,9 @@ class AdaptadorNitrogenioCiclo {
         if (queima == null && escopo.talhaoId() != null && queimada != null && queimada.signum() > 0)
             throw bloquear("A área de queima precisa estar distribuída por Talhão antes de calcular Nitrate Leaching.");
         if (queimada != null && queimada.compareTo(escopo.areaHa()) > 0)
-            throw bloquear("areaQueimadaHa não pode superar a área produtiva do escopo.");
+            throw bloquear("A área queimada não pode superar a área produtiva considerada no cálculo. Confira a área do Ciclo ou do Talhão.");
         if (queimada != null && queimada.signum() > 0 && tipoQueimado == null)
-            throw bloquear("Informe tipoResiduoQueimado quando areaQueimadaHa for positiva.");
+            throw bloquear("Você informou uma área queimada. Selecione também o tipo de resíduo queimado.");
 
         BigDecimal rendimentoFrescoKgHa = escopo.producaoTon().divide(escopo.areaHa(), 12, RoundingMode.HALF_UP).multiply(MIL);
         // FPRP é a soma das parcelas CPP e SO. O agregado antigo não é lido,
@@ -336,7 +340,7 @@ class AdaptadorNitrogenioCiclo {
                 "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), origensAmbientais);
         BigDecimal fsomTotal = nz(nitrate.nitrogenioMineralizadoSoloKgNHa()).multiply(area);
         if (fsomTotal.signum() > 0 && (cn == null || cn.valor().signum() <= 0))
-            throw bloquear("N2O Ar não consegue dimensionar FSOM sem relacaoCnMateriaOrganicaSolo.");
+            throw bloquear("Informe a relação C/N da matéria orgânica do solo para calcular o nitrogênio liberado pela perda de carbono no cálculo de N2O.");
         BigDecimal perdaCarbonoTotal = cn == null ? null : fsomTotal.multiply(cn.valor()).divide(MIL, 12, RoundingMode.HALF_UP);
 
         Campo cpp = obrigatorioMedida(ambiente.path("nitrogenioPastejoCppKgN"), "nitrogenioPastejoCppKgN",
@@ -353,10 +357,10 @@ class AdaptadorNitrogenioCiclo {
         Campo areaSolo = obrigatorioMedida(ambiente.path("areaSoloOrganicoHa"), "areaSoloOrganicoHa", Set.of("ha"), origensAmbientais);
         BigDecimal areaSoloHa = areaSolo.valor();
         if (escopo.talhaoId() != null && areaSoloHa.signum() > 0)
-            throw bloquear("areaSoloOrganicoHa precisa de distribuição por Talhão antes de calcular N2O Ar.");
+            throw bloquear("Distribua a área de solo orgânico entre os Talhões antes de calcular N2O.");
         TipoSoloOrganicoN2OAr tipoSolo = tipoSolo(texto(ambiente, "tipoSoloOrganico", null));
         if (areaSoloHa.signum() > 0 && tipoSolo == null)
-            throw bloquear("Informe tipoSoloOrganico quando areaSoloOrganicoHa for positiva.");
+            throw bloquear("Você informou uma área de solo orgânico. Selecione também o tipo de solo orgânico.");
 
         BigDecimal fcrTotal = nz(nitrate.nitrogenioResiduosCulturaKgNHa()).multiply(area);
         Campo areaQueimada = queima == null ? null : campoAreaQueimada(ambiente, queima, origensAmbientais);
@@ -438,7 +442,7 @@ class AdaptadorNitrogenioCiclo {
                 Aplicacao normalizada = normalizar(entrada, etapaId, catalogo);
                 alvo.adicionar(normalizada);
             } catch (ApiException | IllegalArgumentException ex) {
-                alvo.erro(ex.getMessage());
+                alvo.erro(MensagemCalculo.de(ex));
             }
         }
     }
@@ -472,7 +476,7 @@ class AdaptadorNitrogenioCiclo {
             } else {
                 DocumentoAgricola.ComposicaoManual manual = entrada.mineral().composicaoManual();
                 if (manual == null || manual.fonte() == null || manual.fonte().isBlank())
-                    throw bloquear("Produto mineral fora do catálogo exige percentualN e fonte da composição manual.");
+                    throw bloquear("Este fertilizante não está no catálogo. Informe o teor de nitrogênio (%) e a fonte da composição manual.");
                 percentual = percentual(manual.percentualN(), "percentualN mineral");
                 fonte = manual.fonte();
                 origem = "COMPOSICAO_MANUAL";
@@ -489,7 +493,7 @@ class AdaptadorNitrogenioCiclo {
             TipoManure tipo = enumValue(TipoManure.class, esterco.tipo(), "Tipo de esterco não reconhecido.");
             BigDecimal percentual = percentualObrigatorio(esterco.percentualN(), "percentualN do esterco");
             if (esterco.fonte() == null || esterco.fonte().isBlank())
-                throw bloquear("Esterco exige fonte da composição percentualN; TAN da Amônia não substitui N total.");
+                throw bloquear("Informe a fonte do teor de nitrogênio total (%) do esterco. O nitrogênio amoniacal (TAN) usado no cálculo de Amônia não substitui o nitrogênio total.");
             BigDecimal dose = doseManure(entrada, tipo);
             return new Aplicacao(entrada.id(), etapaId, entrada.produto(), entrada.tipo(),
                     valor(entrada.quantidade(), "Quantidade de esterco"), entrada.quantidade().unidade(), dose, null,
@@ -504,7 +508,7 @@ class AdaptadorNitrogenioCiclo {
             String fonte;
             if ("PADRAO_BR".equals(origem)) {
                 if (vinhaca.nitrogenioTotalKgNM3() != null && !vinhaca.nitrogenioTotalKgNM3().isBlank())
-                    throw bloquear("Concilie o teor de N da vinhaça com a origem PADRAO_BR.");
+                    throw bloquear("O teor de nitrogênio informado difere do padrão brasileiro selecionado. Use o valor padrão ou escolha a origem manual e informe sua fonte.");
                 teor = N_PADRAO_VINHACA;
                 fonte = "amonia/vinhaca.md; padrão brasileiro 0.38 kg N/m3";
             } else if ("MANUAL".equals(origem)) {
@@ -526,7 +530,7 @@ class AdaptadorNitrogenioCiclo {
         try {
             composicoes = dados.isArray() ? json.convertValue(dados, new TypeReference<List<ComposicaoFertilizante>>() { }) : List.of();
         } catch (IllegalArgumentException ex) {
-            throw bloquear("Catálogo congelado de fertilizantes ilegível na Revisão.");
+            throw bloquear("Não conseguimos ler as referências de fertilizantes salvas na Revisão. Confira os catálogos antes de tentar novamente.");
         }
         return new CatalogoComposicaoFertilizantes(composicoes);
     }
@@ -555,18 +559,18 @@ class AdaptadorNitrogenioCiclo {
                 case CATTLE_SLURRY -> "cattleSlurryKgNHa";
                 case STAPLE_MANURE -> "cattleStapleManureKgNHa";
                 case SOLID_MANURE_FORM_LOOSE_HOUSING -> "cattleLooseHousingManureKgNHa";
-                default -> throw bloquear("Fonte de N total de esterco sem mapeamento técnico: " + grupo + " " + tipo + ".");
+                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
             };
             case PIGS -> switch (tipo) {
                 case LIQUID_MANURE -> "pigLiquidManureKgNHa";
                 case SOLID_MANURE -> "pigSolidManureKgNHa";
-                default -> throw bloquear("Fonte de N total de esterco sem mapeamento técnico: " + grupo + " " + tipo + ".");
+                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
             };
             case POULTRY -> switch (tipo) {
                 case LAYING_HEN_LITTER -> "layingHenLitterKgNHa";
                 case BROILER_MANURE, DRIED_POULTRY_LITTER -> "broilerLitterKgNHa";
                 case LAYING_HEN_MANURE -> "layingHenManureKgNHa";
-                default -> throw bloquear("Fonte de N total de esterco sem mapeamento técnico: " + grupo + " " + tipo + ".");
+                default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
             };
         };
     }
@@ -615,13 +619,13 @@ class AdaptadorNitrogenioCiclo {
         for (JsonNode cultura : revisao.contexto().path("catalogos").path("culturas").path("dados")) {
             if (!codigo.equals(cultura.path("codigo").asText())) continue;
             String perfil = texto(cultura, "perfilFcr", texto(cultura, "perfil_fcr", ""));
-            if (perfil.isBlank()) throw bloquear("A cultura da Revisão não possui perfil FCR congelado.");
+            if (perfil.isBlank()) throw bloquear("A cultura selecionada não tem uma referência de matéria seca disponível para este cálculo. Confira a cultura e os catálogos da Revisão.");
             for (PerfilFcrCultura candidato : PerfilFcrCultura.values()) {
                 if (candidato.name().equalsIgnoreCase(perfil) || candidato.getCodigoCultura().equalsIgnoreCase(perfil)) return candidato;
             }
-            throw bloquear("Perfil FCR congelado não reconhecido para a cultura: " + perfil + ".");
+            throw bloquear("Não conseguimos usar a referência de matéria seca salva para esta cultura. Confira os catálogos da Revisão.");
         }
-        throw bloquear("Cultura não encontrada no catálogo congelado da Revisão.");
+        throw bloquear("Não encontramos a cultura no catálogo salvo na Revisão. Confira a cultura selecionada e as referências da Revisão.");
     }
 
     private Map<UUID, BigDecimal> producoesPorTalhao(DocumentoAgricola documento) {
@@ -663,7 +667,7 @@ class AdaptadorNitrogenioCiclo {
         if (queima.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU)
             return new Campo(BigDecimal.ZERO, "ha", queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte());
         if (queima.areaQueimadaHa() == null)
-            throw bloquear("Informe areaQueimadaHa na ocorrência canônica de queima.");
+            throw bloquear("Informe a área efetivamente queimada em Queima de biomassa.");
         String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
         return new Campo(decimal(queima.areaQueimadaHa().valor(), "areaQueimadaHa"), queima.areaQueimadaHa().unidade(), fonte);
     }
@@ -689,7 +693,7 @@ class AdaptadorNitrogenioCiclo {
         Campo valor = opcionalMedida(manual, legadoNome, Set.of(unidade), origens);
         if (valor != null) return valor;
         String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + legadoNome + " ou um fator regional congelado para " + fator + ".");
+        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(legadoNome) + " ou confira a referência regional salva na Revisão.");
         return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
     }
 
@@ -701,7 +705,7 @@ class AdaptadorNitrogenioCiclo {
         Campo valor = opcionalMedida(manual, campo, Set.of(unidade), origens);
         if (valor != null) return valor;
         String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + campo + " no Solo ou um fator regional congelado para " + fator + ".");
+        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(campo) + " nos dados de solo ou confira a referência regional salva na Revisão.");
         return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
     }
 
@@ -776,21 +780,21 @@ class AdaptadorNitrogenioCiclo {
         if (valor == null || valor.isBlank()) return null;
         for (TipoResiduoCombustaoNitrateLeaching tipo : TipoResiduoCombustaoNitrateLeaching.values())
             if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("tipoResiduoQueimado não reconhecido para Nitrate Leaching: " + valor + ".");
+        throw bloquear("Selecione um tipo de resíduo queimado disponível para o cálculo de lixiviação de nitrato.");
     }
 
     private TipoResiduoCombustaoN2OAr tipoQueimadoN2o(String valor) {
         if (valor == null || valor.isBlank()) return null;
         for (TipoResiduoCombustaoN2OAr tipo : TipoResiduoCombustaoN2OAr.values())
             if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("tipoResiduoQueimado não reconhecido para N2O Ar: " + valor + ".");
+        throw bloquear("Selecione um tipo de resíduo queimado disponível para o cálculo de N₂O.");
     }
 
     private TipoSoloOrganicoN2OAr tipoSolo(String valor) {
         if (valor == null || valor.isBlank()) return null;
         for (TipoSoloOrganicoN2OAr tipo : TipoSoloOrganicoN2OAr.values())
             if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("tipoSoloOrganico não reconhecido para N2O Ar: " + valor + ".");
+        throw bloquear("Selecione um tipo de solo orgânico disponível para o cálculo de N₂O.");
     }
 
     private ObjectNode origemAplicacao(Aplicacao aplicacao) {
@@ -855,17 +859,17 @@ class AdaptadorNitrogenioCiclo {
     }
 
     private void exigirEscopo(Escopo escopo) {
-        if (escopo == null) throw bloquear("Escopo de Nitrogênio ausente.");
+        if (escopo == null) throw bloquear("Não foi possível identificar a área para calcular nitrogênio. Confira a área do Ciclo e a distribuição por Talhão.");
         if (escopo.erro() != null && !escopo.erro().isBlank()) throw bloquear(escopo.erro());
     }
 
     private BigDecimal exigirPositivo(BigDecimal valor, String campo) {
-        if (valor == null || valor.signum() <= 0) throw bloquear(campo + " precisa ser positivo.");
+        if (valor == null || valor.signum() <= 0) throw bloquear(RotulosCampos.nome(campo) + " precisa ser positivo.");
         return valor;
     }
 
     private BigDecimal valor(DocumentoAgricola.Medida medida, String campo) {
-        if (medida == null) throw bloquear(campo + " não informado.");
+        if (medida == null) throw bloquear(RotulosCampos.nome(campo) + " não informado.");
         return decimal(medida.valor(), campo);
     }
 
@@ -894,7 +898,7 @@ class AdaptadorNitrogenioCiclo {
             if (valor.precision() - valor.scale() > 18) throw new NumberFormatException();
             return valor;
         } catch (NumberFormatException ex) {
-            throw bloquear("Fator regional congelado ilegível para " + campo + ".");
+            throw bloquear("Não conseguimos ler a referência regional de " + RotulosCampos.nome(campo) + ". Confira os dados salvos na Revisão.");
         }
     }
 
@@ -903,13 +907,13 @@ class AdaptadorNitrogenioCiclo {
     }
 
     private BigDecimal percentualObrigatorio(String raw, String campo) {
-        if (raw == null || raw.isBlank()) throw bloquear(campo + " é obrigatório para N total.");
+        if (raw == null || raw.isBlank()) throw bloquear(RotulosCampos.nome(campo) + " é obrigatório para N total.");
         return percentual(raw, campo);
     }
 
     private BigDecimal percentual(String raw, String campo) {
         BigDecimal valor = decimal(raw, campo);
-        if (valor.compareTo(CEM) > 0) throw bloquear(campo + " precisa estar entre 0 e 100%.");
+        if (valor.compareTo(CEM) > 0) throw bloquear(RotulosCampos.nome(campo) + " precisa estar entre 0 e 100%.");
         return valor;
     }
 

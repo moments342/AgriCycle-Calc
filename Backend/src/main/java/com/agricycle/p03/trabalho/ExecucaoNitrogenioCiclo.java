@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.emissoes.amonia.AmoniaComponentes;
 import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.comum.ApiException;
@@ -80,8 +82,8 @@ class ExecucaoNitrogenioCiclo {
     Resultado executar(AdaptadorNitrogenioCiclo.Plano plano, ExecucaoAmoniaCiclo.Tentativa amonia,
                        SnapshotIds snapshotIds, com.fasterxml.jackson.databind.JsonNode nitrateAtual, boolean calcularN2o) {
         if (plano == null) {
-            MotorExecucao erro = erroNitrate("Plano de Nitrogênio ausente.");
-            return new Resultado(erro, erroN2o("N2O Ar bloqueado porque o plano de Nitrogênio está ausente."));
+            MotorExecucao erro = erroNitrate("Ainda faltam dados para preparar os cálculos de nitrogênio. Confira as pendências do Ciclo.");
+            return new Resultado(erro, erroN2o("Ainda faltam dados de nitrogênio para calcular N2O. Confira as pendências do Ciclo antes de recalcular."));
         }
         SnapshotIds ids = snapshotIds == null ? SnapshotIds.vazios() : snapshotIds;
         List<NitrateRun> nitrateRuns = nitrateAtual == null ? executarNitrateRuns(plano) : restaurarNitrate(plano, nitrateAtual);
@@ -90,10 +92,10 @@ class ExecucaoNitrogenioCiclo {
         if (!calcularN2o) {
             n2o = erroN2o("Avaliação atual preservada, sem nova execução.");
         } else if (nitrateRuns.stream().anyMatch(run -> run.resultado() == null)) {
-            n2o = erroN2o("N2O Ar bloqueado: Nitrate Leaching não produziu resultado válido em todos os escopos.");
+            n2o = erroN2o("O cálculo de N2O depende de resultados válidos de lixiviação de nitrato em toda a área. Resolva as pendências desse cálculo antes de recalcular.");
         } else if (amonia == null || amonia.resultado() == null) {
             String detalhe = amonia == null || amonia.erro() == null ? "resultado de Amônia indisponível" : amonia.erro();
-            n2o = erroN2o("N2O Ar bloqueado por dependência Amônia: " + detalhe);
+            n2o = erroN2o("O cálculo de N2O precisa de um resultado válido de Amônia. Confira o motivo: " + detalhe);
         } else {
             n2o = executarN2o(plano, nitrateRuns, amonia, ids);
         }
@@ -126,7 +128,7 @@ class ExecucaoNitrogenioCiclo {
                 resultado = motorNitrate.calcular(preparacao.entrada(), escopo.areaHa(), produtividade);
                 if (resultado.nitratoLixiviadoDiretoKgNo3HaAno().signum() < 0
                         || resultado.nitratoTotalTecnicoKgNo3HaAno().signum() < 0)
-                    throw new IllegalArgumentException("Nitrate Leaching resultou em quantidade negativa; contribuição bloqueada.");
+                    throw new IllegalArgumentException("A lixiviação de nitrato resultou em quantidade negativa e ficou fora dos totais. Confira os dados de água, solo e nitrogênio antes de recalcular.");
             } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
                 resultado = null;
                 erro = mensagem(ex);
@@ -151,7 +153,7 @@ class ExecucaoNitrogenioCiclo {
         if (runs.stream().anyMatch(run -> run.resultado() == null))
             return new MotorExecucao("NITRATE_LEACHING", MotorNitrateLeaching.VERSAO, primeiraAdaptacao,
                     dependencias, List.copyOf(subexecucoes), null,
-                    erro == null ? "Nitrate Leaching falhou em um escopo obrigatório." : erro,
+                    erro == null ? "Não foi possível calcular a lixiviação de nitrato em toda a área necessária. Confira as pendências de cada Talhão ou do Ciclo." : erro,
                     runs.stream().anyMatch(NitrateRun::invocacaoReal));
         NitrateLeachingResultado resultado = agregarNitrate(runs);
         ObjectNode adaptacaoAgregada = adaptacaoAgregada(runs.stream().map(r -> r.preparacao().adaptacao()).toList());
@@ -177,7 +179,7 @@ class ExecucaoNitrogenioCiclo {
                 invocacaoReal = true;
                 resultado = motorN2o.calcular(preparacao.entrada(), nitrateRun.escopo().areaHa(), produtividade(nitrateRun.escopo()));
                 if (resultado.n2oTotalKg().signum() < 0)
-                    throw new IllegalArgumentException("N2O Ar resultou em quantidade negativa; contribuição bloqueada.");
+                    throw new IllegalArgumentException("O cálculo de N2O resultou em quantidade negativa e ficou fora dos totais. Confira as entradas de nitrogênio e os resultados de Amônia e nitrato antes de recalcular.");
             } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
                 resultado = null;
                 erro = mensagem(ex);
@@ -198,7 +200,7 @@ class ExecucaoNitrogenioCiclo {
         if (runs.stream().anyMatch(run -> run.resultado() == null))
             return new MotorExecucao("N2O_AR", MotorN2OAr.VERSAO, primeiraAdaptacao,
                     dependencias, List.copyOf(subexecucoes), null,
-                    erro == null ? "N2O Ar falhou em um escopo obrigatório." : erro,
+                    erro == null ? "Não foi possível calcular N2O em toda a área necessária. Confira as pendências de cada Talhão ou do Ciclo." : erro,
                     runs.stream().anyMatch(N2oRun::invocacaoReal));
         N2OArResultado resultado = agregarN2o(runs);
         ObjectNode adaptacaoAgregada = adaptacaoAgregada(runs.stream().map(r -> r.preparacao().adaptacao()).toList());
@@ -348,7 +350,7 @@ class ExecucaoNitrogenioCiclo {
         // As massas já foram publicadas por escopo. Frações FracGASF/GASM
         // dependem do denominador de cada escopo e não têm soma canônica;
         // mantê-las nulas evita fabricar uma nova base para o diagnóstico.
-        alertas.add("FracGASF e FracGASM ficam indisponíveis no agregado de escopos; consulte as subexecuções.");
+        alertas.add("As frações de volatilização dos fertilizantes e do esterco podem variar entre áreas. Consulte os detalhes por Talhão; não há uma fração única para o total.");
         return new N2OArResultado(
                 MotorN2OAr.VERSAO, escala(fsn), escala(fon), escala(fcr),
                 origemFcr == null ? "AGREGADO" : origemFcr, escala(fsom), escala(n2oInsumos), escala(n2oSolo),
@@ -390,7 +392,7 @@ class ExecucaoNitrogenioCiclo {
     }
 
     private String mensagem(RuntimeException ex) {
-        return ex.getMessage() == null || ex.getMessage().isBlank() ? ex.getClass().getSimpleName() : ex.getMessage();
+        return MensagemCalculo.de(ex);
     }
 
     private BigDecimal nz(BigDecimal valor) {

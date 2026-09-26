@@ -48,7 +48,7 @@ export function EditorCalculoAnterior({ token, dados, onSalvo, onCancelar, onPen
     if (tentativa.current?.payload !== payload) tentativa.current = { payload, chave: crypto.randomUUID() };
     setSalvando(true); onEmExecucao(true); setErro("");
     try { const salvo = await calculosAnterioresApi.executar(token, dados.registro.id, { ...comando, chaveIdempotente: tentativa.current.chave } satisfies NovaExecucaoAnterior); if (montado.current) { onPendente(false); onSalvo(salvo); } }
-    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível salvar. Tente novamente."); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não recebemos a confirmação do salvamento. Mantenha esta tela aberta e tente salvar novamente."); }
     finally { if (montado.current) setSalvando(false); onEmExecucao(false); }
   }
   return <form className="ca-editor" onSubmit={salvar}>

@@ -47,8 +47,8 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
           }
           const versao = error instanceof ErroTrabalho && error.status === 409;
           bloqueado.current = true; setConflito(versao); setEstado("Alterações sem confirmação");
-          setErro(versao ? "Outra aba alterou este Ciclo. Compare os dados antes de continuar."
-            : error instanceof ErroTrabalho ? error.message : "A confirmação do salvamento não chegou. Seus campos continuam nesta tela. Tente novamente.");
+          setErro(versao ? "Outra aba alterou este Ciclo. Seus campos continuam nesta tela; use Comparar com o servidor para escolher quais dados manter."
+            : error instanceof ErroTrabalho ? error.message : "Não recebemos a confirmação do salvamento. Seus campos continuam nesta tela; mantenha-a aberta e use Tentar salvar novamente.");
           return false;
         }
       }
@@ -69,7 +69,7 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
   }, []);
   async function comparar() {
     try { setServidor(await ciclosApi.obter(token, inicial.id)); }
-    catch (error) { setErro(error instanceof Error ? error.message : "Não foi possível consultar o servidor."); }
+    catch (error) { setErro(error instanceof Error ? error.message : "Não foi possível consultar os dados salvos. Confira sua conexão e tente novamente; mantenha esta tela aberta se houver alterações."); }
   }
   async function reconciliar(manterLocal: boolean) {
     if (!servidor) return;

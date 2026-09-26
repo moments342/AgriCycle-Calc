@@ -53,6 +53,6 @@ class MotorBiomassaQueimadaTest {
                 TipoResiduoBiomassa.SUGARCANE,
                 CategoriaFatorEmissaoBiomassa.AGRICULTURAL_RESIDUES
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("areaQueimadaHa");
+                .hasMessageContaining("área queimada não pode superar");
     }
 }

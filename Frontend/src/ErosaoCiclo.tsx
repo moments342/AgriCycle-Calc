@@ -95,7 +95,7 @@ export function ErosaoCiclo({ documento, inventario, alterar }: {
       onLimpar={limpar}
       prefixo="Ciclo consolidado"
     /> : <section aria-label="Erosão por Talhão">
-      <p>Preencha cada Talhão. A troca de fonte remove o bloco consolidado e não rateia seus valores entre os recortes.</p>
+      <p>Preencha cada Talhão. Ao trocar a fonte, os valores informados para o Ciclo inteiro serão retirados do formulário. Preencha os valores de cada Talhão; eles não serão repartidos automaticamente.</p>
       {!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}
       {ids.map(talhaoId => {
         const recorte = erosao?.recortes.find(item => item.talhaoId === talhaoId);

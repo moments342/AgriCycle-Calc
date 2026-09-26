@@ -8,6 +8,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
     @Test
+    void formatoIncompativelExplicaCorrecaoSemExporDetalhesDoLeitorJson() throws Exception {
+        String token = tokenUsuario("formato-legivel@teste.local");
+        var fazenda = criarFazenda(token, "Original", new BigDecimal("100"), new BigDecimal("80"), new BigDecimal("3"));
+        var talhao = criarTalhao(token, fazenda.path("id").asText(), "Área", new BigDecimal("10"), primeiraCultura(token).path("id").asText());
+        String id = criarCadastro(token, talhao.path("id").asText(), LocalDate.of(2025, 6, 1)).path("id").asText();
+        postOk("/api/emissoes/cadastros/" + id + "/calcular-co2-fossil", token, entradaCo2());
+        var entrada = new java.util.HashMap<>(entradaCo2()); entrada.put("campoDesconhecido", "valor");
+        var resposta = postResponse("/api/trabalho/calculos-anteriores/" + id + "/execucoes", token, comando(entrada));
+        assertThat(resposta.getStatusCode().value()).isEqualTo(400);
+        assertThat(body(resposta).path("message").asText()).contains("Confira os campos")
+                .doesNotContain("Unrecognized field", "com.agricycle", "campoDesconhecido");
+    }
+
+    @Test
     void amoniaNormalizaUnidadeSemConfundirVazioZeroOuDependencias() throws Exception {
         String token = tokenUsuario("amonia-anterior@teste.local");
         var f = criarFazenda(token, "Vinhaça", new BigDecimal("100"), new BigDecimal("80"), new BigDecimal("3"));

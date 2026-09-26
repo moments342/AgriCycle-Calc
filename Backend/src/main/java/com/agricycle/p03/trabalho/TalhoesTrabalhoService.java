@@ -34,10 +34,10 @@ public class TalhoesTrabalhoService {
             var atual = exigirEditavel(fazenda, id, comando.versaoEsperada(), comando.versaoFazenda());
             String nome = comando.nome().strip();
             if (fazenda.talhoes().stream().anyMatch(t -> !t.id().equals(id) && t.nome().toLowerCase(Locale.ROOT).equals(nome.toLowerCase(Locale.ROOT)))) {
-                throw new ApiException(HttpStatus.CONFLICT, "Já existe um Talhão com esse nome nesta Fazenda.");
+                throw new ApiException(HttpStatus.CONFLICT, "Já existe um Talhão com esse nome nesta Fazenda. Escolha outro nome para diferenciá-los.");
             }
             BigDecimal soma = fazenda.talhoes().stream().filter(t -> !t.id().equals(id)).map(t -> new BigDecimal(t.area())).reduce(comando.area(), BigDecimal::add);
-            if (soma.compareTo(new BigDecimal(fazenda.areaProdutiva())) > 0) throw new ApiException(HttpStatus.BAD_REQUEST, "A soma das áreas dos Talhões não pode superar a área produtiva.");
+            if (soma.compareTo(new BigDecimal(fazenda.areaProdutiva())) > 0) throw new ApiException(HttpStatus.BAD_REQUEST, "A soma das áreas dos Talhões não pode superar a área produtiva da Fazenda. Confira as áreas antes de salvar.");
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             jdbc.update("update talhoes_trabalho set nome = ?, nome_normalizado = ?, area = ?, versao = versao + 1, atualizado_em = ? where id = ?",
                     nome, nome.toLowerCase(Locale.ROOT), comando.area(), agora, id);
@@ -55,7 +55,7 @@ public class TalhoesTrabalhoService {
             var fazenda = fazendas.obter(usuario, fazendaId);
             var atual = exigirEditavel(fazenda, id, comando.versaoEsperada(), comando.versaoFazenda());
             if (!jdbc.queryForList("select revisao_id from revisao_talhoes where talhao_id = ?", id).isEmpty() || referenciadoEmDocumento(id)) {
-                throw new ApiException(HttpStatus.CONFLICT, "Este Talhão já foi referenciado e deve permanecer no histórico. Seu cadastro pode ser editado.");
+                throw new ApiException(HttpStatus.CONFLICT, "Este Talhão já foi usado em um Inventário e não pode ser excluído, pois faz parte do histórico. Você ainda pode editar seu nome e sua área.");
             }
             jdbc.update("delete from talhoes_trabalho where id = ?", id);
             atualizarFazenda(fazendaId, OffsetDateTime.now(ZoneOffset.UTC));
@@ -66,9 +66,9 @@ public class TalhoesTrabalhoService {
     }
 
     private FazendasTrabalhoService.Talhao exigirEditavel(FazendasTrabalhoService.Fazenda fazenda, UUID id, long versao, long versaoFazenda) {
-        if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Esta Fazenda está somente para leitura.");
-        var talhao = fazenda.talhoes().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Talhão não encontrado nesta Fazenda."));
-        if (fazenda.versao() != versaoFazenda || talhao.versao() != versao) throw new ApiException(HttpStatus.CONFLICT, "O cadastro mudou. Recarregue antes de continuar.");
+        if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Esta Fazenda está disponível somente para consulta. Confira se a Fazenda ou o Projeto está arquivado e se a conta responsável está ativa.");
+        var talhao = fazenda.talhoes().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Talhão na Fazenda selecionada. Confira a lista de Talhões."));
+        if (fazenda.versao() != versaoFazenda || talhao.versao() != versao) throw new ApiException(HttpStatus.CONFLICT, "O cadastro mudou desde que você abriu esta tela. Use a opção de recarregar os dados, confira os campos e confirme novamente.");
         return talhao;
     }
 

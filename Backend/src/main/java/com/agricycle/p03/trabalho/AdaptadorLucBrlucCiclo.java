@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,7 +24,7 @@ class AdaptadorLucBrlucCiclo {
             throw AdaptadorCarbonoComum.bloquear("A taxa BRLUC deve estar em tCO2/ha/ano.");
         BigDecimal taxa = AdaptadorCarbonoComum.decimal(luc.taxa().valor(), "Taxa anual BRLUC");
         if (taxa.scale() > luc.taxa().escala())
-            throw AdaptadorCarbonoComum.bloquear("A taxa BRLUC excede a escala decimal declarada.");
+            throw AdaptadorCarbonoComum.bloquear("A taxa BRLUC: confira a quantidade de casas decimais indicada no formulário.");
         if (taxa.signum() > 0) {
             exigir(luc.fonteLuc(), "a fonte da taxa BRLUC");
             exigir(luc.periodoBrluc(), "o período de referência BRLUC");
@@ -49,6 +51,6 @@ class AdaptadorLucBrlucCiclo {
         return new Plano(adaptacao, entrada, area, toneladas);
     }
     private static void exigir(String valor, String campo) {
-        if (valor == null || valor.isBlank()) throw AdaptadorCarbonoComum.bloquear("Informe " + campo + " para uma taxa positiva.");
+        if (valor == null || valor.isBlank()) throw AdaptadorCarbonoComum.bloquear("Informe " + RotulosCampos.nome(campo) + " para uma taxa positiva.");
     }
 }

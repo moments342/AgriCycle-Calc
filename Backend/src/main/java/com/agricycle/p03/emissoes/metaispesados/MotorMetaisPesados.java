@@ -35,7 +35,7 @@ public class MotorMetaisPesados {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Metais Pesados nao foi informada.");
+            throw new IllegalArgumentException("Preencha os teores e as quantidades necessários ao cálculo de metais pesados.");
         }
         BigDecimal hectares = MetaisPesadosMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = MetaisPesadosMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -218,10 +218,10 @@ public class MotorMetaisPesados {
     private List<String> alertas(BigDecimal soloErodido, BigDecimal rendimento, MetaisPesadosValores teorCrop) {
         List<String> alertas = new ArrayList<>();
         if (soloErodido.compareTo(MetaisPesadosMath.ZERO) == 0) {
-            alertas.add("Solo erodido calculado como zero; emissoes por erosao para agua superficial ficam zeradas.");
+            alertas.add("O solo erodido foi calculado como zero. Por isso, as emissões de metais por erosão para a água superficial também ficaram em zero. Confira a medição ou os fatores de erosão usados.");
         }
         if (rendimento.compareTo(MetaisPesadosMath.ZERO) == 0 && !ehZero(teorCrop)) {
-            alertas.add("Teor de metais no crop informado sem rendimento de materia seca; retirada pela colheita ficou zerada.");
+            alertas.add("Há teores de metais na cultura, mas falta o rendimento de matéria seca. A retirada de metais pela colheita ficou em zero. Complete a matéria seca para representar a retirada pela colheita.");
         }
         return alertas;
     }

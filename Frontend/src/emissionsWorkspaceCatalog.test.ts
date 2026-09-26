@@ -107,7 +107,7 @@ describe("catalogo do workspace de emissoes", () => {
 
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
-      error: "Informe o consumo total de combustivel em L/ha.",
+      error: "Informe o consumo total de combustível em L/ha.",
     });
 
     intakes.OPERACOES_AGRICOLAS.combustivelTotalLHa = 100;
@@ -172,25 +172,25 @@ describe("catalogo do workspace de emissoes", () => {
 
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
-      error: "Informe o nome de todas as operacoes agricolas.",
+      error: "Preencha o nome de cada operação agrícola.",
     });
     operacao.nomeOperacao = "Plantio";
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
-      error: "Informe um consumo de combustivel maior que zero em todas as operacoes.",
+      error: "Informe um consumo de combustível maior que zero para cada operação.",
     });
     operacao.consumoCombustivel = 20;
     operacao.fracaoBiodieselPercentual = 101;
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
-      error: "Informe a mistura de biodiesel de cada operacao entre 0% e 100%.",
+      error: "Informe a mistura de biodiesel de cada operação entre 0% e 100%.",
     });
     operacao.fracaoBiodieselPercentual = 20;
     intakes.OPERACOES_AGRICOLAS.modoAlocacao = "MANUAL";
     operacao.fatorAlocacao = -0.1;
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
-      error: "Informe um fator de alocacao maior ou igual a zero.",
+      error: "Informe zero ou um valor positivo para o fator de alocação.",
     });
     expect(salvarECalcularOperacoesAgricolas).not.toHaveBeenCalled();
   });
@@ -245,7 +245,7 @@ describe("catalogo do workspace de emissoes", () => {
 
     expect(await submitEmissionCalculation("token", "cadastro-1", "NO2", intakes)).toEqual({
       ok: false,
-      error: "Informe fontes de nitrogenio ou emissoes de amonia para calcular NO2.",
+      error: "Informe as fontes de nitrogênio ou as emissões de Amônia para calcular NO2.",
     });
 
     intakes.NO2.nitrogenioMineralKgNHa = 100;
@@ -290,17 +290,17 @@ describe("catalogo do workspace de emissoes", () => {
 
     expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
-      error: "Informe o tipo de residuo solido.",
+      error: "Informe o nome ou o tipo do resíduo sólido.",
     });
     intakes.RESIDUOS_SOLIDOS.tipoResiduo = "Embalagens";
     expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
-      error: "Informe a quantidade de residuo solido em kg/ha maior que zero.",
+      error: "Informe uma quantidade de resíduo sólido maior que zero, em kg/ha.",
     });
     intakes.RESIDUOS_SOLIDOS.quantidadeKgHa = 12.5;
     expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
-      error: "Informe o tratamento ou destino do residuo solido.",
+      error: "Informe o tratamento ou o destino do resíduo sólido.",
     });
     expect(salvarEntradaResiduosSolidos).not.toHaveBeenCalled();
   });

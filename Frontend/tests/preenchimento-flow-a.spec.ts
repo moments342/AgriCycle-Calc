@@ -167,7 +167,7 @@ test("preserva a seção atual quando a confirmação da retomada falha", async 
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.route("**/retomada", route => route.abort("failed"));
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("A seção visitada não foi confirmada");
+  await expect(page.getByRole("alert")).toContainText("Ainda não confirmamos onde você parou");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confira os parâmetros ambientais", exact: true })).toBeVisible();
   await page.unroute("**/retomada");

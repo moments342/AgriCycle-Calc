@@ -174,6 +174,6 @@ class MotorMetaisPesadosTest {
                 null,
                 null
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("soloErodidoMedidoKgHaAno");
+                .hasMessageContaining("Solo erodido medido (kg/ha/ano)");
     }
 }

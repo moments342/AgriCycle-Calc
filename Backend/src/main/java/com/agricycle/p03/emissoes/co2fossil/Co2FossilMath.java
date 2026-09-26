@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes.co2fossil;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -21,14 +23,14 @@ final class Co2FossilMath {
             return ZERO;
         }
         if (valor.compareTo(ZERO) < 0) {
-            throw new IllegalArgumentException("Campo nao pode ser negativo para CO2 fossil: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe zero ou um valor positivo para calcular CO2 fóssil.");
         }
         return valor;
     }
 
     static BigDecimal exigirPositivo(BigDecimal valor, String campo) {
         if (valor == null || valor.compareTo(ZERO) <= 0) {
-            throw new IllegalArgumentException("Campo deve ser maior que zero para CO2 fossil: " + campo);
+            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": informe um valor maior que zero para calcular CO2 fóssil.");
         }
         return valor;
     }

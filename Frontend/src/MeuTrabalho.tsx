@@ -13,7 +13,7 @@ type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-
 type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; regiaoId: string;
   quantidade: string; talhoes: { nome: string; area: string }[] };
 const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
-const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 
 export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
   token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode;
@@ -111,7 +111,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
       {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setRevisao(value => value + 1)}>Tentar carregar novamente</button></div>}
       {carregando && <p role="status" className="mt-loading">Carregando seu trabalho…</p>}
       {!carregando && !erro && <>
-        {(inventario?.bloqueadoParaEdicao || fazenda?.bloqueadoParaEdicao || projeto?.bloqueadoParaEdicao) && <p className="mt-readonly" role="status">Somente leitura · este cadastro, um ancestral ou a conta responsável está indisponível para edição.</p>}
+        {(inventario?.bloqueadoParaEdicao || fazenda?.bloqueadoParaEdicao || projeto?.bloqueadoParaEdicao) && <p className="mt-readonly" role="status">Somente leitura · este cadastro, o Projeto ou a Fazenda está arquivado, ou a conta responsável está inativa. Confira essa situação para voltar a editar.</p>}
         {rota.pagina === "inicio" && <>
           {Object.entries(rascunhos).map(([id, rascunho]) => <section className="mt-resume" key={id}><div><h2>Continue o cadastro da Fazenda</h2><p>{rascunho.nome || "Fazenda ainda sem nome"} · {projetos.find(p => p.id === id)?.nome}</p><small>Campos mantidos nesta sessão.</small></div><button onClick={() => setRota({ pagina: "nova-fazenda", projetoId: id })}>Retomar cadastro</button></section>)}
           <div className="mt-section-head"><h2>Projetos <span>({projetos.length})</span></h2><label className="mt-search">Buscar projeto<input value={busca} onChange={e => setBusca(e.target.value)} type="search" /></label></div>

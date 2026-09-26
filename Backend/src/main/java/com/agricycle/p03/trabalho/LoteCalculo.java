@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.MotorAmoniaBr;
 import com.agricycle.p03.emissoes.biomassaqueimada.BiomassaQueimadaResultado;
@@ -81,7 +83,7 @@ public class LoteCalculo {
             var revisao = ciclos.revisaoDoCiclo(usuario, cicloId, true);
             var ciclo = ciclos.obter(usuario, cicloId);
             if (!(recalculo ? "CONCLUIDO" : "RASCUNHO").equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
-                throw new ApiException(HttpStatus.CONFLICT, "Ciclo ou Revisão mudou. Confira os dados antes de concluir.");
+                throw new ApiException(HttpStatus.CONFLICT, "O Ciclo ou a Revisão mudou desde que você abriu esta tela. Confira os dados mais recentes antes de concluir novamente.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
             var anteriores = ultimasAvaliacoes(cicloId);
             var documentoAtual = json.valueToTree(ciclo.documento());
@@ -93,7 +95,7 @@ public class LoteCalculo {
             }
             var executar = atualidade.fecharDependentes(afetados);
             if (recalculo && executar.isEmpty())
-                throw new ApiException(HttpStatus.CONFLICT, "Todos os motores aplicáveis já estão atuais. Não há resultados para recalcular.");
+                throw new ApiException(HttpStatus.CONFLICT, "Todos os cálculos aplicáveis já estão atualizados. Você pode consultar a prévia; não há resultados para recalcular agora.");
             UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
             UUID no2Id = UUID.randomUUID(), n2oId = UUID.randomUUID();
             UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
@@ -108,7 +110,7 @@ public class LoteCalculo {
                 amonia = executar.contains("AMONIA") ? executor.executar(planoAmonia) : restaurarAmonia(snapshot(amoniaId), planoAmonia);
             } catch (ApiException erro) {
                 if (erro.getStatus() != HttpStatus.UNPROCESSABLE_ENTITY) throw erro;
-                amonia = new ExecucaoAmoniaCiclo.Tentativa(null, erro.getMessage(), List.of());
+                amonia = new ExecucaoAmoniaCiclo.Tentativa(null, MensagemCalculo.de(erro), List.of());
             }
             AdaptadorNitrogenioCiclo.Plano planoNitrogenio = null;
             ExecucaoNitrogenioCiclo.Resultado nitrogenio;
@@ -134,7 +136,7 @@ public class LoteCalculo {
                     planoCarbon = adaptadorCarbon.planejar(ciclo.documento(), revisao);
                     if (planoCarbon != null) carbon = executorCarbono.executarCarbon(planoCarbon);
                 } catch (ApiException | IllegalArgumentException erro) {
-                    carbon = executorCarbono.erro("CARBON_UPTAKE", com.agricycle.p03.emissoes.carbonouptake.MotorCarbonUptake.VERSAO, null, erro.getMessage());
+                    carbon = executorCarbono.erro("CARBON_UPTAKE", com.agricycle.p03.emissoes.carbonouptake.MotorCarbonUptake.VERSAO, null, MensagemCalculo.de(erro));
                 }
             }
             AdaptadorCo2FossilCiclo.Plano planoCo2 = null;
@@ -143,7 +145,7 @@ public class LoteCalculo {
                 planoCo2 = adaptadorCo2.planejar(ciclo.documento(), revisao);
                 if (planoCo2 != null) co2 = executorCarbono.executarCo2(planoCo2);
             } catch (ApiException | IllegalArgumentException erro) {
-                co2 = executorCarbono.erro("CO2_FOSSIL", com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil.VERSAO, null, erro.getMessage());
+                co2 = executorCarbono.erro("CO2_FOSSIL", com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil.VERSAO, null, MensagemCalculo.de(erro));
             }
             AdaptadorLucBrlucCiclo.Plano planoLuc = null;
             ExecucaoCarbonoCiclo.MotorExecucao luc = null;
@@ -154,7 +156,7 @@ public class LoteCalculo {
                     planoLuc = adaptadorLuc.planejar(ciclo.documento(), revisao);
                     if (planoLuc != null) luc = executorCarbono.executarLuc(planoLuc);
                 } catch (ApiException | IllegalArgumentException erro) {
-                    luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, erro.getMessage());
+                    luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, MensagemCalculo.de(erro));
                 }
             }
             AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
@@ -164,7 +166,7 @@ public class LoteCalculo {
                 biomassa = executorBiomassa.executar(planoBiomassa);
             } catch (ApiException | IllegalArgumentException erro) {
                 biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
-                        null, json.createArrayNode(), List.of(), null, erro.getMessage(), false);
+                        null, json.createArrayNode(), List.of(), null, MensagemCalculo.de(erro), false);
             }
             AdaptadorErosaoCiclo.Plano contextoErosao = null;
             ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", MotorCiclo.FOSFORO_AGUA.versaoMotor(), "Avaliação preservada.");
@@ -172,13 +174,13 @@ public class LoteCalculo {
                 contextoErosao = adaptadorErosao.planejar(ciclo.documento(), revisao);
                 if (executar.contains("FOSFORO_AGUA")) fosforo = executorFosforo.executar(adaptadorErosao.paraFosforo(contextoErosao));
             } catch (ApiException | IllegalArgumentException erro) {
-                fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua.VERSAO, erro.getMessage());
+                fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua.VERSAO, MensagemCalculo.de(erro));
             }
             ExecucaoMotorCiclo metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", MotorCiclo.METAIS_PESADOS.versaoMotor(), "Avaliação preservada.");
             if (executar.contains("METAIS_PESADOS")) try {
                 metais = executorMetais.executar(adaptadorMetais.planejar(ciclo.documento(), revisao, contextoErosao));
             } catch (ApiException | IllegalArgumentException erro) {
-                metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, erro.getMessage());
+                metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, MensagemCalculo.de(erro));
             }
             boolean operacoesDeclaradas = ciclo.documento().operacoes() != null;
             AdaptadorOperacoesCiclo.Plano planoOperacoes = null;
@@ -199,7 +201,7 @@ public class LoteCalculo {
                         } else adaptadorOperacoes.registrarMapeamentoDieselBx(planoOperacoes, operacoes);
                     }
                 } catch (ApiException | IllegalArgumentException | ArithmeticException erro) {
-                    erroOperacoes = erro.getMessage();
+                    erroOperacoes = MensagemCalculo.de(erro);
                 }
             }
             var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
@@ -241,7 +243,7 @@ public class LoteCalculo {
             }
             if (executar.contains("CARBON_UPTAKE")) {
                 if (carbon != null) registro.registrarMotor(carbonId, carbon.motor(), carbon.versaoMotor(), carbon.adaptacao(), carbon.resultado(), carbon.erro(), carbon.invocacaoReal(), json.createArrayNode(), carbon.subexecucoes());
-                else if (carbonDeclarado) registro.salvarAvaliacao("CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Não há contexto de Carbon Uptake aplicável neste Documento.", null, json.createArrayNode());
+                else if (carbonDeclarado) registro.salvarAvaliacao("CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Os dados deste Ciclo não indicam uma produção aplicável ao cálculo de remoção de carbono.", null, json.createArrayNode());
                 else registro.salvarAvaliacao("CARBON_UPTAKE", false, false, "Informe o contexto de produção fresca e sua fonte.", null, json.createArrayNode());
             }
             if (executar.contains("CO2_FOSSIL")) {
@@ -266,7 +268,7 @@ public class LoteCalculo {
                 } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
                     registro.salvarAvaliacao("BIOMASSA_QUEIMADA", "NAO_APLICAVEL", false, false, "A ocorrência de queima foi declarada como não ocorrida.", null, json.createArrayNode());
                 } else {
-                    registro.salvarAvaliacao("BIOMASSA_QUEIMADA", false, false, biomassa.erro() == null ? "Informe uma ocorrência canônica de queima para calcular Biomassa queimada." : biomassa.erro(), null, json.createArrayNode());
+                    registro.salvarAvaliacao("BIOMASSA_QUEIMADA", false, false, biomassa.erro() == null ? "Preencha a ocorrência em Queima de biomassa para permitir o cálculo." : biomassa.erro(), null, json.createArrayNode());
                 }
             }
             if (executar.contains("FOSFORO_AGUA")) {
@@ -281,11 +283,11 @@ public class LoteCalculo {
                             planoOperacoes.adaptacao(), operacoes, erroOperacoes, operacoesInvocadas, json.createArrayNode(), List.of());
                 else if (operacoesDeclaradas)
                     registro.salvarAvaliacao("OPERACOES_AGRICOLAS", false, false,
-                            erroOperacoes == null ? "Operações agrícolas não puderam ser adaptadas." : erroOperacoes,
+                            erroOperacoes == null ? "Não foi possível preparar as operações para o cálculo. Confira os consumos, as unidades e a alocação em Operações e combustíveis." : erroOperacoes,
                             null, json.createArrayNode());
                 else
                     registro.salvarAvaliacao("OPERACOES_AGRICOLAS", "NAO_APLICAVEL", false, false,
-                            "O Documento não declarou operações agrícolas.", null, json.createArrayNode());
+                            "Não foram informadas operações agrícolas neste Ciclo.", null, json.createArrayNode());
             }
             if (executar.contains("PESTICIDAS_PESTLCI")) {
                 if (pestLci != null) registro.registrarMotor(UUID.randomUUID(),
@@ -461,7 +463,7 @@ public class LoteCalculo {
             String situacao = "NAO_APLICAVEL".equals(decisao) ? "NAO_APLICAVEL" : invocado ? sucesso ? "ATUAL" : "COM_ERRO" : "PENDENTE";
             var avaliacao = json.createObjectNode().put("motor", motor).put("decisao", decisao)
                     .put("situacao", situacao).put("versaoRegra", GRAFO)
-                    .put("motivo", sucesso ? "Cálculo concluído com as entradas e dependências desta versão do Ciclo." : Objects.toString(erro, "Dados necessários indisponíveis."))
+                    .put("motivo", sucesso ? "Cálculo concluído com as entradas e dependências desta versão do Ciclo." : Objects.toString(erro, "Ainda faltam dados para este cálculo. Confira as pendências e as fontes indicadas."))
                     .put("orientacao", "Confira os dados e as fontes indicados para este cálculo.");
             if (snapshotId != null) avaliacao.put("snapshotId", snapshotId.toString());
             avaliacao.set("dependencias", dependencias);

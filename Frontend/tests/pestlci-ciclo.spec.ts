@@ -99,8 +99,8 @@ test("corrige valor rejeitado e preserva zero inicial entre várias substâncias
   const primeiro = page.getByRole("region", { name: "Resultado PestLCI 1", exact: true });
   await primeiro.getByLabel("Substância", { exact: true }).fill("Substância com zero");
   await primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("-1");
-  await expect(primeiro.getByRole("alert")).toContainText("não negativo");
-  await expect(page.getByRole("alert").filter({ hasText: "PestLCI exige decimal não negativo" })).toBeVisible();
+  await expect(primeiro.getByRole("alert")).toContainText("zero ou um valor positivo");
+  await expect(page.getByRole("alert").filter({ hasText: "Informe um resultado PestLCI igual ou maior que zero" })).toBeVisible();
   await primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("0");
   await primeiro.getByLabel("Solo do campo inicial (kg/ha)", { exact: true }).fill("0");
   await primeiro.getByLabel("Fora do campo inicial (kg/ha)", { exact: true }).fill("0");

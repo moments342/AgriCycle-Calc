@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,7 +33,7 @@ final class AdaptadorCarbonoComum {
             return List.of(new Escopo(null, positivo(documento.area(), "Área do Ciclo"), positivoToneladas(documento.producaoTotal())));
         }
         if (documento.areasTalhoes() == null || documento.producaoTerritorial().parcelas() == null)
-            throw bloquear("O cálculo de carbono exige área e produção informadas em todos os recortes territoriais.");
+            throw bloquear("Para calcular carbono, informe a área e a produção de cada Talhão participante.");
         Map<UUID, BigDecimal> areas = new LinkedHashMap<>();
         documento.areasTalhoes().forEach(item -> areas.put(item.talhaoId(), positivo(item.area(), "Área do Talhão")));
         Map<UUID, BigDecimal> producoes = new HashMap<>();
@@ -47,10 +49,10 @@ final class AdaptadorCarbonoComum {
             BigDecimal area = areas.get(talhaoId);
             BigDecimal producao = producoes.get(talhaoId);
             if (area == null || (producao == null && !semColheita.contains(talhaoId)))
-                throw bloquear("O cálculo de carbono foi bloqueado: há um recorte sem área ou produção positiva.");
+                throw bloquear("Confira a área e a produção de cada Talhão. Informe valores maiores que zero ou declare onde não houve colheita.");
             escopos.add(new Escopo(talhaoId, area, producao));
         }
-        if (escopos.isEmpty()) throw bloquear("O cálculo de carbono não possui recortes territoriais.");
+        if (escopos.isEmpty()) throw bloquear("Selecione os Talhões participantes e confira suas áreas antes de calcular carbono.");
         return List.copyOf(escopos);
     }
 
@@ -67,15 +69,15 @@ final class AdaptadorCarbonoComum {
                     break;
                 }
             }
-            if (perfil == null) throw bloquear("Perfil FCR congelado não reconhecido para a cultura.");
+            if (perfil == null) throw bloquear("Não foi possível usar a referência de matéria seca desta cultura. Confira os catálogos da Revisão na atualização do contexto da Revisão.");
             JsonNode parametros = cultura.path("parametrosFcr");
             String fracao = parametros.path("fracaoMateriaSeca").asText("");
-            if (fracao.isBlank()) throw bloquear("O perfil FCR congelado não possui fração de matéria seca.");
+            if (fracao.isBlank()) throw bloquear("A referência de matéria seca salva para esta cultura está incompleta. Confira os catálogos da Revisão antes de calcular novamente.");
             if (decimal(fracao, "fracaoMateriaSecaFcr").compareTo(perfil.getFracaoMateriaSeca()) != 0)
-                throw bloquear("A fração de matéria seca do perfil FCR congelado diverge do motor versionado.");
+                throw bloquear("A referência de matéria seca salva não corresponde à versão deste cálculo. Confira os catálogos da Revisão antes de calcular novamente.");
             return perfil;
         }
-        throw bloquear("Cultura não encontrada no catálogo congelado da Revisão.");
+        throw bloquear("Não encontramos a cultura no catálogo salvo na Revisão. Confira a cultura selecionada e as referências da Revisão.");
     }
 
     static BigDecimal fracao(DocumentoAgricola.Medida medida, String campo) {
@@ -83,7 +85,7 @@ final class AdaptadorCarbonoComum {
         BigDecimal valor = decimal(medida.valor(), campo);
         if ("%".equals(medida.unidade())) valor = valor.divide(new BigDecimal("100"), 12, RoundingMode.HALF_UP);
         if (valor.signum() < 0 || valor.compareTo(BigDecimal.ONE) > 0)
-            throw bloquear(campo + " deve estar entre 0 e 1 ou 0 e 100%.");
+            throw bloquear(RotulosCampos.nome(campo) + " deve estar entre 0 e 1 ou 0 e 100%.");
         return valor;
     }
 
@@ -92,9 +94,9 @@ final class AdaptadorCarbonoComum {
     }
 
     static BigDecimal positivo(DocumentoAgricola.Medida medida, String campo) {
-        if (medida == null || medida.valor() == null || medida.valor().isBlank()) throw bloquear(campo + " não informada.");
+        if (medida == null || medida.valor() == null || medida.valor().isBlank()) throw bloquear(RotulosCampos.nome(campo) + " não informada.");
         BigDecimal valor = decimal(medida.valor(), campo);
-        if (valor.signum() <= 0) throw bloquear(campo + " precisa ser positiva.");
+        if (valor.signum() <= 0) throw bloquear(RotulosCampos.nome(campo) + " precisa ser positiva.");
         return valor;
     }
 

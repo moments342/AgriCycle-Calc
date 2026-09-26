@@ -57,6 +57,6 @@ class MotorCo2FossilTest {
                 null,
                 null
         ), BigDecimal.ONE, BigDecimal.ONE))
-                .hasMessageContaining("calcarioNaoDolomiticoKg");
+                .hasMessageContaining("Calcário não dolomítico (kg)");
     }
 }

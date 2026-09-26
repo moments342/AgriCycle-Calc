@@ -1,5 +1,7 @@
 package com.agricycle.p03.anteriores;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.comum.StatusRegistro;
 import com.agricycle.p03.emissoes.*;
@@ -42,7 +44,7 @@ public class CalculosAnterioresService {
                           @NotNull TipoCalculoEmissao tipoEsperado, boolean aplicacoesConferidas) {
         @com.fasterxml.jackson.annotation.JsonAnySetter
         public void rejeitarCampo(String campo, JsonNode valor) {
-            throw new IllegalArgumentException("Campo não permitido nesta execução: " + campo);
+            throw new IllegalArgumentException("Este dado não é usado no tipo de cálculo selecionado. Confira o formulário: " + campo);
         }
     }
     public record Resumo(String id, String fazendaNome, String talhaoNome, LocalDate dataReferencia,
@@ -91,26 +93,26 @@ public class CalculosAnterioresService {
     public Detalhe executar(UsuarioAutenticado usuario, UUID id, Comando comando) {
         jdbc.queryForList("select id from cadastros_emissao where id = ? for update", id);
         var cadastro = buscar(usuario, id);
-        if (!podeEditar(usuario, cadastro)) throw new ApiException(HttpStatus.FORBIDDEN, "Este registro está disponível somente para consulta.");
+        if (!podeEditar(usuario, cadastro)) throw new ApiException(HttpStatus.FORBIDDEN, "Este registro está disponível somente para consulta. Use um Ciclo para registrar os dados atuais quando precisar de um novo cálculo.");
         if (!compativel(cadastro)) throw new ApiException(HttpStatus.CONFLICT, orientacao(cadastro.getTipoCalculo()));
-        if (comando.tipoEsperado() != cadastro.getTipoCalculo()) throw new ApiException(HttpStatus.CONFLICT, "O tipo do cadastro foi alterado. Reabra o registro.");
+        if (comando.tipoEsperado() != cadastro.getTipoCalculo()) throw new ApiException(HttpStatus.CONFLICT, "O tipo deste cálculo foi alterado. Volte à lista e reabra o registro antes de continuar.");
         if (cadastro.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR && !comando.aplicacoesConferidas())
             throw new ApiException(HttpStatus.BAD_REQUEST, "Confirme as aplicações, inclusive a ausência de uso nas listas vazias.");
         var repetidos = jdbc.queryForList("select comando_json from execucoes_calculos_anteriores where cadastro_id = ? and chave_idempotente = ?", String.class, id, comando.chaveIdempotente());
         if (!repetidos.isEmpty()) {
-            if (!ler(repetidos.getFirst()).equals(ler(json(comando)))) throw new ApiException(HttpStatus.CONFLICT, "A tentativa já foi usada com outros dados. Reabra o registro.");
+            if (!ler(repetidos.getFirst()).equals(ler(json(comando)))) throw new ApiException(HttpStatus.CONFLICT, "Esta tentativa já foi enviada com outros dados. Confira o resultado salvo e reabra o registro antes de iniciar outra execução.");
             return detalhe(usuario, cadastro);
         }
         var anterior = detalhe(usuario, cadastro);
-        if (comando.versaoEsperada() != anterior.versao()) throw new ApiException(HttpStatus.CONFLICT, "Outra execução foi salva. Reabra o registro antes de continuar.");
-        if (comando.contexto().dataFinal().isBefore(comando.contexto().dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "O fim do período deve ser igual ou posterior ao início.");
+        if (comando.versaoEsperada() != anterior.versao()) throw new ApiException(HttpStatus.CONFLICT, "Outra execução foi salva desde que você abriu o registro. Confira o resultado mais recente antes de continuar.");
+        if (comando.contexto().dataFinal().isBefore(comando.contexto().dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "O fim do período está antes do início. Confira as duas datas antes de continuar.");
         Object entrada = entradaCompativel(cadastro.getTipoCalculo(), comando.entrada());
         Object resultado;
         try {
             var contexto = comando.contexto();
             resultado = motores.calcular(cadastro.getTipoCalculo(), entrada, new CatalogoCalculosEmissao.ContextoCalculo(
                     contexto.areaHa(), contexto.producaoTon().divide(contexto.areaHa(), 18, RoundingMode.HALF_UP), null));
-        } catch (IllegalArgumentException e) { throw new ApiException(HttpStatus.BAD_REQUEST, e.getMessage()); }
+        } catch (IllegalArgumentException e) { throw new ApiException(HttpStatus.BAD_REQUEST, MensagemCalculo.de(e)); }
         var documento = mapper.createObjectNode();
         var novoId = UUID.randomUUID();
         documento.put("id", novoId.toString()).put("origem", "Nova execução avulsa · não integra Inventário")
@@ -149,13 +151,13 @@ public class CalculosAnterioresService {
                 throw new IllegalArgumentException("O pH deve ficar entre 0 e 14.");
             return mapper.readerFor(EntradaAmoniaRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
         } catch (java.io.IOException | IllegalArgumentException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Entrada incompatível: " + e.getMessage());
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Confira os dados informados para este cálculo: " + MensagemCalculo.de(e));
         }
     }
 
     private CadastroEmissao buscar(UsuarioAutenticado usuario, UUID id) {
         return cadastros.findById(id).filter(c -> podeLer(usuario, c))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cálculo anterior não encontrado ou sem acesso."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este cálculo anterior, ou sua conta não tem acesso a ele. Volte à lista e confira os registros disponíveis."));
     }
     private boolean podeLer(UsuarioAutenticado usuario, CadastroEmissao c) {
         return usuario.administrador() || c.getUsuario().getId().equals(usuario.id());

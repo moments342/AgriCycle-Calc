@@ -17,7 +17,7 @@ import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao } from "./MetaisC
 import { OperacoesCicloForm, ResumoOperacoes } from "./OperacoesCiclo";
 
 export type GuardarSaida = (guardar: (() => Promise<boolean>) | null) => void;
-const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente.";
+const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 const declaracoes: Record<Declaracao, string> = { AUSENTE: "Ainda não informado", INFORMADO: "Informado", NAO_OCORREU: "Não ocorreu" };
 const percurso = [
   { id: "CULTURA", nome: "Perfil produtivo", titulo: "Descreva o que foi produzido", descricao: "Cultura, período, área e produção na mesma ficha do Ciclo." },
@@ -96,11 +96,11 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   return <section className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
     <header className="mt-cycle-head"><div><small>Ciclo {inicial.numero} · {estadosCiclo[inicial.estado]}</small><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><p role="status">{somenteLeitura ? "Somente leitura" : rascunho.estado}</p></div>
       <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></header>
-    {conclusaoPendente && <p role="status" className="mt-cycle-pending">Conclusão aguardando confirmação. Use Concluir Ciclo para confirmar o mesmo comando antes de editar ou sair.</p>}
+    {conclusaoPendente && <p role="status" className="mt-cycle-pending">Ainda não recebemos a confirmação da conclusão. Seus campos ficam protegidos até você usar Concluir Ciclo novamente para conferir o resultado.</p>}
     {rascunho.erro && <div className="mt-error" role="alert"><p>{rascunho.erro}</p>{rascunho.conflito
       ? <button onClick={() => void rascunho.comparar()}>Comparar com o servidor</button>
       : <button onClick={() => void rascunho.tentarSalvar()}>Tentar salvar novamente</button>}</div>}
-    {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3><p>Confira as duas versões. Usar os campos desta tela substituirá o documento do servidor mostrado abaixo.</p>
+    {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3><p>Confira as duas versões. Se você escolher os campos desta tela, eles substituirão os dados salvos mostrados abaixo.</p>
       <div className="mt-cycle-comparison"><ResumoDocumento titulo="Nesta tela" documento={documento} inventario={inventario} /><ResumoDocumento titulo="No servidor" documento={rascunho.servidor.documento} inventario={inventario} /></div>
       <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>Usar dados do servidor</button><button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button></div></section>}
     {erroRetomada && <div role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={() => void fluxo.confirmarSecao()}>Confirmar seção atual</button></div>}
@@ -233,7 +233,7 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
   contextoCarbono?: ContextoCarbonoCiclo; alterarCarbono?: (proximo: ContextoCarbonoCiclo) => void }) {
   return <section className="mt-cycle-context" aria-label="Dados ambientais do Ciclo">
     <h3>Dados ambientais do Ciclo</h3>
-    <p>Informe somente medidas próprias deste Ciclo e registre a fonte. Chuva, argila e carbono orgânico do solo continuam no contexto congelado da Revisão ou do Talhão.</p>
+    <p>Informe somente medidas próprias deste Ciclo e registre a fonte. Chuva, argila e carbono orgânico do solo continuam usando as referências salvas na Revisão ou no Talhão.</p>
     <label className="mt-check"><input type="checkbox" checked={contexto.baseProducao === "MASSA_FRESCA"}
       onChange={e => { const origens = { ...(contexto.origens ?? {}) }; if (e.target.checked) alterar({ ...contexto, baseProducao: "MASSA_FRESCA" }); else { delete origens.baseProducao; alterar({ ...contexto, baseProducao: undefined, origens }); } }} />A produção informada corresponde à massa fresca colhida</label>
     {contexto.baseProducao === "MASSA_FRESCA" && <label>Fonte da base de produção<input maxLength={400} required value={contexto.origens?.baseProducao ?? ""}
@@ -282,7 +282,7 @@ export function ContextoCarbonoCicloForm({ contexto, alterar }: { contexto: Cont
       </div>
     </div>
     <section aria-label="Mudança de uso da terra"><h4>Mudança de uso da terra · BRLUC</h4>
-      <p>Informe uma taxa externa anual somente quando houver referência. Zero é um valor válido; deixar a taxa vazia mantém este motor sem entrada e não equivale a zero.</p>
+      <p>Informe uma taxa externa anual somente quando houver referência. Zero é um valor válido; deixar a taxa vazia mantém o cálculo pendente e não equivale a zero.</p>
       <div className="mt-form-grid">
         <div className="mt-cycle-context-field"><CampoMedida rotulo="Taxa anual de LUC (tCO₂/ha/ano)" medida={taxa}
           onChange={proximo => atualizarLucBrluc(contexto, alterar, "taxa", proximo.valor.trim() ? proximo : undefined)} /></div>

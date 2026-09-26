@@ -21,7 +21,7 @@ export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSai
     try {
       const resposta = finalizada ? (await revisoesApi.resultado(token, revisaoId)).preparacaoEntrega : await preparacaoEntregaApi.obter(token, revisaoId);
       if (pedido === sequencia.current) { setDados(resposta); setErro(""); }
-    } catch (e) { if (pedido === sequencia.current) setErro(e instanceof Error ? e.message : "Não foi possível carregar os dados."); }
+    } catch (e) { if (pedido === sequencia.current) setErro(e instanceof Error ? e.message : "Não foi possível carregar os dados. Confira sua conexão e use Tentar novamente."); }
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, finalizada]);
   const fluxoId = selecionado || fluxos?.[0]?.id;
@@ -40,7 +40,7 @@ export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSai
         dados={dados} token={token} revisaoId={revisaoId} somenteLeitura={somenteLeitura} fluxoId={fluxos ? fluxoId : undefined}
         aoSalvar={setDados} guardarSaida={guardar} aoRecarregar={carregar} />}
       {(qualidade || (!fluxos && dados.autorId)) && <p className="mt-delivery-authorship">Último salvamento: {new Date(qualidade?.atualizadoEm ?? dados.atualizadoEm!).toLocaleString("pt-BR")} · Autor: {qualidade?.autorNome ?? dados.autorNome ?? "Identificado no histórico"}</p>}
-      {!!dados.qualidades.filter(q => !q.atual).length && <p>Avaliações anteriores foram preservadas no histórico e não qualificam novas contribuições.</p>}
+      {!!dados.qualidades.filter(q => !q.atual).length && <p>As avaliações anteriores continuam no histórico. Avalie também os novos resultados; eles não recebem automaticamente as notas anteriores.</p>}
     </>}
   </section>;
 }
@@ -69,7 +69,7 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
           ? await preparacaoEntregaApi.salvarQualidade(token, revisaoId, fluxoId, comando({ versaoEsperada: dados.revisaoVersao, dados: valores.qualidade ?? {} }))
           : await preparacaoEntregaApi.salvarMetadados(token, revisaoId, comando({ versaoEsperada: dados.revisaoVersao, dados: valores }));
         aoSalvar(resposta); setConfirmado(JSON.stringify(valores)); return true;
-      } catch (e) { setErro(e instanceof Error ? e.message : "Sem confirmação. Repita o salvamento."); setConflito(e instanceof ErroTrabalho && e.status === 409); return false; }
+      } catch (e) { setErro(e instanceof Error ? e.message : "Não recebemos a confirmação do salvamento. Mantenha esta tela aberta e tente salvar novamente."); setConflito(e instanceof ErroTrabalho && e.status === 409); return false; }
       finally { setOcupado(false); emCurso.current = null; }
     };
     emCurso.current = executar(); return emCurso.current;
@@ -95,7 +95,7 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
     </fieldset>
     {erro && <p role="alert" className="mt-error">{erro}</p>}
     {conflito && <button type="button" onClick={async () => {
-      if (window.confirm("Descartar estas alterações locais e carregar os dados salvos?")) { await aoRecarregar(); setConflito(false); setErro(""); }
+      if (window.confirm("Substituir os campos desta tela pelos dados salvos? As alterações que ainda não foram salvas serão perdidas.")) { await aoRecarregar(); setConflito(false); setErro(""); }
     }}>Recarregar dados salvos</button>}
     {!somenteLeitura && <button className="mt-primary" disabled={ocupado || conflito || !alterado}>{ocupado ? "Salvando…" : fluxoId ? "Salvar qualidade" : "Salvar metadados"}</button>}
     <p role="status">{alterado ? "Há alterações ainda não salvas." : "Dados salvos."}</p>

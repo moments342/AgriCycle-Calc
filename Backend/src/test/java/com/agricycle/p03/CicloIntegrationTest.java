@@ -160,7 +160,7 @@ class CicloIntegrationTest extends IntegrationTestSupport {
         assertThat(novaEtapa.path("entradas").get(0).path("id").asText()).isNotEqualTo(entradaId.toString());
         assertThat(novaEtapa.path("entradas").get(0).path("quantidade").path("valor").asText()).isEqualTo("1.230000");
         assertThat(novaEtapa.path("fonte")).isEqualTo(etapa.path("fonte"));
-        assertThat(copiado.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("Fonte territorial incompatível"));
+        assertThat(copiado.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("não corresponde ao Ciclo de destino"));
         ObjectNode alterado = copiado.path("documento").deepCopy();
         ((ObjectNode) alterado.path("etapas").get(0)).put("nome", "Edição independente");
         putOk(destinoPath + "/documento", token, salvar(alterado, 2));

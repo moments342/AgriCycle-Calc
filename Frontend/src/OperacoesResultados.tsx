@@ -56,8 +56,8 @@ export function OrigemOperacoes({ snapshot }: { snapshot: SnapshotCiclo }) {
           <p>Volume da mistura na referência: {numero(bx.legado.volumeLHa)} L/ha. A referência vincula esse volume a um campo rotulado em kg; a projeção em massa usa a soma dos componentes calculados.</p>
         </details>}
       </> : <p>{bx.projecaoLegada === "BLOQUEADO_UNIDADE"
-        ? "Este resultado foi gerado antes da resolução de unidades de Diesel (BX). Reabra e conclua novamente o Ciclo para aplicar o mapeamento em massa."
-        : bx.mensagem ?? "Projeção de Diesel (BX) ainda não calculada."}</p>}
+        ? "Este resultado de Diesel (BX) foi gerado antes da atualização das unidades. Reabra e conclua novamente o Ciclo para apresentar a quantidade em massa."
+        : bx.mensagem ?? "A quantidade de Diesel (BX) ainda não foi calculada. Confira as operações e os consumos informados."}</p>}
     </section>}
   </section>;
 }

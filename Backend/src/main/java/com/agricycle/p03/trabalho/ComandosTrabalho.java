@@ -38,7 +38,7 @@ public class ComandosTrabalho {
                 || !"USUARIO".equals(contas.get(0).get("papel"))
                 || !"ATIVO".equals(contas.get(0).get("status"))
                 || Boolean.TRUE.equals(contas.get(0).get("senha_temporaria"))) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Apenas o Assistente técnico ativo pode alterar seu trabalho.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Somente o Assistente técnico responsável, com a conta ativa, pode alterar estes dados. Se precisar, confira seu acesso com o administrador.");
         }
         String conteudo = escrever(entrada);
         var recibos = jdbc.queryForList("select operacao, conteudo, resposta from comandos_trabalho where ator_id = ? and chave = ?",
@@ -46,7 +46,7 @@ public class ComandosTrabalho {
         if (!recibos.isEmpty()) {
             var recibo = recibos.get(0);
             if (!operacao.equals(recibo.get("operacao")) || !conteudo.equals(recibo.get("conteudo"))) {
-                throw new ApiException(HttpStatus.CONFLICT, "Este comando já foi usado com outro conteúdo.");
+                throw new ApiException(HttpStatus.CONFLICT, "Esta tentativa já foi enviada com outros dados. Confira o que foi salvo antes de iniciar uma nova tentativa.");
             }
             try {
                 return json.readValue((String) recibo.get("resposta"), tipo);

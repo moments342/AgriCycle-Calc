@@ -19,7 +19,7 @@ public class MotorNo2 {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de NO2 nao foi informada.");
+            throw new IllegalArgumentException("Preencha as fontes de nitrogênio e os dados de Amônia necessários ao cálculo de NO2.");
         }
         BigDecimal hectares = No2Math.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = produtividadeTonHa == null ? null
@@ -157,10 +157,10 @@ public class MotorNo2 {
     private List<String> alertas(BigDecimal amoniaTotal, BigDecimal nitrogenioBaseNo2) {
         List<String> alertas = new ArrayList<>();
         if (amoniaTotal.compareTo(No2Math.ZERO) == 0) {
-            alertas.add("Amonia nao foi informada; NO2 foi calculado sem subtracao de NH3 volatilizado.");
+            alertas.add("A Amônia não foi informada. O cálculo de NO2 foi feito sem descontar o nitrogênio volatilizado como NH3. Confira essa ausência antes de usar o resultado.");
         }
         if (nitrogenioBaseNo2.compareTo(No2Math.ZERO) < 0) {
-            alertas.add("Base de nitrogenio para NO2 ficou negativa porque a amonia convertida para N supera o N aplicado; valor preservado para rastreabilidade.");
+            alertas.add("A Amônia convertida em nitrogênio supera o nitrogênio aplicado, deixando a base de NO2 negativa. O valor foi mantido para consulta; confira as quantidades e as unidades informadas.");
         }
         return alertas;
     }

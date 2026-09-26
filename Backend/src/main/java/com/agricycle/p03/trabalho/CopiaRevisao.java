@@ -26,8 +26,8 @@ class CopiaRevisao {
     UUID criar(UsuarioAutenticado usuario, InventariosService.Inventario inventario, InventariosService.Revisao origem, RevisoesController.NovaRevisao comando) {
         var fazenda = fazendas.obter(usuario, inventario.fazendaId());
         var preparacao = comando.preparacao();
-        if (origem == null && preparacao == null) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o período e a organização territorial do novo rascunho vazio.");
-        if (origem != null && preparacao != null) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A correção preserva a preparação da oficial. Confira o contexto depois da cópia.");
+        if (origem == null && preparacao == null) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o período da nova Revisão e escolha se ela será organizada com ou sem Talhões.");
+        if (origem != null && preparacao != null) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A correção deve começar com os dados da Revisão oficial. Confira e atualize as referências depois de criar a cópia.");
         List<UUID> selecionados = new ArrayList<>();
         if (origem != null) origem.contexto().path("talhoes").forEach(t -> selecionados.add(UUID.fromString(t.path("id").asText())));
         else selecionados.addAll(preparacao.talhaoIds());
@@ -66,7 +66,7 @@ class CopiaRevisao {
             ObjectNode documento = json.valueToTree(ciclos.migrarDocumento(original));
             for (var ocupacao : documento.path("ocupacoes")) {
                 UUID par = UUID.fromString(ocupacao.path("cicloId").asText());
-                if (!identidades.containsKey(par)) throw new ApiException(HttpStatus.CONFLICT, "Há uma relação de ocupação fora da Revisão de origem.");
+                if (!identidades.containsKey(par)) throw new ApiException(HttpStatus.CONFLICT, "Uma declaração de ocupação se refere a um Ciclo de outra Revisão. Confira os Ciclos relacionados antes de copiar.");
                 ((ObjectNode) ocupacao).put("cicloId", identidades.get(par).toString());
             }
             jdbc.update("insert into ciclos (id, revisao_id, numero, origem_id, estado, versao, documento_versao, criado_em, atualizado_em) values (?, ?, ?, ?, 'RASCUNHO', 1, 1, ?, ?)", id, destino, r.get("numero"), anterior, agora, agora);

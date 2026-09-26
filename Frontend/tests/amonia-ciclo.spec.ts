@@ -66,7 +66,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Abrir inventário Safra da Amônia", exact: true }).click();
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Amônia · Ciclo 1 · Pendente", exact: true })).toBeVisible();
-  await expect(page.getByText("Ainda não há contribuições numéricas atuais.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
   await expect(page.getByLabel("Quantidade", { exact: true }).nth(2)).toHaveValue("120");
@@ -94,7 +94,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await expect(page.getByText("9,450000 kg NH₃/ha", { exact: true })).toBeVisible();
   await expect(page.getByText("0,683886 kg NH₃/ha", { exact: true })).toBeVisible();
   await expect(page.getByText("16,611429 kg NH₃/ha", { exact: true })).toBeVisible();
-  await expect(page.getByText("Capacidades ainda não integradas", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cálculos ainda não disponíveis", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("previa-amonia.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.reload(); await page.getByRole("button", { name: "Abrir inventário Safra da Amônia", exact: true }).click();

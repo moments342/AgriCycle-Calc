@@ -32,7 +32,7 @@ public class AdminUsuarioService {
     public UsuarioResumo criar(CriarUsuarioCommand command) {
         String email = Usuario.normalizarEmail(command.email());
         if (usuarioRepository.existsByEmail(email)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Ja existe um usuario com este e-mail.");
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail. Confira o cadastro existente ou informe outro endereço.");
         }
         Usuario usuario = new Usuario(
                 command.nome(),
@@ -60,7 +60,7 @@ public class AdminUsuarioService {
 
     private Usuario buscar(UUID id) {
         return usuarioRepository.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Usuario nao encontrado."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos esta conta. Volte à lista de usuários e confira o cadastro."));
     }
 
     public record CriarUsuarioCommand(String nome, String email, String senhaTemporaria, PapelUsuario papel) {

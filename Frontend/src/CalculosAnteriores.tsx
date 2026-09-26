@@ -27,7 +27,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
   const selecionado = useRef(id);
   const titulo = useRef<HTMLHeadingElement>(null);
   const campoBusca = useRef<HTMLInputElement>(null);
-  const confirmarSaida = useCallback(async () => !emExecucao && (!pendente || window.confirm("Descartar as alterações não salvas desta execução?")), [pendente, emExecucao]);
+  const confirmarSaida = useCallback(async () => !emExecucao && (!pendente || window.confirm("Sair sem salvar as alterações desta execução? O que ainda não foi salvo será perdido.")), [pendente, emExecucao]);
   useEffect(() => { guardarSaida(confirmarSaida); return () => guardarSaida(null); }, [guardarSaida, confirmarSaida]);
   useEffect(() => {
     const sair = (e: BeforeUnloadEvent) => { if (pendente || emExecucao) { e.preventDefault(); e.returnValue = ""; } };
@@ -37,7 +37,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
     let ativo = true;
     setCarregando(true); setErro(""); setDados(null);
     const carregar = id ? calculosAnterioresApi.consultar(token, id).then(d => { if (ativo) setDados(d); }) : calculosAnterioresApi.listar(token).then(d => { if (ativo) setItens(d); });
-    carregar.catch(e => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar os cálculos."); }).finally(() => { if (ativo) setCarregando(false); });
+    carregar.catch(e => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar os cálculos. Confira sua conexão e use Tentar novamente."); }).finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
   }, [id, token, tentativa]);
   useEffect(() => { if (!carregando && !editando) (id ? titulo.current : campoBusca.current)?.focus(); }, [carregando, id, editando]);
@@ -59,7 +59,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
     `${i.fazendaNome} ${i.talhaoNome} ${i.dataReferencia} ${tiposAnteriores[i.tipoCalculo]} ${i.id}`.toLocaleLowerCase().includes(busca.toLocaleLowerCase()));
   return <section className="ca-workspace" aria-label="Consulta de cálculos anteriores">
     <div className="ca-toolbar">{id && <button className="mt-text" onClick={() => selecionar("")}>Voltar à lista</button>}<button className="mt-text" onClick={onVoltar}>Voltar a Meu trabalho</button></div>
-    <p className="ca-origin">Acervo P0.3. Os resultados deste percurso são avulsos e não compõem a revisão oficial de um Inventário.</p>
+    <p className="ca-origin">Estes cálculos são registros avulsos. Seus resultados não fazem parte da Revisão oficial de um Inventário.</p>
     {emExecucao && <p role="status">Salvando a execução. Aguarde a confirmação antes de sair.</p>}
     {carregando && <p role="status">Carregando {id ? "registro selecionado" : "cálculos anteriores"}…</p>}
     {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setTentativa(v => v + 1)}>Tentar novamente</button></div>}

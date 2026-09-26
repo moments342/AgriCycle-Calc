@@ -41,6 +41,6 @@ public record ResiduoSolido(UUID id, String tipoResiduo, String versaoReferencia
         }
     }
     private static void texto(String texto, int limite) {
-        if (texto == null || texto.length() > limite) throw new ApiException(HttpStatus.BAD_REQUEST, "Texto da declaração de resíduo ilegível ou muito longo.");
+        if (texto == null || texto.length() > limite) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira o texto da declaração de resíduo e reduza o campo que ultrapassar o limite indicado.");
     }
 }

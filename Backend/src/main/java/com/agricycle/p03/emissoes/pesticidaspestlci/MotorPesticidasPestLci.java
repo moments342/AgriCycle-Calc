@@ -39,7 +39,7 @@ public class MotorPesticidasPestLci {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Pesticidas PestLCI nao foi informada.");
+            throw new IllegalArgumentException("Preencha os resultados externos do PestLCI antes de continuar.");
         }
         BigDecimal hectares = PesticidasPestLciMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividadeTon = PesticidasPestLciMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -48,14 +48,14 @@ public class MotorPesticidasPestLci {
                 ? List.of()
                 : entrada.aplicacoes();
         if (aplicacoesEntrada.isEmpty()) {
-            throw new IllegalArgumentException("Informe pelo menos uma aplicacao de pesticida para calcular PestLCI.");
+            throw new IllegalArgumentException("Adicione pelo menos uma aplicação de defensivo com resultados do PestLCI.");
         }
         validarNaoNegativos(aplicacoesEntrada);
 
         BigDecimal fatorRegional = fatorRegional(entrada.unidadeTerritorialRegional());
         List<String> alertas = new ArrayList<>();
         if (!temUnidadeRegional(entrada.unidadeTerritorialRegional())) {
-            alertas.add("Unidade territorial regional nao informada; fator PestLCI regional ficou zero como no [Select] da planilha.");
+            alertas.add("A região não foi informada e o fator regional do PestLCI ficou em zero pela regra desta referência. Esse zero não comprova ausência de emissões. Selecione a região e confira os resultados externos.");
         }
 
         List<PesticidaPestLciResultado> aplicacoes = new ArrayList<>();
@@ -70,7 +70,7 @@ public class MotorPesticidasPestLci {
             );
             aplicacoes.add(resultadoAplicacao);
             if (resultadoAplicacao.totalKgHa().compareTo(PesticidasPestLciMath.ZERO) == 0) {
-                alertas.add("Pesticida " + nomePesticida(aplicacao) + " resultou zero; verifique unidade territorial e valores PestLCI importados.");
+                alertas.add("Pesticida " + nomePesticida(aplicacao) + " resultou em zero. Confira a região, as unidades e os valores importados do PestLCI antes de interpretar esse resultado.");
             }
         }
 

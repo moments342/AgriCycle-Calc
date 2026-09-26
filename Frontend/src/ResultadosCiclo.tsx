@@ -35,7 +35,7 @@ import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados
 import { OrigemOperacoes, ResultadoOperacoes } from "./OperacoesResultados";
 import type { OperacoesAgricolasResultado } from "./types";
 
-const mensagem = (e: unknown) => e instanceof Error ? e.message : "A confirmação não chegou. Repita para confirmar o mesmo comando.";
+const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemos a confirmação. Mantenha esta tela aberta e confirme novamente para conferir o resultado da mesma tentativa.";
 const numero = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
   ? valor.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 }) : "não disponível";
 const numeroMedida = (valor: number | Medida | null | undefined) => numero(valorNumerico(valor));
@@ -57,15 +57,15 @@ const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEAC
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
   CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", METAIS_PESADOS: "Metais pesados" };
 const rotulosBloqueio: Record<string, string> = {
-  CONTRIBUICOES_NAO_VALIDADAS: "Há contribuições com mapeamento ou dados ainda não validados.",
+  CONTRIBUICOES_NAO_VALIDADAS: "Alguns resultados ainda precisam ter seus dados e destinos conferidos. Revise os itens indicados antes de finalizar.",
   MOTORES_DESATUALIZADOS: "Há resultados calculados com dados anteriores, separados dos totais.",
   MAPEAMENTO_PESTLCI_PENDENTE: "PestLCI: o mapeamento de solo e água da referência é incompatível. Os diagnósticos estão separados das contribuições válidas e impedem a publicação.",
-  MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser recalculado para aplicar o mapeamento em kg. Reabra e conclua novamente o Ciclo.",
-  CAPACIDADES_NAO_INTEGRADAS: "Há capacidades de cálculo ainda não integradas.",
+  MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser atualizado para apresentar a quantidade em kg. Reabra e conclua novamente o Ciclo.",
+  CAPACIDADES_NAO_INTEGRADAS: "Alguns cálculos ainda não estão disponíveis neste fluxo. Confira quais itens ficaram de fora antes de usar os resultados.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
-  MOTORES_PENDENTES: "Há motores aguardando dados ou resultado.",
+  MOTORES_PENDENTES: "Alguns cálculos ainda precisam de dados ou de resultados de outros cálculos. Confira as pendências indicadas.",
   SEM_CONTRIBUICOES_NUMERICAS: "Nenhuma contribuição numérica atual está disponível.",
-  MOTOR_COM_ERRO: "Um motor terminou com erro determinístico.",
+  MOTOR_COM_ERRO: "Um cálculo não pôde ser concluído com os dados informados. Confira a orientação do resultado e corrija os dados antes de recalcular.",
 };
 const medidasAplicacao: Record<string, string> = { doseKgHa: "Dose (kg produto/ha)", quantidadeKgHa: "Massa (kg/ha)", fracaoNitrogenio: "Teor de N (kg N/kg produto)",
   fracaoP2o5: "Teor de P₂O₅ (kg/kg produto)", fracaoK2o: "Teor de K₂O (kg/kg produto)", kgNHa: "Nitrogênio (kg N/ha)", fatorGNh3PorKgN: "Fator (g NH₃/kg N)",
@@ -84,7 +84,7 @@ function situacaoDependencia(situacao: string) {
 }
 
 export function textoBloqueio(codigo: string) {
-  return rotulosBloqueio[codigo] || "Há um bloqueio de publicação que precisa de revisão.";
+  return rotulosBloqueio[codigo] || "Ainda há um impedimento para finalizar os resultados. Confira os itens indicados e resolva as pendências.";
 }
 
 export function ConclusaoCiclo({ controle }: { controle: ControleConclusaoCiclo }) {
@@ -94,8 +94,8 @@ export function ConclusaoCiclo({ controle }: { controle: ControleConclusaoCiclo 
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
     {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar}>
       <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {ciclo.documento.area.valor} ha · {(ciclo.producaoTotal ?? ciclo.documento.producao).valor} {(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas.</p>
-      <p>Confira as aplicações. O Documento ficará somente leitura após a conclusão. Os cálculos aplicáveis usam as aplicações e os contextos salvos. NO₂ usa o resultado atual de Amônia; N₂O usa Amônia e nitrato. Resultados independentes permanecem disponíveis quando uma dependência está bloqueada.</p>
-      {erro && <div role="alert" className="mt-error">{erro}{conflito && <p>Feche esta janela, volte aos Ciclos e reabra para conferir as versões atuais.</p>}</div>}
+      <p>Confira as aplicações antes de concluir. Depois da conclusão, os dados do Ciclo ficarão disponíveis apenas para consulta. Os cálculos usam os dados e as referências salvos. NO₂ precisa do resultado atual de Amônia; N₂O precisa de Amônia e nitrato. Uma pendência nesses cálculos não impede os resultados que não dependem deles.</p>
+      {erro && <div role="alert" className="mt-error">{erro}{conflito && <p>Feche esta janela e reabra o Ciclo pela lista para conferir os dados mais recentes antes de concluir.</p>}</div>}
       <div className="mt-actions"><button disabled={ocupado} onClick={fechar}>Voltar ao preenchimento</button><button className="mt-primary" disabled={ocupado || conflito} onClick={() => void confirmar()}>{ocupado ? "Concluindo…" : "Confirmar conclusão"}</button></div>
     </Dialogo>}
   </div>;
@@ -122,7 +122,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
     {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{!registro.preparacaoEntrega.preparacaoCompleta && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
-    {dados && <>{!dados.contribuicoes.length && <p>Ainda não há contribuições numéricas atuais.</p>}
+    {dados && <>{!dados.contribuicoes.length && <p>Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.</p>}
       {!finalizada && <div className="mt-preview-filters">
         <label>Filtrar por Ciclo<select disabled={qualidade} value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{dados.resumoCiclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero} · {c.nome}</option>)}</select></label>
         <label>Filtrar por origem<select disabled={qualidade} value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{Object.entries(nomesMotor).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="DECLARACOES">Declarações</option></select></label>
@@ -137,7 +137,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
       {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
       <PreviaResiduos dados={dados} />
       {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={dados.contribuicoes} />)}
-      <section className="mt-cycle-pending"><h3>Capacidades ainda não integradas</h3>{dados.capacidadesNaoIntegradas.length
+      <section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3>{dados.capacidadesNaoIntegradas.length
         ? <><p>As capacidades abaixo continuam pendentes e impedem tratar esta Revisão como completa.</p><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></>
         : <p>Nenhuma capacidade adicional está pendente no grafo atual.</p>}</section>
       {!!dados.bloqueiosPublicacao.length && <section className="mt-cycle-pending" aria-label="Bloqueios da publicação"><h3>Bloqueios da publicação</h3><ul>{dados.bloqueiosPublicacao.map(b => <li key={b}>{textoBloqueio(b)}</li>)}</ul></section>}
@@ -171,7 +171,7 @@ function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
 export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {
   const linhas = contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : [];
   return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
-    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Resultado calculado sem contribuição numérica atual. Confira o bloqueio e a origem antes de publicar.</p>)}
+    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Este cálculo tem um resultado, mas ele ainda não pode entrar nos totais. Confira as pendências e os dados usados antes de publicar.</p>)}
     {motor === "OPERACOES_AGRICOLAS" && <ResultadoOperacoes resultado={resultado as OperacoesAgricolasResultado} contribuicoes={linhas} />}
     {motor === "PESTICIDAS_PESTLCI" && <ResultadoPestLci resultado={resultado as PestLciResultadoCiclo} />}
     {motor === "AMONIA" && <ResumoAmonia resultado={resultado as AmoniaResultadoCiclo} />}
@@ -199,7 +199,7 @@ function ContribuicoesResultado({ motor, contribuicoes }: { motor: MotorCiclo; c
     <section aria-label="Contribuições por substância e compartimento">
       <h4>Contribuições por substância e compartimento</h4>
       {canonicas.length ? <dl className="mt-result-components">{canonicas.map((item, index) => <LinhaContribuicao key={item.id || `${item.codigoFluxo}-${index}`} contribuicao={item} />)}</dl>
-        : <p className="mt-result-pending">Não há contribuição canônica atual para este resultado.</p>}
+        : <p className="mt-result-pending">Este resultado ainda não possui um valor validado para os totais.</p>}
     </section>
   </>;
 }
@@ -253,7 +253,7 @@ function humanizarCodigo(valor: string) {
 }
 
 function ResumoAmonia({ resultado }: { resultado: AmoniaResultadoCiclo }) {
-  return <><p>Emissão de amônia para o ar. As parcelas abaixo já compõem o total canônico.</p><p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha · {numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto</p>
+  return <><p>Emissão de amônia para o ar. As parcelas abaixo já estão incluídas no total apresentado.</p><p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha · {numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto</p>
     <h4>Componentes de diagnóstico</h4><dl className="mt-result-components">
       <div><dt>Fertilizantes minerais</dt><dd>{numero(resultado.componentes.fertilizantesMineraisKgNh3Ha)} kg NH₃/ha</dd></div>
       <div><dt>Esterco</dt><dd>{numero(resultado.componentes.manureKgNh3Ha)} kg NH₃/ha</dd></div>
@@ -379,7 +379,7 @@ function ResumoBiomassa({ resultado, composicoesLegadas, temContribuicoesCanonic
       <div><dt>Categoria dos fatores</dt><dd>{rotuloBiomassa(resultado.nomeCategoriaFatorEmissao, resultado.categoriaFatorEmissao)}</dd></div>
       <div><dt>Fração de combustão</dt><dd>{resultado.fatorCombustao == null ? "Varia por Talhão; consulte os recortes" : numero(resultado.fatorCombustao)}</dd></div>
     </dl>
-    {!temContribuicoesCanonicas && <p className="mt-result-pending">As contribuições por espécie ainda não chegaram; os valores brutos calculados aparecem nos detalhes do cálculo.</p>}
+    {!temContribuicoesCanonicas && <p className="mt-result-pending">Os valores por substância ainda não estão disponíveis nos totais. Consulte os valores calculados nos detalhes abaixo.</p>}
     <DetalhesBiomassa detalhes={resultado.detalhes} alertas={resultado.alertas} mostrarEmissoes={!temContribuicoesCanonicas} emissoes={emissoes} />
     <ComposicoesLegadasBiomassa composicoes={composicoesLegadas} />
   </>;
@@ -399,7 +399,7 @@ function ComposicoesLegadasBiomassa({ composicoes }: { composicoes?: Composicoes
       <h5>{item.nome}</h5>
       {item.dados.reconciliacao && <ReconciliacaoLegada dados={item.dados.reconciliacao} />}
       <p>Regra preservada: {item.regra} · {situacaoComposicao(item.dados.situacao)}.</p>
-      {item.dados.situacao === "PENDENTE" && <p className="mt-result-pending">A composição aguarda todas as contribuições de origem e não possui saída composta publicada.</p>}
+      {item.dados.situacao === "PENDENTE" && <p className="mt-result-pending">Ainda faltam resultados necessários para apresentar esta composição. Confira os cálculos de origem.</p>}
       {item.dados.alerta && <p className="mt-result-pending">{item.dados.alerta}</p>}
       {item.dados.somaNumericaLegada != null && <p>Soma numérica da fórmula legada: {numero(item.dados.somaNumericaLegada)}. Valor diagnóstico, sem unidade ambiental comum; não entra nos totais.</p>}
       {!!item.dados.componentes.length && <dl className="mt-result-details">{item.dados.componentes.map((componente, index) => <div key={`${componente.snapshotId || componente.codigoFluxo || componente.motor || "origem"}-${index}`}>
@@ -448,7 +448,7 @@ function rotuloOrigemComposicao(origem: string) {
 
 function DetalhesBiomassa({ detalhes, alertas, mostrarEmissoes, emissoes }: { detalhes?: BiomassaQueimadaResultado["detalhes"]; alertas?: string[]; mostrarEmissoes: boolean; emissoes: BiomassaQueimadaResultado["emissoes"] }) {
   return <>{(detalhes?.length || mostrarEmissoes) ? <details className="mt-result-details"><summary>Detalhes diagnósticos da queima</summary>
-    <p>As parcelas abaixo explicam os fluxos e não são somadas novamente como contribuições canônicas.</p>
+    <p>As parcelas abaixo explicam os fluxos e não são somadas novamente aos totais.</p>
     {mostrarEmissoes && <dl className="mt-result-components">
       <div><dt>CO₂ biogênico</dt><dd>{numero(emissoes.co2BiogenicoKg)} kg CO₂</dd></div>
       <div><dt>CO</dt><dd>{numero(emissoes.coKg)} kg CO</dd></div>
@@ -741,7 +741,7 @@ function ResultadosPorRecorte({ snapshot }: { snapshot: SnapshotCiclo }) {
   const etapas = snapshot.documento?.etapas ?? [];
   if (!recortes.some(r => r.talhaoId) && recortes.length < 2) return null;
   return <details className="mt-result-origin"><summary>Resultados por recorte</summary>
-    <p>{snapshot.situacao === "COM_ERRO" ? "Esta tentativa falhou. Os resultados locais abaixo são históricos e não formam contribuição na prévia." : "Estas parcelas compõem o total do Ciclo. A consolidação soma as massas e recalcula as intensidades."}</p>
+    <p>{snapshot.situacao === "COM_ERRO" ? "Este cálculo não foi concluído. Os valores abaixo ficam apenas no histórico e não entram nos totais da prévia. Confira o motivo antes de recalcular." : "Estas parcelas compõem o total do Ciclo. A consolidação soma as massas e recalcula as intensidades."}</p>
     {recortes.map((recorte, i) => {
       const talhao = talhoes.find(t => t.id === recorte.talhaoId);
       const etapa = etapas.find(e => e.id === recorte.etapaId);

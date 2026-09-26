@@ -426,7 +426,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "chaveIdempotente", UUID.randomUUID()
         ));
         assertThat(salvo.path("pendencias")).anySatisfy(p ->
-                assertThat(p.path("mensagem").asText()).contains("entradas genéricas"));
+                assertThat(p.path("mensagem").asText()).contains("combustíveis ou operações nas entradas da etapa"));
         assertThat(postResponse(cicloPath + "/conclusao", token, Map.of(
                 "versaoEsperada", 2,
                 "revisaoVersaoEsperada", 3,

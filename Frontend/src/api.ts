@@ -1,3 +1,4 @@
+import { enviarPedido, mensagemDaResposta, lerResposta } from "./mensagensHttp";
 import type {
   CadastroEmissao,
   Cultura,
@@ -30,18 +31,12 @@ async function request<T>(path: string, options: RequestInit & { token?: string 
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const response = await enviarPedido(`${API_URL}${path}`, { ...options, headers });
   if (!response.ok) {
-    const text = await response.text();
-    try {
-      const parsed = JSON.parse(text) as { message?: string };
-      throw new Error(parsed.message ?? "Nao foi possivel concluir a operacao.");
-    } catch {
-      throw new Error(text || "Nao foi possivel concluir a operacao.");
-    }
+    throw new Error(await mensagemDaResposta(response));
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return lerResposta<T>(response);
 }
 
 export const api = {

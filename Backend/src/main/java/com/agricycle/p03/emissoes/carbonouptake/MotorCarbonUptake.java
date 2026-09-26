@@ -18,7 +18,7 @@ public class MotorCarbonUptake {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Carbon Uptake nao foi informada.");
+            throw new IllegalArgumentException("Preencha os dados de produção para calcular a remoção de carbono.");
         }
         BigDecimal hectares = CarbonUptakeMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = CarbonUptakeMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -73,7 +73,7 @@ public class MotorCarbonUptake {
             return new FracaoComOrigem(CarbonUptakeMath.exigirFracaoAteUm(manual, "fracaoMateriaSecaManual"), "MANUAL");
         }
         if (entrada.culturaFcr() == null) {
-            throw new IllegalArgumentException("Informe a fracao de materia seca manual ou uma cultura FCR para Carbon Uptake.");
+            throw new IllegalArgumentException("Informe a fração de matéria seca ou selecione uma cultura com dados de referência disponíveis para calcular a remoção de carbono.");
         }
         return new FracaoComOrigem(entrada.culturaFcr().getFracaoMateriaSeca(), "FCR_DATA");
     }

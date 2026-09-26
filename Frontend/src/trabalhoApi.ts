@@ -1,4 +1,5 @@
 import { API_URL } from "./api";
+import { enviarPedido, mensagemDaResposta, lerResposta } from "./mensagensHttp";
 
 export type Projeto = { id: string; responsavelId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean };
 export type Regiao = { id: string; nome: string; nivel: string; nomeCanonico: string; versaoCatalogo: string };
@@ -30,19 +31,18 @@ export class ErroTrabalho extends Error {
 }
 
 export async function solicitar<T>(token: string, path: string, method = "GET", data?: unknown): Promise<T> {
-  const response = await fetch(`${API_URL}/api/trabalho${path}`, {
+  const response = await enviarPedido(`${API_URL}/api/trabalho${path}`, {
     method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      const sessao = await fetch(`${API_URL}/api/autenticacao/sessao`, { headers: { Authorization: `Bearer ${token}` } });
-      if (sessao.status === 401 || sessao.status === 403) window.dispatchEvent(new Event("agricycle-sessao-expirada"));
+      const sessao = await enviarPedido(`${API_URL}/api/autenticacao/sessao`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+      if (sessao?.status === 401 || sessao?.status === 403) window.dispatchEvent(new Event("agricycle-sessao-expirada"));
     }
-    const erro = await response.json().catch(() => ({}));
-    throw new ErroTrabalho(response.status, erro.message || "Não foi possível concluir a operação. Tente novamente.");
+    throw new ErroTrabalho(response.status, await mensagemDaResposta(response));
   }
-  return response.json();
+  return lerResposta<T>(response);
 }
 
 export const trabalhoApi = {

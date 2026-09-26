@@ -34,7 +34,7 @@ public class MotorNitrateLeaching {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Nitrate Leaching nao foi informada.");
+            throw new IllegalArgumentException("Preencha os dados de água, solo e nitrogênio necessários ao cálculo de lixiviação de nitrato.");
         }
         BigDecimal hectares = NitrateLeachingMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = NitrateLeachingMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -285,18 +285,19 @@ public class MotorNitrateLeaching {
     ) {
         List<String> alertas = new ArrayList<>();
         if (argila.compareTo(NitrateLeachingMath.ZERO) == 0 || profundidadeRaiz.compareTo(NitrateLeachingMath.ZERO) == 0) {
-            alertas.add("Lixiviacao direta ficou zero porque argila ou profundidade efetiva de raiz esta zero.");
+            alertas.add("A lixiviação direta ficou em zero porque o teor de argila ou a profundidade efetiva das raízes está em zero. Confira esses dados antes de usar o resultado.");
         }
         if ("NAO_INFORMADO".equals(fcr.origem())) {
-            alertas.add("Nitrogenio em residuos de cultura ficou zero; informe kg N/ha diretamente ou dados FCR da cultura.");
+            alertas.add("O nitrogênio dos resíduos da cultura ficou em zero. Confira esse resultado; você pode informar o nitrogênio em kg N/ha ou completar os dados de resíduos da cultura (FCR).");
         }
         if (nitratoDireto.compareTo(NitrateLeachingMath.ZERO) < 0) {
-            alertas.add("Lixiviacao direta resultou negativa pela formula SQCB-NO3; valor mantido para preservar a formula rastreada.");
+            alertas.add("A fórmula SQCB-NO3 gerou uma lixiviação direta negativa. O valor foi mantido conforme o método; confira os dados de solo, água e nitrogênio antes de interpretar o resultado.");
         }
         if (entrada.suprimentoNitrogenioManualKgNHa() == null
                 && (NitrateLeachingMath.zeroSeNulo(entrada.filterCakeKgNHa()).compareTo(NitrateLeachingMath.ZERO) > 0
                 || NitrateLeachingMath.zeroSeNulo(entrada.vinhacaKgNHa()).compareTo(NitrateLeachingMath.ZERO) > 0)) {
-            alertas.add("Torta de filtro e vinhaça usam o coeficiente 0.6 da planilha de referência, BR - Calc!C811, aplicado em F68.");
+            // Proveniência: coeficiente BR - Calc!C811, aplicado em F68; mantido sem expor células no aviso agrícola.
+            alertas.add("Para torta de filtro e vinhaça, o cálculo usa o coeficiente 0,6 previsto no método de referência. Considere essa regra ao interpretar o nitrogênio disponível.");
         }
         return alertas;
     }

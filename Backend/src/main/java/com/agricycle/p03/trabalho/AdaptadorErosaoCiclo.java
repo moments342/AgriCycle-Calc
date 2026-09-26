@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.RotulosCampos;
+
 import com.agricycle.p03.emissoes.fosforoagua.EntradaFosforoAguaRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -21,7 +23,7 @@ class AdaptadorErosaoCiclo {
     record Plano(BigDecimal areaHa, BigDecimal producaoTon, List<Recorte> recortes, ObjectNode adaptacao) { }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
-        if (documento.erosao() == null) throw bloquear("Informe o contexto de erosão: medição ou fatores regionais.");
+        if (documento.erosao() == null) throw bloquear("Informe a medição de solo erodido ou confirme o uso dos fatores regionais na seção Erosão.");
         BigDecimal area = AdaptadorCarbonoComum.positivo(documento.area(), "Área");
         BigDecimal producao = AdaptadorCarbonoComum.positivoToneladas(documento.producaoTotal());
         List<Recorte> recortes = new java.util.ArrayList<>();
@@ -31,7 +33,7 @@ class AdaptadorErosaoCiclo {
             var ids = documento.erosao().recortes().stream().map(ErosaoAgricola.Recorte::talhaoId).toList();
             if (!"COM_TALHOES".equals(revisao.modoTerritorial()) || ids.isEmpty()
                     || !new java.util.HashSet<>(ids).equals(new java.util.HashSet<>(documento.talhaoIds())))
-                throw bloquear("Informe a erosão de todos os Talhões ocupados, sem recortes fora do Ciclo.");
+                throw bloquear("Informe a erosão de todos os Talhões participantes. Retire os registros de Talhões que não fazem parte deste Ciclo.");
             for (var recorte : documento.erosao().recortes()) {
                 var parcela = documento.areasTalhoes().stream().filter(a -> a.talhaoId().equals(recorte.talhaoId())).findFirst()
                         .orElseThrow(() -> bloquear("Recorte de erosão sem área ocupada."));
@@ -139,9 +141,9 @@ class AdaptadorErosaoCiclo {
         };
     }
     static BigDecimal decimal(DocumentoAgricola.Medida medida, String campo) {
-        if (medida == null) throw bloquear("Informe " + campo + ".");
+        if (medida == null) throw bloquear("Informe " + RotulosCampos.nome(campo) + ".");
         BigDecimal valor = AdaptadorAmoniaCiclo.decimal(medida.valor(), campo);
-        if (valor.scale() > medida.escala()) throw bloquear(campo + " excede a escala decimal declarada.");
+        if (valor.scale() > medida.escala()) throw bloquear(RotulosCampos.nome(campo) + ": confira a quantidade de casas decimais indicada no formulário.");
         return valor;
     }
     private void origem(ArrayNode origens, String campo, BigDecimal valor, String unidade, String fonte) {

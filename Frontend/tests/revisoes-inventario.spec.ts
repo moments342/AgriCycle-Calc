@@ -92,7 +92,7 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveValue("Caderno original preservado");
   await page.getByLabel("Fonte dos dados", { exact: true }).fill("Caderno da revisão corretiva");
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
-  await expect(page.getByText("Ainda não há contribuições numéricas atuais.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ver Resultado oficial", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retomar rascunho", exact: true }).click();

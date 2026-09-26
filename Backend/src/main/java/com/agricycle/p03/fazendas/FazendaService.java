@@ -33,14 +33,14 @@ public class FazendaService {
 
     public Fazenda buscarDoUsuario(UUID usuarioId, UUID fazendaId) {
         return fazendaRepository.findByIdAndUsuarioId(fazendaId, usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Fazenda nao encontrada."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos esta Fazenda. Volte à lista e confira o cadastro."));
     }
 
     @Transactional
     public Fazenda criar(UUID usuarioId, FazendaCommand command) {
         validarArea(command.hectaresTotais(), command.hectaresProdutivos());
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Usuario nao encontrado."));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Não encontramos esta conta. Volte à lista de usuários e confira o cadastro."));
         return fazendaRepository.save(new Fazenda(
                 usuario,
                 command.nome(),
@@ -60,7 +60,7 @@ public class FazendaService {
                 .map(Talhao::getHectares)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (areaTalhoes.compareTo(command.hectaresProdutivos()) > 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "A area dos talhoes ativos ultrapassa os hectares produtivos informados.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A área produtiva informada é menor que a soma dos Talhões ativos. Confira as áreas antes de salvar.");
         }
         fazenda.atualizar(command.nome(), command.hectaresTotais(), command.hectaresProdutivos(), command.produtividadeTonHa(), command.localizacao());
         return fazendaRepository.save(fazenda);
@@ -75,7 +75,7 @@ public class FazendaService {
 
     private void validarArea(BigDecimal hectaresTotais, BigDecimal hectaresProdutivos) {
         if (hectaresProdutivos.compareTo(hectaresTotais) > 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Hectares produtivos nao podem ultrapassar hectares totais.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A área produtiva não pode ser maior que a área total da Fazenda. Confira os dois valores em hectares.");
         }
     }
 

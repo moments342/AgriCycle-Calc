@@ -12,7 +12,7 @@ import { estadosRevisao } from "./revisoesApi";
 
 const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
-const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 const fatorRegional = (fatores: Record<string, string>, ...nomes: string[]) => nomes.map(nome => fatores[nome]).find(valor => valor !== undefined && valor !== "") || null;
 const exibirFator = (fatores: Record<string, string>, unidade: string, ...nomes: string[]) => {
   const valor = fatorRegional(fatores, ...nomes);
@@ -131,7 +131,7 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   async function salvar(event: React.FormEvent) {
     event.preventDefault(); if (conflito) return;
     setErro(""); setExibirErroSelecao(false);
-    if (dataFinal < dataInicial) { setErro("A data final deve ser igual ou posterior à inicial."); return; }
+    if (dataFinal < dataInicial) { setErro("A data final está antes da data inicial. Confira as duas datas; o período pode começar e terminar no mesmo dia."); return; }
     if (modo === "COM_TALHOES" && !selecionados.length) { setExibirErroSelecao(true); return; }
     const solo = soloComValores({ ph, fonte: fontePh,
       ...(teorArgila ? { teorArgilaPercentual: { valor: teorArgila, unidade: "%", fonte: fonteArgila } } : {}),

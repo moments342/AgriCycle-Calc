@@ -22,7 +22,7 @@ export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado 
   async function comparar() {
     setOcupado(true); setErro(""); setComparacao(null);
     try { setComparacao(await trabalhoApi.compararContexto(token, revisaoId)); setConflito(false); }
-    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível comparar o contexto."); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível comparar os dados atuais com os desta Revisão. Confira sua conexão e tente novamente."); }
     finally { setOcupado(false); }
   }
   async function adotar() {
@@ -31,7 +31,7 @@ export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado 
     try {
       const revisao = await trabalhoApi.adotarContexto(token, revisaoId, comando({ versaoEsperada: comparacao.versaoEsperada, comparacao: comparacao.comparacao }));
       onAdotado(revisao); setAberto(false);
-    } catch (e) { setErro(e instanceof Error ? e.message : "A confirmação não chegou. Tente novamente."); setConflito(e instanceof ErroTrabalho && e.status === 409); }
+    } catch (e) { setErro(e instanceof Error ? e.message : "Não recebemos a confirmação. Mantenha esta tela aberta e tente novamente para conferir o resultado da mesma tentativa."); setConflito(e instanceof ErroTrabalho && e.status === 409); }
     finally { setOcupado(false); }
   }
   return <>

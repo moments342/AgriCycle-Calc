@@ -172,7 +172,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, fertilizantes = [],
       setIntakes(createInitialEmissionIntakes());
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel iniciar o cadastro.");
+      setErro(error instanceof Error ? error.message : "Não foi possível iniciar o cadastro. Confira sua conexão e tente novamente.");
     }
   }
 
@@ -189,7 +189,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, fertilizantes = [],
       setCadastro(resultado.cadastro);
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel calcular.");
+      setErro(error instanceof Error ? error.message : "Não foi possível confirmar o cálculo. Confira os dados e tente novamente.");
     }
   }
 
@@ -2148,7 +2148,7 @@ function renderResultadoCalculado(renderer: EmissionResultRenderer): EmissionRec
 
 function renderResiduosSolidosSummary(cadastro: CadastroEmissao) {
   const entrada = cadastro.entradaResiduosSolidos;
-  if (!entrada) return <small>Dado de residuos solidos ainda nao registrado.</small>;
+  if (!entrada) return <small>Os resíduos sólidos ainda não foram registrados.</small>;
   return (
     <>
       <small>

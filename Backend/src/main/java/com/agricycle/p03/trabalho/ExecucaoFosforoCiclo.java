@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua;
 import com.agricycle.p03.emissoes.fosforoagua.FosforoAguaResultado;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,7 +43,7 @@ class ExecucaoFosforoCiclo {
                     porHa, total, porTon, List.of(), List.of("Fatores e medições preservados por Talhão."));
             return new ExecucaoMotorCiclo("FOSFORO_AGUA", MotorFosforoAgua.VERSAO, plano.adaptacao(), subexecucoes, resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException erro) {
-            return new ExecucaoMotorCiclo("FOSFORO_AGUA", MotorFosforoAgua.VERSAO, plano.adaptacao(), subexecucoes, null, erro.getMessage(), true);
+            return new ExecucaoMotorCiclo("FOSFORO_AGUA", MotorFosforoAgua.VERSAO, plano.adaptacao(), subexecucoes, null, MensagemCalculo.de(erro), true);
         }
     }
     private FosforoAguaResultado normalizar(FosforoAguaResultado r, BigDecimal porTonelada) {

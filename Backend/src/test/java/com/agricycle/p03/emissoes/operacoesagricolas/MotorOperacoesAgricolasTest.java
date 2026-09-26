@@ -171,7 +171,7 @@ class MotorOperacoesAgricolasTest {
                 new BigDecimal("10")
         ))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("rendimentoOperacional");
+                .hasMessageContaining("Rendimento operacional");
     }
 
     @ParameterizedTest
@@ -195,16 +195,16 @@ class MotorOperacoesAgricolasTest {
                 new BigDecimal("10")
         ))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("fracaoBiodiesel");
+                .hasMessageContaining("Fração de biodiesel");
     }
 
     private static Stream<Arguments> operacoesInvalidas() {
         return Stream.of(
-                Arguments.of(operacao(null, TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, BigDecimal.ONE), "nomeOperacao"),
-                Arguments.of(operacao("Plantio", null, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, BigDecimal.ONE), "tier"),
-                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, null, BigDecimal.ZERO, BigDecimal.ONE), "unidadeConsumo"),
-                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, new BigDecimal("1.1"), BigDecimal.ONE), "fracaoBiodiesel"),
-                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, new BigDecimal("-0.1")), "fatorAlocacao")
+                Arguments.of(operacao(null, TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, BigDecimal.ONE), "nome da operação"),
+                Arguments.of(operacao("Plantio", null, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, BigDecimal.ONE), "Tier 2 ou Tier 3"),
+                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, null, BigDecimal.ZERO, BigDecimal.ONE), "unidade do consumo"),
+                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, new BigDecimal("1.1"), BigDecimal.ONE), "Fração de biodiesel"),
+                Arguments.of(operacao("Plantio", TierOperacaoAgricola.TIER_2, UnidadeConsumoCombustivel.L_HA, BigDecimal.ZERO, new BigDecimal("-0.1")), "Fator de alocação")
         );
     }
 

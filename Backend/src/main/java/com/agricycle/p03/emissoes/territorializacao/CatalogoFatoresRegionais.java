@@ -46,7 +46,7 @@ public final class CatalogoFatoresRegionais {
     public BigDecimal exigirFator(String nome, FatorRegional fator) {
         return buscar(nome)
                 .map(unidade -> unidade.fator(fator))
-                .orElseThrow(() -> new IllegalArgumentException("Unidade territorial regional nao encontrada: " + nome));
+                .orElseThrow(() -> new IllegalArgumentException("Não encontramos a região selecionada: " + nome + ". Escolha uma região disponível no catálogo."));
     }
 
     public Collection<UnidadeTerritorialRegional> unidades() {

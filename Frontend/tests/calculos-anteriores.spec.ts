@@ -131,7 +131,7 @@ test("confirma aplicações de amônia e não substitui um registro indisponíve
   expect(detalhe.historico[1].entrada.vinhacas[0].nitrogenioTotalKgNM3).toBeNull();
   expect(Number(detalhe.historico[1].resultado.totalKgNh3Ha)).toBe(16.611429);
   await page.goto(`/#calculos-anteriores/${randomUUID()}`);
-  await expect(page.getByRole("alert")).toContainText("Cálculo anterior não encontrado ou sem acesso");
+  await expect(page.getByRole("alert")).toContainText("Não encontramos este cálculo anterior");
   await expect(page.getByRole("button", { name: "Preparar nova execução" })).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar à lista" }).click();
   await expect(page.getByRole("button", { name: "Consultar Boa Vista", exact: true })).toBeVisible();

@@ -3,7 +3,7 @@ import { ciclosApi, type Ciclo, type DocumentoAgricola } from "./ciclosApi";
 import { ErroTrabalho } from "./trabalhoApi";
 import { useRascunhoCiclo } from "./useRascunhoCiclo";
 
-const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "A confirmação não chegou. Repita para confirmar o mesmo comando.";
+const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não recebemos a confirmação. Mantenha esta tela aberta e confirme novamente para conferir o resultado da mesma tentativa.";
 
 const temNitrogenioTotalEsterco = (documento: DocumentoAgricola) => documento.etapas.some(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]
   .some(entrada => entrada.esterco?.percentualN !== undefined || entrada.esterco?.fonte !== undefined));
@@ -53,7 +53,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     const salvo = await rascunho.salvar();
     await pontoExecutando.current;
     if (retomadaPendente()) {
-      setErroRetomada("A seção visitada não foi confirmada. Confirme a seção atual antes de sair para retomar neste mesmo ponto.");
+      setErroRetomada("Ainda não confirmamos onde você parou. Use Confirmar seção atual antes de sair para conseguir retomar daqui.");
       return false;
     }
     return salvo && !pendente.current;
@@ -77,7 +77,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
         if (!await rascunho.salvar()) return;
         ponto.current = await ciclosApi.retomar(token, inicial.id, { subsecao: proxima, versaoEsperada: ponto.current.versao, chaveIdempotente: crypto.randomUUID() });
         setErroRetomada("");
-      } catch (error) { setErroRetomada("A seção visitada não foi confirmada. " + mensagem(error)); }
+      } catch (error) { setErroRetomada("Ainda não confirmamos onde você parou. " + mensagem(error)); }
     });
     pontoExecutando.current = trabalho;
     await trabalho;
@@ -122,7 +122,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
       setMensagemCopia(mensagem(error));
       if (error instanceof ErroTrabalho && error.status === 409) {
         copiaPendente.current = null; setDestinos([]); setDestinoId("");
-        setMensagemCopia("A origem ou o destino mudou. Volte aos Ciclos e reabra o preenchimento para conferir antes de copiar novamente.");
+        setMensagemCopia("A origem ou o destino da cópia mudou. Volte aos Ciclos, confira os dados atualizados e escolha novamente a etapa e o destino.");
       }
     } finally { setCopiando(false); }
   }
@@ -136,7 +136,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
       const ciclo = rascunho.confirmadoAtual(), revisao = await ciclosApi.listar(token, ciclo.revisaoId);
       const servidor = revisao.ciclos.find(c => c.id === ciclo.id);
       if (!servidor || servidor.versao !== ciclo.versao || servidor.estado !== "RASCUNHO")
-        throw new Error("O Ciclo mudou. Volte aos Ciclos e reabra para conferir antes de concluir.");
+        throw new Error("O Ciclo mudou desde que você abriu esta tela. Volte à lista, reabra o preenchimento e confira os dados antes de concluir.");
       setPreparado({ ciclo, comando: { versaoEsperada: ciclo.versao, revisaoVersaoEsperada: revisao.revisaoVersao, chaveIdempotente: crypto.randomUUID() } });
       setConflitoConclusao(false); setAberto(true);
     } catch (error) { setErroConclusao(mensagem(error)); } finally { setOcupado(false); }

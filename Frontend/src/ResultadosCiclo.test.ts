@@ -39,8 +39,8 @@ describe("bloqueios de publicação", () => {
     expect(situacaoMotor("NAO_APLICAVEL")).toBe("Não aplicável");
   });
   it("apresenta códigos conhecidos em linguagem de domínio e não expõe códigos desconhecidos", () => {
-    expect(textoBloqueio("MOTORES_PENDENTES")).toBe("Há motores aguardando dados ou resultado.");
-    expect(textoBloqueio("CODIGO_INTERNO_NAO_PUBLICAVEL")).toBe("Há um bloqueio de publicação que precisa de revisão.");
+    expect(textoBloqueio("MOTORES_PENDENTES")).toBe("Alguns cálculos ainda precisam de dados ou de resultados de outros cálculos. Confira as pendências indicadas.");
+    expect(textoBloqueio("CODIGO_INTERNO_NAO_PUBLICAVEL")).toBe("Ainda há um impedimento para finalizar os resultados. Confira os itens indicados e resolva as pendências.");
     expect(textoBloqueio("CODIGO_INTERNO_NAO_PUBLICAVEL")).not.toContain("CODIGO_INTERNO_NAO_PUBLICAVEL");
   });
 });
@@ -103,7 +103,7 @@ const resultadoBiomassa: BiomassaQueimadaResultado = {
   nomeTipoResiduo: "Resíduo de milho", categoriaFatorEmissao: "AGRICULTURAL_RESIDUES", nomeCategoriaFatorEmissao: "Resíduos agrícolas",
   fatorCombustao: 0.8, fatoresEmissao: { co2GKg: 1515, coGKg: 92, ch4GKg: 2.7, n2oGKg: 0.07, noxGKg: 2.5 }, massaQueimadaKg: 400,
   emissoes: { co2BiogenicoKg: 0, coKg: 36.8, ch4Kg: 1.08, n2oKg: 0.028, noxKg: 1 }, detalhes: [],
-  alertas: ["CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.", "NOx preservado como saida do bloco; no LCI a linha consolidada aparece rotulada como NO2."],
+  alertas: ["CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.", "A queima calcula NOx. Na referência de inventário, a linha que reúne esse resultado é apresentada como NO2. Considere essa diferença de identificação ao interpretar o total."],
 };
 
 describe("resultados da queima de biomassa", () => {
@@ -126,7 +126,7 @@ describe("resultados da queima de biomassa", () => {
     expect(html).toContain("Resíduo de milho");
     expect(html).toContain("Resíduos agrícolas");
     expect(html).toContain("CO₂ biogênico preservado como zero");
-    expect(html).toContain("NOx da queima permanece separado de NO₂");
+    expect(html).toContain("A queima calcula NOx");
     expect(html).not.toContain("G212");
   });
 
@@ -134,7 +134,7 @@ describe("resultados da queima de biomassa", () => {
     const composicoesLegadas: ComposicoesLegadasSnapshot = {
       versao: "composicoes-legadas-v1", papel: "PROJECAO_LEGADA", regraNoX: "NO2 + NOx",
       D798: { regra: "NO2 + NOx", situacao: "ATUAL", componentesObrigatorios: 2, somaNumericaLegada: 2,
-        unidadeSoma: "BASES_DISTINTAS", validacao: "PENDENTE_UNIDADE_FONTE", alerta: "A soma legada preserva unidades de fonte distintas e não é subtotal canônico.", componentes: [
+        unidadeSoma: "BASES_DISTINTAS", validacao: "PENDENTE_UNIDADE_FONTE", alerta: "Este total da referência original reúne unidades diferentes. Ele serve apenas para consulta e não deve ser somado aos resultados validados.", componentes: [
         { motor: "NO2", substancia: "NO2", quantidadeFonte: 1, unidade: "kg/ha", baseTemporal: "CICLO", origem: "NO2", snapshotId: "no2-1" },
         { motor: "BIOMASSA_QUEIMADA", substancia: "NOx", quantidadeFonte: 1, unidade: "kg", baseTemporal: "EVENTO", origem: "BIOMASSA_QUEIMADA", snapshotId: "queima-1" },
       ] },
@@ -148,7 +148,7 @@ describe("resultados da queima de biomassa", () => {
     expect(html).toContain("NO₂ + NOx");
     expect(html).toContain("Por evento de queima");
     expect(html).toContain("não entra nos totais");
-    expect(html).toContain("unidades de fonte distintas");
+    expect(html).toContain("reúne unidades diferentes");
     expect(html).toContain("kg/ha");
     expect(html).not.toContain("composicoes-legadas-v1");
     expect(html).not.toContain("D798");

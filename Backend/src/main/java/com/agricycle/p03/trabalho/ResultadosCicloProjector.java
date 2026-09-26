@@ -165,7 +165,7 @@ class ResultadosCicloProjector {
                 String campo = "AGUA".equals(compartimento) ? "erosaoAguaSuperficialKgTalhaoAno" : "soloAgricolaKgTalhaoAno";
                 String sub = "AGUA".equals(compartimento) ? "SUPERFICIAL" : "AGRICOLA";
                 BigDecimal quantidade = resultado.path(campo).path(metal).decimalValue();
-                if (quantidade.signum() < 0) throw new IllegalStateException("Saldo negativo não pode gerar contribuição.");
+                if (quantidade.signum() < 0) throw new IllegalStateException("Este saldo ficou negativo e não entra nos totais. Confira os dados e o motivo apresentado no cálculo.");
                 fluxos.add(contribuicaoMotor(snapshotId, ciclo, revisao, "METAIS_PESADOS", versao, AdaptadorMetaisCiclo.VERSAO,
                         metal.toUpperCase(java.util.Locale.ROOT) + "_" + compartimento + "_" + sub, substancia, quantidade, "kg", "ANUAL",
                         area(ciclo), producao(ciclo), compartimento, sub, "EMISSAO", "SAIDA", "ciclo-metais-fluxo-v1"));
@@ -352,10 +352,10 @@ class ResultadosCicloProjector {
                     .put("unidadeSoma", "BASES_DISTINTAS")
                     .put("validacao", "DIAGNOSTICO_LEGADO");
             String alerta = !mesmaUnidade
-                    ? "A soma legada preserva unidades de fonte distintas e não é subtotal canônico."
+                    ? "Este total da referência original reúne unidades diferentes. Ele serve apenas para consulta e não deve ser somado aos resultados validados."
                     : !mesmaBaseTemporal
-                    ? "A soma legada preserva bases temporais distintas e não é subtotal canônico."
-                    : "A soma legada é uma projeção rastreável e não uma contribuição canônica adicional.";
+                    ? "Este total da referência original reúne períodos de cálculo diferentes. Ele serve apenas para consulta e não deve ser somado aos resultados validados."
+                    : "Este total reproduz a referência original para conferência. Ele não é um resultado adicional e não deve ser contado novamente nos totais.";
             resultado.put("alerta", alerta);
         } else {
             resultado.put("validacao", "PENDENTE_COMPONENTE_OBRIGATORIO");

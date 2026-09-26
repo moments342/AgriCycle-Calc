@@ -25,7 +25,7 @@ export function CorrecaoCiclo({ token, ciclo, revisaoVersao, onSalvo, onRecalcul
       if (acao === "recalcular") await ciclosApi.recalcular(token, ciclo.id, { ...comando, revisaoVersaoEsperada: revisaoVersao });
       else await ciclosApi[acao](token, ciclo.id, comando);
       setAcao(null); if (acao === "recalcular") onRecalculo(); else onSalvo();
-    } catch (e) { setErro(e instanceof Error ? e.message : "A confirmação não chegou. Repita o comando."); setConflito(e instanceof ErroTrabalho && e.status === 409); }
+    } catch (e) { setErro(e instanceof Error ? e.message : "Não recebemos a confirmação. Mantenha esta tela aberta e confirme novamente para conferir o resultado da mesma tentativa."); setConflito(e instanceof ErroTrabalho && e.status === 409); }
     finally { setOcupado(false); }
   }
   return <>

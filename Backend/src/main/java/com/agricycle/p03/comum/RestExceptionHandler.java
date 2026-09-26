@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
-import java.util.Arrays;
 
 @RestControllerAdvice
 public class RestExceptionHandler {
@@ -25,34 +24,27 @@ public class RestExceptionHandler {
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException exception, HttpServletRequest request) {
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .findFirst()
-                .map(error -> "Campo invalido: " + error.getField())
-                .orElse("Dados invalidos.");
+                .map(MensagemValidacao::descrever)
+                .orElse("Confira os campos do formulário antes de continuar.");
         return ResponseEntity.badRequest().body(new ApiError(Instant.now(), 400, message, request.getRequestURI()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadableBody(HttpMessageNotReadableException exception, HttpServletRequest request) {
         return ResponseEntity.badRequest()
-                .body(new ApiError(Instant.now(), 400, "Corpo da requisicao invalido ou ausente.", request.getRequestURI()));
+                .body(new ApiError(Instant.now(), 400, "Não conseguimos ler os dados enviados. Confira os valores, as datas e as opções selecionadas antes de tentar novamente.", request.getRequestURI()));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> typeMismatch(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
-        String message = "Parametro invalido: " + exception.getName();
-        Class<?> requiredType = exception.getRequiredType();
-        if (requiredType != null && requiredType.isEnum()) {
-            String valoresAceitos = String.join(", ", Arrays.stream(requiredType.getEnumConstants())
-                    .map(Object::toString)
-                    .toList());
-            message = message + ". Valores aceitos: " + valoresAceitos;
-        }
+        String message = "Não foi possível usar essa seleção. Volte à lista e escolha uma das opções disponíveis.";
         return ResponseEntity.badRequest().body(new ApiError(Instant.now(), 400, message, request.getRequestURI()));
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> generic(Exception exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ApiError(Instant.now(), 500, "Erro interno ao processar a solicitacao.", request.getRequestURI()));
+                .body(new ApiError(Instant.now(), 500, "Não conseguimos confirmar o resultado desta ação agora. Mantenha esta tela aberta e tente novamente para conferir o resultado. Se o problema continuar, informe ao responsável pelo sistema o que você estava tentando fazer.", request.getRequestURI()));
     }
 
     public record ApiError(Instant timestamp, int status, String message, String path) {

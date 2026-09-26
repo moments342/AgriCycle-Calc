@@ -28,7 +28,7 @@ final class VinhacaAmoniaCalculator {
             BigDecimal nTotal = entrada.nitrogenioTotalKgNM3();
             if (nTotal == null) {
                 nTotal = N_TOTAL_DEFAULT_BR;
-                alertas.add("Vinhaca sem teor de N total informado: usado default BR de 0.38 kg N/m3.");
+                alertas.add("O teor de nitrogênio total da vinhaça não foi informado. O cálculo usou o valor de referência brasileiro de 0,38 kg N/m³. Confira se essa referência corresponde à aplicação.");
             } else {
                 AmoniaMath.exigirNaoNegativo(nTotal, "vinhacas.nitrogenioTotalKgNM3");
             }
@@ -52,13 +52,13 @@ final class VinhacaAmoniaCalculator {
 
     private void validarEntrada(VinhacaEntrada entrada) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Aplicacao de vinhaca nao pode ser nula.");
+            throw new IllegalArgumentException("Preencha os dados da aplicação de vinhaça antes de calcular.");
         }
         if (entrada.unidade() == null
                 || (entrada.unidade() != UnidadeAplicacao.M3_HA
                 && entrada.unidade() != UnidadeAplicacao.L_HA
                 && entrada.unidade() != UnidadeAplicacao.MM_LAMINA)) {
-            throw new IllegalArgumentException("Unidade invalida para vinhaca: " + entrada.unidade());
+            throw new IllegalArgumentException("Para a vinhaça, selecione L/ha, m³/ha ou lâmina em milímetros.");
         }
         AmoniaMath.exigirNaoNegativo(entrada.volume(), "vinhacas.volume");
     }
@@ -68,7 +68,7 @@ final class VinhacaAmoniaCalculator {
             case M3_HA -> entrada.volume();
             case L_HA -> entrada.volume().divide(AmoniaMath.MIL);
             case MM_LAMINA -> entrada.volume().multiply(AmoniaMath.DEZ);
-            case KG_HA, TON_HA -> throw new IllegalArgumentException("Unidade de massa nao e valida para vinhaca.");
+            case KG_HA, TON_HA -> throw new IllegalArgumentException("Informe a vinhaça em volume ou lâmina, usando uma das unidades disponíveis no formulário.");
         };
     }
 }

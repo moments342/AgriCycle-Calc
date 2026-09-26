@@ -77,7 +77,7 @@ class MotorNo2Test {
         assertThat(resultado.origemNitrogenioVinhaca()).isEqualTo("INFORMADO");
         assertThat(resultado.nitrogenioOrganicoKgNHa()).isEqualByComparingTo(new BigDecimal("12.000000"));
         assertThat(resultado.emissaoNo2KgHa()).isEqualByComparingTo(new BigDecimal("0.473143"));
-        assertThat(resultado.alertas()).contains("Amonia nao foi informada; NO2 foi calculado sem subtracao de NH3 volatilizado.");
+        assertThat(resultado.alertas()).contains("A Amônia não foi informada. O cálculo de NO2 foi feito sem descontar o nitrogênio volatilizado como NH3. Confira essa ausência antes de usar o resultado.");
     }
 
     @Test
@@ -102,6 +102,6 @@ class MotorNo2Test {
                 null,
                 null
         ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("nitrogenioMineralKgNHa");
+                .hasMessageContaining("Nitrogênio mineral (kg N/ha)");
     }
 }

@@ -1,5 +1,7 @@
 package com.agricycle.p03.trabalho;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +46,7 @@ class ExecucaoMetaisCiclo {
             ObjectNode resultado = consolidar(plano, subexecucoes);
             return new ExecucaoMotorCiclo("METAIS_PESADOS", MotorMetaisPesados.VERSAO, plano.adaptacao(), subexecucoes, resultado, erro, true);
         } catch (IllegalArgumentException | ArithmeticException ex) {
-            return new ExecucaoMotorCiclo("METAIS_PESADOS", MotorMetaisPesados.VERSAO, plano.adaptacao(), subexecucoes, null, ex.getMessage(), true);
+            return new ExecucaoMotorCiclo("METAIS_PESADOS", MotorMetaisPesados.VERSAO, plano.adaptacao(), subexecucoes, null, MensagemCalculo.de(ex), true);
         }
     }
 

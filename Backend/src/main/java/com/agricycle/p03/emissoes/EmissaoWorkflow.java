@@ -1,5 +1,7 @@
 package com.agricycle.p03.emissoes;
 
+import com.agricycle.p03.comum.MensagemCalculo;
+
 import com.agricycle.p03.comum.ApiException;
 import com.agricycle.p03.emissoes.amonia.EntradaAmoniaRequest;
 import com.agricycle.p03.emissoes.biomassaqueimada.EntradaBiomassaQueimadaRequest;
@@ -23,7 +25,7 @@ import org.springframework.stereotype.Component;
 class EmissaoWorkflow {
 
     private static final String AVISO_RESIDUOS_SOLIDOS =
-            "Este dado esta registrado para inventario, mas ainda nao gera emissao calculada.";
+            "Este dado está registrado no inventário, mas não gera uma emissão calculada nesta versão. Ele não deve ser interpretado como emissão zero.";
 
     private final CadastroEmissaoRepository cadastroRepository;
     private final ResultadoEmissaoRepository resultadoRepository;
@@ -109,7 +111,7 @@ class EmissaoWorkflow {
             desativarResultados(cadastro);
             return cadastroRepository.save(cadastro);
         } catch (IllegalArgumentException exception) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+            throw new ApiException(HttpStatus.BAD_REQUEST, MensagemCalculo.de(exception));
         }
     }
 
@@ -128,7 +130,7 @@ class EmissaoWorkflow {
             return cadastroRepository.save(cadastro);
         } catch (IllegalArgumentException exception) {
             marcarErro(cadastro);
-            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+            throw new ApiException(HttpStatus.BAD_REQUEST, MensagemCalculo.de(exception));
         }
     }
 
@@ -191,7 +193,7 @@ class EmissaoWorkflow {
             return cadastroRepository.save(cadastro);
         } catch (IllegalArgumentException exception) {
             marcarErro(cadastro);
-            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+            throw new ApiException(HttpStatus.BAD_REQUEST, MensagemCalculo.de(exception));
         }
     }
 

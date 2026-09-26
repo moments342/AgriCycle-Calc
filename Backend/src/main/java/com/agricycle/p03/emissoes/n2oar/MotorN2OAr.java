@@ -19,7 +19,7 @@ public class MotorN2OAr {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de N2O Ar nao foi informada.");
+            throw new IllegalArgumentException("Preencha as entradas de nitrogênio e os dados necessários ao cálculo de N2O.");
         }
         BigDecimal hectares = N2OArMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = N2OArMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
@@ -216,21 +216,21 @@ public class MotorN2OAr {
     ) {
         List<String> alertas = new ArrayList<>();
         if ("NAO_INFORMADO".equals(fcr.origem())) {
-            alertas.add("Nitrogenio em residuos de cultura ficou zero; informe kg N diretamente ou dados FCR da cultura.");
+            alertas.add("O nitrogênio dos resíduos da cultura ficou em zero. Confira esse resultado; você pode informar o nitrogênio em kg N ou completar os dados de resíduos da cultura (FCR).");
         }
         if (entrada.nitrogenioPastejoIndiretoKgN() == null
                 && (N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoCppKgN()).compareTo(N2OArMath.ZERO) > 0
                 || N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoSoKgN()).compareTo(N2OArMath.ZERO) > 0)) {
-            alertas.add("N de pastejo indireto foi preenchido pela soma CPP + SO usada na emissao direta.");
+            alertas.add("O nitrogênio de pastejo usado na emissão indireta foi obtido pela soma das categorias CPP e SO da emissão direta. Confira se esses dados representam o pastejo informado.");
         }
         if (fsn.compareTo(N2OArMath.ZERO) == 0 && N2OArMath.zeroSeNulo(entrada.emissaoNh3MineralKg()).compareTo(N2OArMath.ZERO) > 0) {
-            alertas.add("NH3 mineral informado sem N mineral aplicado; FracGASF ficou zero como IFERROR da planilha.");
+            alertas.add("Foi informada Amônia de fertilizante mineral, mas não o nitrogênio mineral aplicado. A fração de volatilização mineral (FracGASF) ficou em zero pela regra do método. Confira os dois dados antes de usar o resultado.");
         }
         if (fon.compareTo(N2OArMath.ZERO) == 0 && N2OArMath.zeroSeNulo(entrada.emissaoNh3OrganicoVinhacaKg()).compareTo(N2OArMath.ZERO) > 0) {
-            alertas.add("NH3 organico/vinhaca informado sem N organico aplicado; FracGASM ficou zero como IFERROR da planilha.");
+            alertas.add("Foi informada Amônia de esterco ou vinhaça, mas não o nitrogênio orgânico aplicado. A fração de volatilização orgânica (FracGASM) ficou em zero pela regra do método. Confira os dois dados antes de usar o resultado.");
         }
         if (fracGasf.compareTo(N2OArMath.UM) > 0 || fracGasm.compareTo(N2OArMath.UM) > 0) {
-            alertas.add("FracGASF ou FracGASM ficou maior que 1, comportamento previsto pela formula ativa rastreada.");
+            alertas.add("Uma fração de volatilização de nitrogênio (FracGASF ou FracGASM) ficou maior que 1. O método permite esse resultado; confira os dados de nitrogênio e Amônia e considere essa condição ao interpretar o cálculo.");
         }
         return alertas;
     }

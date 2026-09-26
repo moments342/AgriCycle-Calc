@@ -32,7 +32,7 @@ public class MotorAmoniaBr {
 
     private AmoniaResultado calcularComBase(EntradaAmoniaRequest entrada, BigDecimal hectaresTalhao, BigDecimal produtividade) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de amonia nao foi informada.");
+            throw new IllegalArgumentException("Preencha as aplicações e os dados de Amônia antes de calcular.");
         }
         BigDecimal hectares = AmoniaMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
 

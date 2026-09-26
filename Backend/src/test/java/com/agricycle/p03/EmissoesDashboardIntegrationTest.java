@@ -395,18 +395,18 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         ResponseEntity<String> tipoInvalido = postResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calculos/FOO", token, Map.of());
         assertThat(tipoInvalido.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(body(tipoInvalido).get("message").asText())
-                .contains("tipoCalculo")
-                .contains("NO2");
+                .contains("escolha uma das opções disponíveis")
+                .doesNotContain("tipoCalculo");
 
         ResponseEntity<String> entradaAusente = postResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/calculos/NO2", token, null);
         assertThat(entradaAusente.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(entradaAusente).get("message").asText()).contains("Corpo da requisicao");
+        assertThat(body(entradaAusente).get("message").asText()).contains("ler os dados enviados");
 
         ResponseEntity<String> entradaInvalida = putResponse("/api/emissoes/cadastros/" + cadastro.get("id").asText() + "/entradas/NO2", token, Map.of(
                 "nitrogenioMineralKgNHa", new BigDecimal("-1")
         ));
         assertThat(entradaInvalida.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(entradaInvalida).get("message").asText()).contains("nitrogenioMineralKgNHa");
+        assertThat(body(entradaInvalida).get("message").asText()).contains("Nitrogênio mineral", "zero");
     }
 
     @Test
@@ -430,7 +430,7 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         ));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(response).get("message").asText()).contains("composicao manual");
+        assertThat(body(response).get("message").asText()).contains("composição de N, P2O5 e K2O manualmente");
     }
 
     @Test

@@ -27,7 +27,7 @@ class AutenticacaoAcessoIntegrationTest extends IntegrationTestSupport {
 
         ResponseEntity<String> bloqueio = getResponse("/api/fazendas", tokenTemporario);
         assertThat(bloqueio.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(body(bloqueio).get("message").asText()).contains("Troque a senha temporaria");
+        assertThat(body(bloqueio).get("message").asText()).contains("Troque a senha temporária");
 
         JsonNode sessao = getOk("/api/autenticacao/sessao", tokenTemporario);
         assertThat(sessao.get("senhaTemporaria").asBoolean()).isTrue();
@@ -48,10 +48,11 @@ class AutenticacaoAcessoIntegrationTest extends IntegrationTestSupport {
 
         ResponseEntity<String> adminNoProduto = getResponse("/api/fazendas", tokenAdmin);
         assertThat(adminNoProduto.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(body(adminNoProduto).get("message").asText()).contains("usuarios do produto");
+        assertThat(body(adminNoProduto).get("message").asText()).contains("Assistente");
 
         ResponseEntity<String> usuarioNoAdmin = getResponse("/api/admin/usuarios", tokenUsuario);
         assertThat(usuarioNoAdmin.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(body(usuarioNoAdmin).path("message").asText()).contains("permissão", "administrador");
     }
 
     @Test

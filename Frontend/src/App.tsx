@@ -71,7 +71,7 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
     try {
       await onLogin(email, senha);
     } catch (error) {
-      onErro(error instanceof Error ? error.message : "Nao foi possivel entrar.");
+      onErro(error instanceof Error ? error.message : "Não foi possível entrar. Confira seu e-mail e sua senha e tente novamente.");
     } finally {
       setCarregando(false);
     }
@@ -102,7 +102,7 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
             <span>Senha</span>
             <input value={senha} onChange={(event) => setSenha(event.target.value)} type="password" required />
           </label>
-          {erro && <p className="error">{erro}</p>}
+          {erro && <p role="alert" className="error">{erro}</p>}
           <button className="primary-button" disabled={carregando}>{carregando ? "Entrando..." : "Entrar"}</button>
         </form>
         <p className="login-footnote">O acesso é criado pela administração da sua operação.</p>
@@ -122,7 +122,7 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
       setErro("");
       onUsuario(await api.trocarSenha(token, senhaAtual, novaSenha));
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel trocar a senha.");
+      setErro(error instanceof Error ? error.message : "Não foi possível confirmar a troca de senha. Confira os campos e tente novamente.");
     }
   }
 
@@ -151,7 +151,7 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
             <span>Nova senha</span>
             <input value={novaSenha} onChange={(event) => setNovaSenha(event.target.value)} type="password" minLength={8} required />
           </label>
-          {erro && <p className="error">{erro}</p>}
+          {erro && <p role="alert" className="error">{erro}</p>}
           <button className="primary-button">Salvar senha</button>
           <button className="ghost-button" type="button" onClick={onLogout}>Sair</button>
         </form>
@@ -192,7 +192,7 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
   }
 
   useEffect(() => {
-    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Nao foi possivel carregar os dados."));
+    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Não foi possível carregar os dados. Confira sua conexão e tente novamente."));
   }, [token, isAdmin]);
 
   const nav = isAdmin
@@ -235,7 +235,7 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
       </aside>
       <section className="content">
         <div className="content-frame">
-          {erro && <p className="error">{erro}</p>}
+          {erro && <p role="alert" className="error">{erro}</p>}
           {view === "admin" && <AdminView token={token} />}
           {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
           {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
@@ -313,7 +313,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
       setFazendaForm({ nome: "", hectaresTotais: 0, hectaresProdutivos: 0, produtividadeTonHa: 0, localizacao: "" });
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel criar a fazenda.");
+      setErro(error instanceof Error ? error.message : "Não foi possível confirmar o cadastro da Fazenda. Mantenha esta tela aberta e tente novamente.");
     }
   }
 
@@ -325,14 +325,14 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
       setTalhaoForm((form) => ({ ...form, nome: "", hectares: 0 }));
       await onChange();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel criar o talhao.");
+      setErro(error instanceof Error ? error.message : "Não foi possível confirmar o cadastro do Talhão. Mantenha esta tela aberta e tente novamente.");
     }
   }
 
   return (
     <section>
       <Header title="Fazendas" subtitle="Cadastre fazendas e pelo menos um talhao por fazenda." />
-      {erro && <p className="error">{erro}</p>}
+      {erro && <p role="alert" className="error">{erro}</p>}
       <div className="two-columns">
         <form className="panel form-grid" onSubmit={criarFazenda}>
           <h2>Nova fazenda</h2>
@@ -401,7 +401,7 @@ function AdminView({ token }: { token: string }) {
   }
 
   useEffect(() => {
-    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Nao foi possivel carregar usuarios."));
+    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Não foi possível carregar os usuários. Confira sua conexão e tente novamente."));
   }, [token]);
 
   async function criar(event: React.FormEvent) {
@@ -411,14 +411,14 @@ function AdminView({ token }: { token: string }) {
       setForm({ nome: "", email: "", senhaTemporaria: "", papel: "USUARIO" });
       await carregar();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Nao foi possivel criar usuario.");
+      setErro(error instanceof Error ? error.message : "Não foi possível confirmar o cadastro do usuário. Confira os dados e tente novamente.");
     }
   }
 
   return (
     <section>
       <Header title="Administracao" subtitle="Crie e acompanhe usuarios do sistema." />
-      {erro && <p className="error">{erro}</p>}
+      {erro && <p role="alert" className="error">{erro}</p>}
       <form className="panel form-grid" onSubmit={criar}>
         <h2>Novo usuario</h2>
         <Input label="Nome" value={form.nome} onChange={(nome) => setForm({ ...form, nome })} />

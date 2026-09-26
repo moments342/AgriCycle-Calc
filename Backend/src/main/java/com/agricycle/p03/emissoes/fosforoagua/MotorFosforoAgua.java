@@ -34,7 +34,7 @@ public class MotorFosforoAgua {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Entrada de Fosforo agua nao foi informada.");
+            throw new IllegalArgumentException("Preencha os dados de erosão e fósforo antes de calcular.");
         }
         BigDecimal hectares = FosforoAguaMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = FosforoAguaMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");

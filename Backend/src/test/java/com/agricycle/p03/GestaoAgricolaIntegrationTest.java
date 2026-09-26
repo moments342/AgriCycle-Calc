@@ -25,7 +25,7 @@ class GestaoAgricolaIntegrationTest extends IntegrationTestSupport {
                 "localizacao", "Linha rural"
         ));
         assertThat(fazendaInvalida.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(fazendaInvalida).get("message").asText()).contains("Hectares produtivos");
+        assertThat(body(fazendaInvalida).get("message").asText()).contains("área produtiva não pode ser maior");
 
         JsonNode fazenda = criarFazenda(token, "Fazenda Integracao", new BigDecimal("120"), new BigDecimal("90"), new BigDecimal("72"));
         JsonNode talhao = criarTalhao(token, fazenda.get("id").asText(), "Talhao A", new BigDecimal("60"), culturaId);
@@ -37,7 +37,7 @@ class GestaoAgricolaIntegrationTest extends IntegrationTestSupport {
                 "culturaId", culturaId
         ));
         assertThat(talhaoExcedente.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(talhaoExcedente).get("message").asText()).contains("soma dos talhoes ativos");
+        assertThat(body(talhaoExcedente).get("message").asText()).contains("soma das áreas dos Talhões ativos");
 
         ResponseEntity<String> reduzirArea = putResponse("/api/fazendas/" + fazenda.get("id").asText(), token, Map.of(
                 "nome", "Fazenda Integracao",
@@ -47,7 +47,7 @@ class GestaoAgricolaIntegrationTest extends IntegrationTestSupport {
                 "localizacao", "Linha rural"
         ));
         assertThat(reduzirArea.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(body(reduzirArea).get("message").asText()).contains("area dos talhoes ativos");
+        assertThat(body(reduzirArea).get("message").asText()).contains("área produtiva informada é menor que a soma dos Talhões ativos");
 
         postOk("/api/talhoes/" + talhao.get("id").asText() + "/arquivar", token, Map.of());
         assertThat(getOk("/api/fazendas/" + fazenda.get("id").asText() + "/talhoes", token)).isEmpty();

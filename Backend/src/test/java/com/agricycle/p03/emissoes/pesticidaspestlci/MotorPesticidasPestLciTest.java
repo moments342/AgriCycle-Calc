@@ -108,7 +108,7 @@ class MotorPesticidasPestLciTest {
 
         assertThat(resultado.fatorRegional()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(resultado.totalKgHa()).isEqualByComparingTo(BigDecimal.ZERO);
-        assertThat(resultado.alertas()).contains("Unidade territorial regional nao informada; fator PestLCI regional ficou zero como no [Select] da planilha.");
+        assertThat(resultado.alertas()).contains("A região não foi informada e o fator regional do PestLCI ficou em zero pela regra desta referência. Esse zero não comprova ausência de emissões. Selecione a região e confira os resultados externos.");
     }
 
     @Test
@@ -208,7 +208,7 @@ class MotorPesticidasPestLciTest {
 
         assertThatThrownBy(() -> motor.calcular(entrada, new BigDecimal("10"), new BigDecimal("50")))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Unidade territorial regional nao encontrada: REGIAO QUE NAO EXISTE");
+                .hasMessageContaining("Não encontramos a região selecionada: REGIAO QUE NAO EXISTE");
     }
 
     @Test
@@ -290,7 +290,7 @@ class MotorPesticidasPestLciTest {
 
         assertThatThrownBy(() -> motor.calcular(entrada, new BigDecimal("10"), new BigDecimal("50")))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("distribuicaoInicial.airKgHa");
+                .hasMessageContaining("Distribuição inicial · Ar (kg/ha)");
     }
 
     private void assertCompartimento(
