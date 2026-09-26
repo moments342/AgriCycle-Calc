@@ -2,7 +2,7 @@
 
 Fonte: https://github.com/moments342/AgriCycle-Calc/issues/44.
 Base local: `65bd8312721edebfb0b8133706e86061b48c7b59`.
-Estado: implementação e verificação locais concluídas; intermitência de sessão registrada em Resultados de validação. Sem publicação externa ou encerramento do issue.
+Estado: implementação publicada em `main`; issue fechada como `completed`, com 13/13 critérios. Trello em Concluídos, cartão completo e checklist 13/13. Intermitência de sessão registrada em Resultados de validação.
 
 ## Referência confirmada
 
@@ -95,3 +95,11 @@ A validação inicial desktop revelou três testes com seletores que ainda presu
 A falha isolada ocorreu em territorialidade-ciclo, antes de abrir o Inventário: POST /api/autenticacao/entrar retornou 200; GET /api/autenticacao/sessao ficou sem resposta HTTP no trace (status -1), e a tela voltou ao login. As consultas de organização retornaram 200. A causa da interrupção não foi determinada; o tratamento de sessão em App.tsx é preexistente e não foi alterado. A repetição direcionada usou `--project=celular tests/territorialidade-ciclo.spec.ts --grep "prepara ajustes de solo distintos" --repeat-each=3` e terminou com 3 aprovações. Isso não é apresentado como uma execução única de 180/180 sem intermitências.
 
 As 63 capturas finais foram conferidas; os 24 recortes viewport têm as dimensões solicitadas, e os links locais da matriz foram verificados. A inspeção confirmou a ordem da ficha, hierarquia, contexto, navegação e controles responsivos descritos no índice. Não há desvio funcional/visual identificado pendente dentro deste escopo; a intermitência de sessão e a ausência de certificação PostgreSQL nativa ficam explícitas.
+
+## Publicação e rastreamento
+
+Publicação, merge se necessário, encerramento e atualização do Trello foram expressamente autorizados pelo responsável. A implementação foi publicada em [1d9cbca4309a91881140c3d45da960872f096527](https://github.com/moments342/AgriCycle-Calc/commit/1d9cbca4309a91881140c3d45da960872f096527), com `HEAD`, `origin/main` e `main` remota conferidos nesse commit após o push. A atualização foi direta; não houve necessidade de merge. Este registro de rastreamento é uma atualização documental posterior à implementação.
+
+A [issue #44](https://github.com/moments342/AgriCycle-Calc/issues/44) foi relida e confirmada como `closed`/`completed`, com os 13 critérios marcados. O [cartão da #44](https://trello.com/c/CRc3jfMD) foi relido após cada alteração: descrição com fontes e limites, checklist 13/13, lista Concluídos e cartão completo. As [evidências foram publicadas na #41](https://github.com/moments342/AgriCycle-Calc/issues/41#issuecomment-5842432827); seu aceite integrado permanece aberto, assim como o mapa #13.
+
+Também foi corrigido o [cartão histórico da #43](https://trello.com/c/t6Z3oDhb), ainda listado como A Fazer. O GitHub confirmou que essa issue foi excluída (HTTP 410). Seu escopo foi absorvido pela [#30](https://github.com/moments342/AgriCycle-Calc/issues/30), cuja conclusão `completed`, dez critérios e evidências publicadas em `75cab3f` foram conferidos. O cartão duplicado foi identificado como absorvido e arquivado, preservando o checklist original como histórico. A entrega canônica continua no [cartão da #30](https://trello.com/c/UEtcsTbl), em Concluídos.

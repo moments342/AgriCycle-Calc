@@ -42,4 +42,4 @@ Em Frontend, execute `npm run test:e2e -- tests/preenchimento-flow-a.spec.ts`. O
 
 A referência foi capturada no servidor local de prototype-front-flow-a (npm run dev, porta 4179), com `?variant=A&screen=productive`, `inputs`, `parameters`, `quality` e `results`, nos mesmos tamanhos. Essa pasta preexistente continua fora do commit; as capturas e hashes preservam a versão comparada.
 
-As diferenças de campos, quantidade de passos, escopo territorial e conclusão são as adaptações explícitas aos contratos vigentes, descritas na matriz principal. Este pacote registra evidências locais para a #41; não publica nem declara concluído o aceite integrado do MVP.
+As diferenças de campos, quantidade de passos, escopo territorial e conclusão são as adaptações explícitas aos contratos vigentes, descritas na matriz principal. Este pacote registra a validação local da #44, com [evidências publicadas para a #41](https://github.com/moments342/AgriCycle-Calc/issues/41#issuecomment-5842432827). O aceite integrado do MVP permanece aberto.
