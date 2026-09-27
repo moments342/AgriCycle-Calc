@@ -2,6 +2,8 @@
 
 Registro de implementação da [issue 27](https://github.com/moments342/AgriCycle-Calc/issues/27).
 
+> Registro histórico da versão anterior de N₂O. Desde 26/09/2026, a [ADR 0030](../adr/0030-n2o-deposicao-usa-nitrogenio-volatilizado.md) substitui, para novas execuções, a soma de FSN/FON nas frações de volatilização por NH₃-N + NOx-N. Os oráculos históricos abaixo (N₂O indireto 4,694970 e total 8,188783 kg no cenário consolidado) foram substituídos por 1,873784 e 5,367597 kg, respectivamente. A fórmula legada e esses números permanecem aqui somente como evidência da entrega original; não são o contrato vigente do motor v2. As demais regras de integração continuam válidas.
+
 ## Escopo e referências
 
 A entrega integra Nitrate Leaching, NO₂ e N₂O ao Documento agrícola, à conclusão do Ciclo e à prévia da Revisão. As fórmulas existentes permanecem preservadas. A issue exige implementação e verificação local; push, PR, merge, implantação e encerramento remoto não fazem parte desta execução.

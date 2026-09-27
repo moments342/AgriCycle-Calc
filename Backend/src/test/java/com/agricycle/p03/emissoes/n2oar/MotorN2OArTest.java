@@ -39,24 +39,24 @@ class MotorN2OArTest {
                 new BigDecimal("620")
         ), new BigDecimal("10"), new BigDecimal("72"));
 
-        assertThat(resultado.versaoMotor()).isEqualTo("n2o-ar-ipcc-2019-adaptado");
+        assertThat(resultado.versaoMotor()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
         assertThat(resultado.origemNitrogenioResiduosCultura()).isEqualTo("INFORMADO");
         assertThat(resultado.nitrogenioMineralizadoSoloKgN()).isEqualByComparingTo(new BigDecimal("150.000000"));
         assertThat(resultado.n2oNInsumosKg()).isEqualByComparingTo(new BigDecimal("14.000000"));
         assertThat(resultado.n2oNSolosOrganicosKg()).isEqualByComparingTo(new BigDecimal("10.000000"));
         assertThat(resultado.n2oNPastejoKg()).isEqualByComparingTo(new BigDecimal("0.550000"));
         assertThat(resultado.n2oDiretoKg()).isEqualByComparingTo(new BigDecimal("38.578571"));
-        assertThat(resultado.fracGasf()).isEqualByComparingTo(new BigDecimal("1.028000"));
-        assertThat(resultado.fracGasm()).isEqualByComparingTo(new BigDecimal("1.070000"));
+        assertThat(resultado.fracGasf()).isEqualByComparingTo(new BigDecimal("0.039664"));
+        assertThat(resultado.fracGasm()).isEqualByComparingTo(new BigDecimal("0.081160"));
         assertThat(resultado.nitrogenioPastejoIndiretoKgN()).isEqualByComparingTo(new BigDecimal("150.000000"));
-        assertThat(resultado.n2oNDeposicaoAtmosfericaKg()).isEqualByComparingTo(new BigDecimal("14.025000"));
+        assertThat(resultado.n2oNDeposicaoAtmosfericaKg()).isEqualByComparingTo(new BigDecimal("0.873960"));
         assertThat(resultado.n2oNLixiviacaoEscoamentoKg()).isEqualByComparingTo(new BigDecimal("1.540000"));
-        assertThat(resultado.n2oIndiretoKg()).isEqualByComparingTo(new BigDecimal("24.459286"));
-        assertThat(resultado.n2oTotalKg()).isEqualByComparingTo(new BigDecimal("63.037857"));
-        assertThat(resultado.n2oTotalKgHa()).isEqualByComparingTo(new BigDecimal("6.303786"));
-        assertThat(resultado.n2oPorToneladaKg()).isEqualByComparingTo(new BigDecimal("0.087553"));
+        assertThat(resultado.n2oIndiretoKg()).isEqualByComparingTo(new BigDecimal("3.793366"));
+        assertThat(resultado.n2oTotalKg()).isEqualByComparingTo(new BigDecimal("42.371937"));
+        assertThat(resultado.n2oTotalKgHa()).isEqualByComparingTo(new BigDecimal("4.237194"));
+        assertThat(resultado.n2oPorToneladaKg()).isEqualByComparingTo(new BigDecimal("0.058850"));
         assertThat(resultado.detalhes()).hasSize(3);
-        assertThat(resultado.alertas()).anyMatch(alerta -> alerta.contains("maior que 1"));
+        assertThat(resultado.alertas()).anyMatch(alerta -> alerta.contains("0,21"));
     }
 
     @Test

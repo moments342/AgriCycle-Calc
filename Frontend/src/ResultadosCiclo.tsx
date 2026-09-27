@@ -927,10 +927,18 @@ const rotulosCampo: Record<string, string> = {
   conversaoN2ONParaN2O: "Conversão de N₂O-N para N₂O",
   fracGasf: "Fração de gases de fertilizantes",
   fracGasm: "Fração de gases de fontes orgânicas",
+  nitrogenioVolatilizadoMineralKgN: "N volatilizado de fertilizantes minerais",
+  nitrogenioVolatilizadoOrganicoKgN: "N volatilizado de fontes orgânicas",
+  nitrogenioVolatilizadoPastejoKgN: "N volatilizado do pastejo",
+  fatorNoxN: "Fator de emissão de NOx-N",
+  fracaoVolatilizacaoPastejo: "Fração de volatilização do pastejo",
+  fatorLixiviacaoEf5: "Fator de lixiviação (EF5)",
   hectaresTalhao: "Área do recorte",
   produtividadeTonHa: "Produtividade",
 };
 const unidadesCampo: Record<string, string> = {
+  nitrogenioVolatilizadoMineralKgN: " kg N", nitrogenioVolatilizadoOrganicoKgN: " kg N", nitrogenioVolatilizadoPastejoKgN: " kg N",
+  fatorNoxN: " kg NOx-N/kg N", fracaoVolatilizacaoPastejo: "", fatorLixiviacaoEf5: " kg N₂O-N/kg N",
   doseKgHa: " kg produto/ha", volumeM3Ha: " m³/ha", percentualN: " %", nitrogenioTotalKgNHa: " kg N/ha", quantidadeKg: " kg produto", nitrogenioKgHa: " kg N/ha",
   aguaAnualMmAno: " mm/ano", precipitacaoMmAno: " mm/ano", irrigacaoMmAno: " mm/ano", teorArgilaPercentual: " %", profundidadeRaizM: " m",
   carbonoOrganicoSolo: " t C/ha", carbonoOrganicoPercentual: " %", nitrogenioAplicadoTotalKgNHa: " kg N/ha", amoniaTotalKgNh3Ha: " kg NH₃/ha",

@@ -255,13 +255,13 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("N2O_AR");
         assertThat(calculado.get("entradaN2OAr").get("tipoSoloOrganico").asText()).isEqualTo("GRASSLAND");
         assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("N2O_AR");
-        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
         assertThat(calculado.get("resultado").get("n2oAr").get("origemNitrogenioResiduosCultura").asText()).isEqualTo("INFORMADO");
         assertThat(calculado.get("resultado").get("n2oAr").get("n2oDiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("38.578571"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oIndiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("24.459286"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKg").decimalValue()).isEqualByComparingTo(new BigDecimal("63.037857"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("6.303786"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.087553"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oIndiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("3.793366"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKg").decimalValue()).isEqualByComparingTo(new BigDecimal("42.371937"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("4.237194"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.058850"));
         assertThat(calculado.get("resultado").get("detalhesN2OAr")).hasSize(3);
 
         assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);

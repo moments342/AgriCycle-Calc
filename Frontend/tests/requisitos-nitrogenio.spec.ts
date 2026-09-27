@@ -139,7 +139,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   const snapshots = lotes[0].snapshots as { motor: string; resultado: Record<string, number> }[];
   expect(snapshots.find(s => s.motor === "NO2")?.resultado.emissaoNo2KgTalhao).toBe(5.487066);
   expect(snapshots.find(s => s.motor === "NITRATE_LEACHING")?.resultado.nitratoTotalTecnicoKgNo3TalhaoAno).toBe(distribuido ? 310.761722 : 304.103985);
-  expect(snapshots.find(s => s.motor === "N2O_AR")?.resultado.n2oTotalKg).toBe(distribuido ? 8.313204 : 8.188783);
+  expect(snapshots.find(s => s.motor === "N2O_AR")?.resultado.n2oTotalKg).toBe(distribuido ? 5.492018 : 5.367597);
 });
 
 test("N total do esterco tem preenchimento próprio, fonte e referência legível", async ({ page, request }) => {

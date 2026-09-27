@@ -87,15 +87,15 @@ for (const cenario of ["anual", "curto", "incompleto"] as const) {
       await expect(nox).toContainText("1,000000 kg de NOx como NO × 46/30 = 1,533333 kg");
       await expect(nox).toContainText("2 ocorrências de queima");
       if (cenario === "anual") {
-        await expect(n2o).toContainText("8,216784 kg de N₂O");
+        await expect(n2o).toContainText("5,395598 kg de N₂O");
         await n2o.getByText("Como as parcelas foram reconciliadas", { exact: true }).click();
-        await expect(n2o).toContainText("8,188784 kg = 8,188784 kg de N₂O");
+        await expect(n2o).toContainText("5,367598 kg = 5,367598 kg de N₂O");
         await expect(n2o).toContainText("0,028000 kg = 0,028000 kg de N₂O");
       } else {
         await expect(n2o).toContainText("Composição em base comum indisponível");
         await expect(n2o).toContainText("sem rateio por dias");
-        await expect(n2o).toContainText("8,188784 kg");
-        await expect(n2o).not.toContainText("8,216784 kg de N₂O");
+        await expect(n2o).toContainText("5,367598 kg");
+        await expect(n2o).not.toContainText("5,395598 kg de N₂O");
       }
     }
     const composicoes = page.getByRole("region", { name: "Composições legadas rastreáveis", exact: true });

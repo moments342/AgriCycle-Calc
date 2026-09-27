@@ -1,5 +1,7 @@
 # N2O para o ar - emissao indireta - IPCC 2019 adaptado
 
+> Atualização de implementação (26/09/2026): a expressão legada de FracGASF/FracGASM descrita abaixo foi substituída no motor v2 pelo N efetivamente volatilizado como NH₃-N + NOx-N. Ver [ADR 0030](../../adr/0030-n2o-deposicao-usa-nitrogenio-volatilizado.md) e [auditoria Casa Amarela](../../validacao/n2o-casa-amarela-2026-09-26.md). Este documento preserva o rastreamento original, inclusive a inconsistência da fonte.
+
 Este documento mapeia a parte de emissao indireta do bloco `Emissions of N2O to the air - TIER 1 - IPCC 2019 - Adapted`, localizada nas linhas 148 a 167 do bloco BR.
 
 A emissao indireta e separada da emissao direta porque ela depende de dois caminhos diferentes:

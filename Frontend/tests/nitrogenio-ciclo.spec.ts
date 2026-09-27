@@ -141,6 +141,14 @@ test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
     await expect(card.locator(".mt-result-number")).not.toContainText("não disponível");
   }
   const nitrate = page.getByRole("article", { name: /^Lixiviação de nitrato · Ciclo 1 · Atual$/ });
+  const n2o = page.getByRole("article", { name: /^N₂O · Ciclo 1 · Atual$/ });
+  await n2o.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  for (const valores of await n2o.getByText("Valores considerados", { exact: true }).all()) await valores.click();
+  await expect(n2o.getByText("Fator de emissão de NOx-N: 0,012000 kg NOx-N/kg N", { exact: true })).toBeVisible();
+  await expect(n2o.getByText("Fator de lixiviação (EF5): 0,011000 kg N₂O-N/kg N", { exact: true })).toBeVisible();
+  await expect(n2o.getByText(/N volatilizado de fertilizantes minerais:/)).toBeVisible();
+  await n2o.screenshot({ path: testInfo.outputPath(`n2o-volatilizacao-${testInfo.project.name}.png`) });
+  await n2o.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await nitrate.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(nitrate.getByRole("heading", { name: "Dados ambientais considerados", exact: true })).toBeVisible();
   await expect(nitrate).toContainText("Irrigação");

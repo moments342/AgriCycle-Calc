@@ -310,14 +310,14 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         JsonNode reconciliacao = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas").path("D797").path("reconciliacao");
         assertThat(reconciliacao.path("validacao").asText()).isEqualTo("COMPATIVEL");
-        // Solo anual 8.188784 kg + duas queimas de 0.014 kg, cada uma contada uma vez.
-        assertThat(reconciliacao.path("quantidadeComposta").decimalValue()).isEqualByComparingTo("8.216784");
+        // Solo anual 5.367598 kg + duas queimas de 0.014 kg, cada uma contada uma vez.
+        assertThat(reconciliacao.path("quantidadeComposta").decimalValue()).isEqualByComparingTo("5.395598");
         assertThat(reconciliacao.path("baseMassa").asText()).isEqualTo("N2O");
         assertThat(reconciliacao.path("baseTemporal").asText()).isEqualTo("ANUAL");
         assertThat(reconciliacao.path("ocorrencias")).hasSize(2);
         assertThat(reconciliacao.path("parcelas")).hasSize(2);
         assertThat(reconciliacao.path("parcelas").get(0).path("quantidadeAbsolutaFonte").decimalValue())
-                .isEqualByComparingTo("8.188784");
+                .isEqualByComparingTo("5.367598");
         assertThat(reconciliacao.path("parcelas").get(1).path("quantidadeAbsolutaFonte").decimalValue())
                 .isEqualByComparingTo("0.028000");
         assertThat(reconciliacao.path("parcelas").get(0).path("snapshotId"))
@@ -377,13 +377,13 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas");
         JsonNode n2o = composicoes.path("D797");
-        assertThat(n2o.path("somaNumericaLegada").decimalValue()).isEqualByComparingTo("8.216784");
+        assertThat(n2o.path("somaNumericaLegada").decimalValue()).isEqualByComparingTo("5.395598");
         assertThat(n2o.path("reconciliacao").path("validacao").asText()).isEqualTo("PERIODO_ANUAL_INCOMPATIVEL");
         assertThat(n2o.path("reconciliacao").has("quantidadeComposta")).isFalse();
         assertThat(composicoes.path("D798").path("reconciliacao").path("quantidadeComposta").decimalValue())
                 .isEqualByComparingTo("7.020399");
         assertThat(resultadoDoMotor(lote.path("snapshots"), "N2O_AR").path("resultado").path("n2oTotalKg").decimalValue())
-                .isEqualByComparingTo("8.188784");
+                .isEqualByComparingTo("5.367598");
     }
 
     @Test
@@ -441,11 +441,11 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         JsonNode n2o = resultadoDoMotor(lote.path("snapshots"), "N2O_AR");
         assertThat(n2o.path("resultado").path("hectaresTalhao").decimalValue()).isEqualByComparingTo("2");
         // Each 1-ha territorial subexecution rounds at six decimals before the aggregate.
-        // The Issue 27 consolidated oracle is 3.493814 + 4.694970 = 8.188784;
+        // ADR 0030 revises the Issue 27 oracle: rounded components total 3.493814 + 1.873784 = 5.367598;
         // splitting each component over the two 1-ha recortes gives the same independent
-        // per-recorte expectation, whereas the consolidated motor retains 8.188783.
+        // per-recorte expectation, whereas the consolidated motor retains 5.367597.
         BigDecimal n2oPorTalhao = new BigDecimal("3.493814").divide(BigDecimal.valueOf(2))
-                .add(new BigDecimal("4.694970").divide(BigDecimal.valueOf(2)));
+                .add(new BigDecimal("1.873784").divide(BigDecimal.valueOf(2)));
         BigDecimal n2oTerritorialEsperado = n2oPorTalhao.multiply(BigDecimal.valueOf(2));
         assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue())
                 .isEqualByComparingTo(n2oTerritorialEsperado);

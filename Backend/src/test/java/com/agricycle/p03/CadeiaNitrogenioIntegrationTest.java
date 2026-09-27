@@ -8,8 +8,44 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Oráculos independentes em docs/implementacao/issue-27.md; fronteira HTTP real. */
+/** Oráculos: docs/implementacao/issue-27.md; N2O revisado na ADR 0030. Fronteira HTTP real. */
 class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate banco;
+
+    @Test
+    void versaoAnteriorDeN2oExigeRecalculoSemReescreverHistoricoOuDependencias() throws Exception {
+        String token = tokenUsuario("n2o-versao-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token, true);
+        String caminho = "/api/trabalho/ciclos/" + ciclo(token, inventario).path("id").asText();
+        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var historico = getOk(caminho + "/resultados", token);
+        var lote = historico.get(0);
+        String previa = "/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa";
+        var antes = getOk(previa, token);
+        // Fixture de avaliação persistida antes da atualização; asserções só por HTTP público.
+        var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "N2O_AR").deepCopy();
+        ((ObjectNode) avaliacao.path("assinatura")).put("versaoMotor", "n2o-ar-ipcc-2019-adaptado");
+        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'N2O_AR'",
+                avaliacao.toString(), UUID.fromString(lote.path("id").asText()));
+        var desatualizada = getOk(previa, token);
+        assertThat(resultadoDoMotor(desatualizada.path("motores"), "N2O_AR").path("situacao").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(desatualizada.path("contribuicoes")).noneSatisfy(c -> assertThat(c.path("motor").asText()).isEqualTo("N2O_AR"));
+        postOk(caminho + "/recalculos", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var depois = getOk(previa, token);
+        assertThat(resultadoDoMotor(depois.path("contribuicoes"), "N2O_AR").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.367597");
+        for (String motor : List.of("AMONIA", "NITRATE_LEACHING", "NO2")) {
+            assertThat(resultadoDoMotor(depois.path("motores"), motor).path("snapshotAtual"))
+                    .isEqualTo(resultadoDoMotor(antes.path("motores"), motor).path("snapshotAtual"));
+        }
+        var recalculado = getOk(caminho + "/resultados", token);
+        assertThat(recalculado).hasSize(2);
+        assertThat(recalculado.get(0).path("snapshots")).isEqualTo(lote.path("snapshots"));
+        var n2oNovo = resultadoDoMotor(recalculado.get(1).path("snapshots"), "N2O_AR");
+        assertThat(n2oNovo.path("id")).isNotEqualTo(resultadoDoMotor(lote.path("snapshots"), "N2O_AR").path("id"));
+        assertThat(n2oNovo.path("resultado").path("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
+    }
+
     private static final Set<String> MOTORES_NITROGENIO = Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR");
 
     @Test
@@ -32,8 +68,8 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(nitrate.path("resultado").path("nitratoLciKgNo3HaAno").decimalValue()).isEqualByComparingTo("130.192422");
         assertThat(nitrate.path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
         assertThat(n2o.path("resultado").path("n2oDiretoKg").decimalValue()).isEqualByComparingTo("3.493814");
-        assertThat(n2o.path("resultado").path("n2oIndiretoKg").decimalValue()).isEqualByComparingTo("4.694970");
-        assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("8.188783");
+        assertThat(n2o.path("resultado").path("n2oIndiretoKg").decimalValue()).isEqualByComparingTo("1.873784");
+        assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367597");
         assertThat(resultadoDoMotor(no2.path("dependencias"), "AMONIA").path("snapshotId")).isEqualTo(amonia.path("id"));
         assertThat(resultadoDoMotor(n2o.path("dependencias"), "AMONIA").path("snapshotId")).isEqualTo(amonia.path("id"));
         assertThat(resultadoDoMotor(n2o.path("dependencias"), "NITRATE_LEACHING").path("snapshotId")).isEqualTo(nitrate.path("id"));
@@ -47,7 +83,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(cNitrate.path("compartimento").asText()).isEqualTo("AGUA");
         assertThat(cNitrate.path("baseTemporal").asText()).isEqualTo("ANUAL");
         var cN2o = resultadoDoMotor(previa.path("contribuicoes"), "N2O_AR");
-        assertThat(cN2o.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("8.188783");
+        assertThat(cN2o.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.367597");
         assertThat(cN2o.path("baseTemporal").asText()).isEqualTo("ANUAL");
         assertThat(previa.path("contribuicoes")).noneSatisfy(c -> assertThat(c.path("substancia").asText()).isEqualTo("NOx"));
     }
@@ -109,7 +145,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(nitrate.path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("310.761722");
         var n2o = resultadoDoMotor(snapshots, "N2O_AR");
         assertThat(n2o.path("resultado").path("nitrogenioResiduosCulturaKgN").decimalValue()).isEqualByComparingTo("47.397600");
-        assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("8.313204");
+        assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("5.492018");
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
         assertThat(resultadoDoMotor(previa.path("contribuicoes"), "NITRATE_LEACHING").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("260.384844");
     }

@@ -38,7 +38,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
         var snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "NO2").path("resultado").path("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("5.487066");
         assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
-        assertThat(resultadoDoMotor(snapshots, "N2O_AR").path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("8.188783");
+        assertThat(resultadoDoMotor(snapshots, "N2O_AR").path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367597");
     }
 
     @Test

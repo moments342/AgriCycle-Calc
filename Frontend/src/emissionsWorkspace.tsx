@@ -1037,12 +1037,13 @@ function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatc
                   }
                 />
                 <OptionalNumberInput
-                  label="N organico volatilizacao (kg N)"
+                  label="N orgânico aplicado para volatilização (kg N, opcional)"
                   value={n2oArIntake.nitrogenioOrganicoAplicadoParaVolatilizacaoKgN}
                   onChange={(nitrogenioOrganicoAplicadoParaVolatilizacaoKgN) =>
                     setN2OArIntake((state) => ({ ...state, nitrogenioOrganicoAplicadoParaVolatilizacaoKgN }))
                   }
                 />
+                <p>Se preenchido, deve repetir o total de N das fontes orgânicas. Deixe vazio para usar esse total automaticamente.</p>
                 <OptionalNumberInput
                   label="N pastejo indireto (kg N)"
                   value={n2oArIntake.nitrogenioPastejoIndiretoKgN}
