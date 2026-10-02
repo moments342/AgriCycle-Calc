@@ -19,11 +19,11 @@ public class RequisitosCalculoService {
     private final InventariosService inventarios;
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
-    private final AtualidadeResultados atualidade;
+    private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, AtualidadeResultados atualidade) {
-        this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.atualidade = atualidade;
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, LeituraResultadosCiclo leitura) {
+        this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
         this.nitrogenio = nitrogenio;
     }
 
@@ -38,22 +38,12 @@ public class RequisitosCalculoService {
         int schema = salvo.documento().path("schemaVersao").asInt();
         boolean historico = !"RASCUNHO".equals(revisao.estado()) || !"RASCUNHO".equals(salvo.estado());
         boolean legado = schema < 10;
-        Map<String, JsonNode> anteriores = new HashMap<>();
-        jdbc.query("select a.dados from avaliacoes_aplicabilidade a where a.lote_id = (select l.id from lotes_calculo l where l.ciclo_id = ? order by l.ciclo_versao desc fetch first 1 row only)",
-                rs -> { var a = ler(rs.getString(1)); anteriores.put(a.path("motor").asText(), a); }, id);
+        var leituraAtual = leitura.paraOrientacao(id, salvo.estado(), salvo.documento(), revisao);
         List<Calculo> calculos = new ArrayList<>();
-        Map<String, String> resultados = new HashMap<>();
-        for (var motor : MotorCiclo.values()) {
-            var anterior = anteriores.get(motor.name());
-            String resultado = anterior == null ? "NAO_CALCULADO" : anterior.path("situacao").asText();
-            if (anterior != null && "RASCUNHO".equals(revisao.estado())
-                    && (!"CONCLUIDO".equals(salvo.estado()) || !atualidade.corresponde(anterior, motor.name(), salvo.documento(), revisao.contexto()))) resultado = "DESATUALIZADO";
-            resultados.put(motor.name(), resultado);
-        }
         var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class) : null;
-        var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, resultados, anteriores);
+        var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
         for (var motor : MotorCiclo.values()) {
-            String resultado = resultados.get(motor.name());
+            String resultado = leituraAtual.situacoes().get(motor.name());
             String cobertura = historico ? "HISTORICO_PRESERVADO" : legado ? "LEGADO" : "NAO_DISPONIVEL";
             String aplicabilidade = "NAO_AVALIADA", dados = "NAO_AVALIADOS";
             String motivo = historico ? "Consulte o resultado registrado; o histórico não recebe requisitos novos."

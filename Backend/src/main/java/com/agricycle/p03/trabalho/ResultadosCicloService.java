@@ -10,29 +10,24 @@ import java.util.*;
 
 @Service
 public class ResultadosCicloService {
-    private static final List<String> MOTORES = MotorCiclo.codigos();
     private static final List<String> NAO_INTEGRADAS = List.of();
     private final AtualidadeResultados atualidade;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final CiclosService ciclos;
     private final ResultadosCicloProjector projector;
+    private final LeituraResultadosCiclo leitura;
 
     public ResultadosCicloService(JdbcTemplate jdbc, ObjectMapper json, CiclosService ciclos,
-                                 ResultadosCicloProjector projector, AtualidadeResultados atualidade) {
+                                 ResultadosCicloProjector projector, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.jdbc = jdbc;
         this.json = json;
         this.ciclos = ciclos;
         this.projector = projector;
         this.atualidade = atualidade;
+        this.leitura = leitura;
     }
 
-    private UUID snapshotId(JsonNode avaliacao) {
-        return avaliacao != null && avaliacao.hasNonNull("snapshotId") ? UUID.fromString(avaliacao.path("snapshotId").asText()) : null;
-    }
-    private JsonNode snapshot(UUID id) {
-        return id == null ? null : jdbc.queryForObject("select dados from snapshots_motor where id = ?", (rs, n) -> ler(rs.getString(1)), id);
-    }
     @Transactional
     public List<JsonNode> historico(UsuarioAutenticado usuario, UUID cicloId) {
         ciclos.revisaoDoCiclo(usuario, cicloId, false);
@@ -56,65 +51,41 @@ public class ResultadosCicloService {
         List<String> capacidadesNaoIntegradas = new ArrayList<>(NAO_INTEGRADAS);
         for (var ciclo : resumo) {
             if ("DESCARTADO".equals(ciclo.estado())) continue;
-            List<JsonNode> lotes = jdbc.query("select l.dados from lotes_calculo l join ciclos c on c.id = l.ciclo_id where c.id = ? and c.estado = 'CONCLUIDO' order by l.ciclo_versao desc fetch first 1 row only", (rs, n) -> ler(rs.getString(1)), ciclo.id());
-            boolean anteriorAoPestLci = !lotes.isEmpty() && !lotes.get(0).path("versoesMotores").has(ExecucaoPestLciCiclo.MOTOR);
+            var leituraAtual = leitura.paraPrevia(ciclo.id(), revisao, () -> json.valueToTree(ciclos.obter(usuario, ciclo.id()).documento()));
+            var lote = leituraAtual.lote();
             String capacidadeAnterior = "PestLCI não avaliado em conclusões anteriores";
-            if (anteriorAoPestLci && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
-            Map<String, JsonNode> snapshots = new HashMap<>(), avaliacoes = new HashMap<>();
-            Map<String, JsonNode> ultimosSucessos = new LinkedHashMap<>();
-            jdbc.query("select s.dados from snapshots_motor s join lotes_calculo l on l.id = s.lote_id where l.ciclo_id = ? order by l.ciclo_versao desc", rs -> {
-                var s = ler(rs.getString(1));
-                if ("ATUAL".equals(s.path("situacao").asText())) ultimosSucessos.putIfAbsent(s.path("motor").asText(), s);
-            }, ciclo.id());
-            if (!lotes.isEmpty()) {
-                UUID loteId = UUID.fromString(lotes.get(0).path("id").asText());
-                var documento = json.valueToTree(ciclos.obter(usuario, ciclo.id()).documento());
-                boolean declaracoesAtuais = !"RASCUNHO".equals(revisao.estado()) || !lotes.get(0).has("assinaturaDeclaracoes")
-                        || lotes.get(0).path("assinaturaDeclaracoes").equals(atualidade.assinaturaDeclaracoes(documento, revisao.contexto()));
-                lotes.get(0).path("declaracoesAmbientais").forEach(original -> {
+            if (leituraAtual.anteriorAoPestLci() && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
+            if (lote != null) {
+                boolean declaracoesAtuais = !"RASCUNHO".equals(revisao.estado()) || !lote.has("assinaturaDeclaracoes")
+                        || lote.path("assinaturaDeclaracoes").equals(atualidade.assinaturaDeclaracoes(leituraAtual.documento(), revisao.contexto()));
+                lote.path("declaracoesAmbientais").forEach(original -> {
                     ObjectNode d = original.deepCopy();
                     if (!declaracoesAtuais) { d.remove("contribuicao"); d.put("situacao", "DESATUALIZADO").put("bloqueiaPublicacao", true); }
                     if (d.has("contribuicao")) contribuicoes.add(d.path("contribuicao")); else declaracoes.add(d);
                 });
-                jdbc.query("select dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { JsonNode a = ler(rs.getString(1)); avaliacoes.put(a.path("motor").asText(), a); }, loteId);
-                for (var entry : avaliacoes.entrySet()) {
-                    var avaliacao = entry.getValue();
-                    var idSnapshot = snapshotId(avaliacao);
-                    JsonNode s = idSnapshot == null ? null : snapshot(idSnapshot);
-                    boolean atual = !"RASCUNHO".equals(revisao.estado()) || atualidade.corresponde(avaliacao, entry.getKey(), documento, revisao.contexto());
-                    // Lotes anteriores ao grafo seletivo seguem válidos apenas com documento e contexto idênticos.
-                    if ("RASCUNHO".equals(revisao.estado()) && !avaliacao.has("assinatura") && s != null) atual = documento.equals(s.path("documento")) && revisao.contexto().equals(s.path("contextoRevisao"));
-                    if (!atual) { ((ObjectNode) avaliacao).put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto ou versão obrigatória mudaram. Recalcule o Ciclo."); continue; }
-                    if (s != null) {
-                        snapshots.put(entry.getKey(), s);
-                        if ("ATUAL".equals(avaliacao.path("situacao").asText())) contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (c, n) -> ler(c.getString(1)), idSnapshot));
-                    }
-                }
             }
-            for (String nome : MOTORES) {
-                // A leitura respeita o grafo congelado; não cria avaliação retroativa no lote histórico.
-                if (anteriorAoPestLci && ExecucaoPestLciCiclo.MOTOR.equals(nome)) continue;
-                var motor = json.createObjectNode().put("cicloId", ciclo.id().toString()).put("cicloNumero", ciclo.numero()).put("cicloNome", ciclo.nome()).put("motor", nome);
-                JsonNode snapshot = snapshots.get(nome), avaliacao = avaliacoes.get(nome);
+            contribuicoes.addAll(leituraAtual.contribuicoes());
+            for (var resultado : leituraAtual.motores()) {
+                String nome = resultado.motor();
+                var motor = json.createObjectNode().put("cicloId", ciclo.id().toString()).put("cicloNumero", ciclo.numero()).put("cicloNome", ciclo.nome()).put("motor", nome)
+                        .put("situacao", resultado.situacao());
+                JsonNode snapshot = resultado.snapshotAtual(), avaliacao = resultado.avaliacao();
                 if (avaliacao != null) {
-                    motor.put("situacao", avaliacao.path("situacao").asText(snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText()));
                     motor.set("motivo", avaliacao.path("motivo")); motor.set("orientacao", avaliacao.path("orientacao"));
                     motor.set("dependencias", avaliacao.path("dependencias")); motor.set("avaliacao", avaliacao);
-                } else motor.put("situacao", snapshot == null ? "PENDENTE" : snapshot.path("situacao").asText())
-                        .put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Este cálculo ainda não foi avaliado com os dados atuais do Ciclo. Confira as pendências e conclua ou recalcule o Ciclo.")
+                } else motor.put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Este cálculo ainda não foi avaliado com os dados atuais do Ciclo. Confira as pendências e conclua ou recalcule o Ciclo.")
                         .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
                 if (snapshot != null) {
                     motor.set("snapshotAtual", snapshot);
                     if ("BIOMASSA_QUEIMADA".equals(nome)) {
-                        var composicoes = "RASCUNHO".equals(revisao.estado()) ? projector.composicoesAtuais(ciclos.obter(usuario, ciclo.id()), snapshots)
-                                : lotes.get(0).path("composicoesLegadas").isMissingNode() ? snapshot.path("adaptacao").path("composicoesLegadas") : lotes.get(0).path("composicoesLegadas");
+                        var composicoes = "RASCUNHO".equals(revisao.estado()) ? projector.composicoesAtuais(ciclos.obter(usuario, ciclo.id()), leituraAtual.snapshots())
+                                : lote.path("composicoesLegadas").isMissingNode() ? snapshot.path("adaptacao").path("composicoesLegadas") : lote.path("composicoesLegadas");
                         motor.set("composicoesLegadas", composicoes);
                     }
                 }
-                JsonNode ultimoSucesso = ultimosSucessos.get(nome);
-                if (ultimoSucesso != null && !ultimoSucesso.path("id").equals(motor.path("snapshotAtual").path("id"))) {
+                JsonNode ultimoSucesso = resultado.ultimoSucessoConhecido();
+                if (ultimoSucesso != null) {
                     motor.set("ultimoSucessoConhecido", ultimoSucesso);
-                    if (snapshot == null && avaliacao == null) motor.put("situacao", "DESATUALIZADO");
                     historicoExcluido.add(json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", nome)
                             .put("motivo", "O último resultado válido foi calculado com dados anteriores. Confira o histórico e recalcule para usar os dados atuais.").set("snapshot", ultimoSucesso));
                 }

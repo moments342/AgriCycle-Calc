@@ -8,6 +8,75 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
+
+    @Test
+    void avaliacaoSemAssinaturaPreservaCompatibilidadeDaPreviaMasExigeRecalculo() throws Exception {
+        var caso = preparar();
+        var antes = getOk(caso.previa(), caso.token());
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var lote = historico.get(0);
+        ObjectNode avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "AMONIA").deepCopy();
+        avaliacao.remove("assinatura");
+        // Fixture de lote anterior ao grafo seletivo; observações somente pela interface HTTP.
+        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'AMONIA'",
+                avaliacao.toString(), UUID.fromString(lote.path("id").asText()));
+        var legado = getOk(caso.caminho() + "/resultados", caso.token());
+
+        var previa = getOk(caso.previa(), caso.token());
+        assertThat(motor(previa, "AMONIA").path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(motor(previa, "AMONIA").path("snapshotAtual")).isEqualTo(motor(antes, "AMONIA").path("snapshotAtual"));
+        assertThat(previa.path("contribuicoes")).isEqualTo(antes.path("contribuicoes"));
+        var requisitos = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(resultadoDoMotor(requisitos.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(legado);
+
+        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
+        var depois = getOk(caso.previa(), caso.token());
+        assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "AMONIA").path("snapshotAtual").path("id"));
+        assertThat(motor(depois, "OPERACOES_AGRICOLAS").path("snapshotAtual")).isEqualTo(motor(antes, "OPERACOES_AGRICOLAS").path("snapshotAtual"));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token()).get(0)).isEqualTo(legado.get(0));
+    }
+
+    @Test
+    void erroRecenteNaoRecuperaSucessoAntigoNosTotaisENemNoReuso() throws Exception {
+        var caso = preparar();
+        var sucesso = motor(getOk(caso.previa(), caso.token()), "AMONIA").path("snapshotAtual");
+        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
+        var documento = caso.documento().deepCopy();
+        ObjectNode entrada = (ObjectNode) documento.at("/etapas/0/entradas/0");
+        entrada.remove("mineral");
+        entrada.put("produto", "Cattle slurry").put("tipo", "FERTILIZANTE_ORGANICO");
+        entrada.set("quantidade", objectMapper.valueToTree(medida("1", "t/ha")));
+        entrada.set("esterco", objectMapper.valueToTree(Map.of("grupoAnimal", "CATTLE", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100")));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
+        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
+
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var previa = getOk(caso.previa(), caso.token());
+        var amonia = motor(previa, "AMONIA");
+        assertThat(amonia.path("situacao").asText()).isEqualTo("COM_ERRO");
+        assertThat(amonia.path("snapshotAtual").path("situacao").asText()).isEqualTo("COM_ERRO");
+        assertThat(amonia.path("snapshotAtual").has("resultado")).isFalse();
+        assertThat(amonia.path("ultimoSucessoConhecido")).isEqualTo(sucesso);
+        assertThat(previa.path("contribuicoes")).noneSatisfy(c -> assertThat(c.path("motor").asText()).isEqualTo("AMONIA"));
+        var requisitos = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(resultadoDoMotor(requisitos.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("COM_ERRO");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+
+        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(6, 7));
+        var repetido = motor(getOk(caso.previa(), caso.token()), "AMONIA");
+        assertThat(repetido.path("snapshotAtual").path("id")).isNotEqualTo(amonia.path("snapshotAtual").path("id"));
+        assertThat(repetido.path("situacao").asText()).isEqualTo("COM_ERRO");
+        assertThat(repetido.path("ultimoSucessoConhecido")).isEqualTo(sucesso);
+
+        postOk(caso.caminho() + "/reabertura", caso.token(), comando(7));
+        var reaberto = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(resultadoDoMotor(reaberto.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(resultadoDoMotor(reaberto.path("calculos"), "N2O_AR").path("requisitos"))
+                .anySatisfy(r -> assertThat(r.path("motivo").asText()).contains("Última tentativa:").contains("Cattle slurry"));
+        assertThat(motor(getOk(caso.previa(), caso.token()), "AMONIA").path("ultimoSucessoConhecido")).isEqualTo(sucesso);
+    }
+
     @Test
     void lotePreservaVersoesCompletasDaAdaptacaoUsadaNaAtualidade() throws Exception {
         var caso = preparar();

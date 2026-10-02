@@ -25,6 +25,7 @@ import java.util.*;
 public class LoteCalculo {
     private static final String GRAFO = MotorCiclo.VERSAO_GRAFO;
     private final AtualidadeResultados atualidade;
+    private final LeituraResultadosCiclo leitura;
     private static final List<String> MOTORES = MotorCiclo.codigos();
     private static final List<String> NAO_INTEGRADAS = List.of();
     private final ExecucaoPestLciCiclo executorPestLci;
@@ -52,8 +53,9 @@ public class LoteCalculo {
             ModuloNitrogenioCiclo moduloNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade) {
+            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
+        this.leitura = leitura;
         this.executorPestLci = executorPestLci;
         this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
@@ -80,30 +82,24 @@ public class LoteCalculo {
             if (!(recalculo ? "CONCLUIDO" : "RASCUNHO").equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
                 throw new ApiException(HttpStatus.CONFLICT, "O Ciclo ou a Revisão mudou desde que você abriu esta tela. Confira os dados mais recentes antes de concluir novamente.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
-            var anteriores = ultimasAvaliacoes(cicloId);
             var documentoAtual = json.valueToTree(ciclo.documento());
-            Set<String> afetados = new LinkedHashSet<>();
-            for (String motor : MOTORES) {
-                var anterior = anteriores.get(motor);
-                if (anterior == null || !Set.of("ATUAL", "NAO_APLICAVEL").contains(anterior.path("situacao").asText())
-                        || !atualidade.corresponde(anterior, motor, documentoAtual, revisao.contexto())) afetados.add(motor);
-            }
-            var executar = atualidade.fecharDependentes(afetados);
+            var anteriores = leitura.paraReuso(cicloId, documentoAtual, revisao.contexto());
+            var executar = atualidade.fecharDependentes(anteriores.motoresAfetados());
             if (recalculo && executar.isEmpty())
                 throw new ApiException(HttpStatus.CONFLICT, "Todos os cálculos aplicáveis já estão atualizados. Você pode consultar a prévia; não há resultados para recalcular agora.");
             UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
             UUID no2Id = UUID.randomUUID(), n2oId = UUID.randomUUID();
             UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
             UUID operacoesId = UUID.randomUUID();
-            if (!executar.contains("AMONIA")) amoniaId = snapshotId(anteriores.get("AMONIA"));
-            if (!executar.contains("NITRATE_LEACHING")) nitrateId = snapshotId(anteriores.get("NITRATE_LEACHING"));
+            if (!executar.contains("AMONIA")) amoniaId = anteriores.snapshotId("AMONIA");
+            if (!executar.contains("NITRATE_LEACHING")) nitrateId = anteriores.snapshotId("NITRATE_LEACHING");
             Instant instante = Instant.now();
-            var preparacaoAmonia = moduloAmonia.executar(ciclo.documento(), revisao, executar.contains("AMONIA") ? null : snapshot(amoniaId));
+            var preparacaoAmonia = moduloAmonia.executar(ciclo.documento(), revisao, executar.contains("AMONIA") ? null : anteriores.snapshot("AMONIA"));
             var planoAmonia = preparacaoAmonia.plano();
             var amonia = preparacaoAmonia.tentativa();
             var familia = moduloNitrogenio.executar(ciclo.documento(), revisao, planoAmonia, amonia,
                     new ExecucaoNitrogenioCiclo.SnapshotIds(Map.of("*", nitrateId), Map.of("*", amoniaId)),
-                    executar.contains("NITRATE_LEACHING") ? null : snapshot(nitrateId),
+                    executar.contains("NITRATE_LEACHING") ? null : anteriores.snapshot("NITRATE_LEACHING"),
                     executar.contains("N2O_AR"), executar.contains("NO2"));
             var nitrogenio = familia.nitrogenio();
             var no2 = familia.no2();
@@ -184,7 +180,7 @@ public class LoteCalculo {
                 }
             }
             var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
-            if (anteriores.isEmpty() && pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
+            if (anteriores.semAvaliacoes() && pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
                     && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal() && !operacoesInvocadas
                     && (ciclo.documento().residuosSolidos() == null || ciclo.documento().residuosSolidos().isEmpty()))
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -238,10 +234,10 @@ public class LoteCalculo {
                 if (biomassa.invocacaoReal()) {
                     if (biomassa.adaptacao() != null)
                         biomassa.adaptacao().set("composicoesLegadas", projector.composicoesLegadas(
-                                ciclo, executar.contains("NO2") ? no2 == null ? null : no2.resultado() : resultado(snapshot(snapshotId(anteriores.get("NO2"))), No2Resultado.class),
-                                executar.contains("NO2") ? no2 != null && no2.invocacaoReal() ? no2Id : null : snapshotId(anteriores.get("NO2")),
-                                executar.contains("N2O_AR") ? nitrogenio.n2o().resultado() : resultado(snapshot(snapshotId(anteriores.get("N2O_AR"))), N2OArResultado.class),
-                                executar.contains("N2O_AR") ? nitrogenio.n2o().invocacaoReal() ? n2oId : null : snapshotId(anteriores.get("N2O_AR")),
+                                ciclo, executar.contains("NO2") ? no2 == null ? null : no2.resultado() : resultado(anteriores.snapshot("NO2"), No2Resultado.class),
+                                executar.contains("NO2") ? no2 != null && no2.invocacaoReal() ? no2Id : null : anteriores.snapshotId("NO2"),
+                                executar.contains("N2O_AR") ? nitrogenio.n2o().resultado() : resultado(anteriores.snapshot("N2O_AR"), N2OArResultado.class),
+                                executar.contains("N2O_AR") ? nitrogenio.n2o().invocacaoReal() ? n2oId : null : anteriores.snapshotId("N2O_AR"),
                                 biomassa.resultado(), biomassaId, biomassa.adaptacao()));
                     registro.registrarMotor(biomassaId, biomassa.motor(), biomassa.versaoMotor(), biomassa.adaptacao(), biomassa.resultado(), biomassa.erro(), true, json.createArrayNode(), biomassa.subexecucoes());
                 } else if (planoBiomassa != null && planoBiomassa.declaradaNaoOcorrencia()) {
@@ -286,17 +282,8 @@ public class LoteCalculo {
         return snapshot != null && "ATUAL".equals(snapshot.path("situacao").asText()) && snapshot.hasNonNull("resultado")
                 ? json.convertValue(snapshot.path("resultado"), tipo) : null;
     }
-    private Map<String, JsonNode> ultimasAvaliacoes(UUID cicloId) {
-        var lotes = jdbc.query("select id from lotes_calculo where ciclo_id = ? order by ciclo_versao desc fetch first 1 row only", (rs, n) -> rs.getObject(1, UUID.class), cicloId);
-        Map<String, JsonNode> avaliacoes = new LinkedHashMap<>();
-        if (!lotes.isEmpty()) jdbc.query("select motor, dados from avaliacoes_aplicabilidade where lote_id = ?", rs -> { avaliacoes.put(rs.getString(1), ler(rs.getString(2))); }, lotes.get(0));
-        return avaliacoes;
-    }
     private UUID snapshotId(JsonNode avaliacao) {
         return avaliacao != null && avaliacao.hasNonNull("snapshotId") ? UUID.fromString(avaliacao.path("snapshotId").asText()) : null;
-    }
-    private JsonNode snapshot(UUID id) {
-        return id == null ? null : jdbc.queryForObject("select dados from snapshots_motor where id = ?", (rs, n) -> ler(rs.getString(1)), id);
     }
     private DiagnosticoOperacoes diagnosticoOperacoes(OperacoesAgricolasResultado resultado) {
         if (resultado == null) return null;
@@ -357,7 +344,6 @@ public class LoteCalculo {
     }
 
     private String escrever(Object objeto) { try { return json.writeValueAsString(objeto); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado não serializável", e); } }
-    private JsonNode ler(String valor) { try { return json.readTree(valor); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado persistido ilegível", e); } }
     /** Estado exclusivo de uma requisição; nenhum resultado parcial escapa para persistência. */
     private final class RegistroLote {
         private final UUID loteId;
@@ -380,15 +366,15 @@ public class LoteCalculo {
             this.lote = lote;
         }
 
-        private void persistir(Map<String, JsonNode> anteriores, Set<String> executar, JsonNode documento) {
+        private void persistir(LeituraResultadosCiclo.Reuso anteriores, Set<String> executar, JsonNode documento) {
             Map<String, JsonNode> parcelas = new HashMap<>();
             for (String motor : MOTORES) {
-                if (!executar.contains(motor)) avaliacoes.put(motor, anteriores.get(motor).deepCopy());
+                if (!executar.contains(motor)) avaliacoes.put(motor, anteriores.avaliacao(motor).deepCopy());
                 var avaliacao = avaliacoes.get(motor);
                 if (avaliacao == null) throw new IllegalStateException("Lote sem desfecho para " + motor);
                 avaliacao.set("assinatura", atualidade.assinatura(motor, documento, revisao.contexto()));
                 var id = snapshotId(avaliacao);
-                if (id != null) parcelas.put(motor, snapshots.containsKey(id) ? snapshots.get(id) : snapshot(id));
+                if (id != null) parcelas.put(motor, snapshots.containsKey(id) ? snapshots.get(id) : anteriores.snapshot(motor));
             }
             var composicoes = projector.composicoesAtuais(ciclo, parcelas);
             if (composicoes != null) lote.set("composicoesLegadas", composicoes);
