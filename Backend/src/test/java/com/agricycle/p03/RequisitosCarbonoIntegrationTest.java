@@ -174,6 +174,22 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC").path("aplicabilidade").asText()).isEqualTo("INDETERMINADA");
         assertThat(requisito(resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC"), "TAXA_LUC").at("/origem/valor").asText()).isEmpty();
     }
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void quantidadeFossilComPrecisaoExcedidaPermanecePendenteNoMesmoCampo(int modo) throws Exception {
+        var caso = preparar(modo);
+        var entrada = (ObjectNode) caso.documento().at(modo == 0 ? "/etapas/0/entradas/0" : "/etapas/0/recortes/0/entradas/0");
+        entrada.set("quantidade", objectMapper.valueToTree(Map.of("valor", "100.123", "unidade", "kg/ha", "escala", 2)));
+        salvar(caso);
+        var co2 = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CO2_FOSSIL");
+        assertThat(co2.path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        assertThat(co2.path("requisitos")).anySatisfy(r -> {
+            assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO");
+            assertThat(r.at("/destino/campo").asText()).isEqualTo("quantidade.valor");
+            assertThat(r.at("/destino/entradaId")).isEqualTo(entrada.path("id"));
+        });
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
     private JsonNode requisito(JsonNode calculo, String codigo) {
         for (var item : calculo.path("requisitos")) if (codigo.equals(item.path("codigo").asText())) return item;
         throw new AssertionError("Requisito ausente: " + codigo + " em " + calculo.toPrettyString());

@@ -137,7 +137,7 @@ class RequisitosCarbonoCiclo {
             }
             aplicavel = true;
             c.texto("PRODUTO_CO2", "Produto da aplicação", "produto", entrada.produto(), "Identidade da aplicação compartilhada");
-            c.numero("QUANTIDADE_CO2", "Quantidade da aplicação", "quantidade.valor", entrada.quantidade().valor(), entrada.quantidade().unidade(), false, null, "Quantidade única, usada por todos os cálculos consumidores");
+            c.numero("QUANTIDADE_CO2", "Quantidade da aplicação", "quantidade.valor", entrada.quantidade().valor(), entrada.quantidade().unidade(), false, null, "Quantidade única, usada por todos os cálculos consumidores", entrada.quantidade().escala());
             c.unidade("UNIDADE_CO2", "Unidade da aplicação", "quantidade.unidade", entrada.quantidade().unidade(), Set.of("kg/ha", "t/ha", "kg", "t", "L/ha", "L", "m3/ha", "m3"));
             if (Set.of("L/ha", "L", "m3/ha", "m3").contains(entrada.quantidade().unidade()))
                 c.numero("DENSIDADE_CO2", "Densidade da aplicação", "mineral.densidadeKgM3", entrada.mineral() == null ? "" : entrada.mineral().densidadeKgM3(), "kg/m³", true, null, "Obrigatória para converter volume em massa");
@@ -199,10 +199,14 @@ class RequisitosCarbonoCiclo {
             item(codigo, rotulo, campo, "", "Não ocorrência exige declaração explícita", valor == Declaracao.NAO_OCORREU ? "NAO_OCORREU" : "AUSENTE", "Declare o que ocorreu neste registro; ausência não equivale a zero.", "MANUAL", valor == null ? "" : valor.name(), "Documento do Ciclo");
         }
         BigDecimal numero(String codigo, String rotulo, String campo, String valor, String unidade, boolean positivo, BigDecimal maximo, String condicao) {
+            return numero(codigo, rotulo, campo, valor, unidade, positivo, maximo, condicao, null);
+        }
+        BigDecimal numero(String codigo, String rotulo, String campo, String valor, String unidade, boolean positivo, BigDecimal maximo, String condicao, Integer escala) {
             BigDecimal numero = null; String erro = "Informe um decimal válido" + (positivo ? " maior que zero." : " não negativo.");
             if (!vazio(valor)) try {
                 numero = AdaptadorCarbonoComum.decimal(valor, campo);
                 if (positivo && numero.signum() <= 0 || maximo != null && numero.compareTo(maximo) > 0) numero = null;
+                if (numero != null && escala != null && numero.scale() > escala) { numero = null; erro = "Confira as casas decimais da quantidade; a escala declarada permite até " + escala + "."; }
             } catch (ApiException | IllegalArgumentException e) { erro = e.getMessage(); }
             item(codigo, rotulo, campo, unidade, condicao, vazio(valor) ? "AUSENTE" : numero == null ? "INVALIDO" : "DISPONIVEL", numero == null ? erro : "Valor explícito; zero preservado quando permitido.", "MANUAL", valor, "Documento do Ciclo");
             return numero;
