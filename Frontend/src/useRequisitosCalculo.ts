@@ -23,7 +23,7 @@ export function useRequisitosCalculo(token: string, ciclo: Ciclo, contexto: Cont
         const dados = await ciclosApi.requisitos(token, ciclo.id);
         if (!vigente) return;
         if (dados.cicloId !== ciclo.id || dados.revisaoId !== ciclo.revisaoId || dados.cicloVersao !== ciclo.versao
-          || dados.revisaoVersao !== base.revisaoVersao || dados.schemaVersao !== ciclo.documento.schemaVersao || dados.avaliacaoVersao !== "requisitos-calculo-v2")
+          || dados.revisaoVersao !== base.revisaoVersao || dados.schemaVersao !== ciclo.documento.schemaVersao || dados.avaliacaoVersao !== "requisitos-calculo-v3")
           throw new Error("A avaliação recebida não corresponde às versões confirmadas. Atualize a consulta.");
         setConsulta({ chave, dados, erro: "", carregando: false });
       } catch (e) {

@@ -23,22 +23,26 @@ public record ResiduoSolido(UUID id, String tipoResiduo, String versaoReferencia
                 || quantidade.valor().length() > 80 || quantidade.escala() < 0 || quantidade.escala() > 12)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a quantidade de resíduo em kg/ha com precisão válida.");
     }
-    void pendencias(List<DocumentoAgricola.Pendencia> destinoPendencias, JsonNode contexto) {
-        String campo = "residuosSolidos:" + id;
-        if (natureza == null) destinoPendencias.add(new DocumentoAgricola.Pendencia(campo, "Informe a natureza do resíduo."));
-        if (destino.isBlank()) destinoPendencias.add(new DocumentoAgricola.Pendencia(campo, "Informe o tratamento ou destino do resíduo."));
-        if (tipoResiduo.isBlank()) destinoPendencias.add(new DocumentoAgricola.Pendencia(campo, "Informe o nome do resíduo."));
+    record CampoPendente(String campo, String mensagem) { }
+    List<CampoPendente> camposPendentes(JsonNode contexto) {
+        var pendentes = new java.util.ArrayList<CampoPendente>();
+        if (natureza == null) pendentes.add(new CampoPendente("natureza", "Informe a natureza do resíduo."));
+        if (destino.isBlank()) pendentes.add(new CampoPendente("destino", "Informe o tratamento ou destino do resíduo."));
+        if (tipoResiduo.isBlank()) pendentes.add(new CampoPendente("tipoResiduo", "Informe o nome do resíduo."));
         JsonNode referencia = contexto.path("referenciaResiduos");
-        // Revisões anteriores não tinham catálogo de resíduos. A primeira declaração adota
-        // explicitamente a referência no comando, sem modificar o contexto ou resultados antigos.
+        // A primeira declaração adota explicitamente a referência; leituras não alteram o contexto antigo.
         if (!REFERENCIA.equals(versaoReferencia) || (!referencia.isMissingNode() && !versaoReferencia.equals(referencia.path("versao").asText())))
-            destinoPendencias.add(new DocumentoAgricola.Pendencia(campo, "A referência da declaração não corresponde à versão suportada nesta Revisão."));
+            pendentes.add(new CampoPendente("versaoReferencia", "A referência da declaração não corresponde à versão suportada nesta Revisão."));
         try {
             if (!quantidade.valor().matches("[0-9]+(?:\\.[0-9]+)?") || new BigDecimal(quantidade.valor()).signum() <= 0
                     || new BigDecimal(quantidade.valor()).scale() > quantidade.escala()) throw new NumberFormatException();
         } catch (NumberFormatException e) {
-            destinoPendencias.add(new DocumentoAgricola.Pendencia(campo, "Informe quantidade de resíduo maior que zero, respeitando a precisão declarada."));
+            pendentes.add(new CampoPendente("quantidade.valor", "Informe quantidade de resíduo maior que zero, respeitando a precisão declarada."));
         }
+        return List.copyOf(pendentes);
+    }
+    void pendencias(List<DocumentoAgricola.Pendencia> destinoPendencias, JsonNode contexto) {
+        camposPendentes(contexto).forEach(p -> destinoPendencias.add(new DocumentoAgricola.Pendencia("residuosSolidos:" + id, p.mensagem())));
     }
     private static void texto(String texto, int limite) {
         if (texto == null || texto.length() > limite) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira o texto da declaração de resíduo e reduza o campo que ultrapassar o limite indicado.");

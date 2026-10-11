@@ -7,8 +7,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
-import static com.agricycle.p03.trabalho.PestLciAgricola.Campo.*;
-import static com.agricycle.p03.trabalho.PestLciAgricola.valor;
 
 /** Repartição regional validada (ADR 0028); projeções literais permanecem diagnósticas. */
 @Component
@@ -38,7 +36,7 @@ class ExecucaoPestLciCiclo {
                     for (var entrada : recorte.entradas()) {
                         if (entrada.tipo() != DocumentoAgricola.TipoEntrada.DEFENSIVO || entrada.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
                         for (var registro : entrada.pestLci()) {
-                            validarFatores(revisao);
+                            PreparacaoPestLciCiclo.exigirFatores(revisao.contexto());
                             var item = aplicacoes.addObject().put("etapaId", etapa.id().toString()).put("aplicacaoId", entrada.id().toString())
                                     .put("registroId", registro.id().toString()).put("substancia", registro.substancia())
                                     .put("produto", entrada.produto()).put("cas", registro.cas()).put("fonte", registro.fonte()).put("versao", registro.versao())
@@ -46,16 +44,16 @@ class ExecucaoPestLciCiclo {
                             if (recorte.talhaoId() != null) item.put("talhaoId", recorte.talhaoId().toString());
                             item.set("doseDeclarada", json.valueToTree(entrada.quantidade()));
                             item.set("inicial", json.valueToTree(registro.inicial())); item.set("secundaria", json.valueToTree(registro.secundaria()));
-                            BigDecimal arInicial = valor(registro.inicial(), AIR);
-                            var ar = quantidade(arInicial != null ? arInicial : valor(registro.secundaria(), AIR), recorte.areaHa(), recorte.producaoTon())
+                            var selecao = PreparacaoPestLciCiclo.selecionar(registro);
+                            BigDecimal arInicial = selecao.arInicial() ? selecao.ar() : null;
+                            var ar = quantidade(selecao.ar(), recorte.areaHa(), recorte.producaoTon())
                                     .put("origemValor", arInicial != null ? "INICIAL" : "SECUNDARIA").put("celulaFormula", "BR - LCI!D806")
                                     .put("mapeamento", "VALIDADO");
                             item.set("ar", ar);
-                            boolean inicialCampo = valor(registro.inicial(), FIELD_SOIL_SURFACE) != null || valor(registro.inicial(), OFF_FIELD_SURFACE) != null;
-                            var par = inicialCampo ? registro.inicial() : registro.secundaria();
-                            BigDecimal campo = valor(par, FIELD_SOIL_SURFACE), foraCampo = valor(par, OFF_FIELD_SURFACE);
-                            BigDecimal foraInicial = valor(registro.inicial(), OFF_FIELD_SURFACE);
-                            BigDecimal fora = foraInicial != null ? foraInicial : valor(registro.secundaria(), OFF_FIELD_SURFACE);
+                            boolean inicialCampo = selecao.parInicial();
+                            BigDecimal campo = selecao.campo(), foraCampo = selecao.foraCampo();
+                            BigDecimal foraInicial = selecao.foraInicial() ? selecao.fora() : null;
+                            BigDecimal fora = selecao.fora();
                             var destinos = item.putArray("destinos");
                             destinos.add(destino("FIELD_SOIL_SURFACE", "BR - LCI!D1339", 14, "O", "agriculturalSoilFactor", campo, foraCampo,
                                     inicialCampo ? "INICIAL_CAMPO_MAIS_FORA" : "SECUNDARIA_CAMPO_MAIS_FORA", recorte, revisao));
@@ -81,19 +79,6 @@ class ExecucaoPestLciCiclo {
             return new ExecucaoMotorCiclo(MOTOR, VERSAO, adaptacao, List.of(), null,
                     "Não foi possível ler os valores ou os fatores regionais destes resultados PestLCI. Confira os resultados externos e os dados da região antes de tentar novamente.", true);
         }
-    }
-
-    private void validarFatores(InventariosService.Revisao revisao) {
-        BigDecimal soma = BigDecimal.ZERO;
-        for (String chave : List.of("agriculturalSoilFactor", "naturalVegetationFactor", "waterFactor")) {
-            JsonNode fator = revisao.contexto().path("fatoresRegionais").path(chave);
-            if (!fator.isNumber() && !fator.isTextual()) throw new IllegalArgumentException("Fator regional ausente: " + chave);
-            BigDecimal numero = new BigDecimal(fator.asText());
-            if (numero.signum() < 0 || numero.compareTo(BigDecimal.ONE) > 0) throw new IllegalArgumentException("Fração regional inválida: " + chave);
-            soma = soma.add(numero);
-        }
-        if (soma.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("0.000000001")) > 0)
-            throw new IllegalArgumentException("As frações regionais não distribuem corretamente o total fora do campo. Confira os fatores da região antes de usar estes resultados.");
     }
 
     private ObjectNode destino(String destino, String celula, int indice, String coluna, String chave,

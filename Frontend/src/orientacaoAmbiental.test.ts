@@ -12,7 +12,7 @@ const ciclo: Ciclo = {
 const diagnostico: DiagnosticoCalculo = { motor: "NITRATE_LEACHING", nome: "Lixiviação de nitrato", finalidade: "", cobertura: "DISPONIVEL", aplicabilidade: "APLICAVEL", situacaoDados: "PENDENTES", situacaoResultado: "PENDENTE", motivo: "", dependencias: [], consumidores: [], requisitos: [
   { id: "fonte", codigo: "FONTE", rotulo: "Fonte da irrigação", finalidade: "", unidade: "", baseTerritorial: "", baseTemporal: "", condicao: "", situacao: "AUSENTE", motivo: "Fonte exigida para a medida informada, inclusive zero.", origem: { tipo: "", valor: "", fonte: "" }, consumidores: [], destino: { secao: "PARAMETROS", campo: "origens.irrigacaoMmAno", etapaId: null, entradaId: null, talhaoId: null } },
 ] };
-const requisitos: RequisitosCalculo = { cicloId: "c", revisaoId: "r", cicloVersao: 2, revisaoVersao: 3, schemaVersao: 10, avaliacaoVersao: "requisitos-calculo-v2", somenteLeitura: false, aviso: "", calculos: [diagnostico] };
+const requisitos: RequisitosCalculo = { cicloId: "c", revisaoId: "r", cicloVersao: 2, revisaoVersao: 3, schemaVersao: 10, avaliacaoVersao: "requisitos-calculo-v3", somenteLeitura: false, aviso: "", calculos: [diagnostico], declaracoes: [] };
 
 describe("orientação ambiental limitada ao documento confirmado", () => {
   it("preserva motivo e destino retornados pela API, inclusive o campo de fonte", () => {

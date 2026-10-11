@@ -255,4 +255,6 @@ export type RequisitoCalculo = { id: string; codigo: string; rotulo: string; fin
 export type DiagnosticoCalculo = { motor: MotorCiclo; nome: string; finalidade: string; cobertura: string; aplicabilidade: string;
   situacaoDados: string; situacaoResultado: string; motivo: string; dependencias: MotorCiclo[]; consumidores: MotorCiclo[]; requisitos: RequisitoCalculo[] };
 export type RequisitosCalculo = { cicloId: string; revisaoId: string; cicloVersao: number; revisaoVersao: number;
-  schemaVersao: number; avaliacaoVersao: string; somenteLeitura: boolean; aviso: string; calculos: DiagnosticoCalculo[] };
+  schemaVersao: number; avaliacaoVersao: string; somenteLeitura: boolean; aviso: string; calculos: DiagnosticoCalculo[]; declaracoes: DiagnosticoDeclaracao[] };
+
+export type DiagnosticoDeclaracao = { tipo: string; nome: string; cobertura: string; situacaoDados: string; formaProjecao: string; motivo: string; requisitos: RequisitoCalculo[] };

@@ -57,6 +57,10 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
     <div tabIndex={-1} data-requisito-campo="precipitacao"><dt>Precipitação (mm/ano)</dt><dd>{precipitacao ? `${decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.fonte}` : exibirFator(contexto.fatoresRegionais, "mm/ano", "precipitationFactor")}</dd></div>
     <div tabIndex={-1} data-requisito-campo="carbonoOrganicoSolo"><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{corg ? `${decimal(corg.valor)} ${corg.unidade} · ${corg.fonte}` : exibirFator(contexto.fatoresRegionais, "t C/ha", "corg", "CORG")}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
+    <div tabIndex={-1} data-requisito-campo="fatoresRegionais"><dt>Destinos regionais PestLCI</dt><dd>
+      <p>Frações preservadas para repartir os resultados fora do campo: solo agrícola {exibirFator(contexto.fatoresRegionais, "", "agriculturalSoilFactor")}; solo natural {exibirFator(contexto.fatoresRegionais, "", "naturalVegetationFactor")}; água superficial {exibirFator(contexto.fatoresRegionais, "", "waterFactor")}.</p>
+      <p>São referências desta Revisão. A consulta não altera esses fatores; confira a referência regional antes de adotar uma atualização de contexto.</p>
+    </dd></div>
   </dl>;
 }
 
