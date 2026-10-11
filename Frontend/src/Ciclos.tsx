@@ -424,7 +424,7 @@ export function ContextoCarbonoCicloForm({ contexto, alterar, grupo }: { grupo?:
   const lucPositivo = medidaPositiva(taxa);
   return <section className="mt-cycle-carbon" aria-label="Dados de Carbono do Ciclo">
     {grupo !== "LUC" && <>{!grupo && <h3>Carbono do Ciclo</h3>}
-    <p>O motor usa a produção do Ciclo, a fração de matéria seca informada acima ou a referência disponível da cultura e a fração de carbono padrão quando não houver valor manual.</p>
+    <p>A remoção usa a produção fresca do Ciclo. Matéria seca manual positiva exige fonte; quando ausente ou zero, usa a referência disponível da cultura. Carbono manual positivo exige fonte; quando ausente ou zero, usa a fração 0,475 do método. Os valores preenchidos permanecem salvos.</p>
     <div className="mt-form-grid">
       <div className="mt-cycle-context-field"><CampoMedida campo="fracaoCarbonoMateriaSeca" rotulo={`Fração manual de carbono da matéria seca (${unidadeHumana(fracao.unidade)})`} medida={fracao} unidadeCompacta unidadesPermitidas={["fracao", "%"]}
         pendente={!!contexto.fracaoCarbonoMateriaSeca} maximo={fracao.unidade === "%" ? 100 : 1}
@@ -434,7 +434,7 @@ export function ContextoCarbonoCicloForm({ contexto, alterar, grupo }: { grupo?:
       </div>
     </div></>}
     {grupo !== "PRODUCAO" && <section aria-label="Mudança de uso da terra"><h4>Mudança de uso da terra · BRLUC</h4>
-      <p>Informe uma taxa externa anual somente quando houver referência. Zero é um valor válido; deixar a taxa vazia mantém o cálculo pendente e não equivale a zero.</p>
+      <p>Informe a taxa externa anual e, se positiva, sua fonte, período, produto e geografia. A taxa não é estimada pela região nem repartida pelos dias do Ciclo. Zero é válido; deixar a taxa vazia mantém o cálculo pendente e não equivale a zero.</p>
       <div className="mt-form-grid">
         <div className="mt-cycle-context-field"><CampoMedida campo="lucBrluc.taxa" rotulo="Taxa anual de LUC (tCO₂/ha/ano)" medida={taxa}
           pendente={!!contexto.lucBrluc?.taxa} onChange={proximo => atualizarLucBrluc(contexto, alterar, "taxa", proximo)} /></div>

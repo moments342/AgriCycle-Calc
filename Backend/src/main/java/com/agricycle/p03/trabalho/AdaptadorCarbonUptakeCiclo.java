@@ -22,8 +22,9 @@ class AdaptadorCarbonUptakeCiclo {
     static final String VERSAO = "ciclo-carbono-v1";
     static final String CODIGO_FLUXO = "CO2_REMOCAO_AR";
     private final ObjectMapper json;
+    private final RequisitosCarbonoCiclo requisitos;
 
-    AdaptadorCarbonUptakeCiclo(ObjectMapper json) { this.json = json; }
+    AdaptadorCarbonUptakeCiclo(ObjectMapper json, RequisitosCarbonoCiclo requisitos) { this.json = json; this.requisitos = requisitos; }
 
     record RecortePreparado(UUID talhaoId, ObjectNode adaptacao, EntradaCarbonUptakeRequest entrada,
                             BigDecimal areaHa, BigDecimal producaoTon) { }
@@ -31,6 +32,7 @@ class AdaptadorCarbonUptakeCiclo {
                  BigDecimal producaoTon, List<RecortePreparado> recortes) { }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
+        requisitos.captura(documento, revisao).exigir();
         DocumentoAgricola.ContextoAmbiental ambiente = documento.contextoAmbiental();
         if (ambiente == null || ambiente.baseProducao() == null || ambiente.baseProducao().isBlank())
             throw AdaptadorCarbonoComum.bloquear("Informe a base da produção e sua fonte antes de calcular Carbon Uptake.");
