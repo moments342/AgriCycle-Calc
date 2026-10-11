@@ -51,8 +51,8 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
     <h4>Classificação de CO₂ fóssil</h4>
     <p>Classifique a aplicação adicional uma única vez. Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta mesma aplicação; não adicione outra entrada para o mesmo produto.</p>
     <div className="mt-form-grid">
-      <EscolhaAgricola nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
-      {classificacao?.tipo && <label>Fonte da classificação de CO₂ fóssil<input maxLength={400} required value={classificacao.fonte || ""}
+      <EscolhaAgricola campo="co2Fossil.tipo" nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
+      {classificacao?.tipo && <label>Fonte da classificação de CO₂ fóssil<input data-requisito-campo="co2Fossil.fonte" maxLength={400} required value={classificacao.fonte || ""}
         onChange={e => alterar({ ...item, co2Fossil: { ...classificacao, fonte: e.target.value } })} /></label>}
     </div>
   </section>;
@@ -67,7 +67,7 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
       {!produtoSelecionado && <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, rotuloFertilizante(c.nome)])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />}
       <EscolhaAgricola campo="mineral.grupo" nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
       {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola positivo campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
-      {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola maximo={100} key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
+      {(!conhecida || !!mineral.composicaoManual) && <>{conhecida && <p>A composição do catálogo prevalece. Estes valores manuais permanecem salvos e precisam estar legíveis.</p>}{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola maximo={100} key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
         <label>Fonte da composição<input data-requisito-campo="mineral.composicaoManual.fonte" maxLength={240} value={manual.fonte} onChange={e => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, fonte: e.target.value } } })} /></label></>}
     </div>{conhecida && <p>Composição preservada nesta Revisão: N {(conhecida.fracaoNitrogenio * 100).toLocaleString("pt-BR")}% · P₂O₅ {(conhecida.fracaoP2o5 * 100).toLocaleString("pt-BR")}% · K₂O {(conhecida.fracaoK2o * 100).toLocaleString("pt-BR")}% · Fonte: {conhecida.fonte}.</p>}
     {conhecida && !item.co2Fossil ? <details className="mt-co2-classification"><summary>Classificação de CO₂ fóssil · referência do catálogo</summary>
