@@ -176,7 +176,7 @@ class RequisitosFosforoMetaisCiclo {
         }
         catch (ApiException | IllegalArgumentException e) { perfil.dado("PRODUCAO", "Produção colhida", "producao", "t", "Normalização pela produção do Ciclo", vazio(doc.producaoTotal().valor()) ? "AUSENTE" : "INVALIDO", MensagemCalculo.de(e), "MANUAL", doc.producaoTotal().valor(), "Documento do Ciclo"); }
         if (doc.erosao() != null && doc.erosao().modo() == ModoFonte.DISTRIBUIDA) for (var id : doc.talhaoIds()) {
-            var area = doc.areasTalhoes().stream().filter(a -> id.equals(a.talhaoId())).findFirst().orElse(null);
+            var area = (doc.areasTalhoes() == null ? List.<AreaTalhao>of() : doc.areasTalhoes()).stream().filter(a -> id.equals(a.talhaoId())).findFirst().orElse(null);
             new Coleta(itens, "CULTURA", "", null, null, id, COMPARTILHADOS).medida("AREA_TALHAO_EROSAO", "Área do Talhão", "areaTalhao", area == null ? null : area.area(), "ha", true, false, "Área ocupada no recorte de erosão; não será rateada.");
         }
     }

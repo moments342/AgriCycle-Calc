@@ -184,6 +184,26 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
         assertThat(metais.path("requisitos")).filteredOn(r -> r.path("codigo").asText().startsWith("TEOR_") && entrada.path("id").equals(r.path("destino").path("entradaId"))).hasSize(6);
     }
 
+    @Test
+    void rascunhoDistribuidoSemAreasPermaneceLegivelEApontaCadaTalhao() throws Exception {
+        var caso = preparar(true);
+        caso.documento().remove("areasTalhoes");
+        var recortes = caso.documento().putObject("erosao").put("modo", "DISTRIBUIDA").putArray("recortes");
+        for (var id : caso.documento().path("talhaoIds")) recortes.addObject().put("talhaoId", id.asText()).putObject("dados");
+        salvar(caso);
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String motor : List.of("FOSFORO_AGUA", "METAIS_PESADOS")) {
+            var requisitos = resultadoDoMotor(calculos, motor).path("requisitos");
+            for (var id : caso.documento().path("talhaoIds")) assertThat(requisitos).anySatisfy(r -> {
+                assertThat(r.path("codigo").asText()).isEqualTo("AREA_TALHAO_EROSAO");
+                assertThat(r.path("destino").path("talhaoId")).isEqualTo(id);
+                assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
+            });
+            var ids = new java.util.ArrayList<String>(); requisitos.forEach(r -> ids.add(r.path("id").asText()));
+            assertThat(ids).doesNotHaveDuplicates();
+        }
+    }
+
     private ObjectNode configurarMetais(Caso caso) {
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
         var erosao = bloco.putObject("consolidada"); erosao.set("soloErodidoMedidoKgHaAno", medida("1000", "kg solo/ha/ano"));
