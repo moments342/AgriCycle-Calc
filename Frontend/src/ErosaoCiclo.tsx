@@ -101,9 +101,9 @@ export function ErosaoCiclo({ documento, inventario, alterar }: {
   }
 
   return <section className="mt-cycle-erosao" aria-label="Erosão e fósforo para água superficial">
-    <p>Uma medição com fonte, inclusive zero, tem prioridade sobre os fatores de erosão. Os valores são anuais; você também pode informar os fatores manualmente.</p>
+    <p>Uma medição com fonte, inclusive zero, tem prioridade sobre os fatores de erosão. Os valores são anuais; você também pode informar os fatores manualmente. Este contexto alimenta fósforo e metais pesados. Metais reutilizam a erosão mesmo quando o cálculo de fósforo está pendente.</p>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão
-      <select disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={event => { const proximo = event.target.value as ModoFonte; if (proximo !== modo) setTroca(proximo); }}>
+      <select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={event => { const proximo = event.target.value as ModoFonte; if (proximo !== modo) setTroca(proximo); }}>
         <option value="CONSOLIDADA">Consolidada no Ciclo</option>
         <option value="DISTRIBUIDA">Distribuída nos Talhões</option>
       </select>

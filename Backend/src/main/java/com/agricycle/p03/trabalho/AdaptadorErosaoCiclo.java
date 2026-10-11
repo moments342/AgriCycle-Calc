@@ -95,7 +95,7 @@ class AdaptadorErosaoCiclo {
         return new Recorte(id, area, entrada, dados, adaptacao);
     }
 
-    private BigDecimal fator(DocumentoAgricola.Medida medida, String campo, String chave, ErosaoAgricola.Dados dados,
+    BigDecimal fator(DocumentoAgricola.Medida medida, String campo, String chave, ErosaoAgricola.Dados dados,
                              InventariosService.Revisao revisao, ArrayNode origens) {
         BigDecimal manual = manual(medida, campo, dados, origens);
         if (manual != null) return manual;
@@ -117,7 +117,7 @@ class AdaptadorErosaoCiclo {
         origem(origens, campo, valor, unidade, "WFLDB BR - Calc!" + celula);
         return valor;
     }
-    private BigDecimal manual(DocumentoAgricola.Medida medida, String campo, ErosaoAgricola.Dados dados, ArrayNode origens) {
+    BigDecimal manual(DocumentoAgricola.Medida medida, String campo, ErosaoAgricola.Dados dados, ArrayNode origens) {
         if (medida == null) return null;
         if (medida.valor().isBlank()) throw bloquear("Informe o número de " + rotulo(campo) + "; a unidade e a fonte foram preservadas. Para substituir os dados, confirme o uso das referências na seção Erosão.");
         BigDecimal valor = decimal(medida, rotulo(campo));

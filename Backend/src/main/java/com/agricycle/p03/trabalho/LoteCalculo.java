@@ -37,21 +37,17 @@ public class LoteCalculo {
     private final ModuloNitrogenioCiclo moduloNitrogenio;
     private final ModuloCarbonoCiclo moduloCarbono;
     private final ModuloQueimaCiclo moduloQueima;
-    private final AdaptadorMetaisCiclo adaptadorMetais;
-    private final ExecucaoMetaisCiclo executorMetais;
+    private final ModuloFosforoMetaisCiclo moduloFosforoMetais;
     private final ModuloOperacoesCiclo moduloOperacoes;
-    private final AdaptadorErosaoCiclo adaptadorErosao;
-    private final ExecucaoFosforoCiclo executorFosforo;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             ModuloNitrogenioCiclo moduloNitrogenio,
             ModuloCarbonoCiclo moduloCarbono,
-            ModuloQueimaCiclo moduloQueima, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, ModuloOperacoesCiclo moduloOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            ModuloQueimaCiclo moduloQueima, ModuloFosforoMetaisCiclo moduloFosforoMetais, ModuloOperacoesCiclo moduloOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
-        this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
-        this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
+        this.moduloFosforoMetais = moduloFosforoMetais;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
         this.moduloCarbono = moduloCarbono; this.moduloQueima = moduloQueima;
@@ -104,20 +100,9 @@ public class LoteCalculo {
             var queima = moduloQueima.executar(ciclo.documento(), revisao, executar.contains("BIOMASSA_QUEIMADA"));
             var planoBiomassa = queima.plano();
             var biomassa = queima.tentativa();
-            AdaptadorErosaoCiclo.Plano contextoErosao = null;
-            ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", MotorCiclo.FOSFORO_AGUA.versaoMotor(), "Avaliação preservada.");
-            try {
-                contextoErosao = adaptadorErosao.planejar(ciclo.documento(), revisao);
-                if (executar.contains("FOSFORO_AGUA")) fosforo = executorFosforo.executar(adaptadorErosao.paraFosforo(contextoErosao));
-            } catch (ApiException | IllegalArgumentException erro) {
-                fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua.VERSAO, MensagemCalculo.de(erro));
-            }
-            ExecucaoMotorCiclo metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", MotorCiclo.METAIS_PESADOS.versaoMotor(), "Avaliação preservada.");
-            if (executar.contains("METAIS_PESADOS")) try {
-                metais = executorMetais.executar(adaptadorMetais.planejar(ciclo.documento(), revisao, contextoErosao));
-            } catch (ApiException | IllegalArgumentException erro) {
-                metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, MensagemCalculo.de(erro));
-            }
+            var fosforoMetais = moduloFosforoMetais.executar(ciclo.documento(), revisao, executar);
+            var fosforo = fosforoMetais.fosforo();
+            var metais = fosforoMetais.metais();
             boolean operacoesDeclaradas = ciclo.documento().operacoes() != null;
             var tentativaOperacoes = moduloOperacoes.executar(ciclo.documento(), executar.contains("OPERACOES_AGRICOLAS"));
             var planoOperacoes = tentativaOperacoes.plano();
