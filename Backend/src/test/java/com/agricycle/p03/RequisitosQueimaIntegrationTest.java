@@ -90,6 +90,17 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caso.path() + "/resultados", caso.token())).isEmpty();
     }
 
+    @Test
+    void distribuicaoSemTalhoesParticipantesNaoPrometeDadosSuficientes() throws Exception {
+        var caso = preparar(true);
+        caso.documento().putArray("talhaoIds"); caso.documento().putArray("areasTalhoes");
+        caso.documento().putObject("queima").put("modo", "DISTRIBUIDA").putArray("recortes");
+        salvar(caso, 1);
+        var leitura = queima(caso);
+        assertThat(leitura.path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        assertThat(requisito(leitura, "COBERTURA_QUEIMA").at("/destino/campo").asText()).isEqualTo("areasTalhoes");
+    }
+
     private Caso preparar(boolean territorial) throws Exception {
         String token = tokenUsuario("queima-orientada@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Queima orientada", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
