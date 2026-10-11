@@ -13,9 +13,11 @@ import java.math.BigDecimal;
 class AdaptadorLucBrlucCiclo {
     static final String VERSAO = "ciclo-luc-brluc-v1";
     private final ObjectMapper json;
-    AdaptadorLucBrlucCiclo(ObjectMapper json) { this.json = json; }
+    private final RequisitosCarbonoCiclo requisitos;
+    AdaptadorLucBrlucCiclo(ObjectMapper json, RequisitosCarbonoCiclo requisitos) { this.json = json; this.requisitos = requisitos; }
     record Plano(ObjectNode adaptacao, EntradaLucBrlucRequest entrada, BigDecimal areaHa, BigDecimal producaoTon) { }
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
+        requisitos.luc(documento, revisao).exigir();
         var contexto = documento.contextoCarbono();
         var luc = contexto == null ? null : contexto.lucBrluc();
         if (luc == null || luc.taxa() == null || luc.taxa().valor().isBlank())

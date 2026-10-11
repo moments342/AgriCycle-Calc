@@ -6,8 +6,6 @@ import com.agricycle.p03.fertilizantes.ComposicaoFertilizante;
 import com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante;
 import com.agricycle.p03.fertilizantes.NutrientesFertilizanteResultado;
 import com.agricycle.p03.emissoes.co2fossil.EntradaCo2FossilRequest;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,11 +13,8 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,27 +23,28 @@ import java.util.UUID;
 class AdaptadorCo2FossilCiclo {
     static final String VERSAO = "ciclo-co2-fossil-v1";
     private static final BigDecimal MIL = new BigDecimal("1000");
-    private static final Set<String> TIPOS = Set.of("CALCARIO_NAO_DOLOMITICO", "CALCARIO_DOLOMITICO", "UREIA", "UAN", "UAS");
-    private final ObjectMapper json;
 
-    AdaptadorCo2FossilCiclo(ObjectMapper json) { this.json = json; }
+    private final ObjectMapper json;
+    private final RequisitosCarbonoCiclo requisitos;
+
+    private final DadosCo2FossilCiclo dados;
+    AdaptadorCo2FossilCiclo(ObjectMapper json, DadosCo2FossilCiclo dados, RequisitosCarbonoCiclo requisitos) { this.json = json; this.dados = dados; this.requisitos = requisitos; }
 
     boolean ausenciaDeclarada(DocumentoAgricola documento, InventariosService.Revisao revisao) {
-        var catalogo = catalogoDaRevisao(revisao);
+        var catalogo = dados.catalogoDaRevisao(revisao);
         List<DocumentoAgricola.Entrada> entradas = new ArrayList<>();
         for (var etapa : documento.etapas()) {
             entradas.addAll(etapa.entradas());
             if (etapa.recortes() != null) etapa.recortes().forEach(r -> entradas.addAll(r.entradas()));
         }
-        var fontes = entradas.stream().filter(e -> exigeMapeamentoCo2(e, catalogo)).toList();
+        var fontes = entradas.stream().filter(e -> dados.exigeMapeamentoCo2(e, catalogo)).toList();
         return !fontes.isEmpty() && fontes.stream().allMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU);
     }
 
     record Plano(ObjectNode consolidado, EntradaCo2FossilRequest entrada, BigDecimal areaHa,
                  BigDecimal producaoTon, List<ObjectNode> subexecucoes) { }
 
-    private record Classificacao(String tipo, String fonte, String origem, String produtoCanonico,
-                                 ComposicaoFertilizante composicao) { }
+
     private record Totais(BigDecimal calcarioNaoDolomitico, BigDecimal calcarioDolomitico,
                           BigDecimal ureia, BigDecimal uan, BigDecimal uas) {
         Totais() { this(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO); }
@@ -65,9 +61,10 @@ class AdaptadorCo2FossilCiclo {
     }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
+        requisitos.fossil(documento, revisao).exigir();
         BigDecimal areaTotal = AdaptadorCarbonoComum.positivo(documento.area(), "Área do Ciclo");
         BigDecimal producaoTotal = AdaptadorCarbonoComum.positivoToneladas(documento.producaoTotal());
-        CatalogoComposicaoFertilizantes catalogo = catalogoDaRevisao(revisao);
+        CatalogoComposicaoFertilizantes catalogo = dados.catalogoDaRevisao(revisao);
         NormalizadorNutrientesFertilizante normalizador = new NormalizadorNutrientesFertilizante(catalogo);
         Totais totais = new Totais();
         ArrayNode origens = json.createArrayNode();
@@ -126,16 +123,7 @@ class AdaptadorCo2FossilCiclo {
 
     private boolean possuiFonteCo2(List<DocumentoAgricola.Entrada> entradas, CatalogoComposicaoFertilizantes catalogo) {
         return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
-                && exigeMapeamentoCo2(e, catalogo));
-    }
-
-    private boolean exigeMapeamentoCo2(DocumentoAgricola.Entrada entrada, CatalogoComposicaoFertilizantes catalogo) {
-        if (entrada.tipo() == DocumentoAgricola.TipoEntrada.OPERACAO) return false;
-        if (entrada.co2Fossil() != null || entrada.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO) return true;
-        if (entrada.tipo() != DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL) return false;
-        var composicao = catalogo.buscar(entrada.produto());
-        // Um produto desconhecido não comprova ausência de carbono fóssil.
-        return composicao.isEmpty() || composicao.flatMap(c -> tipoProduto(c.nome())).isPresent();
+                && dados.exigeMapeamentoCo2(e, catalogo));
     }
 
     private Totais processarEntradas(UUID etapaId, UUID talhaoId, List<DocumentoAgricola.Entrada> entradas,
@@ -147,7 +135,7 @@ class AdaptadorCo2FossilCiclo {
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.OPERACAO) continue;
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO && entrada.co2Fossil() == null)
                 throw AdaptadorCarbonoComum.bloquear("Classifique a fonte de CO2 fóssil de cada corretivo informado.");
-            Classificacao classificacao = classificar(entrada, catalogo);
+            var classificacao = dados.classificar(entrada, catalogo);
             if (classificacao == null) continue;
             BigDecimal quantidadeKg = quantidadeKg(entrada, areaHa);
             BigDecimal doseKgHa = quantidadeKg.divide(areaHa, 12, RoundingMode.HALF_UP);
@@ -200,37 +188,6 @@ class AdaptadorCo2FossilCiclo {
         return totais;
     }
 
-    private Classificacao classificar(DocumentoAgricola.Entrada entrada, CatalogoComposicaoFertilizantes catalogo) {
-        Optional<ComposicaoFertilizante> composicao = entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL
-                ? catalogo.buscar(entrada.produto()) : Optional.empty();
-        String conhecido = composicao.flatMap(item -> tipoProduto(item.nome())).orElse(null);
-        DocumentoAgricola.Co2Fossil declarado = entrada.co2Fossil();
-        String tipo = declarado == null || declarado.tipo() == null ? "" : declarado.tipo().strip().toUpperCase(Locale.ROOT);
-        if (declarado != null) {
-            if (!TIPOS.contains(tipo)) throw AdaptadorCarbonoComum.bloquear("Selecione uma das fontes de CO₂ fóssil disponíveis no formulário.");
-            if (declarado.fonte() == null || declarado.fonte().isBlank())
-                throw AdaptadorCarbonoComum.bloquear("A classificação manual de CO2 fóssil exige sua fonte.");
-        }
-        if (conhecido != null) {
-            if (declarado != null && !conhecido.equals(tipo))
-                throw AdaptadorCarbonoComum.bloquear("A classificação de CO2 fóssil de " + entrada.produto()
-                        + " difere da referência salva. Retire a classificação manual para usar a referência do catálogo.");
-            return new Classificacao(conhecido, declarado == null ? composicao.get().fonte() : declarado.fonte(),
-                    declarado == null ? "CATALOGO_CONGELADO" : "DECLARADA", nomeCanonico(conhecido), composicao.get());
-        }
-        if (declarado == null) {
-            if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL && composicao.isEmpty())
-                throw AdaptadorCarbonoComum.bloquear("O produto " + entrada.produto()
-                        + " não possui uma classificação de CO₂ fóssil salva na Revisão. Informe a classificação e sua fonte.");
-            return null;
-        }
-        // A manual classification is metadata only.  It must not replace an
-        // unknown product name with a catalog name and silently import a catalog
-        // composition.  If it is a fertilizer, processarEntradas requires the
-        // original product composition explicitly.
-        return new Classificacao(tipo, declarado.fonte(), "DECLARADA", null, null);
-    }
-
     private BigDecimal quantidadeKg(DocumentoAgricola.Entrada entrada, BigDecimal areaHa) {
         BigDecimal valor = AdaptadorCarbonoComum.decimal(entrada.quantidade().valor(), "Quantidade de CO2 fóssil");
         String unidade = entrada.quantidade().unidade();
@@ -254,37 +211,9 @@ class AdaptadorCo2FossilCiclo {
         };
     }
 
-    private CatalogoComposicaoFertilizantes catalogoDaRevisao(InventariosService.Revisao revisao) {
-        List<ComposicaoFertilizante> dados = json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"),
-                new TypeReference<List<ComposicaoFertilizante>>() { });
-        if (dados.isEmpty()) throw AdaptadorCarbonoComum.bloquear("A Revisão não tem referências de fertilizantes salvas. Confira os catálogos na atualização do contexto da Revisão.");
-        return new CatalogoComposicaoFertilizantes(dados);
-    }
-
     private BigDecimal fracaoPercentual(String raw) {
         if (raw == null || raw.isBlank()) return null;
         return AdaptadorCarbonoComum.decimal(raw, "Composição manual").divide(new BigDecimal("100"), 12, RoundingMode.HALF_UP);
     }
 
-    private Optional<String> tipoProduto(String nome) {
-        String chave = chave(nome);
-        if (Set.of("UREA", "UREIA").contains(chave)) return Optional.of("UREIA");
-        if (Set.of("UREAAMMONIUMNITRATEUAN", "UAN").contains(chave)) return Optional.of("UAN");
-        if (Set.of("UREAAMMONIUMSULPHATEUAS", "UAS").contains(chave)) return Optional.of("UAS");
-        return Optional.empty();
-    }
-
-    private String nomeCanonico(String tipo) {
-        return switch (tipo) {
-            case "UREIA" -> "Urea";
-            case "UAN" -> "Urea Ammonium Nitrate (UAN)";
-            case "UAS" -> "Urea Ammonium Sulphate (UAS)";
-            default -> null;
-        };
-    }
-
-    private String chave(String valor) {
-        String semAcentos = Normalizer.normalize(valor == null ? "" : valor, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return semAcentos.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-    }
 }

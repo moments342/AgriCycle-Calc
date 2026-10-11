@@ -80,4 +80,3 @@ for (const modo of ["sem Talhões", "consolidado com Talhões", "distribuído"] 
   expect(resultado.emissoes.noxKg).toBe(1);
   expect(resultado.emissoes.n2oKg).toBe(0.028);
 });
-
