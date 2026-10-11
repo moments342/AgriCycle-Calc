@@ -20,12 +20,13 @@ public class RequisitosCalculoService {
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
     private final RequisitosCarbonoCiclo carbono;
+    private final RequisitosQueimaCiclo queima;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.nitrogenio = nitrogenio; this.carbono = carbono;
+        this.nitrogenio = nitrogenio; this.carbono = carbono; this.queima = queima;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -67,7 +68,13 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (motor == MotorCiclo.BIOMASSA_QUEIMADA && documento != null) {
+                var avaliacao = queima.avaliar(documento, revisao);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
+                case BIOMASSA_QUEIMADA -> "Emissões por ocorrência de queima, com área e resíduo compartilhados com o nitrogênio.";
                 case CARBON_UPTAKE -> "Remoção de carbono pela produção fresca colhida.";
                 case CO2_FOSSIL -> "Emissões de CO₂ das fontes fósseis das mesmas aplicações de insumos.";
                 case LUC_BRLUC -> "Emissões anuais de mudança de uso da terra a partir da taxa externa BRLUC.";
