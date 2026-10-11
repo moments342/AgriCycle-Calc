@@ -20,12 +20,14 @@ public class RequisitosCalculoService {
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
     private final RequisitosFosforoMetaisCiclo fosforoMetais;
+    private final RequisitosCarbonoCiclo carbono;
+    private final RequisitosQueimaCiclo queima;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosFosforoMetaisCiclo fosforoMetais, LeituraResultadosCiclo leitura) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima, RequisitosFosforoMetaisCiclo fosforoMetais) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.nitrogenio = nitrogenio; this.fosforoMetais = fosforoMetais;
+        this.nitrogenio = nitrogenio; this.fosforoMetais = fosforoMetais; this.carbono = carbono; this.queima = queima;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -43,6 +45,7 @@ public class RequisitosCalculoService {
         List<Calculo> calculos = new ArrayList<>();
         var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class) : null;
         var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
+        var familiaCarbono = documento == null ? Map.<MotorCiclo, RequisitosCarbonoCiclo.Avaliacao>of() : carbono.avaliar(documento, revisao);
         var requisitosFosforoMetais = documento == null ? Map.<MotorCiclo, RequisitosFosforoMetaisCiclo.Avaliacao>of() : fosforoMetais.avaliar(documento, revisao);
         for (var motor : MotorCiclo.values()) {
             String resultado = leituraAtual.situacoes().get(motor.name());
@@ -62,12 +65,26 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (familiaCarbono.containsKey(motor)) {
+                var avaliacao = familiaCarbono.get(motor);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
+            if (motor == MotorCiclo.BIOMASSA_QUEIMADA && documento != null) {
+                var avaliacao = queima.avaliar(documento, revisao);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             if (requisitosFosforoMetais.containsKey(motor)) {
                 var avaliacao = requisitosFosforoMetais.get(motor);
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
             String finalidade = switch (motor) {
+                case BIOMASSA_QUEIMADA -> "Emissões por ocorrência de queima, com área e resíduo compartilhados com o nitrogênio.";
+                case CARBON_UPTAKE -> "Remoção de carbono pela produção fresca colhida.";
+                case CO2_FOSSIL -> "Emissões de CO₂ das fontes fósseis das mesmas aplicações de insumos.";
+                case LUC_BRLUC -> "Emissões anuais de mudança de uso da terra a partir da taxa externa BRLUC.";
                 case AMONIA -> "Emissões de NH₃ das aplicações minerais, de esterco e de vinhaça.";
                 case NITRATE_LEACHING -> "Perdas anuais de nitrato pela água e pelo manejo do solo.";
                 case NO2 -> "Emissões de NO₂ das aplicações, descontando o N volatilizado como Amônia.";

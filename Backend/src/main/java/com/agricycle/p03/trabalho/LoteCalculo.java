@@ -36,29 +36,23 @@ public class LoteCalculo {
     private final ModuloAmoniaCiclo moduloAmonia;
     private final ResultadosCicloProjector projector;
     private final ModuloNitrogenioCiclo moduloNitrogenio;
-    private final AdaptadorCarbonUptakeCiclo adaptadorCarbon;
-    private final AdaptadorCo2FossilCiclo adaptadorCo2;
-    private final AdaptadorLucBrlucCiclo adaptadorLuc;
-    private final ExecucaoCarbonoCiclo executorCarbono;
-    private final AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa;
-    private final ExecucaoBiomassaQueimadaCiclo executorBiomassa;
+    private final ModuloCarbonoCiclo moduloCarbono;
+    private final ModuloQueimaCiclo moduloQueima;
     private final ModuloFosforoMetaisCiclo moduloFosforoMetais;
     private final AdaptadorOperacoesCiclo adaptadorOperacoes;
     private final MotorOperacoesAgricolas motorOperacoes;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             ModuloNitrogenioCiclo moduloNitrogenio,
-            AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
-            AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, ModuloFosforoMetaisCiclo moduloFosforoMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            ModuloCarbonoCiclo moduloCarbono,
+            ModuloQueimaCiclo moduloQueima, ModuloFosforoMetaisCiclo moduloFosforoMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
         this.moduloFosforoMetais = moduloFosforoMetais;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
-        this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
-        this.executorCarbono = executorCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
+        this.moduloCarbono = moduloCarbono; this.moduloQueima = moduloQueima;
         this.adaptadorOperacoes = adaptadorOperacoes; this.motorOperacoes = motorOperacoes;
     }
 
@@ -99,46 +93,15 @@ public class LoteCalculo {
                     executar.contains("N2O_AR"), executar.contains("NO2"));
             var nitrogenio = familia.nitrogenio();
             var no2 = familia.no2();
-            AdaptadorCarbonUptakeCiclo.Plano planoCarbon = null;
-            ExecucaoCarbonoCiclo.MotorExecucao carbon = null;
-            boolean carbonDeclarado = ciclo.documento().contextoAmbiental() != null;
-            if (executar.contains("CARBON_UPTAKE") && carbonDeclarado) {
-                try {
-                    planoCarbon = adaptadorCarbon.planejar(ciclo.documento(), revisao);
-                    if (planoCarbon != null) carbon = executorCarbono.executarCarbon(planoCarbon);
-                } catch (ApiException | IllegalArgumentException erro) {
-                    carbon = executorCarbono.erro("CARBON_UPTAKE", com.agricycle.p03.emissoes.carbonouptake.MotorCarbonUptake.VERSAO, null, MensagemCalculo.de(erro));
-                }
-            }
-            AdaptadorCo2FossilCiclo.Plano planoCo2 = null;
-            ExecucaoCarbonoCiclo.MotorExecucao co2 = null;
-            if (executar.contains("CO2_FOSSIL")) try {
-                planoCo2 = adaptadorCo2.planejar(ciclo.documento(), revisao);
-                if (planoCo2 != null) co2 = executorCarbono.executarCo2(planoCo2);
-            } catch (ApiException | IllegalArgumentException erro) {
-                co2 = executorCarbono.erro("CO2_FOSSIL", com.agricycle.p03.emissoes.co2fossil.MotorCo2Fossil.VERSAO, null, MensagemCalculo.de(erro));
-            }
-            AdaptadorLucBrlucCiclo.Plano planoLuc = null;
-            ExecucaoCarbonoCiclo.MotorExecucao luc = null;
-            boolean lucDeclarado = ciclo.documento().contextoCarbono() != null
-                    && ciclo.documento().contextoCarbono().lucBrluc() != null;
-            if (executar.contains("LUC_BRLUC") && lucDeclarado) {
-                try {
-                    planoLuc = adaptadorLuc.planejar(ciclo.documento(), revisao);
-                    if (planoLuc != null) luc = executorCarbono.executarLuc(planoLuc);
-                } catch (ApiException | IllegalArgumentException erro) {
-                    luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, MensagemCalculo.de(erro));
-                }
-            }
-            AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
-            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa = executorBiomassa.executar(null);
-            if (executar.contains("BIOMASSA_QUEIMADA")) try {
-                planoBiomassa = adaptadorBiomassa.planejar(ciclo.documento(), revisao);
-                biomassa = executorBiomassa.executar(planoBiomassa);
-            } catch (ApiException | IllegalArgumentException erro) {
-                biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
-                        null, json.createArrayNode(), List.of(), null, MensagemCalculo.de(erro), false);
-            }
+            var carbono = moduloCarbono.executar(ciclo.documento(), revisao, executar);
+            var planoCarbon = carbono.planoCarbon(); var carbon = carbono.carbon();
+            boolean carbonDeclarado = carbono.carbonDeclarado();
+            var planoCo2 = carbono.planoCo2(); var co2 = carbono.co2();
+            var planoLuc = carbono.planoLuc(); var luc = carbono.luc();
+            boolean lucDeclarado = carbono.lucDeclarado();
+            var queima = moduloQueima.executar(ciclo.documento(), revisao, executar.contains("BIOMASSA_QUEIMADA"));
+            var planoBiomassa = queima.plano();
+            var biomassa = queima.tentativa();
             var fosforoMetais = moduloFosforoMetais.executar(ciclo.documento(), revisao, executar);
             var fosforo = fosforoMetais.fosforo();
             var metais = fosforoMetais.metais();
@@ -208,7 +171,7 @@ public class LoteCalculo {
             }
             if (executar.contains("CO2_FOSSIL")) {
                 if (co2 != null) registro.registrarMotor(co2Id, co2.motor(), co2.versaoMotor(), co2.adaptacao(), co2.resultado(), co2.erro(), co2.invocacaoReal(), json.createArrayNode(), co2.subexecucoes());
-                else if (adaptadorCo2.ausenciaDeclarada(ciclo.documento(), revisao)) registro.salvarAvaliacao("CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
+                else if (moduloCarbono.ausenciaDeclarada(ciclo.documento(), revisao)) registro.salvarAvaliacao("CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
                 else registro.salvarAvaliacao("CO2_FOSSIL", false, false, "Informe uma fonte de CO2 fóssil ou declare sua ausência.", null, json.createArrayNode());
             }
             if (executar.contains("LUC_BRLUC")) {
