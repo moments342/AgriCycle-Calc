@@ -19,14 +19,15 @@ public class RequisitosCalculoService {
     private final InventariosService inventarios;
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
+    private final RequisitosOperacoesCiclo operacoes;
     private final RequisitosCarbonoCiclo carbono;
     private final RequisitosQueimaCiclo queima;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima, RequisitosOperacoesCiclo operacoes) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.nitrogenio = nitrogenio; this.carbono = carbono; this.queima = queima;
+        this.operacoes = operacoes; this.nitrogenio = nitrogenio; this.carbono = carbono; this.queima = queima;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -73,7 +74,13 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (motor == MotorCiclo.OPERACOES_AGRICOLAS && documento != null) {
+                var avaliacao = operacoes.avaliar(documento);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
+                case OPERACOES_AGRICOLAS -> "Consumos de diesel e biodiesel e emissões das operações, preservando Tier, alocação e produção do Ciclo.";
                 case BIOMASSA_QUEIMADA -> "Emissões por ocorrência de queima, com área e resíduo compartilhados com o nitrogênio.";
                 case CARBON_UPTAKE -> "Remoção de carbono pela produção fresca colhida.";
                 case CO2_FOSSIL -> "Emissões de CO₂ das fontes fósseis das mesmas aplicações de insumos.";
