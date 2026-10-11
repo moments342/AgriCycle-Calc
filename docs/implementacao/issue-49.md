@@ -33,7 +33,7 @@ Os atalhos identificam ocorrência e Talhão por UUID. Foi corrigido um caso de 
 
 - Antes da extração: 29 testes HTTP de `Issue29QueimaAcceptanceIntegrationTest`, todos aprovados em H2.
 - TDD: consulta ausente falhou por cobertura indisponível e passou; requisitos da ocorrência falharam pela ausência de campo e passaram. Oráculos literais independentes da #29: 400 kg de massa queimada, 1 kg NOx e 0,028 kg N₂O.
-- Após extração e orientação: 32 testes HTTP aprovados (29 regressões e 3 novos), incluindo consulta sem efeitos, histórico, cobertura territorial, zero inválido, não ocorrência e campos contraditórios.
+- Após extração e orientação: 32 testes HTTP aprovados (29 regressões e 3 novos), incluindo consulta sem efeitos, histórico, cobertura territorial, zero inválido, não ocorrência e campos contraditórios. Uma ampliação detectou por TDD o conjunto vazio de Talhões participantes: a consulta passou a indicar essa pendência, e os 4 testes da orientação passaram (33 casos HTTP distintos no total).
 - A primeira execução de navegador encontrou três falhas de retomada; a correção está descrita acima. A repetição aprovou 9/9 jornadas: sem Talhões, com Talhões consolidado e distribuído, em 1440×1000, 768×1024 e 390×844. Inclui teclado, foco, fonte, autosave, retomada e conclusão com os três oráculos.
 - Vitest: 138 testes aprovados. Build TypeScript/Vite aprovado. A revisão conjunta e as regressões entre famílias são registradas no relatório de integração das issues 48–52.
 

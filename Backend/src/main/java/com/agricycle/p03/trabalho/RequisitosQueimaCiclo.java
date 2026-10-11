@@ -33,6 +33,8 @@ class RequisitosQueimaCiclo {
             return new Avaliacao("INDETERMINADA", "Declare a ocorrência única de queima.", List.copyOf(itens));
         }
         var plano = adaptador.planejar(documento, revisao);
+        if (plano.escopos().isEmpty()) adicionar(itens, null, null, "COBERTURA_QUEIMA", "Talhões participantes", "areasTalhoes", "", "AUSENTE",
+                "Selecione os Talhões ocupados antes de distribuir a ocorrência; um conjunto vazio não comprova cobertura.", "", "MANUAL", "Perfil produtivo", COMPARTILHADOS, "CULTURA");
         for (var escopo : plano.escopos()) avaliarEscopo(itens, documento, escopo);
         // Reusa a validade agrícola já autoritativa (cobertura, contradições e limites de entrada).
         for (var p : documento.pendencias(revisao)) if (p.campo().startsWith("queima")) {
@@ -71,7 +73,7 @@ class RequisitosQueimaCiclo {
                 "Identifique o registro que sustenta a área, a massa seca e a classificação desta ocorrência.", o.fonte(), "MANUAL", o.fonte(), COMPARTILHADOS);
         if (o.tipoResiduo() != null) adicionar(itens, talhao, id, "FATOR_COMBUSTAO", "Fator de combustão da referência", "tipoResiduo", "fração", "DISPONIVEL",
                 "Referência já prevista para o tipo de resíduo; não precisa ser digitada novamente.", o.tipoResiduo().fatorCombustao().toPlainString(), "REFERENCIA_MODELO", "IPCC 2006/2019", BIOMASSA);
-        if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0) adicionar(itens, talhao, null, "AREA_ESCOPO_QUEIMA", "Área ocupada pelo Ciclo", "area", "ha", "AUSENTE",
+        if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0) adicionar(itens, talhao, null, "AREA_ESCOPO_QUEIMA", "Área ocupada pelo Ciclo", talhao == null ? "area" : "areaTalhao", "ha", "AUSENTE",
                 "Confirme a área ocupada para limitar e normalizar a queima.", "", "MANUAL", "Perfil produtivo", BIOMASSA, "CULTURA");
         var producao = documento.producaoTotal();
         if (decimal(producao) == null || decimal(producao).signum() <= 0) adicionar(itens, null, null, "PRODUCAO_QUEIMA", "Produção colhida", "producao", "kg ou t", "AUSENTE",
