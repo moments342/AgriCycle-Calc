@@ -74,7 +74,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     setSecao(proxima);
     if (somenteLeitura) return;
     const trabalho = (pontoExecutando.current ?? Promise.resolve()).then(async () => {
-      if (ponto.current.subsecao === proxima || pendente.current) return;
+      if ((ponto.current.versao > 0 && ponto.current.subsecao === proxima) || pendente.current) return;
       try {
         if (!await rascunho.salvar()) return;
         ponto.current = await ciclosApi.retomar(token, inicial.id, { subsecao: proxima, versaoEsperada: ponto.current.versao, chaveIdempotente: crypto.randomUUID() });

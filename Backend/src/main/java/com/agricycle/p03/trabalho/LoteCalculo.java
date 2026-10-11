@@ -10,7 +10,6 @@ import com.agricycle.p03.emissoes.no2.*;
 import com.agricycle.p03.emissoes.nitrateleaching.*;
 import com.agricycle.p03.emissoes.n2oar.*;
 import com.agricycle.p03.emissoes.operacoesagricolas.MotorOperacoesAgricolas;
-import com.agricycle.p03.emissoes.operacoesagricolas.OperacoesAgricolasResultado;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
@@ -37,19 +36,17 @@ public class LoteCalculo {
     private final ResultadosCicloProjector projector;
     private final ModuloNitrogenioCiclo moduloNitrogenio;
     private final ModuloCarbonoCiclo moduloCarbono;
-    private final AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa;
-    private final ExecucaoBiomassaQueimadaCiclo executorBiomassa;
+    private final ModuloQueimaCiclo moduloQueima;
     private final AdaptadorMetaisCiclo adaptadorMetais;
     private final ExecucaoMetaisCiclo executorMetais;
-    private final AdaptadorOperacoesCiclo adaptadorOperacoes;
-    private final MotorOperacoesAgricolas motorOperacoes;
+    private final ModuloOperacoesCiclo moduloOperacoes;
     private final AdaptadorErosaoCiclo adaptadorErosao;
     private final ExecucaoFosforoCiclo executorFosforo;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             ModuloNitrogenioCiclo moduloNitrogenio,
             ModuloCarbonoCiclo moduloCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            ModuloQueimaCiclo moduloQueima, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, ModuloOperacoesCiclo moduloOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
@@ -57,8 +54,8 @@ public class LoteCalculo {
         this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
-        this.moduloCarbono = moduloCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
-        this.adaptadorOperacoes = adaptadorOperacoes; this.motorOperacoes = motorOperacoes;
+        this.moduloCarbono = moduloCarbono; this.moduloQueima = moduloQueima;
+        this.moduloOperacoes = moduloOperacoes;
     }
 
     @Transactional
@@ -104,15 +101,9 @@ public class LoteCalculo {
             var planoCo2 = carbono.planoCo2(); var co2 = carbono.co2();
             var planoLuc = carbono.planoLuc(); var luc = carbono.luc();
             boolean lucDeclarado = carbono.lucDeclarado();
-            AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
-            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa = executorBiomassa.executar(null);
-            if (executar.contains("BIOMASSA_QUEIMADA")) try {
-                planoBiomassa = adaptadorBiomassa.planejar(ciclo.documento(), revisao);
-                biomassa = executorBiomassa.executar(planoBiomassa);
-            } catch (ApiException | IllegalArgumentException erro) {
-                biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
-                        null, json.createArrayNode(), List.of(), null, MensagemCalculo.de(erro), false);
-            }
+            var queima = moduloQueima.executar(ciclo.documento(), revisao, executar.contains("BIOMASSA_QUEIMADA"));
+            var planoBiomassa = queima.plano();
+            var biomassa = queima.tentativa();
             AdaptadorErosaoCiclo.Plano contextoErosao = null;
             ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", MotorCiclo.FOSFORO_AGUA.versaoMotor(), "Avaliação preservada.");
             try {
@@ -128,27 +119,11 @@ public class LoteCalculo {
                 metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, MensagemCalculo.de(erro));
             }
             boolean operacoesDeclaradas = ciclo.documento().operacoes() != null;
-            AdaptadorOperacoesCiclo.Plano planoOperacoes = null;
-            OperacoesAgricolasResultado operacoes = null;
-            String erroOperacoes = null;
-            boolean operacoesInvocadas = false;
-            if (executar.contains("OPERACOES_AGRICOLAS") && operacoesDeclaradas) {
-                try {
-                    planoOperacoes = adaptadorOperacoes.planejar(ciclo.documento());
-                    if (planoOperacoes != null) {
-                        operacoesInvocadas = true;
-                        operacoes = motorOperacoes.calcular(planoOperacoes.entrada(), planoOperacoes.produtividadeTonHa());
-                        var diagnostico = diagnosticoOperacoes(operacoes);
-                        if (diagnostico != null) {
-                            erroOperacoes = diagnostico.mensagem();
-                            planoOperacoes.adaptacao().putObject("diagnosticoResultado")
-                                    .put("codigo", diagnostico.codigo()).put("mensagem", diagnostico.mensagem());
-                        } else adaptadorOperacoes.registrarMapeamentoDieselBx(planoOperacoes, operacoes);
-                    }
-                } catch (ApiException | IllegalArgumentException | ArithmeticException erro) {
-                    erroOperacoes = MensagemCalculo.de(erro);
-                }
-            }
+            var tentativaOperacoes = moduloOperacoes.executar(ciclo.documento(), executar.contains("OPERACOES_AGRICOLAS"));
+            var planoOperacoes = tentativaOperacoes.plano();
+            var operacoes = tentativaOperacoes.resultado();
+            var erroOperacoes = tentativaOperacoes.erro();
+            boolean operacoesInvocadas = tentativaOperacoes.invocacaoReal();
             var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
             if (anteriores.semAvaliacoes() && pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
                     && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal() && !operacoesInvocadas
@@ -255,22 +230,6 @@ public class LoteCalculo {
     private UUID snapshotId(JsonNode avaliacao) {
         return avaliacao != null && avaliacao.hasNonNull("snapshotId") ? UUID.fromString(avaliacao.path("snapshotId").asText()) : null;
     }
-    private DiagnosticoOperacoes diagnosticoOperacoes(OperacoesAgricolasResultado resultado) {
-        if (resultado == null) return null;
-        if (negativo(resultado.dieselKgHa()) || negativo(resultado.biodieselKgHa())
-                || resultado.consumos().stream().anyMatch(consumo -> negativo(consumo.dieselKgHa()) || negativo(consumo.biodieselKgHa()))
-                || resultado.emissoes().stream().anyMatch(emissao -> negativo(emissao.emissaoKgHa())))
-            return new DiagnosticoOperacoes("FATOR_ALOCACAO_NEGATIVO",
-                    "O fator de alocação calculado gerou consumo ou emissão negativa; a contribuição canônica foi excluída.");
-        return null;
-    }
-
-    private boolean negativo(java.math.BigDecimal valor) {
-        return valor != null && valor.signum() < 0;
-    }
-
-    private record DiagnosticoOperacoes(String codigo, String mensagem) { }
-
     private ObjectNode novoLote(UUID id, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao, UsuarioAutenticado usuario,
             ResultadosCicloController.Concluir comando, long documentoVersao, Instant instante) {
         var lote = json.createObjectNode().put("id", id.toString()).put("cicloId", ciclo.id().toString()).put("revisaoId", revisao.id().toString())
