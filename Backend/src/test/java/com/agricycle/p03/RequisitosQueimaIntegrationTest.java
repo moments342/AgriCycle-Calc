@@ -101,6 +101,29 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
         assertThat(requisito(leitura, "COBERTURA_QUEIMA").at("/destino/campo").asText()).isEqualTo("areasTalhoes");
     }
 
+    @Test
+    void orientaNormalizacaoCompartilhadaUmaVezSemAceitarPrecisaoInvalida() throws Exception {
+        var caso = preparar(true);
+        var recortes = caso.documento().putObject("queima").put("modo", "DISTRIBUIDA").putArray("recortes");
+        for (String talhao : caso.talhoes()) {
+            var ocorrencia = recortes.addObject().put("id", UUID.randomUUID().toString()).put("talhaoId", talhao).put("declaracao", "INFORMADO")
+                    .put("tipoResiduo", "MAIZE_RESIDUES").put("categoriaFatorEmissao", "AGRICULTURAL_RESIDUES").put("fonte", "Registro da safra");
+            ocorrencia.set("areaQueimadaHa", medida("0.5", "ha")); ocorrencia.set("massaCombustivelKgHa", medida("1000", "kg/ha"));
+        }
+        caso.documento().set("producao", medida("", "t"));
+        salvar(caso, 1);
+        var leitura = queima(caso);
+        assertThat(leitura.path("requisitos")).filteredOn(r -> r.path("codigo").asText().equals("PRODUCAO_QUEIMA")).hasSize(1);
+        caso.documento().set("producao", medida("6.0000001", "t"));
+        salvar(caso, 2);
+        assertThat(requisito(queima(caso), "PRODUCAO_QUEIMA").path("situacao").asText()).isEqualTo("INVALIDO");
+        caso.documento().set("producao", medida("6", "t"));
+        caso.documento().set("area", medida("2.0000001", "ha"));
+        salvar(caso, 3);
+        assertThat(queima(caso).path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        assertThat(getOk(caso.path() + "/resultados", caso.token())).isEmpty();
+    }
+
     private Caso preparar(boolean territorial) throws Exception {
         String token = tokenUsuario("queima-orientada@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Queima orientada", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
