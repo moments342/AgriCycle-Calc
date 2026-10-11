@@ -150,9 +150,7 @@ class AdaptadorMetaisCiclo {
                                            InventariosService.Revisao revisao, ObjectNode origem) {
         if (item.tipo() != TipoEntrada.FERTILIZANTE_MINERAL || item.mineral() == null)
             throw bloquear("Teor por nutriente exige a composição NPK original de um fertilizante mineral.");
-        List<ComposicaoFertilizante> congelado = json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"),
-                new TypeReference<List<ComposicaoFertilizante>>() { });
-        var catalogo = new CatalogoComposicaoFertilizantes(congelado);
+        var catalogo = catalogo(revisao);
         var manual = item.mineral().composicaoManual();
         boolean catalogado = catalogo.buscar(item.produto()).isPresent();
         BigDecimal n = null, p = null, k = null;
@@ -175,6 +173,11 @@ class AdaptadorMetaisCiclo {
         };
     }
 
+    CatalogoComposicaoFertilizantes catalogo(InventariosService.Revisao revisao) {
+        List<ComposicaoFertilizante> congelado = json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"),
+                new TypeReference<List<ComposicaoFertilizante>>() { });
+        return new CatalogoComposicaoFertilizantes(congelado);
+    }
     private BigDecimal densidade(Entrada item) {
         String existente = item.mineral() != null ? item.mineral().densidadeKgM3() : item.esterco() != null ? item.esterco().densidadeKgM3() : null;
         if (existente != null && !existente.isBlank()) {
@@ -216,7 +219,7 @@ class AdaptadorMetaisCiclo {
                 .orElseThrow(() -> bloquear("Informe a produção de cada Talhão para a retirada de metais."));
         return parcela.declaracao() == Declaracao.NAO_OCORREU ? BigDecimal.ZERO : AdaptadorCarbonoComum.positivoToneladas(parcela.quantidade());
     }
-    private BigDecimal fracao(Medida medida, String campo) {
+    BigDecimal fracao(Medida medida, String campo) {
         BigDecimal valor = AdaptadorErosaoCiclo.decimal(medida, campo);
         if ("%".equals(medida.unidade())) valor = valor.movePointLeft(2);
         if (valor.signum() <= 0 || valor.compareTo(BigDecimal.ONE) > 0) throw bloquear(RotulosCampos.nome(campo) + " deve ser maior que zero e até um (ou 100%).");

@@ -110,10 +110,10 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
           </>}
         </article>)}
       </section>
-      <details className="mt-other-calculations" open={dados.calculos.every(c => c.cobertura !== "DISPONIVEL")}><summary>Demais cálculos e cobertura da orientação</summary>
+      {dados.calculos.some(c => c.cobertura !== "DISPONIVEL") ? <details className="mt-other-calculations" open={dados.calculos.every(c => c.cobertura !== "DISPONIVEL")}><summary>Demais cálculos e cobertura da orientação</summary>
         {dados.calculos.some(c => c.cobertura === "NAO_DISPONIVEL") && <p>A orientação detalhada dos demais cálculos ainda não está disponível. Ao concluir o Ciclo, o sistema verifica os dados e tenta executar os cálculos aplicáveis. Confira na prévia os resultados e as pendências encontrados.</p>}
         <dl>{dados.calculos.filter(c => c.cobertura !== "DISPONIVEL").map(c => <div key={c.motor}><dt>{c.nome}</dt><dd>{c.cobertura !== "NAO_DISPONIVEL" && c.motivo} Resultado: {resultados[c.situacaoResultado] || "consulte a prévia"}.</dd></div>)}</dl>
-      </details>
+      </details> : <p>Os {dados.calculos.length} cálculos têm orientação para o documento salvo. As declarações de resíduos estão em seção própria.</p>}
       <p className="mt-guidance-footnote">A consulta não calcula emissões. A conclusão confere novamente os dados e preserva as verificações de cada cálculo.</p>
     </>}
   </section>;

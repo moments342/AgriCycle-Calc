@@ -35,19 +35,42 @@ class RequisitosPestLciCiclo {
                         "Informe as aplicações ou a não ocorrência em cada Talhão participante.", "MANUAL", "Documento do Ciclo", null, "Etapa distribuída");
         }
         // A validade agrícola já usada na conclusão permanece autoritativa, inclusive cobertura e contradições.
-        for (var p : documento.pendencias(revisao)) for (var etapa : etapas) {
+        var pendenciasAgricolas = documento.pendencias(revisao);
+        for (var p : pendenciasAgricolas) for (var etapa : etapas) {
             if (p.campo().startsWith("etapa:" + etapa.id()))
                 adicionar(itens, etapa.id(), null, null, "PEST_COHERENCIA_" + Integer.toUnsignedString(p.mensagem().hashCode()), "Coerência da etapa", "declaracao", "", "INVALIDO", "",
                         p.mensagem(), "MANUAL", "Documento do Ciclo", null, "Cobertura e situação agrícola da etapa");
+            coerenciaEntradas(itens, etapa, null, etapa.entradas(), p);
+            if (etapa.recortes() != null) for (var recorte : etapa.recortes())
+                coerenciaEntradas(itens, etapa, recorte.talhaoId(), recorte.entradas(), p);
         }
         boolean registros = itens.stream().anyMatch(r -> r.codigo().equals("PEST_SUBSTANCIA"));
+        if (registros) for (var p : pendenciasAgricolas) if (List.of("area", "areasTalhoes").contains(p.campo()))
+            adicionar(itens, null, null, null, "PEST_COHERENCIA_AREA_" + Integer.toUnsignedString(p.mensagem().hashCode()), "Coerência da área compartilhada", p.campo(), "ha", "INVALIDO", "",
+                    p.mensagem(), "MANUAL", "Perfil produtivo", "CULTURA", "Para projetar as aplicações no território informado");
         if (registros) for (var fator : PreparacaoPestLciCiclo.fatores(revisao.contexto()))
             adicionar(itens, null, null, null, "PEST_FATOR_" + fator.chave(), fator.nome(), "fatoresRegionais", "fração", fator.situacao(), fator.valor(), fator.motivo(),
                     "REGIONAL_CONGELADO", "Região preservada na Revisão · O/P/Q (índices 14/15/16) · ADR 0028", "CONTEXTO", "Para repartir o resultado externo fora do campo");
-        boolean naoOcorreu = !etapas.isEmpty() && !informado && itens.stream().noneMatch(Requisito::pendente);
+        boolean naoOcorreu = !etapas.isEmpty() && etapas.stream().allMatch(this::naoOcorrenciaDeclarada) && itens.stream().noneMatch(Requisito::pendente);
         return new Avaliacao(naoOcorreu ? "NAO_APLICAVEL" : informado ? "APLICAVEL" : "INDETERMINADA",
                 naoOcorreu ? "Não ocorrência declarada; nenhum resultado zero é inventado."
                         : "Resultados externos manuais em kg/ha. Inicial e secundário não são somados; produto e dose são metadados. Fonte, CAS e versão documentam a origem, sem criar nova exigência agrícola.", List.copyOf(itens));
+    }
+    private boolean naoOcorrenciaDeclarada(Etapa etapa) {
+        if (etapa.declaracao() == Declaracao.NAO_OCORREU) return true;
+        if (etapa.declaracao() != Declaracao.INFORMADO) return false;
+        if (etapa.fonte().modo() == ModoFonte.CONSOLIDADA) return entradasNaoOcorreram(etapa.entradas());
+        return etapa.recortes() != null && !etapa.recortes().isEmpty() && etapa.recortes().stream().allMatch(r ->
+                r.declaracao() == Declaracao.NAO_OCORREU || r.declaracao() == Declaracao.INFORMADO && entradasNaoOcorreram(r.entradas()));
+    }
+    private boolean entradasNaoOcorreram(List<Entrada> entradas) {
+        var defensivos = entradas.stream().filter(e -> e.tipo() == TipoEntrada.DEFENSIVO).toList();
+        return !defensivos.isEmpty() && defensivos.stream().allMatch(e -> e.declaracao() == Declaracao.NAO_OCORREU);
+    }
+    private void coerenciaEntradas(List<Requisito> itens, Etapa etapa, UUID talhao, List<Entrada> entradas, Pendencia pendencia) {
+        for (var entrada : entradas) if (entrada.tipo() == TipoEntrada.DEFENSIVO && pendencia.campo().equals("entrada:" + entrada.id()))
+            adicionar(itens, etapa.id(), entrada.id(), talhao, "PEST_COHERENCIA_ENTRADA_" + Integer.toUnsignedString(pendencia.mensagem().hashCode()), "Coerência da aplicação", entrada.declaracao() != Declaracao.INFORMADO ? "declaracao" : pendencia.mensagem().startsWith("Adicione os resultados PestLCI") ? "pestLci" : "quantidade.valor", "", "INVALIDO", "",
+                    pendencia.mensagem(), "MANUAL", "Aplicação agrícola", null, "Declaração e metadados da aplicação");
     }
     private static boolean possuiDefensivo(List<Entrada> entradas) { return entradas != null && entradas.stream().anyMatch(e -> e.tipo() == TipoEntrada.DEFENSIVO); }
     private void avaliarEntradas(List<Requisito> itens, DocumentoAgricola doc, Etapa etapa, UUID talhao, Declaracao declaracao, List<Entrada> entradas) {

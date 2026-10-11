@@ -20,6 +20,7 @@ public class RequisitosCalculoService {
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
     private final RequisitosOperacoesCiclo operacoes;
+    private final RequisitosFosforoMetaisCiclo fosforoMetais;
     private final RequisitosCarbonoCiclo carbono;
     private final RequisitosQueimaCiclo queima;
     private final RequisitosPestLciCiclo pestLci;
@@ -27,9 +28,12 @@ public class RequisitosCalculoService {
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima, RequisitosOperacoesCiclo operacoes, RequisitosPestLciCiclo pestLci, RequisitosResiduosCiclo residuos) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosCarbonoCiclo carbono,
+            LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima, RequisitosOperacoesCiclo operacoes,
+            RequisitosFosforoMetaisCiclo fosforoMetais, RequisitosPestLciCiclo pestLci, RequisitosResiduosCiclo residuos) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.residuos = residuos; this.pestLci = pestLci; this.operacoes = operacoes; this.nitrogenio = nitrogenio; this.carbono = carbono; this.queima = queima;
+        this.residuos = residuos; this.pestLci = pestLci; this.fosforoMetais = fosforoMetais;
+        this.operacoes = operacoes; this.nitrogenio = nitrogenio; this.carbono = carbono; this.queima = queima;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -48,6 +52,7 @@ public class RequisitosCalculoService {
         var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class) : null;
         var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
         var familiaCarbono = documento == null ? Map.<MotorCiclo, RequisitosCarbonoCiclo.Avaliacao>of() : carbono.avaliar(documento, revisao);
+        var requisitosFosforoMetais = documento == null ? Map.<MotorCiclo, RequisitosFosforoMetaisCiclo.Avaliacao>of() : fosforoMetais.avaliar(documento, revisao);
         for (var motor : MotorCiclo.values()) {
             String resultado = leituraAtual.situacoes().get(motor.name());
             String cobertura = historico ? "HISTORICO_PRESERVADO" : legado ? "LEGADO" : "NAO_DISPONIVEL";
@@ -86,7 +91,14 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (requisitosFosforoMetais.containsKey(motor)) {
+                var avaliacao = requisitosFosforoMetais.get(motor);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
+                case FOSFORO_AGUA -> "Fósforo anual transportado pela erosão até a água superficial.";
+                case METAIS_PESADOS -> "Cd, Cu, Pb, Cr, Hg e As: erosão para água e balanço de entradas e colheita no solo.";
                 case OPERACOES_AGRICOLAS -> "Consumos de diesel e biodiesel e emissões das operações, preservando Tier, alocação e produção do Ciclo.";
                 case BIOMASSA_QUEIMADA -> "Emissões por ocorrência de queima, com área e resíduo compartilhados com o nitrogênio.";
                 case CARBON_UPTAKE -> "Remoção de carbono pela produção fresca colhida.";

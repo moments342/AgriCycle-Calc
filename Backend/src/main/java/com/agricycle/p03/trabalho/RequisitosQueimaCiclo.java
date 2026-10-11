@@ -35,21 +35,23 @@ class RequisitosQueimaCiclo {
         var plano = adaptador.planejar(documento, revisao);
         if (plano.escopos().isEmpty()) adicionar(itens, null, null, "COBERTURA_QUEIMA", "Talhões participantes", "areasTalhoes", "", "AUSENTE",
                 "Selecione os Talhões ocupados antes de distribuir a ocorrência; um conjunto vazio não comprova cobertura.", "", "MANUAL", "Perfil produtivo", COMPARTILHADOS, "CULTURA");
-        for (var escopo : plano.escopos()) avaliarEscopo(itens, documento, escopo);
+        for (var escopo : plano.escopos()) avaliarEscopo(itens, escopo);
+        boolean informada = plano.escopos().stream().anyMatch(e -> e.ocorrencia() != null && e.ocorrencia().declaracao() == Declaracao.INFORMADO);
+        var pendencias = documento.pendencias(revisao);
+        if (informada) avaliarNormalizacao(itens, documento, pendencias);
         // Reusa a validade agrícola já autoritativa (cobertura, contradições e limites de entrada).
-        for (var p : documento.pendencias(revisao)) if (p.campo().startsWith("queima")) {
+        for (var p : pendencias) if (p.campo().startsWith("queima")) {
             UUID talhao = p.campo().contains("/talhao:") ? UUID.fromString(p.campo().split("/talhao:")[1]) : null;
             if (itens.stream().noneMatch(r -> r.pendente() && Objects.equals(talhao, r.destino().talhaoId())))
                 adicionar(itens, talhao, null, "VALIDADE_QUEIMA_" + Integer.toUnsignedString(p.mensagem().hashCode()), "Coerência da ocorrência de queima", "declaracao", "", "INVALIDO", p.mensagem(), "", "MANUAL", "Documento do Ciclo", COMPARTILHADOS);
         }
         boolean naoOcorreu = plano.declaradaNaoOcorrencia() && itens.stream().noneMatch(Requisito::pendente);
-        boolean informada = plano.escopos().stream().anyMatch(e -> e.ocorrencia() != null && e.ocorrencia().declaracao() == Declaracao.INFORMADO);
         return new Avaliacao(naoOcorreu ? "NAO_APLICAVEL" : informada ? "APLICAVEL" : "INDETERMINADA",
                 naoOcorreu ? "Não ocorrência declarada em toda a área; nenhum valor zero nem snapshot de queima é inventado."
                         : "A ocorrência é compartilhada com o nitrogênio. NOx da queima tem base em NO; a composição converte para NO₂ uma única vez. N₂O é por ocorrência; a reconciliação anual exige um Ciclo de 1º de janeiro a 31 de dezembro do mesmo ano e território, sem rateio por dias nem composição parcial.", List.copyOf(itens));
     }
 
-    private void avaliarEscopo(List<Requisito> itens, DocumentoAgricola documento, AdaptadorBiomassaQueimadaCiclo.Escopo escopo) {
+    private void avaliarEscopo(List<Requisito> itens, AdaptadorBiomassaQueimadaCiclo.Escopo escopo) {
         var o = escopo.ocorrencia(); UUID talhao = escopo.talhaoId(), id = o == null ? null : o.id();
         var declaracao = o == null ? Declaracao.AUSENTE : o.declaracao();
         boolean ausente = declaracao == null || declaracao == Declaracao.AUSENTE;
@@ -75,9 +77,19 @@ class RequisitosQueimaCiclo {
                 "Referência já prevista para o tipo de resíduo; não precisa ser digitada novamente.", o.tipoResiduo().fatorCombustao().toPlainString(), "REFERENCIA_MODELO", "IPCC 2006/2019", BIOMASSA);
         if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0) adicionar(itens, talhao, null, "AREA_ESCOPO_QUEIMA", "Área ocupada pelo Ciclo", talhao == null ? "area" : "areaTalhao", "ha", "AUSENTE",
                 "Confirme a área ocupada para limitar e normalizar a queima.", "", "MANUAL", "Perfil produtivo", BIOMASSA, "CULTURA");
+    }
+
+    private void avaliarNormalizacao(List<Requisito> itens, DocumentoAgricola documento, List<Pendencia> pendencias) {
         var producao = documento.producaoTotal();
-        if (decimal(producao) == null || decimal(producao).signum() <= 0) adicionar(itens, null, null, "PRODUCAO_QUEIMA", "Produção colhida", "producao", "kg ou t", "AUSENTE",
-                "A produção compartilhada normaliza os resultados; preencha o total ou as parcelas no mesmo local.", producao == null ? "" : producao.valor(), "MANUAL", "Perfil produtivo", BIOMASSA, "PRODUCAO");
+        var problemasProducao = pendencias.stream().filter(p -> p.campo().equals("producao")).map(Pendencia::mensagem).distinct().toList();
+        if (!problemasProducao.isEmpty()) adicionar(itens, null, null, "PRODUCAO_QUEIMA", "Produção colhida", "producao", "kg ou t", producao == null || vazio(producao.valor()) ? "AUSENTE" : "INVALIDO",
+                String.join(" ", problemasProducao), producao == null ? "" : producao.valor(), documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA ? "DERIVADA" : "MANUAL", "Perfil produtivo", BIOMASSA, "PRODUCAO");
+        for (var p : pendencias) if (Set.of("area", "areasTalhoes", "talhaoIds").contains(p.campo())) {
+            String campo = p.campo().equals("talhaoIds") ? "areasTalhoes" : p.campo();
+            if (itens.stream().noneMatch(r -> r.pendente() && r.destino().campo().equals(campo)))
+                adicionar(itens, null, null, "NORMALIZACAO_QUEIMA_" + p.campo(), campo.equals("area") ? "Área ocupada pelo Ciclo" : "Áreas dos Talhões participantes", campo, "ha", "INVALIDO",
+                        p.mensagem(), "", "MANUAL", "Perfil produtivo", BIOMASSA, "CULTURA");
+        }
     }
 
     private void numero(List<Requisito> itens, UUID talhao, UUID id, String codigo, String rotulo, String campo, Medida medida, String unidade, BigDecimal maximo, List<String> consumidores, String finalidade) {

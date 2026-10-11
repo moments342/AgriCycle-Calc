@@ -35,11 +35,13 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("codigo").asText()).isEqualTo("APLICACOES");
             assertThat(r.path("destino").path("secao").asText()).isEqualTo("ETAPAS");
         });
-        assertThat(diagnostico.path("calculos")).filteredOn(c -> !java.util.Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "OPERACOES_AGRICOLAS", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC", "PESTICIDAS_PESTLCI").contains(c.path("motor").asText()))
-                .allSatisfy(c -> {
-                    assertThat(c.path("cobertura").asText()).isEqualTo("NAO_DISPONIVEL");
-                    assertThat(c.path("aplicabilidade").asText()).isEqualTo("NAO_AVALIADA");
-                });
+        assertThat(diagnostico.path("calculos")).hasSize(12).allSatisfy(c -> {
+            assertThat(c.path("cobertura").asText()).isEqualTo("DISPONIVEL");
+            assertThat(c.path("aplicabilidade").asText()).isNotEqualTo("NAO_AVALIADA");
+        });
+        assertThat(diagnostico.path("declaracoes")).hasSize(1);
+        assertThat(diagnostico.at("/declaracoes/0/tipo").asText()).isEqualTo("RESIDUOS_SOLIDOS");
+        assertThat(diagnostico.at("/declaracoes/0/cobertura").asText()).isEqualTo("DISPONIVEL");
         assertThat(getOk(caminho + "/requisitos-calculo", token)).isEqualTo(diagnostico);
         assertThat(getOk(caminho, token)).isEqualTo(ciclo);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();

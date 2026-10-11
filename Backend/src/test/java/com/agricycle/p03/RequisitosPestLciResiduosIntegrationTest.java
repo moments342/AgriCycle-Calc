@@ -203,6 +203,32 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"entradaNaoOcorreu", "doseInvalida", "areaIncompativel", "naoOcorrenciaDistribuida", "naoOcorrenciaEntrada"})
+    void coerenciaSalvaNaoViraSuficienciaNemAplicabilidadeInventada(String caso) throws Exception {
+        var f = preparar(true);
+        var etapa = (ObjectNode) f.documento.at("/etapas/0");
+        var entrada = (ObjectNode) etapa.at("/entradas/0");
+        var inicial = (ObjectNode) entrada.at("/pestLci/0/inicial");
+        for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
+        if (caso.equals("entradaNaoOcorreu")) entrada.put("declaracao", "NAO_OCORREU");
+        if (caso.equals("naoOcorrenciaEntrada")) { entrada.put("declaracao", "NAO_OCORREU"); entrada.putArray("pestLci"); }
+        if (caso.equals("doseInvalida")) ((ObjectNode) entrada.path("quantidade")).put("valor", "-1");
+        if (caso.equals("areaIncompativel")) ((ObjectNode) f.documento.at("/areasTalhoes/1/area")).put("valor", "2");
+        if (caso.equals("naoOcorrenciaDistribuida")) {
+            etapa.putObject("fonte").put("modo", "DISTRIBUIDA").set("talhaoIds", f.documento.path("talhaoIds"));
+            etapa.putArray("entradas");
+            var recortes = etapa.putArray("recortes");
+            for (var id : f.documento.path("talhaoIds")) recortes.addObject().put("talhaoId", id.asText()).put("declaracao", "NAO_OCORREU").putArray("entradas");
+        }
+        salvar(f, 1);
+        var antes = getOk(f.path, f.token);
+        var calculo = resultadoDoMotor(consultar(f).path("calculos"), "PESTICIDAS_PESTLCI");
+        assertThat(calculo.path("situacaoDados").asText()).isEqualTo(caso.startsWith("naoOcorrencia") ? "SUFICIENTES" : "PENDENTES");
+        if (caso.startsWith("naoOcorrencia")) assertThat(calculo.path("aplicabilidade").asText()).isEqualTo("NAO_APLICAVEL");
+        assertThat(getOk(f.path, f.token)).isEqualTo(antes);
+    }
+
     private JsonNode consultar(Fixture f) throws Exception { return getOk(f.path + "/requisitos-calculo", f.token); }
     private void salvar(Fixture f, long v) throws Exception { putOk(f.path + "/documento", f.token, Map.of("documento", f.documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", v, "chaveIdempotente", UUID.randomUUID())); }
     private Fixture preparar(boolean comTalhoes) throws Exception {
