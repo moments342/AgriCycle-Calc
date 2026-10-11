@@ -19,12 +19,13 @@ public class RequisitosCalculoService {
     private final InventariosService inventarios;
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
+    private final RequisitosOperacoesCiclo operacoes;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, LeituraResultadosCiclo leitura) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosOperacoesCiclo operacoes, LeituraResultadosCiclo leitura) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.nitrogenio = nitrogenio;
+        this.nitrogenio = nitrogenio; this.operacoes = operacoes;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -60,7 +61,13 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (motor == MotorCiclo.OPERACOES_AGRICOLAS && documento != null) {
+                var avaliacao = operacoes.avaliar(documento);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
+                case OPERACOES_AGRICOLAS -> "Consumos de diesel e biodiesel e emissões das operações, preservando Tier, alocação e produção do Ciclo.";
                 case AMONIA -> "Emissões de NH₃ das aplicações minerais, de esterco e de vinhaça.";
                 case NITRATE_LEACHING -> "Perdas anuais de nitrato pela água e pelo manejo do solo.";
                 case NO2 -> "Emissões de NO₂ das aplicações, descontando o N volatilizado como Amônia.";
