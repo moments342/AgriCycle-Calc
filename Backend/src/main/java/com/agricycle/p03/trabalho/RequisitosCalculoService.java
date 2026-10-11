@@ -19,12 +19,14 @@ public class RequisitosCalculoService {
     private final InventariosService inventarios;
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
+    private final RequisitosQueimaCiclo queima;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, LeituraResultadosCiclo leitura) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, LeituraResultadosCiclo leitura, RequisitosQueimaCiclo queima) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
         this.nitrogenio = nitrogenio;
+        this.queima = queima;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -60,7 +62,13 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (motor == MotorCiclo.BIOMASSA_QUEIMADA && documento != null) {
+                var avaliacao = queima.avaliar(documento, revisao);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
+                case BIOMASSA_QUEIMADA -> "Emissões por ocorrência de queima, com área e resíduo compartilhados com o nitrogênio.";
                 case AMONIA -> "Emissões de NH₃ das aplicações minerais, de esterco e de vinhaça.";
                 case NITRATE_LEACHING -> "Perdas anuais de nitrato pela água e pelo manejo do solo.";
                 case NO2 -> "Emissões de NO₂ das aplicações, descontando o N volatilizado como Amônia.";

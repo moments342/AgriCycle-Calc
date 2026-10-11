@@ -40,8 +40,7 @@ public class LoteCalculo {
     private final AdaptadorCo2FossilCiclo adaptadorCo2;
     private final AdaptadorLucBrlucCiclo adaptadorLuc;
     private final ExecucaoCarbonoCiclo executorCarbono;
-    private final AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa;
-    private final ExecucaoBiomassaQueimadaCiclo executorBiomassa;
+    private final ModuloQueimaCiclo moduloQueima;
     private final AdaptadorMetaisCiclo adaptadorMetais;
     private final ExecucaoMetaisCiclo executorMetais;
     private final AdaptadorOperacoesCiclo adaptadorOperacoes;
@@ -53,7 +52,7 @@ public class LoteCalculo {
             ModuloNitrogenioCiclo moduloNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            ModuloQueimaCiclo moduloQueima, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
@@ -62,7 +61,7 @@ public class LoteCalculo {
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
         this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
-        this.executorCarbono = executorCarbono; this.adaptadorBiomassa = adaptadorBiomassa; this.executorBiomassa = executorBiomassa;
+        this.executorCarbono = executorCarbono; this.moduloQueima = moduloQueima;
         this.adaptadorOperacoes = adaptadorOperacoes; this.motorOperacoes = motorOperacoes;
     }
 
@@ -134,15 +133,9 @@ public class LoteCalculo {
                     luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, MensagemCalculo.de(erro));
                 }
             }
-            AdaptadorBiomassaQueimadaCiclo.Plano planoBiomassa = null;
-            ExecucaoBiomassaQueimadaCiclo.MotorExecucao biomassa = executorBiomassa.executar(null);
-            if (executar.contains("BIOMASSA_QUEIMADA")) try {
-                planoBiomassa = adaptadorBiomassa.planejar(ciclo.documento(), revisao);
-                biomassa = executorBiomassa.executar(planoBiomassa);
-            } catch (ApiException | IllegalArgumentException erro) {
-                biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
-                        null, json.createArrayNode(), List.of(), null, MensagemCalculo.de(erro), false);
-            }
+            var queima = moduloQueima.executar(ciclo.documento(), revisao, executar.contains("BIOMASSA_QUEIMADA"));
+            var planoBiomassa = queima.plano();
+            var biomassa = queima.tentativa();
             AdaptadorErosaoCiclo.Plano contextoErosao = null;
             ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", MotorCiclo.FOSFORO_AGUA.versaoMotor(), "Avaliação preservada.");
             try {

@@ -17,20 +17,20 @@ const novaOcorrencia = (): OcorrenciaQueima => ({ id: crypto.randomUUID(), decla
 const medida = (valor: string, unidade: string): Medida => ({ valor, unidade, escala: 6 });
 
 function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueima; alterar: (proximo: OcorrenciaQueima) => void }) {
-  return <div className="mt-form-grid">
+  return <div className="mt-form-grid" data-entrada-id={ocorrencia.id}>
     <EscolhaAgricola campo="declaracao" nome="Situação da queima" valor={ocorrencia.declaracao} opcoes={declaracoes}
       alterar={declaracao => { if (declaracao) alterar({ ...ocorrencia, declaracao: declaracao as Declaracao }); }} />
     {(ocorrencia.declaracao === "INFORMADO" || ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <>
       <DecimalAgricola campo="areaQueimadaHa" nome="Área efetivamente queimada (ha)" valor={ocorrencia.areaQueimadaHa?.valor} escala={ocorrencia.areaQueimadaHa?.escala}
         alterar={valor => alterar({ ...ocorrencia, areaQueimadaHa: { ...(ocorrencia.areaQueimadaHa ?? medida("", "ha")), valor } })} />
-      <DecimalAgricola nome="Massa seca disponível (kg/ha)" valor={ocorrencia.massaCombustivelKgHa?.valor} escala={ocorrencia.massaCombustivelKgHa?.escala}
+      <DecimalAgricola campo="massaCombustivelKgHa" nome="Massa seca disponível (kg/ha)" valor={ocorrencia.massaCombustivelKgHa?.valor} escala={ocorrencia.massaCombustivelKgHa?.escala}
         alterar={valor => alterar({ ...ocorrencia, massaCombustivelKgHa: { ...(ocorrencia.massaCombustivelKgHa ?? medida("", "kg/ha")), valor } })} />
       <EscolhaAgricola campo="tipoResiduo" nome="Tipo de resíduo queimado" valor={ocorrencia.tipoResiduo} opcoes={tiposResiduoQueima}
         alterar={tipoResiduo => alterar({ ...ocorrencia, tipoResiduo: tipoResiduo || undefined })} />
-      <EscolhaAgricola nome="Categoria dos fatores de emissão" valor={ocorrencia.categoriaFatorEmissao} opcoes={categoriasQueima}
+      <EscolhaAgricola campo="categoriaFatorEmissao" nome="Categoria dos fatores de emissão" valor={ocorrencia.categoriaFatorEmissao} opcoes={categoriasQueima}
         alterar={categoriaFatorEmissao => alterar({ ...ocorrencia, categoriaFatorEmissao: categoriaFatorEmissao || undefined })} />
     </>}
-    <label>Fonte dos dados da queima<input maxLength={1200} value={ocorrencia.fonte ?? ""} onChange={e => alterar({ ...ocorrencia, fonte: e.target.value })} /></label>
+    <label>Fonte dos dados da queima<input data-requisito-campo="fonte" maxLength={1200} value={ocorrencia.fonte ?? ""} onChange={e => alterar({ ...ocorrencia, fonte: e.target.value })} /></label>
     {ocorrencia.declaracao === "NAO_OCORREU" && (ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <div className="mt-wide">
       <p>Há dados preenchidos junto da declaração de ausência. Confira antes de retirá-los.</p>
       <button onClick={() => alterar({ id: ocorrencia.id, declaracao: "NAO_OCORREU", fonte: ocorrencia.fonte })}>Retirar dados da ocorrência</button>
@@ -71,8 +71,9 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
   return <section aria-label="Registro de queima">
     <p>Registre a queima uma única vez. A área e o resíduo também serão usados no cálculo do nitrogênio dos resíduos da cultura.</p>
     <p>A massa disponível é a matéria seca por hectare antes da combustão. A área queimada deve caber na área ocupada pelo Ciclo ou pelo recorte.</p>
+    <p>O tipo de resíduo fornece o fator de combustão da referência. A emissão de NOx tem base em NO, convertida para NO₂ somente na composição. Para reconciliar o N₂O desta ocorrência com o resultado anual, o Ciclo deve ir de 1º de janeiro a 31 de dezembro do mesmo ano e território.</p>
     {legado ? <div className="mt-cycle-pending"><p>Este documento tem um registro anterior de queima. Ao atualizar o registro, a área, o resíduo e as fontes serão preservados. Confira os dados e complete a massa e a categoria quando houve queima.</p>
-      <ResumoQueima documento={documento} inventario={inventario} /><button onClick={migrar}>Migrar registro de queima</button></div>
+      <ResumoQueima documento={documento} inventario={inventario} /><button data-requisito-campo="migrarQueima" onClick={migrar}>Migrar registro de queima</button></div>
       : <>
         {inventario.revisao.modoTerritorial === "COM_TALHOES" && <EscolhaAgricola nome="Fonte territorial da queima" valor={modo}
           opcoes={{ CONSOLIDADA: "Consolidada no Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} alterar={valor => { if (valor && valor !== modo) setTroca(valor as ModoFonte); }} />}
