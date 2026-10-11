@@ -51,7 +51,7 @@ Base temporal: Captura e fóssil usam a atividade do Ciclo; LUC é anual. Nenhum
 - Segundo RED: composição manual ilegível salva junto ao catálogo aparecia como suficiente. GREEN: campo diagnosticado como inválido e acessível; catálogo mantém precedência. Rodada conjunta: 41 aprovados (36 regressões + cinco testes novos).
 - Expansão HTTP: três modos territoriais, referência/manual, idempotência e recálculo mínimo, histórico preservado, recorte sem fonte sem subtotal, cultura sem perfil, ausência versus zero/não ocorrência. Rodada final direcionada: 10 testes de orientação aprovados, sem falhas, erros ou ignorados. Com os 36 casos da regressão anterior, há evidência de 46 casos distintos aprovados, em execuções separadas.
 - Build TypeScript/Vite aprovado. `playwright --list` reconheceu nove cenários novos: três modos territoriais em desktop 1440×1000, tablet 768×1024 e celular 390×844.
-- Navegador real e revisão independente Standards/Spec são executados na integração das cinco famílias. A descoberta dos cenários não equivale à aprovação no navegador. A entrega desta worktree não certifica PostgreSQL nativo, PDF/ICV ou o MVP.
+- Navegador real na integração: nove cenários de carbono aprovados (sem Talhões, consolidado com Talhões e distribuído × três tamanhos), na execução conjunta #48/#49 com 18/18 aprovados. Log e capturas preservados em `.scratch/implement-48-52/evidence/e2e-carbono-queima/`. Revisão independente Standards/Spec permanece na validação final das cinco famílias. A entrega não certifica PostgreSQL nativo, PDF/ICV ou o MVP.
 
 Comandos na raiz da worktree:
 
@@ -61,6 +61,6 @@ mvn -f Backend/pom.xml -Dtest=RequisitosCarbonoIntegrationTest,Issue28CarbonoInt
 npm --prefix Frontend run build
 ```
 
-No diretório Frontend, a integração executa `npm run test:e2e -- tests/requisitos-carbono.spec.ts tests/carbono-ciclo.spec.ts`. Os testes novos verificam foco por teclado, correção e retorno, salvamento/retomada, ausência de cálculo durante consulta, ausência de rolagem horizontal e os mesmos oráculos finais. Logs locais `Backend/issue48-*.log` e `Frontend/issue48-build.log` não são evidência PostgreSQL nativo.
+No diretório Frontend, a integração executou `npm run test:e2e -- tests/requisitos-carbono.spec.ts tests/requisitos-queima.spec.ts` (log `e2e-carbono-queima.log`). Os testes novos verificam foco por teclado, correção e retorno, salvamento/retomada, ausência de cálculo durante consulta, ausência de rolagem horizontal e os mesmos oráculos finais. Logs locais `Backend/issue48-*.log` e `Frontend/issue48-build.log` não são evidência PostgreSQL nativo.
 
 Fontes: [implementação #28 e memória numérica independente](issue-28.md), [Carbon Uptake](../pesquisa-planilha/Carbon%20Uptake/Carbon%20uptake.md), [CO₂ fóssil](../pesquisa-planilha/CO2/CO2%20calcario%20e%20ureia.md) e [LUC BRLUC](../pesquisa-planilha/LUC%20BRLUC/LUC%20BRLUC.md).
