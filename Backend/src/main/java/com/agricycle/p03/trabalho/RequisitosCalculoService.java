@@ -19,12 +19,13 @@ public class RequisitosCalculoService {
     private final InventariosService inventarios;
     private final RequisitosAmoniaCiclo amonia;
     private final RequisitosNitrogenioCiclo nitrogenio;
+    private final RequisitosFosforoMetaisCiclo fosforoMetais;
     private final LeituraResultadosCiclo leitura;
 
     public RequisitosCalculoService(JdbcTemplate jdbc, ObjectMapper json, InventariosService inventarios,
-            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, LeituraResultadosCiclo leitura) {
+            RequisitosAmoniaCiclo amonia, RequisitosNitrogenioCiclo nitrogenio, RequisitosFosforoMetaisCiclo fosforoMetais, LeituraResultadosCiclo leitura) {
         this.jdbc = jdbc; this.json = json; this.inventarios = inventarios; this.amonia = amonia; this.leitura = leitura;
-        this.nitrogenio = nitrogenio;
+        this.nitrogenio = nitrogenio; this.fosforoMetais = fosforoMetais;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -42,6 +43,7 @@ public class RequisitosCalculoService {
         List<Calculo> calculos = new ArrayList<>();
         var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class) : null;
         var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
+        var requisitosFosforoMetais = documento == null ? Map.<MotorCiclo, RequisitosFosforoMetaisCiclo.Avaliacao>of() : fosforoMetais.avaliar(documento, revisao);
         for (var motor : MotorCiclo.values()) {
             String resultado = leituraAtual.situacoes().get(motor.name());
             String cobertura = historico ? "HISTORICO_PRESERVADO" : legado ? "LEGADO" : "NAO_DISPONIVEL";
@@ -60,11 +62,18 @@ public class RequisitosCalculoService {
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
+            if (requisitosFosforoMetais.containsKey(motor)) {
+                var avaliacao = requisitosFosforoMetais.get(motor);
+                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
+                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
+            }
             String finalidade = switch (motor) {
                 case AMONIA -> "Emissões de NH₃ das aplicações minerais, de esterco e de vinhaça.";
                 case NITRATE_LEACHING -> "Perdas anuais de nitrato pela água e pelo manejo do solo.";
                 case NO2 -> "Emissões de NO₂ das aplicações, descontando o N volatilizado como Amônia.";
                 case N2O_AR -> "Emissões diretas e indiretas anuais de N₂O do solo e das aplicações.";
+                case FOSFORO_AGUA -> "Fósforo anual transportado pela erosão até a água superficial.";
+                case METAIS_PESADOS -> "Cd, Cu, Pb, Cr, Hg e As: erosão para água e balanço de entradas e colheita no solo.";
                 default -> "";
             };
             calculos.add(new Calculo(motor.name(), motor.nome(), finalidade,

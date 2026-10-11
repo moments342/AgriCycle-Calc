@@ -42,23 +42,19 @@ public class LoteCalculo {
     private final ExecucaoCarbonoCiclo executorCarbono;
     private final AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa;
     private final ExecucaoBiomassaQueimadaCiclo executorBiomassa;
-    private final AdaptadorMetaisCiclo adaptadorMetais;
-    private final ExecucaoMetaisCiclo executorMetais;
+    private final ModuloFosforoMetaisCiclo moduloFosforoMetais;
     private final AdaptadorOperacoesCiclo adaptadorOperacoes;
     private final MotorOperacoesAgricolas motorOperacoes;
-    private final AdaptadorErosaoCiclo adaptadorErosao;
-    private final ExecucaoFosforoCiclo executorFosforo;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             ModuloNitrogenioCiclo moduloNitrogenio,
             AdaptadorCarbonUptakeCiclo adaptadorCarbon, AdaptadorCo2FossilCiclo adaptadorCo2,
             AdaptadorLucBrlucCiclo adaptadorLuc, ExecucaoCarbonoCiclo executorCarbono,
-            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, AdaptadorErosaoCiclo adaptadorErosao, ExecucaoFosforoCiclo executorFosforo, AdaptadorMetaisCiclo adaptadorMetais, ExecucaoMetaisCiclo executorMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            AdaptadorBiomassaQueimadaCiclo adaptadorBiomassa, ExecucaoBiomassaQueimadaCiclo executorBiomassa, ModuloFosforoMetaisCiclo moduloFosforoMetais, AdaptadorOperacoesCiclo adaptadorOperacoes, MotorOperacoesAgricolas motorOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
-        this.adaptadorMetais = adaptadorMetais; this.executorMetais = executorMetais;
-        this.adaptadorErosao = adaptadorErosao; this.executorFosforo = executorFosforo;
+        this.moduloFosforoMetais = moduloFosforoMetais;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
         this.adaptadorCarbon = adaptadorCarbon; this.adaptadorCo2 = adaptadorCo2; this.adaptadorLuc = adaptadorLuc;
@@ -143,20 +139,9 @@ public class LoteCalculo {
                 biomassa = new ExecucaoBiomassaQueimadaCiclo.MotorExecucao("BIOMASSA_QUEIMADA", MotorBiomassaQueimada.VERSAO,
                         null, json.createArrayNode(), List.of(), null, MensagemCalculo.de(erro), false);
             }
-            AdaptadorErosaoCiclo.Plano contextoErosao = null;
-            ExecucaoMotorCiclo fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", MotorCiclo.FOSFORO_AGUA.versaoMotor(), "Avaliação preservada.");
-            try {
-                contextoErosao = adaptadorErosao.planejar(ciclo.documento(), revisao);
-                if (executar.contains("FOSFORO_AGUA")) fosforo = executorFosforo.executar(adaptadorErosao.paraFosforo(contextoErosao));
-            } catch (ApiException | IllegalArgumentException erro) {
-                fosforo = ExecucaoMotorCiclo.pendente("FOSFORO_AGUA", com.agricycle.p03.emissoes.fosforoagua.MotorFosforoAgua.VERSAO, MensagemCalculo.de(erro));
-            }
-            ExecucaoMotorCiclo metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", MotorCiclo.METAIS_PESADOS.versaoMotor(), "Avaliação preservada.");
-            if (executar.contains("METAIS_PESADOS")) try {
-                metais = executorMetais.executar(adaptadorMetais.planejar(ciclo.documento(), revisao, contextoErosao));
-            } catch (ApiException | IllegalArgumentException erro) {
-                metais = ExecucaoMotorCiclo.pendente("METAIS_PESADOS", com.agricycle.p03.emissoes.metaispesados.MotorMetaisPesados.VERSAO, MensagemCalculo.de(erro));
-            }
+            var fosforoMetais = moduloFosforoMetais.executar(ciclo.documento(), revisao, executar);
+            var fosforo = fosforoMetais.fosforo();
+            var metais = fosforoMetais.metais();
             boolean operacoesDeclaradas = ciclo.documento().operacoes() != null;
             AdaptadorOperacoesCiclo.Plano planoOperacoes = null;
             OperacoesAgricolasResultado operacoes = null;
