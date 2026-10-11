@@ -17,17 +17,19 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
   return <section className="mt-residuos" aria-label="Declarações de resíduos sólidos">
     <p>Informe o nome e a quantidade de cada resíduo por hectare do Ciclo. A quantidade aplicada ao solo entra diretamente nos resultados, sem fator de emissão.</p>
     <p>Resíduos gerados para outro destino ficam registrados separadamente, fora dos totais ambientais.</p>
+    <p>Use um nome livre e quantidade maior que zero. Cada declaração tem identidade própria, mesmo com nomes iguais. O perfil legado tem cinco posições; excedê-las limita apenas esse perfil, preservando todas as declarações.</p>
     {!residuos.length && <p>Nenhum resíduo declarado.</p>}
-    {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id}>
+    {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id} data-entrada-id={r.id}>
       <h3 className="mt-residue-title">Resíduo {i + 1}</h3><div className="mt-form-grid">
-        <label>Tipo de resíduo<input maxLength={240} value={r.tipoResiduo} onChange={e => editar(r.id, { tipoResiduo: e.target.value })} /></label>
-        <label>Natureza do resíduo<select aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
+        <label>Tipo de resíduo<input data-requisito-campo="tipoResiduo" maxLength={240} value={r.tipoResiduo} onChange={e => editar(r.id, { tipoResiduo: e.target.value })} /></label>
+        <label>Natureza do resíduo<select data-requisito-campo="natureza" aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
           <option value="">Selecione a natureza</option>{Object.entries(naturezas).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
         </select></label>
-        <DecimalAgricola nome="Quantidade (kg/ha)" escala={r.quantidade.escala} valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
-        <label>Tratamento ou destino<input maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
-        <label className="mt-wide">Observação<textarea maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
+        <DecimalAgricola campo="quantidade.valor" nome="Quantidade (kg/ha)" escala={r.quantidade.escala} valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
+        <label>Tratamento ou destino<input data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
+        <label className="mt-wide">Observação<textarea data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
       </div>
+      <p data-requisito-campo="versaoReferencia" tabIndex={-1}>Referência da declaração: {r.versaoReferencia}. Esta referência acompanha o registro salvo e pode ser conferida antes de criar uma nova declaração.</p>
       {r.natureza && <p>{r.natureza === "APLICADO_AO_SOLO" ? "A quantidade declarada será projetada em solo agrícola." : "Sem projeção ambiental: esta declaração não entra nos totais."}</p>}
       <ConfirmarRemocao rotulo={`Remover resíduo ${i + 1}`} confirmacao="Confirmar remoção do resíduo" focoAposRemover={adicionarRef}
         descricao={`O resíduo “${r.tipoResiduo || `Resíduo ${i + 1}`}”, sua quantidade e seu destino serão retirados deste rascunho. A remoção será salva automaticamente.`}

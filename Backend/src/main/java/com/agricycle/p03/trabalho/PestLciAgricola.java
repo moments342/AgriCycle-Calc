@@ -37,14 +37,14 @@ public record PestLciAgricola(UUID id, String substancia, String cas, String fon
     void pendencias(List<Pendencia> pendencias, String entrada) {
         String campo = entrada + "/pestLci:" + id;
         if (substancia == null || substancia.isBlank()) pendencias.add(new Pendencia(campo, "Informe a substância do resultado PestLCI."));
-        if (valor(inicial, Campo.AIR) == null && valor(secundaria, Campo.AIR) == null)
+        var selecao = PreparacaoPestLciCiclo.selecionar(this);
+        if (selecao.ar() == null)
             pendencias.add(new Pendencia(campo, "Ar: informe o resultado inicial ou secundário em kg/ha."));
         // OR do workbook escolhe o par inteiro. Não misturar campo inicial com fora secundário.
-        boolean usaInicial = valor(inicial, Campo.FIELD_SOIL_SURFACE) != null || valor(inicial, Campo.OFF_FIELD_SURFACE) != null;
-        var par = usaInicial ? inicial : secundaria;
-        if (valor(par, Campo.FIELD_SOIL_SURFACE) == null)
+        boolean usaInicial = selecao.parInicial();
+        if (selecao.campo() == null)
             pendencias.add(new Pendencia(campo, "Solo do campo: informe o valor " + (usaInicial ? "inicial" : "secundário") + " em kg/ha."));
-        if (valor(par, Campo.OFF_FIELD_SURFACE) == null)
+        if (selecao.foraCampo() == null)
             pendencias.add(new Pendencia(campo, "Fora do campo: informe o valor " + (usaInicial ? "inicial" : "secundário") + " em kg/ha para completar o par selecionado."));
     }
     static BigDecimal valor(Map<Campo, Medida> valores, Campo campo) { return valores == null ? null : decimal(valores.get(campo)); }

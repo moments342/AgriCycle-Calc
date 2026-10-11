@@ -8,7 +8,7 @@ import { rotuloProdutoEntrada } from "./rotulosCatalogos";
 import "./calculosDoCiclo.css";
 
 const pendente = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE"].includes(r.situacao);
-const origens: Record<string, string> = { MANUAL: "Informado", DERIVADA: "Derivado dos dados salvos", CATALOGO_CONGELADO: "Catálogo preservado",
+const origens: Record<string, string> = { MANUAL: "Informado", DECLARADA: "Declarado", DERIVADA: "Derivado dos dados salvos", CATALOGO_CONGELADO: "Catálogo preservado",
   CONTEXTO_REVISAO: "Contexto da Revisão", AJUSTE_BLOCO: "Ajuste da etapa", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_REVISAO: "Ajuste da Revisão",
   REGIONAL_CONGELADO: "Referência regional preservada", PADRAO_MODELO: "Padrão previsto pelo método", REFERENCIA_MODELO: "Referência do método" };
 export const resultados: Record<string, string> = { NAO_CALCULADO: "ainda não calculado", ATUAL: "calculado e atual", PENDENTE: "pendente de cálculo",
@@ -16,9 +16,10 @@ export const resultados: Record<string, string> = { NAO_CALCULADO: "ainda não c
 const valoresOrigem: Record<string, string> = { ...grupos, ...nomesGruposAnimais, ...Object.assign({}, ...Object.values(tiposEsterco)), ...tiposResiduoQueima,
   MASSA_FRESCA: "Massa fresca", SELECT: "Sem solo orgânico selecionado", GRASSLAND: "Pastagem", PEATLANDS_MANAGED_FOR_EXTRACTION: "Turfeira manejada para extração",
   PADRAO_BR: "Padrão brasileiro", MANUAL: "Informado manualmente", CONSOLIDADA: "Consolidada no Ciclo", DISTRIBUIDA: "Distribuída nos Talhões",
+  UREIA: "Ureia", UAN: "UAN", UAS: "UAS", CALCARIO_NAO_DOLOMITICO: "Calcário não dolomítico", CALCARIO_DOLOMITICO: "Calcário dolomítico",
   CATTLE_SLURRY: "Dejeto líquido bovino",
   COOL: "Frio", TEMPERATE: "Temperado", WARM: "Quente" };
-const camposCategoricos = new Set(["BASE_PRODUCAO", "GRUPO_MINERAL", "GRUPO_ANIMAL", "TIPO_ESTERCO", "TIPO_SOLO_ORGANICO", "TIPO_RESIDUO_QUEIMADO", "ORIGEM_N_VINHACA", "CLIMA", "COMPATIBILIDADE_ESCOPO", "CATEGORIA_N_TOTAL"]);
+const camposCategoricos = new Set(["BASE_PRODUCAO_METAIS", "CLASSIFICACAO_CO2", "BASE_PRODUCAO", "GRUPO_MINERAL", "GRUPO_ANIMAL", "TIPO_ESTERCO", "TIPO_SOLO_ORGANICO", "TIPO_RESIDUO_QUEIMADO", "ORIGEM_N_VINHACA", "CLIMA", "COMPATIBILIDADE_ESCOPO", "CATEGORIA_N_TOTAL"]);
 function fonteLegivel(fonte: string) {
   const regionais: Record<string, string> = { precipitationFactor: "precipitação", clayContent: "argila", corg: "carbono orgânico do solo" };
   if (fonte.startsWith("REGIONAL_FATOR_CONGELADO:")) return `Referência regional preservada de ${regionais[fonte.split(":")[1]] || "solo e clima"}`;
@@ -52,6 +53,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     const talhao = contexto.talhoes.find(t => t.id === r.destino.talhaoId);
     const valor = r.codigo === "PRODUTO" && entrada ? rotuloProdutoEntrada(entrada)
       : r.codigo === "RESULTADO_DERIVADO" ? resultados[r.origem.valor] || r.origem.valor
+      : r.codigo === "BASE_ANUAL_METAIS" ? r.origem.valor === "true" ? "Confirmada" : "Não confirmada"
       : camposCategoricos.has(r.codigo) ? valoresOrigem[r.origem.valor] || r.origem.valor : r.origem.valor;
     const acao = r.codigo === "RESULTADO_DERIVADO" ? (r.destino.secao.startsWith("CALCULOS:") ? "Conferir cálculo de origem" : "Corrigir dados de origem") : pendente(r) ? "Preencher" : "Conferir referência";
     const rotulo = r.codigo === "PRODUCAO" ? "Produção total colhida" : r.rotulo;
@@ -59,11 +61,11 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     return <li key={r.id} data-requisito-id={r.id}>
       <div><strong>{rotulo}{r.unidade ? ` (${r.unidade})` : ""}</strong>
         {(etapa || entrada || talhao) && <p className="mt-requirement-location">{[etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ")}</p>}
-        <p>{r.motivo}</p>
+        <p>{r.motivo}</p><p>Condição: {r.condicao}</p>
         {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{fonte && ` · ${fonte}`}</p>}
         <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p><p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
           <p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
-          <p>Consumidores: {r.consumidores.map(c => nomes[c] || c).join(", ")}.</p></details>
+          <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>
       </div>
       {podeNavegar && r.situacao !== "DISPENSADO" && <button className="mt-text" onClick={() => conferir(r)}
         aria-label={`${acao} ${rotulo}`}>{acao}</button>}
@@ -89,10 +91,25 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
         <details className="mt-requirements-available"><summary>Dados disponíveis e condições ({calculo.requisitos.filter(r => !pendente(r) && r.codigo !== "RESULTADO_DERIVADO").length})</summary>
           {([['MANUAL', 'Dados informados'], ['REFERENCIA', 'Referências preservadas'], ['DERIVADA', 'Dados derivados']] as const).map(([grupo, nome]) => {
             const itens = calculo.requisitos.filter(r => !pendente(r) && r.codigo !== "RESULTADO_DERIVADO"
-              && (grupo === "MANUAL" ? r.origem.tipo === "MANUAL" : grupo === "DERIVADA" ? r.origem.tipo === "DERIVADA" : !["MANUAL", "DERIVADA"].includes(r.origem.tipo)));
+              && (grupo === "MANUAL" ? ["MANUAL", "DECLARADA"].includes(r.origem.tipo) : grupo === "DERIVADA" ? r.origem.tipo === "DERIVADA" : !["MANUAL", "DECLARADA", "DERIVADA"].includes(r.origem.tipo)));
             return itens.length ? <section key={grupo}><h4>{nome}</h4><ul className="mt-requirement-list">{itens.map(requisito)}</ul></section> : null;
           })}</details>
       </article>)}
+      <section aria-label="Orientação das declarações de resíduos" className="mt-declaration-guidance">
+        <h3>Declarações de resíduos sólidos</h3>
+        <p>Registros declarativos, sem motor ou snapshot de cálculo. A natureza informada determina a projeção direta na prévia.</p>
+        {dados.declaracoes.map(d => <article key={d.tipo} data-declaracao={d.tipo} aria-label={d.nome}>
+          <h4>{d.nome}</h4><p>{d.motivo}</p>
+          {d.cobertura === "DISPONIVEL" && <>
+            <p><strong>{d.situacaoDados === "SUFICIENTES" ? "Requisitos das declarações atendidos nesta consulta." : "Requisitos pendentes nas declarações"}</strong></p>
+            <p>Forma de projeção: {d.formaProjecao === "DIRETA_DECLARADA" ? "quantidades aplicadas ao solo são declaradas diretamente; demais destinos ficam separados" : "sem projeção ambiental; nenhuma contribuição zero é criada"}.</p>
+            <ul className="mt-requirement-list">{d.requisitos.filter(pendente).map(requisito)}</ul>
+            <details className="mt-requirements-available"><summary>Dados declarados e condições ({d.requisitos.filter(r => !pendente(r)).length})</summary>
+              <ul className="mt-requirement-list">{d.requisitos.filter(r => !pendente(r)).map(requisito)}</ul>
+            </details>
+          </>}
+        </article>)}
+      </section>
       <details className="mt-other-calculations" open={dados.calculos.every(c => c.cobertura !== "DISPONIVEL")}><summary>Demais cálculos e cobertura da orientação</summary>
         {dados.calculos.some(c => c.cobertura === "NAO_DISPONIVEL") && <p>A orientação detalhada dos demais cálculos ainda não está disponível. Ao concluir o Ciclo, o sistema verifica os dados e tenta executar os cálculos aplicáveis. Confira na prévia os resultados e as pendências encontrados.</p>}
         <dl>{dados.calculos.filter(c => c.cobertura !== "DISPONIVEL").map(c => <div key={c.motor}><dt>{c.nome}</dt><dd>{c.cobertura !== "NAO_DISPONIVEL" && c.motivo} Resultado: {resultados[c.situacaoResultado] || "consulte a prévia"}.</dd></div>)}</dl>

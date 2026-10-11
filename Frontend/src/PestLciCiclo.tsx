@@ -19,6 +19,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
   return <section aria-label="Resultados externos PestLCI" className="mt-pestlci">
     <h4>Resultados PestLCI</h4>
     <p>Digite os resultados obtidos externamente, em kg/ha do escopo desta aplicação. Dose e produto são opcionais e não alteram esses valores. Deixe vazio o que não foi informado; zero deve ser digitado.</p>
+    <p>O resultado inicial prevalece inclusive quando é zero. Para solo do campo e fora do campo, qualquer valor inicial seleciona o par inicial inteiro. Fonte, CAS e versão são informações complementares da referência externa.</p>
     {registros.map((r, i) => {
       const inicialCampo = temValor(r.inicial.FIELD_SOIL_SURFACE) || temValor(r.inicial.OFF_FIELD_SURFACE);
       const par = inicialCampo ? r.inicial : r.secundaria;
@@ -30,19 +31,19 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
           descricao={`A substância “${r.substancia || `Substância ${i + 1}`}” e seus resultados PestLCI serão retirados deste rascunho. A remoção será salva automaticamente.`}
           onRemover={() => alterar({ ...item, pestLci: registros.length === 1 ? undefined : registros.filter(p => p.id !== r.id) })} /></header>
         <div className="mt-form-grid">{([['substancia', 'Substância'], ['cas', 'CAS (opcional)'], ['fonte', 'Fonte dos resultados'], ['versao', 'Versão informada']] as const).map(([campo, rotulo]) =>
-          <label key={campo}>{rotulo}{campo === "fonte" ? <textarea rows={2} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />
-            : <input maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />}</label>)}</div>
+          <label key={campo}>{rotulo}{campo === "fonte" ? <textarea data-requisito-campo={`pestLci:${r.id}.${campo}`} rows={2} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />
+            : <input data-requisito-campo={`pestLci:${r.id}.${campo}`} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />}</label>)}</div>
         {([['inicial', 'Distribuição inicial', iniciais], ['secundaria', 'Emissões secundárias', secundarios]] as const).map(([grupo, titulo, lista]) =>
           <fieldset key={grupo}><legend>{titulo}</legend><div className="mt-form-grid">{lista.map(campo => {
             const medida = r[grupo][campo];
             const qualificacao = grupo === "inicial" ? "inicial" : ["AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE"].includes(campo) ? "secundário" : "secundária";
-            return <CampoDecimal key={campo} nome={`${campos[campo]} ${qualificacao} (kg/ha)`} valor={medida?.valor} escala={medida?.escala ?? 12}
+            return <CampoDecimal key={campo} campo={`pestLci:${r.id}.${grupo}.${campo}`} nome={`${campos[campo]} ${qualificacao} (kg/ha)`} valor={medida?.valor} escala={medida?.escala ?? 12}
               alterar={valor => salvar({ ...r, [grupo]: { ...r[grupo], [campo]: { ...(medida ?? { unidade: "kg/ha", escala: 12 }), valor } } })} />;
           })}</div></fieldset>)}
         {!!pendentes.length && <p>Falta preencher: {pendentes.join(", ")}. O rascunho pode ser salvo.</p>}
       </section>;
     })}
-    <button ref={adicionarRef} type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", fonte: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</button>
+    <button data-requisito-campo="pestLci" ref={adicionarRef} type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", fonte: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</button>
   </section>;
 }
 

@@ -5,12 +5,15 @@ import java.util.UUID;
 
 /** Contrato de leitura versionado, independente das versões numéricas dos motores. */
 public record RequisitosCalculo(UUID cicloId, UUID revisaoId, long cicloVersao, long revisaoVersao,
-        int schemaVersao, String avaliacaoVersao, boolean somenteLeitura, String aviso, List<Calculo> calculos) {
-    static final String VERSAO = "requisitos-calculo-v2";
+        int schemaVersao, String avaliacaoVersao, boolean somenteLeitura, String aviso, List<Calculo> calculos, List<OrientacaoDeclaracao> declaracoes) {
+    static final String VERSAO = "requisitos-calculo-v3";
 
     public record Calculo(String motor, String nome, String finalidade, String cobertura, String aplicabilidade,
             String situacaoDados, String situacaoResultado, String motivo, List<String> dependencias,
             List<String> consumidores, List<Requisito> requisitos) { }
+
+    public record OrientacaoDeclaracao(String tipo, String nome, String cobertura, String situacaoDados,
+            String formaProjecao, String motivo, List<Requisito> requisitos) { }
 
     public record Requisito(String id, String codigo, String rotulo, String finalidade, String unidade,
             String baseTerritorial, String baseTemporal, String condicao, String situacao, String motivo,
