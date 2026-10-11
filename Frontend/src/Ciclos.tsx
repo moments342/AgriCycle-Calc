@@ -512,7 +512,7 @@ function AreasTerritoriais({ documento, contexto, alterar }: { documento: Docume
       <div className="mt-territory-options"><label><input type="checkbox" disabled={!contexto.talhoes.some(atual => atual.id === t.id)} checked={documento.talhaoIds.includes(t.id)} onChange={e => selecionar(t.id, e.target.checked)} />{t.nome}</label></div>
       {t.area && <small>Área disponível: {t.area.replace(".", ",")} ha</small>}
       {!documento.talhaoIds.includes(t.id) && idsComDados.includes(t.id) && <><p>Fora dos participantes. Os dados permanecem salvos até sua remoção explícita.</p><button onClick={() => setRemover(t.id)}>Remover dados de {t.nome}</button></>}
-      {(documento.talhaoIds.includes(t.id) || parcelas.some(p => p.talhaoId === t.id)) && <CampoMedida positivo rotulo={`Área do Ciclo em ${t.nome}`} medida={parcelas.find(p => p.talhaoId === t.id)?.area ?? { valor: "", unidade: "ha", escala: 6 }}
+      {(documento.talhaoIds.includes(t.id) || parcelas.some(p => p.talhaoId === t.id)) && <CampoMedida positivo campo="areaTalhao" rotulo={`Área do Ciclo em ${t.nome}`} medida={parcelas.find(p => p.talhaoId === t.id)?.area ?? { valor: "", unidade: "ha", escala: 6 }}
         onChange={area => alterar({ ...documento, areasTalhoes: parcelas.some(p => p.talhaoId === t.id) ? parcelas.map(p => p.talhaoId === t.id ? { ...p, area } : p) : [...parcelas, { talhaoId: t.id, area }] })} />}
     </div>)}</div>
     {remover && <Dialogo titulo={`Remover dados de ${talhoes.find(t => t.id === remover)?.nome}`} ocupado={false} onFechar={() => setRemover(null)}>

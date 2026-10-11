@@ -31,10 +31,12 @@ class AdaptadorOperacoesCiclo {
     static final String VERSAO = "ciclo-operacoes-agricolas-v2";
     static final String MAPEAMENTO = "operacoes-agricolas-canonico-v2";
 
+    private final RequisitosOperacoesCiclo requisitos;
     private final ObjectMapper json;
     private final CalculadoraAlocacaoCulturas calculadora;
 
-    AdaptadorOperacoesCiclo(ObjectMapper json, CalculadoraAlocacaoCulturas calculadora) {
+    AdaptadorOperacoesCiclo(ObjectMapper json, CalculadoraAlocacaoCulturas calculadora, RequisitosOperacoesCiclo requisitos) {
+        this.requisitos = requisitos;
         this.json = json;
         this.calculadora = calculadora;
     }
@@ -45,6 +47,7 @@ class AdaptadorOperacoesCiclo {
     Plano planejar(DocumentoAgricola documento) {
         DocumentoAgricola.OperacoesCiclo bloco = documento.operacoes();
         if (bloco == null) return null;
+        requisitos.exigir(documento);
         BigDecimal area = decimal(documento.area().valor(), "Área do Ciclo");
         BigDecimal producaoTon = decimal(documento.producaoTotal().valor(), "Produção do Ciclo");
         if ("kg".equals(documento.producaoTotal().unidade())) producaoTon = producaoTon.movePointLeft(3);

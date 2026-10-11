@@ -506,6 +506,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return List.copyOf(pendencias);
     }
 
+    List<Pendencia> pendenciasOperacoes() {
+        var pendencias = new ArrayList<Pendencia>();
+        verificarOperacoes(pendencias);
+        return List.copyOf(pendencias);
+    }
+
     private void verificarOperacoes(List<Pendencia> pendencias) {
         if (operacoes == null) return;
         String campo = "operacoes";

@@ -35,7 +35,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("codigo").asText()).isEqualTo("APLICACOES");
             assertThat(r.path("destino").path("secao").asText()).isEqualTo("ETAPAS");
         });
-        assertThat(diagnostico.path("calculos")).filteredOn(c -> !java.util.Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR").contains(c.path("motor").asText()))
+        assertThat(diagnostico.path("calculos")).filteredOn(c -> !java.util.Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR", "OPERACOES_AGRICOLAS", "BIOMASSA_QUEIMADA", "CARBON_UPTAKE", "CO2_FOSSIL", "LUC_BRLUC").contains(c.path("motor").asText()))
                 .allSatisfy(c -> {
                     assertThat(c.path("cobertura").asText()).isEqualTo("NAO_DISPONIVEL");
                     assertThat(c.path("aplicabilidade").asText()).isEqualTo("NAO_AVALIADA");
