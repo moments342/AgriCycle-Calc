@@ -21,10 +21,10 @@ function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueim
     <EscolhaAgricola campo="declaracao" nome="Situação da queima" valor={ocorrencia.declaracao} opcoes={declaracoes}
       alterar={declaracao => { if (declaracao) alterar({ ...ocorrencia, declaracao: declaracao as Declaracao }); }} />
     {(ocorrencia.declaracao === "INFORMADO" || ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <>
-      <DecimalAgricola campo="areaQueimadaHa" nome="Área efetivamente queimada (ha)" valor={ocorrencia.areaQueimadaHa?.valor}
-        alterar={valor => alterar({ ...ocorrencia, areaQueimadaHa: medida(valor, "ha") })} />
-      <DecimalAgricola nome="Massa seca disponível (kg/ha)" valor={ocorrencia.massaCombustivelKgHa?.valor}
-        alterar={valor => alterar({ ...ocorrencia, massaCombustivelKgHa: medida(valor, "kg/ha") })} />
+      <DecimalAgricola campo="areaQueimadaHa" nome="Área efetivamente queimada (ha)" valor={ocorrencia.areaQueimadaHa?.valor} escala={ocorrencia.areaQueimadaHa?.escala}
+        alterar={valor => alterar({ ...ocorrencia, areaQueimadaHa: { ...(ocorrencia.areaQueimadaHa ?? medida("", "ha")), valor } })} />
+      <DecimalAgricola nome="Massa seca disponível (kg/ha)" valor={ocorrencia.massaCombustivelKgHa?.valor} escala={ocorrencia.massaCombustivelKgHa?.escala}
+        alterar={valor => alterar({ ...ocorrencia, massaCombustivelKgHa: { ...(ocorrencia.massaCombustivelKgHa ?? medida("", "kg/ha")), valor } })} />
       <EscolhaAgricola campo="tipoResiduo" nome="Tipo de resíduo queimado" valor={ocorrencia.tipoResiduo} opcoes={tiposResiduoQueima}
         alterar={tipoResiduo => alterar({ ...ocorrencia, tipoResiduo: tipoResiduo || undefined })} />
       <EscolhaAgricola nome="Categoria dos fatores de emissão" valor={ocorrencia.categoriaFatorEmissao} opcoes={categoriasQueima}

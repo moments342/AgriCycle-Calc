@@ -1,11 +1,12 @@
 import { PreviaResiduos } from "./ResiduosCiclo";
+import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
 import { PreparacaoEntrega } from "./PreparacaoEntrega";
 import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
-import type { PestLciResultadoCiclo } from "./ciclosApi";
+import type { DestinoRequisito, PestLciResultadoCiclo } from "./ciclosApi";
 import {
   ciclosApi,
   estadosCiclo,
@@ -87,15 +88,21 @@ export function textoBloqueio(codigo: string) {
   return rotulosBloqueio[codigo] || "Ainda há um impedimento para finalizar os resultados. Confira os itens indicados e resolva as pendências.";
 }
 
-export function ConclusaoCiclo({ controle }: { controle: ControleConclusaoCiclo }) {
-  const { aberto, ocupado, erro, conflito, ciclo, preparar, confirmar, fechar } = controle;
-  return <div className="mt-conclusion"><button className="mt-primary" disabled={ocupado} onClick={() => void preparar()}>Concluir Ciclo</button>
-    <p>Concluir valida o preenchimento e executa os cálculos aplicáveis aos dados deste Ciclo. O salvamento de rascunho mantém apenas os dados.</p>
+export function ConclusaoCiclo({ controle, onCorrigir, requisitos }: { controle: ControleConclusaoCiclo; onCorrigir: (destino: DestinoRequisito) => void; requisitos?: React.ReactNode }) {
+  const { aberto, ocupado, erro, erroValidacao, conflito, ciclo, preparar, confirmar, fechar, acionador } = controle;
+  const pendencias = erroValidacao && ciclo ? ciclo.pendencias.map(p => localizarPendencia(p, ciclo)) : [];
+  return <div className="mt-conclusion"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button>
+    <p>Concluir valida o documento e tenta executar os cálculos aplicáveis. Um Ciclo concluído pode ter resultados pendentes. Salvar o rascunho preserva os dados, sem calcular.</p>
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
-    {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar}>
+    {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar} retornarFoco={() => acionador.current}>
       <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {ciclo.documento.area.valor} ha · {(ciclo.producaoTotal ?? ciclo.documento.producao).valor} {(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas.</p>
-      <p>Confira as aplicações antes de concluir. Depois da conclusão, os dados do Ciclo ficarão disponíveis apenas para consulta. Os cálculos usam os dados e as referências salvos. NO₂ precisa do resultado atual de Amônia; N₂O precisa de Amônia e nitrato. Uma pendência nesses cálculos não impede os resultados que não dependem deles.</p>
-      {erro && <div role="alert" className="mt-error">{erro}{conflito && <p>Feche esta janela e reabra o Ciclo pela lista para conferir os dados mais recentes antes de concluir.</p>}</div>}
+      <p>Depois da conclusão, os dados ficarão disponíveis apenas para consulta. A prévia mostrará os resultados obtidos e os cálculos que ainda precisam de dados ou de outros resultados.</p>
+      <p>Concluir o Ciclo não finaliza o Inventário. Para completar dados depois, volte aos Ciclos e use Reabrir. Para revisar agora, use os atalhos abaixo ou Voltar ao preenchimento.</p>
+      {requisitos}
+      {erro && <div role="alert" className="mt-error">{pendencias.length ? <><p>O Ciclo continua em rascunho. Confira os campos indicados e tente concluir novamente.</p>
+        <ul className="mt-validation-list">{pendencias.map((p, i) => <li key={`${p.campo}-${i}`}><strong>{p.rotulo}</strong><p>{p.mensagem}</p>
+          <button type="button" onClick={() => { acionador.current = null; fechar(); onCorrigir(p.destino); }}>Corrigir {p.rotulo}</button></li>)}</ul></> : erro}
+        {conflito && <p>Feche esta janela e reabra o Ciclo pela lista para conferir os dados mais recentes antes de concluir.</p>}</div>}
       <div className="mt-actions"><button disabled={ocupado} onClick={fechar}>Voltar ao preenchimento</button><button className="mt-primary" disabled={ocupado || conflito} onClick={() => void confirmar()}>{ocupado ? "Concluindo…" : "Confirmar conclusão"}</button></div>
     </Dialogo>}
   </div>;
@@ -163,9 +170,9 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
 }
 
 function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
-  return <section className="mt-result-dependencies" aria-label="Dependências do motor"><h4>Dependências do cálculo</h4><ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
+  return <div className="mt-result-dependencies"><h4>Dependências do cálculo</h4><ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
     <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoDependencia(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${dependencia.versaoMotor}` : ""}{dependencia.motivo ? ` · ${dependencia.motivo}` : ""}
-  </li>)}</ul></section>;
+  </li>)}</ul></div>;
 }
 
 export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {

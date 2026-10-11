@@ -173,7 +173,7 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   const inv = await (await request.post(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers, data: { nome: "Cópias e conflito", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const primeiro = await (await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers, data: { versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const segundo = await (await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers, data: { versaoEsperada: 2, chaveIdempotente: randomUUID() } })).json();
-  async function abrir(p: Page) { await p.goto("/"); await p.getByRole("button", { name: "Abrir inventário Cópias e conflito", exact: true }).click(); await p.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click(); }
+  async function abrir(p: Page) { await p.goto("/"); await p.getByRole("button", { name: "Abrir inventário Cópias e conflito", exact: true }).click(); await p.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click(); }
   await abrir(page);
   const outra = await context.newPage(); await abrir(outra);
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Primeira aba");
@@ -189,8 +189,10 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   await outra.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("PLANTIO"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await outra.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await outra.getByLabel("Produto ou operação", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await outra.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await outra.getByRole("region", { name: "Entrada 2", exact: true }).getByLabel("Produto ou operação", { exact: true }).fill("Inoculante");
   await outra.getByRole("button", { name: "Mover entrada 2 para cima", exact: true }).click();
   await expect(outra.getByRole("region", { name: "Entrada 1", exact: true }).getByLabel("Produto ou operação", { exact: true })).toHaveValue("Inoculante");
@@ -212,12 +214,14 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   expect((await conflitoCopia).status()).toBe(409);
   expect((await ler(segundo.id)).etapas).toHaveLength(1);
   await outra.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await outra.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await outra.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("COLHEITA"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await outra.getByRole("button", { name: "Mover etapa 2 para cima", exact: true }).click();
   await outra.getByRole("button", { name: "2. Plantio / semeadura", exact: true }).click();
   await outra.getByRole("region", { name: "Entrada 1", exact: true }).getByRole("button", { name: "Remover entrada", exact: true }).click();
+  await outra.getByRole("button", { name: "Confirmar remoção da entrada", exact: true }).click();
   await outra.getByRole("button", { name: "Remover etapa", exact: true }).click();
+  await outra.getByRole("button", { name: "Confirmar remoção da etapa", exact: true }).click();
   await expect(outra.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect((await ler(primeiro.id)).etapas.map((e: { tipo: string }) => e.tipo)).toEqual(["COLHEITA"]);
   expect((await ler(segundo.id)).etapas[0].entradas).toHaveLength(2);
@@ -236,7 +240,7 @@ test("copia a etapa exibida na confirmação e preserva a origem quando o recibo
   const destino = ciclos.find((ciclo: { numero: number }) => ciclo.numero === 2);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   for (const tipo of ["PLANTIO", "COLHEITA"]) {
     await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(tipo);
@@ -297,9 +301,9 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await expect(page.getByText("Distribuição por Talhão: Não aplicável. O Inventário foi preparado sem Talhões.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Situação da entrada", { exact: true }).locator('option[value="NAO_APLICAVEL"]')).toHaveCount(0);
-  await page.getByLabel("Produto ou operação", { exact: true }).fill("Ureia");
   await page.getByLabel("Quantidade", { exact: true }).fill("100,000001");
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -309,8 +313,8 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra dos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
-  await expect(page.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Ureia");
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
+  await expect(page.locator(".mt-product-selected")).toContainText("Ureia");
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,000001");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,230000");

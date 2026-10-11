@@ -17,7 +17,8 @@ class CicloIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk(revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         long versao = 0;
-        for (String secao : List.of("PARAMETROS", "CONCLUSAO", "PRODUCAO", "CULTURA")) {
+        for (String secao : List.of("PARAMETROS", "PARAMETROS:PRODUCAO", "PARAMETROS:AGUA", "PARAMETROS:PASTEJO",
+                "PARAMETROS:SOLO", "PARAMETROS:EROSAO", "PARAMETROS:METAIS", "PARAMETROS:LUC", "CONCLUSAO", "PRODUCAO", "CULTURA")) {
             var navegar = Map.of("subsecao", secao, "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID());
             JsonNode ponto = putOk(caminho + "/retomada", token, navegar);
             assertThat(putOk(caminho + "/retomada", token, navegar)).isEqualTo(ponto);

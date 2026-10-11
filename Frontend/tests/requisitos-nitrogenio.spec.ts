@@ -1,3 +1,4 @@
+import { selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -68,13 +69,13 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   const nitrato = consulta.getByRole("article", { name: "Lixiviação de nitrato", exact: true });
   const n2o = consulta.getByRole("article", { name: "N₂O no ar", exact: true });
-  await expect(nitrato.getByText("Dados pendentes", { exact: true })).toBeVisible();
-  await expect(consulta.getByRole("article", { name: "NO₂", exact: true }).getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(nitrato.getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "NO₂", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   const irrigacao = nitrato.locator('[data-requisito-id^="irrigacaoMmAno:"]').getByRole("button");
   await irrigacao.focus(); await irrigacao.press("Enter");
   await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toBeFocused();
@@ -85,8 +86,8 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true })).toBeFocused();
   await page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true }).fill("Perfil de solo medido");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await expect(nitrato.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
-  await expect(n2o.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
+  await expect(n2o.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(n2o.getByText("Os dados do fornecedor estão completos. Será executado automaticamente na conclusão.", { exact: true })).toHaveCount(2);
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await expect(nitrato.getByText(/MASSA_FRESCA|CATALOGO_CONGELADO:|REGIONAL_FATOR_CONGELADO:|PADRAO_MODELO:|MAIZE_RESIDUES/)).toHaveCount(0);
@@ -94,8 +95,11 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await nitrato.locator('[data-requisito-id^="perdaCarbonoSoloTC:"]').getByRole("button").click();
   await expect(page.getByLabel("Perda de carbono do solo (t C)", { exact: true })).toBeFocused();
   await page.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("1");
+  await selecionarParametroAmbiental(page, "relacaoCnMateriaOrganicaSolo");
   await page.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("");
+  await selecionarParametroAmbiental(page, "areaSoloOrganicoHa");
   await page.getByLabel("Área de solo orgânico (ha)", { exact: true }).fill("1");
+  await selecionarParametroAmbiental(page, "tipoSoloOrganico");
   await page.getByLabel("Tipo de solo orgânico", { exact: true }).selectOption("");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(n2o.locator('[data-requisito-id^="TIPO_SOLO_ORGANICO:"]').getByRole("button")).toBeVisible();
@@ -103,16 +107,19 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(page.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true })).toBeFocused();
   await page.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("15");
   await page.getByLabel("Fonte da relação C/N da matéria orgânica", { exact: true }).fill("Registro agrícola 2026");
+  await selecionarParametroAmbiental(page, "perdaCarbonoSoloTC");
   await page.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await n2o.locator('[data-requisito-id^="TIPO_SOLO_ORGANICO:"]').getByRole("button").click();
   await expect(page.getByLabel("Tipo de solo orgânico", { exact: true })).toBeFocused();
+  await selecionarParametroAmbiental(page, "areaSoloOrganicoHa");
   await page.getByLabel("Área de solo orgânico (ha)", { exact: true }).fill("0");
+  await selecionarParametroAmbiental(page, "tipoSoloOrganico");
   await page.getByLabel("Tipo de solo orgânico", { exact: true }).selectOption("SELECT");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await expect(n2o.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(n2o.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await n2o.screenshot({ path: info.outputPath(`dependencias-${modo}.png`) });
-  await n2o.getByRole("button", { name: "Conferir referência de Resultado de Lixiviação de nitrato", exact: true }).click();
+  await n2o.getByRole("button", { name: "Conferir cálculo de origem Resultado de Lixiviação de nitrato", exact: true }).click();
   await expect(nitrato.getByRole("heading", { name: "Lixiviação de nitrato", exact: true })).toBeFocused();
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await nitrato.locator('[data-requisito-id^="precipitacaoMmAno:"]').getByRole("button").click();
@@ -126,7 +133,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
     await expect(referencia).toContainText(distribuido ? "do Talhão" : "2026");
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
-  await expect(nitrato.getByText("Dados suficientes; será calculado ao concluir.", { exact: true })).toBeVisible();
+  await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await nitrato.screenshot({ path: info.outputPath(`orientacao-${modo}.png`) });
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);
@@ -157,7 +164,7 @@ test("N total do esterco tem preenchimento próprio, fonte e referência legíve
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const nitrato = page.getByRole("article", { name: "Lixiviação de nitrato", exact: true });
   await nitrato.locator('[data-requisito-id^="N_TOTAL_ESTERCO:"]').getByRole("button").click();

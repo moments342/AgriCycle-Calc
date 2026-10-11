@@ -41,8 +41,9 @@ test("reabre, exclui da prévia, corrige e recupera resultados preservando o his
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("correcao-excluidos.png"), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "1. Adubação", exact: true }).click();
+  await page.getByRole("region", { name: "Entrada 1", exact: true }).locator("details > summary").first().click();
   await page.getByLabel("Quantidade", { exact: true }).fill("200");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();

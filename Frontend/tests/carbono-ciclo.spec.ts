@@ -1,3 +1,4 @@
+import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -43,7 +44,9 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Produção e carbono");
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await selecionarParametroAmbiental(page, "baseProducao");
   await page.getByLabel("Fonte da base de produção", { exact: true }).fill("Pesagem da colheita fresca da regressão");
 }
 
@@ -57,9 +60,11 @@ async function ureia(page: Page) {
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-  await entrada.getByLabel("Produto do catálogo", { exact: true }).selectOption("Urea");
+  await entrada.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
+  await entrada.getByRole("button", { name: "Ureia", exact: true }).click();
   await entrada.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
 }
@@ -102,6 +107,7 @@ test("calcula pela área ocupada do Talhão e admite LUC zero sem metadados", as
   await page.getByRole("checkbox", { name: "Norte", exact: true }).check();
   await page.getByLabel("Área do Ciclo em Norte", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("DISTRIBUIDA");
@@ -129,10 +135,14 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   page.on("pageerror", erro => erros.push(erro.message));
   const { email } = await preparar(request);
   await iniciar(page, email, "cana-de-acucar");
+  await selecionarGrupoAmbiental(page, "Produção e carbono");
+  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
   await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,5");
   await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Laudo de matéria seca da regressão");
+  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
   await page.getByLabel("Fração manual de carbono da matéria seca (fração)", { exact: true }).fill("0,4");
   await page.getByLabel("Fonte da fração manual de carbono", { exact: true }).fill("Laudo de carbono da regressão");
+  await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("1,25");
   await page.getByLabel("Fonte da taxa anual de LUC", { exact: true }).fill("Taxa sintética de regressão, conforme contrato BRLUC");
   await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2000–2020 (cenário de teste)");
@@ -145,6 +155,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("CORRECAO_SOLO");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("CORRETIVO");
   await entrada.getByLabel("Produto ou operação", { exact: true }).fill("Calcário calcítico da regressão");
@@ -156,11 +167,15 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "Abrir inventário Safra do Carbono", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true })).toHaveValue("Ficha do corretivo da regressão");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");
+  await selecionarGrupoAmbiental(page, "Produção e carbono");
+  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
   await expect(page.getByLabel("Fração manual de carbono da matéria seca (fração)", { exact: true })).toHaveValue("0,4");
+  await selecionarParametroAmbiental(page, "baseProducao");
   await expect(page.getByLabel("Fonte da base de produção", { exact: true })).toHaveValue("Pesagem da colheita fresca da regressão");
   await concluir(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });

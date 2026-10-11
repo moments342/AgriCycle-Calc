@@ -1,4 +1,7 @@
 import type { EntradaAgricola, Medida, PestLciAgricola, PestLciCampo, PestLciResultadoCiclo } from "./ciclosApi";
+import { useRef } from "react";
+import { ConfirmarRemocao } from "./ConfirmarRemocao";
+import { CampoDecimal } from "./CampoDecimal";
 
 const campos: Record<PestLciCampo, string> = { AIR: "Ar", FIELD_SOIL_SURFACE: "Solo do campo", LEAF_SURFACE: "Superfície foliar",
   OFF_FIELD_SURFACE: "Fora do campo", LEAF_UPTAKE: "Absorção foliar", GROUNDWATER: "Água subterrânea", DEGRADATION: "Degradação" };
@@ -9,6 +12,7 @@ const numero = (n?: number | null) => n == null ? "não disponível" : n.toLocal
 const origem = (valor: string) => valor.startsWith("INICIAL") ? "distribuição inicial" : "emissão secundária";
 
 export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alterar: (item: EntradaAgricola) => void }) {
+  const adicionarRef = useRef<HTMLButtonElement>(null);
   if (item.tipo !== "DEFENSIVO" && !item.pestLci?.length) return null;
   const registros = item.pestLci ?? [];
   const salvar = (registro: PestLciAgricola) => alterar({ ...item, pestLci: registros.map(r => r.id === registro.id ? registro : r) });
@@ -22,25 +26,23 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
         !temValor(par.FIELD_SOIL_SURFACE) ? `Solo do campo ${inicialCampo ? "inicial" : "secundário"}` : "",
         !temValor(par.OFF_FIELD_SURFACE) ? `Fora do campo ${inicialCampo ? "inicial" : "secundário"}` : ""].filter(Boolean);
       return <section key={r.id} aria-label={`Resultado PestLCI ${i + 1}`}>
-        <header><h5>Substância {i + 1}</h5><button type="button" onClick={() => alterar({ ...item, pestLci: registros.length === 1 ? undefined : registros.filter(p => p.id !== r.id) })}>Remover substância {i + 1}</button></header>
+        <header><h5>Substância {i + 1}</h5><ConfirmarRemocao rotulo={`Remover substância ${i + 1}`} confirmacao="Confirmar remoção da substância" focoAposRemover={adicionarRef}
+          descricao={`A substância “${r.substancia || `Substância ${i + 1}`}” e seus resultados PestLCI serão retirados deste rascunho. A remoção será salva automaticamente.`}
+          onRemover={() => alterar({ ...item, pestLci: registros.length === 1 ? undefined : registros.filter(p => p.id !== r.id) })} /></header>
         <div className="mt-form-grid">{([['substancia', 'Substância'], ['cas', 'CAS (opcional)'], ['fonte', 'Fonte dos resultados'], ['versao', 'Versão informada']] as const).map(([campo, rotulo]) =>
           <label key={campo}>{rotulo}{campo === "fonte" ? <textarea rows={2} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />
             : <input maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} />}</label>)}</div>
         {([['inicial', 'Distribuição inicial', iniciais], ['secundaria', 'Emissões secundárias', secundarios]] as const).map(([grupo, titulo, lista]) =>
           <fieldset key={grupo}><legend>{titulo}</legend><div className="mt-form-grid">{lista.map(campo => {
             const medida = r[grupo][campo];
-            const invalido = temValor(medida) && (!/^\d+(\.\d+)?$/.test(medida!.valor) || (medida!.valor.split('.')[1]?.length ?? 0) > medida!.escala);
-            const erroId = `pestlci-${r.id}-${grupo}-${campo}-erro`;
             const qualificacao = grupo === "inicial" ? "inicial" : ["AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE"].includes(campo) ? "secundário" : "secundária";
-            return <div key={campo}><label>{campos[campo]} {qualificacao} (kg/ha)
-              <input inputMode="decimal" maxLength={80} value={(medida?.valor ?? "").replace('.', ',')} aria-invalid={invalido} aria-describedby={invalido ? erroId : undefined}
-                onChange={e => salvar({ ...r, [grupo]: { ...r[grupo], [campo]: { valor: e.target.value.replace(',', '.'), unidade: "kg/ha", escala: medida?.escala ?? 12 } } })} />
-            </label>{invalido && <span id={erroId} role="alert">Informe zero ou um valor positivo, com até {medida?.escala ?? 12} casas.</span>}</div>;
+            return <CampoDecimal key={campo} nome={`${campos[campo]} ${qualificacao} (kg/ha)`} valor={medida?.valor} escala={medida?.escala ?? 12}
+              alterar={valor => salvar({ ...r, [grupo]: { ...r[grupo], [campo]: { ...(medida ?? { unidade: "kg/ha", escala: 12 }), valor } } })} />;
           })}</div></fieldset>)}
         {!!pendentes.length && <p>Falta preencher: {pendentes.join(", ")}. O rascunho pode ser salvo.</p>}
       </section>;
     })}
-    <button type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", fonte: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</button>
+    <button ref={adicionarRef} type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", fonte: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</button>
   </section>;
 }
 

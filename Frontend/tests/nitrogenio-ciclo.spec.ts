@@ -1,3 +1,4 @@
+import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -47,25 +48,38 @@ async function entrar(page: Page, email: string) {
 
 async function preencherContextoCiclo(page: Page) {
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
-  const contexto = page.getByRole("region", { name: "Dados ambientais do Ciclo", exact: true });
+  const contexto = page.locator(".mt-parameter-editor");
+  await selecionarGrupoAmbiental(page, "Produção e carbono");
   await contexto.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await selecionarParametroAmbiental(page, "baseProducao");
   await contexto.getByLabel("Fonte da base de produção", { exact: true }).fill("Declaração de colheita fresca 2026");
+  await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await contexto.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro de irrigação do Ciclo");
+  await selecionarParametroAmbiental(page, "profundidadeRaizM");
   await contexto.getByLabel("Profundidade efetiva de raiz (m)", { exact: true }).fill("1");
   await contexto.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true }).fill("Perfil de solo do Ciclo");
+  await selecionarParametroAmbiental(page, "nitrogenioAbsorvidoCulturaKgNHa");
   await contexto.getByLabel("Nitrogênio absorvido pela cultura (kg N/ha)", { exact: true }).fill("60");
   await contexto.getByLabel("Fonte do nitrogênio absorvido pela cultura", { exact: true }).fill("Balanço nutricional do Ciclo");
+  await selecionarGrupoAmbiental(page, "Pastejo");
+  await selecionarParametroAmbiental(page, "nitrogenioPastejoCppKgN");
   await contexto.getByLabel("Nitrogênio do pastejo CPP (kg N)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte do nitrogênio do pastejo CPP", { exact: true }).fill("Declaração de pastejo CPP do Ciclo");
+  await selecionarParametroAmbiental(page, "nitrogenioPastejoSoKgN");
   await contexto.getByLabel("Nitrogênio do pastejo SO (kg N)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte do nitrogênio do pastejo SO", { exact: true }).fill("Declaração de pastejo SO do Ciclo");
+  await selecionarGrupoAmbiental(page, "Resíduos e solo");
+  await selecionarParametroAmbiental(page, "fracaoResiduosRemovida");
   await contexto.getByLabel("Fração de resíduos removida (fração)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da fração de resíduos removida", { exact: true }).fill("Registro de resíduos do Ciclo");
+  await selecionarParametroAmbiental(page, "perdaCarbonoSoloTC");
   await contexto.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da perda de carbono do solo", { exact: true }).fill("Balanço de carbono do Ciclo");
+  await selecionarParametroAmbiental(page, "areaSoloOrganicoHa");
   await contexto.getByLabel("Área de solo orgânico (ha)", { exact: true }).fill("0");
   await contexto.getByLabel("Fonte da área de solo orgânico", { exact: true }).fill("Cadastro de solo do Ciclo");
+  await selecionarParametroAmbiental(page, "relacaoCnMateriaOrganicaSolo");
   await contexto.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("12");
   await contexto.getByLabel("Fonte da relação C/N da matéria orgânica", { exact: true }).fill("Análise de matéria orgânica 2026");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
@@ -87,13 +101,15 @@ async function preencherAplicacao(page: Page, territorial = false) {
   const area = territorial ? page.getByRole("region", { name: "Recorte Norte", exact: true }) : page;
   if (territorial) await area.getByLabel("Situação do recorte", { exact: true }).selectOption("INFORMADO");
   await area.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await area.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const mineral = area.getByRole("region", { name: "Entrada 1", exact: true });
   await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-  await mineral.getByLabel("Produto do catálogo", { exact: true }).selectOption("Urea");
-  await mineral.getByLabel("Produto ou operação", { exact: true }).fill("Ureia");
+  await mineral.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
+  await mineral.getByRole("button", { name: "Ureia", exact: true }).click();
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await mineral.getByLabel("Quantidade", { exact: true }).fill("100");
   await area.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await area.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const vinhaca = area.getByRole("region", { name: "Entrada 2", exact: true });
   await vinhaca.getByLabel("Tipo de entrada", { exact: true }).selectOption("VINHACA");
   await vinhaca.getByLabel("Produto ou operação", { exact: true }).fill("Vinhaça");

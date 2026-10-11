@@ -1,5 +1,7 @@
+import { EditorParametros, erroMedidaParametro } from "./EditorParametros";
 import type { EntradaAgricola, Medida, MetaisCiclo as MetaisCicloDocumento, MetaisValores, TeoresMetais, UnidadeTeoresMetais } from "./ciclosApi";
 import type { ContextoAmbientalCiclo } from "./ciclosApi";
+import { CampoDecimal } from "./CampoDecimal";
 
 const METAIS = [
   ["cd", "Cd"], ["cu", "Cu"], ["pb", "Pb"], ["cr", "Cr"], ["hg", "Hg"], ["as", "As"],
@@ -29,20 +31,29 @@ export function MetaisCiclo({ documento, contextoAmbiental, alterar }: {
   return <section className="mt-cycle-metais" aria-label="Metais pesados do Ciclo">
     <h3>Metais pesados do Ciclo</h3>
     <p>Registre o período anual e os teores de colheita. A quantidade produzida e a matéria seca vêm do Ciclo e do contexto ambiental já preenchidos.</p>
-    <div className="mt-form-grid">
-      <label>Ano de referência dos metais<input inputMode="numeric" maxLength={4} pattern="[0-9]{4}" value={metais.anoReferencia ?? ""} onChange={event => atualizar({ ...metais, anoReferencia: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
-      <label className="mt-check"><input type="checkbox" checked={metais.baseAnualConfirmada === true} onChange={event => atualizar({ ...metais, baseAnualConfirmada: event.target.checked })} />Confirmo que os totais informados representam o ano de referência</label>
-      <label>Fonte do período anual<input maxLength={400} required={!!metais.anoReferencia} value={metais.fontePeriodo ?? ""} onChange={event => atualizar({ ...metais, fontePeriodo: event.target.value })} /></label>
+    <EditorParametros nome="Parâmetros de metais" parametros={[
+      { id: "anoReferencia", rotulo: "Período anual", valor: metais.anoReferencia || "Ano não informado", fonte: `${metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual não confirmada"} · ${metais.fontePeriodo || "Fonte não informada"}`,
+        erro: metais.anoReferencia && !metais.fontePeriodo?.trim() ? "Informe a fonte do período anual." : "", editor: <>    <div className="mt-form-grid">
+      <label>Ano de referência dos metais<input data-requisito-campo="anoReferencia" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" value={metais.anoReferencia ?? ""} onChange={event => atualizar({ ...metais, anoReferencia: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
+      <label className="mt-check"><input data-requisito-campo="baseAnualConfirmada" type="checkbox" checked={metais.baseAnualConfirmada === true} onChange={event => atualizar({ ...metais, baseAnualConfirmada: event.target.checked })} />Confirmo que os totais informados representam o ano de referência</label>
+      <label>Fonte do período anual<input data-requisito-campo="fontePeriodo" maxLength={400} required={!!metais.anoReferencia} value={metais.fontePeriodo ?? ""} onChange={event => atualizar({ ...metais, fontePeriodo: event.target.value })} /></label>
     </div>
+</> },
+      ...METAIS.map(([campo, nome]) => ({ id: `teoresColheita.valores.${campo}`, rotulo: `Teor de ${nome}`, valor: `${teores?.valores?.[campo]?.replace(".", ",") || "Não informado"} mg/kg MS`, fonte: teores?.fonte || "Fonte comum dos seis elementos não informada",
+        erro: erroMedidaParametro(teores?.valores?.[campo] === undefined ? undefined : medida(teores.valores[campo]!, "mg/kg MS"), "", false) || (teores?.valores?.[campo] && !teores.fonte?.trim() ? "Informe a fonte comum dos teores." : ""),
+        editor: <><CampoDecimal campo={`teoresColheita.valores.${campo}`} nome={`Teor de ${nome} (mg/kg MS)`} obrigatorio={ativo} valor={teores?.valores?.[campo]}
+          alterar={valor => { const valores = { ...(teores?.valores ?? {}) }; if (valor.trim()) valores[campo] = valor; else delete valores[campo]; alterarTeoresColheita({ unidade: "mg/kg MS", fonte: teores?.fonte ?? "", valores }); }} />
+          <label>Fonte dos teores de metais da colheita<input data-requisito-campo="teoresColheita.fonte" maxLength={1200} required={ativo || temValores(teores?.valores)} value={teores?.fonte ?? ""}
+            onChange={event => alterarTeoresColheita({ unidade: "mg/kg MS", fonte: event.target.value, valores: teores?.valores ?? {} })} /></label>
+          <small>Esta fonte é compartilhada pelos seis elementos. Zero informado permanece zero.</small></>,
+      })),
+    ]} />
     <section className="mt-metais-base" aria-label="Base de matéria seca dos metais">
       <h4>Base de matéria seca</h4>
       {baseFresca && fracao?.valor ? <p>A produção está em massa fresca e a fração de matéria seca será reutilizada do contexto: {fracao.valor.replace(".", ",")} {fracao.unidade}. Fonte: {contextoAmbiental?.origens?.fracaoMateriaSecaManual || "Fonte pendente"}.</p>
         : <p>A produção e a matéria seca serão resolvidas pelo contexto da cultura ou do Talhão. Não informe novamente a produção nesta seção.</p>}
     </section>
-    <section aria-label="Teores de metais na colheita">
-      <h4>Teores de metais na colheita</h4>
-      <TeoresMetaisCampos teores={teores} unidadeFixa="mg/kg MS" rotuloFonte="Fonte dos teores de metais da colheita" onChange={alterarTeoresColheita} obrigarValores={ativo} />
-    </section>
+
   </section>;
 }
 
@@ -66,13 +77,16 @@ export function TeoresMetaisAplicacao({ item, alterar }: { item: EntradaAgricola
     <h4>Teores de metais desta entrada</h4>
     <TeoresMetaisCampos teores={metais.teores} unidades={unidadesParaEntrada(item.tipo)} rotuloFonte="Fonte dos teores de metais" onChange={teores => alterar({ ...item, metais: { ...metais, teores } })} obrigarValores />
     <div className="mt-form-grid">
-      <div className="mt-metais-measure"><label>Fração de matéria seca da entrada<input inputMode="decimal" required={metais.teores?.unidade === "mg/kg MS"} value={metais.fracaoMateriaSeca?.valor?.replace(".", ",") ?? ""} onChange={event => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: event.target.value.trim() ? medida(event.target.value.replace(",", "."), metais.fracaoMateriaSeca?.unidade ?? "fracao") : undefined } })} /></label>
-        <label>Unidade da fração<select value={metais.fracaoMateriaSeca?.unidade === "%" ? "%" : "fracao"} onChange={event => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: medida(metais.fracaoMateriaSeca?.valor ?? "", event.target.value) } })}><option value="fracao">fração</option><option value="%">%</option></select></label>
+      <div className="mt-metais-measure"><CampoDecimal nome="Fração de matéria seca da entrada" obrigatorio={metais.teores?.unidade === "mg/kg MS"}
+        valor={metais.fracaoMateriaSeca?.valor} escala={metais.fracaoMateriaSeca?.escala} pendente={!!metais.fracaoMateriaSeca} maximo={metais.fracaoMateriaSeca?.unidade === "%" ? 100 : 1}
+        alterar={valor => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais.fracaoMateriaSeca ?? medida("", "fracao")), valor } } })} />
+        <label>Unidade da fração<select value={metais.fracaoMateriaSeca?.unidade === "%" ? "%" : "fracao"} onChange={event => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais.fracaoMateriaSeca ?? medida("", "fracao")), unidade: event.target.value } } })}><option value="fracao">fração</option><option value="%">%</option></select></label>
         <label>Fonte da fração de matéria seca<input maxLength={400} required={!!metais.fracaoMateriaSeca?.valor || (metais.teores?.unidade === "mg/kg MS")} value={metais.fonteMateriaSeca ?? ""} onChange={event => alterar({ ...item, metais: { ...metais, fonteMateriaSeca: event.target.value } })} /></label>
       </div>
       {metais.teores?.unidade === "mg/L" && unidadeVolume(item.quantidade.unidade)
         ? <p>Teores em mg/L usam diretamente o volume original da entrada; densidade não é necessária.</p>
-        : densidadeExistente && !densidade ? <p>Densidade reutilizada da aplicação: {densidadeExistente} kg/m³.</p> : <div className="mt-metais-measure"><label>Densidade usada pelos metais (kg/m³)<input inputMode="decimal" value={densidade?.valor?.replace(".", ",") ?? ""} onChange={event => alterar({ ...item, metais: { ...metais, densidadeKgM3: event.target.value.trim() ? medida(event.target.value.replace(",", "."), "kg/m3") : undefined } })} /></label>
+        : densidadeExistente && !densidade ? <p>Densidade reutilizada da aplicação: {densidadeExistente} kg/m³.</p> : <div className="mt-metais-measure"><CampoDecimal nome="Densidade usada pelos metais (kg/m³)" valor={densidade?.valor} escala={densidade?.escala} positivo pendente={!!densidade}
+          alterar={valor => alterar({ ...item, metais: { ...metais, densidadeKgM3: { ...(densidade ?? medida("", "kg/m3")), valor } } })} />
           <label>Fonte da densidade<input maxLength={400} required={!!densidade?.valor} value={metais.fonteDensidade ?? ""} onChange={event => alterar({ ...item, metais: { ...metais, fonteDensidade: event.target.value } })} /></label></div>}
     </div>
     <button type="button" onClick={() => { const proximo = { ...item }; delete proximo.metais; alterar(proximo); }}>Remover teores de metais</button>
@@ -89,7 +103,7 @@ function TeoresMetaisCampos({ teores, onChange, unidadeFixa, unidades = unidades
   }
   return <>
     <div className="mt-form-grid">
-      {METAIS.map(([campo, nome]) => <label key={campo}>Teor de {nome} ({textoUnidade(unidade)})<input inputMode="decimal" required={obrigarValores} value={valores[campo] ?? ""} onChange={event => alterarValor(campo, event.target.value)} /></label>)}
+      {METAIS.map(([campo, nome]) => <CampoDecimal key={campo} nome={`Teor de ${nome} (${textoUnidade(unidade)})`} obrigatorio={obrigarValores} valor={valores[campo]} alterar={valor => alterarValor(campo, valor)} />)}
       {!unidadeFixa && <label>Unidade dos teores<select value={unidade} onChange={event => onChange({ unidade: event.target.value as TeoresMetais["unidade"], fonte: teores?.fonte ?? "", valores })}>{unidades.map(opcao => <option key={opcao} value={opcao}>{textoUnidade(opcao)}</option>)}</select></label>}
       <label>{rotuloFonte}<input maxLength={1200} required={obrigarValores || temValores(valores)} value={teores?.fonte ?? ""} onChange={event => onChange({ unidade, fonte: event.target.value, valores })} /></label>
     </div>

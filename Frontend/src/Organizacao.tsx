@@ -12,12 +12,23 @@ const operacoesArquivamento = {
   Inventário: { salvar: trabalhoApi.arquivarInventario, carregar: trabalhoApi.inventario },
 };
 
-export function Dialogo({ titulo, ocupado, onFechar, children }: { titulo: string; ocupado: boolean; onFechar: () => void; children: ReactNode }) {
+export function Dialogo({ titulo, ocupado, onFechar, children, retornarFoco }: { titulo: string; ocupado: boolean; onFechar: () => void; children: ReactNode; retornarFoco?: () => HTMLElement | null }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const retorno = useRef(retornarFoco);
+  retorno.current = retornarFoco;
   useEffect(() => {
     const origem = document.activeElement;
-    ref.current?.showModal();
-    return () => { if (origem instanceof HTMLElement && origem.isConnected) origem.focus(); };
+    const dialogo = ref.current;
+    dialogo?.showModal();
+    return () => {
+      dialogo?.close();
+      queueMicrotask(() => {
+        // O destino pode mudar quando a confirmação remove o próprio acionador.
+        if (dialogo?.isConnected && dialogo.open) return;
+        const destino = retorno.current ? retorno.current() : origem;
+        if (destino instanceof HTMLElement && destino.isConnected) destino.focus();
+      });
+    };
   }, []);
   return <dialog ref={ref} className="mt-dialog" aria-label={titulo} onCancel={e => { e.preventDefault(); if (!ocupado) onFechar(); }}>
     <div className="mt-dialog-head"><h2>{titulo}</h2><button aria-label="Fechar" onClick={onFechar} disabled={ocupado}>×</button></div>

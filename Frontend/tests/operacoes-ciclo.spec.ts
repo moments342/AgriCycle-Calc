@@ -54,7 +54,7 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   await page.getByLabel("Fonte do consumo", { exact: true }).fill("Controle de abastecimento de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveValue("100");
   await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -123,7 +123,7 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await terceira.getByLabel("Fonte do consumo", { exact: true }).fill("Registro de área por hora de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(primeira.getByLabel("Consumo de combustível", { exact: true })).toHaveValue("100");
   await expect(segunda.getByLabel("Unidade do rendimento", { exact: true })).toHaveValue("t/h");
   const salvo = (await listar()).ciclos[0].documento.operacoes;
@@ -169,7 +169,7 @@ test("alocação avançada retoma Donate Neutral Receive e aplica período uma �
   await operacao.getByLabel("Fonte do consumo", { exact: true }).fill("Operação compartilhada de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(operacao.getByLabel("Cultura que recebe esta operação", { exact: true })).toHaveValue("Milho");
   await expect(page.getByRole("region", { name: "Cultura da alocação 1", exact: true }).getByLabel("Tratamento da carga", { exact: true })).toHaveValue("DONATE_LOADS");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -236,8 +236,11 @@ test("retoma rascunhos da API preservando a escala e aceitando campos incompleto
   await salvar({ modo: "RESUMIDO", modoAlocacao: "SIMPLES", resumo: {
     id: randomUUID(), consumo: { valor: "12.34", unidade: "L/ha", escala: 2 },
   } }, ciclo.versao);
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveValue("12,34");
+  await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("12,345");
+  await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveAccessibleDescription(/2 casas decimais/);
   await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("12,35");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
@@ -248,7 +251,7 @@ test("retoma rascunhos da API preservando a escala e aceitando campos incompleto
   await salvar({ modo: "DETALHADO", modoAlocacao: "AVANCADA", operacoes: [{ id: randomUUID(),
     consumo: { valor: "20", unidade: "L/h", escala: 2 }, rendimento: { valor: "2.00", unidade: "ha/h", escala: 2 },
   }], alocacao: { culturas: [{ id: randomUUID() }] } }, alterado.versao);
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome da operação", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Nome da cultura na alocação", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Cultura que recebe esta operação", { exact: true })).toBeVisible();

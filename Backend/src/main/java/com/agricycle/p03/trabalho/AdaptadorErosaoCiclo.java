@@ -15,7 +15,7 @@ import static com.agricycle.p03.trabalho.AdaptadorCarbonoComum.bloquear;
 /** Resolve as fontes congeladas; as fórmulas permanecem nos motores existentes. */
 @Component
 class AdaptadorErosaoCiclo {
-    static final String VERSAO = "ciclo-erosao-v1";
+    static final String VERSAO = "ciclo-erosao-v2";
     private final ObjectMapper json;
     AdaptadorErosaoCiclo(ObjectMapper json) { this.json = json; }
     record Recorte(UUID talhaoId, BigDecimal areaHa, EntradaFosforoAguaRequest entrada,
@@ -99,6 +99,8 @@ class AdaptadorErosaoCiclo {
                              InventariosService.Revisao revisao, ArrayNode origens) {
         BigDecimal manual = manual(medida, campo, dados, origens);
         if (manual != null) return manual;
+        if (!Boolean.TRUE.equals(dados.fatoresRegionaisConfirmados()))
+            throw bloquear("Confirme explicitamente o uso dos fatores regionais de erosão antes de calcular. Confira os valores e as fontes na seção Erosão.");
         var valor = revisao.contexto().path("fatoresRegionais").path(chave);
         if (valor.isMissingNode() || valor.isNull()) throw bloquear("Fator regional de erosão ausente: " + rotulo(campo));
         BigDecimal numero = new BigDecimal(valor.asText());
@@ -116,7 +118,8 @@ class AdaptadorErosaoCiclo {
         return valor;
     }
     private BigDecimal manual(DocumentoAgricola.Medida medida, String campo, ErosaoAgricola.Dados dados, ArrayNode origens) {
-        if (medida == null || medida.valor().isBlank()) return null;
+        if (medida == null) return null;
+        if (medida.valor().isBlank()) throw bloquear("Informe o número de " + rotulo(campo) + "; a unidade e a fonte foram preservadas. Para substituir os dados, confirme o uso das referências na seção Erosão.");
         BigDecimal valor = decimal(medida, rotulo(campo));
         String fonte = dados.origens() == null ? null : dados.origens().get(campo);
         if (fonte == null || fonte.isBlank()) throw bloquear("Informe a fonte de " + rotulo(campo) + ".");

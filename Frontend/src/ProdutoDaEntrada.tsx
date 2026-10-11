@@ -1,0 +1,67 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { EntradaAgricola } from "./ciclosApi";
+import { tiposEntrada } from "./ciclosApi";
+import type { ContextoInventario } from "./trabalhoApi";
+import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
+import { rotuloFertilizante, rotuloProdutoEntrada } from "./rotulosCatalogos";
+import { Dialogo } from "./Organizacao";
+
+export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
+  item: EntradaAgricola; contexto: ContextoInventario; alterar: (item: EntradaAgricola) => void;
+  focoQuantidade: () => HTMLInputElement | null;
+}) {
+  const catalogo = contexto.catalogos.fertilizantes?.dados ?? [];
+  const conhecido = item.tipo === "FERTILIZANTE_MINERAL" ? encontrarComposicaoCatalogada(catalogo, item.produto) : undefined;
+  const [busca, setBusca] = useState(""), [escolhendo, setEscolhendo] = useState(!item.produto);
+  const [manual, setManual] = useState(!!item.produto && !conhecido);
+  const [troca, setTroca] = useState<EntradaAgricola | null>(null);
+  const buscaRef = useRef<HTMLInputElement>(null), manualRef = useRef<HTMLInputElement>(null), trocarRef = useRef<HTMLButtonElement>(null);
+  const focoPendente = useRef<"quantidade" | "busca" | "produto" | "manual" | null>(null);
+  const origemTroca = useRef<HTMLButtonElement | null>(null), trocaConfirmada = useRef(false);
+  const tipoId = useId();
+  const mostrarManual = manual || (!escolhendo && !conhecido && !!item.produto);
+  useLayoutEffect(() => {
+    if (!focoPendente.current) return;
+    const destino = focoPendente.current === "quantidade" ? focoQuantidade()
+      : focoPendente.current === "busca" ? buscaRef.current
+      : focoPendente.current === "manual" ? manualRef.current : trocarRef.current ?? manualRef.current;
+    focoPendente.current = null;
+    destino?.focus();
+  });
+  function solicitarTroca(proxima: EntradaAgricola, acionador: HTMLButtonElement) {
+    origemTroca.current = acionador; trocaConfirmada.current = false; setTroca(proxima);
+  }
+  function informarManual(acionador: HTMLButtonElement) {
+    if (conhecido) solicitarTroca({ id: item.id, produto: "", tipo: "MATERIAL", quantidade: item.quantidade, declaracao: item.declaracao }, acionador);
+    else { focoPendente.current = "manual"; setManual(true); }
+  }
+  const normalizar = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+  const encontrados = catalogo.filter(p => normalizar(`${rotuloFertilizante(p.nome)} ${p.nome}`).includes(normalizar(busca)));
+  function escolher(produto: string, acionador: HTMLButtonElement) {
+    const proxima: EntradaAgricola = { id: item.id, produto, tipo: "FERTILIZANTE_MINERAL", quantidade: item.quantidade, declaracao: item.declaracao };
+    if (produto === item.produto && item.tipo === proxima.tipo) { focoPendente.current = "quantidade"; setEscolhendo(false); return; }
+    if (item.produto || item.mineral || item.esterco || item.vinhaca || item.co2Fossil || item.metais || item.pestLci) solicitarTroca(proxima, acionador);
+    else { focoPendente.current = "quantidade"; alterar(proxima); setEscolhendo(false); setManual(false); }
+  }
+  return <section className="mt-product-choice" aria-label="Produto da entrada">
+    {conhecido && !escolhendo ? <div className="mt-product-selected"><div><strong>{rotuloFertilizante(conhecido.nome)}</strong><p>{tiposEntrada[item.tipo]} · catálogo da Revisão</p></div>
+      <button ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</button></div>
+      : <>
+        {!mostrarManual && <><label>Buscar produto no catálogo<input ref={buscaRef} type="search" data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
+          <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.nome}><button onClick={e => escolher(p.nome, e.currentTarget)}>{rotuloFertilizante(p.nome)}</button></li>)}</ul>
+          {!encontrados.length && <p>Nenhum fertilizante encontrado para esta busca.</p>}
+          <button onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</button>
+          {item.produto && <button className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</button>}
+        </>}
+        {mostrarManual && <><div className="mt-form-grid"><label>Produto ou operação<input ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
+          <label><span id={tipoId}>Tipo de entrada</span><select aria-labelledby={tipoId} value={item.tipo} onChange={e => alterar({ ...item, tipo: e.target.value as EntradaAgricola["tipo"] })}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</select></label></div>
+          <button className="mt-text" onClick={() => { focoPendente.current = "busca"; setManual(false); setEscolhendo(true); }}>Buscar no catálogo de fertilizantes</button></>}
+      </>}
+    {troca && <Dialogo titulo="Trocar produto da aplicação" ocupado={false} onFechar={() => setTroca(null)}
+      retornarFoco={() => trocaConfirmada.current ? focoQuantidade() : origemTroca.current}>
+      <p>O produto passará de “{rotuloProdutoEntrada(item) || "Não informado"}” para “{rotuloProdutoEntrada(troca) || "Produto manual"}”.</p>
+      <p>Grupo, composição manual, classificações, densidades, teores e resultados externos desta aplicação serão retirados. Confira os complementos do novo produto. Quantidade, unidade e situação serão preservadas.</p>
+      <div className="mt-actions"><button onClick={() => setTroca(null)}>Manter produto atual</button><button className="mt-primary" onClick={() => { trocaConfirmada.current = true; alterar(troca); setTroca(null); setEscolhendo(!troca.produto); setManual(!troca.produto); }}>Confirmar troca de produto</button></div>
+    </Dialogo>}
+  </section>;
+}

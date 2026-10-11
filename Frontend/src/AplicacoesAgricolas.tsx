@@ -2,6 +2,8 @@ import { useId } from "react";
 import type { EntradaAgricola } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
+import { CampoDecimal } from "./CampoDecimal";
+import { rotuloFertilizante } from "./rotulosCatalogos";
 
 export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo?: string; nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void }) {
   const id = useId();
@@ -9,9 +11,7 @@ export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo
     <option value="">Selecione</option>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}
   </select></label>;
 }
-export function DecimalAgricola({ nome, valor, alterar, campo }: { campo?: string; nome: string; valor?: string; alterar: (v: string) => void }) {
-  return <label>{nome}<input data-requisito-campo={campo} inputMode="decimal" maxLength={80} value={(valor || "").replace(".", ",")} onChange={e => alterar(e.target.value.replace(",", "."))} /></label>;
-}
+export const DecimalAgricola = CampoDecimal;
 export const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
   CALCIUM_AMMONIUM_NITRATE_CAN: "Nitrato de cálcio e amônio", AMMONIUM_PHOSPHATE_AP: "Fosfatos de amônio (MAP/DAP)",
   ANHYDROUS_AMMONIA: "Amônia anidra ou aquosa", N_SOLUTIONS: "Soluções nitrogenadas", NK_FERTILIZER: "Fertilizante NK",
@@ -58,29 +58,31 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
   </section>;
 }
 
-export function AplicacaoAgricola({ item, contexto, alterar }: { item: EntradaAgricola; contexto: ContextoInventario; alterar: (v: EntradaAgricola) => void }) {
+export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado = false }: { item: EntradaAgricola; contexto: ContextoInventario; alterar: (v: EntradaAgricola) => void; produtoSelecionado?: boolean }) {
   if (item.tipo === "FERTILIZANTE_MINERAL") {
     const mineral = item.mineral || {}, catalogo = contexto.catalogos.fertilizantes?.dados || [];
     const conhecida = encontrarComposicaoCatalogada(catalogo, item.produto);
     const manual = mineral.composicaoManual || { percentualN: "", percentualP2o5: "", percentualK2o: "", fonte: "" };
     return <div className="mt-application"><h4>Composição do fertilizante</h4><div className="mt-form-grid">
-      <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, c.nome])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />
+      {!produtoSelecionado && <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, rotuloFertilizante(c.nome)])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />}
       <EscolhaAgricola campo="mineral.grupo" nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
-      {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
-      {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
+      {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola positivo campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
+      {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola maximo={100} key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
         <label>Fonte da composição<input data-requisito-campo="mineral.composicaoManual.fonte" maxLength={240} value={manual.fonte} onChange={e => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, fonte: e.target.value } } })} /></label></>}
     </div>{conhecida && <p>Composição preservada nesta Revisão: N {(conhecida.fracaoNitrogenio * 100).toLocaleString("pt-BR")}% · P₂O₅ {(conhecida.fracaoP2o5 * 100).toLocaleString("pt-BR")}% · K₂O {(conhecida.fracaoK2o * 100).toLocaleString("pt-BR")}% · Fonte: {conhecida.fonte}.</p>}
-    <ClassificacaoCo2Fossil item={item} alterar={alterar} />
-    <p>O nitrato de potássio exige escolher um único grupo: solução nitrogenada ou NK.</p></div>;
+    {conhecida && !item.co2Fossil ? <details className="mt-co2-classification"><summary>Classificação de CO₂ fóssil · referência do catálogo</summary>
+      <p>Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta aplicação. Para os demais produtos do catálogo, a classificação manual só é necessária se houver outra fonte de CO₂ fóssil a declarar.</p>
+      <ClassificacaoCo2Fossil item={item} alterar={alterar} /></details> : <ClassificacaoCo2Fossil item={item} alterar={alterar} />}
+    <small>O grupo metodológico exige sua escolha. Para nitrato de potássio, escolha solução nitrogenada ou NK.</small></div>;
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
     return <div className="mt-application"><h4>Origem do esterco</h4><div className="mt-form-grid">
       <EscolhaAgricola campo="esterco.grupoAnimal" nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
       <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
-      <DecimalAgricola campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
-      <DecimalAgricola campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
-      <DecimalAgricola campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
+      <DecimalAgricola positivo campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />
+      <DecimalAgricola maximo={100} campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
+      <DecimalAgricola maximo={100} campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
       <label>Fonte do N total<input data-requisito-campo="esterco.fonte" maxLength={240} value={esterco.fonte || ""} onChange={e => alterar({ ...item, esterco: { ...esterco, fonte: e.target.value } })} /></label>
     </div><p>Densidade obrigatória para esterco líquido e unidades de volume. Informe o fator sazonal de 0 a 100%; as datas não o determinam automaticamente. O teor de TAN vem da referência AGRAMMON por grupo e tipo. O N total é uma informação independente: preencha-o somente com uma fonte rastreável; ele não é inferido do TAN.</p></div>;
   }

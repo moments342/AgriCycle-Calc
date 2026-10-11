@@ -67,7 +67,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-formulario-${testInfo.project.name}.png`) });
   await page.screenshot({ path: testInfo.outputPath(`queima-tela-${testInfo.project.name}.png`), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
   await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveValue("Registro de campo da queima");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
@@ -146,7 +146,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
     documento, versaoEsperada: ciclo.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID(),
   } });
   expect(legado.ok(), await legado.text()).toBeTruthy();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByRole("button", { name: "Migrar registro de queima", exact: true }).click();
@@ -163,7 +163,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await page.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
   const salvo = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers });
   const migrado = (await salvo.json()).documento;

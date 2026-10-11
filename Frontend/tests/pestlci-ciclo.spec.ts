@@ -38,6 +38,7 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByLabel("Situação da etapa", { exact: true }).selectOption("INFORMADO");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("DEFENSIVO");
 }
 async function concluir(page: Page) {
@@ -57,7 +58,7 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await registro.getByLabel("Versão informada", { exact: true }).fill("Consensus 1.0");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(registro.getByLabel("Substância", { exact: true })).toHaveValue("Glifosato");
   await expect(registro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toHaveValue("");
   await registro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("0,05");
@@ -99,7 +100,8 @@ test("corrige valor rejeitado e preserva zero inicial entre várias substâncias
   const primeiro = page.getByRole("region", { name: "Resultado PestLCI 1", exact: true });
   await primeiro.getByLabel("Substância", { exact: true }).fill("Substância com zero");
   await primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("-1");
-  await expect(primeiro.getByRole("alert")).toContainText("zero ou um valor positivo");
+  await expect(primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toHaveAccessibleDescription(/Informe um número sem sinal/);
   await expect(page.getByRole("alert").filter({ hasText: "Informe um resultado PestLCI igual ou maior que zero" })).toBeVisible();
   await primeiro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("0");
   await primeiro.getByLabel("Solo do campo inicial (kg/ha)", { exact: true }).fill("0");
@@ -113,6 +115,7 @@ test("corrige valor rejeitado e preserva zero inicial entre várias substâncias
   await segundo.getByLabel("Fora do campo secundário (kg/ha)", { exact: true }).fill("0,1");
   await page.getByRole("button", { name: "Adicionar substância", exact: true }).click();
   await page.getByRole("button", { name: "Remover substância 3", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar remoção da substância", exact: true }).click();
   await expect(page.getByRole("region", { name: "Resultado PestLCI 3", exact: true })).toHaveCount(0);
   await concluir(page);
   const resultado = page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true });

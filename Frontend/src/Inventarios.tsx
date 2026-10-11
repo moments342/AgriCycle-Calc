@@ -3,7 +3,7 @@ import { PreparacaoEntrega } from "./PreparacaoEntrega";
 import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
-import { formatarDecimal as decimal } from "./formatacaoTrabalho";
+import { dataCivil, formatarDecimal as decimal } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
@@ -11,7 +11,6 @@ import { AtualizacaoContexto } from "./AtualizacaoContexto";
 import { GestaoRevisoes } from "./RevisoesInventario";
 import { estadosRevisao } from "./revisoesApi";
 
-const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 const fatorRegional = (fatores: Record<string, string>, ...nomes: string[]) => nomes.map(nome => fatores[nome]).find(valor => valor !== undefined && valor !== "") || null;
@@ -74,6 +73,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const somenteLeitura = bloqueado || revisao.estado !== "RASCUNHO" || revisao.id !== item.rascunhoAtivoId;
   const contexto = revisao.contexto;
   const [secao, setSecao] = useState("Ciclos produtivos");
+  const [editorAberto, setEditorAberto] = useState(false);
   const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
   const painelContexto = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -95,9 +95,12 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   }
   function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setRetornoCalculos(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
   return <>
+    <details className={`mt-inventory-tools${editorAberto ? " mt-inventory-tools-compact" : ""}`} open={!editorAberto}>
+      <summary>Contexto e ações do Inventário <span>Revisão {revisao.numero}</span></summary>
     <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
       onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }} />
     <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Visão geral", "Escopo e contexto", "Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
+    </details>
     {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
       : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
     {retornoCalculos && <button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button>}
@@ -121,7 +124,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       })}
     </>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
     </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
-      retomarCalculos={retornoCalculos?.cicloId} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
+      onEditorAberto={setEditorAberto} retomarCalculos={retornoCalculos?.cicloId} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
   </>;
 }
 

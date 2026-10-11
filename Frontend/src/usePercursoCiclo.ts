@@ -35,8 +35,10 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
 
   const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [erroConclusao, setErroConclusao] = useState("");
   const [conflitoConclusao, setConflitoConclusao] = useState(false), [incerta, setIncerta] = useState(false);
+  const [erroValidacao, setErroValidacao] = useState(false);
   const [preparado, setPreparado] = useState<{ ciclo: Ciclo; comando: Parameters<typeof ciclosApi.concluir>[2] } | null>(null);
   const confirmando = useRef(false);
+  const acionadorConclusao = useRef<HTMLElement | null>(null);
 
   function alterar(documento: DocumentoAgricola) {
     if (somenteLeitura || pendente.current) return;
@@ -127,10 +129,11 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     } finally { setCopiando(false); }
   }
 
-  async function prepararConclusao() {
+  async function prepararConclusao(acionador: HTMLElement) {
     if (somenteLeitura || ocupado) return;
+    acionadorConclusao.current = acionador;
     if (incerta && preparado) { setAberto(true); return; }
-    setOcupado(true); setErroConclusao("");
+    setOcupado(true); setErroConclusao(""); setErroValidacao(false);
     try {
       if (!await rascunho.salvar()) return;
       const ciclo = rascunho.confirmadoAtual(), revisao = await ciclosApi.listar(token, ciclo.revisaoId);
@@ -145,13 +148,14 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
   async function concluir() {
     if (!preparado || conflitoConclusao || confirmando.current || ocupado || somenteLeitura) return;
     confirmando.current = true;
-    setOcupado(true); setErroConclusao(""); aguardarConfirmacao(true);
+    setOcupado(true); setErroConclusao(""); setErroValidacao(false); aguardarConfirmacao(true);
     try {
       await ciclosApi.concluir(token, preparado.ciclo.id, preparado.comando);
       setIncerta(false); setAberto(false); aguardarConfirmacao(false); onConcluido();
     } catch (error) {
       setErroConclusao(mensagem(error));
       setConflitoConclusao(error instanceof ErroTrabalho && error.status === 409);
+      setErroValidacao(error instanceof ErroTrabalho && (error.status === 400 || error.status === 422));
       const respostaIncerta = !(error instanceof ErroTrabalho) || error.status >= 500;
       setIncerta(respostaIncerta); aguardarConfirmacao(respostaIncerta);
     } finally { confirmando.current = false; setOcupado(false); }
@@ -163,7 +167,8 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
       comparar: rascunho.comparar, reconciliar: rascunho.reconciliar, tentarSalvar: () => rascunho.salvar(true) },
     secao, navegar, avancar, guardarSaida, erroRetomada, confirmarSecao, conclusaoPendente,
     copia: { destinos, destinoId, selecionarDestino: setDestinoId, mensagem: mensagemCopia, ocupada: copiando, preparar: prepararCopia, confirmar: copiar },
-    conclusao: { aberto, ocupado, erro: erroConclusao, conflito: conflitoConclusao, ciclo: preparado?.ciclo,
+    conclusao: { aberto, ocupado, erro: erroConclusao, erroValidacao, conflito: conflitoConclusao, ciclo: preparado?.ciclo,
+      revisaoVersao: preparado?.comando.revisaoVersaoEsperada, acionador: acionadorConclusao,
       preparar: prepararConclusao, confirmar: concluir, fechar: () => setAberto(false) },
   };
 }

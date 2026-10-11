@@ -1,0 +1,29 @@
+import type { EntradaAgricola } from "./ciclosApi";
+
+// Somente apresentação: códigos, nomes persistidos e referências da Revisão permanecem intactos.
+const culturas: Record<string, string> = {
+  "cana-de-acucar": "Cana-de-açúcar", alfafa: "Alfafa", barley: "Cevada",
+  "beans-and-pulses": "Feijões e outras leguminosas de grão", "generic-grains": "Grãos (referência genérica)",
+  "generic-value": "Valor genérico", "grass-clover-mixtures": "Misturas de gramíneas e trevo",
+  maize: "Milho", millet: "Milheto", "n-fixing-forages": "Forrageiras fixadoras de nitrogênio",
+  "non-legume-hay": "Feno de plantas não leguminosas", "non-n-fixing-gorages": "Forrageiras não fixadoras de nitrogênio",
+  oats: "Aveia", peanuts: "Amendoim", "perennial-grasses": "Gramíneas perenes",
+  "potatoes-and-tubers": "Batatas e outros tubérculos", rice: "Arroz", rye: "Centeio",
+  sorghum: "Sorgo", soybeans: "Soja", "spring-wheat": "Trigo de primavera", "winter-wheat": "Trigo de inverno",
+};
+const fertilizantes: Record<string, string> = {
+  "Ammonium nitrate (AN)": "Nitrato de amônio (AN)", "Ammonium sulphate (AS)": "Sulfato de amônio (AS)",
+  "Calcium ammonium nitrate (CAN)": "Nitrato de cálcio e amônio (CAN)", "Calcium Nitrate": "Nitrato de cálcio",
+  "Di-Ammonium Phosphate (DAP)": "Fosfato diamônico (DAP)", Hyperphosphate: "Hiperfosfato",
+  "Magnesium ammonium nitrate": "Nitrato de magnésio e amônio", "Mono-ammonium phosphate (MAP)": "Fosfato monoamônico (MAP)",
+  "Potassium chloride (KCl)": "Cloreto de potássio (KCl)", "Potassium nitrate": "Nitrato de potássio",
+  "Potassium sulphate": "Sulfato de potássio", "Raw potassium": "Potássio bruto",
+  "Single Superphosphate (SSP)": "Superfosfato simples (SSP)", "Thomas meal": "Escória Thomas",
+  "Triple superphosphate (TSP)": "Superfosfato triplo (TSP)", Urea: "Ureia",
+  "Urea Ammonium Nitrate (UAN)": "Ureia e nitrato de amônio (UAN)", "Urea Ammonium Sulphate (UAS)": "Ureia e sulfato de amônio (UAS)",
+};
+
+export const rotuloCultura = (codigo: string, nomeOriginal: string) => culturas[codigo] ?? nomeOriginal;
+export const rotuloFertilizante = (nomeOriginal: string) => fertilizantes[nomeOriginal] ?? nomeOriginal;
+export const rotuloProdutoEntrada = (entrada: EntradaAgricola) => entrada.tipo === "FERTILIZANTE_MINERAL"
+  ? rotuloFertilizante(entrada.produto) : entrada.produto;

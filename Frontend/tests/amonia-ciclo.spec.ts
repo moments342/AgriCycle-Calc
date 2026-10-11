@@ -36,14 +36,16 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE"); await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const mineral = page.getByRole("region", { name: "Entrada 1", exact: true });
   await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-  await mineral.getByLabel("Produto do catálogo", { exact: true }).selectOption("Urea");
-  await mineral.getByLabel("Produto ou operação", { exact: true }).fill("Ureia");
-  await expect(mineral.getByLabel("Produto do catálogo", { exact: true })).toHaveValue("Urea");
+  await mineral.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
+  await mineral.getByRole("button", { name: "Ureia", exact: true }).click();
+  await expect(mineral.locator(".mt-product-selected")).toContainText("Ureia");
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await mineral.getByLabel("Quantidade", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const esterco = page.getByRole("region", { name: "Entrada 2", exact: true });
   await esterco.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_ORGANICO");
   await esterco.getByLabel("Produto ou operação", { exact: true }).fill("Esterco bovino");
@@ -51,6 +53,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await esterco.getByLabel("Fator sazonal (%)", { exact: true }).fill("100");
   await esterco.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha"); await esterco.getByLabel("Quantidade", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const vinhaca = page.getByRole("region", { name: "Entrada 3", exact: true });
   await vinhaca.getByLabel("Tipo de entrada", { exact: true }).selectOption("VINHACA");
   await vinhaca.getByLabel("Produto ou operação", { exact: true }).fill("Vinhaça");
@@ -75,7 +78,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await expect(page.getByRole("heading", { name: "Amônia · Ciclo 1 · Pendente", exact: true })).toBeVisible();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Quantidade", { exact: true }).nth(2)).toHaveValue("120");
   let perder = true;
   await page.route("**/conclusao", async route => { if (perder) { expect((await route.fetch()).ok()).toBeTruthy(); perder = false; await route.abort("failed"); } else await route.continue(); });

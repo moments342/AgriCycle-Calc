@@ -56,6 +56,7 @@ export type QueimaAgricola = {
 };
 /** Fonte única de erosão compartilhada pelos motores de fósforo e metais pesados. */
 export type ErosaoDados = {
+  fatoresRegionaisConfirmados?: boolean;
   soloErodidoMedidoKgHaAno?: Medida;
   kErodibilidade?: Medida;
   lsDeclividade?: Medida;

@@ -267,7 +267,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     @Test
     void fallbackRegionalUsaAFonteCongeladaEAjusteManualTemPrecedencia() throws Exception {
         var caso = preparar(false, "MESORREGIAO:AGRESTE ALAGOANO");
-        var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes"); bloco.putObject("consolidada");
+        var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes"); bloco.putObject("consolidada").put("fatoresRegionaisConfirmados", true);
         salvar(caso);
         var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA");
         assertThat(snapshot.path("resultado").path("soloErodidoKgHaAno").decimalValue()).isEqualByComparingTo("246.886241");
@@ -337,6 +337,30 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var teores = objectMapper.createObjectNode().put("unidade", unidade).put("fonte", "Análise sintética de regressão, não é catálogo de produção");
         teores.putObject("valores").put("cd", cd).put("cu", cu).put("pb", pb).put("cr", cr).put("hg", hg).put("as", as);
         return teores;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"legado", "naoConfirmado", "apagado", "invalido", "apagadoConfirmado"})
+    void rascunhoPreservaDadosSemTransformarAusenciaOuErroEmConsentimento(String estado) throws Exception {
+        var caso = preparar(false, "MESORREGIAO:AGRESTE ALAGOANO");
+        var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
+        var dados = bloco.putObject("consolidada");
+        if (!estado.equals("legado")) dados.put("fatoresRegionaisConfirmados", estado.equals("apagadoConfirmado"));
+        if (estado.startsWith("apagado") || estado.equals("invalido")) {
+            dados.set("soloErodidoMedidoKgHaAno", medida(estado.equals("invalido") ? "abc" : "", "kg solo/ha/ano"));
+            dados.putObject("origens").put("soloErodidoMedidoKgHaAno", "Laudo preservado");
+        }
+        var ambiente = caso.documento().putObject("contextoAmbiental");
+        ambiente.set("profundidadeRaizM", medida("", "cm"));
+        ambiente.putObject("origens").put("profundidadeRaizM", "Perfil de solo preservado");
+        salvar(caso);
+        assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
+        var resposta = postResponse(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2,
+                "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(422);
+        assertThat(resposta.getBody()).containsAnyOf("Confirme explicitamente", "solo erodido medido");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
     }
 
     @Test

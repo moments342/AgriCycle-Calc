@@ -15,7 +15,7 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
                         Medida c1FatorCultura, Medida c2FatorPreparoSolo, Medida fatorPraticaConservacionista,
                         Medida rErosividade, Medida teorFosforoTopsoilKgPKgSolo, Medida fatorEnriquecimentoFosforo,
                         Medida fracaoSoloErodidoChegaRio, Medida fatorAcumulacaoMetais, Medida fatorErosaoMetais,
-                        Map<String, String> origens) { }
+                        Map<String, String> origens, Boolean fatoresRegionaisConfirmados) { }
 
     void validarEstrutura() {
         exigir(modo != null && recortes != null && recortes.size() <= 1000, "Confira a forma de informar a erosão e os Talhões selecionados. O limite é de 1000 Talhões.");

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ConfirmarRemocao } from "./ConfirmarRemocao";
 import { DecimalAgricola, EscolhaAgricola } from "./AplicacoesAgricolas";
 import { Dialogo } from "./Organizacao";
 import type { DocumentoAgricola, Medida } from "./ciclosApi";
@@ -23,6 +24,7 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
   const [inicial] = useState<OperacoesCiclo>(() => ({ modo: "RESUMIDO", modoAlocacao: "SIMPLES", resumo: novoResumo(), operacoes: [] }));
   const [troca, setTroca] = useState<OperacoesCiclo["modo"] | null>(null);
   const [remover, setRemover] = useState(false);
+  const adicionarRef = useRef<HTMLButtonElement>(null);
   const recebido = documento.operacoes ?? inicial;
   const bloco = { ...recebido, operacoes: recebido.operacoes ?? [] };
   const resumoOriginal = bloco.resumo ?? inicial.resumo!;
@@ -35,8 +37,8 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
     }} />
     {bloco.modo === "RESUMIDO" && <><p>Alocação simples: informe somente o consumo deste Ciclo, com fator 1. Para repartir um consumo compartilhado, use Operações detalhadas.</p>
       <div className="mt-form-grid">
-        <DecimalAgricola nome="Consumo resumido (L/ha)" valor={resumo.consumo.valor} alterar={valor => atualizar({ ...bloco, resumo: { ...resumo, consumo: { ...resumo.consumo, valor } } })} />
-        <DecimalAgricola nome="Fração de biodiesel (0 a 1)" valor={resumo.fracaoBiodiesel ?? ""} alterar={fracaoBiodiesel => atualizar({ ...bloco, resumo: { ...resumo, fracaoBiodiesel } })} />
+        <DecimalAgricola positivo nome="Consumo resumido (L/ha)" escala={resumo.consumo.escala} valor={resumo.consumo.valor} alterar={valor => atualizar({ ...bloco, resumo: { ...resumo, consumo: { ...resumo.consumo, valor } } })} />
+        <DecimalAgricola maximo={1} nome="Fração de biodiesel (0 a 1)" valor={resumo.fracaoBiodiesel ?? ""} alterar={fracaoBiodiesel => atualizar({ ...bloco, resumo: { ...resumo, fracaoBiodiesel } })} />
         <label className="mt-wide">Fonte do consumo<input maxLength={1200} value={resumo.fonte ?? ""} onChange={e => atualizar({ ...bloco, resumo: { ...resumo, fonte: e.target.value } })} /></label>
       </div><p>A fração de biodiesel é informada em volume: 0,1 corresponde a 10% dos litros da mistura.</p></>}
     {bloco.modo === "DETALHADO" && <>
@@ -49,10 +51,12 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
       <p>{bloco.modoAlocacao === "SIMPLES" ? "O consumo informado pertence integralmente a este Ciclo: fator 1." : bloco.modoAlocacao === "MANUAL" ? "Informe em cada operação o fator que destina o consumo a este Ciclo." : "A carga é calculada por cultura e ajustada pelo período de cada operação."}</p>
       {bloco.modoAlocacao === "AVANCADA" && <AlocacaoForm sistema={bloco.alocacao ?? { culturas: [] }} alterar={alocacao => atualizar({ ...bloco, alocacao })} />}
       {bloco.operacoes.map((operacao, index) => <section className="mt-operation" aria-label={`Operação ${index + 1}`} key={operacao.id}>
-        <div className="mt-section-head"><h4>Operação {index + 1}</h4><button onClick={() => atualizar({ ...bloco, operacoes: bloco.operacoes.filter(o => o.id !== operacao.id) })}>Remover operação {index + 1}</button></div>
+        <div className="mt-section-head"><h4>Operação {index + 1}</h4><ConfirmarRemocao rotulo={`Remover operação ${index + 1}`} confirmacao="Confirmar remoção da operação" focoAposRemover={adicionarRef}
+          descricao={`A operação “${operacao.nomeOperacao || `Operação ${index + 1}`}” e seu consumo serão retirados deste rascunho. A remoção será salva automaticamente.`}
+          onRemover={() => atualizar({ ...bloco, operacoes: bloco.operacoes.filter(o => o.id !== operacao.id) })} /></div>
         <OperacaoForm operacao={operacao} bloco={bloco} alterar={proxima => atualizar({ ...bloco, operacoes: bloco.operacoes.map(o => o.id === operacao.id ? proxima : o) })} />
       </section>)}
-      <button onClick={() => atualizar({ ...bloco, operacoes: [...bloco.operacoes, novaOperacao()] })}>Adicionar operação</button>
+      <button ref={adicionarRef} onClick={() => atualizar({ ...bloco, operacoes: [...bloco.operacoes, novaOperacao()] })}>Adicionar operação</button>
     </>}
     {documento.operacoes && <p><button onClick={() => setRemover(true)}>Remover registro de operações</button></p>}
     {remover && <Dialogo titulo="Remover registro de operações" ocupado={false} onFechar={() => setRemover(false)}>
@@ -77,15 +81,15 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
     <label>Nome da operação<input maxLength={240} value={operacao.nomeOperacao ?? ""} onChange={e => alterar({ ...operacao, nomeOperacao: e.target.value })} /></label>
     <EscolhaAgricola nome="Modelagem da operação" valor={operacao.tier} opcoes={{ TIER_2: "Tier 2", TIER_3: "Tier 3" }} alterar={tier => { if (tier) alterar({ ...operacao, tier: tier as OperacaoCiclo["tier"] }); }} />
     <p className="mt-wide">{operacao.tier === "TIER_2" ? "Tier 2 agrupa as emissões por combustível e preserva a origem de cada consumo." : "Tier 3 mantém as emissões desta operação separadas."}</p>
-    <DecimalAgricola nome="Consumo de combustível" valor={operacao.consumo.valor} alterar={valor => alterar({ ...operacao, consumo: { ...operacao.consumo, valor } })} />
+    <DecimalAgricola positivo nome="Consumo de combustível" escala={operacao.consumo.escala} valor={operacao.consumo.valor} alterar={valor => alterar({ ...operacao, consumo: { ...operacao.consumo, valor } })} />
     <EscolhaAgricola nome="Unidade do consumo" valor={operacao.consumo.unidade} opcoes={{ "L/ha": "L/ha", "kg/ha": "kg/ha", "L/h": "L/h" }} alterar={unidade => { if (unidade) alterar({ ...operacao, consumo: { ...operacao.consumo, unidade }, rendimento: unidade === "L/h" ? medida("", "ha/h") : undefined }); }} />
-    {operacao.consumo.unidade === "L/h" && <><DecimalAgricola nome="Rendimento operacional" valor={operacao.rendimento?.valor} alterar={valor => alterar({ ...operacao, rendimento: { ...(operacao.rendimento ?? medida("", "ha/h")), valor } })} />
+    {operacao.consumo.unidade === "L/h" && <><DecimalAgricola positivo nome="Rendimento operacional" escala={operacao.rendimento?.escala} valor={operacao.rendimento?.valor} alterar={valor => alterar({ ...operacao, rendimento: { ...(operacao.rendimento ?? medida("", "ha/h")), valor } })} />
       <EscolhaAgricola nome="Unidade do rendimento" valor={operacao.rendimento?.unidade ?? "ha/h"} opcoes={{ "ha/h": "ha/h", "t/h": "t/h" }} alterar={unidade => { if (unidade) alterar({ ...operacao, rendimento: { ...(operacao.rendimento ?? medida("", "ha/h")), unidade } }); }} /></>}
-    <DecimalAgricola nome="Fração de biodiesel (0 a 1)" valor={operacao.fracaoBiodiesel} alterar={fracaoBiodiesel => alterar({ ...operacao, fracaoBiodiesel })} />
+    <DecimalAgricola maximo={1} nome="Fração de biodiesel (0 a 1)" valor={operacao.fracaoBiodiesel} alterar={fracaoBiodiesel => alterar({ ...operacao, fracaoBiodiesel })} />
     <p>Informe a fração de biodiesel em {operacao.consumo.unidade === "kg/ha" ? "massa" : "volume"}, conforme a unidade do consumo.</p>
     {bloco.modoAlocacao === "MANUAL" && <DecimalAgricola nome="Fator de alocação" valor={operacao.fatorAlocacao} alterar={fatorAlocacao => alterar({ ...operacao, fatorAlocacao })} />}
     {bloco.modoAlocacao === "AVANCADA" && <><EscolhaAgricola nome="Cultura que recebe esta operação" valor={operacao.alvoAlocacao} opcoes={Object.fromEntries((bloco.alocacao?.culturas ?? []).filter(c => c.nomeCultura?.trim()).map(c => [c.nomeCultura, c.nomeCultura]))} alterar={alvoAlocacao => alterar({ ...operacao, alvoAlocacao })} />
-      <DecimalAgricola nome="Período da operação (anos)" valor={operacao.anosOperacao} alterar={anosOperacao => alterar({ ...operacao, anosOperacao })} /></>}
+      <DecimalAgricola positivo nome="Período da operação (anos)" valor={operacao.anosOperacao} alterar={anosOperacao => alterar({ ...operacao, anosOperacao })} /></>}
     <label>Equipamento<input maxLength={240} value={operacao.equipamento ?? ""} onChange={e => alterar({ ...operacao, equipamento: e.target.value })} /></label>
     <label className="mt-wide">Fonte do consumo<input maxLength={1200} value={operacao.fonte ?? ""} onChange={e => alterar({ ...operacao, fonte: e.target.value })} /></label>
     {operacao.consumo.unidade === "kg/ha" && <p className="mt-wide">A quantidade já é massa. A fração de biodiesel reparte essa massa; a densidade não é aplicada novamente.</p>}
@@ -93,6 +97,7 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
 }
 
 function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alterar: (a: SistemaAlocacaoCiclo) => void }) {
+  const adicionarRef = useRef<HTMLButtonElement>(null);
   return <section aria-label="Alocação entre culturas"><h4>Cargas das culturas</h4><p>Informe as culturas do sistema e selecione em cada operação a cultura deste Ciclo. Anos do sistema, quando diferentes de zero, prevalecem sobre as datas. Dias informados prevalecem sobre dias padrão.</p>
     <div className="mt-form-grid"><DecimalAgricola nome="Anos do sistema" valor={sistema.anosSistema} alterar={anosSistema => alterar({ ...sistema, anosSistema })} />
       <label>Primeiro plantio<input type="date" value={sistema.dataPlantioPrimeiraCultura ?? ""} onChange={e => alterar({ ...sistema, dataPlantioPrimeiraCultura: e.target.value })} /></label>
@@ -101,13 +106,15 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
       const atualizar = (mudanca: Partial<LinhaAlocacaoCiclo>) => alterar({ ...sistema, culturas: sistema.culturas.map(c => c.id === cultura.id ? { ...c, ...mudanca } : c) });
       return <section className="mt-operation" aria-label={`Cultura da alocação ${index + 1}`} key={cultura.id}><h5>Cultura {index + 1}</h5><div className="mt-form-grid">
         <label>Nome da cultura na alocação<input maxLength={160} value={cultura.nomeCultura ?? ""} onChange={e => atualizar({ nomeCultura: e.target.value })} /></label>
-        <DecimalAgricola nome="Fração da área (0 a 1)" valor={cultura.fracaoArea} alterar={fracaoArea => atualizar({ fracaoArea })} />
+        <DecimalAgricola maximo={1} nome="Fração da área (0 a 1)" valor={cultura.fracaoArea} alterar={fracaoArea => atualizar({ fracaoArea })} />
         <DecimalAgricola nome="Dias informados" valor={cultura.diasInformados} alterar={diasInformados => atualizar({ diasInformados })} />
         <DecimalAgricola nome="Dias padrão" valor={cultura.diasPadrao} alterar={diasPadrao => atualizar({ diasPadrao })} />
         <EscolhaAgricola nome="Tratamento da carga" valor={cultura.tratamento} opcoes={tratamentosCarga} alterar={tratamento => { if (tratamento) atualizar({ tratamento: tratamento as LinhaAlocacaoCiclo["tratamento"] }); }} />
-      </div><button onClick={() => alterar({ ...sistema, culturas: sistema.culturas.filter(c => c.id !== cultura.id) })}>Remover cultura {index + 1}</button></section>;
+      </div><ConfirmarRemocao rotulo={`Remover cultura ${index + 1}`} confirmacao="Confirmar remoção da cultura" focoAposRemover={adicionarRef}
+        descricao={`A cultura “${cultura.nomeCultura || `Cultura ${index + 1}`}” será retirada da alocação. Confira as operações que destinam carga a ela. A remoção será salva automaticamente.`}
+        onRemover={() => alterar({ ...sistema, culturas: sistema.culturas.filter(c => c.id !== cultura.id) })} /></section>;
     })}
-    <button onClick={() => alterar({ ...sistema, culturas: [...sistema.culturas, novaCultura()] })}>Adicionar cultura à alocação</button>
+    <button ref={adicionarRef} onClick={() => alterar({ ...sistema, culturas: [...sistema.culturas, novaCultura()] })}>Adicionar cultura à alocação</button>
     <p>Sem dias informados ou padrão, o cálculo usa 125 dias para culturas e 240 × anos do sistema para pastagem ou pousio. Donate doa a carga; Neutral mantém a própria; Receive recebe proporcionalmente o período entre culturas e as cargas doadas. O ajuste temporal usa anos do sistema ÷ anos da operação.</p>
   </section>;
 }

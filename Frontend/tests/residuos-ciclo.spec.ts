@@ -57,7 +57,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await registro.getByLabel("Observação", { exact: true }).fill("Informado pelo assistente");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(registro.getByLabel("Tipo de resíduo", { exact: true })).toHaveValue("Resíduo declarado livremente");
   await expect(registro.getByLabel("Quantidade (kg/ha)", { exact: true })).toHaveValue("12,5");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -92,6 +92,7 @@ test("corrige quantidade, remove uma declaração e conclui somente com resíduo
   await r.getByLabel("Quantidade (kg/ha)", { exact: true }).fill("3");
   await page.getByRole("button", { name: "Adicionar resíduo", exact: true }).click();
   await page.getByRole("button", { name: "Remover resíduo 2", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar remoção do resíduo", exact: true }).click();
   await expect(page.getByRole("region", { name: "Resíduo 2", exact: true })).toHaveCount(0);
   await concluir(page);
   const declaracoes = page.getByRole("region", { name: "Resíduos sem projeção", exact: true });
@@ -100,7 +101,7 @@ test("corrige quantidade, remove uma declaração e conclui somente com resíduo
   await expect(page.getByRole("region", { name: "Resíduos com projeção", exact: true })).toHaveCount(0);
   await expect(page.getByText("Nenhuma contribuição numérica atual está disponível.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Resíduos sólidos", exact: true }).click();
   await expect(r.getByLabel("Tipo de resíduo", { exact: true })).toBeDisabled();

@@ -1,24 +1,48 @@
-.mt-calculation-guidance { background: #f3f6f0; padding: 1.5rem; margin-block: 1rem; border-radius: 6px; color: #24392a; }
-.mt-calculation-guidance header { display: flex; align-items: start; justify-content: space-between; gap: 1.5rem; }
+.mt-calculation-guidance { background: var(--mt-guidance-surface); padding: 1.5rem; margin-block: 1rem; border-radius: 6px; color: var(--mt-guidance-ink); }
+.mt-calculation-guidance header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 1rem 1.5rem; }
+.mt-calculation-guidance header > div { flex: 1 1 32rem; min-width: 0; }
+.mt-calculation-guidance header > button { flex-shrink: 0; }
 .mt-calculation-guidance h2, .mt-calculation-guidance h3 { margin-top: 0; }
-.mt-calculation-guidance article { margin-block: 1.5rem; }
+.mt-calculation-guidance article { margin-block: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--mt-guidance-line); }
 .mt-calculation-guidance p { max-width: 75ch; overflow-wrap: anywhere; }
 .mt-requirement-list { list-style: none; padding: 0; margin-block: 1rem; }
 .mt-requirement-list > li { display: flex; align-items: start; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
-.mt-requirement-list > li + li { border-top: 1px solid #dde5d9; }
+.mt-requirement-list > li + li { border-top: 1px solid var(--mt-guidance-line); }
 .mt-requirement-list > li > div { min-width: 0; }
 .mt-requirement-list p { margin-block: .35rem; }
 .mt-requirement-list button { flex-shrink: 0; }
-.mt-calculation-guidance summary { cursor: pointer; padding-block: .45rem; font-weight: 600; }
-.mt-requirement-location, .mt-guidance-footnote { color: #50614d; font-size: .9rem; }
+.mt-calculation-guidance summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 600; }
+.mt-requirement-location, .mt-guidance-footnote { color: var(--mt-guidance-muted); font-size: .9rem; }
 .mt-other-calculations { margin-top: 1.25rem; }
 .mt-other-calculations dl { display: grid; gap: .8rem; }
 .mt-other-calculations dt { font-weight: 600; }
 .mt-other-calculations dd { margin: .2rem 0 0; }
 .mt-guidance-return { margin-block: 1rem; }
-[data-requisito-campo]:focus { outline: 3px solid #58744e; outline-offset: 3px; scroll-margin-block: 5rem; }
+.mt-requirements-summary { margin-block: 0 1.5rem; padding-block: 1rem; color: var(--mt-ink); }
+.mt-requirements-summary h3 { margin: 0 0 .75rem; }
+.mt-requirements-summary h4 { margin: 0 0 .35rem; }
+.mt-requirements-summary p { max-width: 75ch; overflow-wrap: anywhere; }
+.mt-requirements-document { color: var(--mt-muted); font-size: .9rem; }
+.mt-requirements-calculations { list-style: none; padding: 0; margin-block: 1rem; }
+.mt-requirements-calculations > li { padding-block: .65rem; border-top: 1px solid var(--mt-line); }
+.mt-requirements-calculations > li > p { margin-block: .35rem; }
+.mt-requirements-summary summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 600; }
+.mt-requirements-summary .mt-requirement-list > li { flex-wrap: wrap; }
+.mt-requirements-summary .mt-requirement-list > li > div { flex: 1 1 20rem; }
+.mt-requirements-summary button { min-height: 44px; white-space: normal; }
+.mt-requirements-summary > button + p { margin-top: .75rem; }
+.mt-requirements-coverage { margin-block: .5rem 1rem; }
+.mt-requirements-summary h3:focus { outline: 3px solid var(--mt-guidance-focus); outline-offset: 3px; }
+@media (min-width: 900px) {
+  .mt-requirements-calculations > li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: .25rem 1rem; align-items: baseline; }
+  .mt-requirements-calculations > li > details, .mt-requirements-calculations > li > p:not(:first-of-type) { grid-column: 2; }
+  .mt-dialog .mt-requirements-calculations > li { display: block; }
+}
+[data-requisito-campo]:focus { outline: 3px solid var(--mt-guidance-focus); outline-offset: 3px; scroll-margin-block: 5rem; }
 @media (max-width: 600px) {
   .mt-calculation-guidance { padding: 1rem; }
   .mt-calculation-guidance header, .mt-requirement-list > li { flex-direction: column; gap: .5rem; }
+  .mt-calculation-guidance header > div { flex-basis: auto; }
   .mt-calculation-guidance button { min-height: 44px; }
+  .mt-requirements-summary .mt-requirement-list > li > div { flex-basis: auto; }
 }

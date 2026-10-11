@@ -1,3 +1,4 @@
+import { selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -47,6 +48,10 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
   await expect(page.getByLabel("Início do Ciclo", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Área do Ciclo", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Cultura", { exact: true }).locator('option[value="maize"]')).toHaveText("Milho");
+  await expect(page.getByLabel("Cultura", { exact: true }).locator('option[value="soybeans"]')).toHaveText("Soja");
+  await expect(page.getByText("Produção total colhida no Ciclo", { exact: true })).toBeVisible();
+  await expect(page.getByText(/7.000 kg\/ha × 10 ha = 70.000 kg = 70 t/)).toBeVisible();
   await expect(page.getByLabel("Irrigação anual", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cultura e período", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Produção", exact: true })).toHaveCount(0);
@@ -58,6 +63,21 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Etapas agrícolas", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
+  const pendencias = page.getByRole("region", { name: "Verificação do preenchimento", exact: true });
+  await pendencias.locator("summary").click();
+  await pendencias.getByRole("button", { name: "Corrigir Produção total colhida", exact: true }).click();
+  await expect(page.getByLabel("Produção colhida", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveAccessibleDescription(/Informe o total colhido.*kg\/ha/);
+  await page.getByLabel("Produção colhida", { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("producao-total.png") });
+  // Ampliação no computador; no celular mantemos a largura suportada de 390 px.
+  if (testInfo.project.name === "desktop") {
+    await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.getByLabel("Produção colhida", { exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("producao-zoom-200.png") });
+    await page.evaluate(() => { document.documentElement.style.zoom = ""; });
+  }
   await evidenciar(page, testInfo, "perfil-produtivo");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
@@ -68,7 +88,7 @@ for (const comTalhoes of [false, true]) {
     await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
     for (const numero of [1, 2]) {
       await page.getByLabel("Nome do Ciclo", { exact: true }).fill(numero === 1 ? "Milho verão" : "Trigo inverno");
-      await page.getByLabel("Cultura", { exact: true }).selectOption(numero === 1 ? "maize" : "winter-wheat");
+      await page.getByLabel("Cultura", { exact: true }).selectOption({ label: numero === 1 ? "Milho" : "Trigo de inverno" });
       await page.getByLabel("Início do Ciclo", { exact: true }).fill(numero === 1 ? "2026-01-01" : "2026-07-01");
       await page.getByLabel("Fim do Ciclo", { exact: true }).fill(numero === 1 ? "2026-06-30" : "2026-12-31");
       await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
@@ -89,17 +109,31 @@ for (const comTalhoes of [false, true]) {
       await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
       await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
       await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
       await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-      await page.getByLabel("Produto do catálogo", { exact: true }).selectOption("Urea");
-      await page.getByLabel("Produto ou operação", { exact: true }).fill("Ureia");
+      await page.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
+  await page.getByRole("button", { name: "Ureia", exact: true }).click();
+      await expect(page.locator(".mt-product-selected")).toContainText("Ureia");
       await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
       await page.getByLabel("Quantidade", { exact: true }).fill("100");
       await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
       await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
-      await page.getByRole("button", { name: `Retomar Ciclo ${numero}`, exact: true }).click();
+      await page.getByRole("button", { name: new RegExp(`^(Retomar preenchimento do Ciclo|Consultar Ciclo) ${numero}$`), exact: true }).click();
       await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+      await expect(page.getByRole("region", { name: "Resumo derivado da etapa", exact: true })).toContainText("Produtos informados · Ureia");
       await evidenciar(page, testInfo, `insumos-${comTalhoes}-${numero}`);
       await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+      await expect(page.getByText("Pendências de preenchimento (0)", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Mesmo sem pendências de preenchimento, alguns resultados podem continuar pendentes/)).toBeVisible();
+      const resumo = page.getByRole("region", { name: "Dados deste Ciclo", exact: true });
+      await expect(resumo).toContainText(numero === 1 ? "Milho" : "Trigo de inverno");
+      await expect(resumo).toContainText("Grupo mineral: Ureia e soluções UAN/UAS");
+      await expect(resumo).not.toContainText("UREA");
+      await page.getByRole("button", { name: "Consultar requisitos dos cálculos", exact: true }).click();
+      const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
+      await expect(consulta.getByRole("article", { name: "Lixiviação de nitrato", exact: true })).toContainText("Requisitos pendentes para este cálculo");
+      await consulta.screenshot({ path: testInfo.outputPath(`requisitos-${numero}.png`) });
+      await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
       await evidenciar(page, testInfo, `conclusao-${comTalhoes}-${numero}`);
       await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
       await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
@@ -108,6 +142,8 @@ for (const comTalhoes of [false, true]) {
     }
     const lista = await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers })).json();
     expect(lista.ciclos.map((c: { estado: string }) => c.estado)).toEqual(["CONCLUIDO", "CONCLUIDO"]);
+    expect(lista.ciclos.map((c: { documento: { culturaCodigo: string; etapas: { entradas: { produto: string }[] }[] } }) =>
+      [c.documento.culturaCodigo, c.documento.etapas[0].entradas[0].produto])).toEqual([["maize", "Urea"], ["winter-wheat", "Urea"]]);
     // Oráculo já documentado na regressão de Amônia: 18,9 kg por Ciclo de 2 ha.
     await expect(page.getByText("18,900000 kg NH₃", { exact: true }).first()).toBeVisible();
     await evidenciar(page, testInfo, `previa-${comTalhoes}`);
@@ -127,15 +163,17 @@ test("contexto fica no Inventário e parâmetros específicos retomam na seção
   const ciclo = await (await criado).json();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Soja de verão");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
   await page.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro de sequeiro");
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0");
   await expect(page.getByRole("heading", { name: "Confira os parâmetros ambientais", exact: true })).toBeVisible();
   const salvo = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
-  expect(salvo.pontoRetomada.subsecao).toBe("PARAMETROS");
+  expect(salvo.pontoRetomada.subsecao).toBe("PARAMETROS:AGUA");
   expect(salvo.documento.contextoAmbiental.irrigacaoMmAno.valor).toBe("0");
   expect(salvo.estado).toBe("RASCUNHO");
   await evidenciar(page, testInfo, "parametros-ambientais");
@@ -153,12 +191,15 @@ test("retoma a última etapa adicionada e abre a visão geral sem perder o rascu
   await page.getByLabel("Nome da etapa", { exact: true }).fill("Adubação de plantio");
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Adubação de plantio");
+  await expect(page.getByRole("navigation", { name: "Áreas do Inventário", exact: true })).not.toBeVisible();
+  await page.locator(".mt-inventory-tools > summary").focus();
+  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visão geral do Inventário", exact: true })).toBeVisible();
   await evidenciar(page, testInfo, "visao-geral");
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Adubação de plantio");
 });
 
@@ -174,6 +215,6 @@ test("preserva a seção atual quando a confirmação da retomada falha", async 
   await page.getByRole("button", { name: "Confirmar seção atual", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confira os parâmetros ambientais", exact: true })).toBeVisible();
 });

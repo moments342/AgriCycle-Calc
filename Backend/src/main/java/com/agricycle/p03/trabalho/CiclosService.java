@@ -101,6 +101,8 @@ public class CiclosService {
             Ciclo ciclo = ler(usuario, id, revisao);
             if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
             Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES", "RESIDUOS", "PARAMETROS", "CONCLUSAO"));
+            List.of("PRODUCAO", "AGUA", "PASTEJO", "SOLO", "EROSAO", "METAIS", "LUC")
+                    .forEach(grupo -> secoes.add("PARAMETROS:" + grupo));
             ciclo.documento().etapas().forEach(etapa -> secoes.add("ETAPA:" + etapa.id()));
             if (!secoes.contains(comando.subsecao())) throw new ApiException(HttpStatus.BAD_REQUEST, "Esta seção não está disponível neste Ciclo. Escolha uma seção do percurso de preenchimento.");
             PontoRetomada atual = ciclo.pontoRetomada();
