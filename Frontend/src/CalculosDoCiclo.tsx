@@ -17,9 +17,10 @@ const valoresOrigem: Record<string, string> = { ...grupos, ...nomesGruposAnimais
   MASSA_FRESCA: "Massa fresca", SELECT: "Sem solo orgânico selecionado", GRASSLAND: "Pastagem", PEATLANDS_MANAGED_FOR_EXTRACTION: "Turfeira manejada para extração",
   PADRAO_BR: "Padrão brasileiro", MANUAL: "Informado manualmente", CONSOLIDADA: "Consolidada no Ciclo", DISTRIBUIDA: "Distribuída nos Talhões",
   UREIA: "Ureia", UAN: "UAN", UAS: "UAS", CALCARIO_NAO_DOLOMITICO: "Calcário não dolomítico", CALCARIO_DOLOMITICO: "Calcário dolomítico",
+  AUSENTE: "Não informado", INFORMADO: "Informado", NAO_OCORREU: "Não ocorreu",
   CATTLE_SLURRY: "Dejeto líquido bovino",
   COOL: "Frio", TEMPERATE: "Temperado", WARM: "Quente" };
-const camposCategoricos = new Set(["BASE_PRODUCAO_METAIS", "CLASSIFICACAO_CO2", "BASE_PRODUCAO", "GRUPO_MINERAL", "GRUPO_ANIMAL", "TIPO_ESTERCO", "TIPO_SOLO_ORGANICO", "TIPO_RESIDUO_QUEIMADO", "ORIGEM_N_VINHACA", "CLIMA", "COMPATIBILIDADE_ESCOPO", "CATEGORIA_N_TOTAL"]);
+const camposCategoricos = new Set(["ETAPA_CO2", "RECORTE_CO2", "APLICACAO_CO2", "BASE_PRODUCAO_METAIS", "CLASSIFICACAO_CO2", "BASE_PRODUCAO", "GRUPO_MINERAL", "GRUPO_ANIMAL", "TIPO_ESTERCO", "TIPO_SOLO_ORGANICO", "TIPO_RESIDUO_QUEIMADO", "ORIGEM_N_VINHACA", "CLIMA", "COMPATIBILIDADE_ESCOPO", "CATEGORIA_N_TOTAL"]);
 function fonteLegivel(fonte: string) {
   const regionais: Record<string, string> = { precipitationFactor: "precipitação", clayContent: "argila", corg: "carbono orgânico do solo" };
   if (fonte.startsWith("REGIONAL_FATOR_CONGELADO:")) return `Referência regional preservada de ${regionais[fonte.split(":")[1]] || "solo e clima"}`;
@@ -53,6 +54,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     const talhao = contexto.talhoes.find(t => t.id === r.destino.talhaoId);
     const valor = r.codigo === "PRODUTO" && entrada ? rotuloProdutoEntrada(entrada)
       : r.codigo === "RESULTADO_DERIVADO" ? resultados[r.origem.valor] || r.origem.valor
+      : r.codigo === "CONFIRMACAO_REGIONAL" ? r.origem.valor === "true" ? "Confirmado" : "Não confirmado"
       : r.codigo === "BASE_ANUAL_METAIS" ? r.origem.valor === "true" ? "Confirmada" : "Não confirmada"
       : camposCategoricos.has(r.codigo) ? valoresOrigem[r.origem.valor] || r.origem.valor : r.origem.valor;
     const acao = r.codigo === "RESULTADO_DERIVADO" ? (r.destino.secao.startsWith("CALCULOS:") ? "Conferir cálculo de origem" : "Corrigir dados de origem") : pendente(r) ? "Preencher" : "Conferir referência";

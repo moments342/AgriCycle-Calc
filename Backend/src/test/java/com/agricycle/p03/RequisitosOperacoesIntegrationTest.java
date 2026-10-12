@@ -122,23 +122,72 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(putResponse(f.path + "/documento", f.token, Map.of("documento", f.documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
     }
 
+    @Test
+    void pendenciasAgricolasIdentificamCamposDasOperacoesSemDependerDoTexto() throws Exception {
+        var f = preparar(false);
+        UUID id = UUID.randomUUID();
+        f.documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "DETALHADO", "modoAlocacao", "MANUAL", "operacoes", List.of(
+                Map.of("id", id, "nomeOperacao", "", "consumo", medida("20", "L/h"), "fracaoBiodiesel", "0", "fatorAlocacao", "", "fonte", "")))));
+        salvar(f, 1);
+        var salvo = getOk(f.path, f.token);
+        var requisitos = consultar(f).path("requisitos");
+        for (String campo : List.of("nomeOperacao", "tier", "fonte", "fatorAlocacao")) {
+            assertThat(salvo.path("pendencias")).anySatisfy(p -> assertThat(p.path("campo").asText()).isEqualTo("operacoes.operacoes[0]." + campo));
+            assertThat(requisitos).anySatisfy(r -> {
+                assertThat(r.at("/destino/campo").asText()).isEqualTo(campo);
+                assertThat(r.at("/destino/entradaId").asText()).isEqualTo(id.toString());
+                assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
+            });
+        }
+        assertThat(getOk(f.path, f.token)).isEqualTo(salvo);
+        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
+    }
+
+    @Test
+    void somaDaProducaoDosTalhoesNaoRecebeLimiteDeDigitacaoDeCadaParcela() throws Exception {
+        var f = preparar(true, true);
+        ((ObjectNode) f.documento.path("producao")).put("valor", "");
+        var parcelas = objectMapper.createArrayNode();
+        for (var id : f.documento.path("talhaoIds")) parcelas.add(objectMapper.valueToTree(Map.of("talhaoId", id.asText(),
+                "declaracao", "INFORMADO", "quantidade", medida("900000000000000000", "t"))));
+        f.documento.set("producaoTerritorial", objectMapper.createObjectNode().put("modo", "DISTRIBUIDA").set("parcelas", parcelas));
+        f.documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "RESUMIDO", "modoAlocacao", "SIMPLES",
+                "resumo", Map.of("id", UUID.randomUUID(), "consumo", medida("100", "L/ha"), "fracaoBiodiesel", "0", "fonte", "Registro"), "operacoes", List.of())));
+        salvar(f, 1);
+        assertThat(getOk(f.path, f.token).path("pendencias")).isEmpty();
+        var avaliacao = consultar(f);
+        assertThat(avaliacao.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(avaliacao.path("requisitos")).anySatisfy(r -> {
+            assertThat(r.path("codigo").asText()).isEqualTo("PRODUCAO");
+            assertThat(r.at("/origem/tipo").asText()).isEqualTo("DERIVADA");
+            assertThat(r.at("/origem/valor").asText()).isEqualTo("1800000000000000000");
+        });
+        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var snapshot = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "OPERACOES_AGRICOLAS");
+        assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(snapshot.at("/adaptacao/producaoTon").decimalValue()).isEqualByComparingTo("1800000000000000000");
+        assertThat(snapshot.at("/adaptacao/mapeamentoDieselBx/massaKgCiclo").decimalValue()).isEqualByComparingTo("170");
+    }
+
     private JsonNode consultar(Fixture f) throws Exception { return resultadoDoMotor(getOk(f.path + "/requisitos-calculo", f.token).path("calculos"), "OPERACOES_AGRICOLAS"); }
     private void salvar(Fixture f, long v) throws Exception { putOk(f.path + "/documento", f.token, Map.of("documento", f.documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", v, "chaveIdempotente", UUID.randomUUID())); }
     private Map<String, Object> medida(String v, String u) { return Map.of("valor", v, "unidade", u, "escala", 6); }
-    private Fixture preparar(boolean talhoes) throws Exception {
+    private Fixture preparar(boolean talhoes) throws Exception { return preparar(talhoes, false); }
+    private Fixture preparar(boolean talhoes, boolean doisTalhoes) throws Exception {
         String token = tokenUsuario("req-op-" + UUID.randomUUID() + "@agricycle.local");
         var p = postOk("/api/trabalho/projetos", token, Map.of("nome", "Orientação operações", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
-        var faz = postOk("/api/trabalho/projetos/" + p.path("id").asText() + "/fazendas", token, Map.of("nome", "Campo", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", List.of(Map.of("nome", "Norte", "area", "10")), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
-        var inv = postOk("/api/trabalho/fazendas/" + faz.path("id").asText() + "/inventarios", token, Map.of("nome", "Operações", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", talhoes ? "COM_TALHOES" : "SEM_TALHOES", "talhaoIds", talhoes ? List.of(faz.at("/talhoes/0/id").asText()) : List.of(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        var faz = postOk("/api/trabalho/projetos/" + p.path("id").asText() + "/fazendas", token, Map.of("nome", "Campo", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", doisTalhoes ? List.of(Map.of("nome", "Norte", "area", "5"), Map.of("nome", "Sul", "area", "5")) : List.of(Map.of("nome", "Norte", "area", "10")), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        var idsTalhoes = new ArrayList<String>();
+        if (talhoes) faz.path("talhoes").forEach(t -> idsTalhoes.add(t.path("id").asText()));
+        var inv = postOk("/api/trabalho/fazendas/" + faz.path("id").asText() + "/inventarios", token, Map.of("nome", "Operações", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", talhoes ? "COM_TALHOES" : "SEM_TALHOES", "talhaoIds", idsTalhoes, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         var ciclo = postOk("/api/trabalho/revisoes/" + inv.at("/revisao/id").asText() + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode doc = ciclo.path("documento").deepCopy();
         doc.put("schemaVersao", 10).put("culturaCodigo", inv.at("/revisao/contexto/catalogos/culturas/dados/0/codigo").asText()).put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
         ((ObjectNode) doc.path("area")).put("valor", "2");
         ((ObjectNode) doc.path("producao")).put("valor", "6");
         if (talhoes) {
-            String tid = faz.at("/talhoes/0/id").asText();
-            doc.set("talhaoIds", objectMapper.valueToTree(List.of(tid)));
-            doc.set("areasTalhoes", objectMapper.valueToTree(List.of(Map.of("talhaoId", tid, "area", medida("2", "ha")))));
+            doc.set("talhaoIds", objectMapper.valueToTree(idsTalhoes));
+            doc.set("areasTalhoes", objectMapper.valueToTree(idsTalhoes.stream().map(tid -> Map.of("talhaoId", tid, "area", medida(doisTalhoes ? "1" : "2", "ha"))).toList()));
         }
         return new Fixture(token, "/api/trabalho/ciclos/" + ciclo.path("id").asText(), doc);
     }

@@ -516,17 +516,17 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (operacoes == null) return;
         String campo = "operacoes";
         if (operacoes.modo() == null) {
-            pendencias.add(new Pendencia(campo, "Selecione o modo de Operações Agrícolas."));
+            pendencias.add(new Pendencia(campo + ".modo", "Selecione o modo de Operações Agrícolas."));
             return;
         }
         if (operacoes.modoAlocacao() == null)
-            pendencias.add(new Pendencia(campo, "Selecione o modo de alocação das operações."));
+            pendencias.add(new Pendencia(campo + ".modoAlocacao", "Selecione o modo de alocação das operações."));
         List<Operacao> linhas = operacoes.operacoes() == null ? List.of() : operacoes.operacoes();
         if (operacoes.modo() == ModoOperacoes.RESUMIDO) {
             if (operacoes.modoAlocacao() != ModoAlocacaoOperacoes.SIMPLES)
-                pendencias.add(new Pendencia(campo, "O modo resumido exige alocação simples."));
+                pendencias.add(new Pendencia(campo + ".modoAlocacao", "O modo resumido exige alocação simples."));
             if (operacoes.resumo() == null)
-                pendencias.add(new Pendencia(campo, "Informe o resumo de combustível."));
+                pendencias.add(new Pendencia(campo + ".resumo.consumo", "Informe o resumo de combustível."));
             else validarResumoOperacoes(pendencias, operacoes.resumo());
             if (!linhas.isEmpty()) pendencias.add(new Pendencia(campo, "O modo resumido não admite operações detalhadas."));
             if (operacoes.alocacao() != null) pendencias.add(new Pendencia(campo, "O modo resumido não admite sistema de alocação."));
@@ -545,7 +545,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (resumo.id() == null) pendencias.add(new Pendencia(campo, "Não foi possível identificar este resumo de combustível. Confira o registro no formulário atual."));
         verificarMedidaOperacao(pendencias, campo + ".consumo", resumo.consumo(), Set.of("L/ha"), true);
         verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", resumo.fracaoBiodiesel());
-        if (resumo.fonte() == null || resumo.fonte().isBlank()) pendencias.add(new Pendencia(campo, "Informe a fonte do combustível resumido."));
+        if (resumo.fonte() == null || resumo.fonte().isBlank()) pendencias.add(new Pendencia(campo + ".fonte", "Informe a fonte do combustível resumido."));
     }
 
     private void verificarOperacao(List<Pendencia> pendencias, String campo, Operacao operacao,
@@ -555,36 +555,36 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             return;
         }
         if (operacao.id() == null) pendencias.add(new Pendencia(campo, "Não foi possível identificar esta operação. Adicione-a novamente no formulário e confira seus dados."));
-        if (operacao.nomeOperacao() == null || operacao.nomeOperacao().isBlank()) pendencias.add(new Pendencia(campo, "Informe o nome da operação."));
-        if (operacao.tier() == null) pendencias.add(new Pendencia(campo, "Escolha o método de cálculo da operação: Tier 2 ou Tier 3."));
+        if (operacao.nomeOperacao() == null || operacao.nomeOperacao().isBlank()) pendencias.add(new Pendencia(campo + ".nomeOperacao", "Informe o nome da operação."));
+        if (operacao.tier() == null) pendencias.add(new Pendencia(campo + ".tier", "Escolha o método de cálculo da operação: Tier 2 ou Tier 3."));
         verificarMedidaOperacao(pendencias, campo + ".consumo", operacao.consumo(), Set.of("L/ha", "kg/ha", "L/h"), true);
         if (operacao.consumo() != null && "L/h".equals(operacao.consumo().unidade()))
             verificarMedidaOperacao(pendencias, campo + ".rendimento", operacao.rendimento(), Set.of("ha/h", "t/h"), true);
         else if (operacao.rendimento() != null)
-            pendencias.add(new Pendencia(campo, "Rendimento só pode ser informado para consumo em L/h."));
+            pendencias.add(new Pendencia(campo + ".consumo.unidade", "Rendimento só pode ser informado para consumo em L/h."));
         verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", operacao.fracaoBiodiesel());
-        if (operacao.fonte() == null || operacao.fonte().isBlank()) pendencias.add(new Pendencia(campo, "Informe a fonte da operação."));
+        if (operacao.fonte() == null || operacao.fonte().isBlank()) pendencias.add(new Pendencia(campo + ".fonte", "Informe a fonte da operação."));
         if (modo == ModoAlocacaoOperacoes.SIMPLES) {
             if (valorPreenchido(operacao.fatorAlocacao())) {
                 BigDecimal fator = decimal(operacao.fatorAlocacao());
                 if (fator == null)
                     pendencias.add(new Pendencia(campo + ".fatorAlocacao", "Informe um fator decimal válido."));
                 else if (fator.compareTo(BigDecimal.ONE) != 0)
-                    pendencias.add(new Pendencia(campo, "A alocação simples exige fator igual a um."));
+                    pendencias.add(new Pendencia("operacoes.modoAlocacao", "A alocação simples exige fator igual a um."));
             }
             if (valorPreenchido(operacao.alvoAlocacao()) || valorPreenchido(operacao.anosOperacao()))
-                pendencias.add(new Pendencia(campo, "A alocação simples não admite alvo ou ajuste temporal."));
+                pendencias.add(new Pendencia("operacoes.modoAlocacao", "A alocação simples não admite alvo ou ajuste temporal."));
         } else if (modo == ModoAlocacaoOperacoes.MANUAL) {
-            if (!valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia(campo, "Informe o fator de alocação manual."));
+            if (!valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia(campo + ".fatorAlocacao", "Informe o fator de alocação manual."));
             else verificarNaoNegativo(pendencias, campo + ".fatorAlocacao", operacao.fatorAlocacao());
             if (valorPreenchido(operacao.alvoAlocacao()) || valorPreenchido(operacao.anosOperacao()))
-                pendencias.add(new Pendencia(campo, "A alocação manual não admite alvo ou ajuste temporal."));
+                pendencias.add(new Pendencia("operacoes.modoAlocacao", "A alocação manual não admite alvo ou ajuste temporal."));
         } else if (modo == ModoAlocacaoOperacoes.AVANCADA) {
-            if (valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia(campo, "A alocação avançada calcula o fator pelo sistema de culturas."));
-            if (!valorPreenchido(operacao.alvoAlocacao())) pendencias.add(new Pendencia(campo, "Informe a cultura alvo da operação."));
+            if (valorPreenchido(operacao.fatorAlocacao())) pendencias.add(new Pendencia("operacoes.modoAlocacao", "A alocação avançada calcula o fator pelo sistema de culturas."));
+            if (!valorPreenchido(operacao.alvoAlocacao())) pendencias.add(new Pendencia(campo + ".alvoAlocacao", "Informe a cultura alvo da operação."));
             else if (sistema != null && sistema.culturas() != null && sistema.culturas().stream().noneMatch(l -> l != null && l.nomeCultura() != null && l.nomeCultura().trim().equalsIgnoreCase(operacao.alvoAlocacao().trim())))
-                pendencias.add(new Pendencia(campo, "A cultura alvo precisa existir no sistema de alocação."));
-            if (!valorPreenchido(operacao.anosOperacao())) pendencias.add(new Pendencia(campo, "Informe os anos da operação no sistema."));
+                pendencias.add(new Pendencia(campo + ".alvoAlocacao", "A cultura alvo precisa existir no sistema de alocação."));
+            if (!valorPreenchido(operacao.anosOperacao())) pendencias.add(new Pendencia(campo + ".anosOperacao", "Informe os anos da operação no sistema."));
             else verificarPositivo(pendencias, campo + ".anosOperacao", operacao.anosOperacao());
         }
     }
@@ -619,11 +619,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             LinhaAlocacaoOperacao linha = sistema.culturas().get(i);
             String campo = "operacoes.alocacao.culturas[" + i + "]";
             if (linha == null || linha.id() == null) { pendencias.add(new Pendencia(campo, "Não foi possível identificar esta cultura na alocação. Adicione novamente a linha e confira seus dados.")); continue; }
-            if (linha.nomeCultura() == null || linha.nomeCultura().isBlank()) pendencias.add(new Pendencia(campo, "Informe a cultura."));
+            if (linha.nomeCultura() == null || linha.nomeCultura().isBlank()) pendencias.add(new Pendencia(campo + ".nomeCultura", "Informe a cultura."));
             verificarDecimalFaixa(pendencias, campo + ".fracaoArea", linha.fracaoArea(), BigDecimal.ZERO, BigDecimal.ONE, true);
             if (valorPreenchido(linha.diasInformados())) verificarNaoNegativo(pendencias, campo + ".diasInformados", linha.diasInformados());
             if (valorPreenchido(linha.diasPadrao())) verificarNaoNegativo(pendencias, campo + ".diasPadrao", linha.diasPadrao());
-            if (linha.tratamento() == null) pendencias.add(new Pendencia(campo, "Escolha como esta cultura participa da distribuição da carga entre as culturas."));
+            if (linha.tratamento() == null) pendencias.add(new Pendencia(campo + ".tratamento", "Escolha como esta cultura participa da distribuição da carga entre as culturas."));
         }
     }
 

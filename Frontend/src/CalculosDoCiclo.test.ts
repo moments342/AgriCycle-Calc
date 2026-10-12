@@ -1,0 +1,32 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { CalculosDoCiclo } from "./CalculosDoCiclo";
+import type { Ciclo, RequisitosCalculo } from "./ciclosApi";
+import type { ContextoInventario } from "./trabalhoApi";
+
+it("apresenta declarações de carbono e confirmação regional com rótulos naturais", () => {
+  const ciclo: Ciclo = {
+    id: "c", revisaoId: "r", numero: 1, versao: 2, estado: "RASCUNHO", pendencias: [],
+    documento: { schemaVersao: 10, nome: "Milho", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: { valor: "1", unidade: "ha", escala: 6 }, producao: { valor: "1", unidade: "t", escala: 6 }, talhaoIds: [], etapas: [] },
+    pontoRetomada: { subsecao: "CULTURA", versao: 1 }, distribuicaoTerritorial: { situacao: "NAO_APLICAVEL", motivo: "Sem Talhões" },
+  };
+  const contexto: ContextoInventario = {
+    fazenda: { id: "f", projetoId: "p", nome: "Campo", produtor: null, areaTotal: "1", areaProdutiva: "1", arquivado: false, versao: 1, regiao: { id: "r", nome: "Mato Grosso", nivel: "UNIDADE_FEDERATIVA", nomeCanonico: "Mato Grosso", versaoCatalogo: "1" } },
+    talhoes: [], fatoresRegionais: {}, condicaoClimatica: null, origemClima: "", versaoRegional: "1", origemFatores: "Referência preservada", catalogos: { culturas: { dados: [] } },
+  };
+  const dados: RequisitosCalculo = {
+    cicloId: "c", revisaoId: "r", cicloVersao: 2, revisaoVersao: 3, schemaVersao: 10, avaliacaoVersao: "requisitos-calculo-v3", somenteLeitura: false, aviso: "", declaracoes: [],
+    calculos: [{ motor: "CO2_FOSSIL", nome: "CO₂ fóssil", finalidade: "", cobertura: "DISPONIVEL", aplicabilidade: "APLICAVEL", situacaoDados: "SUFICIENTES", situacaoResultado: "NAO_CALCULADO", motivo: "", dependencias: [], consumidores: [],
+      requisitos: ["ETAPA_CO2", "RECORTE_CO2", "APLICACAO_CO2", "CONFIRMACAO_REGIONAL"].map(codigo => ({
+        id: codigo, codigo, rotulo: codigo === "CONFIRMACAO_REGIONAL" ? "Uso dos fatores regionais de erosão" : "Declaração de ocorrência", finalidade: "", unidade: "", baseTerritorial: "Ciclo", baseTemporal: "Ciclo", condicao: "", situacao: "DISPONIVEL", motivo: "",
+        origem: { tipo: "MANUAL", valor: codigo === "CONFIRMACAO_REGIONAL" ? "true" : "NAO_OCORREU", fonte: "Documento do Ciclo" }, consumidores: [], destino: { secao: "PARAMETROS", campo: "declaracao", etapaId: null, entradaId: null, talhaoId: null },
+      })),
+    }],
+  };
+  const html = renderToStaticMarkup(createElement(CalculosDoCiclo, { ciclo, contexto, consulta: { dados, erro: "", carregando: false, atualizar: () => undefined }, confirmado: true, aberto: true, somenteLeitura: false, onDestino: async () => undefined, onFechar: () => undefined }));
+  expect(html.match(/<b>Não ocorreu<\/b>/g)).toHaveLength(3);
+  expect(html).toContain("<b>Confirmado</b>");
+  expect(html).not.toContain("<b>NAO_OCORREU</b>");
+  expect(html).not.toContain("<b>true</b>");
+});

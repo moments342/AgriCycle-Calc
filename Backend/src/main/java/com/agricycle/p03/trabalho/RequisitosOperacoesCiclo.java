@@ -23,8 +23,10 @@ class RequisitosOperacoesCiclo {
             return new Avaliacao("INDETERMINADA", List.copyOf(itens));
         }
         medida(itens, null, "AREA", "Área do Ciclo", "area", documento.area(), Set.of("ha"), "Área usada para totais e produtividade.");
-        medida(itens, null, "PRODUCAO", "Produção do Ciclo", "producao", documento.producaoTotal(), Set.of("t", "kg"), "Produção total usada na normalização por produto; reaproveita a produção territorial quando declarada.");
-        if (documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA) {
+        boolean producaoDistribuida = documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA;
+        // A produção distribuída já valida a precisão por parcela; a soma não é um novo valor digitado.
+        medida(itens, null, "PRODUCAO", "Produção do Ciclo", "producao", documento.producaoTotal(), Set.of("t", "kg"), "Produção total usada na normalização por produto; reaproveita a produção territorial quando declarada.", !producaoDistribuida);
+        if (producaoDistribuida) {
             var r = itens.stream().filter(i -> "PRODUCAO".equals(i.codigo())).findFirst().orElseThrow();
             itens.set(itens.indexOf(r), new Requisito(r.id(), r.codigo(), r.rotulo(), r.finalidade(), r.unidade(), r.baseTerritorial(), r.baseTemporal(), r.condicao(), r.situacao(), r.motivo(), new Origem("DERIVADA", r.origem().valor(), "Produção declarada nos Talhões participantes"), r.consumidores(), r.destino()));
         }
@@ -75,7 +77,7 @@ class RequisitosOperacoesCiclo {
 
     private record Local(UUID id, String campo) { }
     private Local localizar(OperacoesCiclo bloco, Pendencia pendencia) {
-        String campo = pendencia.campo(), mensagem = pendencia.mensagem();
+        String campo = pendencia.campo();
         UUID id = null;
         String local = "modo";
         if (campo.startsWith("operacoes.resumo")) {
@@ -87,18 +89,16 @@ class RequisitosOperacoesCiclo {
             int indice = Integer.parseInt(campo.substring("operacoes.operacoes[".length(), fim));
             id = bloco.operacoes().get(indice).id();
             local = campo.substring(fim + 1).replaceFirst("^\\.", "");
-            if (local.isEmpty()) local = mensagem.contains("fonte") ? "fonte" : mensagem.contains("nome") ? "nomeOperacao" : mensagem.contains("Tier") ? "tier"
-                    : mensagem.contains("cultura alvo") ? "alvoAlocacao" : mensagem.contains("anos da operação") ? "anosOperacao" : mensagem.contains("fator de alocação manual") ? "fatorAlocacao"
-                    : mensagem.contains("Rendimento") ? "consumo.unidade" : "modoAlocacao";
+            if (local.isEmpty()) local = "nomeOperacao";
         } else if (campo.startsWith("operacoes.alocacao.culturas[")) {
             int fim = campo.indexOf(']');
             int indice = Integer.parseInt(campo.substring("operacoes.alocacao.culturas[".length(), fim));
             id = bloco.alocacao().culturas().get(indice).id();
             local = campo.substring(fim + 1).replaceFirst("^\\.", "");
-            if (local.isEmpty()) local = mensagem.contains("distribuição") ? "tratamento" : "nomeCultura";
+            if (local.isEmpty()) local = "nomeCultura";
         } else if (campo.startsWith("operacoes.alocacao")) {
             local = campo.equals("operacoes.alocacao") ? "alocacao" : campo.substring("operacoes.alocacao.".length());
-        }
+        } else if (campo.startsWith("operacoes.")) local = campo.substring("operacoes.".length());
         if (Set.of("consumo", "rendimento").contains(local)) local += ".valor";
         return new Local("modoAlocacao".equals(local) ? null : id, local);
     }
@@ -147,9 +147,12 @@ class RequisitosOperacoesCiclo {
         adicionar(itens, id, codigo, rotulo, campo, unidade, valor, condicao, situacao, "MANUAL", "Documento do Ciclo");
     }
     private void medida(List<Requisito> itens, UUID id, String codigo, String rotulo, String campo, Medida m, Set<String> unidades, String condicao) {
+        medida(itens, id, codigo, rotulo, campo, m, unidades, condicao, true);
+    }
+    private void medida(List<Requisito> itens, UUID id, String codigo, String rotulo, String campo, Medida m, Set<String> unidades, String condicao, boolean validarPrecisaoInformada) {
         numero(itens, id, codigo, rotulo, campo, m == null ? String.join(" ou ", new TreeSet<>(unidades)) : m.unidade(), m == null ? null : m.valor(), true, null, condicao);
         var n = m == null ? null : decimal(m.valor());
-        if (n != null && (!m.valor().matches("-?\\d+(\\.\\d+)?") || n.scale() > m.escala() || n.precision() - n.scale() > 18)) {
+        if (validarPrecisaoInformada && n != null && (!m.valor().matches("-?\\d+(\\.\\d+)?") || n.scale() > m.escala() || n.precision() - n.scale() > 18)) {
             var r = itens.get(itens.size() - 1);
             itens.set(itens.size() - 1, new Requisito(r.id(), r.codigo(), r.rotulo(), r.finalidade(), r.unidade(), r.baseTerritorial(), r.baseTemporal(), r.condicao(), "INVALIDO", "Confira a precisão: até 18 dígitos inteiros e " + m.escala() + " casas decimais, sem arredondar o valor salvo.", r.origem(), r.consumidores(), r.destino()));
         }
