@@ -124,5 +124,3 @@ test("migração explícita de erosão no schema11 conserva objeto iniciado e ex
   await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveAttribute("aria-invalid", "true"); expect(await f.resultados()).toHaveLength(0);
   expect((await f.ler()).documento.contextoCarbono).toEqual(atual.documento.contextoCarbono);
 });
-
-
