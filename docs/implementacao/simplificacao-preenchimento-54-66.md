@@ -17,17 +17,17 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | Ticket | Dependências diretas | Estado local | Evidência integrada |
 | --- | --- | --- | --- |
 | #54 — pH e mecanismo comum | — | Integrado em `2901bcd` | [12 critérios e validações](issue-54.md); backend 61 suítes/496 testes; frontend 141 testes, build e rodadas browser 84/9/33 |
-| #55 — solo, clima e nitrogênio | #54 | Aguardando fundação | Pendente |
+| #55 — solo, clima e nitrogênio | #54 | Disponível na fronteira | Pendente |
 | #56 — produção e frações | #54 | Em implementação isolada | Pendente |
-| #57 — aplicações e CO₂ fóssil | #54 | Aguardando fundação | Pendente |
+| #57 — aplicações e CO₂ fóssil | #54 | Disponível na fronteira | Pendente |
 | #58 — erosão e fósforo | #54 | Em implementação isolada | Pendente |
 | #59 — análises de metais | #56, #58 | Aguardando referências compartilhadas | Pendente |
-| #60 — taxa externa LUC | #54 | Aguardando fundação | Pendente |
-| #61 — queima | #54 | Aguardando fundação | Pendente |
-| #62 — operações e combustíveis | #54 | Aguardando fundação | Pendente |
-| #63 — PestLCI e resíduos | #54 | Aguardando fundação | Pendente |
-| #64 — Cálculos anteriores | #54 | Aguardando fundação | Pendente |
-| #65 — preparação da entrega | #54 | Aguardando fundação | Pendente |
+| #60 — taxa externa LUC | #54 | Disponível na fronteira | Pendente |
+| #61 — queima | #54 | Disponível na fronteira | Pendente |
+| #62 — operações e combustíveis | #54 | Disponível na fronteira | Pendente |
+| #63 — PestLCI e resíduos | #54 | Disponível na fronteira | Pendente |
+| #64 — Cálculos anteriores | #54 | Disponível na fronteira | Pendente |
+| #65 — preparação da entrega | #54 | Disponível na fronteira | Pendente |
 | #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Aguardando predecessores | Pendente |
 
 ## Baseline executado
