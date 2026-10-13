@@ -545,10 +545,11 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
     {!contexto && adaptacao?.phOrigem !== "POR_RECORTE" && snapshot.motor !== "PESTICIDAS_PESTLCI" && <p>pH e clima não participam destas aplicações.</p>}
     {adaptacao?.catalogoFertilizantesVersao && <p>Catálogo de fertilizantes: {adaptacao.catalogoFertilizantesVersao}.</p>}
     <p>Snapshot: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
-    {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Fontes dos metais e período anual">
-      <h4>Fontes dos metais e período anual</h4>
-      <p>Ano de referência: {adaptacao.anoReferencia || "não informado"} · fonte do período anual: {adaptacao.fontePeriodo || "não informada"}.</p>
-      <p>Fonte dos teores da colheita: {adaptacao.fonteTeorColheita || "não informada"}.</p>
+    {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Análises dos metais e período anual">
+      <h4>Análises dos metais e período anual</h4>
+      <p>Ano de referência: {adaptacao.anoReferencia || "não informado"} · base anual confirmada.</p>
+      {adaptacao.fontePeriodo && <p>Registro histórico do período: {adaptacao.fontePeriodo}.</p>}
+      {adaptacao.fonteTeorColheita && <p>Registro histórico dos teores da colheita: {adaptacao.fonteTeorColheita}.</p>}
       <p>Referência dos teores do solo: {adaptacao.fonteTeorSolo || "não informada"}.</p>
     </section>}
     {!!fontesCarbono.length && <section aria-label="Fontes de Carbono consideradas"><h4>Fontes de Carbono consideradas</h4><ul>{fontesCarbono.map((fonte, i) => <li key={`${fonte}-${i}`}>{fonte}</li>)}</ul></section>}
@@ -562,10 +563,10 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
       return <section key={`${a.entradaId}-${a.talhaoId || "ciclo"}`} aria-label={talhao ? `Aplicação normalizada em ${talhao}` : "Aplicação consolidada normalizada"}><h4>{tipo}{talhao ? ` · ${talhao}` : ""}</h4>
         {a.areaAtividadeHa != null && <p>Área da aplicação: {inteiro(a.areaAtividadeHa)} ha</p>}
         {"classificacao" in a && <p>Fonte de CO₂ fóssil: {rotuloCo2Fossil(a.classificacao)} · {a.fonteClassificacao}.</p>}
-        <p>Aplicação registrada · fonte: {fonteAplicacao(a)}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
+        <p>Aplicação registrada{snapshot.motor === "METAIS_PESADOS" ? ("fonteComposicao" in a && a.fonteComposicao ? ` · registro histórico: ${a.fonteComposicao}` : "") : ` · fonte: ${fonteAplicacao(a)}`}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
         {quantidadeOriginal(a) && <p>Quantidade original: {quantidadeOriginal(a)}</p>}
         {metais.quantidadeNaBaseTeor != null && <p>Quantidade na base do teor: {numero(metais.quantidadeNaBaseTeor)} {unidadeBaseTeor(metais.unidadeTeor)} · unidade do teor: {metais.unidadeTeor || "não informada"}.</p>}
-        {metais.unidadeTeor === "mg/kg MS" && metais.composicaoMetais?.fracaoMateriaSeca && <p>Matéria seca da aplicação: {metais.composicaoMetais.fracaoMateriaSeca.valor.replace(".", ",")} {unidadeOrigem(metais.composicaoMetais.fracaoMateriaSeca.unidade)} · fonte: {metais.composicaoMetais.fonteMateriaSeca || "Fonte pendente"}.</p>}
+        {metais.unidadeTeor === "mg/kg MS" && metais.composicaoMetais?.fracaoMateriaSeca && <p>Matéria seca da aplicação: {metais.composicaoMetais.fracaoMateriaSeca.valor.replace(".", ",")} {unidadeOrigem(metais.composicaoMetais.fracaoMateriaSeca.unidade)}{metais.composicaoMetais.fonteMateriaSeca ? ` · registro histórico: ${metais.composicaoMetais.fonteMateriaSeca}` : ""}.</p>}
         {metais.fonteComposicaoNpk && <p>Fonte da composição NPK original: {metais.fonteComposicaoNpk}.</p>}
         {metais.massaMetaisMgAno && <section aria-label="Massa de metais da aplicação"><h5>Massa de metais da aplicação</h5><ul>{Object.entries(metais.massaMetaisMgAno).map(([metal, valor]) => <li key={metal}>{metal.toUpperCase()}: {numero(valor)} mg/ano</li>)}</ul></section>}
         <dl>{Object.entries(valoresAplicacao(a)).map(([chave, valor]) => <div key={chave}><dt>{medidasAplicacao[chave] || rotuloCampo(chave)}</dt><dd>{numero(valor)}{unidadeCampo(chave)}</dd></div>)}</dl>

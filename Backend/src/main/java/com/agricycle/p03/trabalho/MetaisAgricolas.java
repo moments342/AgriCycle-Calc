@@ -3,7 +3,7 @@ package com.agricycle.p03.trabalho;
 import java.util.Set;
 import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 
-/** Teores declarados com fonte própria; nomes de produtos nunca fornecem concentrações. */
+/** Análises explícitas sem catálogo universal; fontes históricas são preservadas, sem exigência de citação. */
 @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 public record MetaisAgricolas(String anoReferencia, Boolean baseAnualConfirmada, String fontePeriodo, Teores teoresColheita) {
     public record Valores(String cd, String cu, String pb, String cr, String hg, String as) { }

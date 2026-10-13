@@ -1,6 +1,6 @@
 # Issue 55 — Solo, clima e contexto de nitrogênio
 
-13/10/2026 · Implementação local autorizada pela spec 53. Base `cc65a8d`; união com #58 (`9134a8d`) incorporada antes da validação. Sem publicação externa.
+13/10/2026 · Implementação local autorizada pela spec 53. Base `cc65a8d`; união com #58 (`9134a8d`) incorporada antes da validação. O tip de #59 (`48334f1`) também foi incorporado antes da entrega, preservando seus consumidores NPK, teores, assinaturas e relatório. Sem publicação externa.
 
 ## Comportamento entregue
 
@@ -48,3 +48,7 @@ Evidências em `.scratch/simplificacao-execucao/55/` do checkout principal. Exec
 A fixture HTTP de cópia histórica prepara uma Revisão oficial anterior em H2; observa a cópia, controles e imutabilidade pelos endpoints. A validação real de prontidão/finalização/cópia ocorre na suíte #56. O caso visual de referência ausente usa resposta pública de contexto sem fator como fixture de apresentação; ausência/invalidade reais do servidor são comprovadas no teste HTTP/H2, não inferidas dessa captura.
 
 `Frontend/node_modules` é uma junction para as dependências do checkout principal. A limpeza deve remover somente o vínculo. Os SHAs e o status limpo são entregues junto ao candidato; a coordenação mantém a publicação externa.
+
+## União final com #59
+
+O conflito no detalhe ambiental foi resolvido mantendo a linha já validada em #55: origem efetiva humanizada e referência histórica em consulta secundária. Isso também conserva a retirada de “Fonte pendente” exigida em #59. Os demais hunks de análises/ano/período/matéria seca de #59 foram preservados. A matriz reúne os dois contratos e seus relatórios; o relatório transversal da coordenação permanece como no tip integrado.

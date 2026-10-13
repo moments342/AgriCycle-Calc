@@ -68,7 +68,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var calculo = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "METAIS_PESADOS");
         assertThat(calculo.path("situacaoDados").asText()).isEqualTo("PENDENTES");
-        for (String campo : List.of("metais.baseAnualConfirmada", "metais.fontePeriodo", "metais.densidadeKgM3", "metais.fonteDensidade", "metais.fracaoMateriaSeca", "metais.fonteMateriaSeca", "metais.teores.fonte", "metais.teoresColheita.valores.as"))
+        for (String campo : List.of("metais.baseAnualConfirmada", "metais.densidadeKgM3", "metais.fracaoMateriaSeca", "metais.teoresColheita.valores.as"))
             assertThat(calculo.path("requisitos")).anySatisfy(r -> {
                 assertThat(r.path("destino").path("campo").asText()).isEqualTo(campo);
                 assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");

@@ -68,17 +68,14 @@ async function dadosMetais(page: Page, negativo = false) {
   await dadosErosao(page);
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
-  await page.getByLabel("Fonte da base de produção", { exact: true }).fill("Pesagem sintética anual");
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,5");
-  await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Análise sintética MS 50%");
+  await page.getByRole("region", { name: "Fatores de produção", exact: true }).getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
+  await page.getByLabel("Fração de matéria seca", { exact: true }).fill("0,5");
   await selecionarGrupoAmbiental(page, "Metais");
   await page.getByLabel("Ano de referência dos metais", { exact: true }).fill("2026");
   await page.getByRole("checkbox", { name: "Confirmo que os totais informados representam o ano de referência", exact: true }).check();
-  await page.getByLabel("Fonte do período anual", { exact: true }).fill("Totais anuais sintéticos de 2026");
   const colheita = page.locator(".mt-parameter-editor");
   for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) { await selecionarParametroAmbiental(page, `teoresColheita.valores.${metal.toLowerCase()}`); await colheita.getByLabel(`Teor de ${metal} (mg/kg MS)`, { exact: true }).fill(negativo && metal === "Cd" ? "1" : "0,1"); }
-  await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill("Laudo sintético da colheita");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
@@ -94,7 +91,6 @@ async function dadosMetais(page: Page, negativo = false) {
   await entrada.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
   let valor = 1;
   for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) await entrada.getByLabel(`Teor de ${metal} (mg/kg de produto)`, { exact: true }).fill(String(valor++));
-  await entrada.getByLabel("Fonte dos teores de metais", { exact: true }).fill("Laudo sintético do produto");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
 }
 
@@ -104,7 +100,7 @@ async function concluir(page: Page) {
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
-test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na retomada e prévia", async ({ page, request }, testInfo) => {
+test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citações na retomada e prévia", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
   const { email } = await preparar(request);
@@ -118,19 +114,16 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
-  await page.getByLabel("Fonte da base de produção", { exact: true }).fill(fontes.atividade);
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,85");
-  await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill(fontes.msColheita);
+  await page.getByRole("region", { name: "Fatores de produção", exact: true }).getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
+  await page.getByLabel("Fração de matéria seca", { exact: true }).fill("0,85");
   await selecionarGrupoAmbiental(page, "Metais");
   await page.getByLabel("Ano de referência dos metais", { exact: true }).fill("2026");
   await page.getByRole("checkbox", { name: "Confirmo que os totais informados representam o ano de referência", exact: true }).check();
-  await page.getByLabel("Fonte do período anual", { exact: true }).fill(fontes.atividade);
   const colheita = page.locator(".mt-parameter-editor");
   for (const [metal, valor] of Object.entries(entradas.colheita)) {
     await selecionarParametroAmbiental(page, `teoresColheita.valores.${metal}`);
     await colheita.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg MS)`, { exact: true }).fill(valor); }
-  await colheita.getByLabel("Fonte dos teores de metais da colheita", { exact: true }).fill(fontes.colheita);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
@@ -148,7 +141,6 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await mineral.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
   for (const [metal, valor] of Object.entries(entradas.mineral))
     await mineral.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg de produto)`, { exact: true }).fill(valor);
-  await mineral.getByLabel("Fonte dos teores de metais", { exact: true }).fill(fontes.mineral);
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const organico = page.getByRole("region", { name: "Entrada 2", exact: true });
@@ -163,10 +155,8 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
   await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
   await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("20");
-  await analise.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill(fontes.msOrganico);
   for (const [metal, valor] of Object.entries(entradas.organico))
     await analise.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg MS)`, { exact: true }).fill(valor);
-  await analise.getByLabel("Fonte dos teores de metais", { exact: true }).fill(fontes.organico);
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await analise.screenshot({ path: testInfo.outputPath(`bibliografia-formulario-${testInfo.project.name}.png`) });
@@ -175,13 +165,12 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Metais");
   await selecionarParametroAmbiental(page, "teoresColheita.valores.cd");
-  await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue(fontes.colheita);
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await expect(page.getByLabel("Fração manual de matéria seca (fração)", { exact: true })).toHaveValue("0,85");
+  await page.getByRole("region", { name: "Fatores de produção", exact: true }).getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
+  await expect(page.getByLabel("Fração de matéria seca", { exact: true })).toHaveValue("0,85");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "2. Fertilização de base", exact: true }).click();
-  await expect(page.getByLabel("Fonte dos teores de metais", { exact: true }).last()).toHaveValue(fontes.organico);
   await concluir(page);
   const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ });
   for (const [titulo, campo, unidade] of [
@@ -197,8 +186,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   }
   await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
-  for (const fonte of [fontes.mineral, fontes.organico, fontes.colheita, fontes.atividade, fontes.msOrganico, fontes.msColheita])
-    await expect(resultado).toContainText(fonte);
+  await expect(resultado).not.toContainText("Fonte pendente");
   await expect(page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ })).toContainText("0,409200 kg P/ano");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await resultado.screenshot({ path: testInfo.outputPath(`bibliografia-resultado-${testInfo.project.name}.png`) });
@@ -217,7 +205,6 @@ for (const negativo of [false, true]) {
       await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
       await expect(analise.getByRole("combobox", { name: "Unidade da fração", exact: true })).toHaveValue("%");
       await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");
-      await analise.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Laudo sintético MS do produto");
       await analise.getByLabel("Teor de Cd (mg/kg MS)", { exact: true }).fill("2");
       // 2000 kg × 50% × 2 mg/kg MS preserva os mesmos 2000 mg de Cd.
       await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
@@ -231,7 +218,6 @@ for (const negativo of [false, true]) {
     await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("1000");
     await selecionarGrupoAmbiental(page, "Metais");
     await selecionarParametroAmbiental(page, "teoresColheita.valores.cd");
-    await expect(page.getByLabel("Fonte dos teores de metais da colheita", { exact: true })).toHaveValue("Laudo sintético da colheita");
     await selecionarGrupoAmbiental(page, "Erosão e fósforo");
     await page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }).screenshot({ path: testInfo.outputPath(`erosao-${testInfo.project.name}.png`) });
     await concluir(page);
@@ -248,9 +234,6 @@ for (const negativo of [false, true]) {
     }
     if (!negativo) await expect(m.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
     await m.getByText("Origem e aplicações do resultado", { exact: true }).click();
-    await expect(m).toContainText("Laudo sintético do produto");
-    await expect(m).toContainText("Laudo sintético da colheita");
-    await expect(m).toContainText("Totais anuais sintéticos de 2026");
     await expect(m).toContainText("SP 35% / MG 65%");
     await expect(m).toContainText("1000 kg/ha");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

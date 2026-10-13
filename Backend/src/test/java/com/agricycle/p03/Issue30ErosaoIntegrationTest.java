@@ -191,13 +191,13 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void teorDeAplicacaoSemFonteMantemMetaisPendentes() throws Exception {
-        verificarPendenciaMetais((caso, entrada) -> entrada.withObject("metais").withObject("teores").put("fonte", ""), "teores de Urea");
+    void teorDeAplicacaoSemFontePermiteCalcularMetais() throws Exception {
+        verificarSemCitacao((caso, entrada) -> entrada.withObject("metais").withObject("teores").put("fonte", ""));
     }
 
     @Test
-    void teorDeColheitaSemFonteMantemMetaisPendentes() throws Exception {
-        verificarPendenciaMetais((caso, entrada) -> caso.documento().withObject("metais").withObject("teoresColheita").put("fonte", ""), "teores de colheita");
+    void teorDeColheitaSemFontePermiteCalcularMetais() throws Exception {
+        verificarSemCitacao((caso, entrada) -> caso.documento().withObject("metais").withObject("teoresColheita").put("fonte", ""));
     }
 
     @Test
@@ -226,8 +226,15 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void baseAnualConfirmadaSemFonteMantemMetaisPendentes() throws Exception {
-        verificarPendenciaMetais((caso, entrada) -> caso.documento().withObject("metais").put("fontePeriodo", ""), "referência anual");
+    void baseAnualConfirmadaSemFontePermiteCalcularMetais() throws Exception {
+        verificarSemCitacao((caso, entrada) -> caso.documento().withObject("metais").put("fontePeriodo", ""));
+    }
+
+    private void verificarSemCitacao(java.util.function.BiConsumer<Caso, ObjectNode> alterar) throws Exception {
+        var caso = preparar(); var entrada = configurarMetais(caso); alterar.accept(caso, entrada); salvar(caso);
+        var calculo = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "METAIS_PESADOS");
+        assertThat(calculo.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS").at("/resultado/soloAgricolaKgTalhaoAno/cd").decimalValue()).isEqualByComparingTo("0.001700");
     }
 
     private void verificarPendenciaMetais(java.util.function.BiConsumer<Caso, ObjectNode> alterar, String motivo) throws Exception {
@@ -237,7 +244,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var lote = concluir(caso);
         var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS");
         assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
-        assertThat(avaliacao.path("motivo").asText()).contains(motivo);
+        assertThat(avaliacao.path("motivo").asText()).containsIgnoringCase(motivo);
         assertThat(lote.path("snapshots")).noneMatch(snapshot -> "METAIS_PESADOS".equals(snapshot.path("motor").asText()));
         assertThat(previa(caso).path("contribuicoes")).noneMatch(contribuicao -> "METAIS_PESADOS".equals(contribuicao.path("motor").asText()));
     }

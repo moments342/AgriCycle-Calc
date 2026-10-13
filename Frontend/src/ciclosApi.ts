@@ -88,7 +88,7 @@ export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
 }
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
-export type TeoresMetais = { unidade: UnidadeTeoresMetais; fonte: string; valores: MetaisValores };
+export type TeoresMetais = { unidade: UnidadeTeoresMetais; fonte?: string; valores: MetaisValores };
 export type MetaisComposicao = { teores?: TeoresMetais; fracaoMateriaSeca?: Medida; fonteMateriaSeca?: string; densidadeKgM3?: Medida; fonteDensidade?: string };
 export type MetaisCiclo = { anoReferencia?: string; baseAnualConfirmada?: boolean; fontePeriodo?: string; teoresColheita?: TeoresMetais };
 export type TipoOcupacao = "CONSORCIO" | "AREAS_SEPARADAS";
