@@ -91,13 +91,13 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
         var separada = getOk(f.path + "/previa", f.token);
         assertThat(separada.path("subtotalValidado")).isEmpty();
         assertThat(separada.path("estimativaProvisoria")).hasSize(1);
-        assertThat(separada.path("contribuicoesExcluidas")).hasSize(2);
+        assertThat(separada.path("contribuicoesExcluidas")).hasSize(3);
         assertThat(separada.path("orientacoes")).anyMatch(o -> "SEM_CONTRIBUICOES_NUMERICAS".equals(o.asText()));
         banco.update("update ciclos set estado = 'RASCUNHO', versao = versao + 1 where id = ?", UUID.fromString(concluido.at("/ciclo/id").asText()));
         var desatualizada = getOk(f.path + "/previa", f.token);
         assertThat(desatualizada.path("contribuicoes")).isEmpty();
-        assertThat(desatualizada.path("historicoResultadosExcluidos")).hasSize(3);
-        assertThat(desatualizada.at("/contagens/motoresDESATUALIZADO").asInt()).isEqualTo(3);
+        assertThat(desatualizada.path("historicoResultadosExcluidos")).hasSize(4);
+        assertThat(desatualizada.at("/contagens/motoresDESATUALIZADO").asInt()).isEqualTo(4);
         assertThat(desatualizada.path("motores")).allSatisfy(m -> assertThat(m.has("snapshotAtual")).isFalse());
     }
     @Test

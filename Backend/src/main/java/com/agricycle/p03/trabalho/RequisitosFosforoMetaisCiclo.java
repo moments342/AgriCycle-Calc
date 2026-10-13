@@ -27,13 +27,12 @@ class RequisitosFosforoMetaisCiclo {
     Map<MotorCiclo, Avaliacao> avaliar(DocumentoAgricola doc, InventariosService.Revisao revisao) {
         List<Requisito> comuns = new ArrayList<>();
         var c = new Coleta(comuns, "PARAMETROS", "erosao.", null, null, null, COMPARTILHADOS);
-        if (doc.erosao() == null) c.dado("EROSAO_CONTEXTO", "Contexto compartilhado de erosão", "soloErodidoMedidoKgHaAno", "kg solo/ha/ano", "Medição ou fatores de erosão", "AUSENTE",
-                "Informe a medição, inclusive zero, ou confirme os fatores regionais. Este contexto alimenta fósforo e metais uma única vez.", "MANUAL", "", "");
         perfil(comuns, doc);
         List<Requisito> requisitosFosforo = new ArrayList<>();
         List<Requisito> requisitosMetais = new ArrayList<>(comuns);
         requisitosFosforo.addAll(comuns);
-        if (doc.erosao() != null) {
+        if (doc.erosao() == null) blocoErosao(requisitosFosforo, requisitosMetais, null, null, revisao);
+        else {
             if (doc.erosao().modo() == ModoFonte.CONSOLIDADA) blocoErosao(requisitosFosforo, requisitosMetais, doc.erosao().consolidada(), null, revisao);
             else {
                 var ids = doc.erosao().recortes().stream().map(ErosaoAgricola.Recorte::talhaoId).toList();
@@ -44,6 +43,11 @@ class RequisitosFosforoMetaisCiclo {
                 }
                 for (var id : doc.talhaoIds()) {
                     var recorte = doc.erosao().recortes().stream().filter(r -> id.equals(r.talhaoId())).findFirst().orElse(null);
+                    if (recorte == null) {
+                        var cobertura = new ArrayList<Requisito>();
+                        new Coleta(cobertura, "PARAMETROS", "erosao.", null, null, id, COMPARTILHADOS).dado("COBERTURA_EROSAO", "Erosão do Talhão participante", "modo", "", "Cobertura territorial explícita", "AUSENTE", "Inclua este Talhão na erosão distribuída; não será publicado subtotal.", "MANUAL", "", "");
+                        requisitosFosforo.addAll(cobertura); requisitosMetais.addAll(cobertura);
+                    }
                     blocoErosao(requisitosFosforo, requisitosMetais, recorte == null ? null : recorte.dados(), id, revisao);
                 }
             }
@@ -54,7 +58,7 @@ class RequisitosFosforoMetaisCiclo {
         aplicacoes(requisitosMetais, doc, revisao);
         conferirPreparacao(requisitosFosforo, "EROSAO_PREPARACAO", "Preparação do fósforo", "erosao.soloErodidoMedidoKgHaAno", () -> erosao.paraFosforo(erosao.planejar(doc, revisao)), COMPARTILHADOS);
         conferirPreparacao(requisitosMetais, "METAIS_PREPARACAO", "Preparação de metais", "metais.anoReferencia", () -> metais.planejar(doc, revisao, erosao.planejar(doc, revisao)), List.of("METAIS_PESADOS"));
-        return Map.of(MotorCiclo.FOSFORO_AGUA, new Avaliacao(doc.erosao() == null ? "INDETERMINADA" : "APLICAVEL", "Erosão compartilhada; resultado anual, sem rateio por dias.", List.copyOf(requisitosFosforo)),
+        return Map.of(MotorCiclo.FOSFORO_AGUA, new Avaliacao("APLICAVEL", "Erosão compartilhada; resultado anual, sem rateio por dias.", List.copyOf(requisitosFosforo)),
                 MotorCiclo.METAIS_PESADOS, new Avaliacao(doc.metais() == null ? "INDETERMINADA" : "APLICAVEL", "Seis elementos e compartimentos próprios. Dados suficientes não certificam equivalência analítica das fontes.", List.copyOf(requisitosMetais)));
     }
     private void colheita(List<Requisito> itens, DocumentoAgricola doc, InventariosService.Revisao revisao) {
@@ -170,11 +174,9 @@ class RequisitosFosforoMetaisCiclo {
     private void blocoErosao(List<Requisito> fosforo, List<Requisito> metais, ErosaoAgricola.Dados dados, UUID talhao, InventariosService.Revisao revisao) {
         List<Requisito> comuns = new ArrayList<>();
         var c = new Coleta(comuns, "PARAMETROS", "erosao.", null, null, talhao, COMPARTILHADOS);
-        if (dados == null) c.dado("EROSAO_CONTEXTO", "Contexto compartilhado de erosão", "soloErodidoMedidoKgHaAno", "kg solo/ha/ano", "Medição ou fatores de erosão", "AUSENTE", "Informe a medição ou confirme os fatores de erosão deste recorte.", "MANUAL", "", "");
-        else if (dados.soloErodidoMedidoKgHaAno() != null) campoErosao(c, dados.soloErodidoMedidoKgHaAno(), "soloErodidoMedidoKgHaAno", "Solo erodido medido", "kg solo/ha/ano", null, null, null, dados, revisao);
+        if (dados == null) dados = ErosaoAgricola.automaticos();
+        if (dados.usa("soloErodidoMedidoKgHaAno", dados.soloErodidoMedidoKgHaAno())) campoErosao(c, dados.soloErodidoMedidoKgHaAno(), "soloErodidoMedidoKgHaAno", "Solo erodido medido", "kg solo/ha/ano", null, null, null, dados, revisao);
         else {
-            boolean precisaRegional = dados.kErodibilidade() == null || dados.lsDeclividade() == null || dados.c1FatorCultura() == null || dados.c2FatorPreparoSolo() == null || dados.rErosividade() == null;
-            if (precisaRegional) c.dado("CONFIRMACAO_REGIONAL", "Uso dos fatores regionais de erosão", "fatoresRegionaisConfirmados", "", "Quando faltar qualquer fator manual de erosão", Boolean.TRUE.equals(dados.fatoresRegionaisConfirmados()) ? "DISPONIVEL" : "AUSENTE", "Confira e confirme explicitamente as referências da Revisão; consultar os valores não confirma seu uso.", "MANUAL", Objects.toString(dados.fatoresRegionaisConfirmados(), ""), revisao.contexto().path("origemFatores").asText());
             campoErosao(c, dados.kErodibilidade(), "kErodibilidade", "K de erodibilidade", "t h/MJ/mm", "erodibilityFactor", null, null, dados, revisao);
             campoErosao(c, dados.lsDeclividade(), "lsDeclividade", "LS da declividade", "fracao", "slopeFactor", null, null, dados, revisao);
             campoErosao(c, dados.c1FatorCultura(), "c1FatorCultura", "Fator de cultura C1", "fracao", "cropFactor", null, null, dados, revisao);
@@ -183,7 +185,6 @@ class RequisitosFosforoMetaisCiclo {
             campoErosao(c, dados.fatorPraticaConservacionista(), "fatorPraticaConservacionista", "Prática conservacionista", "fracao", null, "0.5", "E184", dados, revisao);
         }
         fosforo.addAll(comuns); metais.addAll(comuns);
-        if (dados == null) return;
         var p = new Coleta(fosforo, "PARAMETROS", "erosao.", null, null, talhao, List.of("FOSFORO_AGUA"));
         campoErosao(p, dados.teorFosforoTopsoilKgPKgSolo(), "teorFosforoTopsoilKgPKgSolo", "Teor de fósforo no solo", "kg P/kg solo", null, "0.00055", "E174", dados, revisao);
         campoErosao(p, dados.fatorEnriquecimentoFosforo(), "fatorEnriquecimentoFosforo", "Enriquecimento de fósforo", "fracao", null, "1.86", "E175", dados, revisao);
@@ -193,19 +194,8 @@ class RequisitosFosforoMetaisCiclo {
         campoErosao(m, dados.fatorErosaoMetais(), "fatorErosaoMetais", "Fração de erosão até a água", "fracao", null, "0.2", "D246", dados, revisao);
     }
     private void campoErosao(Coleta c, Medida medida, String campo, String rotulo, String unidade, String regional, String padrao, String celula, ErosaoAgricola.Dados dados, InventariosService.Revisao revisao) {
-        var origens = json.createArrayNode();
-        String tipo = medida != null ? "MANUAL" : regional != null ? "REGIONAL_CONGELADO" : "PADRAO_MODELO";
-        String valor = medida == null ? regional != null ? revisao.contexto().path("fatoresRegionais").path(regional).asText("") : padrao : medida.valor();
-        String fonte = medida != null ? dados.origens() == null ? "" : dados.origens().get(campo) : regional != null ? revisao.contexto().path("origemFatores").asText() : "WFLDB BR - Calc!" + celula;
-        String situacao = "DISPONIVEL", motivo = medida != null ? "Valor manual prevalece, inclusive zero; não exige redigitação de referência." : regional != null ? "Fator congelado na Revisão, utilizado somente após confirmação explícita." : "Padrão já previsto no modelo; pode ser substituído por valor manual com fonte.";
-        try {
-            BigDecimal numero = regional != null ? erosao.fator(medida, campo, regional, dados, revisao, origens)
-                    : padrao != null ? erosao.padrao(medida, campo, padrao, unidade, celula, dados, origens) : erosao.manual(medida, campo, dados, origens);
-            if (Set.of("teorFosforoTopsoilKgPKgSolo", "fracaoSoloErodidoChegaRio", "fatorErosaoMetais").contains(campo) && numero.compareTo(BigDecimal.ONE) > 0)
-                throw new IllegalArgumentException(rotulo + " deve estar entre zero e um.");
-        } catch (ApiException | IllegalArgumentException e) { situacao = vazio(valor) || medida == null && regional != null && !Boolean.TRUE.equals(dados.fatoresRegionaisConfirmados()) ? "AUSENTE" : "INVALIDO"; motivo = MensagemCalculo.de(e); }
-        c.dado("EROSAO_" + campo, rotulo, campo, unidade, "soloErodidoMedidoKgHaAno".equals(campo) ? "Medição com prioridade sobre todos os fatores" : regional != null ? "Sem medição de solo erodido" : "Parâmetro do modelo anual", situacao, motivo, tipo, valor, fonte);
-        if (medida != null) c.texto("FONTE_EROSAO_" + campo, "Fonte de " + rotulo.toLowerCase(Locale.ROOT), "origens." + campo, fonte, "Obrigatória para o valor manual utilizado.");
+        var fator = FatoresErosao.resolver(dados, campo, revisao.contexto());
+        c.dado("EROSAO_" + campo, rotulo, campo, fator.unidade(), "soloErodidoMedidoKgHaAno".equals(campo) ? "Medição com prioridade sobre todos os fatores" : regional != null ? "Sem medição de solo erodido" : "Parâmetro do modelo anual", fator.situacao(), fator.motivo(), fator.tipo(), fator.valor(), fator.fonte());
     }
     private void conferirPreparacao(List<Requisito> itens, String codigo, String rotulo, String campo, Runnable preparar, List<String> consumidores) {
         if (itens.stream().anyMatch(Requisito::pendente)) return;

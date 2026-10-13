@@ -134,6 +134,8 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = documento(ciclo, inventario);
         ObjectNode semente = entrada("Semente", "SEMENTE", "10", "kg/ha", "mineral", Map.of()); semente.remove("mineral");
         adicionarEtapa(documento, semente);
+        var erosao = documento.putObject("erosao").put("modo", "CONSOLIDADA"); erosao.putArray("recortes");
+        erosao.putObject("consolidada").set("soloErodidoMedidoKgHaAno", objectMapper.valueToTree(medida("", "kg solo/ha/ano")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(postResponse(caminho + "/conclusao", token, conclusao(2, 3)).getStatusCode().value()).isEqualTo(422);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
@@ -163,14 +165,15 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(resposta);
         var historico = getOk(caminho + "/resultados", token);
         assertThat(historico).hasSize(1);
-        assertThat(historico.get(0).path("snapshots")).hasSize(1);
+        assertThat(historico.get(0).path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
         var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(snapshot.path("erro").path("mensagem").asText()).contains("Cattle slurry");
         assertThat(snapshot.has("resultado")).isFalse();
         assertThat(historico.get(0).path("avaliacoes").get(0).path("decisao").asText()).isEqualTo("EXECUTADO");
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
-        assertThat(previa.path("contribuicoes")).isEmpty();
+        assertThat(previa.path("contribuicoes")).noneMatch(c -> "AMONIA".equals(c.path("motor").asText()));
+        assertThat(resultadoDoMotor(previa.path("motores"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(previa.path("bloqueiosPublicacao")).anySatisfy(v -> assertThat(v.asText()).isEqualTo("MOTOR_COM_ERRO"));
     }

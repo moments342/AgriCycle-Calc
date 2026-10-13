@@ -35,7 +35,7 @@ describe("estado de edição e confirmação independentes", () => {
     expect(erroMedidaParametro(undefined)).toBe("");
     expect(erroMedidaParametro(undefined, "Laudo")).toContain("Informe o número");
     expect(erroMedidaParametro({ valor: "0", unidade: "cm", escala: 6 }, "Laudo")).toBe("");
-    expect(estadoFonteErosao({ fatoresRegionaisConfirmados: true, kErodibilidade: { valor: "", unidade: "t h/MJ/mm", escala: 6 }, origens: { kErodibilidade: "Laudo" } })).toContain("fatores regionais confirmados · ajuste manual incompleto");
+    expect(estadoFonteErosao({ fatoresRegionaisConfirmados: true, kErodibilidade: { valor: "", unidade: "t h/MJ/mm", escala: 6 }, origens: { kErodibilidade: "Laudo" } })).toContain("Referências e ajustes selecionados · ajuste ativo pendente");
   });
   it("resolve a edição de fonte, unidade e metadados no parâmetro correspondente", () => {
     expect(correspondeParametro("contextoAmbiental.origens.profundidadeRaizM", "profundidadeRaizM")).toBe(true);

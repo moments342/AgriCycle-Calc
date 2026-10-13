@@ -89,8 +89,11 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
         assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
         // Receive com zero dias e duração positiva causa divisão por zero SOMENTE no comando de cálculo.
-        assertThat(postResponse(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
+        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var lote = getOk(f.path + "/resultados", f.token).get(0);
+        assertThat(resultadoDoMotor(lote.path("avaliacoes"), "OPERACOES_AGRICOLAS").path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(lote.path("snapshots")).noneMatch(s -> "OPERACOES_AGRICOLAS".equals(s.path("motor").asText()));
+        assertThat(resultadoDoMotor(lote.path("snapshots"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
     }
 
     @Test

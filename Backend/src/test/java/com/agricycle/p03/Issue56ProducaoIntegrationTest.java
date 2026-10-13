@@ -219,7 +219,13 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         var inventario = getOk(inventarioPath, caso.token());
         var copia = postOk(inventarioPath + "/revisoes", caso.token(), Map.of("origemRevisaoId", caso.revisaoId(), "versaoEsperada", inventario.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", caso.token()).path("ciclos").get(0);
-        assertThat(copiado.path("documento")).isEqualTo(salvo.path("documento"));
+        var documentoCopiado = (ObjectNode) copiado.path("documento").deepCopy();
+        assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/ativo").asBoolean()).isTrue();
+        assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/campos").toString()).isEqualTo("[\"soloErodidoMedidoKgHaAno\"]");
+        assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/camposConvertidos")).extracting(JsonNode::asText)
+                .containsExactly("soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais");
+        ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("personalizacao");
+        assertThat(documentoCopiado).isEqualTo(salvo.path("documento"));
         assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(copia.at("/revisao/contexto/catalogos")).isEqualTo(revisao.at("/contexto/catalogos"));
         assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();

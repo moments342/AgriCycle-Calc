@@ -50,7 +50,7 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
-        assertThat(previa.path("contribuicoes")).hasSize(6).allSatisfy(c -> {
+        assertThat(previa.path("contribuicoes")).filteredOn(c -> "DECLARADA".equals(c.path("natureza").asText())).hasSize(6).allSatisfy(c -> {
             assertThat(c.path("natureza").asText()).isEqualTo("DECLARADA");
             assertThat(c.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("25");
             assertThat(c.path("quantidadePorHa").decimalValue()).isEqualByComparingTo("12.5");
@@ -63,11 +63,11 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> b.asText().equals("LIMITE_RESIDUOS_LEGADO_EXCEDIDO"));
         assertThat(previa.at("/projecaoLegadaResiduos/quantidadeFluxos").asInt()).isEqualTo(6);
         assertThat(previa.at("/projecaoLegadaResiduos/bloqueios/0").asText()).isEqualTo("LIMITE_RESIDUOS_LEGADO_EXCEDIDO");
-        assertThat(getOk(f.path + "/resultados", f.token).get(0).path("snapshots")).isEmpty();
+        assertThat(getOk(f.path + "/resultados", f.token).get(0).path("snapshots")).hasSize(1).allSatisfy(s -> assertThat(s.path("motor").asText()).isEqualTo("FOSFORO_AGUA"));
         assertThat(getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token)).isEqualTo(previa);
     }
     @Test
-    void salvaConsultaEConcluiDeclaracaoGeradaSemSnapshotNemContribuicaoNumerica() throws Exception {
+    void salvaConsultaEConcluiDeclaracaoGeradaSemSnapshotOuContribuicaoDeResiduo() throws Exception {
         var f = preparar();
         ((ObjectNode) f.documento.at("/residuosSolidos/0")).remove("observacao");
         var comando = salvar(f.documento, 1);
@@ -80,15 +80,15 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(f.path + "/conclusao", f.token, concluir)).isEqualTo(concluido);
         assertThat(concluido.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
         var historico = getOk(f.path + "/resultados", f.token).get(0);
-        assertThat(historico.path("snapshots")).isEmpty();
+        assertThat(historico.path("snapshots")).hasSize(1).allSatisfy(s -> assertThat(s.path("motor").asText()).isEqualTo("FOSFORO_AGUA"));
         assertThat(historico.path("declaracoesAmbientais")).hasSize(1);
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(previa.path("declaracoesSemProjecao")).hasSize(1);
         assertThat(previa.at("/declaracoesSemProjecao/0/situacao").asText()).isEqualTo("SEM_PROJECAO_AMBIENTAL");
         assertThat(previa.at("/declaracoesSemProjecao/0").has("quantidadeAbsoluta")).isFalse();
-        assertThat(previa.path("contribuicoes")).isEmpty();
+        assertThat(previa.path("contribuicoes")).allSatisfy(c -> assertThat(c.path("motor").asText()).isEqualTo("FOSFORO_AGUA"));
         assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> b.asText().equals("MAPEAMENTO_RESIDUOS_PENDENTE"));
-        assertThat(previa.path("bloqueiosPublicacao")).anyMatch(b -> b.asText().equals("SEM_CONTRIBUICOES_NUMERICAS"));
+        assertThat(previa.path("bloqueiosPublicacao")).noneMatch(b -> b.asText().equals("SEM_CONTRIBUICOES_NUMERICAS"));
         assertThat(putResponse(f.path + "/documento", f.token, salvar(f.documento, 3)).getStatusCode().value()).isEqualTo(409);
     }
 

@@ -11,22 +11,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Seam HTTP do Documento salvo; os oráculos numéricos permanecem em Issue30ErosaoIntegrationTest. */
 class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
     @Test
-    void orientaErosaoAusenteESeisTeoresSemExecutarCalculos() throws Exception {
+    void orientaErosaoAutomaticaESeisTeoresSemExecutarCalculos() throws Exception {
         var caso = preparar(false);
         salvar(caso);
         var antes = getOk(caso.caminho(), caso.token());
         var diagnostico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
-        for (String motor : List.of("FOSFORO_AGUA", "METAIS_PESADOS")) {
-            var calculo = resultadoDoMotor(diagnostico.path("calculos"), motor);
-            assertThat(calculo.path("cobertura").asText()).isEqualTo("DISPONIVEL");
-            assertThat(calculo.path("situacaoDados").asText()).isEqualTo("PENDENTES");
-            assertThat(calculo.path("aplicabilidade").asText()).isEqualTo("INDETERMINADA");
-            assertThat(calculo.path("requisitos")).anySatisfy(r -> {
-                assertThat(r.path("codigo").asText()).isEqualTo("EROSAO_CONTEXTO");
-                assertThat(r.path("destino").path("secao").asText()).isEqualTo("PARAMETROS");
-                assertThat(r.path("consumidores")).hasSize(2);
-            });
-        }
+        var fosforo = resultadoDoMotor(diagnostico.path("calculos"), "FOSFORO_AGUA");
+        assertThat(fosforo.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(fosforo.path("aplicabilidade").asText()).isEqualTo("APLICAVEL");
+        assertThat(fosforo.path("requisitos")).noneMatch(r -> "CONFIRMACAO_REGIONAL".equals(r.path("codigo").asText()) || "EROSAO_CONTEXTO".equals(r.path("codigo").asText()));
         var metais = resultadoDoMotor(diagnostico.path("calculos"), "METAIS_PESADOS");
         for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as"))
             assertThat(metais.path("requisitos")).anySatisfy(r -> {
@@ -154,7 +147,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
             var calculo = resultadoDoMotor(calculos, motor);
             assertThat(calculo.path("situacaoDados").asText()).isEqualTo("PENDENTES");
             assertThat(calculo.path("requisitos")).anySatisfy(r -> {
-                assertThat(r.path("codigo").asText()).isEqualTo("EROSAO_CONTEXTO");
+                assertThat(r.path("codigo").asText()).isEqualTo("COBERTURA_EROSAO");
                 assertThat(r.path("destino").path("talhaoId")).isEqualTo(caso.documento().path("talhaoIds").get(1));
             });
         }

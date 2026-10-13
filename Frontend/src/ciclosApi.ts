@@ -59,6 +59,8 @@ export type QueimaAgricola = {
 };
 /** Fonte única de erosão compartilhada pelos motores de fósforo e metais pesados. */
 export type ErosaoDados = {
+  personalizacao?: { ativo: boolean; campos: string[]; camposConvertidos?: string[] };
+  camposNecessarios?: string[];
   fatoresRegionaisConfirmados?: boolean;
   soloErodidoMedidoKgHaAno?: Medida;
   kErodibilidade?: Medida;
@@ -76,6 +78,14 @@ export type ErosaoDados = {
 };
 export type ErosaoRecorte = { talhaoId: string; dados: ErosaoDados | null };
 export type ErosaoAgricola = { modo: ModoFonte; consolidada?: ErosaoDados | null; recortes: ErosaoRecorte[] };
+export const camposErosaoPersonalizados = ["soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais"];
+export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
+  const dados = documento.erosao?.modo === "DISTRIBUIDA" ? documento.erosao.recortes.map(r => r.dados) : [documento.erosao?.consolidada];
+  const ambiente = documento.contextoAmbiental;
+  const producaoConvertida = ambiente && "personalizacaoProducao" in ambiente && ambiente.personalizacaoProducao != null;
+  const producaoLegada = !producaoConvertida && (ambiente?.fracaoMateriaSecaManual !== undefined || documento.contextoCarbono?.fracaoCarbonoMateriaSeca !== undefined);
+  return documento.schemaVersao < 11 || producaoLegada || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
+}
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
 export type TeoresMetais = { unidade: UnidadeTeoresMetais; fonte: string; valores: MetaisValores };

@@ -54,8 +54,7 @@ class AtualidadeResultados {
                 assinatura.set("catalogos", contexto.path("catalogos"));
             }
             case "FOSFORO_AGUA", "METAIS_PESADOS" -> {
-                copiar(documento, entrada, "erosao");
-                fatores(contexto, assinatura, "erodibilityFactor", "slopeFactor", "cropFactor", "tillageFactor", "erosivityFactor");
+                entrada.set("erosaoEfetiva", erosaoConsumida(documento, contexto, motor));
                 if ("METAIS_PESADOS".equals(motor)) {
                     copiar(documento, entrada, "metais");
                     ambiente(documento, entrada, "baseProducao", "fracaoMateriaSecaManual");
@@ -114,6 +113,36 @@ class AtualidadeResultados {
         // A forma canônica é a mesma lida do banco (inclusive campos ausentes/null e decimais).
         try { return (ObjectNode) json.readTree(valor.toString()); }
         catch (com.fasterxml.jackson.core.JsonProcessingException erro) { throw new IllegalStateException(erro); }
+    }
+
+    private JsonNode erosaoConsumida(JsonNode documento, JsonNode contexto, String motor) {
+        var erosao = documento.path("erosao");
+        var resultado = json.createObjectNode().put("modo", erosao.path("modo").asText("CONSOLIDADA"));
+        var recortes = resultado.putArray("recortes");
+        if ("DISTRIBUIDA".equals(resultado.path("modo").asText())) {
+            for (var recorte : erosao.path("recortes")) {
+                var item = recortes.addObject(); item.set("talhaoId", recorte.path("talhaoId"));
+                item.set("fatores", erosaoDoRecorte(recorte.path("dados"), contexto, motor));
+            }
+        } else recortes.addObject().set("fatores", erosaoDoRecorte(erosao.path("consolidada"), contexto, motor));
+        return resultado;
+    }
+    private JsonNode erosaoDoRecorte(JsonNode valor, JsonNode contexto, String motor) {
+        ErosaoAgricola.Dados dados;
+        try { dados = valor.isObject() ? json.treeToValue(valor, ErosaoAgricola.Dados.class) : null; }
+        catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+        boolean medicao = FatoresErosao.ativo(dados, FatoresErosao.MEDICAO);
+        var fatores = json.createArrayNode();
+        for (var campo : FatoresErosao.CAMPOS) {
+            boolean exclusivoMetais = Set.of("fatorAcumulacaoMetais", "fatorErosaoMetais").contains(campo.nome());
+            boolean exclusivoFosforo = Set.of("teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio").contains(campo.nome());
+            if (exclusivoMetais && !"METAIS_PESADOS".equals(motor) || exclusivoFosforo && !"FOSFORO_AGUA".equals(motor)
+                    || medicao && !FatoresErosao.MEDICAO.equals(campo.nome()) && !exclusivoMetais && !exclusivoFosforo) continue;
+            var efetivo = FatoresErosao.resolver(dados, campo.nome(), contexto);
+            fatores.addObject().put("campo", efetivo.campo()).put("valor", efetivo.valor()).put("unidade", efetivo.unidade())
+                    .put("origem", efetivo.tipo()).put("versao", efetivo.versao()).put("situacao", efetivo.situacao());
+        }
+        return fatores;
     }
 
     private void ambiente(JsonNode documento, ObjectNode destino, String... campos) {

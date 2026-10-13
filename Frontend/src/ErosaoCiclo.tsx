@@ -1,12 +1,11 @@
-import { useContext, useEffect, useId, useRef, useState } from "react";
-import { ContextoEditorParametros, EditorParametros, erroMedidaParametro, valorParametro } from "./EditorParametros";
+import { useContext, useEffect, useState } from "react";
+import { ContextoEditorParametros, EditorParametros, valorParametro } from "./EditorParametros";
 import { Dialogo } from "./Organizacao";
-import { ConfirmarRemocao } from "./ConfirmarRemocao";
-import { CampoDecimal } from "./CampoDecimal";
+import { CampoDecimal, erroDecimal } from "./CampoDecimal";
+import { AjudaContextual } from "./AjudaContextual";
 import type { Inventario } from "./trabalhoApi";
 import type { DocumentoAgricola, ErosaoAgricola, ErosaoDados, Medida, ModoFonte } from "./ciclosApi";
-
-type CampoErosao = Exclude<keyof ErosaoDados, "origens" | "fatoresRegionaisConfirmados">;
+type CampoErosao = Exclude<keyof ErosaoDados, "origens" | "fatoresRegionaisConfirmados" | "personalizacao" | "camposNecessarios">;
 type DefinicaoCampo = { campo: CampoErosao; rotulo: string; unidade: string; grupo: "solo" | "fatores" | "fosforo" | "metais" };
 
 const definicoes: DefinicaoCampo[] = [
@@ -33,16 +32,6 @@ const nomesGrupo: Record<DefinicaoCampo["grupo"], string> = {
 
 const medida = (valor: string, unidade: string): Medida => ({ valor, unidade, escala: 6 });
 const textoUnidade = (unidade: string) => unidade === "fracao" ? "fração" : unidade;
-const temValor = (dados: ErosaoDados | null | undefined, campo: CampoErosao) => !!dados?.[campo]?.valor?.trim();
-const fonteDo = (dados: ErosaoDados | null | undefined, campo: CampoErosao) => dados?.origens?.[campo] ?? "";
-const temAjustes = (dados: ErosaoDados | null) => definicoes.some(({ campo }) => !!dados?.[campo]) || Object.values(dados?.origens ?? {}).some(Boolean);
-const estadoFonteBase = (dados: ErosaoDados | null | undefined) => dados?.fatoresRegionaisConfirmados
-  ? "fatores regionais confirmados" : temValor(dados, "soloErodidoMedidoKgHaAno")
-    ? "medição informada; confira o número e a fonte" : "fatores regionais ainda não confirmados";
-const erroCampo = (dados: ErosaoDados | null | undefined, campo: CampoErosao) => erroMedidaParametro(dados?.[campo], fonteDo(dados, campo), true,
-  ["teorFosforoTopsoilKgPKgSolo", "fracaoSoloErodidoChegaRio", "fatorErosaoMetais"].includes(campo) ? 1 : undefined);
-export const estadoFonteErosao = (dados: ErosaoDados | null | undefined) => `${estadoFonteBase(dados)}${definicoes.some(d => erroCampo(dados, d.campo)) ? " · ajuste manual incompleto" : ""}`;
-const estadoFonte = estadoFonteErosao;
 const referencias: Partial<Record<CampoErosao, { regional?: string; padrao?: string }>> = {
   kErodibilidade: { regional: "erodibilityFactor" }, lsDeclividade: { regional: "slopeFactor" },
   c1FatorCultura: { regional: "cropFactor" }, c2FatorPreparoSolo: { regional: "tillageFactor" },
@@ -50,185 +39,108 @@ const referencias: Partial<Record<CampoErosao, { regional?: string; padrao?: str
   teorFosforoTopsoilKgPKgSolo: { padrao: "0.00055" }, fatorEnriquecimentoFosforo: { padrao: "1.86" },
   fracaoSoloErodidoChegaRio: { padrao: "0.2" }, fatorAcumulacaoMetais: { padrao: "1.86" }, fatorErosaoMetais: { padrao: "0.2" },
 };
-
-function nomeTalhao(inventario: Inventario, talhaoId: string) {
-  return inventario.revisao.contexto.talhoes.find(talhao => talhao.id === talhaoId)?.nome ?? `Talhão fora do contexto (${talhaoId})`;
+const fracionario = (campo: CampoErosao) => ["teorFosforoTopsoilKgPKgSolo", "fracaoSoloErodidoChegaRio", "fatorErosaoMetais"].includes(campo);
+function modoErosao(dados?: ErosaoDados | null) {
+  const campos = definicoes.filter(d => dados?.[d.campo] !== undefined).map(d => d.campo);
+  return dados?.personalizacao ?? { ativo: campos.length > 0, campos, camposConvertidos: definicoes.map(d => d.campo) };
 }
-
-function ordenarRecortes(documento: DocumentoAgricola, erosao?: ErosaoAgricola) {
-  return [...new Set([...(documento.talhaoIds ?? []), ...(erosao?.recortes ?? []).map(recorte => recorte.talhaoId)])];
+function selecionado(dados: ErosaoDados | null | undefined, campo: CampoErosao) {
+  const modo = modoErosao(dados);
+  return modo.camposConvertidos && !modo.camposConvertidos.includes(campo) ? dados?.[campo] !== undefined : modo.ativo && modo.campos.includes(campo);
 }
+function referencia(inventario: Inventario, campo: CampoErosao) {
+  const ref = referencias[campo]; return ref?.regional ? inventario.revisao.contexto.fatoresRegionais[ref.regional] : ref?.padrao;
+}
+function referenciaInvalida(inventario: Inventario, campo: CampoErosao) {
+  return !!referencias[campo] && !!erroDecimal(referencia(inventario, campo) ?? "", { pendente: true, escala: 18, maximo: fracionario(campo) ? 1 : undefined });
+}
+function efetivo(dados: ErosaoDados | null | undefined, campo: CampoErosao, inventario: Inventario) {
+  const necessario = referenciaInvalida(inventario, campo) && dados?.camposNecessarios?.includes(campo);
+  if (selecionado(dados, campo) || necessario) return { valor: dados?.[campo]?.valor ?? "", origem: necessario && !selecionado(dados, campo) ? "Dado necessário" : "Ajuste ativo", erro: erroDecimal(dados?.[campo]?.valor ?? "", { pendente: true, escala: dados?.[campo]?.escala ?? 6, maximo: fracionario(campo) ? 1 : undefined }) };
+  if (campo === "soloErodidoMedidoKgHaAno") return { valor: "", origem: "Estimativa por fatores", erro: "" };
+  return { valor: referencia(inventario, campo) ?? "", origem: referencias[campo]?.regional ? "Referência regional" : "Padrão metodológico", erro: referenciaInvalida(inventario, campo) ? "Referência indisponível. Informe o dado necessário." : "" };
+}
+export function estadoFonteErosao(dados?: ErosaoDados | null) {
+  const medicao = selecionado(dados, "soloErodidoMedidoKgHaAno");
+  const pendente = definicoes.some(d => !(medicao && d.grupo === "fatores") && selecionado(dados, d.campo) && erroDecimal(dados?.[d.campo]?.valor ?? "", { pendente: true, escala: dados?.[d.campo]?.escala ?? 6, maximo: fracionario(d.campo) ? 1 : undefined }));
+  const estado = medicao ? dados?.soloErodidoMedidoKgHaAno?.valor?.trim() ? "Medição ativa de solo erodido" : "Medição ativa pendente" : modoErosao(dados).ativo ? "Referências e ajustes selecionados" : "Referências automáticas da Revisão";
+  return `${estado}${pendente ? " · ajuste ativo pendente" : ""}`;
+}
+function nomeTalhao(inventario: Inventario, id: string) { return inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome ?? `Talhão fora do contexto (${id})`; }
 
-export function ErosaoCiclo({ documento, inventario, alterar }: {
-  documento: DocumentoAgricola; inventario: Inventario; alterar: (proximo: DocumentoAgricola) => void;
-}) {
+export function ErosaoCiclo({ documento, inventario, alterar }: { documento: DocumentoAgricola; inventario: Inventario; alterar: (proximo: DocumentoAgricola) => void }) {
   const { destino, somenteLeitura } = useContext(ContextoEditorParametros);
   const [talhaoSelecionado, setTalhaoSelecionado] = useState<string>();
-  const erosao = documento.erosao;
-  const modo = erosao?.modo ?? "CONSOLIDADA";
-  const ids = ordenarRecortes(documento, erosao);
+  const [troca, setTroca] = useState<ModoFonte | null>(null);
+  const erosao = documento.erosao, modo = erosao?.modo ?? "CONSOLIDADA";
+  const ids = [...new Set([...(documento.talhaoIds ?? []), ...(erosao?.recortes ?? []).map(r => r.talhaoId)])];
   const talhaoAtivo = destino?.talhaoId && ids.includes(destino.talhaoId) ? destino.talhaoId : ids.includes(talhaoSelecionado ?? "") ? talhaoSelecionado : ids[0];
   useEffect(() => { if (destino?.talhaoId) setTalhaoSelecionado(destino.talhaoId); }, [destino?.talhaoId]);
-  const [troca, setTroca] = useState<ModoFonte | null>(null);
-
-  function atualizar(proximo: ErosaoAgricola) {
-    alterar({ ...documento, schemaVersao: Math.max(documento.schemaVersao, 7), erosao: proximo });
-  }
-
-  function editarConsolidada(dados: ErosaoDados) {
-    atualizar({ modo: "CONSOLIDADA", consolidada: dados, recortes: [] });
-  }
-
-  function editarRecorte(talhaoId: string, dados: ErosaoDados | null) {
-    const participantes = documento.talhaoIds ?? [];
-    const recortes = participantes.map(id => id === talhaoId
-      ? { talhaoId: id, dados }
-      : erosao?.recortes.find(recorte => recorte.talhaoId === id) ?? { talhaoId: id, dados: null });
-    atualizar({ modo: "DISTRIBUIDA", consolidada: null, recortes });
-  }
-
+  function atualizar(proximo: ErosaoAgricola) { alterar({ ...documento, schemaVersao: Math.max(documento.schemaVersao, 11), erosao: proximo }); }
+  function editarRecorte(talhaoId: string, dados: ErosaoDados) { atualizar({ modo: "DISTRIBUIDA", consolidada: null, recortes: documento.talhaoIds.map(id => id === talhaoId ? { talhaoId: id, dados } : erosao?.recortes.find(r => r.talhaoId === id) ?? { talhaoId: id, dados: null }) }); }
   function confirmarTroca() {
     if (!troca) return;
-    if (troca === "DISTRIBUIDA") atualizar({ modo: troca, consolidada: null, recortes: (documento.talhaoIds ?? []).map(talhaoId => ({ talhaoId, dados: null })) });
-    else atualizar({ modo: troca, consolidada: null, recortes: [] });
-    setTroca(null);
+    atualizar(troca === "DISTRIBUIDA" ? { modo: troca, consolidada: null, recortes: documento.talhaoIds.map(talhaoId => ({ talhaoId, dados: null })) } : { modo: troca, consolidada: null, recortes: [] }); setTroca(null);
   }
-
-  function limpar() {
-    const proximo = { ...documento };
-    delete proximo.erosao;
-    alterar(proximo);
-  }
-
   return <section className="mt-cycle-erosao" aria-label="Erosão e fósforo para água superficial">
-    <p>Uma medição com fonte, inclusive zero, tem prioridade sobre os fatores de erosão. Os valores são anuais; você também pode informar os fatores manualmente. Este contexto alimenta fósforo e metais pesados. Metais reutilizam a erosão mesmo quando o cálculo de fósforo está pendente.</p>
-    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão
-      <select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={event => { const proximo = event.target.value as ModoFonte; if (proximo !== modo) setTroca(proximo); }}>
-        <option value="CONSOLIDADA">Consolidada no Ciclo</option>
-        <option value="DISTRIBUIDA">Distribuída nos Talhões</option>
-      </select>
-    </label>}
-    {modo === "CONSOLIDADA" ? <DadosErosaoForm
-      dados={erosao?.consolidada ?? null}
-      onChange={dados => editarConsolidada(dados)}
-      onLimpar={limpar}
-      inventario={inventario}
-      prefixo="Ciclo consolidado"
-    /> : <section aria-label="Erosão por Talhão">
-      <p>Preencha cada Talhão; os valores não serão repartidos automaticamente.</p>
+    <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">
+      <span>Usa as referências regionais congeladas e os padrões metodológicos. Medição ativa de solo erodido, inclusive zero, prevalece sobre a estimativa por fatores. Não inventa uma medição.</span>
+      <span>Este contexto é compartilhado com metais. Um parâmetro exclusivo de fósforo não impede o cálculo de metais. Os resultados são anuais, sem rateio por dias.</span>
+      <span>Desativar mantém seleção, números e origens. Apagar um número mantém a pendência; Voltar ao automático retira somente o ajuste daquele campo.</span>
+      <span>Referências: {inventario.revisao.contexto.origemFatores} · versão {inventario.revisao.contexto.versaoRegional}.</span>
+    </AjudaContextual></div>
+    {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão<select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={e => { if (e.target.value !== modo) setTroca(e.target.value as ModoFonte); }}><option value="CONSOLIDADA">Consolidada no Ciclo</option><option value="DISTRIBUIDA">Distribuída nos Talhões</option></select></label>}
+    {modo === "CONSOLIDADA" ? <DadosErosaoForm dados={erosao?.consolidada ?? null} onChange={dados => atualizar({ modo, consolidada: dados, recortes: [] })} inventario={inventario} prefixo="Ciclo consolidado" /> : <section aria-label="Erosão por Talhão">
       {!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}
-      <nav className="mt-erosao-parcels" aria-label="Talhões da erosão">{ids.map(id => <button type="button" key={id} aria-current={id === talhaoAtivo ? "true" : undefined} onClick={() => setTalhaoSelecionado(id)}>
-        <strong>{nomeTalhao(inventario, id)}</strong><small>{estadoFonte(erosao?.recortes.find(r => r.talhaoId === id)?.dados)}</small>
-      </button>)}</nav>
-      {ids.filter(id => id === talhaoAtivo).map(talhaoId => {
-        const recorte = erosao?.recortes.find(item => item.talhaoId === talhaoId);
-        return <section className="mt-stage-parcel mt-erosao-parcel" data-talhao-id={talhaoId} aria-label={`Erosão em ${nomeTalhao(inventario, talhaoId)}`} key={talhaoId}>
-          {!documento.talhaoIds.includes(talhaoId) && <p>Este Talhão está fora dos participantes. Confira a seleção em Cultura e período.</p>}
-          <DadosErosaoForm
-            dados={recorte?.dados ?? null}
-            onChange={dados => editarRecorte(talhaoId, dados)}
-            onLimpar={() => editarRecorte(talhaoId, null)}
-            inventario={inventario}
-            prefixo={nomeTalhao(inventario, talhaoId)}
-          />
-        </section>;
-      })}
+      <nav className="mt-erosao-parcels" aria-label="Talhões da erosão">{ids.map(id => <button type="button" key={id} aria-current={id === talhaoAtivo ? "true" : undefined} onClick={() => setTalhaoSelecionado(id)}><strong>{nomeTalhao(inventario, id)}</strong><small>{estadoFonteErosao(erosao?.recortes.find(r => r.talhaoId === id)?.dados)}</small></button>)}</nav>
+      {ids.filter(id => id === talhaoAtivo).map(id => <section className="mt-stage-parcel mt-erosao-parcel" data-talhao-id={id} aria-label={`Erosão em ${nomeTalhao(inventario, id)}`} key={id}>
+        {!documento.talhaoIds.includes(id) && <p>Este Talhão está fora dos participantes. Confira a seleção em Cultura e período.</p>}
+        <DadosErosaoForm dados={erosao?.recortes.find(r => r.talhaoId === id)?.dados ?? null} onChange={dados => editarRecorte(id, dados)} inventario={inventario} prefixo={nomeTalhao(inventario, id)} />
+      </section>)}
     </section>}
-    {troca && <Dialogo titulo="Trocar fonte da erosão" ocupado={false} onFechar={() => setTroca(null)}>
-      <p>{troca === "DISTRIBUIDA"
-        ? "Os dados consolidados serão retirados. Preencha novamente cada Talhão; os valores não serão rateados automaticamente."
-        : "Os dados dos Talhões serão retirados. Informe uma nova fonte consolidada para o Ciclo."}</p>
-      <div className="mt-actions"><button onClick={() => setTroca(null)}>Manter fonte atual</button><button className="mt-primary" onClick={confirmarTroca}>Confirmar troca de fonte</button></div>
-    </Dialogo>}
+    {troca && <Dialogo titulo="Trocar fonte da erosão" ocupado={false} onFechar={() => setTroca(null)}><p>{troca === "DISTRIBUIDA" ? "Os dados consolidados serão retirados. Os valores não serão repartidos automaticamente; cada Talhão começa com as referências aplicáveis." : "Os dados dos Talhões serão retirados. O Ciclo começa com as referências consolidadas."}</p><div className="mt-actions"><button onClick={() => setTroca(null)}>Manter fonte atual</button><button className="mt-primary" onClick={confirmarTroca}>Confirmar troca de fonte</button></div></Dialogo>}
   </section>;
 }
-
 export const ErosaoCicloForm = ErosaoCiclo;
-
-function DadosErosaoForm({ dados, onChange, onLimpar, prefixo, inventario }: {
-  dados: ErosaoDados | null; onChange: (dados: ErosaoDados) => void; onLimpar: () => void; prefixo: string; inventario: Inventario;
-}) {
-  const { somenteLeitura } = useContext(ContextoEditorParametros);
-  const [confirmando, setConfirmando] = useState(false), [substituir, setSubstituir] = useState(false);
-  const acionador = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  function alterarMedida(campo: CampoErosao, valor: string) {
-    onChange({ ...dados, [campo]: { ...(dados?.[campo] ?? medida("", definicoes.find(d => d.campo === campo)!.unidade)), valor } });
+function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: ErosaoDados | null; onChange: (dados: ErosaoDados) => void; prefixo: string; inventario: Inventario }) {
+  const { somenteLeitura } = useContext(ContextoEditorParametros), modo = modoErosao(dados);
+  const medido = selecionado(dados, "soloErodidoMedidoKgHaAno");
+  function mudar(patch: Partial<ReturnType<typeof modoErosao>>) { onChange({ ...dados, personalizacao: { ...modo, ...patch, camposConvertidos: definicoes.map(d => d.campo) } }); }
+  function selecionar(campo: CampoErosao, usar: boolean) { mudar({ campos: usar ? [...new Set([...modo.campos, campo])] : modo.campos.filter(c => c !== campo) }); }
+  function alterarMedida(d: DefinicaoCampo, valor: string, necessario: boolean) {
+    onChange({ ...dados, personalizacao: { ...modo, camposConvertidos: definicoes.map(c => c.campo) }, [d.campo]: { ...(dados?.[d.campo] ?? medida("", d.unidade)), valor }, ...(necessario ? { camposNecessarios: [...new Set([...(dados?.camposNecessarios ?? []), d.campo])] } : {}) });
   }
-
-  function alterarFonte(campo: CampoErosao, fonte: string) {
-    const proximo = { ...(dados ?? {}) }, origens = { ...(proximo.origens ?? {}) };
-    if (fonte.trim()) origens[campo] = fonte;
-    else delete origens[campo];
-    if (Object.keys(origens).length) proximo.origens = origens;
-    else delete proximo.origens;
-    onChange(proximo);
+  const obrigatorios = definicoes.filter(d => referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores"));
+  function editor(d: DefinicaoCampo) {
+    const ajuste = selecionado(dados, d.campo), necessario = referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores");
+    const valor = efetivo(dados, d.campo, inventario);
+    return <div className="mt-erosao-field">
+      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span><AjudaContextual sobre={d.rotulo}><span>{d.grupo === "solo" ? "Medição explícita, inclusive zero, tem prioridade. Sem medição ativa, usa estimativa por fatores." : `${valor.origem}. Referência preservada: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Use vírgula ou ponto, até seis casas decimais. Apagar o número conserva unidade e origem e mantém a pendência do ajuste selecionado.</span></AjudaContextual></div>
+      {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(d.campo)} onChange={e => selecionar(d.campo, e.target.checked)} />Personalizar {d.rotulo}</label>}
+      {necessario && !ajuste && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
+      {ajuste || necessario ? <>
+        <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={necessario && !ajuste && !dados?.camposNecessarios?.includes(d.campo) ? "" : dados?.[d.campo]?.valor} escala={dados?.[d.campo]?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao automático."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
+        {ajuste && !somenteLeitura && <button type="button" onClick={() => selecionar(d.campo, false)}>Voltar ao automático</button>}
+        {medido && d.grupo === "fatores" && <p>Este fator não é consumido enquanto a medição de solo erodido estiver ativa.</p>}
+      </> : <p>{valor.origem}: {valor.valor ? `${valor.valor.replace(".", ",")} ${textoUnidade(d.unidade)}` : "sem medição ativa"}.</p>}
+    </div>;
   }
-
   return <>
-    <p className="mt-cycle-context-note">{prefixo}: {estadoFonte(dados)}.</p>
-    <div className="mt-actions mt-erosao-actions">
-      <button type="button" ref={acionador} data-requisito-campo="fatoresRegionaisConfirmados" onClick={() => { setSubstituir(false); setConfirmando(true); }}>{somenteLeitura ? "Consultar fatores regionais" : "Usar fatores regionais"}</button>
-      <span>Confira valores, origem e versão antes de confirmar.</span>
-    </div>
-    <EditorParametros nome="Parâmetros de erosão" ajuda="Confira a medição disponível ou consulte os fatores regionais acima. Você também pode ajustar os fatores manualmente. Esta organização não verifica a suficiência dos cálculos de erosão, fósforo ou metais."
-      parametros={definicoes.map(definicao => {
-        const valor = dados?.[definicao.campo], fonte = fonteDo(dados, definicao.campo), ref = referencias[definicao.campo];
-        const referencia = ref?.regional ? inventario.revisao.contexto.fatoresRegionais[ref.regional] : ref?.padrao;
-        const origem = ref?.regional ? `Referência regional · ${dados?.fatoresRegionaisConfirmados ? "confirmada" : "não confirmada"}` : ref?.padrao ? "Padrão metodológico implementado · WFLDB" : "Medição não informada";
-        return { id: definicao.campo, rotulo: definicao.rotulo, bloco: nomesGrupo[definicao.grupo], erro: erroCampo(dados, definicao.campo),
-          valor: valor || fonte ? valorParametro(valor, textoUnidade(definicao.unidade)) : referencia !== undefined ? `${String(referencia).replace(".", ",")} ${textoUnidade(definicao.unidade)}` : ref ? "Referência indisponível" : `Não informado ${textoUnidade(definicao.unidade)}`,
-          fonte: valor || fonte ? `Ajuste manual · ${fonte || "Fonte pendente"}` : origem,
-          editor: <div className="mt-erosao-field">
-            <p>{valor || fonte ? "Ajuste manual. Apagar o número conserva unidade e fonte." : origem + ". Abrir este editor não adota a referência."}</p>
-            {ref && <p>Referência para consulta: {referencia === undefined ? "indisponível" : String(referencia).replace(".", ",")} {textoUnidade(definicao.unidade)} · {ref.regional ? "regional da Revisão" : "padrão WFLDB"}.</p>}
-            <CampoDecimal nome={`${definicao.rotulo} (${textoUnidade(definicao.unidade)})`} campo={definicao.campo} valor={valor?.valor} escala={valor?.escala ?? 6} pendente={!!valor || !!fonte}
-              maximo={["teorFosforoTopsoilKgPKgSolo", "fracaoSoloErodidoChegaRio", "fatorErosaoMetais"].includes(definicao.campo) ? 1 : undefined}
-              alterar={numero => alterarMedida(definicao.campo, numero)} />
-            <label>Fonte de {definicao.rotulo.toLocaleLowerCase()}<input data-requisito-campo={`origens.${definicao.campo}`} maxLength={400} value={fonte} required={!!valor?.valor?.trim()}
-              aria-invalid={!!valor?.valor?.trim() && !fonte.trim() || undefined} aria-describedby={!!valor?.valor?.trim() && !fonte.trim() ? `${id}-${definicao.campo}-fonte` : undefined}
-              onChange={event => alterarFonte(definicao.campo, event.target.value)} /></label>
-            {!!valor?.valor?.trim() && !fonte.trim() && <small className="mt-field-error" id={`${id}-${definicao.campo}-fonte`}>Informe a fonte de {definicao.rotulo.toLocaleLowerCase()}.</small>}
-          </div> };
-      })} />
-    <details className="mt-erosao-references"><summary>Consultar todos os valores, unidades e origens</summary>
-      <ul>{definicoes.map(d => { const ref = referencias[d.campo], valor = ref?.regional ? inventario.revisao.contexto.fatoresRegionais[ref.regional] : ref?.padrao;
-        return <li key={d.campo}><strong>{d.rotulo}</strong>: {dados?.[d.campo] || fonteDo(dados, d.campo) ? <>{valorParametro(dados?.[d.campo], textoUnidade(d.unidade))} · Ajuste manual · {fonteDo(dados, d.campo) || "Fonte pendente"}</> : <>{valor === undefined ? "Não informado" : String(valor).replace(".", ",")} {textoUnidade(d.unidade)} · {ref?.regional ? "Referência regional da Revisão" : ref?.padrao ? "Padrão metodológico implementado · WFLDB" : "Medição"}</>}</li>;
-      })}</ul>
-      <p>{inventario.revisao.contexto.origemFatores} · Versão {inventario.revisao.contexto.versaoRegional}. Consultar não confirma o uso regional.</p>
-    </details>
-    {!somenteLeitura && dados && <ConfirmarRemocao rotulo="Limpar contexto de erosão" confirmacao="Confirmar limpeza da erosão" focoAposRemover={acionador}
-      descricao={`As medidas, unidades, fontes e a confirmação regional de ${prefixo} serão removidas deste rascunho. A remoção será salva automaticamente.`} onRemover={onLimpar} />}
-    {confirmando && <Dialogo titulo="Confirmar fatores regionais de erosão" ocupado={false} onFechar={() => setConfirmando(false)} retornarFoco={() => acionador.current}>
-      <p>Confira as referências salvas nesta Revisão para {prefixo}. A confirmação autoriza o uso dos fatores regionais que faltam; dados manuais incompletos continuam pendentes.</p>
-      {!somenteLeitura && temAjustes(dados) && <label className="mt-check"><input type="checkbox" checked={substituir} onChange={event => setSubstituir(event.target.checked)} />Substituir também as medidas e fontes manuais pelas referências</label>}
-      {substituir && <p className="mt-cycle-pending">As medidas e fontes manuais deste bloco serão removidas ao confirmar.</p>}
-      <ul className="mt-erosao-references">{definicoes.filter(d => d.campo !== "soloErodidoMedidoKgHaAno").map(d => {
-        const manual = !substituir && dados?.[d.campo];
-        const ref = referencias[d.campo]!;
-        const valor = manual ? manual.valor || "Número pendente" : ref.regional ? inventario.revisao.contexto.fatoresRegionais[ref.regional] ?? "Indisponível" : ref.padrao!;
-        const fonte = manual ? fonteDo(dados, d.campo) || "Fonte pendente" : ref.regional
-          ? "Referência regional da Revisão" : "Padrão metodológico implementado · WFLDB";
-        return <li key={d.campo}><strong>{d.rotulo}</strong>: {String(valor).replace(".", ",")} {textoUnidade(d.unidade)}<br /><small>{fonte}</small></li>;
-      })}</ul>
-      <details><summary>Fonte e versão das referências regionais</summary><p>{inventario.revisao.contexto.fazenda.regiao.nome}</p>
-        <p className="mt-erosao-reference-source">{inventario.revisao.contexto.origemFatores || "Fonte regional indisponível"}<br />Versão: {inventario.revisao.contexto.versaoRegional}</p></details>
-      {!substituir && dados?.soloErodidoMedidoKgHaAno && <p>A medição de solo erodido será mantida e tem prioridade sobre os fatores de erosão. Se o número estiver vazio, continuará pendente.</p>}
-      <div className="mt-actions"><button type="button" onClick={() => setConfirmando(false)}>Manter dados</button>
-        {!somenteLeitura && <button type="button" className="mt-primary" onClick={() => { onChange({ ...(substituir ? {} : dados), fatoresRegionaisConfirmados: true }); setConfirmando(false); }}>Confirmar fatores regionais</button>}</div>
-    </Dialogo>}
+    <p className="mt-cycle-context-note">{prefixo}: {estadoFonteErosao(dados)}.</p>
+    {!somenteLeitura && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
+    {modo.ativo ? <EditorParametros nome="Parâmetros de erosão" recolherOrientacao parametros={definicoes.map(d => {
+      const valor = efetivo(dados, d.campo, inventario);
+      return { id: d.campo, rotulo: d.rotulo, bloco: nomesGrupo[d.grupo], valor: valor.valor ? `${valor.valor.replace(".", ",")} ${textoUnidade(d.unidade)}` : d.grupo === "solo" && !medido ? "Sem medição ativa" : "Não informado", fonte: valor.origem, erro: medido && d.grupo === "fatores" ? "" : valor.erro, editor: editor(d) };
+    })} /> : <>
+      {obrigatorios.map(d => <section key={d.campo} aria-label={`Dado necessário: ${d.rotulo}`}><strong>{d.rotulo}</strong>{editor(d)}</section>)}
+      <details className="mt-erosao-references"><summary>Consultar fatores efetivos</summary><ul>{definicoes.filter(d => d.grupo !== "solo").map(d => { const v = efetivo(dados, d.campo, inventario); return <li key={d.campo}><strong>{d.rotulo}</strong>: {v.erro || `${v.valor.replace(".", ",")} ${textoUnidade(d.unidade)} · ${v.origem}`}</li>; })}</ul></details>
+    </>}
+    {dados && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{definicoes.filter(d => dados[d.campo] || dados.origens?.[d.campo]).map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
   </>;
 }
-
 export function ResumoErosaoCiclo({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {
   const erosao = documento.erosao;
-  if (!erosao) return <p>Erosão ainda não informada.</p>;
-  const dados = erosao.modo === "CONSOLIDADA" ? [{ nome: "Ciclo consolidado", dados: erosao.consolidada }] : erosao.recortes.map(recorte => ({ nome: nomeTalhao(inventario, recorte.talhaoId), dados: recorte.dados }));
-  return <ul>{dados.map(item => <li key={item.nome}><strong>{item.nome}</strong>: {!item.dados ? "Pendente" : estadoFonte(item.dados)}
-    {item.dados && <ul>{definicoes.filter(definicao => item.dados?.[definicao.campo] || fonteDo(item.dados, definicao.campo)).map(definicao => <li key={definicao.campo}>{definicao.rotulo}: {item.dados?.[definicao.campo]?.valor?.replace(".", ",") || "Número pendente"} {textoUnidade(item.dados?.[definicao.campo]?.unidade ?? definicao.unidade)} · {fonteDo(item.dados, definicao.campo) || "Fonte pendente"}</li>)}</ul>}
-  </li>)}</ul>;
+  const recortes = !erosao || erosao.modo === "CONSOLIDADA" ? [{ nome: "Ciclo consolidado", dados: erosao?.consolidada }] : erosao.recortes.map(r => ({ nome: nomeTalhao(inventario, r.talhaoId), dados: r.dados }));
+  return <ul>{recortes.map(r => <li key={r.nome}><strong>{r.nome}</strong>: {estadoFonteErosao(r.dados)}<ul>{definicoes.filter(d => d.grupo !== "fatores" || !selecionado(r.dados, "soloErodidoMedidoKgHaAno")).map(d => { const v = efetivo(r.dados, d.campo, inventario); if (!v.valor && !v.erro) return null; return <li key={d.campo}>{d.rotulo}: {v.erro || `${v.valor.replace(".", ",")} ${textoUnidade(d.unidade)}`} · {v.origem}</li>; })}</ul></li>)}</ul>;
 }
-
-export function dadosErosaoVazios(): ErosaoDados {
-  return {};
-}
+export function dadosErosaoVazios(): ErosaoDados { return { personalizacao: { ativo: false, campos: [], camposConvertidos: definicoes.map(d => d.campo) } }; }
