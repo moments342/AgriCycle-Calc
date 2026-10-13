@@ -68,25 +68,11 @@ final class DadosNitrogenioCiclo {
 
     static Campo campoComRegional(JsonNode revisao, String revisaoNome, String legadoNome, String fator,
                                    String unidade, Map<String, String> origens) {
-        JsonNode manual = primeiro(revisao.path(revisaoNome), revisao.path(legadoNome));
-        Campo valor = opcionalMedida(manual, legadoNome, Set.of(unidade), origens);
-        if (valor != null) return valor.comOrigem("AJUSTE_REVISAO");
-        String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(legadoNome) + " ou confira a referência regional salva na Revisão.");
-        return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
+        return FatoresSoloNitrogenio.chuva(revisao).exigir();
     }
-
     static Campo campoSoloComRegional(Escopo escopo, JsonNode revisao, JsonNode ambiente, String campo,
                                        String fator, String unidade, Map<String, String> origens) {
-        JsonNode soloTalhao = escopo.soloTalhao() == null ? JsonNodeFactory.instance.missingNode() : escopo.soloTalhao();
-        JsonNode soloRevisao = revisao.path("solo");
-        JsonNode manual = primeiro(soloTalhao.path(campo), soloRevisao.path(campo), revisao.path(campo), ambiente.path(campo));
-        Campo valor = opcionalMedida(manual, campo, Set.of(unidade), origens);
-        if (valor != null) return valor.comOrigem(manual == soloTalhao.path(campo) ? "AJUSTE_TALHAO"
-                : manual == ambiente.path(campo) ? "MANUAL" : "AJUSTE_REVISAO");
-        String regional = fatorRegional(revisao, fator);
-        if (regional == null) throw bloquear("Informe " + RotulosCampos.nome(campo) + " nos dados de solo ou confira a referência regional salva na Revisão.");
-        return new Campo(decimalRegional(regional, fator), unidade, "REGIONAL_FATOR_CONGELADO:" + fator);
+        return FatoresSoloNitrogenio.solo(escopo.soloTalhao(), revisao, campo, fator, unidade).exigir();
     }
 
     static String fatorRegional(JsonNode revisao, String chave) {
@@ -108,13 +94,12 @@ final class DadosNitrogenioCiclo {
 
     static Campo obrigatorioMedida(JsonNode node, String nome, Set<String> unidades, Map<String, String> origens) {
         Campo valor = opcionalMedida(node, nome, unidades, origens);
-        if (valor == null) throw bloquear("Informe " + nome + " com valor, unidade e fonte antes de calcular Nitrate Leaching.");
+        if (valor == null) throw bloquear("Informe " + nome + " com valor e unidade antes de calcular Nitrate Leaching.");
         return valor;
     }
 
     static Campo opcionalMedida(JsonNode node, String nome, Set<String> unidades, Map<String, String> origens) {
         Campo campo = valorMedida(node, nome, unidades, origens);
-        if (campo != null && campo.fonte().isBlank()) throw bloquear("Informe a fonte de " + nome + ".");
         return campo;
     }
 

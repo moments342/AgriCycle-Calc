@@ -216,10 +216,7 @@ class AdaptadorNitrogenioCiclo {
         Campo fracaoSeca = secaEfetiva.manual() ? new Campo(seca, "fracao", secaEfetiva.fonte()).comOrigem(secaEfetiva.origem()) : null;
         Campo removida = obrigatorioMedida(ambiente.path("fracaoResiduosRemovida"), "fracaoResiduosRemovida", Set.of("fracao", "%"), origensAmbientais);
         Campo areaQueimada = campoAreaQueimada(ambiente, queima, origensAmbientais);
-        Campo renovadaInformada = opcionalMedida(ambiente.path("fracaoAreaRenovadaAnualmente"), "fracaoAreaRenovadaAnualmente", Set.of("fracao", "%"), origensAmbientais);
-        Campo renovada = renovadaInformada == null
-                ? new Campo(BigDecimal.ONE, "fracao", "PADRAO_MODELO:N2O_AR_E133=1")
-                : renovadaInformada;
+        Campo renovada = FatoresSoloNitrogenio.renovacao(ambiente).exigir();
         Campo perdaC = obrigatorioMedida(ambiente.path("perdaCarbonoSoloTC"), "perdaCarbonoSoloTC", Set.of("t C", "t C/ha", "kg C", "kg C/ha"), origensAmbientais);
         exigirExtensivoDistribuido(perdaC, escopo, "perdaCarbonoSoloTC");
         Campo cn = opcionalMedida(ambiente.path("relacaoCnMateriaOrganicaSolo"), "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), origensAmbientais);

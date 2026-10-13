@@ -45,9 +45,12 @@ class AtualidadeResultados {
                     copiar(documento.path("contextoAmbiental"), ambiental, "areaSoloOrganicoHa", "tipoSoloOrganico");
                     copiar(documento.path("contextoAmbiental").path("origens"), (ObjectNode) ambiental.path("origens"), "areaSoloOrganicoHa", "tipoSoloOrganico");
                 }
-                copiar(contexto, assinatura, "precipitacao", "baseProducao", "origens");
-                solos(documento, contexto, assinatura, "teorArgilaPercentual", "carbonoOrganicoSolo");
-                fatores(contexto, assinatura, "precipitationFactor", "clayContent", "corg");
+                copiar(contexto, assinatura, "baseProducao");
+                var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
+                ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
+                ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"));
+                assinatura.set("soloNitrogenioEfetivo", soloNitrogenioConsumido(documento, contexto));
+                decisaoSolo(assinatura.putObject("renovacaoEfetiva"), FatoresSoloNitrogenio.renovacao(documento.path("contextoAmbiental")), contexto);
                 assinatura.set("catalogos", contexto.path("catalogos"));
             }
             case "FOSFORO_AGUA", "METAIS_PESADOS" -> {
@@ -194,6 +197,26 @@ class AtualidadeResultados {
     private void phAssinatura(ObjectNode item, FatoresEfetivos.Efetivo ph, JsonNode contexto) {
         item.put("valor", ph.valorCanonico()).put("unidade", ph.unidade()).put("origem", ph.tipo()).put("escopo", ph.escopo()).put("disponibilidade", ph.disponibilidade());
         if (!ph.manual()) item.set("versaoRegional", contexto.path("versaoRegional"));
+    }
+    private JsonNode soloNitrogenioConsumido(JsonNode documento, JsonNode contexto) {
+        var valores = json.createArrayNode();
+        boolean distribuido = DadosNitrogenioCiclo.escoposDistribuidos(DocumentoAgricola.ler(json, documento));
+        if (distribuido) for (var id : documento.path("talhaoIds")) {
+            JsonNode solo = null;
+            for (var t : contexto.path("talhoes")) if (id.equals(t.path("id"))) solo = t.path("solo");
+            soloAssinatura(valores.addObject().put("talhaoId", id.asText()), solo, contexto);
+        }
+        else soloAssinatura(valores.addObject().put("escopo", "CICLO_CONSOLIDADO"), null, contexto);
+        return valores;
+    }
+    private void soloAssinatura(ObjectNode alvo, JsonNode solo, JsonNode contexto) {
+        decisaoSolo(alvo.putObject("precipitacao"), FatoresSoloNitrogenio.chuva(contexto), contexto);
+        decisaoSolo(alvo.putObject("argila"), FatoresSoloNitrogenio.solo(solo, contexto, "teorArgilaPercentual", "clayContent", "%"), contexto);
+        decisaoSolo(alvo.putObject("carbono"), FatoresSoloNitrogenio.solo(solo, contexto, "carbonoOrganicoSolo", "corg", "t C/ha"), contexto);
+    }
+    private void decisaoSolo(ObjectNode alvo, FatoresSoloNitrogenio.Decisao d, JsonNode contexto) {
+        alvo.put("valor", d.canonico()).put("unidade", d.unidade()).put("origem", d.origem()).put("disponibilidade", d.disponibilidade());
+        if ("REGIONAL_CONGELADO".equals(d.origem())) alvo.set("versaoRegional", contexto.path("versaoRegional"));
     }
     private void fracaoAssinatura(ObjectNode item, FatoresProducao.Decisao fracao, JsonNode contexto) {
         item.put("valor", fracao.canonico()).put("unidade", fracao.unidade()).put("origem", fracao.origem()).put("escopo", "CICLO").put("disponibilidade", fracao.disponibilidade());

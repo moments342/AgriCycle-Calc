@@ -23,6 +23,7 @@ export type ContextoCarbonoCiclo = {
 /** Campos ambientais genuínos do Ciclo, preservados com unidade e origem. */
 export type ContextoAmbientalCiclo = {
   personalizacaoProducao?: PersonalizacaoFatores;
+  personalizacaoNitrogenio?: PersonalizacaoFatores;
   irrigacaoMmAno?: Medida;
   profundidadeRaizM?: Medida;
   nitrogenioAbsorvidoCulturaKgNHa?: Medida;

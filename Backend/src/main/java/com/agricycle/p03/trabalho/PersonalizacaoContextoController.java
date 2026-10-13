@@ -22,8 +22,12 @@ public class PersonalizacaoContextoController {
     }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     // Ausência mantém o backup; null explícito ou texto vazio limpa somente o número.
-    public record AjustePh(com.fasterxml.jackson.databind.JsonNode ph, @Size(max = 240) String fonte, @NotNull PersonalizacaoFatores personalizacao) { }
+    public record AjustePh(com.fasterxml.jackson.databind.JsonNode ph, @Size(max = 240) String fonte, PersonalizacaoFatores personalizacao,
+        com.fasterxml.jackson.databind.JsonNode teorArgilaPercentual, com.fasterxml.jackson.databind.JsonNode carbonoOrganicoSolo,
+        PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios) { }
     public record PhTalhao(@NotNull UUID talhaoId, @NotNull @Valid AjustePh solo) { }
-    public record Salvar(@NotNull Integer schemaVersao, @Valid AjustePh solo, @Size(max = 1000) List<@NotNull @Valid PhTalhao> solosTalhoes,
+    public record Salvar(@NotNull Integer schemaVersao, @Valid AjustePh solo,
+        com.fasterxml.jackson.databind.JsonNode precipitacao, PersonalizacaoFatores personalizacaoPrecipitacao,
+        com.fasterxml.jackson.databind.JsonNode precipitacaoNecessaria, @Size(max = 1000) List<@NotNull @Valid PhTalhao> solosTalhoes,
                          @NotNull @Positive Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 }

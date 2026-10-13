@@ -1,0 +1,52 @@
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+const backend="http://127.0.0.1:18081";
+test.use({hasTouch:true});
+async function preparar(request:APIRequestContext){
+ async function post(path:string,data:unknown,token?:string){const r=await request.post(`${backend}${path}`,{data,headers:token?{Authorization:`Bearer ${token}`}:{}});expect(r.ok(),await r.text()).toBeTruthy();return r.json();}
+ const email=`solo55-${randomUUID()}@agricycle.local`, senha="SenhaFinalP03!";
+ const admin=await post("/api/autenticacao/entrar",{email:"admin@agricycle.local",senha:"AdminP03!"});
+ await post("/api/admin/usuarios",{nome:"Solo55",email,senhaTemporaria:"TempP03!!",papel:"USUARIO"},admin.token);
+ const temp=await post("/api/autenticacao/entrar",{email,senha:"TempP03!!"});await post("/api/autenticacao/trocar-senha-temporaria",{senhaAtual:"TempP03!!",novaSenha:senha},temp.token);
+ const {token}=await post("/api/autenticacao/entrar",{email,senha});const cmd=(versaoEsperada:number)=>({versaoEsperada,chaveIdempotente:randomUUID()});
+ const projeto=await post("/api/trabalho/projetos",{nome:"Solo e nitrogênio",...cmd(0)},token);
+ const fazenda=await post(`/api/trabalho/projetos/${projeto.id}/fazendas`,{nome:"Fazenda Solo55",areaTotal:"10",areaProdutiva:"10",regiaoId:"UNIDADE_FEDERATIVA:Mato Grosso",talhoes:[{nome:"Norte",area:"10"}],...cmd(1)},token);
+ const inv=await post(`/api/trabalho/fazendas/${fazenda.id}/inventarios`,{nome:"Safra Solo55",dataInicial:"2026-01-01",dataFinal:"2026-12-31",modoTerritorial:"COM_TALHOES",talhaoIds:fazenda.talhoes.map((t:{id:string})=>t.id),condicaoClimatica:"WARM",...cmd(1)},token);
+ const ciclo=await post(`/api/trabalho/revisoes/${inv.revisao.id}/ciclos`,cmd(1),token);
+ const medida=(valor:string,unidade:string)=>({valor,unidade,escala:6});
+ const documento={...ciclo.documento,schemaVersao:11,nome:"Milho55",culturaCodigo:"maize",dataInicial:"2026-01-01",dataFinal:"2026-12-31",area:medida("2","ha"),producao:medida("6","t"),
+  contextoAmbiental:{baseProducao:"MASSA_FRESCA",personalizacaoProducao:{ativo:false,campos:[],camposConvertidos:["fracaoMateriaSecaManual","fracaoCarbonoMateriaSeca"]},personalizacaoNitrogenio:{ativo:false,campos:["fracaoAreaRenovadaAnualmente"],camposConvertidos:["fracaoAreaRenovadaAnualmente"]},fracaoAreaRenovadaAnualmente:medida("","fracao"),irrigacaoMmAno:medida("0","mm/ano"),profundidadeRaizM:medida("1","m"),nitrogenioAbsorvidoCulturaKgNHa:medida("60","kg N/ha"),nitrogenioPastejoCppKgN:medida("0","kg N"),nitrogenioPastejoSoKgN:medida("0","kg N"),fracaoResiduosRemovida:medida("0","fracao"),perdaCarbonoSoloTC:medida("0","t C"),areaSoloOrganicoHa:medida("0","ha")},
+  etapas:[{id:randomUUID(),tipo:"FERTILIZACAO_BASE",nome:"Adubação",declaracao:"INFORMADO",fonte:{modo:"CONSOLIDADA",talhaoIds:[]},entradas:[{id:randomUUID(),produto:"Urea",tipo:"FERTILIZANTE_MINERAL",declaracao:"INFORMADO",quantidade:medida("100","kg/ha"),mineral:{grupo:"UREA"}}]}]};
+ const r=await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`,{data:{documento,sessaoEdicao:randomUUID(),...cmd(1)},headers:{Authorization:`Bearer ${token}`}});expect(r.ok(),await r.text()).toBeTruthy();
+ return {email,senha,token,inv,ciclo,headers:{Authorization:`Bearer ${token}`}};
+}
+async function entrar(page:Page,f:{email:string;senha:string}){await page.goto("/");await page.getByLabel("E-mail",{exact:true}).fill(f.email);await page.getByLabel("Senha",{exact:true}).fill(f.senha);await page.getByRole("button",{name:"Entrar",exact:true}).click();}
+async function contexto(page:Page){await page.getByRole("button",{name:"Abrir inventário Safra Solo55",exact:true}).click();await page.getByRole("button",{name:"Escopo e contexto",exact:true}).click();}
+async function salvar(page:Page){await page.getByRole("button",{name:"Salvar fatores personalizados",exact:true}).click();await expect(page.getByText("Fatores personalizados salvos",{exact:true})).toBeVisible();}
+
+test("solo e chuva mantêm seleção, herança e ajuda por teclado e toque após recarga",async({page,request},info)=>{
+ const f=await preparar(request);await entrar(page,f);await contexto(page);
+ const geral=page.getByRole("region",{name:"Solo e nitrogênio da Revisão",exact:true});
+ const talhao=page.getByRole("region",{name:"Solo e nitrogênio do Talhão Norte",exact:true});
+ await expect(geral.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();
+ await geral.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await geral.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await geral.getByLabel("Teor de argila",{exact:true}).fill("27");
+ await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await talhao.getByLabel("Teor de argila",{exact:true}).fill("0");
+ const chuva=page.getByRole("region",{name:"Precipitação da Revisão",exact:true});await chuva.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await chuva.getByRole("checkbox",{name:"Personalizar precipitação",exact:true}).check();await chuva.getByLabel("Precipitação anual",{exact:true}).fill("1000");await salvar(page);
+ await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).uncheck();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();await salvar(page);
+ await page.reload();await contexto(page);await expect(talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();
+ await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await expect(talhao.getByLabel("Teor de argila",{exact:true})).toHaveValue("0");
+ await geral.getByLabel("Teor de argila",{exact:true}).fill("");await expect(geral.getByLabel("Teor de argila",{exact:true})).toHaveAttribute("aria-invalid","true");await salvar(page);
+ await geral.getByRole("button",{name:"Voltar ao automático",exact:true}).click();await expect(geral.getByLabel("Teor de argila",{exact:true})).toHaveCount(0);await salvar(page);
+ const ajuda=geral.getByRole("button",{name:"Ajuda sobre Solo e nitrogênio da Revisão",exact:true});await ajuda.tap();await expect(geral.getByRole("region",{name:"Ajuda: Solo e nitrogênio da Revisão",exact:true})).toBeVisible();await ajuda.press("Escape");await expect(ajuda).toBeFocused();await ajuda.press("Enter");await page.screenshot({path:info.outputPath("solo-ajuda.png"),fullPage:true});await ajuda.press("Escape");
+ await expect(page.getByLabel(/Fonte de (teor|carbono|precipitação)/i)).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ const hist=await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`,{headers:f.headers});expect(await hist.json()).toHaveLength(0);
+});
+test("manejo necessário e renovação automática salvam sem citação e sem executar cálculo",async({page,request},info)=>{
+ const f=await preparar(request);await entrar(page,f);
+ async function abrir(){await page.getByRole("button",{name:"Abrir inventário Safra Solo55",exact:true}).click();await page.getByRole("button",{name:"Retomar preenchimento do Ciclo 1",exact:true}).click();await page.getByRole("button",{name:"Parâmetros ambientais",exact:true}).click();}
+ await abrir();await selecionarGrupoAmbiental(page,"Água, raízes e nitrogênio");const editor=page.locator(".mt-parameter-editor");await expect(editor.getByLabel("Irrigação anual (mm/ano)",{exact:true})).toHaveValue("0");await expect(editor.getByLabel(/Fonte/)).toHaveCount(0);await editor.getByLabel("Irrigação anual (mm/ano)",{exact:true}).fill("");await expect(page.getByText("Salvo no servidor",{exact:true})).toBeVisible();
+ await selecionarGrupoAmbiental(page,"Resíduos e solo");await selecionarParametroAmbiental(page,"fracaoAreaRenovadaAnualmente");const renovacao=page.getByRole("region",{name:"Renovação anual",exact:true});await expect(renovacao.getByText(/Renovação efetiva: 1 fracao · Padrão do método/)).toBeVisible();await renovacao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await expect(renovacao.getByLabel("Fração da área renovada por ano",{exact:true})).toHaveAttribute("aria-invalid","true");await renovacao.getByLabel("Fração da área renovada por ano",{exact:true}).fill("0");await expect(page.getByText("Salvo no servidor",{exact:true})).toBeVisible();await renovacao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).uncheck();await expect(page.getByText("Salvo no servidor",{exact:true})).toBeVisible();
+ await page.reload();await abrir();await selecionarGrupoAmbiental(page,"Resíduos e solo");await selecionarParametroAmbiental(page,"fracaoAreaRenovadaAnualmente");await expect(renovacao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();await renovacao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await expect(renovacao.getByLabel("Fração da área renovada por ano",{exact:true})).toHaveValue("0");await expect(page.getByText("Salvo no servidor",{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath("renovacao.png"),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ const r=await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/requisitos-calculo`,{headers:f.headers});const consulta=await r.json();expect(consulta.calculos.find((c:{motor:string})=>c.motor==="NITRATE_LEACHING").requisitos.some((r:{codigo:string;situacao:string})=>r.codigo==="irrigacaoMmAno"&&r.situacao==="AUSENTE")).toBeTruthy();const hist=await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`,{headers:f.headers});expect(await hist.json()).toHaveLength(0);
+});

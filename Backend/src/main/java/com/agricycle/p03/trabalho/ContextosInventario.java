@@ -72,6 +72,7 @@ public class ContextosInventario {
         return catalogo;
     }
     static void migrarPersonalizacao(ObjectNode contexto) {
+        FatoresSoloNitrogenio.migrarContexto(contexto);
         if (contexto.path("solo").isObject()) PersonalizacaoFatores.migrar((ObjectNode) contexto.path("solo"), "ph", false);
         for (var t : contexto.path("talhoes")) if (t.path("solo").isObject()) PersonalizacaoFatores.migrar((ObjectNode) t.path("solo"), "ph", false);
     }

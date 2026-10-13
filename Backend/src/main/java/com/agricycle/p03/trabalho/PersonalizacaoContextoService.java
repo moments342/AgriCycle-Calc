@@ -28,6 +28,12 @@ public class PersonalizacaoContextoService {
                 throw new ApiException(HttpStatus.CONFLICT, "O contexto mudou ou usa uma versão anterior. Recarregue a Revisão e confira os ajustes antes de salvar.");
             ObjectNode contexto = revisao.contexto().deepCopy();
             if (comando.solo() != null) aplicar(contexto, comando.solo());
+            if (comando.personalizacaoPrecipitacao() != null) {
+                comando.personalizacaoPrecipitacao().validar(Set.of("precipitacao"));
+                contexto.set("personalizacaoPrecipitacao", json.valueToTree(comando.personalizacaoPrecipitacao()));
+            }
+            guardarMedida(contexto, "precipitacao", comando.precipitacao());
+            guardarMedida(contexto, "precipitacaoNecessaria", comando.precipitacaoNecessaria());
             Set<UUID> alterados = new HashSet<>();
             for (var ajuste : comando.solosTalhoes() == null ? List.<PersonalizacaoContextoController.PhTalhao>of() : comando.solosTalhoes()) {
                 if (!alterados.add(ajuste.talhaoId())) throw new ApiException(HttpStatus.BAD_REQUEST, "Não repita o ajuste de um Talhão.");
@@ -43,7 +49,7 @@ public class PersonalizacaoContextoService {
         });
     }
     private void aplicar(ObjectNode pai, PersonalizacaoContextoController.AjustePh ajuste) {
-        ajuste.personalizacao().validar(Set.of("ph"));
+        if (ajuste.personalizacao() != null) ajuste.personalizacao().validar(Set.of("ph"));
         ObjectNode solo = pai.path("solo").isObject() ? pai.path("solo").deepCopy() : json.createObjectNode();
         if (ajuste.ph() != null) {
             if (!ajuste.ph().isNull() && (!ajuste.ph().isTextual() || ajuste.ph().asText().length() > 80))
@@ -51,18 +57,40 @@ public class PersonalizacaoContextoService {
             solo.put("ph", ajuste.ph().isNull() ? "" : ajuste.ph().asText());
         }
         if (ajuste.fonte() != null) solo.put("fonte", ajuste.fonte());
-        solo.set("personalizacao", json.valueToTree(ajuste.personalizacao()));
+        if (ajuste.personalizacao() != null) solo.set("personalizacao", json.valueToTree(ajuste.personalizacao()));
+        if (ajuste.personalizacaoNitrogenio() != null) {
+            ajuste.personalizacaoNitrogenio().validar(FatoresSoloNitrogenio.SOLO);
+            solo.set("personalizacaoNitrogenio", json.valueToTree(ajuste.personalizacaoNitrogenio()));
+        }
+        guardarMedida(solo, "teorArgilaPercentual", ajuste.teorArgilaPercentual());
+        guardarMedida(solo, "carbonoOrganicoSolo", ajuste.carbonoOrganicoSolo());
+        if (ajuste.dadosNecessarios() != null) {
+            if (!ajuste.dadosNecessarios().isObject()) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira os dados necessários do solo.");
+            var necessarios = solo.withObject("/dadosNecessarios");
+            ajuste.dadosNecessarios().fields().forEachRemaining(e -> {
+                if (!FatoresSoloNitrogenio.SOLO.contains(e.getKey())) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira o campo do solo.");
+                guardarMedida(necessarios, e.getKey(), e.getValue());
+            });
+        }
         PersonalizacaoFatores.migrar(solo, "ph", false);
         pai.set("solo", solo);
+    }
+    private void guardarMedida(ObjectNode alvo, String campo, com.fasterxml.jackson.databind.JsonNode valor) {
+        if (valor == null) return;
+        if (!valor.isObject() || valor.path("valor").asText().length() > 80 || valor.path("unidade").asText().length() > 40 || valor.path("fonte").asText().length() > 240)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Confira valor e unidade do dado ambiental.");
+        ObjectNode medida = alvo.path(campo).isObject() ? alvo.path(campo).deepCopy() : json.createObjectNode();
+        valor.fields().forEachRemaining(e -> { if (!Set.of("valor", "unidade", "fonte").contains(e.getKey()) || !e.getValue().isTextual()) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira a estrutura do dado ambiental."); medida.set(e.getKey(), e.getValue()); });
+        alvo.set(campo, medida);
     }
     @Transactional
     public InventariosService.Revisao migrar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando) {
         return comandos.executar(usuario, comando.chaveIdempotente(), "MIGRAR_PERSONALIZACAO_CONTEXTO/" + id, comando, InventariosService.Revisao.class, () -> {
             var revisao = ciclos.autorizarRevisao(usuario, id, true);
             if (revisao.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Revisão mudou. Recarregue antes de atualizar o contexto.");
-            if (revisao.schemaVersao() >= 2) return revisao;
             ObjectNode contexto = revisao.contexto().deepCopy();
             ContextosInventario.migrarPersonalizacao(contexto);
+            if (revisao.schemaVersao() >= 2 && contexto.equals(revisao.contexto())) return revisao;
             jdbc.update("update revisoes set contexto = ?, schema_versao = 2, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", contexto.toString(), id);
             var atual = ciclos.autorizarRevisao(usuario, id, false);
             comandos.auditar(id, "MIGRAR_PERSONALIZACAO_CONTEXTO", usuario.id(), revisao.versao(), atual.versao(),

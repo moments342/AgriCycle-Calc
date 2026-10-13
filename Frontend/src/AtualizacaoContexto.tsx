@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AjudaContextual } from "./AjudaContextual";
 import { Dialogo } from "./Organizacao";
 import { trabalhoApi, type ComparacaoContexto, type Inventario, type Clima, ErroTrabalho } from "./trabalhoApi";
 import { useComando } from "./useComando";
@@ -40,7 +41,7 @@ export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir
     <label><span id={climaId}>Condição climática da Revisão</span><select aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
       <option value="">Manter condição preservada</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option>
     </select></label>
-    <small>A seleção só será adotada após comparar e confirmar a atualização. A ecozona não define esta condição.</small>
+    <p>A seleção será adotada após comparar e confirmar a atualização.</p><AjudaContextual sobre="Condição climática da Revisão">A ecozona não define esta condição. Selecione a declaração agrícola que corresponde às aplicações; a consulta não altera as referências congeladas.</AjudaContextual>
     <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
     {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
       <p>Confira os cadastros e as referências disponíveis. A confirmação preserva o histórico e retira da prévia apenas os resultados afetados.</p>

@@ -5,7 +5,7 @@ export const gruposAmbientais = [
   { id: "PRODUCAO", nome: "Produção e carbono", campos: ["personalizacaoProducao", "baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria", "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono"] },
   { id: "AGUA", nome: "Água, raízes e nitrogênio", campos: ["irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa"] },
   { id: "PASTEJO", nome: "Pastejo", campos: ["nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN"] },
-  { id: "SOLO", nome: "Resíduos e solo", campos: ["fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"] },
+  { id: "SOLO", nome: "Resíduos e solo", campos: ["personalizacaoNitrogenio", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"] },
   { id: "EROSAO", nome: "Erosão e fósforo", campos: ["erosao"] },
   { id: "METAIS", nome: "Metais", campos: ["metais"] },
   { id: "LUC", nome: "Mudança de uso da terra", campos: ["lucBrluc"] },
@@ -44,5 +44,5 @@ export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbi
   const iniciado = medidas.length > 0 || Object.values(contexto.origens ?? {}).some(Boolean)
     || (id === "PRODUCAO" && (documento.contextoCarbono?.fracaoCarbonoMateriaSeca || documento.contextoCarbono?.fonteFracaoCarbono));
   if (id === "PRODUCAO" && contexto.baseProducao === "MASSA_FRESCA") return "Massa fresca colhida · conferir frações efetivas";
-  return preenchidos ? `${preenchidos} ${preenchidos === 1 ? "dado informado" : "dados informados"} · conferir fontes` : iniciado ? "Em preenchimento" : "Nenhum dado informado";
+  return preenchidos ? `${preenchidos} ${preenchidos === 1 ? "dado informado" : "dados informados"} · conferir unidades` : iniciado ? "Em preenchimento" : "Nenhum dado informado";
 }

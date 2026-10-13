@@ -109,7 +109,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             String tipoSoloOrganico,
             String tipoResiduoQueimado,
             String baseProducao,
-            Map<String, String> origens, PersonalizacaoFatores personalizacaoProducao, Medida fracaoMateriaSecaNecessaria) {
+            Map<String, String> origens, PersonalizacaoFatores personalizacaoProducao, Medida fracaoMateriaSecaNecessaria, PersonalizacaoFatores personalizacaoNitrogenio) {
     }
     /** Entradas exclusivas dos motores de Carbon Uptake e LUC BRLUC. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -384,6 +384,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         medidaOpcional(contexto.fracaoMateriaSecaNecessaria(), Set.of("fracao", "%"));
         medidaOpcional(contexto.fracaoResiduosRemovida(), Set.of("fracao", "%"));
         medidaOpcional(contexto.areaQueimadaHa(), Set.of("ha"));
+        if (contexto.personalizacaoNitrogenio() != null) contexto.personalizacaoNitrogenio().validar(Set.of("fracaoAreaRenovadaAnualmente"));
         medidaOpcional(contexto.fracaoAreaRenovadaAnualmente(), Set.of("fracao", "%"));
         medidaOpcional(contexto.perdaCarbonoSoloTC(), Set.of("t C", "t C/ha", "kg C", "kg C/ha"));
         medidaOpcional(contexto.relacaoCnMateriaOrganicaSolo(), Set.of("C/N", "razao"));
