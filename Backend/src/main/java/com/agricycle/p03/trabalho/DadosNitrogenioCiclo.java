@@ -113,7 +113,7 @@ final class DadosNitrogenioCiclo {
         if (valor.signum() < 0) throw bloquear(nome + " não pode ser negativo.");
         String fonte = node.path("fonte").asText("");
         if (fonte.isBlank()) fonte = origens.getOrDefault(nome, "");
-        return new Campo(valor, unidade, fonte);
+        return new Campo(valor, unidade, fonte).comOrigem("MANUAL");
     }
 
     static void exigirExtensivoDistribuido(Campo campo, Escopo escopo, String nome) {

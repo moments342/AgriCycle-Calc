@@ -229,6 +229,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (contextoAmbiental != null) {
             exigir(schemaVersao >= 4, "Atualize o formulário do Ciclo antes de informar os parâmetros ambientais.");
             if (contextoAmbiental.personalizacaoProducao() != null) exigir(schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados de produção.");
+            if (contextoAmbiental.personalizacaoNitrogenio() != null) exigir(schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados de nitrogênio.");
             validarContextoAmbiental(contextoAmbiental);
         }
         if (contextoCarbono != null) {

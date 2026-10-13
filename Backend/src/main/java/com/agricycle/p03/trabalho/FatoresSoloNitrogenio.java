@@ -41,7 +41,7 @@ final class FatoresSoloNitrogenio {
         return new Decisao("1", "fracao", "PADRAO_MODELO", "PADRAO_MODELO:N2O_AR_E133=1", "DISPONIVEL", "Renovação anual padrão: 1 fração.");
     }
     static Decisao medida(JsonNode m, String campo, String unidade, String origem) {
-        String v=m.path("valor").asText(""), u=m.path("unidade").asText(unidade), f=m.path("fonte").asText("");
+        String v=m.path("valor").asText(""), u=m.path("unidade").asText(m.has("valor") ? "" : unidade), f=m.path("fonte").asText("");
         if (v.isBlank()) return new Decisao(v,u,origem,f,"AUSENTE","Informe " + campo + " com valor e unidade ou escolha Voltar ao automático.");
         try {
             var n=new BigDecimal(v); BigDecimal max="%".equals(unidade)?new BigDecimal("100"):"fracao".equals(unidade)?BigDecimal.ONE:null;
@@ -74,6 +74,9 @@ final class FatoresSoloNitrogenio {
     static void migrarDocumento(ObjectNode d) { if(d.path("contextoAmbiental").isObject()) migrar(d.withObject("/contextoAmbiental"),"personalizacaoNitrogenio",List.of("fracaoAreaRenovadaAnualmente")); }
     private static void migrar(ObjectNode b,String controle,List<String> familia) {
         boolean anterior=b.path(controle).isObject(); var m=b.withObject("/"+controle);
+        if (anterior && !m.hasNonNull("camposConvertidos")) {
+            var convertidos = m.putArray("camposConvertidos"); familia.forEach(convertidos::add); return;
+        }
         if(!m.has("ativo"))m.put("ativo",false);
         var campos=m.withArray("campos"); var convertidos=m.withArray("camposConvertidos");
         for(String campo:familia)if(!contem(convertidos,campo)){ if(b.has(campo)&&!contem(campos,campo)){campos.add(campo);if(!anterior)m.put("ativo",true);} convertidos.add(campo); }

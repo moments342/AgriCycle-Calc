@@ -1,5 +1,5 @@
-import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca, precisaMigrarProducao } from "./ProducaoFatores";
-import { RenovacaoFatores, renovacaoEfetiva, precisaMigrarNitrogenio } from "./RenovacaoFatores";
+import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca } from "./ProducaoFatores";
+import { RenovacaoFatores, renovacaoEfetiva } from "./RenovacaoFatores";
 import { AjudaContextual } from "./AjudaContextual";
 import { ContextoEditorParametros, EditorParametros, erroMedidaParametro, valorParametro, type Parametro } from "./EditorParametros";
 import { orientacaoAmbiental } from "./orientacaoAmbiental";
@@ -20,7 +20,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CampoDecimal } from "./CampoDecimal";
 import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
+import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { usePercursoCiclo } from "./usePercursoCiclo";
 import "./ciclos.css";
@@ -79,7 +79,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {inventario.revisao.modoTerritorial === "COM_TALHOES" && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
-  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 11 || (precisaMigrarProducao(ativo.documento) || precisaMigrarNitrogenio(ativo.documento.contextoAmbiental))}
+  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
     guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onContexto={onContexto} consultaInicial={retomarCalculos === ativo.id} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
     <div className="mt-actions"><button onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
@@ -87,7 +87,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     {visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview"><div><dt>Em preenchimento</dt><dd>{lista.filter(c => c.estado === "RASCUNHO").length}</dd></div><div><dt>Concluídos</dt><dd>{lista.filter(c => c.estado === "CONCLUIDO").length}</dd></div><div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div></dl>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length ? <p>Nenhum Ciclo cadastrado.</p> : <div className="mt-inventory-list">{lista.map(ciclo => <article key={ciclo.id}>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3><small>Ciclo {ciclo.numero} · {estadosCiclo[ciclo.estado]}</small><p>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</p><small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></div>
-      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 && !(precisaMigrarProducao(ciclo.documento) || precisaMigrarNitrogenio(ciclo.documento.contextoAmbiental)) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 && !(precisaMigrarProducao(ciclo.documento) || precisaMigrarNitrogenio(ciclo.documento.contextoAmbiental)) ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
+      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
   </section>;
 }

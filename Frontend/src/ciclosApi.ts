@@ -84,7 +84,7 @@ export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
   const ambiente = documento.contextoAmbiental;
   const producaoConvertida = ambiente && "personalizacaoProducao" in ambiente && ambiente.personalizacaoProducao != null;
   const producaoLegada = !producaoConvertida && (ambiente?.fracaoMateriaSecaManual !== undefined || documento.contextoCarbono?.fracaoCarbonoMateriaSeca !== undefined);
-  return documento.schemaVersao < 11 || producaoLegada || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
+  return documento.schemaVersao < 11 || producaoLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
 }
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
@@ -172,7 +172,7 @@ export type AplicacaoCo2Normalizada = AplicacaoNitrateNormalizada & {
   classificacao: string; fonteClassificacao: string; quantidadeKg: number; nitrogenioKgHa?: number;
 };
 export type AplicacaoNormalizada = AplicacaoAmoniaNormalizada | AplicacaoNitrateNormalizada | AplicacaoCo2Normalizada;
-export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string };
+export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string; origem?: string };
 export type OrigemDependenciaSnapshot = { tipo?: "DEPENDENCIA"; motor: MotorCiclo; versaoMotor?: string; snapshotId?: string;
   unidade?: string; baseTemporal?: string; campo?: string };
 export type OrigemSnapshot = AplicacaoNormalizada | OrigemAmbientalSnapshot | OrigemDependenciaSnapshot | OrigemBiomassaSnapshot;

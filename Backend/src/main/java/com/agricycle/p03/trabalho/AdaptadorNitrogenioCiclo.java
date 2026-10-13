@@ -678,8 +678,11 @@ class AdaptadorNitrogenioCiclo {
 
     private void adicionarOrigemAmbiental(ArrayNode origens, String nome, Campo campo) {
         if (campo == null) return;
+        String origem = campo.origem() != null ? campo.origem()
+                : campo.fonte().startsWith("DERIVADO") ? "DERIVADA" : campo.fonte().startsWith("PADRAO_MODELO:") ? "PADRAO_MODELO"
+                : campo.fonte().startsWith("CATALOGO_CONGELADO:") ? "CATALOGO_CONGELADO" : "MANUAL";
         origens.addObject().put("tipo", "AMBIENTAL").put("campo", nome).put("valor", campo.valor())
-                .put("unidade", campo.unidade()).put("fonte", campo.fonte());
+                .put("unidade", campo.unidade()).put("fonte", campo.fonte()).put("origem", origem);
     }
 
     private ObjectNode unidadesNitrate() {

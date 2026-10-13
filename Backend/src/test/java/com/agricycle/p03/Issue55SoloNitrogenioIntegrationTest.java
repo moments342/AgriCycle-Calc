@@ -24,6 +24,9 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         var snapshots = getOk(path + "/resultados", token).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").at("/resultado/nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
         assertThat(resultadoDoMotor(snapshots, "N2O_AR").at("/resultado/n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367597");
+        var ambientais=resultadoDoMotor(snapshots,"NITRATE_LEACHING").at("/adaptacao/origensAmbientais");
+        assertThat(ambientais).anySatisfy(r->{assertThat(r.path("campo").asText()).isEqualTo("teorArgilaPercentual");assertThat(r.path("origem").asText()).isEqualTo("AJUSTE_REVISAO");});
+        assertThat(ambientais).anySatisfy(r->{assertThat(r.path("campo").asText()).isEqualTo("irrigacaoMmAno");assertThat(r.path("origem").asText()).isEqualTo("MANUAL");assertThat(r.path("fonte").asText()).isEmpty();});
     }
     @Test
     void soloEChuvaAutomaticosIgnoramBackupsEPersonalizamSoCampoSelecionado() throws Exception {
@@ -45,7 +48,7 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         String token = tokenUsuario("assinatura55-" + UUID.randomUUID() + "@agricycle.local");
         var inv = inventario(token, true); var c = ciclo(token, inv);
         String path="/api/trabalho/ciclos/"+c.path("id").asText(), revPath="/api/trabalho/revisoes/"+inv.at("/revisao/id").asText();
-        ObjectNode doc=c.path("documento").deepCopy();
+        ObjectNode doc=c.path("documento").deepCopy();doc.put("schemaVersao",11);
         doc.withObject("/contextoAmbiental").putObject("personalizacaoNitrogenio").put("ativo",false).putArray("campos").add("fracaoAreaRenovadaAnualmente");
         var salvo=putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",2,"chaveIdempotente",UUID.randomUUID()));
         var rev=getOk(revPath,token);
@@ -152,7 +155,7 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         String path="/api/trabalho/ciclos/"+c.path("id").asText(), revPath="/api/trabalho/revisoes/"+inv.at("/revisao/id").asText();
         ObjectNode d=c.path("documento").deepCopy(); d.put("schemaVersao",11);
         var a=d.withObject("/contextoAmbiental");a.putObject("personalizacaoProducao").put("ativo",false).putArray("campos").add("fracaoMateriaSecaManual");
-        a.putObject("personalizacaoNitrogenio").put("ativo",false).putArray("campos").add("fracaoAreaRenovadaAnualmente");
+        a.putObject("personalizacaoNitrogenio").put("ativo",false).putArray("campos");
         a.set("fracaoMateriaSecaManual",medida("","%"));a.set("fracaoMateriaSecaNecessaria",medida("0.5","fracao"));a.set("fracaoAreaRenovadaAnualmente",medida("","fracao"));
         var saved=putOk(path+"/documento",token,Map.of("documento",d,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",2,"chaveIdempotente",UUID.randomUUID()));
         var rev=getOk(revPath,token);ObjectNode contexto=rev.path("contexto").deepCopy();contexto.withObject("/solo/personalizacao").put("ativo",false);contexto.withObject("/solo/personalizacaoNitrogenio").put("ativo",false);
@@ -165,6 +168,7 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         var copied=getOk("/api/trabalho/revisoes/"+copy.at("/revisao/id").asText()+"/ciclos",token).path("ciclos").get(0);
         for(String campo:List.of("fracaoMateriaSecaManual","fracaoMateriaSecaNecessaria","fracaoAreaRenovadaAnualmente","origens"))assertThat(copied.at("/documento/contextoAmbiental/"+campo)).isEqualTo(saved.at("/documento/contextoAmbiental/"+campo));
         assertThat(copied.at("/documento/contextoAmbiental/personalizacaoNitrogenio/ativo").asBoolean()).isFalse();
+        assertThat(copied.at("/documento/contextoAmbiental/personalizacaoNitrogenio/campos")).isEmpty();
         assertThat(copied.at("/documento/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isFalse();
         assertThat(getOk("/api/trabalho/ciclos/"+copied.path("id").asText()+"/resultados",token)).isEmpty();
         assertThat(getOk(revPath,token).path("contexto")).isEqualTo(contexto);
