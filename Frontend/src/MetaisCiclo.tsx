@@ -1,3 +1,5 @@
+import { ResumoFracoesProducao } from "./ProducaoFatores";
+import type { ContextoInventario } from "./trabalhoApi";
 import { EditorParametros, erroMedidaParametro } from "./EditorParametros";
 import type { EntradaAgricola, Medida, MetaisCiclo as MetaisCicloDocumento, MetaisValores, TeoresMetais, UnidadeTeoresMetais } from "./ciclosApi";
 import type { ContextoAmbientalCiclo } from "./ciclosApi";
@@ -18,14 +20,13 @@ function unidadesParaEntrada(tipo: EntradaAgricola["tipo"]): UnidadeTeoresMetais
   return tipo === "FERTILIZANTE_MINERAL" ? unidadesMineral : unidadesBase;
 }
 
-export function MetaisCiclo({ documento, contextoAmbiental, alterar }: {
-  documento: { metais?: MetaisCicloDocumento; schemaVersao: number }; contextoAmbiental?: ContextoAmbientalCiclo; alterar: (proximo: MetaisCicloDocumento | undefined) => void;
+export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, culturaCodigo, alterar }: {
+  documento: { metais?: MetaisCicloDocumento; schemaVersao: number }; contextoAmbiental?: ContextoAmbientalCiclo; contextoReferencia?: ContextoInventario; culturaCodigo?: string; alterar: (proximo: MetaisCicloDocumento | undefined) => void;
 }) {
   const metais = documento.metais ?? {};
   const teores = metais.teoresColheita;
   const ativo = documento.metais !== undefined;
   const baseFresca = contextoAmbiental?.baseProducao === "MASSA_FRESCA";
-  const fracao = contextoAmbiental?.fracaoMateriaSecaManual;
   function atualizar(proximo: MetaisCicloDocumento) { alterar(proximo); }
   function alterarTeoresColheita(proximo: TeoresMetais | undefined) { atualizar({ ...metais, teoresColheita: proximo }); }
   return <section className="mt-cycle-metais" aria-label="Metais pesados do Ciclo">
@@ -54,8 +55,7 @@ export function MetaisCiclo({ documento, contextoAmbiental, alterar }: {
     ]} />
     <section className="mt-metais-base" aria-label="Base de matéria seca dos metais">
       <h4>Base de matéria seca</h4>
-      {baseFresca && fracao?.valor ? <p>A produção está em massa fresca e a fração de matéria seca será reutilizada do contexto: {fracao.valor.replace(".", ",")} {fracao.unidade}. Fonte: {contextoAmbiental?.origens?.fracaoMateriaSecaManual || "Fonte pendente"}.</p>
-        : <p>A produção e a matéria seca serão resolvidas pelo contexto da cultura ou do Talhão. Não informe novamente a produção nesta seção.</p>}
+      {baseFresca ? <ResumoFracoesProducao somenteMateriaSeca ambiente={contextoAmbiental} contexto={contextoReferencia} culturaCodigo={culturaCodigo} /> : <p>Declare a massa fresca da produção em Produção e carbono. A produção original será reutilizada; não a informe novamente.</p>}
     </section>
 
   </section>;

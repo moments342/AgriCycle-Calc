@@ -126,7 +126,6 @@ class RequisitosNitrogenioCiclo {
                 String base = texto(ambiente, "baseProducao", texto(contexto, "baseProducao", null));
                 c.item("BASE_PRODUCAO", "Produção em massa fresca", "baseProducao", "massa fresca", "Confirmação explícita da base da produção colhida.",
                         base == null ? "AUSENTE" : "MASSA_FRESCA".equals(base) ? "DISPONIVEL" : "INVALIDO", "Confirme a massa fresca; não é inferida da cultura.", origem(ambiente.hasNonNull("baseProducao") ? "MANUAL" : "CONTEXTO_REVISAO", base, fontes.get("baseProducao")));
-                c.texto("FONTE_BASE_PRODUCAO", "Fonte da base de produção", "origens.baseProducao", fontes.get("baseProducao"), "Comprova a base fresca utilizada.");
                 var perfil = c.leitura("PERFIL_RESIDUOS", "Referência de resíduos da cultura", "culturaCodigo", "", "CULTURA", () -> {
                     var referencia = perfilCongelado(doc.culturaCodigo(), revisao);
                     return new Campo(referencia.getFracaoMateriaSeca(), "fração de matéria seca", "CATALOGO_CONGELADO:" + referencia.getNomePlanilha());
@@ -142,10 +141,8 @@ class RequisitosNitrogenioCiclo {
                         () -> campoSoloComRegional(escopo, contexto, ambiente, "teorArgilaPercentual", "clayContent", "%", fontes), "Solo do Talhão > solo da Revisão > Revisão > Ciclo > regional.");
                 c.leitura("carbonoOrganicoSolo", "Carbono orgânico do solo", "carbonoOrganicoSolo", "t C/ha", "CONTEXTO",
                         () -> campoSoloComRegional(escopo, contexto, ambiente, "carbonoOrganicoSolo", "corg", "t C/ha", fontes), "Solo do Talhão > solo da Revisão > Revisão > Ciclo > regional.");
-                c.medida(ambiente, fontes, "fracaoMateriaSecaManual", Set.of("fracao", "%"), false, true, escopo);
-                if (perfil != null && !positivo(ambiente.path("fracaoMateriaSecaManual").path("valor").asText()))
-                    c.item("MATERIA_SECA_EFETIVA", "Matéria seca de referência", "culturaCodigo", "fração", "Manual ausente ou zero usa o perfil da cultura, conforme o modelo existente.",
-                            "REFERENCIA", "O valor manual original permanece salvo; zero neste campo aciona a referência do modelo.", origem("CATALOGO_CONGELADO", perfil.valor().toPlainString(), perfil.fonte()), "CULTURA");
+                var seca = FatoresProducao.seca(doc, revisao);
+                c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", seca.destinoMateriaSeca(), seca.unidade(), "Fração compartilhada com carbono e metais", seca.disponibilidade(), seca.motivo(), origem(seca.origem(), seca.valor(), seca.fonte()));
                 c.medida(ambiente, fontes, "fracaoResiduosRemovida", Set.of("fracao", "%"), true, true, escopo);
                 c.medida(ambiente, fontes, "fracaoAreaRenovadaAnualmente", Set.of("fracao", "%"), false, true, escopo);
                 c.medida(ambiente, fontes, "perdaCarbonoSoloTC", Set.of("t C", "t C/ha", "kg C", "kg C/ha"), true, false, escopo);

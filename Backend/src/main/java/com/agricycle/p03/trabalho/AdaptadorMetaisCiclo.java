@@ -22,7 +22,7 @@ import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 /** Teores rastreáveis completam as aplicações originais; nunca há catálogo inferido pelo nome. */
 @Component
 class AdaptadorMetaisCiclo {
-    static final String VERSAO = "ciclo-metais-v1";
+    static final String VERSAO = "ciclo-metais-v2";
     private static final Set<TipoEntrada> TIPOS = Set.of(TipoEntrada.FERTILIZANTE_MINERAL, TipoEntrada.FERTILIZANTE_ORGANICO, TipoEntrada.CORRETIVO);
     private final ObjectMapper json;
     private final AdaptadorErosaoCiclo erosao;
@@ -195,20 +195,9 @@ class AdaptadorMetaisCiclo {
     private BigDecimal materiaSecaColheita(DocumentoAgricola documento, InventariosService.Revisao revisao, ArrayNode origens) {
         var ambiente = documento.contextoAmbiental();
         if (ambiente == null || !"MASSA_FRESCA".equals(ambiente.baseProducao())) throw bloquear("Confirme a massa fresca da produção para obter sua matéria seca.");
-        fonte(AdaptadorCarbonoComum.origemContexto(ambiente, "baseProducao", ""), "massa fresca colhida");
-        BigDecimal fracao;
-        String origem;
-        if (ambiente.fracaoMateriaSecaManual() != null && !ambiente.fracaoMateriaSecaManual().valor().isBlank()
-                && AdaptadorErosaoCiclo.decimal(ambiente.fracaoMateriaSecaManual(), "Matéria seca").signum() > 0) {
-            fracao = fracao(ambiente.fracaoMateriaSecaManual(), "Matéria seca colhida");
-            origem = AdaptadorCarbonoComum.origemContexto(ambiente, "fracaoMateriaSecaManual", "");
-            fonte(origem, "matéria seca colhida");
-        } else {
-            var perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao);
-            if (perfil == null) throw bloquear("Esta cultura não possui referência de matéria seca disponível. Informe a fração manual e sua fonte.");
-            fracao = perfil.getFracaoMateriaSeca(); origem = "FCR:" + perfil.name() + "; catálogo congelado " + revisao.contexto().path("catalogos").path("culturas").path("versao").asText();
-        }
-        origens.addObject().put("tipo", "AMBIENTAL").put("campo", "fracaoMateriaSecaColheita").put("valor", fracao).put("unidade", "fracao").put("fonte", origem);
+        var seca = FatoresProducao.seca(documento, revisao);
+        BigDecimal fracao = seca.exigir();
+        origens.addObject().put("tipo", "AMBIENTAL").put("campo", seca.destinoMateriaSeca()).put("valor", fracao).put("unidade", "fracao").put("fonte", seca.fonte()).put("origem", seca.origem());
         return fracao;
     }
     private BigDecimal producao(DocumentoAgricola documento, UUID id) {

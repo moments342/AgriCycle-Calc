@@ -1,3 +1,4 @@
+import { modoProducao } from "./ProducaoFatores";
 import { PreviaResiduos } from "./ResiduosCiclo";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
@@ -591,7 +592,11 @@ function OrigemQueimaDetalhe({ origens, talhoes }: { origens: OrigemBiomassaSnap
 function fontesCarbonoDocumento(documento: SnapshotCiclo["documento"], motor: MotorCiclo) {
   const fontes: string[] = [];
   const carbono = documento.contextoCarbono;
-  if (motor === "CARBON_UPTAKE" && carbono?.fracaoCarbonoMateriaSeca?.valor) fontes.push(`Fração manual de carbono: ${carbono.fracaoCarbonoMateriaSeca.valor.replace(".", ",")} ${normalizarUnidade(carbono.fracaoCarbonoMateriaSeca.unidade)} · ${carbono.fonteFracaoCarbono || (Number(carbono.fracaoCarbonoMateriaSeca.valor) === 0 ? "Zero utiliza a fração padrão" : "Fonte pendente")}`);
+  if (motor === "CARBON_UPTAKE" && carbono?.fracaoCarbonoMateriaSeca?.valor) {
+    const modo = modoProducao(documento.contextoAmbiental, carbono);
+    const emUso = modo.ativo && modo.campos.includes("fracaoCarbonoMateriaSeca");
+    fontes.push(`Fração de carbono ${emUso ? "personalizada" : "guardada sem efeito neste resultado"}: ${carbono.fracaoCarbonoMateriaSeca.valor.replace(".", ",")} ${normalizarUnidade(carbono.fracaoCarbonoMateriaSeca.unidade)}${carbono.fonteFracaoCarbono ? ` · Registro histórico: ${carbono.fonteFracaoCarbono}` : ""}${emUso && Number(carbono.fracaoCarbonoMateriaSeca.valor) === 0 ? " · Zero utiliza a fração padrão" : ""}`);
+  }
   const luc = carbono?.lucBrluc;
   if (motor === "LUC_BRLUC" && luc?.taxa?.valor) {
     const taxaZero = Number(luc.taxa.valor) === 0;
@@ -875,6 +880,8 @@ const rotulosCampo: Record<string, string> = {
   soloErodidoMedidoKgHaAno: "Solo erodido medido",
   fatorAcumulacaoMetais: "Fator de acumulação de metais",
   fatorErosaoMetais: "Fator de erosão até a água",
+  fracaoMateriaSecaNecessaria: "Matéria seca necessária da colheita",
+  fracaoMateriaSecaManual: "Matéria seca personalizada da colheita",
   fracaoMateriaSecaColheita: "Fração de matéria seca da colheita",
   rendimentoFrescoKgHa: "Rendimento fresco",
   fracaoMateriaSeca: "Fração de matéria seca",

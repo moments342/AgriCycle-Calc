@@ -70,21 +70,8 @@ class RequisitosFosforoMetaisCiclo {
         var a = new Coleta(itens, "PARAMETROS", "contextoAmbiental.", null, null, null, List.of("METAIS_PESADOS", "CARBON_UPTAKE", "NITRATE_LEACHING"));
         String base = ambiente == null ? null : ambiente.baseProducao();
         a.dado("BASE_PRODUCAO_METAIS", "Base da produção colhida", "baseProducao", "massa fresca", "Retirada pela colheita calculada em matéria seca", vazio(base) ? "AUSENTE" : "MASSA_FRESCA".equals(base) ? "DISPONIVEL" : "INVALIDO", "Confirme a massa fresca colhida; o modelo reutiliza a produção original e sua matéria seca.", "MANUAL", base, "Documento do Ciclo");
-        a.texto("FONTE_BASE_METAIS", "Fonte da base de produção", "origens.baseProducao", ambiente == null ? null : AdaptadorCarbonoComum.origemContexto(ambiente, "baseProducao", ""), "Fonte da confirmação de massa fresca.");
-        var manual = ambiente == null ? null : ambiente.fracaoMateriaSecaManual();
-        boolean usaManual = false, manualInvalida = false;
-        if (manual != null && !vazio(manual.valor())) try { usaManual = AdaptadorErosaoCiclo.decimal(manual, "Matéria seca").signum() > 0; }
-        catch (ApiException | IllegalArgumentException e) { manualInvalida = true; }
-        if (usaManual || manualInvalida) {
-            a.medida("MS_COLHEITA", "Matéria seca colhida", "fracaoMateriaSecaManual", manual, "fracao", true, true, "Fração manual positiva prevalece sobre a cultura congelada.");
-            a.texto("FONTE_MS_COLHEITA", "Fonte da matéria seca colhida", "origens.fracaoMateriaSecaManual", AdaptadorCarbonoComum.origemContexto(ambiente, "fracaoMateriaSecaManual", ""), "Obrigatória quando a fração manual positiva é usada.");
-        } else {
-            try {
-                var perfil = AdaptadorCarbonoComum.perfilCongelado(doc.culturaCodigo(), revisao);
-                a.dado("MS_COLHEITA", "Matéria seca da cultura", "fracaoMateriaSecaManual", "fracao", "Sem fração manual positiva", perfil == null ? "AUSENTE" : "DISPONIVEL", perfil == null ? "Cultura sem referência: informe matéria seca manual e fonte." : "Usa a referência congelada. O contrato existente só substitui esta referência por fração manual positiva.", "CATALOGO_CONGELADO", perfil == null ? "" : perfil.getFracaoMateriaSeca().toPlainString(), "FCR; catálogo de culturas " + revisao.contexto().path("catalogos").path("culturas").path("versao").asText());
-                if (perfil == null) a.texto("FONTE_MS_COLHEITA", "Fonte da matéria seca colhida", "origens.fracaoMateriaSecaManual", ambiente == null ? null : AdaptadorCarbonoComum.origemContexto(ambiente, "fracaoMateriaSecaManual", ""), "Necessária com a fração manual sem referência de cultura.");
-            } catch (ApiException | IllegalArgumentException e) { a.dado("MS_COLHEITA", "Matéria seca da cultura", "fracaoMateriaSecaManual", "fracao", "Referência congelada compatível", "AUSENTE", MensagemCalculo.de(e), "CATALOGO_CONGELADO", "", "Revisão"); }
-        }
+        var seca = FatoresProducao.seca(doc, revisao);
+        a.dado("MS_COLHEITA", "Matéria seca da cultura", seca.destinoMateriaSeca(), seca.unidade(), "Fração compartilhada com carbono e nitrogênio", seca.disponibilidade(), seca.motivo(), seca.origem(), seca.valor(), seca.fonte());
         if (doc.erosao() != null && doc.erosao().modo() == ModoFonte.DISTRIBUIDA) {
             for (var id : doc.talhaoIds()) {
                 var p = new Coleta(itens, "CULTURA", "", null, null, id, List.of("METAIS_PESADOS"));

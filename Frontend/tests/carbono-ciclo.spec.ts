@@ -1,4 +1,4 @@
-import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -46,8 +46,6 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
-  await selecionarParametroAmbiental(page, "baseProducao");
-  await page.getByLabel("Fonte da base de produção", { exact: true }).fill("Pesagem da colheita fresca da regressão");
 }
 
 async function producao(page: Page) {
@@ -136,12 +134,10 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   const { email } = await preparar(request);
   await iniciar(page, email, "cana-de-acucar");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("0,5");
-  await page.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Laudo de matéria seca da regressão");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await page.getByLabel("Fração manual de carbono da matéria seca (fração)", { exact: true }).fill("0,4");
-  await page.getByLabel("Fonte da fração manual de carbono", { exact: true }).fill("Laudo de carbono da regressão");
+  await page.getByLabel("Fração de matéria seca", { exact: true }).fill("0,5");
+  await page.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Personalizar carbono", exact: true }).check();
+  await page.getByLabel("Fração de carbono da matéria seca", { exact: true }).fill("0,4");
   await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("1,25");
   await page.getByLabel("Fonte da taxa anual de LUC", { exact: true }).fill("Taxa sintética de regressão, conforme contrato BRLUC");
@@ -173,10 +169,8 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await expect(page.getByLabel("Fração manual de carbono da matéria seca (fração)", { exact: true })).toHaveValue("0,4");
-  await selecionarParametroAmbiental(page, "baseProducao");
-  await expect(page.getByLabel("Fonte da base de produção", { exact: true })).toHaveValue("Pesagem da colheita fresca da regressão");
+  await expect(page.getByLabel("Fração de carbono da matéria seca", { exact: true })).toHaveValue("0,4");
+  await expect(page.getByLabel("Fonte da base de produção", { exact: true })).toHaveCount(0);
   await concluir(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });
   const fossil = page.getByRole("article", { name: /^CO₂ fóssil · Ciclo 1 · Atual$/ });
