@@ -52,3 +52,7 @@ A fixture HTTP de cópia histórica prepara uma Revisão oficial anterior em H2;
 ## União final com #59
 
 O conflito no detalhe ambiental foi resolvido mantendo a linha já validada em #55: origem efetiva humanizada e referência histórica em consulta secundária. Isso também conserva a retirada de “Fonte pendente” exigida em #59. Os demais hunks de análises/ano/período/matéria seca de #59 foram preservados. A matriz reúne os dois contratos e seus relatórios; o relatório transversal da coordenação permanece como no tip integrado.
+
+A união final passou em `uniao-59-http.log`: **18 testes HTTP/H2** (8 próprios #55 + 10 #59), sem falhas/erros/skips. `uniao-59-frontend.log`: **24 testes/4 arquivos** compartilhados verdes; `uniao-59-build.log` e `uniao-59-package.log` verdes. A linha ambiental de #55 ficou idêntica à confirmação focal e os demais hunks de interface são os validados por #59; não se repetiu navegador após essa junção. O warning do bundle maior que 500 kB continua sendo o limite de build já registrado.
+
+Commits próprios de código: `b69e389` (mecanismo) e `3aa882b` (desseleção/origem/responsividade); união final com o tip `48334f1` em `2dcfb64`. O último commit apenas registra estas evidências. Worktree da entrega: `.worktrees/simplificacao-55`; a coordenação recebe o HEAD e a árvore limpa para merge local.
