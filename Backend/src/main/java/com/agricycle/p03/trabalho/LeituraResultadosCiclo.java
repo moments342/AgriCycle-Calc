@@ -28,7 +28,7 @@ class LeituraResultadosCiclo {
             var avaliacao = avaliacoes.get(motor);
             String situacao = avaliacao == null ? "NAO_CALCULADO" : avaliacao.path("situacao").asText();
             if (avaliacao != null && "RASCUNHO".equals(revisao.estado())
-                    && (!"CONCLUIDO".equals(estadoCiclo) || !atualidade.corresponde(avaliacao, motor, documento, revisao.contexto())))
+                    && !atualidade.corresponde(avaliacao, motor, documento, revisao.contexto()))
                 situacao = "DESATUALIZADO";
             situacoes.put(motor, situacao);
         }

@@ -112,6 +112,7 @@ test("erros numéricos acessíveis preservam o texto salvo e os limites de cada 
   const grupos = ["Água, raízes e nitrogênio", "Erosão e fósforo", "Metais"];
   for (const [indice, campo] of campos.entries()) {
     await selecionarGrupoAmbiental(page, grupos[indice]);
+    if (indice === 1) { const erosao = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }); await erosao.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check(); await erosao.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check(); }
     await selecionarParametroAmbiental(page, ["irrigacaoMmAno", "soloErodidoMedidoKgHaAno", "teoresColheita.valores.cd"][indice]);
     for (const valor of ["abc", "-1", "1e3", "0,1234567", "1000000000000000000"]) {
       await campo.fill(valor); await campo.blur();
@@ -136,69 +137,30 @@ test("erros numéricos acessíveis preservam o texto salvo e os limites de cada 
   await page.screenshot({ path: testInfo.outputPath("validacao-numerica.png") });
 });
 
-test("erosão distingue edição, confirmação, substituição e limpeza no documento salvo", async ({ page, request }, testInfo) => {
+test("erosão distingue apagar número, desativar e voltar ao automático sem perder backup", async ({ page, request }, testInfo) => {
   const { ler } = await preparar(request, page);
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   const form = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
-  const solo = form.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true });
-  await solo.fill("1000");
-  await form.getByLabel("Fonte de solo erodido medido", { exact: true }).fill("Medição fictícia");
-  await solo.fill("");
-  await expect(form).toContainText("fatores regionais ainda não confirmados");
-  await expect.poll(async () => (await ler()).erosao?.consolidada).toMatchObject({ soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), origens: { soloErodidoMedidoKgHaAno: "Medição fictícia" } });
-  expect((await ler()).erosao.consolidada.fatoresRegionaisConfirmados).not.toBe(true);
-  const antes = (await ler()).erosao;
-  await form.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
-  const dialogo = page.getByRole("dialog", { name: "Confirmar fatores regionais de erosão", exact: true });
-  await dialogo.getByText("Fonte e versão das referências regionais", { exact: true }).click();
-  await expect(dialogo).toContainText("fatores-regionais-br.csv");
-  await dialogo.getByText("Fonte e versão das referências regionais", { exact: true }).click();
-  await dialogo.getByRole("checkbox").check();
-  await page.screenshot({ path: testInfo.outputPath("confirmacao-regional.png") });
-  await dialogo.getByRole("button", { name: "Manter dados", exact: true }).click();
-  expect((await ler()).erosao).toEqual(antes);
-  await expect(form.getByRole("button", { name: "Usar fatores regionais", exact: true })).toBeFocused();
-  await form.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
-  await dialogo.getByRole("checkbox").check();
-  await dialogo.getByRole("button", { name: "Confirmar fatores regionais", exact: true }).click();
-  await expect.poll(async () => (await ler()).erosao?.consolidada).toEqual({ fatoresRegionaisConfirmados: true });
-  await retomar(page, "Erosão e fósforo");
-  await expect(form).toContainText("fatores regionais confirmados");
-  await form.getByRole("button", { name: "Limpar contexto de erosão", exact: true }).click();
-  await page.getByRole("button", { name: "Manter dados", exact: true }).click();
-  expect((await ler()).erosao.consolidada.fatoresRegionaisConfirmados).toBe(true);
-  await form.getByRole("button", { name: "Limpar contexto de erosão", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar limpeza da erosão", exact: true }).click();
-  await expect.poll(async () => (await ler()).erosao).toBeUndefined();
+  const modo = form.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
+  await modo.check(); await form.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check();
+  const solo = form.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }); await solo.fill("1000"); await solo.fill("");
+  await expect.poll(async () => (await ler()).erosao?.consolidada).toMatchObject({ soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"] } });
+  await modo.uncheck(); await expect(solo).toHaveCount(0); await modo.check(); await expect(solo).toHaveValue("");
+  await form.getByRole("button", { name: "Voltar ao automático", exact: true }).click(); await expect(solo).toHaveCount(0);
+  await expect.poll(async () => (await ler()).erosao?.consolidada).toMatchObject({ soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: [] } });
+  await retomar(page, "Erosão e fósforo"); await form.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check(); await expect(solo).toHaveValue("");
+  await page.screenshot({ path: testInfo.outputPath("erosao-ajuste-preservado.png") });
 });
 
-test("confirmação regional pertence a cada Talhão e conserva ajustes manuais", async ({ page, request }) => {
+test("modo e seleção de erosão pertencem a cada Talhão e conservam ajustes", async ({ page, request }) => {
   const { ler, ids } = await preparar(request, page, true);
-  await selecionarGrupoAmbiental(page, "Erosão e fósforo");
-  await page.getByLabel("Fonte territorial da erosão", { exact: true }).selectOption("DISTRIBUIDA");
-  await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
-  const norte = page.getByRole("region", { name: "Erosão em Norte", exact: true });
-  const sul = page.getByRole("region", { name: "Erosão em Sul", exact: true });
-  await selecionarParametroAmbiental(page, "kErodibilidade");
-  await norte.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true }).fill("0,02");
-  await norte.getByLabel("Fonte de k de erodibilidade", { exact: true }).fill("Laudo de Norte");
-  await norte.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar fatores regionais", exact: true }).click();
-  await page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: /^Sul/ }).click();
-  await sul.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("0");
-  await sul.getByLabel("Fonte de solo erodido medido", { exact: true }).fill("Laudo de Sul");
-  await sul.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("");
-  await expect.poll(async () => (await ler()).erosao?.recortes).toEqual([
-    { talhaoId: ids[0], dados: { kErodibilidade: medida("0.02", "t h/MJ/mm"), origens: { kErodibilidade: "Laudo de Norte" }, fatoresRegionaisConfirmados: true } },
-    { talhaoId: ids[1], dados: { soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), origens: { soloErodidoMedidoKgHaAno: "Laudo de Sul" } } },
-  ]);
-  await retomar(page, "Erosão e fósforo");
-  await expect(norte).toContainText("fatores regionais confirmados");
-  await expect(page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: /^Sul/ })).toContainText("fatores regionais ainda não confirmados");
-  await selecionarParametroAmbiental(page, "kErodibilidade");
-  await expect(norte.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveValue("0,02");
+  await selecionarGrupoAmbiental(page, "Erosão e fósforo"); await page.getByLabel("Fonte territorial da erosão", { exact: true }).selectOption("DISTRIBUIDA"); await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
+  const norte = page.getByRole("region", { name: "Erosão em Norte", exact: true }); const sul = page.getByRole("region", { name: "Erosão em Sul", exact: true });
+  await norte.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check(); await selecionarParametroAmbiental(page, "kErodibilidade"); await norte.getByRole("checkbox", { name: "Personalizar K de erodibilidade", exact: true }).check(); await norte.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true }).fill("0,02");
+  await page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: /^Sul/ }).click(); await sul.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check(); await selecionarParametroAmbiental(page, "soloErodidoMedidoKgHaAno"); await sul.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check(); await sul.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("0"); await sul.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("");
+  await expect.poll(async () => (await ler()).erosao?.recortes).toMatchObject([{ talhaoId: ids[0], dados: { kErodibilidade: medida("0.02", "t h/MJ/mm"), personalizacao: { ativo: true, campos: ["kErodibilidade"] } } }, { talhaoId: ids[1], dados: { soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"] } } }]);
+  await retomar(page, "Erosão e fósforo"); await expect(norte).toContainText("Referências e ajustes selecionados"); await expect(page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: /^Sul/ })).toContainText("Medição ativa pendente"); await selecionarParametroAmbiental(page, "kErodibilidade"); await expect(norte.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveValue("0,02");
 });
-
 test("medidas de metais preservam unidade e fonte e PestLCI mantém doze casas", async ({ page, request }) => {
   const { ler } = await preparar(request, page);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();

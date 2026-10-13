@@ -71,7 +71,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
 
         postOk(caso.caminho() + "/reabertura", caso.token(), comando(7));
         var reaberto = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
-        assertThat(resultadoDoMotor(reaberto.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(resultadoDoMotor(reaberto.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("COM_ERRO");
         assertThat(resultadoDoMotor(reaberto.path("calculos"), "N2O_AR").path("requisitos"))
                 .anySatisfy(r -> assertThat(r.path("motivo").asText()).contains("Última tentativa:").contains("Cattle slurry"));
         assertThat(motor(getOk(caso.previa(), caso.token()), "AMONIA").path("ultimoSucessoConhecido")).isEqualTo(sucesso);

@@ -227,7 +227,11 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         var copia = copias.get(0);
         assertThat(copia.path("id")).isNotEqualTo(ciclo.path("id"));
         assertThat(copia.path("origemId")).isEqualTo(ciclo.path("id"));
-        assertThat(copia.path("documento")).isEqualTo(ciclo.path("documento"));
+        var documentoCopiado = (ObjectNode) copia.path("documento").deepCopy();
+        assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/ativo").asBoolean()).isTrue();
+        assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/campos").toString()).isEqualTo("[\"soloErodidoMedidoKgHaAno\"]");
+        ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("personalizacao");
+        assertThat(documentoCopiado).isEqualTo(ciclo.path("documento"));
         assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();
         assertThat(getOk("/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText() + "/previa", f.token).path("contribuicoes")).isEmpty();

@@ -25,8 +25,8 @@ export function correspondeParametro(campo: string, id: string) {
 }
 
 /** Seleção é estado de apresentação: nunca escreve no documento agrícola. */
-export function EditorParametros({ parametros, nome = "Parâmetros deste grupo", ajuda = "Escolha um parâmetro para conferir o número e a fonte. Esta organização não confirma suficiência para os cálculos." }: {
-  parametros: Parametro[]; nome?: string; ajuda?: string;
+export function EditorParametros({ parametros, nome = "Parâmetros deste grupo", ajuda = "Escolha um parâmetro para conferir o número e a fonte. Esta organização não confirma suficiência para os cálculos.", recolherOrientacao = false }: {
+  parametros: Parametro[]; nome?: string; ajuda?: string; recolherOrientacao?: boolean;
 }) {
   const { destino, somenteLeitura, orientacao, onDestino } = useContext(ContextoEditorParametros);
   const pedido = parametros.find(p => correspondeParametro(destino?.campo ?? "", p.id));
@@ -54,12 +54,12 @@ export function EditorParametros({ parametros, nome = "Parâmetros deste grupo",
   const sugerido = incompleto ?? parametros.find(p => correspondeParametro(orientacao?.destino.campo ?? "", p.id));
   function abrir(chave: string) { setSelecionado(chave); setFocar(true); setListaAberta(false); }
   return <section className="mt-parameter-workspace" aria-label={nome}>
-    <div className="mt-parameter-next">
+    {(!recolherOrientacao || incompleto || orientacao) && <div className="mt-parameter-next">
       <h4>Próxima ação sugerida</h4>
       <p>{incompleto ? `${incompleto.rotulo}: ${incompleto.erro}` : orientacao ? `${orientacao.rotulo}: ${orientacao.motivo}` : ajuda}</p>
       {(sugerido || orientacao) && <button type="button" onClick={() => incompleto ? abrir(incompleto.id) : orientacao && onDestino ? onDestino(orientacao.destino) : sugerido && abrir(sugerido.id)}>{somenteLeitura ? "Consultar" : "Conferir"} {sugerido?.rotulo ?? orientacao?.rotulo}</button>}
       <small>Você pode escolher outro parâmetro ou deixar este grupo para depois.</small>
-    </div>
+    </div>}
     {blocos.length > 1 && <nav className="mt-parameter-blocks" aria-label="Blocos de erosão">{blocos.map(bloco => <button type="button" key={bloco} aria-current={ativo.bloco === bloco ? "true" : undefined}
       onClick={() => abrir(parametros.find(p => p.bloco === bloco)!.id)}>{bloco}</button>)}</nav>}
     <div className="mt-parameter-layout">

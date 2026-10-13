@@ -39,7 +39,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
   const teores = (unidade: string, valor: string) => ({ unidade, fonte: "Análise sintética, não é catálogo", valores: { cd: valor, cu: valor, pb: valor, cr: valor, hg: valor, as: valor } });
   const item = () => ({ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("1000", "kg/ha"), mineral: { grupo: "UREA" }, metais: { teores: { ...teores("mg/kg produto", "1"), fonte: "" } } });
-  const dados = (fonte: string) => ({ soloErodidoMedidoKgHaAno: medida("1000", "kg solo/ha/ano"), origens: { soloErodidoMedidoKgHaAno: fonte } });
+  const dados = (fonte: string) => ({ soloErodidoMedidoKgHaAno: medida(fonte ? "1000" : "", "kg solo/ha/ano"), origens: { soloErodidoMedidoKgHaAno: fonte } });
   const ids: string[] = fazenda.talhoes.map((t: { id: string }) => t.id);
   const distribuida = modo === "distribuída";
   const colheita = teores("mg/kg MS", "0.1"); colheita.valores.as = "";
@@ -59,12 +59,12 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const p = consulta.getByRole("article", { name: "Fósforo na água", exact: true });
   const m = consulta.getByRole("article", { name: "Metais pesados", exact: true });
   await expect(p.getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
-  const preencher = p.getByRole("button", { name: "Preencher Fonte de solo erodido medido", exact: true });
+  const preencher = p.getByRole("button", { name: "Preencher Solo erodido medido", exact: true });
   await preencher.focus(); await preencher.press("Enter");
-  const fonte = page.getByLabel("Fonte de solo erodido medido", { exact: true });
+  const fonte = page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true });
   await expect(fonte).toBeFocused();
   if (distribuida) await expect(page.getByRole("region", { name: "Erosão em Norte", exact: true })).toBeVisible();
-  await fonte.fill("Medição anual guiada, fonte preservada");
+  await fonte.fill("1000");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(p.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await m.getByRole("button", { name: "Preencher Teor de As da colheita", exact: true }).click();

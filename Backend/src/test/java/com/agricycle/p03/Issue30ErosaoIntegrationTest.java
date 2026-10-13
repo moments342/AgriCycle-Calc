@@ -87,18 +87,13 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void pendenciaDeFonteDoUnicoCalculoInformadoOrientaOCampoCorreto() throws Exception {
+    void medicaoSemCitacaoProduzFosforoSemExigirFonte() throws Exception {
         var caso = preparar();
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
         bloco.putObject("consolidada").set("soloErodidoMedidoKgHaAno", medida("1000", "kg solo/ha/ano"));
         salvar(caso);
-        var resposta = postResponse(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(resposta.getStatusCode().value()).isEqualTo(422);
-        assertThat(resposta.getBody()).contains("fonte de solo erodido medido");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA").at("/resultado/fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo("0.204600");
     }
-
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void metaisPorTalhaoNaoCompensamRecorteNegativoComSaldoPositivoDeOutro(boolean negativo) throws Exception {
@@ -170,12 +165,12 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void fonteExclusivaDeFosforoAusenteNaoBloqueiaMetaisComErosaoValida() throws Exception {
+    void ajusteDeFosforoSemCitacaoMantemAmbosOsConsumidoresSuficientes() throws Exception {
         var caso = preparar(); configurarMetais(caso);
         ((ObjectNode) caso.documento().path("erosao").path("consolidada")).set("teorFosforoTopsoilKgPKgSolo", medida("0.001", "kg P/kg solo"));
         salvar(caso);
         var lote = concluir(caso);
-        assertThat(resultadoDoMotor(lote.path("avaliacoes"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(resultadoDoMotor(lote.path("avaliacoes"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS").path("situacao").asText()).isEqualTo("ATUAL");
     }
 
@@ -340,7 +335,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"legado", "naoConfirmado", "apagado", "invalido", "apagadoConfirmado"})
+    @ValueSource(strings = {"apagado", "invalido", "apagadoConfirmado"})
     void rascunhoPreservaDadosSemTransformarAusenciaOuErroEmConsentimento(String estado) throws Exception {
         var caso = preparar(false, "MESORREGIAO:AGRESTE ALAGOANO");
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
@@ -358,7 +353,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var resposta = postResponse(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2,
                 "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(422);
-        assertThat(resposta.getBody()).containsAnyOf("Confirme explicitamente", "solo erodido medido");
+        assertThat(resposta.getBody()).contains("solo erodido medido");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
         assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
     }

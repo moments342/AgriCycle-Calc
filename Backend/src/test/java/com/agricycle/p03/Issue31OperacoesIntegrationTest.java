@@ -435,7 +435,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void naoConcluiQuandoAdaptacaoDeOperacoesFalhaAntesDaInvocacaoDoMotor() throws Exception {
+    void preservaFosforoIndependenteQuandoAdaptacaoDeOperacoesFalhaAntesDoMotor() throws Exception {
         String token = tokenUsuario("issue31-operacoes-adaptacao-invalida@agricycle.local");
         JsonNode inventario = criarInventario(token, "Operações adaptação inválida", false);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -477,8 +477,13 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "revisaoVersaoEsperada", 3,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        assertThat(resposta.getStatusCode().value()).isEqualTo(422);
-        assertThat(body(resposta).path("message").asText()).contains("Cultura repetida");
+        assertThat(resposta.getStatusCode().value()).isEqualTo(200);
+        var lote = getOk(cicloPath + "/resultados", token).get(0);
+        var operacoes = resultadoDoMotor(lote.path("avaliacoes"), "OPERACOES_AGRICOLAS");
+        assertThat(operacoes.path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(operacoes.path("motivo").asText()).contains("Cultura repetida");
+        assertThat(lote.path("snapshots")).noneMatch(s -> "OPERACOES_AGRICOLAS".equals(s.path("motor").asText()));
+        assertThat(resultadoDoMotor(lote.path("snapshots"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
     }
 
     @Test
