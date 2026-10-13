@@ -22,7 +22,7 @@ class AtualidadeResultados {
         assinatura.set("regiao", contexto.path("fazenda").path("regiao").path("id"));
         switch (motor) {
             case "AMONIA", "NO2" -> {
-                entrada.set("etapas", etapasConsumidas(documento, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
+                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
                 assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes"));
                 if ("AMONIA".equals(motor)) {
                     copiar(contexto, assinatura, "condicaoClimatica");
@@ -30,7 +30,7 @@ class AtualidadeResultados {
                 }
             }
             case "NITRATE_LEACHING", "N2O_AR" -> {
-                entrada.set("etapas", etapasConsumidas(documento, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
+                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
                 if (documento.hasNonNull("queima")) {
                     ObjectNode queima = documento.path("queima").deepCopy();
                     if (queima.path("consolidada").isObject()) ((ObjectNode) queima.path("consolidada")).remove(List.of("massaCombustivelKgHa", "categoriaFatorEmissao"));
@@ -53,13 +53,14 @@ class AtualidadeResultados {
             case "FOSFORO_AGUA", "METAIS_PESADOS" -> {
                 entrada.set("erosaoEfetiva", erosaoConsumida(documento, contexto, motor));
                 if ("METAIS_PESADOS".equals(motor)) {
-                    copiar(documento, entrada, "metais");
+                    var metais = entrada.putObject("metais");
+                    copiar(documento.path("metais"), metais, "anoReferencia", "baseAnualConfirmada");
+                    metais.set("teoresColheita", teoresMetais(documento.path("metais").path("teoresColheita")));
                     ambiente(documento, entrada, "baseProducao", "fracaoMateriaSecaManual");
-                    entrada.set("etapas", etapasConsumidas(documento, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA", "CORRETIVO")));
-                    assinatura.set("catalogos", contexto.path("catalogos"));
+                    entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA", "CORRETIVO")));
                 }
             }
-            case "CO2_FOSSIL" -> { entrada.set("etapas", etapasConsumidas(documento, motor, Set.of("FERTILIZANTE_MINERAL", "CORRETIVO"))); assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes")); }
+            case "CO2_FOSSIL" -> { entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "CORRETIVO"))); assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes")); }
             case "CARBON_UPTAKE" -> {
                 var ambiente = entrada.putObject("contextoAmbiental");
                 copiar(documento.path("contextoAmbiental"), ambiente, "baseProducao", "fracaoMateriaSecaManual");
@@ -71,7 +72,7 @@ class AtualidadeResultados {
             case "BIOMASSA_QUEIMADA" -> copiar(documento, entrada, "queima");
             case "OPERACOES_AGRICOLAS" -> copiar(documento, entrada, "operacoes");
             case "PESTICIDAS_PESTLCI" -> {
-                entrada.set("etapas", etapasConsumidas(documento, motor, Set.of("DEFENSIVO")));
+                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("DEFENSIVO")));
                 fatores(contexto, assinatura, "agriculturalSoilFactor", "naturalVegetationFactor", "waterFactor", "soilPh", "corg");
             }
             default -> throw new IllegalArgumentException("Consumidor não registrado: " + motor);
@@ -180,17 +181,17 @@ class AtualidadeResultados {
     private void copiar(JsonNode origem, ObjectNode destino, String... campos) {
         for (String campo : campos) if (origem.has(campo)) destino.set(campo, origem.path(campo).deepCopy());
     }
-    private JsonNode etapasConsumidas(JsonNode documento, String motor, Set<String> tipos) {
+    private JsonNode etapasConsumidas(JsonNode documento, JsonNode contexto, String motor, Set<String> tipos) {
         var etapas = json.createArrayNode();
         for (var etapa : documento.path("etapas")) {
             var filtrada = json.createObjectNode(); copiar(etapa, filtrada, "id", "tipo", "declaracao", "fonte");
             var entradas = filtrada.putArray("entradas");
-            etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) entradas.add(entradaConsumida(e, motor)); });
+            etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) entradas.add(entradaConsumida(e, motor, contexto)); });
             var recortes = filtrada.putArray("recortes");
             for (var recorte : etapa.path("recortes")) {
                 var copia = json.createObjectNode(); copiar(recorte, copia, "talhaoId", "declaracao");
                 var itens = copia.putArray("entradas");
-                recorte.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) itens.add(entradaConsumida(e, motor)); });
+                recorte.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) itens.add(entradaConsumida(e, motor, contexto)); });
                 if (!itens.isEmpty() || "NAO_OCORREU".equals(recorte.path("declaracao").asText())) recortes.add(copia);
             }
             if (!entradas.isEmpty() || !recortes.isEmpty() || "NAO_OCORREU".equals(etapa.path("declaracao").asText())) etapas.add(filtrada);
@@ -232,7 +233,7 @@ class AtualidadeResultados {
         return tipos.contains(entrada.path("tipo").asText()) || ("CO2_FOSSIL".equals(motor)
                 && !"OPERACAO".equals(entrada.path("tipo").asText()) && entrada.hasNonNull("co2Fossil"));
     }
-    private ObjectNode entradaConsumida(JsonNode entrada, String motor) {
+    private ObjectNode entradaConsumida(JsonNode entrada, String motor, JsonNode contexto) {
         var copia = json.createObjectNode(); copiar(entrada, copia, "id", "produto", "tipo", "declaracao", "quantidade");
         switch (motor) {
             case "AMONIA" -> {
@@ -241,9 +242,48 @@ class AtualidadeResultados {
             }
             case "NO2", "NITRATE_LEACHING", "N2O_AR" -> copiar(entrada, copia, "mineral", "esterco", "vinhaca");
             case "CO2_FOSSIL" -> copiar(entrada, copia, "mineral", "co2Fossil");
-            case "METAIS_PESADOS" -> copiar(entrada, copia, "mineral", "esterco", "metais");
+            case "METAIS_PESADOS" -> analiseMetais(entrada, copia, contexto);
             case "PESTICIDAS_PESTLCI" -> copiar(entrada, copia, "pestLci");
         }
         return copia;
+    }
+
+    private JsonNode teoresMetais(JsonNode teores) {
+        var resultado = json.createObjectNode();
+        copiar(teores, resultado, "unidade", "valores");
+        return resultado;
+    }
+    private void analiseMetais(JsonNode entrada, ObjectNode copia, JsonNode contexto) {
+        if (!"INFORMADO".equals(entrada.path("declaracao").asText())) {
+            copia.remove(List.of("produto", "quantidade"));
+            return;
+        }
+        var analise = entrada.path("metais");
+        var efetiva = copia.putObject("metais");
+        efetiva.set("teores", teoresMetais(analise.path("teores")));
+        String base = analise.path("teores").path("unidade").asText();
+        if ("mg/kg MS".equals(base)) copiar(analise, efetiva, "fracaoMateriaSeca");
+        boolean volume = Set.of("L", "L/ha", "m3", "m3/ha").contains(entrada.path("quantidade").path("unidade").asText());
+        if ("mg/L".equals(base) != volume) {
+            String bloco = entrada.hasNonNull("mineral") ? "mineral" : "esterco";
+            String densidade = entrada.path(bloco).path("densidadeKgM3").asText("");
+            if (!densidade.isBlank()) {
+                copia.putObject(bloco).put("densidadeKgM3", densidade);
+                // Uma densidade analítica preenchida simultaneamente é uma duplicação inválida, não um backup.
+                if (!analise.path("densidadeKgM3").path("valor").asText("").isBlank()) copiar(analise, efetiva, "densidadeKgM3");
+            } else copiar(analise, efetiva, "densidadeKgM3");
+        }
+        if (Set.of("mg/kg N", "mg/kg P2O5", "mg/kg K2O").contains(base)) {
+            var mineral = copia.has("mineral") ? (ObjectNode) copia.path("mineral") : copia.putObject("mineral");
+            var dados = contexto.at("/catalogos/fertilizantes/dados");
+            var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
+            var conhecida = new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes).buscar(entrada.path("produto").asText());
+            if (conhecida.isPresent()) {
+                var npk = conhecida.get();
+                mineral.putObject("composicaoEfetiva").put("origem", "CATALOGO_CONGELADO")
+                        .put("fracaoN", npk.fracaoNitrogenio()).put("fracaoP2o5", npk.fracaoP2o5()).put("fracaoK2o", npk.fracaoK2o())
+                        .set("versaoCatalogo", contexto.at("/catalogos/fertilizantes/versao"));
+            } else copiar(entrada.path("mineral").path("composicaoManual"), mineral.putObject("composicaoManual"), "percentualN", "percentualP2o5", "percentualK2o");
+        }
     }
 }

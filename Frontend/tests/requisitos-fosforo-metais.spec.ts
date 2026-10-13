@@ -38,7 +38,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const ciclo = await fixture.post(`/revisoes/${inv.revisao.id}/ciclos`, { versaoEsperada: 1 });
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
   const teores = (unidade: string, valor: string) => ({ unidade, fonte: "Análise sintética, não é catálogo", valores: { cd: valor, cu: valor, pb: valor, cr: valor, hg: valor, as: valor } });
-  const item = () => ({ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("1000", "kg/ha"), mineral: { grupo: "UREA" }, metais: { teores: { ...teores("mg/kg produto", "1"), fonte: "" } } });
+  const item = () => ({ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("1000", "kg/ha"), mineral: { grupo: "UREA" }, metais: { teores: { ...teores("mg/kg produto", "1"), fonte: "", valores: { ...teores("mg/kg produto", "1").valores, hg: "" } } } });
   const dados = (fonte: string) => ({ soloErodidoMedidoKgHaAno: medida(fonte ? "1000" : "", "kg solo/ha/ano"), origens: { soloErodidoMedidoKgHaAno: fonte } });
   const ids: string[] = fazenda.talhoes.map((t: { id: string }) => t.id);
   const distribuida = modo === "distribuída";
@@ -46,7 +46,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const doc = { ...ciclo.documento, nome: "Metais da safra", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("2", "ha"), producao: medida(distribuida ? "" : "6", "t"), talhaoIds: ids,
     areasTalhoes: ids.map(talhaoId => ({ talhaoId, area: medida("1", "ha") })),
     ...(distribuida ? { producaoTerritorial: { modo: "DISTRIBUIDA", parcelas: ids.map(talhaoId => ({ talhaoId, declaracao: "INFORMADO", quantidade: medida("3", "t") })) } } : {}),
-    contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("50", "%"), origens: { baseProducao: "Pesagem anual sintética", fracaoMateriaSecaManual: "Laudo sintético MS" } },
+    contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("50", "%"), origens: { baseProducao: "Pesagem anual sintética", fracaoMateriaSecaManual: "Laudo sintético MS" }, personalizacaoProducao: { ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] } },
     metais: { anoReferencia: "2026", baseAnualConfirmada: true, fontePeriodo: "Totais anuais sintéticos", teoresColheita: colheita },
     erosao: distribuida ? { modo: "DISTRIBUIDA", consolidada: null, recortes: ids.map((talhaoId, i) => ({ talhaoId, dados: dados(i ? "Medição do Sul" : "") })) } : { modo: "CONSOLIDADA", consolidada: dados(""), recortes: [] },
     etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: distribuida ? "DISTRIBUIDA" : "CONSOLIDADA", talhaoIds: distribuida ? ids : [] }, entradas: distribuida ? [] : [item()], ...(distribuida ? { recortes: ids.map(talhaoId => ({ talhaoId, declaracao: "INFORMADO", entradas: [item()] })) } : {}) }] };
@@ -72,12 +72,17 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await page.getByLabel("Teor de As (mg/kg MS)", { exact: true }).fill("0,1");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   for (let i = 0; i < (distribuida ? 2 : 1); i++) {
-    await m.getByRole("button", { name: "Preencher Fonte dos teores da aplicação", exact: true }).first().click();
-    const fonteAplicacao = page.locator('input[data-requisito-campo="metais.teores.fonte"]:focus');
-    await expect(fonteAplicacao).toBeFocused();
-    await fonteAplicacao.fill(`Análise de insumo guiada ${i + 1}`);
-    await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+    await m.getByRole("button", { name: "Preencher Teor de Hg da aplicação", exact: true }).first().click();
+    const teor = page.locator('input[data-requisito-campo="metais.teores.valores.hg"]:focus');
+    await expect(teor).toBeFocused(); await expect(teor).toHaveAttribute("aria-invalid", "true");
+    if (distribuida) {
+      const recorte = page.getByRole("region", { name: `Recorte ${i ? "Sul" : "Norte"}`, exact: true });
+      await expect(recorte.locator('input[data-requisito-campo="metais.teores.valores.hg"]')).toBeFocused();
+      await expect(recorte.getByRole("button", { name: new RegExp(`Ajuda sobre teor de Hg.*Talhão ${i ? "Sul" : "Norte"}`) })).toBeVisible();
+    }
+    await teor.fill("1"); await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
+  await expect(m.getByRole("button", { name: /Preencher Fonte/ })).toHaveCount(0);
   await expect(m.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(m.getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

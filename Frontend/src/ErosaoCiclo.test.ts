@@ -94,15 +94,15 @@ const entrada: EntradaAgricola = {
 };
 
 describe("entrada e ciclo de metais", () => {
-  it("mantém seis teores, fonte própria e unidades minerais baseadas em nutriente", () => {
+  it("mantém seis teores e unidades minerais sem inputs de citação ou medidas fora da base", () => {
     const html = renderToStaticMarkup(createElement(TeoresMetaisAplicacao, { item: entrada, alterar: () => undefined }));
     expect(html).toContain("mg/kg N");
     expect(html).toContain("mg/kg P₂O₅");
     expect(html).toContain("mg/kg K₂O");
     expect(html).toContain('value="0"');
-    expect(html).toContain("Laboratório de metais");
-    expect(html).toContain('value="%"');
-    expect(html).toContain("Laudo de matéria seca");
+    expect(html).not.toContain('value="Laboratório de metais"');
+    expect(html).not.toContain('value="%"');
+    expect(html).not.toContain('value="Laudo de matéria seca"');
   });
 
   it("retoma a base anual de metais e reutiliza a matéria seca do contexto fresco", () => {
@@ -111,10 +111,10 @@ describe("entrada e ciclo de metais", () => {
     const resumo = renderToStaticMarkup(createElement(ResumoMetaisCiclo, { metais, contextoAmbiental: { baseProducao: "MASSA_FRESCA" } }));
     expect(html).toContain('value="2026"');
     expect(resumo).toContain("Base anual confirmada");
-    expect(html).toContain("Relatório anual");
+    expect(resumo).toContain("Relatório anual");
     expect(html).toContain("Matéria seca efetiva: 0,5 fração");
     expect(html).not.toContain("Fonte pendente");
-    expect(html).toContain("Laudo de colheita");
+    expect(resumo).toContain("Laudo de colheita");
   });
 });
 
