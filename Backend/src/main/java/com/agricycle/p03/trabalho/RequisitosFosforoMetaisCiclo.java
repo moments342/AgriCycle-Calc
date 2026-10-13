@@ -68,7 +68,6 @@ class RequisitosFosforoMetaisCiclo {
         boolean anoValido = ano != null && ano.matches("[1-9][0-9]{3}") && doc.dataInicial().startsWith(ano) && doc.dataFinal().startsWith(ano);
         c.dado("ANO_METAIS", "Ano de referência dos metais", "anoReferencia", "ano", "Aplicações e colheita do mesmo ano do Ciclo", vazio(ano) ? "AUSENTE" : anoValido ? "DISPONIVEL" : "INVALIDO", "O ano deve corresponder às datas do Ciclo; a confirmação anual não faz rateio por dias.", "MANUAL", ano, dados == null ? "" : dados.fontePeriodo());
         c.dado("BASE_ANUAL_METAIS", "Confirmação da base anual de metais", "baseAnualConfirmada", "", "Totais anuais das aplicações e da colheita", dados != null && Boolean.TRUE.equals(dados.baseAnualConfirmada()) ? "DISPONIVEL" : "AUSENTE", "Confirme que os totais informados representam o ano de referência.", "MANUAL", dados == null ? "" : Objects.toString(dados.baseAnualConfirmada(), ""), "Documento do Ciclo");
-        c.texto("FONTE_PERIODO_METAIS", "Fonte do período anual", "fontePeriodo", dados == null ? null : dados.fontePeriodo(), "Rastreia os totais anuais sem extrapolação.");
         c.dado("SOLO_METAIS", "Referência dos teores do solo", "anoReferencia", "mg/kg solo", "Parâmetros herdados do motor", "REFERENCIA", "Média fixa SP 35% / MG 65%, sem regionalização. Não representa uma análise do solo da fazenda nem certifica equivalência entre bases analíticas.", "REFERENCIA_MODELO", "Cd 0.435; Cu 44.1; Pb 18.625; Cr 62.75; Hg 0.05; As 6.425", "BR - Calc!E1261:E1266; limites e proveniência documentados na issue 30");
         var ambiente = doc.contextoAmbiental();
         var a = new Coleta(itens, "PARAMETROS", "contextoAmbiental.", null, null, null, List.of("METAIS_PESADOS", "CARBON_UPTAKE", "NITRATE_LEACHING"));
@@ -127,7 +126,6 @@ class RequisitosFosforoMetaisCiclo {
         if (vazio(base)) return;
         if ("mg/kg MS".equals(base)) {
             analise.medida("MS_APLICACAO_METAIS", "Matéria seca da aplicação", "fracaoMateriaSeca", m.fracaoMateriaSeca(), "fracao", true, true, "Obrigatória em mg/kg MS; massa fresca é convertida uma única vez.");
-            analise.texto("FONTE_MS_APLICACAO_METAIS", "Fonte da matéria seca da aplicação", "fonteMateriaSeca", m.fonteMateriaSeca(), "Obrigatória com base em matéria seca.");
         }
         if ("mg/L".equals(base) != volume) {
             String existente = entrada.mineral() != null ? entrada.mineral().densidadeKgM3() : entrada.esterco() != null ? entrada.esterco().densidadeKgM3() : null;
@@ -137,7 +135,6 @@ class RequisitosFosforoMetaisCiclo {
                 if (m.densidadeKgM3() != null && !vazio(m.densidadeKgM3().valor())) analise.dado("DENSIDADE_DUPLICADA_METAIS", "Densidade duplicada", "densidadeKgM3", "kg/m3", "Densidade já preenchida na aplicação", "INVALIDO", "Retire a densidade duplicada da análise de metais; preserve a densidade original.", "MANUAL", m.densidadeKgM3().valor(), m.fonteDensidade());
             } else {
                 analise.medida("DENSIDADE_METAIS", "Densidade usada pelos metais", "densidadeKgM3", m.densidadeKgM3(), "kg/m3", true, false, "Necessária somente para converter massa em volume ou volume em massa.");
-                analise.texto("FONTE_DENSIDADE_METAIS", "Fonte da densidade", "fonteDensidade", m.fonteDensidade(), "Obrigatória para densidade informada na análise.");
             }
         }
         if (Set.of("mg/kg N", "mg/kg P2O5", "mg/kg K2O").contains(base)) npk(c, entrada, revisao);
@@ -155,7 +152,6 @@ class RequisitosFosforoMetaisCiclo {
             c.numero("N_METAIS", "N original", "mineral.composicaoManual.percentualN", manual == null ? null : manual.percentualN(), "%", false, new BigDecimal("100"), "Composição completa para converter teor por nutriente.");
             c.numero("P_METAIS", "P₂O₅ original", "mineral.composicaoManual.percentualP2o5", manual == null ? null : manual.percentualP2o5(), "%", false, new BigDecimal("100"), "Composição completa para converter teor por nutriente.");
             c.numero("K_METAIS", "K₂O original", "mineral.composicaoManual.percentualK2o", manual == null ? null : manual.percentualK2o(), "%", false, new BigDecimal("100"), "Composição completa para converter teor por nutriente.");
-            c.texto("FONTE_NPK_METAIS", "Fonte da composição NPK", "mineral.composicaoManual.fonte", manual == null ? null : manual.fonte(), "Produto fora do catálogo congelado.");
         }
     }
     private void perfil(List<Requisito> itens, DocumentoAgricola doc) {
@@ -210,7 +206,6 @@ class RequisitosFosforoMetaisCiclo {
         for (String metal : ELEMENTOS) c.numero("TEOR_" + metal.toUpperCase(Locale.ROOT), "Teor de " + (metal.equals("as") ? "As" : metal.substring(0, 1).toUpperCase(Locale.ROOT) + metal.substring(1)) + " da " + material,
                 teores == null && c.entrada != null ? campo : campo + ".valores." + metal, valores.path(metal).asText(""), unidade, false, null,
                 "Concentração explícita de cada elemento; vazio e na não equivalem a zero.", teores == null ? "" : teores.fonte());
-        c.texto("FONTE_TEORES", "Fonte dos teores da " + material, teores == null && c.entrada != null ? campo : campo + ".fonte", teores == null ? null : teores.fonte(), "Rastreia base analítica, material e concentração; não é catálogo universal.");
     }
     private static boolean vazio(String valor) { return valor == null || valor.isBlank(); }
     private class Coleta {

@@ -22,7 +22,7 @@ import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 /** Teores rastreáveis completam as aplicações originais; nunca há catálogo inferido pelo nome. */
 @Component
 class AdaptadorMetaisCiclo {
-    static final String VERSAO = "ciclo-metais-v2";
+    static final String VERSAO = "ciclo-metais-v3";
     private static final Set<TipoEntrada> TIPOS = Set.of(TipoEntrada.FERTILIZANTE_MINERAL, TipoEntrada.FERTILIZANTE_ORGANICO, TipoEntrada.CORRETIVO);
     private final ObjectMapper json;
     private final AdaptadorErosaoCiclo erosao;
@@ -38,7 +38,6 @@ class AdaptadorMetaisCiclo {
                 || !dados.anoReferencia().matches("[1-9][0-9]{3}") || !documento.dataInicial().startsWith(dados.anoReferencia())
                 || !documento.dataFinal().startsWith(dados.anoReferencia()))
             throw bloquear("Confirme que aplicações e colheita representam os totais do ano de referência do Ciclo; não há rateio por dias.");
-        fonte(dados.fontePeriodo(), "referência anual de aplicações e colheita");
         MetaisPesadosValores crop = teores(dados.teoresColheita(), "colheita");
         ArrayNode ambientais = json.createArrayNode();
         BigDecimal fracaoSeca = materiaSecaColheita(documento, revisao, ambientais);
@@ -104,7 +103,7 @@ class AdaptadorMetaisCiclo {
                 if (recorte.declaracao() != Declaracao.INFORMADO) throw bloquear("Informe as aplicações de cada Talhão ou declare onde não houve aplicação antes de calcular metais.");
                 for (var item : recorte.entradas()) {
                     if (!TIPOS.contains(item.tipo()) || item.declaracao() == Declaracao.NAO_OCORREU) continue;
-                    if (item.metais() == null) throw bloquear("Informe os seis teores e a fonte de metais de " + item.produto() + ".");
+                    if (item.metais() == null) throw bloquear("Informe os seis teores de metais de " + item.produto() + ".");
                     MetaisPesadosValores teores = teores(item.metais().teores(), item.produto());
                     ObjectNode origem = json.createObjectNode();
                     BigDecimal quantidade = quantidadeNaBase(item, recorte.areaHa(), revisao, origem);
@@ -138,7 +137,6 @@ class AdaptadorMetaisCiclo {
             quantidade = volume ? quantidade.multiply(densidade) : quantidade.divide(densidade, 36, RoundingMode.HALF_UP);
         }
         if ("mg/kg MS".equals(base)) {
-            fonte(item.metais().fonteMateriaSeca(), "matéria seca de " + item.produto());
             quantidade = quantidade.multiply(fracao(item.metais().fracaoMateriaSeca(), "Matéria seca da aplicação"));
         }
         if (Set.of("mg/kg N", "mg/kg P2O5", "mg/kg K2O").contains(base))
@@ -155,8 +153,7 @@ class AdaptadorMetaisCiclo {
         boolean catalogado = catalogo.buscar(item.produto()).isPresent();
         BigDecimal n = null, p = null, k = null;
         if (!catalogado) {
-            if (manual == null) throw bloquear("Informe a composição NPK original e sua fonte para converter o teor por nutriente.");
-            fonte(manual.fonte(), "composição NPK original");
+            if (manual == null) throw bloquear("Informe a composição NPK original para converter o teor por nutriente.");
             n = AdaptadorAmoniaCiclo.decimal(manual.percentualN(), "N original").movePointLeft(2);
             p = AdaptadorAmoniaCiclo.decimal(manual.percentualP2o5(), "P2O5 original").movePointLeft(2);
             k = AdaptadorAmoniaCiclo.decimal(manual.percentualK2o(), "K2O original").movePointLeft(2);
@@ -182,12 +179,11 @@ class AdaptadorMetaisCiclo {
         String existente = item.mineral() != null ? item.mineral().densidadeKgM3() : item.esterco() != null ? item.esterco().densidadeKgM3() : null;
         if (existente != null && !existente.isBlank()) {
             if (item.metais().densidadeKgM3() != null && !item.metais().densidadeKgM3().valor().isBlank())
-                throw bloquear("A densidade da aplicação já existe; retire a fonte editável duplicada nos teores de metais.");
+                throw bloquear("A densidade da aplicação já existe; retire a densidade duplicada da análise de metais.");
             BigDecimal valor = AdaptadorAmoniaCiclo.decimal(existente, "Densidade da aplicação");
             if (valor.signum() <= 0) throw bloquear("A densidade deve ser positiva.");
             return valor;
         }
-        fonte(item.metais().fonteDensidade(), "densidade de " + item.produto());
         BigDecimal valor = AdaptadorErosaoCiclo.decimal(item.metais().densidadeKgM3(), "Densidade");
         if (valor.signum() <= 0) throw bloquear("A densidade deve ser positiva.");
         return valor;
@@ -214,12 +210,8 @@ class AdaptadorMetaisCiclo {
         if (valor.signum() <= 0 || valor.compareTo(BigDecimal.ONE) > 0) throw bloquear(RotulosCampos.nome(campo) + " deve ser maior que zero e até um (ou 100%).");
         return valor;
     }
-    private static void fonte(String fonte, String campo) {
-        if (fonte == null || fonte.isBlank()) throw bloquear("Informe uma fonte verificável para " + RotulosCampos.nome(campo) + ".");
-    }
     private MetaisPesadosValores teores(MetaisAgricolas.Teores teores, String campo) {
         if (teores == null || teores.valores() == null) throw bloquear("Informe os seis teores de " + RotulosCampos.nome(campo) + "; ausência não equivale a zero.");
-        fonte(teores.fonte(), "teores de " + campo);
         var v = teores.valores();
         return new MetaisPesadosValores(teor(v.cd(), campo, "Cd"), teor(v.cu(), campo, "Cu"), teor(v.pb(), campo, "Pb"),
                 teor(v.cr(), campo, "Cr"), teor(v.hg(), campo, "Hg"), teor(v.as(), campo, "As"));

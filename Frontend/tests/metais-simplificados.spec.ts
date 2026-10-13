@@ -1,0 +1,94 @@
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+
+const backend = "http://127.0.0.1:18081";
+const ficha = JSON.parse(readFileSync(new URL("../../Backend/src/test/resources/metais-cenario-bibliografico.json", import.meta.url), "utf8"));
+const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
+test.use({ hasTouch: true });
+
+async function preparar(request: APIRequestContext, page: Page, incompleta = false) {
+  const email = `metais59-${randomUUID()}@agricycle.local`;
+  const admin = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: "admin@agricycle.local", senha: "AdminP03!" } })).json();
+  const criado = await request.post(`${backend}/api/admin/usuarios`, { headers: { Authorization: `Bearer ${admin.token}` }, data: { nome: "Assistente das análises", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" } }); expect(criado.ok()).toBeTruthy();
+  const temporario = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email, senha: "Temporaria123!" } })).json();
+  const troca = await request.post(`${backend}/api/autenticacao/trocar-senha-temporaria`, { headers: { Authorization: `Bearer ${temporario.token}` }, data: { senhaAtual: "Temporaria123!", novaSenha: "Definitiva123!" } }); expect(troca.ok()).toBeTruthy();
+  const login = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email, senha: "Definitiva123!" } })).json();
+  const headers = { Authorization: `Bearer ${login.token}` };
+  async function post(path: string, data: unknown) { const r = await request.post(`${backend}/api/trabalho${path}`, { headers, data }); expect(r.ok(), await r.text()).toBeTruthy(); return r.json(); }
+  const projeto = await post("/projetos", { nome: "Análises", versaoEsperada: 0, chaveIdempotente: randomUUID() });
+  const fazenda = await post(`/projetos/${projeto.id}/fazendas`, { nome: "Fazenda", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: [], versaoEsperada: 1, chaveIdempotente: randomUUID() });
+  const inventario = await post(`/fazendas/${fazenda.id}/inventarios`, { nome: "Safra Metais", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM", versaoEsperada: 1, chaveIdempotente: randomUUID() });
+  const ciclo = await post(`/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() });
+  const teores = (unidade: string, valores: Record<string, string>) => ({ unidade, valores: { ...valores } });
+  const colheita = teores("mg/kg MS", ficha.entradas.colheita); if (incompleta) delete colheita.valores.hg;
+  const documento = { ...ciclo.documento, nome: "CONTASOL/IPE556 sem citações", culturaCodigo: "spring-wheat", dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("2", "ha"), producao: medida("6", "t"),
+    contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("85", "%"), personalizacaoProducao: { ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] } },
+    erosao: { modo: "CONSOLIDADA", recortes: [], consolidada: { soloErodidoMedidoKgHaAno: medida("1000", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"], camposConvertidos: ["soloErodidoMedidoKgHaAno"] } } },
+    metais: { anoReferencia: "2026", baseAnualConfirmada: true, teoresColheita: colheita },
+    etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] }, entradas: [
+      { id: randomUUID(), produto: "Nitrato CONTASOL 27% N", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("300", "kg/ha"), mineral: { grupo: "AMMONIUM_NITRATE_AN", composicaoManual: { percentualN: "27", percentualP2o5: "0", percentualK2o: "0", fonte: "NPK legado, família57" } }, metais: { teores: teores("mg/kg produto", ficha.entradas.mineral) } },
+      { id: randomUUID(), produto: "Esterco CONTASOL", tipo: "FERTILIZANTE_ORGANICO", declaracao: "INFORMADO", quantidade: medida("25", "t/ha"), esterco: { grupoAnimal: "CATTLE", tipo: "STAPLE_MANURE" }, metais: { teores: teores("mg/kg MS", ficha.entradas.organico), fracaoMateriaSeca: medida("20", "%") } },
+    ] }] };
+  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, versaoEsperada: 1, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } }); expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  const ler = async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
+  const resultados = async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
+  await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), login.token);
+  await page.goto("/"); await abrir(page);
+  return { headers, ciclo, ler, resultados };
+}
+async function abrir(page: Page) {
+  await page.getByRole("button", { name: "Abrir inventário Safra Metais", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+}
+
+test("pendência revela teor, ajuda não altera dados e seis metais sem citações sobrevivem à recarga", async ({ page, request }, info) => {
+  const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
+  const f = await preparar(request, page, true);
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  const m = page.getByRole("article", { name: "Metais pesados", exact: true });
+  await m.getByRole("button", { name: "Preencher Teor de Hg da colheita", exact: true }).click();
+  const campo = page.getByLabel("Teor de Hg (mg/kg MS)", { exact: true }); await expect(campo).toBeFocused(); await expect(campo).toHaveAttribute("aria-invalid", "true");
+  const antes = await f.ler();
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre teor de Hg na colheita", exact: true });
+  await ajuda.focus(); await ajuda.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: teor de Hg na colheita", exact: true })).toBeVisible();
+  await expect(campo).toBeVisible(); await expect(page.getByText("Teor de Hg (mg/kg MS): Informe o teor de Hg; ausência não equivale a zero.", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
+  if (info.project.name === "celular") await ajuda.tap(); else await ajuda.click();
+  await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
+  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toHaveLength(0);
+  await expect(page.locator('.mt-cycle-metais input[data-requisito-campo*="fonte"]')).toHaveCount(0);
+  await campo.fill("0,006"); await expect.poll(async () => (await f.ler()).documento.metais.teoresColheita.valores.hg).toBe("0.006");
+  await page.reload(); await abrir(page); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Metais"); await selecionarParametroAmbiental(page, "teoresColheita.valores.hg");
+  await expect(campo).toHaveValue("0,006"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("region", { name: "Metais pesados do Ciclo", exact: true }).screenshot({ path: info.outputPath("metais-formulario.png") });
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
+  for (const grupo of ["entradaMineralMgHaAno", "entradaManureMgHaAno", "retiradaColheitaMgHaAno", "soloAgricolaKgTalhaoAno", "erosaoAguaSuperficialKgTalhaoAno"])
+    for (const metal of ["cd", "cu", "pb", "cr", "hg", "as"]) expect(snapshot.resultado[grupo][metal]).toBe(Number(ficha.esperado[grupo][metal]));
+  const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ }); await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
+  await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click(); await expect(resultado).not.toContainText("Fonte pendente");
+  await resultado.screenshot({ path: info.outputPath("metais-resultado.png") }); expect(erros).toEqual([]);
+});
+
+test("volume e base seca mantêm dados necessários e guardam medidas fora da base", async ({ page, request }, info) => {
+  const f = await preparar(request, page);
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const entrada = page.getByRole("region", { name: "Entrada 1", exact: true }); await entrada.locator("summary").first().click();
+  await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("L/ha");
+  const analise = entrada.getByRole("region", { name: "Teores de metais da entrada", exact: true });
+  const densidade = analise.getByLabel("Densidade usada pelos metais (kg/m³)", { exact: true }); await expect(densidade).toBeVisible(); await expect(densidade).toHaveAttribute("aria-invalid", "true"); await densidade.fill("1000");
+  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%"); await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");
+  const ajuda = analise.getByRole("button", { name: /Ajuda sobre matéria seca de Nitrato CONTASOL.*Entrada 1.*Ciclo consolidado/ }); await ajuda.click(); await expect(analise.getByRole("region", { name: /Ajuda: matéria seca/ })).toContainText("A fração da cultura não substitui esta análise"); await ajuda.press("Escape");
+  await expect(analise.locator('input[data-requisito-campo*="fonte"]')).toHaveCount(0);
+  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/L"); await expect(densidade).toHaveCount(0); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/L");
+  await page.reload(); await abrir(page); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await entrada.locator("summary").first().click();
+  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await expect(densidade).toHaveValue("1000"); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveValue("50");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await analise.screenshot({ path: info.outputPath("metais-volume-ms.png") });
+  await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/kg MS");
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS"); expect(snapshot.resultado.entradaMineralMgHaAno.cd).toBe(27.6);
+});

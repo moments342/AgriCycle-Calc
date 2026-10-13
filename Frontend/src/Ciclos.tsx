@@ -513,7 +513,7 @@ function EntradasDaEtapa({ etapa, documento, inventario, alterar }: { etapa: Eta
   }
   return <div className="mt-stage-source">
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao campo="fonte.modo" rotulo="Fonte territorial" valor={etapa.fonte.modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== etapa.fonte.modo) setTroca(v as ModoFonte); }} />}
-    {etapa.fonte.modo === "CONSOLIDADA" ? <ListaEntradas entradas={etapa.entradas} contexto={contexto} alterar={entradas => alterar({ ...etapa, entradas })} />
+    {etapa.fonte.modo === "CONSOLIDADA" ? <ListaEntradas escopo={`${etapa.nome || etapasAgricolas[etapa.tipo]} · Ciclo consolidado`} entradas={etapa.entradas} contexto={contexto} alterar={entradas => alterar({ ...etapa, entradas })} />
       : <><p>Preencha as aplicações de cada Talhão ou declare Não ocorreu.</p>{!documento.talhaoIds.length && <p>Selecione os Talhões no Perfil produtivo.</p>}
         {ids.map(id => {
           const nome = contexto.talhoes.find(t => t.id === id)?.nome ?? "Talhão fora do contexto";
@@ -521,7 +521,7 @@ function EntradasDaEtapa({ etapa, documento, inventario, alterar }: { etapa: Eta
           return <section data-talhao-id={id} className="mt-stage-parcel" aria-label={`Recorte ${nome}`} key={id}><h3>{nome}</h3>
             {!documento.talhaoIds.includes(id) && <p>Fora dos participantes. Reselecione o Talhão ou remova seus dados no Perfil produtivo.</p>}
             <Selecao campo="declaracao" rotulo="Situação do recorte" valor={recorte.declaracao} opcoes={declaracoes} onChange={v => atualizar({ ...recorte, declaracao: v as Declaracao })} />
-            {(recorte.declaracao === "INFORMADO" || recorte.entradas.length > 0) && <ListaEntradas entradas={recorte.entradas} contexto={contexto} alterar={entradas => atualizar({ ...recorte, entradas })} />}
+            {(recorte.declaracao === "INFORMADO" || recorte.entradas.length > 0) && <ListaEntradas escopo={`${etapa.nome || etapasAgricolas[etapa.tipo]} · Talhão ${nome}`} entradas={recorte.entradas} contexto={contexto} alterar={entradas => atualizar({ ...recorte, entradas })} />}
           </section>;
         })}</>}
     {troca && <DialogoTrocaFonte titulo="Trocar fonte da etapa" onFechar={() => setTroca(null)} onConfirmar={confirmarTroca}
@@ -533,9 +533,9 @@ function DialogoTrocaFonte({ titulo, mensagem, onFechar, onConfirmar }: { titulo
     <div className="mt-actions"><button onClick={onFechar}>Manter fonte atual</button><button className="mt-primary" onClick={onConfirmar}>Confirmar troca de fonte</button></div>
   </Dialogo>;
 }
-function ListaEntradas({ entradas, contexto, alterar }: { entradas: EntradaAgricola[]; contexto: Inventario["revisao"]["contexto"]; alterar: (entradas: EntradaAgricola[]) => void }) {
+function ListaEntradas({ entradas, contexto, alterar, escopo }: { entradas: EntradaAgricola[]; contexto: Inventario["revisao"]["contexto"]; alterar: (entradas: EntradaAgricola[]) => void; escopo: string }) {
   const adicionarRef = useRef<HTMLButtonElement>(null);
-  return <>{entradas.map((entrada, posicao) => <Entrada key={entrada.id} item={entrada} contexto={contexto} posicao={posicao} total={entradas.length}
+  return <>{entradas.map((entrada, posicao) => <Entrada key={entrada.id} item={entrada} contexto={contexto} escopo={escopo} posicao={posicao} total={entradas.length}
     onChange={item => alterar(entradas.map(e => e.id === item.id ? item : e))} onRemover={() => alterar(entradas.filter(e => e.id !== entrada.id))} onMover={direcao => alterar(mover(entradas, entrada.id, direcao))} focoAposRemover={adicionarRef} />)}
     <div className="mt-actions"><button ref={adicionarRef} onClick={() => alterar([...entradas, { id: crypto.randomUUID(), produto: "", tipo: "MATERIAL", quantidade: { valor: "", unidade: "kg/ha", escala: 6 }, declaracao: "INFORMADO" }])}>Adicionar entrada</button></div>
   </>;
@@ -562,7 +562,7 @@ function ResumoEtapa({ resumo, contexto, etapa }: { resumo?: OverviewEtapa; cont
     </>}
   </details></section>;
 }
-function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover, focoAposRemover }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void; focoAposRemover: React.RefObject<HTMLElement> }) {
+function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover, focoAposRemover, escopo }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void; focoAposRemover: React.RefObject<HTMLElement>; escopo: string }) {
   const [aberta, setAberta] = useState(!item.produto || !item.quantidade.valor || item.declaracao === "AUSENTE");
   const campos = useRef<HTMLDivElement>(null);
   return <section data-entrada-id={item.id} className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><details open={aberta} onToggle={e => setAberta(e.currentTarget.open)}>
@@ -571,7 +571,7 @@ function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover,
       focoQuantidade={() => campos.current?.querySelector<HTMLInputElement>('[data-requisito-campo="quantidade.valor"]') ?? null} />
     <div className="mt-form-grid">
       <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => onChange({ ...item, quantidade })} /><Selecao campo="declaracao" rotulo="Situação da entrada" valor={item.declaracao} opcoes={declaracoes} onChange={declaracao => onChange({ ...item, declaracao: declaracao as Declaracao })} /></div>
-    <AplicacaoAgricola produtoSelecionado item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} alterar={onChange} /><PestLciEntrada item={item} alterar={onChange} />
+    <AplicacaoAgricola produtoSelecionado item={item} contexto={contexto} alterar={onChange} /><TeoresMetaisAplicacao item={item} escopo={`Entrada ${posicao + 1} · ${escopo}`} alterar={onChange} /><PestLciEntrada item={item} alterar={onChange} />
     <div className="mt-actions mt-entry-actions"><button aria-label={`Mover entrada ${posicao + 1} para cima`} disabled={posicao === 0} onClick={() => onMover(-1)}>Mover para cima</button><button aria-label={`Mover entrada ${posicao + 1} para baixo`} disabled={posicao === total - 1} onClick={() => onMover(1)}>Mover para baixo</button><ConfirmarRemocao rotulo="Remover entrada" confirmacao="Confirmar remoção da entrada" focoAposRemover={focoAposRemover} descricao={`A entrada ${posicao + 1} “${rotuloProdutoEntrada(item) || "Produto não informado"}” e seus dados serão retirados deste rascunho. A remoção será salva automaticamente.`} onRemover={onRemover} /></div>
     </div></details></section>;
 }
@@ -672,7 +672,7 @@ function ResumoEntradas({ entradas }: { entradas: EntradaAgricola[] }) {
       {i.mineral.composicaoManual && <p>Composição manual: N {i.mineral.composicaoManual.percentualN || "ausente"}%, P₂O₅ {i.mineral.composicaoManual.percentualP2o5 || "ausente"}%, K₂O {i.mineral.composicaoManual.percentualK2o || "ausente"}% · {i.mineral.composicaoManual.fonte || "Fonte pendente"}</p>}</>}
     {i.esterco && <p>Esterco: {nomesGruposAnimais[i.esterco.grupoAnimal || ""] || i.esterco.grupoAnimal || "Grupo pendente"} · {tiposEsterco[i.esterco.grupoAnimal || ""]?.[i.esterco.tipo || ""] || i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte || "Fonte pendente"}` : " · N total não informado"}</p>}
     {i.vinhaca && <p>Vinhaça: {i.vinhaca.origemTeorN === "PADRAO_BR" ? "Teor padrão brasileiro" : `Teor manual de N: ${i.vinhaca.nitrogenioTotalKgNM3 || "ausente"} kg N/m³ · ${i.vinhaca.fonte || "Fonte pendente"}`}</p>}
-    {i.metais && <p>Metais: {i.metais.teores?.unidade || "unidade pendente"} · {i.metais.teores?.fonte || "Fonte pendente"}</p>}
+    {i.metais && <p>Metais: {i.metais.teores?.unidade || "unidade pendente"}{i.metais.teores?.fonte ? ` · registro histórico: ${i.metais.teores.fonte}` : ""}</p>}
     <ResumoPestLci registros={i.pestLci} />
   </li>)}</ul>;
 }
