@@ -139,6 +139,13 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.at("/destino/campo").asText()).contains("fracaoMateriaSecaNecessaria");
             assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
         });
+        a.set("fracaoMateriaSecaNecessaria", objectMapper.valueToTree(medida("0", "fracao")));
+        salvar(caso, documento);
+        calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "METAIS_PESADOS")) assertThat(motor(calculos, codigo).path("requisitos")).as(codigo).anySatisfy(r -> {
+            assertThat(r.at("/destino/campo").asText()).contains("fracaoMateriaSecaNecessaria");
+            assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
+        });
         a.set("fracaoMateriaSecaNecessaria", objectMapper.valueToTree(medida("20", "%")));
         var salvo = salvar(caso, documento);
         calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");

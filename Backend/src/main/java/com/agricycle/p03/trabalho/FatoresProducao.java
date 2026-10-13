@@ -53,7 +53,11 @@ final class FatoresProducao {
             if (!valor.matches("\\d+(\\.\\d+)?") || medida == null || !Set.of("fracao", "%").contains(medida.unidade()) || numero.scale() > medida.escala()) throw new IllegalArgumentException();
             if ("%".equals(medida.unidade())) numero = numero.movePointLeft(2);
             if (numero.signum() < 0 || numero.compareTo(BigDecimal.ONE) > 0) throw new IllegalArgumentException();
-            if (numero.signum() == 0) return referencia; // Exceção dos motores existentes, não um override de zero.
+            if (numero.signum() == 0) {
+                if ("DISPONIVEL".equals(referencia.disponibilidade())) return referencia; // Exceção dos motores existentes.
+                return new Decisao(valor, medida.unidade(), origem, "AUSENTE", Objects.toString(fonte, ""),
+                        "A cultura não tem referência válida de matéria seca. Informe uma fração maior que zero.", true);
+            }
             return new Decisao(numero.toPlainString(), "fracao", origem, "DISPONIVEL", Objects.toString(fonte, ""), "Fração manual em uso; sem citação obrigatória.", true);
         } catch (IllegalArgumentException erro) {
             return new Decisao(valor, medida == null ? "fracao" : medida.unidade(), origem, "INVALIDO", Objects.toString(fonte, ""), (SECA.equals(campo) ? "Matéria seca colhida: " : "Carbono da matéria seca: ") + "informe fração entre zero e um ou percentual entre zero e cem, respeitando as casas decimais.", true);

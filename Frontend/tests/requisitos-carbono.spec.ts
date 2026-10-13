@@ -64,7 +64,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Safra do Carbono orientado", exact: true }).click();
   const atualizarDocumento = page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true });
-  if (await atualizarDocumento.count()) { await atualizarDocumento.click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click(); }
+  await atualizarDocumento.click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });

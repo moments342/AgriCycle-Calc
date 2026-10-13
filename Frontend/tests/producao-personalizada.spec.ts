@@ -93,8 +93,11 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   const modo = fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
   const seca = fatores.getByLabel("Fração de matéria seca", { exact: true });
   await expect(modo).not.toBeChecked(); await expect(seca).toHaveValue("");
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("article", { name: "Captura de carbono", exact: true }).getByRole("button", { name: "Preencher Matéria seca da cultura", exact: true }).click();
+  await expect(seca).toBeFocused();
   await seca.fill("0"); await expect(seca).toHaveAttribute("aria-invalid", "true");
-  await fatores.getByLabel("Unidade da fração de matéria seca", { exact: true }).selectOption("%");
+  await fatores.getByRole("combobox", { name: "Unidade da fração de matéria seca", exact: true }).selectOption("%");
   await seca.fill("101"); await expect(seca).toHaveAttribute("aria-invalid", "true");
   await seca.fill("20"); await expect(fatores).toContainText("Matéria seca efetiva: 0,2 fração · Dado necessário");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
