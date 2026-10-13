@@ -1,0 +1,49 @@
+# Implementação da simplificação do preenchimento — #54 a #66
+
+Data de início: 13/10/2026. Spec: [#53](https://github.com/moments342/AgriCycle-Calc/issues/53), registrada em [simplificacao-preenchimento-fatores-personalizados.md](../specs/simplificacao-preenchimento-fatores-personalizados.md).
+
+## Escopo e execução
+
+O usuário autorizou a execução via `implement-spec`, começando pelo #54 e mantendo no máximo dois implementadores simultâneos. Cada ticket usa uma branch e um worktree isolados; as entregas verificadas serão reunidas em `codex/simplificacao-54-66`. O checkout principal e suas alterações locais preexistentes foram preservados na branch `main`.
+
+A base local e `origin/main` foram conferidas em `07ca6fde1cd0cb76e6ab13754aec8a8e28f871fa`. Os corpos e estados dos tickets foram lidos no GitHub, e suas 21 dependências nativas foram conferidas por GraphQL. Todos estavam abertos e sem comentários nessa leitura inicial.
+
+As fronteiras públicas HTTP e navegador real já estavam aprovadas na spec. A execução usa TDD em fatias verticais e integrações mutáveis em H2 descartável, sem utilizar PostgreSQL de desenvolvimento. As larguras de validação são desktop 1440 × 1000, tablet 768 × 1024 e celular 390 × 844.
+
+## Estado das entregas
+
+Esta tabela registra integração local, não fechamento ou publicação no tracker.
+
+| Ticket | Dependências diretas | Estado local | Evidência integrada |
+| --- | --- | --- | --- |
+| #54 — pH e mecanismo comum | — | Em implementação e validação | Pendente |
+| #55 — solo, clima e nitrogênio | #54 | Aguardando fundação | Pendente |
+| #56 — produção e frações | #54 | Aguardando fundação | Pendente |
+| #57 — aplicações e CO₂ fóssil | #54 | Aguardando fundação | Pendente |
+| #58 — erosão e fósforo | #54 | Aguardando fundação | Pendente |
+| #59 — análises de metais | #56, #58 | Aguardando referências compartilhadas | Pendente |
+| #60 — taxa externa LUC | #54 | Aguardando fundação | Pendente |
+| #61 — queima | #54 | Aguardando fundação | Pendente |
+| #62 — operações e combustíveis | #54 | Aguardando fundação | Pendente |
+| #63 — PestLCI e resíduos | #54 | Aguardando fundação | Pendente |
+| #64 — Cálculos anteriores | #54 | Aguardando fundação | Pendente |
+| #65 — preparação da entrega | #54 | Aguardando fundação | Pendente |
+| #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Aguardando predecessores | Pendente |
+
+## Baseline executado
+
+Antes de integrar alterações de comportamento, foram executadas as suítes sobre a base confirmada:
+
+| Check | Resultado |
+| --- | --- |
+| Backend, Maven `test` | Exit 0; 60 suítes, 484 testes, zero falhas, erros ou testes ignorados |
+| Frontend, `npm test -- --run` | Exit 0; 28 arquivos, 141 testes |
+| Frontend, `npm run build` | Exit 0 |
+
+Os logs locais de baseline ficam em `.scratch/simplificacao-execucao/` no checkout principal. O primeiro lançamento de Maven recebeu `Acesso negado` no ambiente restrito; a repetição autorizada fora do sandbox concluiu os testes em H2.
+
+## Contratos e limites
+
+O #54 reserva Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; a compatibilidade das famílias ainda não convertidas será verificada em cada entrega. As futuras fatias devem reutilizar a resolução efetiva e a ajuda contextual, preservando as exceções de zero e as referências congeladas.
+
+Este registro não declara os tickets implementados, os 24 critérios globais aceitos, PostgreSQL nativo certificado ou exportação PDF/ICV disponível. Não houve push, deploy, PR, fechamento de issues ou alteração do quadro externo nesta execução.
