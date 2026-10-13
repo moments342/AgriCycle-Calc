@@ -48,6 +48,8 @@ public class InventariosService {
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             var contexto = contextos.preparar(fazenda, comando.talhaoIds(), comando.condicaoClimatica());
             if (comando.solo() != null) contexto.set("solo", json.valueToTree(comando.solo()));
+            if (comando.personalizacaoPrecipitacao() != null) { comando.personalizacaoPrecipitacao().validar(java.util.Set.of("precipitacao")); contexto.set("personalizacaoPrecipitacao", json.valueToTree(comando.personalizacaoPrecipitacao())); }
+            if (comando.precipitacaoNecessaria() != null) contexto.set("precipitacaoNecessaria", json.valueToTree(comando.precipitacaoNecessaria()));
             if (comando.precipitacao() != null) contexto.set("precipitacao", json.valueToTree(comando.precipitacao()));
             if (comando.solosTalhoes() != null) for (var ajuste : comando.solosTalhoes()) {
                 for (JsonNode talhao : contexto.path("talhoes")) if (talhao.path("id").asText().equals(ajuste.talhaoId().toString()))
@@ -75,7 +77,7 @@ public class InventariosService {
     }
 
     private void validarPreparacao(FazendasTrabalhoService.Fazenda fazenda, InventariosController.NovoInventario comando) {
-        validarDadoAmbiental(comando.precipitacao(), "mm/ano", null);
+        if (comando.personalizacaoPrecipitacao() == null) validarDadoAmbiental(comando.precipitacao(), "mm/ano", null);
         validarSolo(comando.solo());
         if (comando.dataFinal().isBefore(comando.dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "A data final está antes da data inicial. Confira as duas datas; o período pode começar e terminar no mesmo dia.");
         boolean comTalhoes = comando.modoTerritorial() == InventariosController.ModoTerritorial.COM_TALHOES;
@@ -101,14 +103,16 @@ public class InventariosService {
     private void validarSolo(InventariosController.Solo solo) {
         if (solo == null) return;
         if (solo.personalizacao() != null) solo.personalizacao().validar(java.util.Set.of("ph"));
-        validarDadoAmbiental(solo.teorArgilaPercentual(), "%", new java.math.BigDecimal("100"));
-        validarDadoAmbiental(solo.carbonoOrganicoSolo(), "t C/ha", null);
-        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null && solo.personalizacao() == null)
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ao menos um dado de solo com sua fonte.");
+        if (solo.personalizacaoNitrogenio() != null) solo.personalizacaoNitrogenio().validar(FatoresSoloNitrogenio.SOLO);
+        if (solo.personalizacaoNitrogenio() == null) validarDadoAmbiental(solo.teorArgilaPercentual(), "%", new java.math.BigDecimal("100"));
+        if (solo.personalizacaoNitrogenio() == null) validarDadoAmbiental(solo.carbonoOrganicoSolo(), "t C/ha", null);
+        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null && solo.personalizacao() == null && solo.personalizacaoNitrogenio() == null && solo.dadosNecessarios() == null)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ao menos um dado de solo.");
     }
 
     private void validarDadoAmbiental(InventariosController.DadoAmbiental dado, String unidade, java.math.BigDecimal maximo) {
         if (dado == null) return;
+        if (dado.valor() == null || !dado.valor().matches("\\d{1,18}(\\.\\d{1,6})?")) throw new ApiException(HttpStatus.BAD_REQUEST, "Confira o valor do dado ambiental.");
         if (!unidade.equals(dado.unidade()) || (maximo != null && new java.math.BigDecimal(dado.valor()).compareTo(maximo) > 0))
             throw new ApiException(HttpStatus.BAD_REQUEST, "Confira a unidade e os limites do dado ambiental: " + unidade + ".");
     }

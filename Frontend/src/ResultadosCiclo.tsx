@@ -331,6 +331,11 @@ function rotuloComponenteCarbono(componente?: string) {
   return chave ? "Parcela de Carbono" : "Aplicação agrícola";
 }
 
+function nomeOrigemAmbiental(origem?: string, fonte = "") {
+  const nomes: Record<string, string> = { MANUAL: "Dado agrícola informado", AJUSTE_REVISAO: "Ajuste da Revisão", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_CICLO: "Ajuste do Ciclo", DADO_REVISAO: "Dado necessário da Revisão", DADO_TALHAO: "Dado necessário do Talhão", REGIONAL_CONGELADO: "Referência regional congelada", CATALOGO_CONGELADO: "Catálogo congelado", PADRAO_MODELO: "Padrão do método", DERIVADA: "Dado derivado" };
+  return nomes[origem ?? ""] ?? (fonte.startsWith("REGIONAL_FATOR_CONGELADO:") ? nomes.REGIONAL_CONGELADO : fonte.startsWith("CATALOGO_CONGELADO:") ? nomes.CATALOGO_CONGELADO : fonte.startsWith("PADRAO_MODELO:") ? nomes.PADRAO_MODELO : fonte.startsWith("DERIVADO") ? nomes.DERIVADA : nomes.MANUAL);
+}
+
 function ResumoNitrate({ resultado }: { resultado: ResultadoMotorCiclo }) {
   if (!isNitrate(resultado)) return null;
   return <><p>Saída LCI e total técnico permanecem separados. A base anual não é rateada pela duração do Ciclo.</p><dl className="mt-result-components">
@@ -548,7 +553,7 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
       <p>Referência dos teores do solo: {adaptacao.fonteTeorSolo || "não informada"}.</p>
     </section>}
     {!!fontesCarbono.length && <section aria-label="Fontes de Carbono consideradas"><h4>Fontes de Carbono consideradas</h4><ul>{fontesCarbono.map((fonte, i) => <li key={`${fonte}-${i}`}>{fonte}</li>)}</ul></section>}
-    {!!ambientais.length && <section aria-label="Dados ambientais considerados"><h4>Dados ambientais considerados</h4><ul>{ambientais.map((origem, i) => <li key={`${origem.campo}-${i}`}>{rotuloCampo(origem.campo)}: {numero(origem.valor)} {unidadeOrigem(origem.unidade)} · {origem.fonte || (snapshot.motor === "METAIS_PESADOS" ? "Dado informado" : "Fonte pendente")}</li>)}</ul></section>}
+    {!!ambientais.length && <section aria-label="Dados ambientais considerados"><h4>Dados ambientais considerados</h4><ul>{ambientais.map((origem, i) => <li key={`${origem.campo}-${i}`}>{rotuloCampo(origem.campo)}: {numero(origem.valor)} {unidadeOrigem(origem.unidade)} · {nomeOrigemAmbiental(origem.origem, origem.fonte)}{origem.fonte && <details><summary>Referência preservada</summary><p>{origem.fonte}</p></details>}</li>)}</ul></section>}
     {!!biomassas.length && <OrigemQueimaDetalhe origens={biomassas} talhoes={talhoes} />}
     {!!dependencias.length && <section aria-label="Dependências consideradas"><h4>Dependências consideradas</h4><ul>{dependencias.map((origem, i) => <li key={`${origem.motor}-${i}`}><strong>{nomesMotor[origem.motor]}</strong>{origem.campo ? ` · ${rotuloCampo(origem.campo)}` : ""}{origem.unidade ? ` · ${unidadeOrigem(origem.unidade)}` : ""}</li>)}</ul></section>}
     {!!aplicacoes.length && <>{aplicacoes.map(a => {

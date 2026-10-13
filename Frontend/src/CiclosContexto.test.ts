@@ -14,10 +14,10 @@ describe("contexto ambiental do Ciclo", () => {
     const html = renderToStaticMarkup(createElement(ContextoAmbientalCicloForm, { contexto, alterar: () => undefined }));
     expect(html).toContain("Dados ambientais do Ciclo");
     expect(html).toContain("Irrigação anual");
-    expect(html).toContain("Fonte da irrigação");
-    expect(html).toContain("Registro de irrigação");
+    expect(html).not.toContain("Fonte da irrigação");
+    expect(html).not.toContain("Registro de irrigação");
     expect(html).toContain("Profundidade efetiva de raiz");
-    expect(html).toContain("Perfil de solo");
+    expect(html).not.toContain("Perfil de solo");
     expect(html).toContain("mm/ano");
   });
 

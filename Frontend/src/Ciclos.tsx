@@ -1,4 +1,5 @@
-import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca, precisaMigrarProducao } from "./ProducaoFatores";
+import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca } from "./ProducaoFatores";
+import { RenovacaoFatores, renovacaoEfetiva } from "./RenovacaoFatores";
 import { AjudaContextual } from "./AjudaContextual";
 import { ContextoEditorParametros, EditorParametros, erroMedidaParametro, valorParametro, type Parametro } from "./EditorParametros";
 import { orientacaoAmbiental } from "./orientacaoAmbiental";
@@ -19,7 +20,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CampoDecimal } from "./CampoDecimal";
 import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
+import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { usePercursoCiclo } from "./usePercursoCiclo";
 import "./ciclos.css";
@@ -78,7 +79,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {inventario.revisao.modoTerritorial === "COM_TALHOES" && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
-  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 11 || precisaMigrarProducao(ativo.documento)}
+  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
     guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onContexto={onContexto} consultaInicial={retomarCalculos === ativo.id} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
     <div className="mt-actions"><button onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
@@ -86,7 +87,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     {visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview"><div><dt>Em preenchimento</dt><dd>{lista.filter(c => c.estado === "RASCUNHO").length}</dd></div><div><dt>Concluídos</dt><dd>{lista.filter(c => c.estado === "CONCLUIDO").length}</dd></div><div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div></dl>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length ? <p>Nenhum Ciclo cadastrado.</p> : <div className="mt-inventory-list">{lista.map(ciclo => <article key={ciclo.id}>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3><small>Ciclo {ciclo.numero} · {estadosCiclo[ciclo.estado]}</small><p>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</p><small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></div>
-      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 && !precisaMigrarProducao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 && !precisaMigrarProducao(ciclo.documento) ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
+      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
   </section>;
 }
@@ -314,51 +315,38 @@ type CampoMedidaContexto = "irrigacaoMmAno" | "profundidadeRaizM" | "nitrogenioA
   | "nitrogenioPastejoCppKgN" | "nitrogenioPastejoSoKgN" | "fracaoMateriaSecaManual"
   | "fracaoResiduosRemovida" | "areaQueimadaHa" | "fracaoAreaRenovadaAnualmente" | "perdaCarbonoSoloTC"
   | "relacaoCnMateriaOrganicaSolo" | "areaSoloOrganicoHa";
-type DefinicaoMedidaContexto = { campo: CampoMedidaContexto; rotulo: string; fonteRotulo: string; unidade: string; unidades: string[]; ajuda?: string };
+type DefinicaoMedidaContexto = { campo: CampoMedidaContexto; rotulo: string; unidade: string; unidades: string[]; ajuda?: string };
 const definicoesMedidaContexto: DefinicaoMedidaContexto[] = [
-  { campo: "irrigacaoMmAno", rotulo: "Irrigação anual", fonteRotulo: "Fonte da irrigação", unidade: "mm/ano", unidades: ["mm/ano"] },
-  { campo: "profundidadeRaizM", rotulo: "Profundidade efetiva de raiz", fonteRotulo: "Fonte da profundidade efetiva de raiz", unidade: "m", unidades: ["m", "cm"] },
-  { campo: "nitrogenioAbsorvidoCulturaKgNHa", rotulo: "Nitrogênio absorvido pela cultura", fonteRotulo: "Fonte do nitrogênio absorvido pela cultura", unidade: "kg N/ha", unidades: ["kg N/ha"] },
-  { campo: "nitrogenioPastejoCppKgN", rotulo: "Nitrogênio do pastejo CPP", fonteRotulo: "Fonte do nitrogênio do pastejo CPP", unidade: "kg N", unidades: ["kg N/ha", "kg N"], ajuda: "CPP: bovinos, suínos e aves." },
-  { campo: "nitrogenioPastejoSoKgN", rotulo: "Nitrogênio do pastejo SO", fonteRotulo: "Fonte do nitrogênio do pastejo SO", unidade: "kg N", unidades: ["kg N/ha", "kg N"], ajuda: "SO: ovinos e outros animais." },
-  { campo: "fracaoMateriaSecaManual", rotulo: "Fração manual de matéria seca", fonteRotulo: "Fonte da fração de matéria seca", unidade: "fracao", unidades: ["fracao", "%"] },
-  { campo: "fracaoResiduosRemovida", rotulo: "Fração de resíduos removida", fonteRotulo: "Fonte da fração de resíduos removida", unidade: "fracao", unidades: ["fracao", "%"] },
-  { campo: "areaQueimadaHa", rotulo: "Área efetivamente queimada", fonteRotulo: "Fonte da área efetivamente queimada", unidade: "ha", unidades: ["ha"] },
-  { campo: "fracaoAreaRenovadaAnualmente", rotulo: "Fração da área renovada por ano", fonteRotulo: "Fonte da fração da área renovada por ano", unidade: "fracao", unidades: ["fracao", "%"] },
-  { campo: "perdaCarbonoSoloTC", rotulo: "Perda de carbono do solo", fonteRotulo: "Fonte da perda de carbono do solo", unidade: "t C", unidades: ["t C", "t C/ha", "kg C", "kg C/ha"] },
-  { campo: "relacaoCnMateriaOrganicaSolo", rotulo: "Relação C/N da matéria orgânica", fonteRotulo: "Fonte da relação C/N da matéria orgânica", unidade: "C/N", unidades: ["C/N", "razao"] },
-  { campo: "areaSoloOrganicoHa", rotulo: "Área de solo orgânico", fonteRotulo: "Fonte da área de solo orgânico", unidade: "ha", unidades: ["ha"] },
+  { campo: "irrigacaoMmAno", rotulo: "Irrigação anual", unidade: "mm/ano", unidades: ["mm/ano"] },
+  { campo: "profundidadeRaizM", rotulo: "Profundidade efetiva de raiz", unidade: "m", unidades: ["m", "cm"] },
+  { campo: "nitrogenioAbsorvidoCulturaKgNHa", rotulo: "Nitrogênio absorvido pela cultura", unidade: "kg N/ha", unidades: ["kg N/ha"] },
+  { campo: "nitrogenioPastejoCppKgN", rotulo: "Nitrogênio do pastejo CPP", unidade: "kg N", unidades: ["kg N/ha", "kg N"], ajuda: "CPP: bovinos, suínos e aves." },
+  { campo: "nitrogenioPastejoSoKgN", rotulo: "Nitrogênio do pastejo SO", unidade: "kg N", unidades: ["kg N/ha", "kg N"], ajuda: "SO: ovinos e outros animais." },
+  { campo: "fracaoMateriaSecaManual", rotulo: "Fração manual de matéria seca", unidade: "fracao", unidades: ["fracao", "%"] },
+  { campo: "fracaoResiduosRemovida", rotulo: "Fração de resíduos removida", unidade: "fracao", unidades: ["fracao", "%"] },
+  { campo: "areaQueimadaHa", rotulo: "Área efetivamente queimada", unidade: "ha", unidades: ["ha"] },
+  { campo: "fracaoAreaRenovadaAnualmente", rotulo: "Fração da área renovada por ano", unidade: "fracao", unidades: ["fracao", "%"] },
+  { campo: "perdaCarbonoSoloTC", rotulo: "Perda de carbono do solo", unidade: "t C", unidades: ["t C", "t C/ha", "kg C", "kg C/ha"] },
+  { campo: "relacaoCnMateriaOrganicaSolo", rotulo: "Relação C/N da matéria orgânica", unidade: "C/N", unidades: ["C/N", "razao"] },
+  { campo: "areaSoloOrganicoHa", rotulo: "Área de solo orgânico", unidade: "ha", unidades: ["ha"] },
 ];
 const medidaVazia = (unidade: string): Medida => ({ valor: "", unidade, escala: 6 });
 
 function CampoContextoMedida({ contexto, definicao, alterar }: { contexto: ContextoAmbientalCiclo; definicao: DefinicaoMedidaContexto; alterar: (proximo: ContextoAmbientalCiclo) => void }) {
   const medida = contexto[definicao.campo] ?? medidaVazia(definicao.unidade);
-  const fonte = contexto.origens?.[definicao.campo] ?? "";
-  const fonteId = useId();
-  const faltaFonte = !!medida.valor && (definicao.campo !== "fracaoMateriaSecaManual" || medidaPositiva(medida)) && !fonte.trim();
-  function alterarMedida(proximo: Medida) {
-    alterar({ ...contexto, [definicao.campo]: proximo });
-  }
+  function alterarMedida(proximo: Medida) { alterar({ ...contexto, [definicao.campo]: proximo }); }
   return <div className="mt-cycle-context-field">
+    <div className="mt-factor-heading"><strong>{definicao.rotulo}</strong><AjudaContextual sobre={definicao.rotulo}>{definicao.ajuda || "Informe valor e unidade quando este dado for exigido. Zero deve ser declarado; deixar vazio mantém a pendência. Medidas extensivas positivas não são replicadas entre Talhões."}</AjudaContextual></div>
     <CampoMedida campo={definicao.campo} rotulo={`${definicao.rotulo} (${unidadeHumana(medida.unidade)})`} medida={medida} unidadeCompacta unidadesPermitidas={definicao.unidades.length > 1 ? definicao.unidades : undefined}
-      pendente={!!contexto[definicao.campo]} maximo={medida.unidade === "%" ? 100 : medida.unidade === "fracao" ? 1 : undefined}
-      onChange={alterarMedida} />
-    {definicao.ajuda && <small>{definicao.ajuda}</small>}
-    <label>{definicao.fonteRotulo}<input data-requisito-campo={`origens.${definicao.campo}`} maxLength={400} required={!!medida.valor && (definicao.campo !== "fracaoMateriaSecaManual" || medidaPositiva(medida))} aria-invalid={faltaFonte || undefined} aria-describedby={faltaFonte ? fonteId : undefined} value={fonte}
-      onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), [definicao.campo]: e.target.value } })} /></label>
-    {faltaFonte && <small className="mt-field-error" id={fonteId}>Informe {definicao.fonteRotulo.toLocaleLowerCase()}.</small>}
+      pendente={!!contexto[definicao.campo]} maximo={medida.unidade === "%" ? 100 : medida.unidade === "fracao" ? 1 : undefined} onChange={alterarMedida} />
   </div>;
 }
 
 const tiposSoloOrganico: Record<string, string> = { "": "Não informar solo orgânico", SELECT: "Sem solo orgânico selecionado", GRASSLAND: "Pastagem", PEATLANDS_MANAGED_FOR_EXTRACTION: "Turfeira manejada para extração" };
 const tiposResiduoQueimado: Record<string, string> = { "": "Não informar resíduo", WHEAT_RESIDUES: "Resíduos de trigo", MAIZE_RESIDUES: "Resíduos de milho", RICE_RESIDUES: "Resíduos de arroz", SUGARCANE: "Cana-de-açúcar", OTHER_CROPS: "Outras culturas" };
 function CampoContextoTexto({ contexto, campo, rotulo, opcoes, alterar }: { contexto: ContextoAmbientalCiclo; campo: "tipoSoloOrganico" | "tipoResiduoQueimado"; rotulo: string; opcoes: Record<string, string>; alterar: (proximo: ContextoAmbientalCiclo) => void }) {
-  const valor = contexto[campo] ?? "", fonte = contexto.origens?.[campo] ?? "";
-  return <div className="mt-cycle-context-field">
-    <Selecao campo={campo} rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => { const origens = { ...(contexto.origens ?? {}) }; if (!proximo) delete origens[campo]; alterar({ ...contexto, [campo]: proximo || undefined, origens }); }} />
-    <label>Fonte do {rotulo.toLocaleLowerCase()}<input data-requisito-campo={`origens.${campo}`} maxLength={400} required={!!valor && !(campo === "tipoSoloOrganico" && valor === "SELECT")} value={fonte}
-      onChange={e => alterar({ ...contexto, origens: { ...(contexto.origens ?? {}), [campo]: e.target.value } })} /></label>
-  </div>;
+  const valor = contexto[campo] ?? "";
+  return <div className="mt-cycle-context-field"><Selecao campo={campo} rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => alterar({ ...contexto, [campo]: proximo || undefined })} /><AjudaContextual sobre={rotulo}>O tipo de solo orgânico é necessário quando sua área é positiva. A área global positiva não pode ser replicada entre Talhões.</AjudaContextual></div>;
 }
 
 /** Formulário dos dados que pertencem ao Ciclo; chuva, argila e Corg seguem a Revisão/Talhão. */
@@ -367,21 +355,21 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
   if (grupo === "PRODUCAO") return <ProducaoFatores ambiente={contexto} carbono={contextoCarbono} contexto={contextoReferencia} culturaCodigo={culturaCodigo} alterar={alterar} alterarCarbono={alterarCarbono} />;
   if (grupo) {
     const parametros: Parametro[] = definicoesMedidaContexto.filter(d => d.campo !== "areaQueimadaHa" && grupoAmbientalDoCampo(d.campo) === grupo).map(d => ({
-      id: d.campo, rotulo: d.rotulo, valor: valorParametro(contexto[d.campo], unidadeHumana(d.unidade)), fonte: contexto.origens?.[d.campo] || "Fonte não informada",
-      erro: erroMedidaParametro(contexto[d.campo], contexto.origens?.[d.campo], d.campo !== "fracaoMateriaSecaManual" || !!contexto[d.campo]?.valor && medidaPositiva(contexto[d.campo]!), contexto[d.campo]?.unidade === "%" ? 100 : d.unidade === "fracao" ? 1 : undefined),
-      editor: <CampoContextoMedida contexto={contexto} definicao={d} alterar={alterar} />,
+      id: d.campo, rotulo: d.rotulo, valor: d.campo === "fracaoAreaRenovadaAnualmente" ? `${renovacaoEfetiva(contexto).valor || "Pendente"} ${renovacaoEfetiva(contexto).unidade}` : valorParametro(contexto[d.campo], unidadeHumana(d.unidade)), fonte: d.campo === "fracaoAreaRenovadaAnualmente" ? renovacaoEfetiva(contexto).origem : "Dado agrícola do Ciclo",
+      erro: d.campo === "fracaoAreaRenovadaAnualmente" ? renovacaoEfetiva(contexto).erro : erroMedidaParametro(contexto[d.campo], "", false, contexto[d.campo]?.unidade === "%" ? 100 : d.unidade === "fracao" ? 1 : undefined),
+      editor: d.campo === "fracaoAreaRenovadaAnualmente" ? <RenovacaoFatores contexto={contexto} alterar={alterar}/> : <CampoContextoMedida contexto={contexto} definicao={d} alterar={alterar} />,
     }));
-    if (grupo === "SOLO") parametros.push({ id: "tipoSoloOrganico", rotulo: "Tipo de solo orgânico", valor: tiposSoloOrganico[contexto.tipoSoloOrganico || ""], fonte: contexto.origens?.tipoSoloOrganico || "Fonte não informada",
-      erro: contexto.tipoSoloOrganico && contexto.tipoSoloOrganico !== "SELECT" && !contexto.origens?.tipoSoloOrganico?.trim() ? "Informe a fonte do tipo de solo orgânico." : "",
+    if (grupo === "SOLO") parametros.push({ id: "tipoSoloOrganico", rotulo: "Tipo de solo orgânico", valor: tiposSoloOrganico[contexto.tipoSoloOrganico || ""], fonte: "Dado agrícola do Ciclo",
+      erro: "",
       editor: <CampoContextoTexto contexto={contexto} campo="tipoSoloOrganico" rotulo="Tipo de solo orgânico" opcoes={tiposSoloOrganico} alterar={alterar} /> });
-    return <EditorParametros parametros={parametros} />;
+    return <EditorParametros parametros={parametros} ajuda="Escolha um dado para conferir valor e unidade. Campos vazios continuam pendentes quando exigidos pelo cálculo." />;
   }
   return <section className="mt-cycle-context" aria-label="Dados ambientais do Ciclo">
     {!grupo && <h3>Dados ambientais do Ciclo</h3>}
-    <p>Informe as medidas deste grupo com suas fontes. Campos vazios continuam pendentes quando exigidos pelo cálculo.</p>
+    <AjudaContextual sobre="Dados ambientais do Ciclo">Informe as medidas necessárias com valor e unidade. Campos vazios continuam pendentes quando exigidos pelo cálculo.</AjudaContextual>
     <ProducaoFatores ambiente={contexto} carbono={contextoCarbono} contexto={contextoReferencia} culturaCodigo={culturaCodigo} alterar={alterar} alterarCarbono={alterarCarbono} />
     <div className="mt-form-grid">
-      {definicoesMedidaContexto.filter(d => d.campo !== "areaQueimadaHa" && d.campo !== "fracaoMateriaSecaManual" && (!grupo || grupoAmbientalDoCampo(d.campo) === grupo)).map(definicao => <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
+      {definicoesMedidaContexto.filter(d => d.campo !== "areaQueimadaHa" && d.campo !== "fracaoMateriaSecaManual" && (!grupo || grupoAmbientalDoCampo(d.campo) === grupo)).map(definicao => definicao.campo === "fracaoAreaRenovadaAnualmente" ? <RenovacaoFatores key={definicao.campo} contexto={contexto} alterar={alterar}/> : <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
       {(!grupo || grupo === "SOLO") && <CampoContextoTexto contexto={contexto} campo="tipoSoloOrganico" rotulo="Tipo de solo orgânico" opcoes={tiposSoloOrganico} alterar={alterar} />}
     </div>
 
@@ -584,14 +572,15 @@ function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo, carbono?: Co
   if (!contexto && !carbono) return [];
   if (!contexto) contexto = {};
   const medidas = definicoesMedidaContexto.filter(d => d.campo !== "fracaoMateriaSecaManual").flatMap(definicao => {
-    const medida = contexto[definicao.campo], fonte = contexto.origens?.[definicao.campo];
-    return medida || fonte ? [`${definicao.rotulo}: ${medida?.valor?.replace(".", ",") || "Número pendente"} ${unidadeHumana(medida?.unidade || definicao.unidade)} · ${fonte || "Fonte pendente"}`] : [];
+    if (definicao.campo === "fracaoAreaRenovadaAnualmente") { const d=renovacaoEfetiva(contexto!); return [`${definicao.rotulo}: ${d.erro?"pendente":d.valor.replace(".",",")} ${d.unidade} · ${d.origem}`]; }
+    const medida = contexto[definicao.campo];
+    return medida ? [`${definicao.rotulo}: ${medida.valor.replace(".", ",") || "Número pendente"} ${unidadeHumana(medida.unidade || definicao.unidade)}`] : [];
   });
   const textos = (["tipoSoloOrganico", "tipoResiduoQueimado"] as const).flatMap(campo => {
     const valor = contexto[campo], fonte = contexto.origens?.[campo];
     const nome = campo === "tipoSoloOrganico" ? "Tipo de solo orgânico" : "Tipo de resíduo queimado";
     const rotulo = campo === "tipoSoloOrganico" ? tiposSoloOrganico[valor || ""] : tiposResiduoQueimado[valor || ""];
-    const origem = campo === "tipoSoloOrganico" && valor === "SELECT" ? "Sem fator de solo orgânico" : fonte || "Fonte pendente";
+    const origem = campo === "tipoSoloOrganico" && valor === "SELECT" ? "Sem fator de solo orgânico" : "Dado agrícola do Ciclo";
     return valor || fonte ? [`${nome}: ${rotulo || "Opção não reconhecida"} · ${origem}`] : [];
   });
   const baseProducao = contexto.baseProducao === "MASSA_FRESCA" ? ["Base da produção: massa fresca colhida"] : [];

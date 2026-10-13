@@ -63,6 +63,9 @@ public class CiclosService {
             if (anterior.documento().contextoAmbiental() != null && anterior.documento().contextoAmbiental().personalizacaoProducao() != null
                     && !comando.documento().at("/contextoAmbiental/personalizacaoProducao").isObject())
                 throw conflito("Este Ciclo já preserva a seleção dos fatores de produção. Recarregue o preenchimento atual antes de salvar.");
+            if (anterior.documento().contextoAmbiental() != null && anterior.documento().contextoAmbiental().personalizacaoNitrogenio() != null
+                    && !comando.documento().at("/contextoAmbiental/personalizacaoNitrogenio").isObject())
+                throw conflito("Este Ciclo já preserva os fatores de nitrogênio. Recarregue antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
             if (anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()
                     && (!comando.documento().has("erosao") || anterior.documento().erosao().perdeControle(documento.erosao())))
@@ -249,6 +252,7 @@ public class CiclosService {
         }
         ErosaoAgricola.migrar(documento.path("erosao"));
         FatoresProducao.migrar(documento);
+        FatoresSoloNitrogenio.migrarDocumento(documento);
         return DocumentoAgricola.ler(json, documento);
     }
     private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {

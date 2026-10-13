@@ -135,16 +135,13 @@ class RequisitosNitrogenioCiclo {
                 c.medida(ambiente, fontes, "irrigacaoMmAno", Set.of("mm/ano"), true, false, escopo);
                 c.medida(ambiente, fontes, "profundidadeRaizM", Set.of("m", "cm"), true, false, escopo);
                 c.medida(ambiente, fontes, "nitrogenioAbsorvidoCulturaKgNHa", Set.of("kg N/ha"), true, false, escopo);
-                c.leitura("precipitacaoMmAno", "Precipitação anual", "precipitacao", "mm/ano", "CONTEXTO",
-                        () -> campoComRegional(contexto, "precipitacao", "precipitacaoMmAno", "precipitationFactor", "mm/ano", fontes), "Revisão > referência regional congelada; anual.");
-                c.leitura("teorArgilaPercentual", "Teor de argila", "teorArgilaPercentual", "%", "CONTEXTO",
-                        () -> campoSoloComRegional(escopo, contexto, ambiente, "teorArgilaPercentual", "clayContent", "%", fontes), "Solo do Talhão > solo da Revisão > Revisão > Ciclo > regional.");
-                c.leitura("carbonoOrganicoSolo", "Carbono orgânico do solo", "carbonoOrganicoSolo", "t C/ha", "CONTEXTO",
-                        () -> campoSoloComRegional(escopo, contexto, ambiente, "carbonoOrganicoSolo", "corg", "t C/ha", fontes), "Solo do Talhão > solo da Revisão > Revisão > Ciclo > regional.");
+                c.decisao("precipitacaoMmAno", "Precipitação anual", "precipitacao", "CONTEXTO", FatoresSoloNitrogenio.chuva(contexto));
+                c.decisao("teorArgilaPercentual", "Teor de argila", "teorArgilaPercentual", "CONTEXTO", FatoresSoloNitrogenio.solo(escopo.soloTalhao(), contexto, "teorArgilaPercentual", "clayContent", "%"));
+                c.decisao("carbonoOrganicoSolo", "Carbono orgânico do solo", "carbonoOrganicoSolo", "CONTEXTO", FatoresSoloNitrogenio.solo(escopo.soloTalhao(), contexto, "carbonoOrganicoSolo", "corg", "t C/ha"));
                 var seca = FatoresProducao.seca(doc, revisao);
                 c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", seca.destinoMateriaSeca(), seca.unidade(), "Fração compartilhada com carbono e metais", seca.disponibilidade(), seca.motivo(), origem(seca.origem(), seca.valor(), seca.fonte()));
                 c.medida(ambiente, fontes, "fracaoResiduosRemovida", Set.of("fracao", "%"), true, true, escopo);
-                c.medida(ambiente, fontes, "fracaoAreaRenovadaAnualmente", Set.of("fracao", "%"), false, true, escopo);
+                c.decisao("fracaoAreaRenovadaAnualmente", "Renovação anual", "fracaoAreaRenovadaAnualmente", "PARAMETROS", FatoresSoloNitrogenio.renovacao(ambiente));
                 c.medida(ambiente, fontes, "perdaCarbonoSoloTC", Set.of("t C", "t C/ha", "kg C", "kg C/ha"), true, false, escopo);
                 queima(c, doc, ambiente, fontes, escopo);
             }
@@ -261,10 +258,9 @@ class RequisitosNitrogenioCiclo {
             String raw = ambiente.path(nome).path("valor").asText("");
             String fonte = DadosNitrogenioCiclo.texto(ambiente.path(nome), "fonte", fontes.getOrDefault(nome, ""));
             if (obrigatoria && raw.isBlank()) {
-                item(nome, RotulosCampos.nome(nome), nome, String.join(" ou ", new TreeSet<>(unidades)), "Valor explícito exigido; ausência não é zero.", "AUSENTE", "Informe valor, unidade e fonte.", origem("MANUAL", "", fonte));
+                item(nome, RotulosCampos.nome(nome), nome, String.join(" ou ", new TreeSet<>(unidades)), "Valor explícito exigido; ausência não é zero.", "AUSENTE", "Informe valor e unidade.", origem("MANUAL", "", fonte));
                 return null;
             }
-            if (!raw.isBlank()) texto("FONTE_" + nome, "Fonte de " + RotulosCampos.nome(nome), "origens." + nome, fonte, "Fonte exigida para a medida informada, inclusive zero.");
             String destino = !raw.isBlank() && !unidades.contains(ambiente.path(nome).path("unidade").asText()) ? nome + ".unidade" : nome;
             return leitura(nome, RotulosCampos.nome(nome), destino, String.join(" ou ", new TreeSet<>(unidades)), secao, () -> {
                 var valor = valorMedida(ambiente.path(nome), nome, unidades, fontes);
@@ -272,7 +268,10 @@ class RequisitosNitrogenioCiclo {
                 exigirExtensivoDistribuido(valor, escopo, nome);
                 if (valor == null && "fracaoAreaRenovadaAnualmente".equals(nome)) return new Campo(BigDecimal.ONE, "fracao", "PADRAO_MODELO:renovação anual");
                 return valor;
-            }, obrigatoria ? "Valor, unidade e fonte explícitos; zero informado é preservado. Base anual do modelo." : "Opcional; referência/default existente quando ausente. Valor informado exige unidade e fonte.");
+            }, obrigatoria ? "Valor e unidade explícitos; zero informado é preservado. Base anual do modelo." : "Opcional; referência/default existente quando ausente. Valor informado exige unidade.");
+        }
+        void decisao(String codigo, String rotulo, String campo, String destino, FatoresSoloNitrogenio.Decisao d) {
+            item(codigo, rotulo, campo, d.unidade(), d.motivo(), d.disponibilidade(), d.motivo(), origem(d.origem(), d.valor(), d.fonte()), destino);
         }
         Campo leitura(String codigo, String rotulo, String campo, String unidade, String destino, Supplier<Campo> resolver, String condicao) {
             Campo valor = null; String estado = "DISPONIVEL", motivo = condicao;
@@ -288,7 +287,7 @@ class RequisitosNitrogenioCiclo {
         void item(String codigo, String rotulo, String campo, String unidade, String condicao, String estado, String motivo, Origem origem, String destino) {
             itens.add(new Requisito(codigo + ":" + Objects.toString(talhao, "ciclo") + ":" + Objects.toString(entrada, "ambiente"), codigo, rotulo, condicao, unidade,
                     talhao == null ? "Ciclo consolidado" : "Talhão", etapa == null ? "Anual" : "Ciclo", condicao, estado, motivo, origem, consumidores,
-                    new Destino(destino, campo, etapa, entrada, "CONTEXTO".equals(destino) && !"AJUSTE_TALHAO".equals(origem.tipo()) ? null : talhao)));
+                    new Destino(destino, campo, etapa, entrada, "CONTEXTO".equals(destino) && !Set.of("AJUSTE_TALHAO", "DADO_TALHAO").contains(origem.tipo()) ? null : talhao)));
         }
     }
 }

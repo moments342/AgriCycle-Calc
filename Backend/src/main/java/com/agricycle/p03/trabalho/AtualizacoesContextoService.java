@@ -41,7 +41,7 @@ public class AtualizacoesContextoService {
         var clima = climaConfirmado == null ? anterior.path("condicaoClimatica").asText(null) : climaConfirmado.name();
         var proposto = contextos.preparar(fazenda, selecionados, clima == null ? null : InventariosController.Clima.valueOf(clima));
         // Ajustes confirmados da Revisão continuam explícitos; cadastro novo não apaga medições locais.
-        for (String campo : List.of("solo", "precipitacao")) if (anterior.has(campo)) proposto.set(campo, anterior.path(campo));
+        for (String campo : List.of("solo", "precipitacao", "personalizacaoPrecipitacao", "precipitacaoNecessaria")) if (anterior.has(campo)) proposto.set(campo, anterior.path(campo));
         for (var talhao : proposto.path("talhoes")) for (var salvo : anterior.path("talhoes"))
             if (talhao.path("id").equals(salvo.path("id")) && salvo.hasNonNull("solo")) ((ObjectNode) talhao).set("solo", salvo.path("solo"));
         // Compara a mesma representação usada na persistência (inclusive números de catálogo).

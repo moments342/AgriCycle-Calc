@@ -9,11 +9,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Contratos de captura agrícola pela API pública; sem chamar os motores. */
 class ContextoNitrogenioIntegrationTest extends IntegrationTestSupport {
     @Test
-    void rejeitaFonteAusenteUnidadeIncorretaELimiteDeArgilaSemCriarInventario() throws Exception {
+    void rejeitaUnidadeIncorretaELimiteDeArgilaSemCriarInventario() throws Exception {
         String token = tokenUsuario("ambiente-invalido-" + UUID.randomUUID() + "@agricycle.local");
         var fazenda = fazenda(token);
         String caminho = "/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios";
-        for (var valor : List.of(dado("1000", "mm", "Estação"), dado("1000", "mm/ano", ""), dado("-1", "mm/ano", "Estação"))) {
+        for (var valor : List.of(dado("1000", "mm", "Estação"), dado("-1", "mm/ano", "Estação"))) {
             var comando = preparacao(); comando.put("precipitacao", valor);
             assertThat(postResponse(caminho, token, comando).getStatusCode().value()).isEqualTo(400);
         }

@@ -204,6 +204,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     void copiaCorretivaPreservaModosBackupsCatalogoEOficialSemCopiarResultados() throws Exception {
         var caso = preparar("maize"); var documento = completo(caso);
         var a = (ObjectNode) documento.path("contextoAmbiental");
+        var nitrogenio = a.putObject("personalizacaoNitrogenio").put("ativo", false); nitrogenio.putArray("campos"); nitrogenio.putArray("camposConvertidos").add("fracaoAreaRenovadaAnualmente");
         a.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("", "%")));
         a.withObject("/origens").put("fracaoMateriaSecaManual", "Laudo incompleto preservado");
         a.withObject("/personalizacaoProducao").putArray("campos").add("fracaoMateriaSecaManual");

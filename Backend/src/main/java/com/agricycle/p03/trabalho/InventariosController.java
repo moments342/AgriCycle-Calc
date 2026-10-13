@@ -52,13 +52,13 @@ public class InventariosController {
     }
     public enum Clima { COOL, TEMPERATE, WARM }
 
-    public record DadoAmbiental(@NotBlank @Pattern(regexp = "[0-9]{1,18}(\\.[0-9]{1,6})?") String valor,
-                                @NotBlank @Size(max = 40) String unidade, @NotBlank @Size(max = 240) String fonte) { }
+    public record DadoAmbiental(@NotNull @Size(max = 80) String valor,
+                                @NotBlank @Size(max = 40) String unidade, @Size(max = 240) String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Solo(@Size(max = 80) String ph,
                        @Size(max = 240) String fonte, @Valid DadoAmbiental teorArgilaPercentual,
-                       @Valid DadoAmbiental carbonoOrganicoSolo, PersonalizacaoFatores personalizacao) {
-        public Solo(String ph, String fonte, DadoAmbiental argila, DadoAmbiental carbono) { this(ph, fonte, argila, carbono, null); }
+                       @Valid DadoAmbiental carbonoOrganicoSolo, PersonalizacaoFatores personalizacao, PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios) {
+        public Solo(String ph, String fonte, DadoAmbiental argila, DadoAmbiental carbono) { this(ph, fonte, argila, carbono, null, null, null); }
     }
     public record SoloTalhao(@NotNull UUID talhaoId, @NotNull @Valid Solo solo) { }
 
@@ -66,6 +66,6 @@ public class InventariosController {
                                  @NotNull LocalDate dataFinal, @NotNull ModoTerritorial modoTerritorial,
                                  @NotNull List<@NotNull UUID> talhaoIds, Clima condicaoClimatica, @Valid Solo solo,
                                  @Size(max = 1000) List<@NotNull @Valid SoloTalhao> solosTalhoes,
-                                 @Valid DadoAmbiental precipitacao,
+                                 @Valid DadoAmbiental precipitacao, PersonalizacaoFatores personalizacaoPrecipitacao, @Valid DadoAmbiental precipitacaoNecessaria,
                                  @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 }
