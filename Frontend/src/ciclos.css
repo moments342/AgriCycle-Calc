@@ -405,3 +405,11 @@
   .mt-parameter-blocks { gap: 6px; }
   .mt-parameter-blocks button { font-size: 13px; }
 }
+/* Ajuda e fatores seguem os controles e superfícies existentes do percurso. */
+.mt-factor-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mt-context-help { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+.mt-context-help-trigger { min-width: 44px; min-height: 44px; font-weight: 700; }
+.mt-context-help-content { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; flex-basis: 100%; max-width: 72ch; padding: 16px; background: var(--mt-surface); border: 1px solid var(--mt-line); border-radius: 8px; overflow-wrap: anywhere; }
+.mt-factor-block { min-width: 0; }
+.mt-factor-block .mt-check { margin-block: 12px; }
+.mt-factor-unit { display: block; margin-top: 12px; font-size: .875rem; }

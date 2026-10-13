@@ -24,7 +24,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         assertThat(diagnostico.path("cicloId")).isEqualTo(ciclo.path("id"));
         assertThat(diagnostico.path("cicloVersao").asInt()).isEqualTo(1);
         assertThat(diagnostico.path("revisaoVersao").asInt()).isEqualTo(2);
-        assertThat(diagnostico.path("schemaVersao").asInt()).isEqualTo(10);
+        assertThat(diagnostico.path("schemaVersao").asInt()).isEqualTo(11);
         assertThat(diagnostico.path("avaliacaoVersao").asText()).isEqualTo("requisitos-calculo-v3");
         var amonia = resultadoDoMotor(diagnostico.path("calculos"), "AMONIA");
         assertThat(amonia.path("cobertura").asText()).isEqualTo("DISPONIVEL");

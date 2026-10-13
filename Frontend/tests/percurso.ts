@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
 
+export async function personalizarPh(page: Page, escopo: string) {
+  const bloco = page.getByRole("region", { name: `Fatores ${escopo}`, exact: true });
+  await bloco.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await bloco.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
+}
+
 export async function abrirGruposAmbientais(page: Page) {
   const grupos = page.locator(".mt-environment-navigation");
   if (await grupos.getAttribute("open") === null) await grupos.locator("summary").first().click();

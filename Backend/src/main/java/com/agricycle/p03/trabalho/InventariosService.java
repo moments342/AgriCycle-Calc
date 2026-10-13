@@ -53,6 +53,7 @@ public class InventariosService {
                 for (JsonNode talhao : contexto.path("talhoes")) if (talhao.path("id").asText().equals(ajuste.talhaoId().toString()))
                     ((com.fasterxml.jackson.databind.node.ObjectNode) talhao).set("solo", json.valueToTree(ajuste.solo()));
             }
+            ContextosInventario.migrarPersonalizacao(contexto);
             jdbc.update("""
                     insert into inventarios (id, fazenda_id, nome, nome_ativo, versao, criado_em, atualizado_em)
                     values (?, ?, ?, ?, 1, ?, ?)
@@ -60,7 +61,7 @@ public class InventariosService {
             jdbc.update("""
                     insert into revisoes (id, inventario_id, numero, estado, rascunho_do_inventario, nome,
                         data_inicial, data_final, modo_territorial, schema_versao, contexto, versao, autor_id, criado_em, atualizado_em)
-                    values (?, ?, 1, 'RASCUNHO', ?, ?, ?, ?, ?, 1, ?, 1, ?, ?, ?)
+                    values (?, ?, 1, 'RASCUNHO', ?, ?, ?, ?, ?, 2, ?, 1, ?, ?, ?)
                     """, revisaoId, id, id, comando.nome().strip(), comando.dataInicial(), comando.dataFinal(),
                     comando.modoTerritorial().name(), contexto.toString(), usuario.id(), agora, agora);
             for (UUID talhaoId : comando.talhaoIds()) jdbc.update("insert into revisao_talhoes (revisao_id, talhao_id) values (?, ?)", revisaoId, talhaoId);
@@ -99,11 +100,10 @@ public class InventariosService {
 
     private void validarSolo(InventariosController.Solo solo) {
         if (solo == null) return;
-        if ((solo.ph() != null) != (solo.fonte() != null && !solo.fonte().isBlank()))
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe o pH junto com sua fonte.");
+        if (solo.personalizacao() != null) solo.personalizacao().validar(java.util.Set.of("ph"));
         validarDadoAmbiental(solo.teorArgilaPercentual(), "%", new java.math.BigDecimal("100"));
         validarDadoAmbiental(solo.carbonoOrganicoSolo(), "t C/ha", null);
-        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null)
+        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null && solo.personalizacao() == null)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ao menos um dado de solo com sua fonte.");
     }
 

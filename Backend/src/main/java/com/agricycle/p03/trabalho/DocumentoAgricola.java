@@ -139,7 +139,20 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         }
     }
     public record RecorteEtapa(UUID talhaoId, Declaracao declaracao, List<Entrada> entradas) { }
-    public record AjusteSolo(String ph, String fonte) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = AjusteSoloSerializer.class)
+    public record AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao, @com.fasterxml.jackson.annotation.JsonIgnore boolean phPresente) {
+        public AjusteSolo(String ph, String fonte) { this(ph, fonte, null, true); }
+        public AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao) { this(ph, fonte, personalizacao, true); }
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static AjusteSolo doJson(@com.fasterxml.jackson.annotation.JsonProperty("ph") JsonNode ph,
+                                       @com.fasterxml.jackson.annotation.JsonProperty("fonte") String fonte,
+                                       @com.fasterxml.jackson.annotation.JsonProperty("personalizacao") PersonalizacaoFatores personalizacao) {
+            if (ph != null && !ph.isNull() && !ph.isTextual()) throw new IllegalArgumentException("pH deve conservar o texto decimal.");
+            return new AjusteSolo(ph == null || ph.isNull() ? null : ph.asText(), fonte, personalizacao, ph != null || fonte == null);
+        }
+        boolean usaPh() { return personalizacao == null ? phPresente : personalizacao.ativo() && personalizacao.campos().contains("ph"); }
+    }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Etapa(UUID id, TipoEtapa tipo, String nome, Declaracao declaracao, Fonte fonte, List<Entrada> entradas, List<RecorteEtapa> recortes, AjusteSolo solo) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -161,7 +174,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
     public static DocumentoAgricola vazio() {
-        return new DocumentoAgricola(10, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
+        return new DocumentoAgricola(11, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
     }
 
     public boolean referenciaTalhao(UUID id) {
@@ -189,7 +202,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 10, "Este formulário usa uma versão que não está disponível no sistema. Reabra o Ciclo pelo preenchimento atual.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 11, "Este formulário usa uma versão que não está disponível no sistema. Reabra o Ciclo pelo preenchimento atual.");
         if (residuosSolidos != null) {
             exigir(schemaVersao >= 10, "Atualize o formulário do Ciclo antes de registrar os resíduos sólidos.");
             Set<UUID> identidades = new HashSet<>();
@@ -255,7 +268,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             texto(etapa.nome(), 160);
             if (etapa.solo() != null) {
                 exigir(schemaVersao >= 3, "Atualize o formulário do Ciclo antes de informar o pH específico da etapa.");
-                texto(etapa.solo().ph(), 80); texto(etapa.solo().fonte(), 240);
+                textoOpcional(etapa.solo().ph(), 80); textoOpcional(etapa.solo().fonte(), 240);
+                if (etapa.solo().personalizacao() != null) {
+                    exigir(schemaVersao >= 11, "Atualize o Documento para preservar a seleção dos fatores personalizados.");
+                    etapa.solo().personalizacao().validar(Set.of("ph"));
+                }
             }
             exigir(etapa.fonte() != null && etapa.fonte().modo() != null && etapa.fonte().talhaoIds() != null
                     && etapa.fonte().talhaoIds().size() <= 1000 && !etapa.fonte().talhaoIds().contains(null), "Confira a forma de informar as áreas e os Talhões selecionados. O limite é de 1000 Talhões.");
@@ -472,12 +489,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (schemaVersao >= 8) verificarOperacoes(pendencias);
         for (Etapa etapa : etapas) {
             String campo = "etapa:" + etapa.id();
-            if (etapa.solo() != null) {
+            if (etapa.solo() != null && etapa.solo().usaPh()) {
                 int antes = pendencias.size();
-                verificarValor(pendencias, campo, new Medida(etapa.solo().ph(), "pH", 6), false);
+                verificarValor(pendencias, campo, new Medida(Objects.toString(etapa.solo().ph(), ""), "pH", 6), false);
                 if (antes == pendencias.size() && new BigDecimal(etapa.solo().ph()).compareTo(new BigDecimal("14")) > 0)
                     pendencias.add(new Pendencia(campo, "Informe um pH entre 0 e 14 para esta etapa."));
-                if (etapa.solo().fonte().isBlank()) pendencias.add(new Pendencia(campo, "Informe de onde veio o pH específico desta etapa."));
             }
             if (etapa.declaracao() == Declaracao.AUSENTE) pendencias.add(new Pendencia(campo, "Declare o que ocorreu nesta etapa."));
             if (!permitidos.containsAll(etapa.fonte().talhaoIds()) || !talhaoIds.containsAll(etapa.fonte().talhaoIds())

@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { personalizarPh } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 
@@ -91,7 +92,7 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   expect(resposta.ok()).toBeTruthy(); const ciclo = await resposta.json();
   const ids: string[] = inventario.revisao.contexto.talhoes.map((t: { id: string }) => t.id);
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
-  const documento = { ...ciclo.documento, schemaVersao: 10, nome: "Comparação territorial", culturaCodigo: inventario.revisao.contexto.catalogos.culturas.dados[0].codigo,
+  const documento = { ...ciclo.documento, schemaVersao: 11, nome: "Comparação territorial", culturaCodigo: inventario.revisao.contexto.catalogos.culturas.dados[0].codigo,
     dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("5", "ha"), producao: medida("", "t"), talhaoIds: ids,
     areasTalhoes: ids.map((talhaoId, i) => ({ talhaoId, area: medida(i === 0 ? "2" : "3", "ha") })),
     producaoTerritorial: { modo: "DISTRIBUIDA", parcelas: ids.map((talhaoId, i) => ({ talhaoId, declaracao: "INFORMADO", quantidade: medida(i === 0 ? "2" : "3", "t") })) },
@@ -107,6 +108,8 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   }
   await abrir(page);
   const outra = await context.newPage(); await outra.goto("/"); await abrir(outra);
+  await page.getByRole("region", { name: "Entrada 1", exact: true }).locator("summary").click();
+  await outra.getByRole("region", { name: "Entrada 1", exact: true }).locator("summary").click();
   await page.getByLabel("Quantidade", { exact: true }).fill("111");
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   await outra.getByLabel("Quantidade", { exact: true }).fill("222");
@@ -119,7 +122,7 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   await expect(servidor).toContainText("Material Norte: 111 kg/ha");
   await expect(local).toContainText("Produção total em Sul: 3 t");
   await expect(local).toContainText("Área em Norte: 2 ha");
-  await expect(local).toContainText("pH da etapa: 8 · Análise da etapa");
+  await expect(local).toContainText("pH 8 · Ajuste da etapa");
   await local.screenshot({ path: testInfo.outputPath("comparacao-territorial.png") });
   expect(await outra.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await outra.getByRole("button", { name: "Usar meus campos após comparação", exact: true }).click();
@@ -192,6 +195,7 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const sul = page.getByRole("region", { name: "Recorte Sul", exact: true });
   await expect(sul).toContainText("Fora dos participantes");
+  await page.getByRole("region", { name: "Recorte Norte", exact: true }).getByRole("region", { name: "Entrada 1", exact: true }).locator("summary").click();
   await page.getByRole("region", { name: "Recorte Norte", exact: true }).getByLabel("Quantidade", { exact: true }).fill("120");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -231,11 +235,12 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await norte.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await norte.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await norte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
+  await norte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
+  await norte.getByRole("button", { name: "Ureia", exact: true }).click();
   await norte.getByLabel("Quantidade", { exact: true }).fill("100");
   await sul.getByLabel("Situação do recorte", { exact: true }).selectOption("NAO_OCORREU");
-  await page.getByRole("checkbox", { name: "Informar pH específico desta etapa", exact: true }).check();
+  await personalizarPh(page, "da etapa");
   await page.getByLabel("pH específico da etapa", { exact: true }).fill("8");
-  await page.getByLabel("Fonte do pH da etapa", { exact: true }).fill("Análise da aplicação");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(page.getByText("Nenhuma pendência de preenchimento", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -243,7 +248,7 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
   await expect(sul.getByLabel("Situação do recorte", { exact: true })).toHaveValue("NAO_OCORREU");
   await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveValue("8");
-  await expect(page.getByLabel("Fonte do pH da etapa", { exact: true })).toHaveValue("Análise da aplicação");
+  await expect(page.getByLabel("Fonte do pH da etapa", { exact: true })).toHaveCount(0);
   const resumo = page.getByRole("region", { name: "Resumo derivado da etapa", exact: true });
   await expect(resumo).toContainText("Varia por Talhão");
   await expect(resumo).toContainText("40 kg/ha");
@@ -274,24 +279,24 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
   await page.getByRole("checkbox", { name: "Norte · 3 ha", exact: true }).check();
   await page.getByRole("checkbox", { name: "Sul · 7 ha", exact: true }).check();
   await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
-  await page.getByLabel("pH do solo (ajuste opcional)", { exact: true }).fill("6,2");
-  await page.getByLabel("Fonte do pH", { exact: true }).fill("Laudo geral");
+  await personalizarPh(page, "da Revisão");
+  await page.getByLabel("pH do solo", { exact: true }).fill("6,2");
+  await personalizarPh(page, "do Talhão Norte");
   await page.getByLabel("pH do solo em Norte", { exact: true }).fill("5,5");
-  await page.getByLabel("Fonte do pH em Norte", { exact: true }).fill("Laudo Norte");
+  await personalizarPh(page, "do Talhão Sul");
   await page.getByLabel("pH do solo em Sul", { exact: true }).fill("7,1");
-  await page.getByLabel("Fonte do pH em Sul", { exact: true }).fill("Laudo Sul");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("preparacao-solo-territorial.png"), fullPage: true });
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   const talhoes = page.getByRole("region", { name: "Talhões selecionados", exact: true });
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(talhoes).toContainText("pH 5,5 · Laudo Norte");
-  await expect(talhoes).toContainText("pH 7,1 · Laudo Sul");
+  await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");
   await page.reload();
   await page.getByRole("button", { name: "Abrir inventário Solos da safra", exact: true }).click();
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(talhoes).toContainText("pH 5,5 · Laudo Norte");
-  await expect(talhoes).toContainText("pH 7,1 · Laudo Sul");
+  await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");
 });
 
 for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos mistos" : "consolidada com Talhões"} e preserva o contexto`, async ({ page, request }, testInfo) => {
@@ -307,9 +312,8 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   if (misto) {
-    await page.getByRole("checkbox", { name: "Informar pH específico desta etapa", exact: true }).check();
+    await personalizarPh(page, "da etapa");
     await page.getByLabel("pH específico da etapa", { exact: true }).fill("8");
-    await page.getByLabel("Fonte do pH da etapa", { exact: true }).fill("Análise da aplicação");
     await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_COBERTURA");
     await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
     await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");

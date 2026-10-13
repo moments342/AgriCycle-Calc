@@ -295,7 +295,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(legado, 4)).getStatusCode().value()).isEqualTo(409);
         var comando = comando(4);
         var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando);
-        assertThat(migrado.path("documento").path("schemaVersao").asInt()).isEqualTo(10);
+        assertThat(migrado.path("documento").path("schemaVersao").asInt()).isEqualTo(11);
         assertThat(migrado.path("documento").path("etapas")).isEqualTo(legado.path("etapas"));
         assertThat(migrado.path("documento").path("queima").path("consolidada").path("areaQueimadaHa")).isEqualTo(legado.path("contextoAmbiental").path("areaQueimadaHa"));
         assertThat(migrado.path("documento").path("queima").path("consolidada").path("tipoResiduo").asText()).isEqualTo("MAIZE_RESIDUES");

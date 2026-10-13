@@ -75,7 +75,9 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(destinoPath + "/copiar-etapa", token, comando)).isEqualTo(copiado);
         var copia = copiado.path("documento").path("etapas").get(0);
         assertThat(copia.path("id")).isNotEqualTo(etapa.path("id"));
-        assertThat(copia.path("solo")).isEqualTo(etapa.path("solo"));
+        assertThat(copia.at("/solo/ph")).isEqualTo(etapa.at("/solo/ph"));
+        assertThat(copia.at("/solo/fonte")).isEqualTo(etapa.at("/solo/fonte"));
+        assertThat(copia.at("/solo/personalizacao/ativo").asBoolean()).isTrue();
         assertThat(copia.path("recortes")).hasSize(2);
         assertThat(copia.path("recortes").get(1).path("entradas").get(0).path("id")).isNotEqualTo(etapa.path("recortes").get(1).path("entradas").get(0).path("id"));
         assertThat(copiado.path("pendencias")).anySatisfy(p -> assertThat(p.path("campo").asText()).startsWith("etapa:"));
@@ -647,7 +649,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void rejeitaAjustesDeSoloForaDaSelecaoDuplicadosOuSemFonteValida() throws Exception {
+    void rejeitaAjustesDeSoloForaDaSelecaoOuDuplicadosEMantemPhInvalidoSalvavelSemCitacao() throws Exception {
         String token = tokenUsuario("territorio-solo-invalido-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token);
         String fazendaId = inventario.path("fazendaId").asText();
@@ -655,13 +657,14 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var dados = new java.util.HashMap<String, Object>(Map.of("nome", "Outro Inventário", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31",
                 "modoTerritorial", "COM_TALHOES", "talhaoIds", ids, "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
         var valido = Map.of("talhaoId", ids.get(0), "solo", Map.of("ph", "5.5", "fonte", "Laudo"));
-        for (var ajustes : List.of(List.of(valido, valido), List.of(Map.of("talhaoId", UUID.randomUUID().toString(), "solo", Map.of("ph", "5.5", "fonte", "Laudo"))),
-                List.of(Map.of("talhaoId", ids.get(0), "solo", Map.of("ph", "15", "fonte", "Laudo"))),
-                List.of(Map.of("talhaoId", ids.get(0), "solo", Map.of("ph", "5.5", "fonte", ""))))) {
+        for (var ajustes : List.of(List.of(valido, valido), List.of(Map.of("talhaoId", UUID.randomUUID().toString(), "solo", Map.of("ph", "5.5", "fonte", "Laudo"))))) {
             dados.put("solosTalhoes", ajustes);
             assertThat(postResponse("/api/trabalho/fazendas/" + fazendaId + "/inventarios", token, dados).getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
         }
         assertThat(getOk("/api/trabalho/fazendas/" + fazendaId + "/inventarios", token)).hasSize(1);
+        dados.put("solosTalhoes", List.of(Map.of("talhaoId", ids.get(0), "solo", Map.of("ph", "15"))));
+        var salvo = postOk("/api/trabalho/fazendas/" + fazendaId + "/inventarios", token, dados);
+        assertThat(salvo.at("/revisao/contexto/talhoes/0/solo/ph").asText()).isEqualTo("15");
     }
 
     @Test

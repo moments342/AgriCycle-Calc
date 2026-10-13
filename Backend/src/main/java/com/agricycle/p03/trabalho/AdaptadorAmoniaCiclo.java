@@ -15,7 +15,7 @@ import java.util.*;
 /** Adapta dados agrícolas sem executar fórmulas durante o autosave. */
 @Component
 class AdaptadorAmoniaCiclo {
-    static final String VERSAO = "documento-amonia-v2";
+    static final String VERSAO = "documento-amonia-v3";
     private final RequisitosAmoniaCiclo requisitos;
     AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
@@ -25,7 +25,7 @@ class AdaptadorAmoniaCiclo {
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         requisitos.avaliar(documento, revisao).exigir();
-        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA || e.solo() != null)) {
+        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA || e.solo() != null && e.solo().usaPh())) {
             var adaptacao = preparar(documento, revisao);
             return new Plano(adaptacao, List.of(new RecortePreparado(null, null, adaptacao)));
         }

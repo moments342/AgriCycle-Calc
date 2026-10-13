@@ -39,18 +39,15 @@ class CopiaRevisao {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Confira o período e selecione Talhões distintos desta Fazenda.");
         var clima = origem == null ? preparacao.condicaoClimatica() : origem.contexto().path("condicaoClimatica").isTextual()
                 ? InventariosController.Clima.valueOf(origem.contexto().path("condicaoClimatica").asText()) : null;
-        var contexto = contextos.preparar(fazenda, selecionados, clima);
-        if (origem != null) {
-            for (String campo : List.of("solo", "precipitacao")) if (origem.contexto().has(campo)) contexto.set(campo, origem.contexto().path(campo));
-            for (var t : contexto.path("talhoes")) for (var anterior : origem.contexto().path("talhoes"))
-                if (t.path("id").equals(anterior.path("id")) && anterior.hasNonNull("solo")) ((ObjectNode) t).set("solo", anterior.path("solo"));
-        }
+        ObjectNode contexto = origem == null ? contextos.preparar(fazenda, selecionados, clima) : origem.contexto().deepCopy();
+        // A correção parte do retrato oficial; adotar cadastros/catálogos continua uma ação posterior explícita.
+        ContextosInventario.migrarPersonalizacao(contexto);
         UUID id = UUID.randomUUID(); var agora = OffsetDateTime.now(ZoneOffset.UTC);
         int numero = jdbc.queryForObject("select coalesce(max(numero), 0) + 1 from revisoes where inventario_id = ?", Integer.class, inventario.id());
         jdbc.update("""
                 insert into revisoes (id, inventario_id, numero, origem_id, estado, rascunho_do_inventario, nome,
                     data_inicial, data_final, modo_territorial, schema_versao, contexto, versao, autor_id, criado_em, atualizado_em)
-                values (?, ?, ?, ?, 'RASCUNHO', ?, ?, ?, ?, ?, 1, ?, 1, ?, ?, ?)
+                values (?, ?, ?, ?, 'RASCUNHO', ?, ?, ?, ?, ?, 2, ?, 1, ?, ?, ?)
                 """, id, inventario.id(), numero, origem == null ? null : origem.id(), inventario.id(), origem == null ? inventario.nome() : origem.nome(),
                 inicio, fim, modo, contexto.toString(), usuario.id(), agora, agora);
         for (UUID talhao : selecionados) jdbc.update("insert into revisao_talhoes (revisao_id, talhao_id) values (?, ?)", id, talhao);
