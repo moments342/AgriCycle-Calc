@@ -11,7 +11,8 @@ export type ComparacaoContexto = { versaoEsperada: number; comparacao: string; a
   diferencas: { campo: string; anterior: unknown; proposto: unknown }[]; ciclosReabertura: string[] };
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
 export type DadoAmbiental = { valor: string; unidade: string; fonte: string };
-export type Solo = { ph?: string; fonte?: string; teorArgilaPercentual?: DadoAmbiental; carbonoOrganicoSolo?: DadoAmbiental };
+export type PersonalizacaoFatores = { ativo: boolean; campos: string[]; camposConvertidos?: string[] };
+export type Solo = { ph?: string; fonte?: string; personalizacao?: PersonalizacaoFatores; teorArgilaPercentual?: DadoAmbiental; carbonoOrganicoSolo?: DadoAmbiental };
 export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "bloqueadoParaEdicao">; talhoes: (TalhaoTrabalho & { solo?: Solo | null })[];
   solo?: Solo | null; precipitacao?: DadoAmbiental | null;
   fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;
@@ -19,7 +20,7 @@ export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "b
   catalogos: { culturas: { dados: { codigo: string; nome: string }[] }; fertilizantes?: { dados: { nome: string; fracaoNitrogenio: number; fracaoP2o5: number; fracaoK2o: number; fonte: string }[]; versao: string } } };
 export type Inventario = { id: string; fazendaId: string; projetoId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean;
   rascunhoAtivoId: string | null; revisaoOficialId: string | null;
-  revisao: { id: string; inventarioId: string; numero: number; estado: string; nome: string; dataInicial: string;
+  revisao: { id: string; inventarioId: string; numero: number; schemaVersao?: number; estado: string; nome: string; dataInicial: string;
     dataFinal: string; modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; contexto: ContextoInventario; versao: number } };
 export type NovoInventario = Comando & { nome: string; dataInicial: string; dataFinal: string;
   modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null; solo?: Solo | null; solosTalhoes?: { talhaoId: string; solo: Solo }[]; precipitacao?: DadoAmbiental };
@@ -46,6 +47,8 @@ export async function solicitar<T>(token: string, path: string, method = "GET", 
 }
 
 export const trabalhoApi = {
+  personalizarContexto: (token: string, id: string, comando: Comando & { schemaVersao: number; solo?: Solo; solosTalhoes?: { talhaoId: string; solo: Solo }[] }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/personalizacao`, "PUT", comando),
+  migrarPersonalizacaoContexto: (token: string, id: string, comando: Comando) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/migracao-personalizacao`, "POST", comando),
   compararContexto: (token: string, id: string, condicaoClimatica?: Clima) => solicitar<ComparacaoContexto>(token, `/revisoes/${id}/atualizacoes-contexto${condicaoClimatica ? `?condicaoClimatica=${condicaoClimatica}` : ""}`),
   adotarContexto: (token: string, id: string, comando: Comando & { comparacao: string; condicaoClimatica?: Clima }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/atualizacoes-contexto`, "POST", comando),
   arquivarProjeto: (token: string, id: string, comando: Comando & { arquivado: boolean; novoNome: string }) => solicitar<Projeto>(token, `/projetos/${id}/arquivamento`, "POST", comando),

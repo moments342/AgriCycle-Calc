@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { personalizarPh } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 
@@ -24,7 +25,9 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
   await page.getByRole("button", { name: "Conferir contexto ambiental", exact: true }).click();
   await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
-  await page.getByLabel("pH do solo (ajuste opcional)", { exact: true }).fill("7,1"); await page.getByLabel("Fonte do pH", { exact: true }).fill("Análise de solo");
+  await personalizarPh(page, "da Revisão");
+  await page.getByLabel("pH do solo", { exact: true }).fill("7,1");
+  await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Aplicações da safra");

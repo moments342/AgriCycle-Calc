@@ -1,4 +1,4 @@
-import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { personalizarPh, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -183,7 +183,7 @@ test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   expect(inventario.id).toBeTruthy();
 });
 
-test("não envia pH vazio nem sua fonte quando o ajuste é limpo", async ({ page, request }, testInfo) => {
+test("preserva pH selecionado vazio como pendência ao criar a Revisão", async ({ page, request }, testInfo) => {
   const errosConsole: string[] = [];
   page.on("console", mensagem => { if (mensagem.type() === "error") errosConsole.push(mensagem.text()); });
   const { email, fazenda } = await preparar(request);
@@ -199,16 +199,17 @@ test("não envia pH vazio nem sua fonte quando o ajuste é limpo", async ({ page
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Ajuste de solo sem pH");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByLabel("pH do solo (ajuste opcional)", { exact: true }).fill("6,2");
-  await page.getByLabel("Fonte do pH", { exact: true }).fill("Laudo geral");
+  await personalizarPh(page, "da Revisão");
+  await page.getByLabel("pH do solo", { exact: true }).fill("6,2");
+  await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
   await page.getByLabel("Carbono orgânico do solo (0–30 cm) (t C/ha)", { exact: true }).fill("40");
   await page.getByLabel("Fonte de carbono orgânico do solo (0–30 cm)", { exact: true }).fill("Laudo de carbono");
-  await page.getByLabel("pH do solo (ajuste opcional)", { exact: true }).fill("");
+  await page.getByLabel("pH do solo", { exact: true }).fill("");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath(`solo-sem-ph-${testInfo.project.name}.png`), fullPage: true });
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   await expect.poll(() => payload).toBeTruthy();
-  expect(payload?.solo).toEqual({ carbonoOrganicoSolo: { valor: "40", unidade: "t C/ha", fonte: "Laudo de carbono" } });
+  expect(payload?.solo).toEqual({ ph: "", personalizacao: { ativo: true, campos: ["ph"], camposConvertidos: ["ph"] }, carbonoOrganicoSolo: { valor: "40", unidade: "t C/ha", fonte: "Laudo de carbono" } });
   await expect(page.getByRole("heading", { name: "Ajuste de solo sem pH", exact: true })).toBeVisible();
   expect(errosConsole, errosConsole.join("\n")).toEqual([]);
 });

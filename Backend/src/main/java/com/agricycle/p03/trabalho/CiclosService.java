@@ -61,7 +61,9 @@ public class CiclosService {
             Ciclo anterior = ler(usuario, id, revisao);
             conferirEditavel(anterior, comando.versaoEsperada());
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
-            if (documento.schemaVersao() < anterior.documento().schemaVersao()) throw conflito("Este Ciclo já usa um formulário mais recente. Abra o preenchimento atual para continuar sem perder os dados novos.");
+            if (documento.schemaVersao() < anterior.documento().schemaVersao() && (documento.schemaVersao() < 10
+                    || anterior.documento().etapas().stream().anyMatch(e -> e.solo() != null && e.solo().personalizacao() != null)))
+                throw conflito("Este Ciclo já usa um formulário mais recente. Abra o preenchimento atual para continuar sem perder os dados novos.");
             if (documento.schemaVersao() != anterior.documento().schemaVersao())
                 comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,
                         Map.of("schemaAnterior", anterior.documento().schemaVersao(), "schemaPosterior", documento.schemaVersao()));
@@ -79,7 +81,7 @@ public class CiclosService {
             var destinoRevisao = revisaoDoCiclo(usuario, destinoId, true);
             Ciclo destino = ler(usuario, destinoId, destinoRevisao);
             conferirEditavel(destino, comando.versaoEsperada());
-            var etapa = origem.documento().etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
+            var etapa = migrarDocumento(documentoOriginal(origem.id())).etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
             var entradas = etapa.entradas().stream().map(CiclosService::copiarEntrada).toList();
             var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
@@ -87,7 +89,7 @@ public class CiclosService {
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
             etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
             var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(atual.schemaVersao(), origem.documento().schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes(), atual.residuosSolidos());
+            var documento = new DocumentoAgricola(Math.max(11, atual.schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes(), atual.residuosSolidos());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -219,9 +221,10 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             var ciclo = ler(usuario, id, revisao);
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
-            if (!"RASCUNHO".equals(ciclo.estado()) || ciclo.documento().schemaVersao() >= 10)
+            if (!"RASCUNHO".equals(ciclo.estado()))
                 throw conflito("A atualização do formulário está disponível apenas para um Ciclo reaberto que ainda usa a versão anterior. Confira a situação do Ciclo.");
-            persistir(usuario, ciclo, migrarDocumento(json.valueToTree(ciclo.documento())), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
+            if (ciclo.documento().schemaVersao() >= 11) return ciclo;
+            persistir(usuario, ciclo, migrarDocumento(documentoOriginal(ciclo.id())), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
             return ler(usuario, id, revisao);
         });
     }
@@ -231,7 +234,17 @@ public class CiclosService {
             documento.put("schemaVersao", 10);
             migrarQueimaLegada(documento);
         }
+        if (documento.path("schemaVersao").asInt() < 11) {
+            for (var etapa : documento.path("etapas")) if (etapa.path("solo").isObject())
+                PersonalizacaoFatores.migrar((com.fasterxml.jackson.databind.node.ObjectNode) etapa.path("solo"), "ph", FatoresEfetivos.phEtapaIniciado(etapa.path("solo")));
+            documento.put("schemaVersao", 11);
+        }
         return DocumentoAgricola.ler(json, documento);
+    }
+    private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {
+        String documento = jdbc.queryForObject("select d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", String.class, id);
+        try { return json.readTree(documento); }
+        catch (java.io.IOException e) { throw new IllegalStateException("Documento de origem ilegível", e); }
     }
     private void migrarQueimaLegada(com.fasterxml.jackson.databind.node.ObjectNode documento) {
         if (documento.hasNonNull("queima") || !documento.hasNonNull("contextoAmbiental")) return;

@@ -26,8 +26,7 @@ class AtualidadeResultados {
                 assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes"));
                 if ("AMONIA".equals(motor)) {
                     copiar(contexto, assinatura, "condicaoClimatica");
-                    solos(documento, contexto, assinatura, "ph", "fonte");
-                    fatores(contexto, assinatura, "soilPh");
+                    assinatura.set("phEfetivo", phConsumido(documento, contexto));
                 }
             }
             case "NITRATE_LEACHING", "N2O_AR" -> {
@@ -144,7 +143,6 @@ class AtualidadeResultados {
         var etapas = json.createArrayNode();
         for (var etapa : documento.path("etapas")) {
             var filtrada = json.createObjectNode(); copiar(etapa, filtrada, "id", "tipo", "declaracao", "fonte");
-            if ("AMONIA".equals(motor)) copiar(etapa, filtrada, "solo");
             var entradas = filtrada.putArray("entradas");
             etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) entradas.add(entradaConsumida(e, motor)); });
             var recortes = filtrada.putArray("recortes");
@@ -157,6 +155,33 @@ class AtualidadeResultados {
             if (!entradas.isEmpty() || !recortes.isEmpty() || "NAO_OCORREU".equals(etapa.path("declaracao").asText())) etapas.add(filtrada);
         }
         return etapas;
+    }
+    private JsonNode phConsumido(JsonNode documento, JsonNode contexto) {
+        var fatores = json.createArrayNode();
+        for (var etapa : documento.path("etapas")) {
+            if (!"INFORMADO".equals(etapa.path("declaracao").asText())) continue;
+            if ("DISTRIBUIDA".equals(etapa.path("fonte").path("modo").asText())) {
+                for (var recorte : etapa.path("recortes")) {
+                    if (!"INFORMADO".equals(recorte.path("declaracao").asText()) || !temMineral(recorte.path("entradas"))) continue;
+                    JsonNode solo = null;
+                    for (var talhao : contexto.path("talhoes")) if (talhao.path("id").equals(recorte.path("talhaoId"))) solo = talhao.path("solo");
+                    var item = fatores.addObject().put("etapaId", etapa.path("id").asText()).put("talhaoId", recorte.path("talhaoId").asText());
+                    phAssinatura(item, FatoresEfetivos.ph(etapa.path("solo"), solo, contexto), contexto);
+                }
+            } else if (temMineral(etapa.path("entradas"))) {
+                var item = fatores.addObject().put("etapaId", etapa.path("id").asText());
+                phAssinatura(item, FatoresEfetivos.ph(etapa.path("solo"), null, contexto), contexto);
+            }
+        }
+        return fatores;
+    }
+    private boolean temMineral(JsonNode entradas) {
+        for (var e : entradas) if ("FERTILIZANTE_MINERAL".equals(e.path("tipo").asText()) && "INFORMADO".equals(e.path("declaracao").asText())) return true;
+        return false;
+    }
+    private void phAssinatura(ObjectNode item, FatoresEfetivos.Efetivo ph, JsonNode contexto) {
+        item.put("valor", ph.valorCanonico()).put("unidade", ph.unidade()).put("origem", ph.tipo()).put("escopo", ph.escopo()).put("disponibilidade", ph.disponibilidade());
+        if (!ph.manual()) item.set("versaoRegional", contexto.path("versaoRegional"));
     }
     private boolean consome(JsonNode entrada, String motor, Set<String> tipos) {
         return tipos.contains(entrada.path("tipo").asText()) || ("CO2_FOSSIL".equals(motor)

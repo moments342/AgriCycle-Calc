@@ -16,7 +16,7 @@ export function CorrecaoCiclo({ token, ciclo, revisaoVersao, onSalvo, onRecalcul
 }) {
   const [acao, setAcao] = useState<Acao | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState(""), [conflito, setConflito] = useState(false);
   const chave = useRef("");
-  const acoes: Acao[] = ciclo.estado === "CONCLUIDO" ? ["reabrir", "recalcular"] : ciclo.estado === "DESCARTADO" ? ["restaurar"] : ciclo.documento.schemaVersao < 10 ? ["migrar", "descartar"] : ["descartar"];
+  const acoes: Acao[] = ciclo.estado === "CONCLUIDO" ? ["reabrir", "recalcular"] : ciclo.estado === "DESCARTADO" ? ["restaurar"] : ciclo.documento.schemaVersao < 11 ? ["migrar", "descartar"] : ["descartar"];
   async function executar() {
     if (!acao || conflito) return;
     setOcupado(true); setErro("");

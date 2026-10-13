@@ -29,13 +29,10 @@ class RequisitosAmoniaCiclo {
     }
 
     Ph ph(Etapa etapa, JsonNode soloTalhao, InventariosService.Revisao revisao) {
-        boolean bloco = etapa.solo() != null;
-        boolean territorial = !bloco && soloTalhao != null && soloTalhao.hasNonNull("ph");
-        JsonNode ajuste = bloco ? json.valueToTree(etapa.solo()) : territorial ? soloTalhao : revisao.contexto().path("solo");
-        boolean manual = ajuste.hasNonNull("ph");
-        return new Ph(manual ? ajuste.path("ph").asText("") : revisao.contexto().path("fatoresRegionais").path("soilPh").asText(""),
-                manual ? bloco ? "AJUSTE_BLOCO" : territorial ? "AJUSTE_TALHAO" : "AJUSTE_REVISAO" : "REGIONAL_CONGELADO",
-                manual ? ajuste.path("fonte").asText("") : revisao.contexto().path("origemFatores").asText(""), manual);
+        com.fasterxml.jackson.databind.node.ObjectNode soloEtapa = etapa.solo() == null ? null : json.valueToTree(etapa.solo());
+        if (soloEtapa != null && etapa.solo().personalizacao() == null && etapa.solo().phPresente() && !soloEtapa.has("ph")) soloEtapa.putNull("ph");
+        var efetivo = FatoresEfetivos.ph(soloEtapa, soloTalhao, revisao.contexto());
+        return new Ph(efetivo.valor(), efetivo.tipo(), efetivo.fonte(), efetivo.manual());
     }
 
     Avaliacao avaliar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
@@ -120,9 +117,7 @@ class RequisitosAmoniaCiclo {
             var ph = ph(etapa, solo, revisao);
             c.adicionar("PH", "pH do solo", "ph", "pH", "Mineral: etapa > Talhão distribuído > Revisão > regional",
                     vazio(ph.valor()) ? "AUSENTE" : numero(ph.valor(), false, new BigDecimal("14"), ph.manual() ? 6 : 18) == null ? "INVALIDO" : "DISPONIVEL",
-                    vazio(ph.valor()) ? "Informe pH e fonte no contexto." : "Usa a referência de maior precedência, sem redigitação.", origem(ph.tipo(), ph.valor(), ph.fonte()));
-            if (ph.manual()) c.adicionar("FONTE_PH", "Fonte do pH", "solo.fonte", "", "Ajuste de pH informado explicitamente", vazio(ph.fonte()) ? "AUSENTE" : "DISPONIVEL",
-                    vazio(ph.fonte()) ? "Informe de onde veio o pH." : "Fonte do ajuste preservada.", origem(ph.tipo(), ph.fonte(), ph.fonte()));
+                    vazio(ph.valor()) ? "Informe o pH ou volte ao automático quando houver referência válida." : "Usa a referência de maior precedência, sem redigitação.", origem(ph.tipo(), ph.valor(), ph.fonte()));
         }
         return aplicavel;
     }
@@ -244,7 +239,7 @@ class RequisitosAmoniaCiclo {
             return consumidores.stream().map(Enum::name).toList();
         }
         void adicionar(String codigo, String rotulo, String campo, String unidade, String condicao, String situacao, String motivo, Origem origem) {
-            String secao = "condicaoClimatica".equals(campo) || (("ph".equals(campo) || "solo.fonte".equals(campo)) && "DISPONIVEL".equals(situacao) && !"AJUSTE_BLOCO".equals(origem.tipo())) ? "CONTEXTO"
+            String secao = "condicaoClimatica".equals(campo) || ("ph".equals(campo) && !"AJUSTE_BLOCO".equals(origem.tipo())) ? "CONTEXTO"
                     : etapa != null ? "ETAPA:" + etapa : "etapas".equals(campo) ? "ETAPAS" : "CULTURA";
             String id = codigo + ":" + Objects.toString(etapa, "ciclo") + ":" + Objects.toString(talhao, "consolidado") + ":" + Objects.toString(entrada, "bloco");
             itens.add(new Requisito(id, codigo, rotulo, condicao, unidade, talhao == null ? "Ciclo consolidado" : "Talhão", "Ciclo", condicao, situacao, motivo, origem,

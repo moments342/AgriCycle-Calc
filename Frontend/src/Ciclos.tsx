@@ -12,6 +12,7 @@ import { dataCivil } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
 import { ResiduosCicloForm, ResumoResiduos } from "./ResiduosCiclo";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
+import { PhPersonalizado, PhResumo, resolverPh } from "./PhFatores";
 import { useEffect, useId, useRef, useState } from "react";
 import { CampoDecimal } from "./CampoDecimal";
 import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
@@ -75,7 +76,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {inventario.revisao.modoTerritorial === "COM_TALHOES" && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
-  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 10}
+  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || ativo.documento.schemaVersao < 11}
     guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onContexto={onContexto} consultaInicial={retomarCalculos === ativo.id} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>Preencha cada cultura no seu período e retome de onde parou.</p></div>
     <div className="mt-actions"><button onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}</button>{!somenteLeitura && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Iniciar Ciclo</button>}</div></div>
@@ -83,7 +84,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     {visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview"><div><dt>Em preenchimento</dt><dd>{lista.filter(c => c.estado === "RASCUNHO").length}</dd></div><div><dt>Concluídos</dt><dd>{lista.filter(c => c.estado === "CONCLUIDO").length}</dd></div><div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div></dl>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length ? <p>Nenhum Ciclo cadastrado.</p> : <div className="mt-inventory-list">{lista.map(ciclo => <article key={ciclo.id}>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3><small>Ciclo {ciclo.numero} · {estadosCiclo[ciclo.estado]}</small><p>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</p><small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></div>
-      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 10 ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 10 ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
+      <div className="mt-actions"><button disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}>{!somenteLeitura && ciclo.estado === "RASCUNHO" && ciclo.documento.schemaVersao >= 11 ? "Retomar preenchimento" : "Consultar Ciclo"}</button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
   </section>;
 }
@@ -204,6 +205,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     {secao === "CONCLUSAO" && <ResumoRequisitosCiclo ciclo={confirmado} contexto={contexto} consulta={consultaRequisitos} confirmado={documentoConfirmado}
       somenteLeitura={somenteLeitura} ocupado={conclusaoPendente} onDestino={completarRequisito} onConsulta={() => setConsultaAberta(true)} />}
     {grupo === "ETAPAS" && <nav className="mt-cycle-manejo" aria-label="Manejo do Ciclo">{manejos.map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "page" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>}
+    {somenteLeitura && secao.startsWith("ETAPA") && etapa && <PhPersonalizado nome="pH específico da etapa" escopo="da etapa" solo={etapa.solo} iniciado={!!etapa.solo}
+      referencia={resolverPh(contexto)} referencias={etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => ({ ...resolverPh(contexto, null, t.solo), nome: t.nome })) : undefined} alterar={() => undefined} somenteLeitura />}
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={(somenteLeitura && grupo !== "PARAMETROS") || conclusaoPendente}>
       {grupo === "CULTURA" && <><legend>Perfil produtivo</legend><section className="mt-profile-part" aria-label="Cultura e período"><h3>1. Cultura e período</h3><p>Identifique a cultura e o intervalo de produção deste Ciclo.</p><div className="mt-form-grid">
         <label>Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
@@ -253,13 +256,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
             descricao={`A etapa “${etapa.nome || etapasAgricolas[etapa.tipo]}” será retirada deste rascunho com ${quantidadeEntradas} ${quantidadeEntradas === 1 ? "entrada" : "entradas"}, incluindo os dados por Talhão. A remoção será salva automaticamente.`}
             onRemover={() => { alterar({ ...documento, etapas: documento.etapas.filter(e => e.id !== etapa.id) }); void navegar("ETAPAS"); }} /></div>
             <div className="mt-form-grid"><label>Nome da etapa<input maxLength={160} value={etapa.nome} onChange={e => atualizarEtapa({ ...etapa, nome: e.target.value })} /></label><Selecao campo="declaracao" rotulo="Situação da etapa" valor={etapa.declaracao} opcoes={declaracoes} onChange={v => atualizarEtapa({ ...etapa, declaracao: v as Declaracao })} /></div>
-            <section className="mt-area-distribution" aria-label="Contexto específico da etapa"><label className="mt-check"><input type="checkbox" checked={!!etapa.solo}
-              onChange={e => atualizarEtapa({ ...etapa, solo: e.target.checked ? { ph: "", fonte: "" } : undefined })} />Informar pH específico desta etapa</label>
-              {etapa.solo && <><p>Este pH será usado nas aplicações minerais da etapa e prevalece sobre o contexto do Talhão e da Revisão.</p><div className="mt-form-grid">
-                <DecimalAgricola maximo={14} campo="ph" nome="pH específico da etapa" valor={etapa.solo.ph} alterar={ph => atualizarEtapa({ ...etapa, solo: { ph, fonte: etapa.solo?.fonte || "" } })} />
-                <label>Fonte do pH da etapa<input data-requisito-campo="solo.fonte" maxLength={240} value={etapa.solo.fonte} onChange={e => atualizarEtapa({ ...etapa, solo: { ph: etapa.solo?.ph || "", fonte: e.target.value } })} /></label>
-              </div></>}
-            </section>
+            {!somenteLeitura && <PhPersonalizado nome="pH específico da etapa" escopo="da etapa" solo={etapa.solo} iniciado={!!etapa.solo}
+              referencia={resolverPh(contexto)} referencias={etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => ({ ...resolverPh(contexto, null, t.solo), nome: t.nome })) : undefined} alterar={solo => atualizarEtapa({ ...etapa, solo })} />}
             <EntradasDaEtapa key={etapa.id} etapa={etapa} documento={documento} inventario={inventario} alterar={atualizarEtapa} />
             <ResumoEtapa etapa={etapa} contexto={contexto} resumo={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.overviewEtapas?.find(r => r.etapaId === etapa.id) : undefined} />
             <div className="mt-actions"><button onClick={() => void fluxo.copia.preparar()}>Copiar para outro Ciclo</button></div>
@@ -679,7 +677,7 @@ function ResumoDocumento({ titulo, documento, inventario, nivel = 3 }: { titulo:
     <ResumoResiduos nivel={nivel === 3 ? 4 : 5} residuos={documento.residuosSolidos} />
     <section aria-label="Resumo das operações"><Subtitulo className="mt-summary-subtitle">Operações e combustíveis</Subtitulo><ResumoOperacoes operacoes={documento.operacoes} /></section>
     {documento.etapas.map(e => <div key={e.id}><strong>{e.nome} · {declaracoes[e.declaracao]}</strong><p>{etapasAgricolas[e.tipo]} · {e.fonte.modo === "CONSOLIDADA" ? "Fonte consolidada" : "Fonte distribuída"} · Talhões: {talhoes(e.fonte.talhaoIds)}</p>
-      {e.solo && <p>pH da etapa: {e.solo.ph || "ausente"} · {e.solo.fonte || "Fonte pendente"}</p>}
+      {e.fonte.modo === "CONSOLIDADA" ? <p><PhResumo contexto={contexto} soloEtapa={e.solo} /></p> : e.recortes?.map(r => <p key={`ph-${r.talhaoId}`}>{talhoes([r.talhaoId])}: <PhResumo contexto={contexto} soloEtapa={e.solo} soloTalhao={contexto.talhoes.find(t => t.id === r.talhaoId)?.solo} /></p>)}
       <ResumoEntradas entradas={e.entradas} />
       {e.recortes?.map(r => <section key={r.talhaoId}><Subtitulo className="mt-summary-subtitle">{talhoes([r.talhaoId])} · {declaracoes[r.declaracao]}</Subtitulo><ResumoEntradas entradas={r.entradas} /></section>)}
     </div>)}

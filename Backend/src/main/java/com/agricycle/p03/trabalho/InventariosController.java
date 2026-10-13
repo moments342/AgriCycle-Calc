@@ -55,9 +55,11 @@ public class InventariosController {
     public record DadoAmbiental(@NotBlank @Pattern(regexp = "[0-9]{1,18}(\\.[0-9]{1,6})?") String valor,
                                 @NotBlank @Size(max = 40) String unidade, @NotBlank @Size(max = 240) String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    public record Solo(@Pattern(regexp = "[0-9]{1,2}(\\.[0-9]{1,6})?") @DecimalMin("0") @DecimalMax("14") String ph,
+    public record Solo(@Size(max = 80) String ph,
                        @Size(max = 240) String fonte, @Valid DadoAmbiental teorArgilaPercentual,
-                       @Valid DadoAmbiental carbonoOrganicoSolo) { }
+                       @Valid DadoAmbiental carbonoOrganicoSolo, PersonalizacaoFatores personalizacao) {
+        public Solo(String ph, String fonte, DadoAmbiental argila, DadoAmbiental carbono) { this(ph, fonte, argila, carbono, null); }
+    }
     public record SoloTalhao(@NotNull UUID talhaoId, @NotNull @Valid Solo solo) { }
 
     public record NovoInventario(@NotBlank @Size(max = 160) String nome, @NotNull LocalDate dataInicial,

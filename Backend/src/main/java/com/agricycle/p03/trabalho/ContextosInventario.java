@@ -71,4 +71,8 @@ public class ContextosInventario {
         } catch (JsonProcessingException | NoSuchAlgorithmException e) { throw new IllegalStateException("Não foi possível versionar o catálogo", e); }
         return catalogo;
     }
+    static void migrarPersonalizacao(ObjectNode contexto) {
+        if (contexto.path("solo").isObject()) PersonalizacaoFatores.migrar((ObjectNode) contexto.path("solo"), "ph", false);
+        for (var t : contexto.path("talhoes")) if (t.path("solo").isObject()) PersonalizacaoFatores.migrar((ObjectNode) t.path("solo"), "ph", false);
+    }
 }

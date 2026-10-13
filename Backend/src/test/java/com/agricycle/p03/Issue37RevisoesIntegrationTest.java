@@ -10,6 +10,46 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
 
     @Test
+    void correcaoPreservaPhInativoEContextoCongeladoSemAdotarCatalogoNovo() throws Exception {
+        var f = preparar();
+        var ciclo = concluir(f);
+        var ajuste = Map.of("schemaVersao", 2, "solo", Map.of("ph", "99", "fonte", "Laudo histórico guardado",
+                "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))), "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID());
+        var contexto = putOk(f.path + "/personalizacao", f.token, ajuste).path("contexto");
+        postOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/recalculos", f.token,
+                Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 5, "chaveIdempotente", UUID.randomUUID()));
+        var pronta = getOk(f.path + "/prontidao", f.token);
+        assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
+        var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(pronta));
+        var hist = getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token);
+        assertThat(putResponse(f.path + "/personalizacao", f.token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "7.1", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
+                "versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
+        assertThat(postResponse(f.path + "/migracao-personalizacao", f.token, comando(7)).getStatusCode().value()).isEqualTo(409);
+        // Fixture de catálogo posterior: a cópia deve conservar o catálogo congelado oficial.
+        banco.update("update culturas set nome = ? where codigo = 'maize'", "Catálogo alterado após finalização");
+        String path = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
+        var atual = getOk(path, f.token);
+        var copia = postOk(path + "/revisoes", f.token, Map.of("origemRevisaoId", f.inventario.at("/revisao/id").asText(),
+                "versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(copia.at("/revisao/schemaVersao").asInt()).isEqualTo(2);
+        assertThat(copia.at("/revisao/contexto")).isEqualTo(contexto);
+        var copiados = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", f.token).path("ciclos");
+        assertThat(copiados).hasSize(1);
+        assertThat(copiados.get(0).path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk("/api/trabalho/ciclos/" + copiados.get(0).path("id").asText() + "/resultados", f.token)).isEmpty();
+        assertThat(getOk(path + "/resultado-oficial", f.token)).isEqualTo(oficial);
+        assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(hist);
+        String contextoCopia = "/api/trabalho/revisoes/" + copia.at("/revisao/id").asText();
+        var comparacao = getOk(contextoCopia + "/atualizacoes-contexto", f.token);
+        assertThat(comparacao.at("/proposto/solo")).isEqualTo(contexto.path("solo"));
+        var adotada = postOk(contextoCopia + "/atualizacoes-contexto", f.token, Map.of("comparacao", comparacao.path("comparacao").asText(),
+                "versaoEsperada", comparacao.path("versaoEsperada").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(adotada.at("/contexto/solo")).isEqualTo(contexto.path("solo"));
+        assertThat(adotada.at("/contexto/catalogos")).isEqualTo(comparacao.at("/proposto/catalogos")).isNotEqualTo(contexto.path("catalogos"));
+        assertThat(getOk(path + "/resultado-oficial", f.token)).isEqualTo(oficial);
+    }
+
+    @Test
     void comandosRespeitamResponsavelAdministradorEArquivamento() throws Exception {
         var f = preparar(); concluir(f);
         var pronta = getOk(f.path + "/prontidao", f.token);
@@ -52,7 +92,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         var copias = getOk("/api/trabalho/revisoes/" + nova.at("/revisao/id").asText() + "/ciclos", f.token).path("ciclos");
         assertThat(copias).hasSize(2);
         var novaPrimeira = copias.get(0); var novaSegunda = copias.get(1);
-        assertThat(novaSegunda.at("/documento/schemaVersao").asInt()).isEqualTo(10);
+        assertThat(novaSegunda.at("/documento/schemaVersao").asInt()).isEqualTo(11);
         assertThat(novaSegunda.at("/documento/ocupacoes/0/cicloId")).isEqualTo(novaPrimeira.path("id"));
         assertThat(novaSegunda.path("origemId")).isEqualTo(segundo.path("id"));
         assertThat(novaSegunda.path("estado").asText()).isEqualTo("RASCUNHO");
@@ -83,7 +123,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void correcaoUsaContextoAtualESomenteOficialMaisRecente() throws Exception {
+    void correcaoPreservaContextoOficialESomenteOficialMaisRecente() throws Exception {
         var f = preparar(); concluir(f);
         var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(getOk(f.path + "/prontidao", f.token)));
         String fazenda = "/api/trabalho/fazendas/" + f.fazenda.path("id").asText();
@@ -92,7 +132,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         postOk(fazenda + "/arquivamento", f.token, Map.of("versaoEsperada", arquivado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID(), "arquivado", false, "novoNome", "Fazenda atualizada"));
         String path = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
         var corrigida = postOk(path + "/revisoes", f.token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "origemRevisaoId", oficial.at("/revisao/id").asText()));
-        assertThat(corrigida.at("/revisao/contexto/fazenda/nome").asText()).isEqualTo("Fazenda atualizada");
+        assertThat(corrigida.at("/revisao/contexto/fazenda/nome").asText()).isEqualTo("Fazenda original");
         String revisao = "/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText();
         var copia = getOk(revisao + "/ciclos", f.token).path("ciclos").get(0);
         postOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/conclusao", f.token, Map.of("versaoEsperada", 1, "revisaoVersaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));

@@ -112,6 +112,8 @@ Documentos de implementação são registros datados, e testes com dados sintét
 
 ## Accessibility & Inclusion
 
+O pH usa referências congeladas ou fatores personalizados por Revisão, Talhão aplicável e Etapa, com seleção explícita e valores guardados ao desativar. Seu preenchimento não solicita citação; a origem técnica e as fontes anteriores permanecem consultáveis. A conversão das outras famílias é acompanhada pela [matriz de fatores](docs/implementacao/matriz-fatores-personalizados.md) e a entrega de pH pelo [relatório #54](docs/implementacao/issue-54.md).
+
 O computador é a experiência principal confirmada. Preservar navegação por teclado, foco visível e previsível, nomes acessíveis coerentes com o texto visível, hierarquia de títulos e associação de rótulos, unidades, ajuda e erros aos campos.
 
 Formulários extensos devem oferecer orientação para corrigir o campo ou grupo afetado e proteger remoções de dados. Estado e significado não podem depender somente da cor. As adaptações para telas menores devem conservar ações e leitura; expansores de Ciclos seguem o alvo de conforto de 44 px adotado na correção da auditoria.
