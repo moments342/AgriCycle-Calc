@@ -40,33 +40,10 @@ class RequisitosCarbonoCiclo {
         c.item("BASE_PRODUCAO", "Base da produção em massa fresca", "baseProducao", "", "Produção fresca colhida",
                 vazio(base) ? "AUSENTE" : "MASSA_FRESCA".equals(base) ? "DISPONIVEL" : "INVALIDO",
                 "Confirme a base da produção informada; não é inferida pela cultura.", "MANUAL", base, "Documento do Ciclo");
-        c.texto("FONTE_BASE_PRODUCAO", "Fonte da base de produção", "origens.baseProducao",
-                AdaptadorCarbonoComum.origemContexto(a, "baseProducao", ""), "Fonte da confirmação de massa fresca");
-        var seca = a == null ? null : a.fracaoMateriaSecaManual();
-        BigDecimal ms = c.fracao("MATERIA_SECA_MANUAL", "Fração manual de matéria seca", "fracaoMateriaSecaManual", seca);
-        if (positivo(ms)) c.texto("FONTE_MATERIA_SECA", "Fonte da matéria seca", "origens.fracaoMateriaSecaManual",
-                AdaptadorCarbonoComum.origemContexto(a, "fracaoMateriaSecaManual", ""), "Obrigatória para fração manual positiva");
-        if (!positivo(ms) && (seca == null || vazio(seca.valor()) || ms != null)) {
-            try {
-                var perfil = AdaptadorCarbonoComum.perfilCongelado(doc.culturaCodigo(), revisao);
-                c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", "fracaoMateriaSecaManual", "fração",
-                        "Referência usada quando a fração manual está ausente ou é zero", perfil == null ? "AUSENTE" : "DISPONIVEL",
-                        perfil == null ? "A cultura não tem perfil de matéria seca. Informe fração manual e fonte." : "Referência congelada da cultura; o zero manual permanece salvo.",
-                        "CATALOGO_CONGELADO", perfil == null ? "" : perfil.getFracaoMateriaSeca().toPlainString(),
-                        revisao.contexto().path("catalogos").path("culturas").path("fonte").asText("Catálogo de culturas"));
-            } catch (ApiException erro) {
-                c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", "fracaoMateriaSecaManual", "fração", "Referência ou valor manual com fonte",
-                        "INVALIDO", erro.getMessage(), "CATALOGO_CONGELADO", "", "Catálogo da Revisão");
-            }
-        }
-        var carbono = doc.contextoCarbono();
-        var medida = carbono == null ? null : carbono.fracaoCarbonoMateriaSeca();
-        BigDecimal fracao = c.fracao("CARBONO_MANUAL", "Fração manual de carbono", "fracaoCarbonoMateriaSeca", medida);
-        if (positivo(fracao)) c.texto("FONTE_CARBONO", "Fonte da fração manual de carbono", "fonteFracaoCarbono", carbono.fonteFracaoCarbono(), "Obrigatória para fração manual positiva");
-        else if (medida == null || vazio(medida.valor()) || fracao != null)
-            c.item("CARBONO_EFETIVO", "Fração de carbono do método", "fracaoCarbonoMateriaSeca", "fração",
-                    "Padrão já previsto quando a fração manual está ausente ou é zero", "DISPONIVEL", "Padrão WFLDB 2019; não substitui o valor manual salvo.",
-                    "PADRAO_MODELO", "0.475", "WFLDB 2019; Carbon Uptake");
+        var seca = FatoresProducao.seca(doc, revisao);
+        c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", seca.destinoMateriaSeca(), seca.unidade(), "Fração compartilhada com nitrogênio e metais", seca.disponibilidade(), seca.motivo(), seca.origem(), seca.valor(), seca.fonte());
+        var carbono = FatoresProducao.carbono(doc);
+        c.item("CARBONO_EFETIVO", "Fração de carbono da matéria seca", "fracaoCarbonoMateriaSeca", carbono.unidade(), "Fração utilizada na remoção de carbono", carbono.disponibilidade(), carbono.motivo(), carbono.origem(), carbono.valor(), carbono.fonte());
         return new Avaliacao("APLICAVEL", "Remoção positiva pela produção fresca; não representa crédito ou saldo de carbono.", List.copyOf(itens));
     }
     Avaliacao luc(DocumentoAgricola doc, InventariosService.Revisao revisao) {
@@ -210,17 +187,6 @@ class RequisitosCarbonoCiclo {
             } catch (ApiException | IllegalArgumentException e) { erro = e.getMessage(); }
             item(codigo, rotulo, campo, unidade, condicao, vazio(valor) ? "AUSENTE" : numero == null ? "INVALIDO" : "DISPONIVEL", numero == null ? erro : "Valor explícito; zero preservado quando permitido.", "MANUAL", valor, "Documento do Ciclo");
             return numero;
-        }
-        BigDecimal fracao(String codigo, String rotulo, String campo, Medida medida) {
-            if (medida == null || vazio(medida.valor())) {
-                item(codigo, rotulo, campo, medida == null ? "fração" : medida.unidade(), "Manual opcional; referência ou padrão permitido permanece aplicável", "DISPENSADO", "Nenhum valor manual efetivo; conferir a referência abaixo.", "MANUAL", medida == null ? "" : medida.valor(), "Documento do Ciclo"); return null;
-            }
-            try {
-                var valor = AdaptadorCarbonoComum.fracao(medida, campo);
-                item(codigo, rotulo, campo, medida.unidade(), "Valor positivo exige fonte; zero usa a referência existente", "DISPONIVEL", "Valor original preservado, inclusive zero.", "MANUAL", medida.valor(), "Documento do Ciclo"); return valor;
-            } catch (ApiException | IllegalArgumentException erro) {
-                item(codigo, rotulo, campo, medida.unidade(), "Fração entre zero e um ou percentual entre zero e cem", "INVALIDO", erro.getMessage(), "MANUAL", medida.valor(), "Documento do Ciclo"); return null;
-            }
         }
         void unidade(String codigo, String rotulo, String campo, String valor, Set<String> permitidas) {
             item(codigo, rotulo, campo, Objects.toString(valor, ""), "Unidade admitida pelo adaptador", valor != null && permitidas.contains(valor) ? "DISPONIVEL" : "INVALIDO", "Unidades permitidas: " + String.join(", ", new TreeSet<>(permitidas)) + ".", "MANUAL", valor, "Documento do Ciclo");

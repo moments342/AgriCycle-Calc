@@ -2,7 +2,7 @@ import { estadoFonteErosao } from "./ErosaoCiclo";
 import type { ContextoAmbientalCiclo, DocumentoAgricola } from "./ciclosApi";
 
 export const gruposAmbientais = [
-  { id: "PRODUCAO", nome: "Produção e carbono", campos: ["baseProducao", "fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono"] },
+  { id: "PRODUCAO", nome: "Produção e carbono", campos: ["personalizacaoProducao", "baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria", "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono"] },
   { id: "AGUA", nome: "Água, raízes e nitrogênio", campos: ["irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa"] },
   { id: "PASTEJO", nome: "Pastejo", campos: ["nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN"] },
   { id: "SOLO", nome: "Resíduos e solo", campos: ["fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"] },
@@ -40,9 +40,9 @@ export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbi
   }
   const contexto = contextoDoGrupo(documento, id);
   const medidas = Object.entries(contexto).filter(([campo]) => campo !== "origens");
-  const preenchidos = medidas.filter(([, valor]) => typeof valor === "string" ? valor : valor?.valor !== "").length;
+  const preenchidos = medidas.filter(([, valor]) => typeof valor === "string" ? valor : valor && "valor" in valor && valor.valor !== "").length;
   const iniciado = medidas.length > 0 || Object.values(contexto.origens ?? {}).some(Boolean)
     || (id === "PRODUCAO" && (documento.contextoCarbono?.fracaoCarbonoMateriaSeca || documento.contextoCarbono?.fonteFracaoCarbono));
-  if (id === "PRODUCAO" && contexto.baseProducao === "MASSA_FRESCA") return "Massa fresca colhida · conferir frações e fontes";
+  if (id === "PRODUCAO" && contexto.baseProducao === "MASSA_FRESCA") return "Massa fresca colhida · conferir frações efetivas";
   return preenchidos ? `${preenchidos} ${preenchidos === 1 ? "dado informado" : "dados informados"} · conferir fontes` : iniciado ? "Em preenchimento" : "Nenhum dado informado";
 }

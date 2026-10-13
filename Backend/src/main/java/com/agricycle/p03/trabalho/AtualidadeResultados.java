@@ -77,6 +77,18 @@ class AtualidadeResultados {
             }
             default -> throw new IllegalArgumentException("Consumidor não registrado: " + motor);
         }
+        if (Set.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS").contains(motor)) {
+            var ambienteEfetivo = entrada.path("contextoAmbiental");
+            if (ambienteEfetivo.isObject()) {
+                ((ObjectNode) ambienteEfetivo).remove(List.of("fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria"));
+                if (ambienteEfetivo.path("origens").isObject()) ((ObjectNode) ambienteEfetivo.path("origens")).remove(List.of("baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria"));
+            }
+            if ("CARBON_UPTAKE".equals(motor)) entrada.remove("contextoCarbono");
+            if (assinatura.path("origens").isObject()) ((ObjectNode) assinatura.path("origens")).remove("baseProducao");
+            var producao = assinatura.putObject("producaoEfetiva").put("versao", "producao-fatores-v1");
+            fracaoAssinatura(producao.putObject("materiaSeca"), FatoresProducao.seca(documento, contexto), contexto);
+            if ("CARBON_UPTAKE".equals(motor)) fracaoAssinatura(producao.putObject("carbono"), FatoresProducao.carbono(documento), contexto);
+        }
         // Alterações exclusivamente descritivas de etapas não mudam as entradas consumidas.
         var dependencias = assinatura.putObject("dependencias");
         for (String dependencia : DEPENDENCIAS.getOrDefault(motor, List.of())) dependencias.set(dependencia, assinatura(dependencia, documento, contexto));
@@ -182,6 +194,10 @@ class AtualidadeResultados {
     private void phAssinatura(ObjectNode item, FatoresEfetivos.Efetivo ph, JsonNode contexto) {
         item.put("valor", ph.valorCanonico()).put("unidade", ph.unidade()).put("origem", ph.tipo()).put("escopo", ph.escopo()).put("disponibilidade", ph.disponibilidade());
         if (!ph.manual()) item.set("versaoRegional", contexto.path("versaoRegional"));
+    }
+    private void fracaoAssinatura(ObjectNode item, FatoresProducao.Decisao fracao, JsonNode contexto) {
+        item.put("valor", fracao.canonico()).put("unidade", fracao.unidade()).put("origem", fracao.origem()).put("escopo", "CICLO").put("disponibilidade", fracao.disponibilidade());
+        if ("CATALOGO_CONGELADO".equals(fracao.origem())) item.set("versaoCatalogo", contexto.at("/catalogos/culturas/versao"));
     }
     private boolean consome(JsonNode entrada, String motor, Set<String> tipos) {
         return tipos.contains(entrada.path("tipo").asText()) || ("CO2_FOSSIL".equals(motor)

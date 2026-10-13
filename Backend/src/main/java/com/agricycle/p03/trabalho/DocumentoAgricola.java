@@ -109,7 +109,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             String tipoSoloOrganico,
             String tipoResiduoQueimado,
             String baseProducao,
-            Map<String, String> origens) {
+            Map<String, String> origens, PersonalizacaoFatores personalizacaoProducao, Medida fracaoMateriaSecaNecessaria) {
     }
     /** Entradas exclusivas dos motores de Carbon Uptake e LUC BRLUC. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -227,6 +227,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         if (contextoAmbiental != null) {
             exigir(schemaVersao >= 4, "Atualize o formulário do Ciclo antes de informar os parâmetros ambientais.");
+            if (contextoAmbiental.personalizacaoProducao() != null) exigir(schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados de produção.");
             validarContextoAmbiental(contextoAmbiental);
         }
         if (contextoCarbono != null) {
@@ -373,12 +374,14 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     private static void validarContextoAmbiental(ContextoAmbiental contexto) {
         if (contexto == null) return;
+        if (contexto.personalizacaoProducao() != null) contexto.personalizacaoProducao().validar(Set.of("fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"));
         medidaOpcional(contexto.irrigacaoMmAno(), Set.of("mm/ano"));
         medidaOpcional(contexto.profundidadeRaizM(), Set.of("m", "cm"));
         medidaOpcional(contexto.nitrogenioAbsorvidoCulturaKgNHa(), Set.of("kg N/ha"));
         medidaOpcional(contexto.nitrogenioPastejoCppKgN(), Set.of("kg N/ha", "kg N"));
         medidaOpcional(contexto.nitrogenioPastejoSoKgN(), Set.of("kg N/ha", "kg N"));
         medidaOpcional(contexto.fracaoMateriaSecaManual(), Set.of("fracao", "%"));
+        medidaOpcional(contexto.fracaoMateriaSecaNecessaria(), Set.of("fracao", "%"));
         medidaOpcional(contexto.fracaoResiduosRemovida(), Set.of("fracao", "%"));
         medidaOpcional(contexto.areaQueimadaHa(), Set.of("ha"));
         medidaOpcional(contexto.fracaoAreaRenovadaAnualmente(), Set.of("fracao", "%"));
@@ -390,7 +393,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         exigir(contexto.baseProducao() == null || Set.of("", "MASSA_FRESCA").contains(contexto.baseProducao()), "Este cálculo aceita produção em massa fresca. Confira a base da produção informada.");
         if (contexto.origens() != null) {
             Set<String> campos = Set.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa",
-                    "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoMateriaSecaManual",
+                    "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria",
                     "fracaoResiduosRemovida", "areaQueimadaHa", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC",
                     "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "tipoResiduoQueimado", "baseProducao");
             exigir(campos.containsAll(contexto.origens().keySet()) && !contexto.origens().containsValue(null), "Confira as fontes dos dados ambientais. Use os campos disponíveis no formulário.");

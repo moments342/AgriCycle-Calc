@@ -60,6 +60,9 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo anterior = ler(usuario, id, revisao);
             conferirEditavel(anterior, comando.versaoEsperada());
+            if (anterior.documento().contextoAmbiental() != null && anterior.documento().contextoAmbiental().personalizacaoProducao() != null
+                    && !comando.documento().at("/contextoAmbiental/personalizacaoProducao").isObject())
+                throw conflito("Este Ciclo já preserva a seleção dos fatores de produção. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
             if (documento.schemaVersao() < anterior.documento().schemaVersao() && (documento.schemaVersao() < 10
                     || anterior.documento().etapas().stream().anyMatch(e -> e.solo() != null && e.solo().personalizacao() != null)))
@@ -223,8 +226,9 @@ public class CiclosService {
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
             if (!"RASCUNHO".equals(ciclo.estado()))
                 throw conflito("A atualização do formulário está disponível apenas para um Ciclo reaberto que ainda usa a versão anterior. Confira a situação do Ciclo.");
-            if (ciclo.documento().schemaVersao() >= 11) return ciclo;
-            persistir(usuario, ciclo, migrarDocumento(documentoOriginal(ciclo.id())), comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
+            var migrado = migrarDocumento(documentoOriginal(ciclo.id()));
+            if (json.valueToTree(ciclo.documento()).equals(json.valueToTree(migrado))) return ciclo;
+            persistir(usuario, ciclo, migrado, comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
             return ler(usuario, id, revisao);
         });
     }
@@ -239,6 +243,7 @@ public class CiclosService {
                 PersonalizacaoFatores.migrar((com.fasterxml.jackson.databind.node.ObjectNode) etapa.path("solo"), "ph", FatoresEfetivos.phEtapaIniciado(etapa.path("solo")));
             documento.put("schemaVersao", 11);
         }
+        FatoresProducao.migrar(documento);
         return DocumentoAgricola.ler(json, documento);
     }
     private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {

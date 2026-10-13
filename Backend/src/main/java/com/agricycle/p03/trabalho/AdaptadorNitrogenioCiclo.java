@@ -195,7 +195,6 @@ class AdaptadorNitrogenioCiclo {
         String baseProducao = texto(ambiente, "baseProducao", texto(revisao, "baseProducao", null));
         if (!BASE_MASSA_FRESCA.equals(baseProducao))
             throw bloquear("Para calcular a lixiviação de nitrato, confirme que a produção está em massa fresca. O sistema não escolhe essa base automaticamente.");
-        exigirFonte(origensAmbientais, "baseProducao", "Informe a fonte que confirma a produção em massa fresca.");
         if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0)
             throw bloquear("Nitrate Leaching exige área positiva no escopo.");
         if (escopo.producaoTon() == null || escopo.producaoTon().signum() <= 0)
@@ -212,7 +211,9 @@ class AdaptadorNitrogenioCiclo {
 
         Totais totais = totais(escopo.aplicacoes());
         PerfilFcrCultura perfil = perfilCongelado(plano.documento().culturaCodigo(), plano.revisao());
-        Campo fracaoSeca = opcionalMedida(ambiente.path("fracaoMateriaSecaManual"), "fracaoMateriaSecaManual", Set.of("fracao", "%"), origensAmbientais);
+        var secaEfetiva = FatoresProducao.seca(plano.documento(), plano.revisao());
+        var seca = secaEfetiva.exigir();
+        Campo fracaoSeca = secaEfetiva.manual() ? new Campo(seca, "fracao", secaEfetiva.fonte()).comOrigem(secaEfetiva.origem()) : null;
         Campo removida = obrigatorioMedida(ambiente.path("fracaoResiduosRemovida"), "fracaoResiduosRemovida", Set.of("fracao", "%"), origensAmbientais);
         Campo areaQueimada = campoAreaQueimada(ambiente, queima, origensAmbientais);
         Campo renovadaInformada = opcionalMedida(ambiente.path("fracaoAreaRenovadaAnualmente"), "fracaoAreaRenovadaAnualmente", Set.of("fracao", "%"), origensAmbientais);
@@ -272,7 +273,7 @@ class AdaptadorNitrogenioCiclo {
         adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoKgNHa", pastejo);
         adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoCppKgN", pastejoCpp);
         adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoSoKgN", pastejoSo);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "fracaoMateriaSecaManual", fracaoSeca);
+        adicionarOrigemAmbiental(origensAmbientaisJson, secaEfetiva.destinoMateriaSeca(), fracaoSeca);
         adicionarOrigemAmbiental(origensAmbientaisJson, "fracaoResiduosRemovida", removida);
         adicionarOrigemAmbiental(origensAmbientaisJson, "areaQueimadaHa", areaQueimada);
         adicionarOrigemAmbiental(origensAmbientaisJson, "fracaoAreaRenovadaAnualmente", renovada);
