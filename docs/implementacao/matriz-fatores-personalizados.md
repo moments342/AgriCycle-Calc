@@ -1,6 +1,6 @@
 # Matriz comum de fatores e dados agrícolas
 
-13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Conversões integradas: **pH (#54) e produção (#56)**. As linhas das demais famílias registram contratos existentes e pontos de extensão; não declaram sua implementação antes da entrega correspondente.
+13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Conversões integradas: **pH (#54), produção (#56) e erosão/fósforo (#58)**. As linhas das demais famílias registram contratos existentes e pontos de extensão; não declaram sua implementação antes da entrega correspondente.
 
 ## Contrato e extensão
 

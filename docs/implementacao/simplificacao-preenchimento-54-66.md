@@ -20,8 +20,8 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | #55 — solo, clima e nitrogênio | #54 | Em implementação isolada | Pendente |
 | #56 — produção e frações | #54 | Integrado em `f800bec` | [9 critérios e validações](issue-56.md); backend pertinente 122 testes, correção final 50; frontend 141/build; browser 27 |
 | #57 — aplicações e CO₂ fóssil | #54 | Disponível na fronteira | Pendente |
-| #58 — erosão e fósforo | #54 | Em implementação isolada | Pendente |
-| #59 — análises de metais | #56, #58 | Aguardando referências compartilhadas | Pendente |
+| #58 — erosão e fósforo | #54 | Integrado em `5289e1e` | [Critérios e validações](issue-58.md); full backend 62/507; união 5 suítes/56 casos, frontend 141/build/package, browser 24; regressões anteriores 39 |
+| #59 — análises de metais | #56, #58 | Em implementação isolada | Pendente |
 | #60 — taxa externa LUC | #54 | Disponível na fronteira | Pendente |
 | #61 — queima | #54 | Disponível na fronteira | Pendente |
 | #62 — operações e combustíveis | #54 | Disponível na fronteira | Pendente |
