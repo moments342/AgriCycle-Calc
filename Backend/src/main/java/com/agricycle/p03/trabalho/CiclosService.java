@@ -64,8 +64,12 @@ public class CiclosService {
                     && !comando.documento().at("/contextoAmbiental/personalizacaoProducao").isObject())
                 throw conflito("Este Ciclo já preserva a seleção dos fatores de produção. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            if (anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()
+                    && (!comando.documento().has("erosao") || anterior.documento().erosao().perdeControle(documento.erosao())))
+                throw conflito("Este Ciclo já preserva fatores personalizados de erosão. Reabra o preenchimento atual para manter a seleção e os ajustes guardados.");
             if (documento.schemaVersao() < anterior.documento().schemaVersao() && (documento.schemaVersao() < 10
-                    || anterior.documento().etapas().stream().anyMatch(e -> e.solo() != null && e.solo().personalizacao() != null)))
+                    || anterior.documento().etapas().stream().anyMatch(e -> e.solo() != null && e.solo().personalizacao() != null)
+                    || anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()))
                 throw conflito("Este Ciclo já usa um formulário mais recente. Abra o preenchimento atual para continuar sem perder os dados novos.");
             if (documento.schemaVersao() != anterior.documento().schemaVersao())
                 comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,
@@ -227,7 +231,7 @@ public class CiclosService {
             if (!"RASCUNHO".equals(ciclo.estado()))
                 throw conflito("A atualização do formulário está disponível apenas para um Ciclo reaberto que ainda usa a versão anterior. Confira a situação do Ciclo.");
             var migrado = migrarDocumento(documentoOriginal(ciclo.id()));
-            if (json.valueToTree(ciclo.documento()).equals(json.valueToTree(migrado))) return ciclo;
+            if (json.valueToTree(migrado).equals(json.valueToTree(ciclo.documento()))) return ciclo;
             persistir(usuario, ciclo, migrado, comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
             return ler(usuario, id, revisao);
         });
@@ -243,6 +247,7 @@ public class CiclosService {
                 PersonalizacaoFatores.migrar((com.fasterxml.jackson.databind.node.ObjectNode) etapa.path("solo"), "ph", FatoresEfetivos.phEtapaIniciado(etapa.path("solo")));
             documento.put("schemaVersao", 11);
         }
+        ErosaoAgricola.migrar(documento.path("erosao"));
         FatoresProducao.migrar(documento);
         return DocumentoAgricola.ler(json, documento);
     }

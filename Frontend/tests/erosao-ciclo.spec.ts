@@ -58,8 +58,10 @@ async function iniciar(page: Page, email: string) {
 async function dadosErosao(page: Page) {
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
+  const erosao = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
+  await erosao.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await erosao.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check();
   await page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill("1000");
-  await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill("Medição sintética anual de campo");
 }
 
 async function dadosMetais(page: Page, negativo = false) {
@@ -114,7 +116,6 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais e fontes na
   await page.getByLabel("Cultura", { exact: true }).selectOption("spring-wheat");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
-  await page.getByLabel("Fonte de solo erodido medido", { exact: true }).fill(fontes.erosao);
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
   await page.getByLabel("Fonte da base de produção", { exact: true }).fill(fontes.atividade);
@@ -275,9 +276,10 @@ test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", asyn
     const recorte = page.getByRole("region", { name: `Erosão em ${nome}`, exact: true });
     await selecionarGrupoAmbiental(page, "Erosão e fósforo");
     await page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: new RegExp(`^${nome}`) }).click();
+    await recorte.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+    await recorte.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check();
     await expect(recorte.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("");
     await recorte.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }).fill(valor);
-    await recorte.getByLabel("Fonte de solo erodido medido", { exact: true }).fill(`Medição sintética ${nome}`);
   }
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -295,19 +297,17 @@ test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", asyn
 
 
 
-test("confirma e retoma fatores regionais com metais pendentes por falta de teores", async ({ page, request }, testInfo) => {
+test("usa e retoma fatores regionais automaticamente com metais pendentes por falta de teores", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request, false, "MESORREGIAO:AGRESTE ALAGOANO");
   await iniciar(page, email);
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   const form = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
-  await form.getByRole("button", { name: "Usar fatores regionais", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar fatores regionais", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
-  await expect(form).toContainText("fatores regionais confirmados");
+  await expect(form).toContainText("Referências automáticas da Revisão");
   await concluir(page);
   const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
   await expect(p).toContainText("0,101026 kg P/ano");

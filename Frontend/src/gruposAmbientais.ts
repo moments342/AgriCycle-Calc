@@ -29,7 +29,7 @@ export function contextoDoGrupo(documento: DocumentoAgricola, id: GrupoAmbiental
 export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbiental) {
   if (id === "EROSAO") {
     const erosao = documento.erosao;
-    if (!erosao) return "Fatores regionais ainda não confirmados";
+    if (!erosao) return "Referências automáticas da Revisão";
     if (erosao.modo === "DISTRIBUIDA") return `${erosao.recortes.length} recortes · conferir cada Talhão`;
     return estadoFonteErosao(erosao.consolidada);
   }

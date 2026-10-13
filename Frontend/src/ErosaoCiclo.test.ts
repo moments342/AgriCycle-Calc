@@ -42,7 +42,7 @@ describe("formulário público de erosão e fósforo", () => {
     expect(html).toContain("kg solo/ha/ano");
     expect(html).toContain("Medição de campo");
     expect(resumo).toContain("1000");
-    expect(resumo).toContain("Medição de campo");
+    expect(resumo).toContain("Ajuste ativo");
   });
 
   it("preserva a escolha distribuída e deixa cada Talhão pendente sem rateio", () => {
@@ -51,8 +51,8 @@ describe("formulário público de erosão e fósforo", () => {
     const resumo = renderToStaticMarkup(createElement(ResumoErosaoCiclo, { documento: distribuido, inventario }));
     expect(html).toContain("Distribuída nos Talhões");
     expect(html).toContain("Erosão em Norte");
-    expect(resumo).toContain("Pendente");
-    expect(html).toContain("não serão repartidos automaticamente");
+    expect(resumo).toContain("Referência indisponível");
+    expect(html).toContain("Referências automáticas da Revisão");
   });
 });
 

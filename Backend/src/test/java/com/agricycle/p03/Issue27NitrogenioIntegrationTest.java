@@ -93,7 +93,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode lote = getOk(caminho + "/resultados", token).get(0);
-        assertThat(lote.path("snapshots")).hasSize(1);
+        assertThat(lote.path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
         assertThat(lote.path("snapshots").get(0).path("motor").asText()).isEqualTo("AMONIA");
         assertThat(lote.path("snapshots")).noneSatisfy(snapshot -> assertThat(snapshot.path("motor").asText()).isEqualTo("NO2"));
         assertThat(lote.path("avaliacoes")).anySatisfy(avaliacao -> {
@@ -108,7 +108,8 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
             assertThat(motor.path("situacao").asText()).isEqualTo("PENDENTE");
             assertThat(motor.hasNonNull("snapshotAtual")).isFalse();
         });
-        assertThat(previa.path("contribuicoes")).isEmpty();
+        assertThat(previa.path("contribuicoes")).noneMatch(c -> List.of("AMONIA", "NO2").contains(c.path("motor").asText()));
+        assertThat(resultadoDoMotor(previa.path("motores"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
     }
 
     @Test
@@ -134,7 +135,7 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode lote = getOk(caminho + "/resultados", token).get(0);
-        assertThat(lote.path("snapshots")).hasSize(1);
+        assertThat(lote.path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
         assertThat(lote.path("snapshots").get(0).path("motor").asText()).isEqualTo("AMONIA");
         assertThat(lote.path("avaliacoes")).anySatisfy(avaliacao -> {
             assertThat(avaliacao.path("motor").asText()).isEqualTo("NO2");

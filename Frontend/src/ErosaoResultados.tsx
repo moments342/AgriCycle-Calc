@@ -2,7 +2,7 @@ import type { FosforoAguaResultado, MetaisPesadosResultado } from "./types";
 
 const numero = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
   ? valor.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 }) : "não disponível";
-const textoOrigem = (valor?: string | null) => valor && valor !== "MANUAL" ? valor : valor === "MANUAL" ? "Fonte congelada registrada em Origem do resultado" : "Origem não informada";
+const textoOrigem = (valor?: string | null) => valor && valor !== "MANUAL" ? valor : valor === "MANUAL" ? "Valor manual registrado em Origem do resultado" : "Origem não informada";
 const nomesMetal = { cd: "Cd", cu: "Cu", pb: "Pb", cr: "Cr", hg: "Hg", as: "As" } as const;
 type Metal = keyof typeof nomesMetal;
 const metais: Metal[] = ["cd", "cu", "pb", "cr", "hg", "as"];

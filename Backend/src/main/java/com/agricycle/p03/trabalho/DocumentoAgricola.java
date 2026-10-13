@@ -214,6 +214,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os dados de erosão.");
             erosao.validarEstrutura();
+            exigir(!erosao.temPersonalizacao() || schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados de erosão.");
         }
         if (metais != null) {
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os teores de metais.");

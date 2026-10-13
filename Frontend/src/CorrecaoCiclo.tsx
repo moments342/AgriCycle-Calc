@@ -1,6 +1,5 @@
-import { precisaMigrarProducao } from "./ProducaoFatores";
 import { useRef, useState } from "react";
-import { ciclosApi, type Ciclo } from "./ciclosApi";
+import { ciclosApi, documentoPrecisaMigracao, type Ciclo } from "./ciclosApi";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho } from "./trabalhoApi";
 
@@ -17,7 +16,7 @@ export function CorrecaoCiclo({ token, ciclo, revisaoVersao, onSalvo, onRecalcul
 }) {
   const [acao, setAcao] = useState<Acao | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState(""), [conflito, setConflito] = useState(false);
   const chave = useRef("");
-  const acoes: Acao[] = ciclo.estado === "CONCLUIDO" ? ["reabrir", "recalcular"] : ciclo.estado === "DESCARTADO" ? ["restaurar"] : ciclo.documento.schemaVersao < 11 || precisaMigrarProducao(ciclo.documento) ? ["migrar", "descartar"] : ["descartar"];
+  const acoes: Acao[] = ciclo.estado === "CONCLUIDO" ? ["reabrir", "recalcular"] : ciclo.estado === "DESCARTADO" ? ["restaurar"] : documentoPrecisaMigracao(ciclo.documento) ? ["migrar", "descartar"] : ["descartar"];
   async function executar() {
     if (!acao || conflito) return;
     setOcupado(true); setErro("");

@@ -15,7 +15,53 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
                         Medida c1FatorCultura, Medida c2FatorPreparoSolo, Medida fatorPraticaConservacionista,
                         Medida rErosividade, Medida teorFosforoTopsoilKgPKgSolo, Medida fatorEnriquecimentoFosforo,
                         Medida fracaoSoloErodidoChegaRio, Medida fatorAcumulacaoMetais, Medida fatorErosaoMetais,
-                        Map<String, String> origens, Boolean fatoresRegionaisConfirmados) { }
+                        Map<String, String> origens, Boolean fatoresRegionaisConfirmados, PersonalizacaoFatores personalizacao, List<String> camposNecessarios) {
+        public Dados(Medida solo, Medida k, Medida ls, Medida c1, Medida c2, Medida pratica, Medida r,
+                     Medida teor, Medida enriquecimento, Medida rio, Medida acumulacao, Medida erosao,
+                     Map<String, String> origens, Boolean confirmados) {
+            this(solo, k, ls, c1, c2, pratica, r, teor, enriquecimento, rio, acumulacao, erosao, origens, confirmados, null, null);
+        }
+        boolean usa(String campo, Medida medida) {
+            if (personalizacao == null || personalizacao.camposConvertidos() != null && !personalizacao.camposConvertidos().contains(campo)) return medida != null;
+            return personalizacao.ativo() && personalizacao.campos().contains(campo);
+        }
+    }
+    static final List<String> CAMPOS = List.of("soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais");
+
+    static Dados automaticos() { return new Dados(null, null, null, null, null, null, null, null, null, null, null, null, null, null); }
+
+    static void migrar(com.fasterxml.jackson.databind.JsonNode erosao) {
+        if (erosao.path("consolidada").isObject()) migrarDados((com.fasterxml.jackson.databind.node.ObjectNode) erosao.path("consolidada"));
+        erosao.path("recortes").forEach(r -> { if (r.path("dados").isObject()) migrarDados((com.fasterxml.jackson.databind.node.ObjectNode) r.path("dados")); });
+    }
+    private static void migrarDados(com.fasterxml.jackson.databind.node.ObjectNode dados) {
+        boolean vazioIniciado = dados.isEmpty();
+        boolean tinhaControle = dados.hasNonNull("personalizacao");
+        var controle = tinhaControle ? (com.fasterxml.jackson.databind.node.ObjectNode) dados.path("personalizacao") : dados.putObject("personalizacao").put("ativo", false);
+        var selecionados = new java.util.LinkedHashSet<String>(); controle.path("campos").forEach(c -> selecionados.add(c.asText()));
+        var convertidos = new java.util.LinkedHashSet<String>(); controle.path("camposConvertidos").forEach(c -> convertidos.add(c.asText()));
+        boolean marcadorImplicito = tinhaControle && !controle.hasNonNull("camposConvertidos");
+        for (String campo : CAMPOS) {
+            if (!marcadorImplicito && !convertidos.contains(campo) && (dados.has(campo) || vazioIniciado && FatoresErosao.MEDICAO.equals(campo))) selecionados.add(campo);
+            convertidos.add(campo);
+        }
+        if (!tinhaControle && !selecionados.isEmpty()) controle.put("ativo", true);
+        var campos = controle.putArray("campos"); selecionados.forEach(campos::add);
+        var marcadores = controle.putArray("camposConvertidos"); convertidos.forEach(marcadores::add);
+    }
+
+    boolean temPersonalizacao() { return consolidada != null && consolidada.personalizacao() != null || recortes.stream().anyMatch(r -> r.dados() != null && r.dados().personalizacao() != null); }
+
+    boolean perdeControle(ErosaoAgricola proxima) {
+        if (proxima == null || modo != proxima.modo()) return false;
+        if (modo == ModoFonte.CONSOLIDADA) return perdeu(consolidada, proxima.consolidada());
+        return recortes.stream().anyMatch(r -> proxima.recortes().stream().anyMatch(n -> r.talhaoId().equals(n.talhaoId()) && perdeu(r.dados(), n.dados())));
+    }
+    private static boolean perdeu(Dados antes, Dados depois) {
+        return antes != null && antes.personalizacao() != null && depois != null && (depois.personalizacao() == null
+                || depois.personalizacao().camposConvertidos() == null
+                || antes.personalizacao().camposConvertidos() != null && !depois.personalizacao().camposConvertidos().containsAll(antes.personalizacao().camposConvertidos()));
+    }
 
     void validarEstrutura() {
         exigir(modo != null && recortes != null && recortes.size() <= 1000, "Confira a forma de informar a erosão e os Talhões selecionados. O limite é de 1000 Talhões.");
@@ -30,6 +76,9 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
     }
 
     private static void validarDados(Dados dados) {
+        if (dados.personalizacao() != null) dados.personalizacao().validar(Set.copyOf(CAMPOS));
+        if (dados.camposNecessarios() != null) exigir(!dados.camposNecessarios().contains(null) && Set.copyOf(CAMPOS).containsAll(dados.camposNecessarios())
+                && new java.util.HashSet<>(dados.camposNecessarios()).size() == dados.camposNecessarios().size(), "Confira os dados necessários de erosão, sem repetir campos.");
         medidaOpcional(dados.soloErodidoMedidoKgHaAno(), Set.of("kg solo/ha/ano"));
         medidaOpcional(dados.kErodibilidade(), Set.of("t h/MJ/mm"));
         medidaOpcional(dados.rErosividade(), Set.of("MJ mm/ha/h/ano"));
