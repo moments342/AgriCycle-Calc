@@ -60,6 +60,9 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo anterior = ler(usuario, id, revisao);
             conferirEditavel(anterior, comando.versaoEsperada());
+            if (anterior.documento().contextoAmbiental() != null && anterior.documento().contextoAmbiental().personalizacaoProducao() != null
+                    && !comando.documento().at("/contextoAmbiental/personalizacaoProducao").isObject())
+                throw conflito("Este Ciclo já preserva a seleção dos fatores de produção. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
             if (anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()
                     && (!comando.documento().has("erosao") || anterior.documento().erosao().perdeControle(documento.erosao())))
@@ -245,6 +248,7 @@ public class CiclosService {
             documento.put("schemaVersao", 11);
         }
         ErosaoAgricola.migrar(documento.path("erosao"));
+        FatoresProducao.migrar(documento);
         return DocumentoAgricola.ler(json, documento);
     }
     private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {

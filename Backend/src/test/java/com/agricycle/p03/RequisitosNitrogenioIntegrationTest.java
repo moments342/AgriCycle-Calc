@@ -145,10 +145,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
             assertThat(r.at("/origem/valor").asText()).isEqualTo("0.87");
             assertThat(r.at("/origem/tipo").asText()).isEqualTo("CATALOGO_CONGELADO");
         });
-        assertThat(requisitos).anySatisfy(r -> {
-            assertThat(r.path("codigo").asText()).isEqualTo("fracaoMateriaSecaManual");
-            assertThat(r.at("/origem/valor").asText()).isEqualTo("0");
-        });
+        assertThat(getOk(caminho, token).at("/documento/contextoAmbiental/fracaoMateriaSecaManual/valor").asText()).isEqualTo("0");
         assertThat(requisitos).anySatisfy(r -> {
             assertThat(r.path("codigo").asText()).isEqualTo("fracaoAreaRenovadaAnualmente");
             assertThat(r.at("/origem/valor").asText()).isEqualTo("1");

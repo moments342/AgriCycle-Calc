@@ -112,9 +112,9 @@ test("campo sem referência fica visível no automático e a entrada explícita 
   await k.fill("0,02"); await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.camposNecessarios).toEqual(["kErodibilidade"]);
   await expect(modo).not.toBeChecked(); await page.reload(); await abrir(page); await expect(k).toHaveValue("0,02"); await expect(modo).not.toBeChecked(); expect(await f.resultados()).toHaveLength(0);
 });
-test("migração explícita de erosão no schema11 conserva objeto iniciado e expõe pendência", async ({ page, request }) => {
+test("migração conjunta de erosão e produção no schema11 conserva objeto iniciado e expõe pendência", async ({ page, request }) => {
   const f = await preparar(request), atual = await f.ler();
-  const documento = { ...atual.documento, erosao: { modo: "CONSOLIDADA", consolidada: {}, recortes: [] } };
+  const documento = { ...atual.documento, contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("50", "%"), origens: { fracaoMateriaSecaManual: "Laudo histórico de produção" } }, erosao: { modo: "CONSOLIDADA", consolidada: {}, recortes: [] } };
   const response = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, versaoEsperada: atual.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } }); expect(response.ok(), await response.text()).toBeTruthy();
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!"); await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra Erosão", exact: true }).click();
@@ -123,4 +123,8 @@ test("migração explícita de erosão no schema11 conserva objeto iniciado e ex
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveAttribute("aria-invalid", "true"); expect(await f.resultados()).toHaveLength(0);
   expect((await f.ler()).documento.contextoCarbono).toEqual(atual.documento.contextoCarbono);
+  const migrado = (await f.ler()).documento.contextoAmbiental;
+  expect(migrado.personalizacaoProducao).toEqual({ ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] });
+  expect(migrado.fracaoMateriaSecaManual).toEqual(documento.contextoAmbiental.fracaoMateriaSecaManual);
+  expect(migrado.origens).toEqual(documento.contextoAmbiental.origens);
 });

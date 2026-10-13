@@ -413,3 +413,5 @@
 .mt-factor-block { min-width: 0; }
 .mt-factor-block .mt-check { margin-block: 12px; }
 .mt-factor-unit { display: block; margin-top: 12px; font-size: .875rem; }
+
+.mt-production-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

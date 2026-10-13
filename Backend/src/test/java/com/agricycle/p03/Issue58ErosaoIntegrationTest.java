@@ -88,6 +88,11 @@ class Issue58ErosaoIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
         assertThat(migrado.at("/documento/etapas/0/solo")).isEqualTo(solo);
+        assertThat(migrado.at("/documento/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isTrue();
+        assertThat(migrado.at("/documento/contextoAmbiental/personalizacaoProducao/campos").toString()).isEqualTo("[\"fracaoMateriaSecaManual\"]");
+        assertThat(migrado.at("/documento/contextoAmbiental/personalizacaoProducao/camposConvertidos").toString()).isEqualTo("[\"fracaoMateriaSecaManual\",\"fracaoCarbonoMateriaSeca\"]");
+        assertThat(migrado.at("/documento/contextoAmbiental/fracaoMateriaSecaManual")).isEqualTo(caso.documento().at("/contextoAmbiental/fracaoMateriaSecaManual"));
+        assertThat(migrado.at("/documento/contextoAmbiental/origens")).isEqualTo(caso.documento().at("/contextoAmbiental/origens"));
         for (int i = 0; i < 2; i++) {
             assertThat(migrado.at("/documento/erosao/recortes/" + i + "/dados/personalizacao/ativo").asBoolean()).isTrue();
             assertThat(migrado.at("/documento/erosao/recortes/" + i + "/dados/personalizacao/campos").toString()).isEqualTo("[\"soloErodidoMedidoKgHaAno\"]");

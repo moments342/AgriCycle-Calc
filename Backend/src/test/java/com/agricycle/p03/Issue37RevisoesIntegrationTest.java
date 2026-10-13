@@ -231,6 +231,10 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/ativo").asBoolean()).isTrue();
         assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/campos").toString()).isEqualTo("[\"soloErodidoMedidoKgHaAno\"]");
         ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("personalizacao");
+        assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isFalse();
+        assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/campos")).isEmpty();
+        assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/camposConvertidos").toString()).isEqualTo("[\"fracaoMateriaSecaManual\",\"fracaoCarbonoMateriaSeca\"]");
+        ((ObjectNode) documentoCopiado.path("contextoAmbiental")).remove("personalizacaoProducao");
         assertThat(documentoCopiado).isEqualTo(ciclo.path("documento"));
         assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();

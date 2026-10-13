@@ -17,8 +17,8 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | Ticket | Dependências diretas | Estado local | Evidência integrada |
 | --- | --- | --- | --- |
 | #54 — pH e mecanismo comum | — | Integrado em `2901bcd` | [12 critérios e validações](issue-54.md); backend 61 suítes/496 testes; frontend 141 testes, build e rodadas browser 84/9/33 |
-| #55 — solo, clima e nitrogênio | #54 | Disponível na fronteira | Pendente |
-| #56 — produção e frações | #54 | Em implementação isolada | Pendente |
+| #55 — solo, clima e nitrogênio | #54 | Em implementação isolada | Pendente |
+| #56 — produção e frações | #54 | Integrado em `f800bec` | [9 critérios e validações](issue-56.md); backend pertinente 122 testes, correção final 50; frontend 141/build; browser 27 |
 | #57 — aplicações e CO₂ fóssil | #54 | Disponível na fronteira | Pendente |
 | #58 — erosão e fósforo | #54 | Em implementação isolada | Pendente |
 | #59 — análises de metais | #56, #58 | Aguardando referências compartilhadas | Pendente |

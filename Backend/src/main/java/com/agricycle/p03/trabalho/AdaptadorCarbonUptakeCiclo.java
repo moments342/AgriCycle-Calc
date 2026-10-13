@@ -1,7 +1,5 @@
 package com.agricycle.p03.trabalho;
 
-import com.agricycle.p03.comum.RotulosCampos;
-
 import com.agricycle.p03.emissoes.carbonouptake.EntradaCarbonUptakeRequest;
 import com.agricycle.p03.culturas.PerfilFcrCultura;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -19,7 +17,7 @@ import java.util.UUID;
 /** Adapta produção fresca do Ciclo para a captura de carbono da biomassa. */
 @Component
 class AdaptadorCarbonUptakeCiclo {
-    static final String VERSAO = "ciclo-carbono-v1";
+    static final String VERSAO = "ciclo-carbono-v2";
     static final String CODIGO_FLUXO = "CO2_REMOCAO_AR";
     private final ObjectMapper json;
     private final RequisitosCarbonoCiclo requisitos;
@@ -35,32 +33,20 @@ class AdaptadorCarbonUptakeCiclo {
         requisitos.captura(documento, revisao).exigir();
         DocumentoAgricola.ContextoAmbiental ambiente = documento.contextoAmbiental();
         if (ambiente == null || ambiente.baseProducao() == null || ambiente.baseProducao().isBlank())
-            throw AdaptadorCarbonoComum.bloquear("Informe a base da produção e sua fonte antes de calcular Carbon Uptake.");
+            throw AdaptadorCarbonoComum.bloquear("Declare a produção em massa fresca antes de calcular a remoção de carbono.");
         String baseProducao = ambiente.baseProducao();
         if (!"MASSA_FRESCA".equals(baseProducao))
             throw AdaptadorCarbonoComum.bloquear("Carbon Uptake exige produção do Ciclo em massa fresca.");
         String fonteBase = AdaptadorCarbonoComum.origemContexto(ambiente, "baseProducao", "");
-        if (fonteBase.isBlank())
-            throw AdaptadorCarbonoComum.bloquear("Informe a fonte da base da produção antes de calcular Carbon Uptake.");
 
-        BigDecimal fracaoSecaManual = AdaptadorCarbonoComum.fracao(ambiente == null ? null : ambiente.fracaoMateriaSecaManual(), "fracaoMateriaSecaManual");
-        exigirFonteSePositiva(ambiente.fracaoMateriaSecaManual(), fracaoSecaManual,
-                AdaptadorCarbonoComum.origemContexto(ambiente, "fracaoMateriaSecaManual", ""), "fracaoMateriaSecaManual");
+        var secaEfetiva = FatoresProducao.seca(documento, revisao);
+        var carbonoEfetivo = FatoresProducao.carbono(documento);
+        BigDecimal fracaoSecaManual = secaEfetiva.manual() ? secaEfetiva.exigir() : null;
+        BigDecimal fracaoCarbono = carbonoEfetivo.manual() ? carbonoEfetivo.exigir() : null;
         PerfilFcrCultura perfil;
-        if (fracaoSecaManual != null && fracaoSecaManual.signum() > 0) {
-            try { perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao); }
-            catch (com.agricycle.p03.comum.ApiException ignorada) { perfil = null; }
-        } else {
-            perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao);
-        }
-        if ((fracaoSecaManual == null || fracaoSecaManual.signum() == 0) && perfil == null)
-            throw AdaptadorCarbonoComum.bloquear("Esta cultura não possui uma referência de matéria seca disponível. Informe a fração de matéria seca e sua fonte.");
+        try { perfil = AdaptadorCarbonoComum.perfilCongelado(documento.culturaCodigo(), revisao); }
+        catch (com.agricycle.p03.comum.ApiException erro) { if (fracaoSecaManual == null) throw erro; perfil = null; }
         DocumentoAgricola.ContextoCarbono contextoCarbono = documento.contextoCarbono();
-        BigDecimal fracaoCarbono = contextoCarbono == null ? null
-                : AdaptadorCarbonoComum.fracao(contextoCarbono.fracaoCarbonoMateriaSeca(), "fracaoCarbonoMateriaSeca");
-        if (contextoCarbono != null && contextoCarbono.fracaoCarbonoMateriaSeca() != null)
-            exigirFonteSePositiva(contextoCarbono.fracaoCarbonoMateriaSeca(), fracaoCarbono,
-                    contextoCarbono.fonteFracaoCarbono(), "fracaoCarbonoMateriaSeca");
         EntradaCarbonUptakeRequest entrada = new EntradaCarbonUptakeRequest(perfil, null, fracaoSecaManual, fracaoCarbono);
 
         List<AdaptadorCarbonoComum.Escopo> escopos = AdaptadorCarbonoComum.escopos(documento);
@@ -106,21 +92,20 @@ class AdaptadorCarbonUptakeCiclo {
                 .put("baseProducao", baseProducao).put("fonteBaseProducao", fonteBase);
         adaptacao.set("entrada", json.valueToTree(entrada));
         ArrayNode origens = AdaptadorCarbonoComum.origens(json);
-        if (ambiente != null && ambiente.fracaoMateriaSecaManual() != null) {
-            AdaptadorCarbonoComum.origemAmbiental(json, origens, "fracaoMateriaSecaManual",
-                    entrada.fracaoMateriaSecaManual(), "fracao",
-                    AdaptadorCarbonoComum.origemContexto(ambiente, "fracaoMateriaSecaManual", "DocumentoAgricola.contextoAmbiental"));
+        if (entrada.fracaoMateriaSecaManual() != null) {
+            var seca = FatoresProducao.seca(documento, revisao);
+            AdaptadorCarbonoComum.origemAmbiental(json, origens, seca.destinoMateriaSeca(), entrada.fracaoMateriaSecaManual(), "fracao", seca.fonte());
         }
         if (entrada.culturaFcr() != null) {
             JsonNode perfil = culturaCongelada(revisao, documento.culturaCodigo());
             if (!perfil.has("parametrosFcr") || !perfil.path("parametrosFcr").hasNonNull("fracaoMateriaSeca"))
                 throw AdaptadorCarbonoComum.bloquear("A referência de matéria seca salva para esta cultura está incompleta. Confira os catálogos da Revisão antes de calcular novamente.");
             BigDecimal seca = perfil.path("parametrosFcr").path("fracaoMateriaSeca").decimalValue();
-            AdaptadorCarbonoComum.origemAmbiental(json, origens, "fracaoMateriaSecaFcr", seca, "fracao",
+            if (entrada.fracaoMateriaSecaManual() == null) AdaptadorCarbonoComum.origemAmbiental(json, origens, "fracaoMateriaSecaFcr", seca, "fracao",
                     revisao.contexto().path("catalogos").path("culturas").path("fonte").asText("catalogo-culturas-congelado"));
             adaptacao.put("culturaCodigo", documento.culturaCodigo()).put("perfilFcr", entrada.culturaFcr().name());
         }
-        if (contextoCarbono != null && contextoCarbono.fracaoCarbonoMateriaSeca() != null) {
+        if (entrada.fracaoCarbonoMateriaSeca() != null) {
             AdaptadorCarbonoComum.origemAmbiental(json, origens, "fracaoCarbonoMateriaSeca",
                     entrada.fracaoCarbonoMateriaSeca(), "fracao", contextoCarbono.fonteFracaoCarbono());
         }
@@ -152,8 +137,4 @@ class AdaptadorCarbonUptakeCiclo {
         return json.createObjectNode();
     }
 
-    private void exigirFonteSePositiva(DocumentoAgricola.Medida medida, BigDecimal valor, String fonte, String campo) {
-        if (medida != null && valor != null && valor.signum() > 0 && (fonte == null || fonte.isBlank()))
-            throw AdaptadorCarbonoComum.bloquear("Informe a fonte de " + RotulosCampos.nome(campo) + ".");
-    }
 }

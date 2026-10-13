@@ -112,8 +112,8 @@ describe("entrada e ciclo de metais", () => {
     expect(html).toContain('value="2026"');
     expect(resumo).toContain("Base anual confirmada");
     expect(html).toContain("Relatório anual");
-    expect(html).toContain("reutilizada do contexto");
-    expect(html).toContain("Contexto da cultura");
+    expect(html).toContain("Matéria seca efetiva: 0,5 fração");
+    expect(html).not.toContain("Fonte pendente");
     expect(html).toContain("Laudo de colheita");
   });
 });

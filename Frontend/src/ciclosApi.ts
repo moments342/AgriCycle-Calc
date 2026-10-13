@@ -1,4 +1,4 @@
-import { solicitar, type Comando, type Solo, type ContextoInventario } from "./trabalhoApi";
+import { solicitar, type Comando, type Solo, type ContextoInventario, type PersonalizacaoFatores } from "./trabalhoApi";
 import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado, N2OArResultado, NitrateLeachingResultado, No2Resultado, OperacoesAgricolasResultado } from "./types";
 import type { OperacoesCiclo } from "./OperacoesCiclo";
 
@@ -22,12 +22,14 @@ export type ContextoCarbonoCiclo = {
 };
 /** Campos ambientais genuínos do Ciclo, preservados com unidade e origem. */
 export type ContextoAmbientalCiclo = {
+  personalizacaoProducao?: PersonalizacaoFatores;
   irrigacaoMmAno?: Medida;
   profundidadeRaizM?: Medida;
   nitrogenioAbsorvidoCulturaKgNHa?: Medida;
   nitrogenioPastejoCppKgN?: Medida;
   nitrogenioPastejoSoKgN?: Medida;
   fracaoMateriaSecaManual?: Medida;
+  fracaoMateriaSecaNecessaria?: Medida;
   fracaoResiduosRemovida?: Medida;
   areaQueimadaHa?: Medida;
   fracaoAreaRenovadaAnualmente?: Medida;

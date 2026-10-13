@@ -91,9 +91,9 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void baseDaProducaoSemOrigemBloqueiaSemContribuicao() throws Exception {
+    void baseDaProducaoSemCitacaoPublicaMesmaRemocao() throws Exception {
         Caso caso = prepararCarbono("maize", null, null, null, null, true, false);
-        assertCarbonoBloqueado(caso);
+        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
 
     @Test

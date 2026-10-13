@@ -17,7 +17,7 @@ export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "b
   solo?: Solo | null; precipitacao?: DadoAmbiental | null;
   fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;
   referenciaResiduos?: { versao: string; fonte: string };
-  catalogos: { culturas: { dados: { codigo: string; nome: string }[] }; fertilizantes?: { dados: { nome: string; fracaoNitrogenio: number; fracaoP2o5: number; fracaoK2o: number; fonte: string }[]; versao: string } } };
+  catalogos: { culturas: { dados: { codigo: string; nome: string; perfilFcr?: string | null; perfil_fcr?: string | null; parametrosFcr?: { fracaoMateriaSeca?: string | number } }[] }; fertilizantes?: { dados: { nome: string; fracaoNitrogenio: number; fracaoP2o5: number; fracaoK2o: number; fonte: string }[]; versao: string } } };
 export type Inventario = { id: string; fazendaId: string; projetoId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean;
   rascunhoAtivoId: string | null; revisaoOficialId: string | null;
   revisao: { id: string; inventarioId: string; numero: number; schemaVersao?: number; estado: string; nome: string; dataInicial: string;

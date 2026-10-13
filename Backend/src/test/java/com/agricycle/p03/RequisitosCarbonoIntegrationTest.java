@@ -39,7 +39,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(snapshots, "LUC_BRLUC").at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500.000000");
     }
     @Test
-    void coletaFontesCondicionaisSemMisturarOsTresCalculos() throws Exception {
+    void capturaSemCitacaoNaoMisturaPendenciasDaTaxaExternaLuc() throws Exception {
         var caso = preparar();
         var ambiente = caso.documento().putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA");
         ambiente.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("50", "%")));
@@ -49,16 +49,16 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var consulta = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         var captura = resultadoDoMotor(consulta.path("calculos"), "CARBON_UPTAKE");
-        for (var codigo : List.of("FONTE_BASE_PRODUCAO", "FONTE_MATERIA_SECA", "FONTE_CARBONO"))
-            assertThat(requisito(captura, codigo).path("situacao").asText()).isEqualTo("AUSENTE");
-        assertThat(requisito(captura, "FONTE_CARBONO").at("/destino/campo").asText()).isEqualTo("fonteFracaoCarbono");
+        assertThat(captura.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
+        assertThat(captura.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         var luc = resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC");
         for (var codigo : List.of("FONTE_LUC", "PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC"))
             assertThat(requisito(luc, codigo).path("situacao").asText()).isEqualTo("AUSENTE");
         assertThat(resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
-        assertThat(snapshots).noneMatch(n -> Set.of("CARBON_UPTAKE", "LUC_BRLUC").contains(n.path("motor").asText()));
+        assertThat(snapshots).noneMatch(n -> "LUC_BRLUC".equals(n.path("motor").asText()));
+        assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("4400.000000");
         assertThat(resultadoDoMotor(snapshots, "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
     }
 
@@ -74,9 +74,9 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var consulta = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         var captura = resultadoDoMotor(consulta.path("calculos"), "CARBON_UPTAKE");
-        assertThat(requisito(captura, "MATERIA_SECA_MANUAL").at("/origem/valor").asText()).isEqualTo("0");
+        assertThat(getOk(caso.caminho(), caso.token()).at("/documento/contextoAmbiental/fracaoMateriaSecaManual/valor").asText()).isEqualTo("0");
         assertThat(requisito(captura, "MATERIA_SECA_EFETIVA").at("/origem/valor").asText()).isEqualTo("0.87");
-        assertThat(requisito(captura, "CARBONO_MANUAL").at("/origem/valor").asText()).isEqualTo("0");
+        assertThat(getOk(caso.caminho(), caso.token()).at("/documento/contextoCarbono/fracaoCarbonoMateriaSeca/valor").asText()).isEqualTo("0");
         assertThat(requisito(captura, "CARBONO_EFETIVO").at("/origem/valor").asText()).isEqualTo("0.475");
         assertThat(captura.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         var luc = resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC");
