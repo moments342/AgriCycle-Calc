@@ -16,11 +16,11 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 
 | Ticket | Dependências diretas | Estado local | Evidência integrada |
 | --- | --- | --- | --- |
-| #54 — pH e mecanismo comum | — | Em implementação e validação | Pendente |
+| #54 — pH e mecanismo comum | — | Integrado em `2901bcd` | [12 critérios e validações](issue-54.md); backend 61 suítes/496 testes; frontend 141 testes, build e rodadas browser 84/9/33 |
 | #55 — solo, clima e nitrogênio | #54 | Aguardando fundação | Pendente |
-| #56 — produção e frações | #54 | Aguardando fundação | Pendente |
+| #56 — produção e frações | #54 | Em implementação isolada | Pendente |
 | #57 — aplicações e CO₂ fóssil | #54 | Aguardando fundação | Pendente |
-| #58 — erosão e fósforo | #54 | Aguardando fundação | Pendente |
+| #58 — erosão e fósforo | #54 | Em implementação isolada | Pendente |
 | #59 — análises de metais | #56, #58 | Aguardando referências compartilhadas | Pendente |
 | #60 — taxa externa LUC | #54 | Aguardando fundação | Pendente |
 | #61 — queima | #54 | Aguardando fundação | Pendente |
@@ -43,6 +43,8 @@ Antes de integrar alterações de comportamento, foram executadas as suítes sob
 Os logs locais de baseline ficam em `.scratch/simplificacao-execucao/` no checkout principal. O primeiro lançamento de Maven recebeu `Acesso negado` no ambiente restrito; a repetição autorizada fora do sandbox concluiu os testes em H2.
 
 ## Contratos e limites
+
+Maven e o inicializador backend do Playwright não podem compilar/testar simultaneamente no mesmo worktree: ambos usam `Backend/target`. Cada rodada é sequencial dentro do worktree; as portas E2E 18081 e 15173 ficam reservadas a um implementador por vez. As contagens efetivas de suítes e testes são conferidas além do exit code.
 
 O #54 reserva Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; a compatibilidade das famílias ainda não convertidas será verificada em cada entrega. As futuras fatias devem reutilizar a resolução efetiva e a ajuda contextual, preservando as exceções de zero e as referências congeladas.
 
