@@ -11,6 +11,7 @@ const rotulos: Record<string, string> = {
   quantidade: "Quantidade na unidade informada", volume: "Volume na unidade informada", versaoMotor: "Versão do motor", detalhes: "Memória do cálculo", tipoResiduo: "Nome do resíduo",
   calcarioNaoDolomiticoKgCo2: "Calcário não dolomítico (kg CO₂)", calcarioDolomiticoKgCo2: "Calcário dolomítico (kg CO₂)", ureiaKgCo2: "Ureia (kg CO₂)", uanKgCo2: "UAN (kg CO₂)", uasKgCo2: "UAS (kg CO₂)", carbonoEmitidoKgC: "Carbono emitido (kg C)",
   emissaoKgCo2: "Emissão (kg CO₂)", massaKg: "Massa (kg)", fatorKgCPorKg: "Fator (kg C/kg)", carbonoKgC: "Carbono (kg C)", fatorConversaoCParaCo2: "Conversão de C para CO₂",
+  personalizacao: "Fatores personalizados", ativo: "Uso ativo", campos: "Ajustes selecionados",
 };
 const valores: Record<string, string> = { WARM: "Quente", TEMPERATE: "Temperado", COOL: "Frio", KG_HA: "kg/ha", TON_HA: "t/ha", M3_HA: "m³/ha", L_HA: "L/ha", MM_LAMINA: "mm de lâmina", UREA: "Ureia", CATTLE: "Bovinos", PIGS: "Suínos", POULTRY: "Aves" };
 Object.assign(valores, {
@@ -36,13 +37,13 @@ Object.assign(valores, {
   POLYCYCLIC_AROMATIC_HYDROCARBONS: "Hidrocarbonetos aromáticos policíclicos", HYDROCARBONS_UNSPECIFIED: "Hidrocarbonetos não especificados", CARBON_MONOXIDE_FOSSIL: "Monóxido de carbono fóssil", NITROGEN_OXIDES: "Óxidos de nitrogênio", PARTICULATES_LT_2_5_UM: "Material particulado menor que 2,5 µm",
   AMONIA_BR: "Amônia", CARBON_UPTAKE: "Absorção de carbono", CO2_FOSSIL: "CO₂ fóssil", BIOMASSA_QUEIMADA: "Biomassa queimada", FOSFORO_AGUA: "Fósforo na água", LUC_BRLUC: "Mudança de uso da terra (LUC/BRLUC)", METAIS_PESADOS: "Metais pesados", N2O_AR: "N₂O no ar", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "Pesticidas (PestLCI)", RESIDUOS_SOLIDOS: "Resíduos sólidos",
 });
-export function valorHistorico(valor: string) { return valores[valor] || valor; }
+export function valorHistorico(valor: string) { return valores[valor] || rotulos[valor] || valor; }
 export function rotuloHistorico(campo: string) {
   return rotulos[campo] || valores[campo] || campo.replace(/([a-zà-ú])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 }
 export function DadosCalculoAnterior({ valor }: { valor: unknown }) {
   if (valor == null || valor === "") return <span>Não informado</span>;
   if (Array.isArray(valor)) return valor.length ? <ol className="ca-data-list">{valor.map((v, i) => <li key={i}><DadosCalculoAnterior valor={v} /></li>)}</ol> : <span>Nenhum item registrado</span>;
-  if (typeof valor === "object") return <dl className="ca-data">{Object.entries(valor).map(([k, v]) => <div key={k}><dt>{rotuloHistorico(k)}</dt><dd>{k === "detalhes" ? <details><summary>Ver memória do cálculo</summary><DadosCalculoAnterior valor={v} /></details> : <DadosCalculoAnterior valor={v} />}</dd></div>)}</dl>;
+  if (typeof valor === "object") return <dl className="ca-data">{Object.entries(valor).filter(([k]) => !["camposConvertidos", "versaoPersonalizacao"].includes(k)).map(([k, v]) => <div key={k}><dt>{rotuloHistorico(k)}</dt><dd>{k === "detalhes" ? <details><summary>Ver memória do cálculo</summary><DadosCalculoAnterior valor={v} /></details> : k === "fonte" || /^fonte[A-Z]/.test(k) ? <details><summary>Referência histórica</summary><DadosCalculoAnterior valor={v} /></details> : <DadosCalculoAnterior valor={v} />}</dd></div>)}</dl>;
   return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : /^[+-]?\d+(\.\d+)?$/.test(String(valor)) ? String(valor).replace(".", ",") : valorHistorico(String(valor))}</span>;
 }

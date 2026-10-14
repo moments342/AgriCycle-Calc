@@ -12,6 +12,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class Issue64CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
     @Test
+    void assinaturaDoTeorEfetivoIgnoraBackupModoSemEfeitoECitacao() throws Exception {
+        String token = tokenUsuario("assinatura64@teste.local"); String path = "/api/trabalho/calculos-anteriores/" + cadastro(token);
+        var primeiro = postOk(path + "/execucoes", token, comando("AMONIA_BR", vinhaca("999", false, true)));
+        var assinatura = primeiro.at("/historico/0/assinaturaEfetiva");
+        assertThat(assinatura.isObject()).isTrue();
+        assertThat(assinatura.at("/vinhacas/0/valor").asText()).isEqualTo("0.38");
+        assertThat(assinatura.at("/vinhacas/0/unidade").asText()).isEqualTo("kg N/m³");
+        var segundo = new HashMap<>(comando("AMONIA_BR", vinhaca("", true, false)));
+        segundo.put("versaoEsperada", 1); segundo.put("chaveIdempotente", "mesmo-efetivo");
+        var contexto = new HashMap<>((Map<String, Object>) segundo.get("contexto")); contexto.put("fonte", "Metadado sem efeito"); segundo.put("contexto", contexto);
+        var automatico = postOk(path + "/execucoes", token, segundo);
+        assertThat(automatico.at("/historico/1/assinaturaEfetiva")).isEqualTo(assinatura);
+        var terceiro = new HashMap<>(comando("AMONIA_BR", vinhaca("0", true, true)));
+        terceiro.put("versaoEsperada", 2); terceiro.put("chaveIdempotente", "teor-efetivo-zero");
+        var zero = postOk(path + "/execucoes", token, terceiro);
+        assertThat(zero.at("/historico/2/assinaturaEfetiva")).isNotEqualTo(assinatura);
+        assertThat(zero.at("/historico/2/assinaturaEfetiva/vinhacas/0/valor").asText()).isEqualTo("0");
+        assertThat(zero.path("historico").get(0)).isEqualTo(primeiro.path("historico").get(0));
+    }
+
+    @Test
     void ajusteAtivoVazioPermanecePendenteEZeroNaoViraReferencia() throws Exception {
         String token = tokenUsuario("zero-vazio-64@teste.local");
         String path = "/api/trabalho/calculos-anteriores/" + cadastro(token);
@@ -51,11 +72,15 @@ class Issue64CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
         assertThat(convertido.at("/historico/1/entrada/vinhacas/0/personalizacao/camposConvertidos")).hasSize(1);
         assertThat(new BigDecimal(convertido.at("/historico/1/resultado/totalKgNh3Ha").asText())).isEqualByComparingTo("0");
         assertThat(postOk(path + "/execucoes", token, copiar)).isEqualTo(convertido);
-        copiar.put("versaoEsperada", 2); copiar.put("chaveIdempotente", "cliente-sem-controle");
+        var copiarConvertido = new HashMap<>(comando("AMONIA_BR", convertido.at("/historico/1/entrada")));
+        copiarConvertido.put("versaoEsperada", 2); copiarConvertido.put("chaveIdempotente", "copia-convertida");
+        var recopiado = postOk(path + "/execucoes", token, copiarConvertido);
+        assertThat(recopiado.at("/historico/2/entrada")).isEqualTo(convertido.at("/historico/1/entrada"));
+        copiar.put("versaoEsperada", 3); copiar.put("chaveIdempotente", "cliente-sem-controle");
         assertThat(postResponse(path + "/execucoes", token, copiar).getStatusCode().value()).isEqualTo(409);
         entrada.remove("versaoPersonalizacao");
         assertThat(postResponse(path + "/execucoes", token, copiar).getStatusCode().value()).isEqualTo(409);
-        assertThat(getOk(path, token)).isEqualTo(convertido);
+        assertThat(getOk(path, token)).isEqualTo(recopiado);
     }
 
     @Test

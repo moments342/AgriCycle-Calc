@@ -132,8 +132,22 @@ public class CalculosAnterioresService {
                 .put("tipoCalculo", cadastro.getTipoCalculo().name()).put("criadoEm", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString())
                 .put("motivo", comando.motivo()).put("autorId", usuario.id().toString()).put("numero", anterior.versao()+1);
         documento.set("contexto", mapper.valueToTree(comando.contexto())); documento.set("entrada", preparacao.guardada());
-        if (preparacao.guardada().has("versaoPersonalizacao")) documento.set("entradaEfetiva", mapper.valueToTree(entrada));
-        documento.set("resultado", mapper.valueToTree(resultado));
+        JsonNode resultadoSalvo = mapper.valueToTree(resultado);
+        if (preparacao.guardada().has("versaoPersonalizacao")) {
+            JsonNode entradaEfetiva = mapper.valueToTree(entrada);
+            documento.set("entradaEfetiva", entradaEfetiva);
+            var assinatura = documento.putObject("assinaturaEfetiva").put("versao", "avulso-vinhaca-v1");
+            assinatura.set("versaoMotor", resultadoSalvo.path("versaoMotor"));
+            var fatores = assinatura.putArray("vinhacas");
+            int index = 0;
+            for (var detalhe : resultadoSalvo.path("detalhes")) if ("vinhaca".equals(detalhe.path("componente").asText())) {
+                var teor = detalhe.at("/valores/nitrogenioTotalKgNM3").decimalValue().stripTrailingZeros().toPlainString();
+                fatores.addObject().put("aplicacao", index).put("valor", teor).put("unidade", "kg N/m³")
+                        .put("origem", entradaEfetiva.path("vinhacas").get(index).path("nitrogenioTotalKgNM3").isNull() ? "PADRAO_METODOLOGICO" : "AJUSTE_APLICACAO");
+                index++;
+            }
+        }
+        documento.set("resultado", resultadoSalvo);
         // A primeira execução também conserva a entrada de rascunho que pode nunca ter gerado snapshot.
         documento.set("entradaAnterior", anterior.entradaSalva());
         documento.set("identificacao", mapper.valueToTree(anterior.registro()));
@@ -169,7 +183,7 @@ public class CalculosAnterioresService {
             var guardada = (ObjectNode) entrada.deepCopy();
             var efetiva = guardada.deepCopy();
             if (guardada.has("versaoPersonalizacao")) {
-                if (!guardada.path("versaoPersonalizacao").isIntegralNumber() || guardada.path("versaoPersonalizacao").intValue() != 1)
+                if (!"1".equals(guardada.path("versaoPersonalizacao").asText()))
                     throw new IllegalArgumentException("Reabra o formulário para usar a versão atual das escolhas de personalização.");
                 efetiva.remove("versaoPersonalizacao");
                 for (int i = 0; i < guardada.path("vinhacas").size(); i++) {
