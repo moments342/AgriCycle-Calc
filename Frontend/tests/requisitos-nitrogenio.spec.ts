@@ -171,10 +171,7 @@ test("N total do esterco tem preenchimento próprio, fonte e referência legíve
   await expect(page.getByLabel("N total do esterco (%)", { exact: true })).toBeFocused();
   await page.getByLabel("N total do esterco (%)", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await nitrato.locator('[data-requisito-id^="FONTE_N_TOTAL:"]').getByRole("button").click();
-  await expect(page.getByLabel("Fonte do N total", { exact: true })).toBeFocused();
-  await page.getByLabel("Fonte do N total", { exact: true }).fill("Laudo do teor de N total");
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await expect(nitrato.locator('[data-requisito-id^="FONTE_N_TOTAL:"]')).toHaveCount(0);
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await expect(nitrato.getByText("Dejeto líquido bovino", { exact: true })).toBeVisible();
   await expect(nitrato.getByText("CATTLE_SLURRY", { exact: true })).toHaveCount(0);

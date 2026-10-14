@@ -447,8 +447,8 @@ class AdaptadorNitrogenioCiclo {
                 origem = "CATALOGO_DA_REVISAO";
             } else {
                 DocumentoAgricola.ComposicaoManual manual = entrada.mineral().composicaoManual();
-                if (manual == null || manual.fonte() == null || manual.fonte().isBlank())
-                    throw bloquear("Este fertilizante não está no catálogo. Informe o teor de nitrogênio (%) e a fonte da composição manual.");
+                if (manual == null)
+                    throw bloquear("Este fertilizante não está no catálogo. Informe o teor de nitrogênio (%).");
                 percentual = percentual(manual.percentualN(), "percentualN mineral");
                 fonte = manual.fonte();
                 origem = "COMPOSICAO_MANUAL";
@@ -464,8 +464,6 @@ class AdaptadorNitrogenioCiclo {
             GrupoAnimal grupo = enumValue(GrupoAnimal.class, esterco.grupoAnimal(), "Grupo animal do esterco não reconhecido.");
             TipoManure tipo = enumValue(TipoManure.class, esterco.tipo(), "Tipo de esterco não reconhecido.");
             BigDecimal percentual = percentualObrigatorio(esterco.percentualN(), "percentualN do esterco");
-            if (esterco.fonte() == null || esterco.fonte().isBlank())
-                throw bloquear("Informe a fonte do teor de nitrogênio total (%) do esterco. O nitrogênio amoniacal (TAN) usado no cálculo de Amônia não substitui o nitrogênio total.");
             BigDecimal dose = doseManure(entrada, tipo);
             return new Aplicacao(entrada.id(), etapaId, entrada.produto(), entrada.tipo(),
                     valor(entrada.quantidade(), "Quantidade de esterco"), entrada.quantidade().unidade(), dose, null,
@@ -473,21 +471,9 @@ class AdaptadorNitrogenioCiclo {
                     grupo, tipo, "COMPOSICAO_PERCENTUAL_DOCUMENTO", campoManure(grupo, tipo));
         }
         if (entrada.tipo() == DocumentoAgricola.TipoEntrada.VINHACA) {
-            DocumentoAgricola.Vinhaca vinhaca = entrada.vinhaca();
-            if (vinhaca == null) throw bloquear("Vinhaça sem origem do teor de N.");
-            String origem = vinhaca.origemTeorN();
-            BigDecimal teor;
-            String fonte;
-            if ("PADRAO_BR".equals(origem)) {
-                if (vinhaca.nitrogenioTotalKgNM3() != null && !vinhaca.nitrogenioTotalKgNM3().isBlank())
-                    throw bloquear("O teor de nitrogênio informado difere do padrão brasileiro selecionado. Use o valor padrão ou escolha a origem manual e informe sua fonte.");
-                teor = N_PADRAO_VINHACA;
-                fonte = "amonia/vinhaca.md; padrão brasileiro 0.38 kg N/m3";
-            } else if ("MANUAL".equals(origem)) {
-                teor = decimal(vinhaca.nitrogenioTotalKgNM3(), "Teor de N da vinhaça");
-                if (vinhaca.fonte() == null || vinhaca.fonte().isBlank()) throw bloquear("Teor manual de vinhaça exige fonte.");
-                fonte = vinhaca.fonte();
-            } else throw bloquear("Origem do teor de N da vinhaça não reconhecida.");
+            var n = FatoresAplicacoes.vinhaca(entrada.vinhaca());
+            if (n.numero() == null) throw bloquear("Informe o teor de N da vinhaça ou use Voltar ao automático.");
+            BigDecimal teor = n.numero(); String fonte = n.fonte();
             BigDecimal volume = volumeVinhaca(entrada);
             return new Aplicacao(entrada.id(), etapaId, entrada.produto(), entrada.tipo(),
                     valor(entrada.quantidade(), "Volume de vinhaça"), entrada.quantidade().unidade(), null, volume,

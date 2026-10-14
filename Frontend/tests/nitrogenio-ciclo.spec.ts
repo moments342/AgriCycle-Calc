@@ -115,7 +115,6 @@ async function preencherAplicacao(page: Page, territorial = false) {
   await vinhaca.getByLabel("Produto ou operação", { exact: true }).fill("Vinhaça");
   await vinhaca.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3/ha");
   await vinhaca.getByLabel("Quantidade", { exact: true }).fill("120");
-  await vinhaca.getByLabel("Origem do teor de N", { exact: true }).selectOption("PADRAO_BR");
 }
 
 test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", async ({ page, request }, testInfo) => {

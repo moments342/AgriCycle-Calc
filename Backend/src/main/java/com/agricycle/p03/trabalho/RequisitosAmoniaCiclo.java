@@ -139,7 +139,6 @@ class RequisitosAmoniaCiclo {
             c.numero("N_MANUAL", "N (%)", "mineral.composicaoManual.percentualN", m == null ? null : m.percentualN(), "%", false, new BigDecimal("100"), "Produto fora do catálogo; N alimenta Amônia.");
             c.numero("P_MANUAL", "P₂O₅ (%)", "mineral.composicaoManual.percentualP2o5", m == null ? null : m.percentualP2o5(), "%", false, new BigDecimal("100"), "Produto fora do catálogo; composição NPK completa do normalizador compartilhado.");
             c.numero("K_MANUAL", "K₂O (%)", "mineral.composicaoManual.percentualK2o", m == null ? null : m.percentualK2o(), "%", false, new BigDecimal("100"), "Produto fora do catálogo; composição NPK completa do normalizador compartilhado.");
-            c.texto("FONTE_COMPOSICAO", "Fonte da composição", "mineral.composicaoManual.fonte", m == null ? null : m.fonte(), "Rastreia os teores manuais.");
         }
     }
 
@@ -159,18 +158,10 @@ class RequisitosAmoniaCiclo {
     private void vinhaca(Coleta c, Entrada entrada) {
         var v = entrada.vinhaca();
         c.unidade(entrada.quantidade().unidade(), Set.of("m3/ha", "L/ha", "mm"));
-        String origem = v == null ? null : v.origemTeorN();
-        boolean padrao = "PADRAO_BR".equals(origem), manual = "MANUAL".equals(origem);
-        c.adicionar("ORIGEM_N_VINHACA", "Origem do teor de N", "vinhaca.origemTeorN", "", "Escolha explícita entre padrão brasileiro e teor manual", vazio(origem) ? "AUSENTE" : padrao || manual ? "DISPONIVEL" : "INVALIDO",
-                "Selecione a origem do teor de nitrogênio da vinhaça.", origem("MANUAL", origem, "Documento do Ciclo"));
-        if (padrao) {
-            c.adicionar("N_VINHACA", "Teor de N da vinhaça", "vinhaca.origemTeorN", "kg N/m³", "Padrão brasileiro explicitamente selecionado",
-                    vazio(v.nitrogenioTotalKgNM3()) ? "DISPONIVEL" : "INVALIDO", vazio(v.nitrogenioTotalKgNM3()) ? "Referência prevista pelo modelo; não exige redigitação." : "Há um teor manual junto ao padrão. Confira a origem e preserve o valor na opção correta.",
-                    origem("PADRAO_MODELO", "0.38", "Referência brasileira de vinhaça; Amônia " + MotorCiclo.AMONIA.versaoMotor()));
-        } else if (manual) {
-            c.numero("N_VINHACA", "Teor de N da vinhaça", "vinhaca.nitrogenioTotalKgNM3", v.nitrogenioTotalKgNM3(), "kg N/m³", false, null, "Teor manual; zero é válido e não aciona o padrão.");
-            c.texto("FONTE_N_VINHACA", "Fonte do teor de N", "vinhaca.fonte", v.fonte(), "Rastreia o teor manual da vinhaça.");
-        }
+        var n = FatoresAplicacoes.vinhaca(v);
+        c.adicionar("N_VINHACA", "Teor de N da vinhaça", "vinhaca.nitrogenioTotalKgNM3", "kg N/m³", "Padrão brasileiro ou ajuste selecionado; zero manual é zero",
+                n.disponibilidade(), n.manual() ? "Informe o teor de N ou use Voltar ao automático." : "Referência brasileira aplicada automaticamente.",
+                origem(n.origem(), n.valor(), n.fonte()));
     }
 
     private static boolean vazio(String valor) { return valor == null || valor.isBlank(); }

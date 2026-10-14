@@ -64,6 +64,8 @@ public class CiclosService {
                     && !comando.documento().at("/contextoAmbiental/personalizacaoProducao").isObject())
                 throw conflito("Este Ciclo já preserva a seleção dos fatores de produção. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            if (FatoresAplicacoes.perdeControle(anterior.documento(), documento))
+                throw conflito("Este Ciclo já preserva os fatores personalizados da vinhaça. Recarregue o preenchimento atual antes de salvar.");
             if (anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()
                     && (!comando.documento().has("erosao") || anterior.documento().erosao().perdeControle(documento.erosao())))
                 throw conflito("Este Ciclo já preserva fatores personalizados de erosão. Reabra o preenchimento atual para manter a seleção e os ajustes guardados.");
@@ -249,6 +251,7 @@ public class CiclosService {
         }
         ErosaoAgricola.migrar(documento.path("erosao"));
         FatoresProducao.migrar(documento);
+        FatoresAplicacoes.migrar(documento);
         return DocumentoAgricola.ler(json, documento);
     }
     private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {

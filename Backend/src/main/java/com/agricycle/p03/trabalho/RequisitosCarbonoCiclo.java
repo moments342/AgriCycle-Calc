@@ -112,21 +112,20 @@ class RequisitosCarbonoCiclo {
                 indefinido |= entrada.declaracao() == Declaracao.AUSENTE;
                 c.declaracao("APLICACAO_CO2", "Situação da aplicação", "declaracao", entrada.declaracao()); continue;
             }
-            aplicavel = true;
+            aplicavel |= entrada.co2Fossil() == null || !"NAO_FONTE_CO2_FOSSIL".equals(entrada.co2Fossil().tipo());
             c.texto("PRODUTO_CO2", "Produto da aplicação", "produto", entrada.produto(), "Identidade da aplicação compartilhada");
             c.numero("QUANTIDADE_CO2", "Quantidade da aplicação", "quantidade.valor", entrada.quantidade().valor(), entrada.quantidade().unidade(), false, null, "Quantidade única, usada por todos os cálculos consumidores", entrada.quantidade().escala());
             c.unidade("UNIDADE_CO2", "Unidade da aplicação", "quantidade.unidade", entrada.quantidade().unidade(), Set.of("kg/ha", "t/ha", "kg", "t", "L/ha", "L", "m3/ha", "m3"));
             if (Set.of("L/ha", "L", "m3/ha", "m3").contains(entrada.quantidade().unidade()))
                 c.numero("DENSIDADE_CO2", "Densidade da aplicação", "mineral.densidadeKgM3", entrada.mineral() == null ? "" : entrada.mineral().densidadeKgM3(), "kg/m³", true, null, "Obrigatória para converter volume em massa");
             var manual = entrada.co2Fossil();
-            if (manual != null) c.texto("FONTE_CLASSIFICACAO_CO2", "Fonte da classificação de CO₂ fóssil", "co2Fossil.fonte", manual.fonte(), "Classificação manual mantém fonte própria");
             DadosCo2FossilCiclo.Classificacao classificacao = null;
             try {
                 classificacao = dadosCo2.classificar(entrada, catalogo);
                 boolean corretivoSemTipo = entrada.tipo() == TipoEntrada.CORRETIVO && manual == null;
                 c.item("CLASSIFICACAO_CO2", "Fonte de CO₂ fóssil da aplicação", "co2Fossil.tipo", "", "Classificação congelada ou manual explícita",
                         corretivoSemTipo ? "AUSENTE" : "DISPONIVEL", corretivoSemTipo ? "Classifique a fonte fóssil do corretivo." : "Classificação da mesma aplicação; não registre outra quantidade.",
-                        classificacao == null ? "MANUAL" : classificacao.origem(), classificacao == null ? "" : classificacao.tipo(), classificacao == null ? "" : classificacao.fonte());
+                        classificacao == null ? "MANUAL" : classificacao.origem(), classificacao == null ? manual == null ? "" : manual.tipo() : classificacao.tipo(), classificacao == null ? manual == null ? "" : manual.fonte() : classificacao.fonte());
             } catch (ApiException erro) {
                 c.item("CLASSIFICACAO_CO2", "Fonte de CO₂ fóssil da aplicação", "co2Fossil.tipo", "", "Classificação congelada ou manual explícita",
                         manual == null || vazio(manual.tipo()) ? "AUSENTE" : "INVALIDO", erro.getMessage(), "MANUAL", manual == null ? "" : manual.tipo(), manual == null ? "" : manual.fonte());
@@ -142,14 +141,8 @@ class RequisitosCarbonoCiclo {
                     c.numero("N_CO2", "N da composição manual", "mineral.composicaoManual.percentualN", m == null ? "" : m.percentualN(), "%", false, new BigDecimal("100"), "Composição original para normalizar o fertilizante classificado manualmente");
                     c.numero("P_CO2", "P₂O₅ da composição manual", "mineral.composicaoManual.percentualP2o5", m == null ? "" : m.percentualP2o5(), "%", false, new BigDecimal("100"), "Composição original, inclusive zero explícito");
                     c.numero("K_CO2", "K₂O da composição manual", "mineral.composicaoManual.percentualK2o", m == null ? "" : m.percentualK2o(), "%", false, new BigDecimal("100"), "Composição original, inclusive zero explícito");
-                    c.texto("FONTE_COMPOSICAO_CO2", "Fonte da composição", "mineral.composicaoManual.fonte", m == null ? "" : m.fonte(), "Fonte da composição separada da fonte de classificação");
                 }
-                if (composicao != null && entrada.mineral() != null && entrada.mineral().composicaoManual() != null) {
-                    var m = entrada.mineral().composicaoManual();
-                    if (!vazio(m.percentualN())) c.numero("N_MANUAL_PRESERVADO_CO2", "N manual preservado", "mineral.composicaoManual.percentualN", m.percentualN(), "%", false, null, "O adaptador lê o valor salvo antes de aplicar a precedência do catálogo");
-                    if (!vazio(m.percentualP2o5())) c.numero("P_MANUAL_PRESERVADO_CO2", "P₂O₅ manual preservado", "mineral.composicaoManual.percentualP2o5", m.percentualP2o5(), "%", false, null, "O catálogo continua sendo a composição efetiva");
-                    if (!vazio(m.percentualK2o())) c.numero("K_MANUAL_PRESERVADO_CO2", "K₂O manual preservado", "mineral.composicaoManual.percentualK2o", m.percentualK2o(), "%", false, null, "O catálogo continua sendo a composição efetiva");
-                }
+
             }
         }
         return aplicavel ? 1 : indefinido ? -1 : 0;
