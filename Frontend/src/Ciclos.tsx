@@ -1,3 +1,4 @@
+import { ResumoVinhaca } from "./VinhacaFatores";
 import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca } from "./ProducaoFatores";
 import { RenovacaoFatores, renovacaoEfetiva } from "./RenovacaoFatores";
 import { AjudaContextual } from "./AjudaContextual";
@@ -543,7 +544,7 @@ function ResumoEtapa({ resumo, contexto, etapa }: { resumo?: OverviewEtapa; cont
       {!!resumo.campos?.length && <dl>{resumo.campos.map(c => <div key={c.codigo}><dt>{c.rotulo}</dt>
         <dd>{c.situacao === "PENDENTE" ? "Confira os dados de composição para completar este resumo." : c.situacao === "SEM_BASE" ? "Sem quantidade aplicada para ponderar." : c.situacao === "VARIA_POR_TALHAO" ? "Varia por Talhão" : c.valor !== null ? `${c.valor.replace(".", ",")} ${c.unidade}` : "Valores informados por entrada"}</dd>
         <dd><small>{regras[c.regra]}</small><details><summary>Valores e fontes considerados</summary><ul>{c.origens.map(o => <li key={o.entradaId}>
-          {o.talhaoId ? contexto.talhoes.find(t => t.id === o.talhaoId)?.nome ?? "Talhão fora do contexto" : "Ciclo consolidado"} · {produto(o.produto)}: {o.valor === null ? "Ainda não informado" : c.codigo === "GRUPO_ANIMAL" ? nomesGruposAnimais[o.valor] ?? o.valor : `${o.valor.replace(".", ",")} ${c.unidade}`} · {o.fonte || "Fonte pendente"}
+          {o.talhaoId ? contexto.talhoes.find(t => t.id === o.talhaoId)?.nome ?? "Talhão fora do contexto" : "Ciclo consolidado"} · {produto(o.produto)}: {o.valor === null ? "Ainda não informado" : c.codigo === "GRUPO_ANIMAL" ? nomesGruposAnimais[o.valor] ?? o.valor : `${o.valor.replace(".", ",")} ${c.unidade}`} · {o.fonte || "Dado manual"}
         </li>)}</ul></details></dd>
       </div>)}</dl>}
       <p>Os resumos descrevem o preenchimento. O cálculo utiliza as aplicações e os fatores próprios de cada recorte.</p>
@@ -658,9 +659,9 @@ function ResumoEntradas({ entradas }: { entradas: EntradaAgricola[] }) {
   if (!entradas.length) return null;
   return <ul>{entradas.map(i => <li key={i.id}><p>{rotuloProdutoEntrada(i) || "Produto pendente"}: {i.quantidade.valor || "ausente"} {i.quantidade.unidade} · {tiposEntrada[i.tipo]} · {declaracoes[i.declaracao]}</p>
     {i.mineral && <><p>Grupo mineral: {grupos[i.mineral.grupo as keyof typeof grupos] || i.mineral.grupo || "ausente"}{i.mineral.densidadeKgM3 ? ` · Densidade: ${i.mineral.densidadeKgM3} kg/m³` : ""}</p>
-      {i.mineral.composicaoManual && <p>Composição manual: N {i.mineral.composicaoManual.percentualN || "ausente"}%, P₂O₅ {i.mineral.composicaoManual.percentualP2o5 || "ausente"}%, K₂O {i.mineral.composicaoManual.percentualK2o || "ausente"}% · {i.mineral.composicaoManual.fonte || "Fonte pendente"}</p>}</>}
-    {i.esterco && <p>Esterco: {nomesGruposAnimais[i.esterco.grupoAnimal || ""] || i.esterco.grupoAnimal || "Grupo pendente"} · {tiposEsterco[i.esterco.grupoAnimal || ""]?.[i.esterco.tipo || ""] || i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte || "Fonte pendente"}` : " · N total não informado"}</p>}
-    {i.vinhaca && <p>Vinhaça: {i.vinhaca.origemTeorN === "PADRAO_BR" ? "Teor padrão brasileiro" : `Teor manual de N: ${i.vinhaca.nitrogenioTotalKgNM3 || "ausente"} kg N/m³ · ${i.vinhaca.fonte || "Fonte pendente"}`}</p>}
+      {i.mineral.composicaoManual && <p>Composição manual guardada: N {i.mineral.composicaoManual.percentualN || "ausente"}%, P₂O₅ {i.mineral.composicaoManual.percentualP2o5 || "ausente"}%, K₂O {i.mineral.composicaoManual.percentualK2o || "ausente"}% · {i.mineral.composicaoManual.fonte && `Registro histórico: ${i.mineral.composicaoManual.fonte}`}</p>}</>}
+    {i.esterco && <p>Esterco: {nomesGruposAnimais[i.esterco.grupoAnimal || ""] || i.esterco.grupoAnimal || "Grupo pendente"} · {tiposEsterco[i.esterco.grupoAnimal || ""]?.[i.esterco.tipo || ""] || i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte ? `Registro histórico: ${i.esterco.fonte}` : "Dado manual"}` : " · N total não informado"}</p>}
+    {i.tipo === "VINHACA" && <ResumoVinhaca vinhaca={i.vinhaca} />}
     {i.metais && <p>Metais: {i.metais.teores?.unidade || "unidade pendente"}{i.metais.teores?.fonte ? ` · registro histórico: ${i.metais.teores.fonte}` : ""}</p>}
     <ResumoPestLci registros={i.pestLci} />
   </li>)}</ul>;

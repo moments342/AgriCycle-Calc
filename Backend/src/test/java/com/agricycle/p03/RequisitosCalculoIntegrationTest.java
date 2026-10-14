@@ -64,7 +64,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         assertThat(amonia.path("aplicabilidade").asText()).isEqualTo("APLICAVEL");
         assertThat(amonia.path("situacaoDados").asText()).isEqualTo("PENDENTES");
         var requisitos = amonia.path("requisitos");
-        for (String codigo : List.of("DOSE", "GRUPO_MINERAL", "DENSIDADE_MINERAL", "N_MANUAL", "P_MANUAL", "K_MANUAL", "FONTE_COMPOSICAO", "CLIMA"))
+        for (String codigo : List.of("DOSE", "GRUPO_MINERAL", "DENSIDADE_MINERAL", "N_MANUAL", "P_MANUAL", "K_MANUAL", "CLIMA"))
             assertThat(requisitos).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo(codigo); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
         assertThat(requisitos).anySatisfy(r -> {
             assertThat(r.path("codigo").asText()).isEqualTo("DOSE");
@@ -98,7 +98,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         var salvo = putOk(caminho(ciclo) + "/documento", token, salvar(doc, 1));
         var amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
         assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("SAZONAL"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
-        assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("ORIGEM_N_VINHACA"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
+        assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("N_VINHACA"); assertThat(r.at("/origem/valor").asText()).isEqualTo("0.38"); });
         ObjectNode corrigido = salvo.path("documento").deepCopy();
         ((ObjectNode) corrigido.at("/etapas/0/entradas/0/esterco")).put("fatorSazonalPercentual", "100");
         ((ObjectNode) corrigido.at("/etapas/0/entradas/1/vinhaca")).put("origemTeorN", "PADRAO_BR");

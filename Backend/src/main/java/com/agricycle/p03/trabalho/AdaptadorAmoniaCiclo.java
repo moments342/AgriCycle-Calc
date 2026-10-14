@@ -83,9 +83,9 @@ class AdaptadorAmoniaCiclo {
             }
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.VINHACA) {
                 vinhacas.add(vinhaca(entrada));
+                var n = FatoresAplicacoes.vinhaca(entrada.vinhaca());
                 aplicacoes.add(origem(etapa, entrada, "VINHACA", "m3/ha direto; L/ha ÷ 1000; mm × 10. Teor de N e TAN normalizados pelo motor.",
-                        null, entrada.vinhaca().origemTeorN(), "PADRAO_BR".equals(entrada.vinhaca().origemTeorN())
-                        ? "amonia/vinhaca.md; default brasileiro 0.38 kg N/m3; amonia-br-v1" : entrada.vinhaca().fonte(), "kg N/m3")); continue;
+                        null, n.manual() ? "MANUAL" : "PADRAO_BR", n.fonte(), "kg N/m3")); continue;
             }
             if (entrada.tipo() != DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL) continue;
             var mineral = entrada.mineral();
@@ -140,13 +140,12 @@ class AdaptadorAmoniaCiclo {
         return new ManureEntrada(grupo, tipo, decimal(entrada.quantidade().valor(), "Quantidade"), unidade, densidade, percentual(esterco.fatorSazonalPercentual(), "Fator sazonal"));
     }
     private VinhacaEntrada vinhaca(DocumentoAgricola.Entrada entrada) {
-        var vinhaca = entrada.vinhaca();
-        boolean manual = "MANUAL".equals(vinhaca.origemTeorN());
+        var n = FatoresAplicacoes.vinhaca(entrada.vinhaca());
         UnidadeAplicacao unidade = switch (entrada.quantidade().unidade()) {
             case "m3/ha" -> UnidadeAplicacao.M3_HA; case "L/ha" -> UnidadeAplicacao.L_HA; case "mm" -> UnidadeAplicacao.MM_LAMINA;
             default -> throw invalido("Vinhaça admite m3/ha, L/ha ou mm de lâmina.");
         };
-        return new VinhacaEntrada(decimal(entrada.quantidade().valor(), "Volume"), unidade, manual ? decimal(vinhaca.nitrogenioTotalKgNM3(), "Teor de N") : null);
+        return new VinhacaEntrada(decimal(entrada.quantidade().valor(), "Volume"), unidade, n.manual() ? n.numero() : null);
     }
 
     static BigDecimal decimal(String valor, String campo) {

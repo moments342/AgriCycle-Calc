@@ -86,7 +86,6 @@ class RequisitosNitrogenioCiclo {
             var dados = e.esterco();
             c.numero("N_TOTAL_ESTERCO", "Nitrogênio total do esterco", "esterco.percentualN", dados == null ? null : dados.percentualN(), "%", false, new BigDecimal("100"),
                     "Composição de N total; TAN de Amônia não substitui este teor.");
-            c.texto("FONTE_N_TOTAL", "Fonte do N total do esterco", "esterco.fonte", dados == null ? null : dados.fonte(), "Fonte da composição de N total, informada uma vez.");
             if (Set.of("L/ha", "m3/ha").contains(e.quantidade().unidade()))
                 c.numero("DENSIDADE_ESTERCO", "Densidade do esterco", "esterco.densidadeKgM3", dados == null ? null : dados.densidadeKgM3(), "kg/m³", true, null, "Converte a dose em volume para massa antes de aplicar o teor de N total.");
             if (dados != null) try {

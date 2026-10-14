@@ -12,12 +12,12 @@ const contexto: ContextoInventario = {
 };
 
 describe("aplicação agrícola compartilhada", () => {
-  it("permite registrar nitrogênio total do esterco com fonte, separado do TAN", () => {
+  it("permite registrar nitrogênio total do esterco sem exigir citação, separado do TAN", () => {
     const item: EntradaAgricola = { id: "entrada-1", produto: "Esterco bovino", tipo: "FERTILIZANTE_ORGANICO", declaracao: "INFORMADO", quantidade: { valor: "1", unidade: "t/ha", escala: 6 },
       esterco: { grupoAnimal: "CATTLE", tipo: "STAPLE_MANURE", densidadeKgM3: "", fatorSazonalPercentual: "100", percentualN: "5.2", fonte: "Laudo de nitrogênio total" } };
     const html = renderToStaticMarkup(createElement(AplicacaoAgricola, { item, contexto, alterar: () => undefined }));
     expect(html).toContain("N total do esterco (%)");
-    expect(html).toContain("Fonte do N total");
+    expect(html).not.toContain('data-requisito-campo="esterco.fonte"');
     expect(html).toContain("Laudo de nitrogênio total");
   });
 
@@ -28,6 +28,7 @@ describe("aplicação agrícola compartilhada", () => {
     expect(html).toContain("Classificação de CO₂ fóssil");
     expect(html).toContain("Calcário dolomítico");
     expect(html).toContain("Laudo de calagem");
-    expect(html).toContain("não adicione outra entrada para o mesmo produto");
+    expect(html).not.toContain('data-requisito-campo="co2Fossil.fonte"');
+    expect(html).toContain("Ajuda sobre Classificação de CO₂ fóssil");
   });
 });

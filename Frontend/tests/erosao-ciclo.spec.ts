@@ -136,7 +136,6 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await mineral.getByLabel("N (%)", { exact: true }).fill("27");
   await mineral.getByLabel("P₂O₅ (%)", { exact: true }).fill("0");
   await mineral.getByLabel("K₂O (%)", { exact: true }).fill("0");
-  await mineral.getByLabel("Fonte da composição", { exact: true }).fill(fontes.npk);
   await mineral.getByLabel("Quantidade", { exact: true }).fill("300");
   await mineral.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
   for (const [metal, valor] of Object.entries(entradas.mineral))

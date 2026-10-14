@@ -84,7 +84,8 @@ export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
   const ambiente = documento.contextoAmbiental;
   const producaoConvertida = ambiente && "personalizacaoProducao" in ambiente && ambiente.personalizacaoProducao != null;
   const producaoLegada = !producaoConvertida && (ambiente?.fracaoMateriaSecaManual !== undefined || documento.contextoCarbono?.fracaoCarbonoMateriaSeca !== undefined);
-  return (documento.operacoes?.alocacao?.culturas ?? []).some(c => ["diasInformados", "diasPadrao"].some(campo => !c.personalizacao?.camposConvertidos?.includes(campo))) || documento.schemaVersao < 11 || producaoLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
+  const vinhacaLegada = documento.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.tipo === "VINHACA" && !!i.vinhaca && !i.vinhaca.personalizacao?.camposConvertidos?.includes("nitrogenioTotalKgNM3")));
+  return (documento.operacoes?.alocacao?.culturas ?? []).some(c => ["diasInformados", "diasPadrao"].some(campo => !c.personalizacao?.camposConvertidos?.includes(campo))) || documento.schemaVersao < 11 || producaoLegada || vinhacaLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
 }
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
@@ -100,8 +101,8 @@ export type TipoEtapa = keyof typeof etapasAgricolas;
 export const tiposEntrada = { MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico", VINHACA: "Vinhaça", CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", AGUA: "Água", COMBUSTIVEL: "Combustível", OPERACAO: "Operação" };
 export type Mineral = { grupo?: string; densidadeKgM3?: string; composicaoManual?: { percentualN: string; percentualP2o5: string; percentualK2o: string; fonte: string } };
 export type Esterco = { grupoAnimal?: string; tipo?: string; densidadeKgM3?: string; fatorSazonalPercentual?: string; percentualN?: string; fonte?: string };
-export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string };
-export type TipoCo2FossilCiclo = "CALCARIO_NAO_DOLOMITICO" | "CALCARIO_DOLOMITICO" | "UREIA" | "UAN" | "UAS";
+export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string; personalizacao?: PersonalizacaoFatores };
+export type TipoCo2FossilCiclo = "CALCARIO_NAO_DOLOMITICO" | "CALCARIO_DOLOMITICO" | "UREIA" | "UAN" | "UAS" | "NAO_FONTE_CO2_FOSSIL";
 export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string };
 export type PestLciCampo = "AIR" | "FIELD_SOIL_SURFACE" | "LEAF_SURFACE" | "OFF_FIELD_SURFACE" | "LEAF_UPTAKE" | "GROUNDWATER" | "DEGRADATION";
 export type PestLciAgricola = { id: string; substancia: string; cas?: string; fonte?: string; versao?: string; inicial: Partial<Record<PestLciCampo, Medida>>; secundaria: Partial<Record<PestLciCampo, Medida>> };
@@ -172,7 +173,7 @@ export type AplicacaoCo2Normalizada = AplicacaoNitrateNormalizada & {
   classificacao: string; fonteClassificacao: string; quantidadeKg: number; nitrogenioKgHa?: number;
 };
 export type AplicacaoNormalizada = AplicacaoAmoniaNormalizada | AplicacaoNitrateNormalizada | AplicacaoCo2Normalizada;
-export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string; origem?: string };
+export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte?: string | null; origem?: string };
 export type OrigemDependenciaSnapshot = { tipo?: "DEPENDENCIA"; motor: MotorCiclo; versaoMotor?: string; snapshotId?: string;
   unidade?: string; baseTemporal?: string; campo?: string };
 export type OrigemSnapshot = AplicacaoNormalizada | OrigemAmbientalSnapshot | OrigemDependenciaSnapshot | OrigemBiomassaSnapshot;

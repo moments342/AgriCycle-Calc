@@ -146,13 +146,12 @@ class AdaptadorCo2FossilCiclo {
                 if (classificacao.composicao() == null) {
                     if (manual == null || manual.percentualN() == null || manual.percentualN().isBlank()
                             || manual.percentualP2o5() == null || manual.percentualP2o5().isBlank()
-                            || manual.percentualK2o() == null || manual.percentualK2o().isBlank()
-                            || manual.fonte() == null || manual.fonte().isBlank()) {
+                            || manual.percentualK2o() == null || manual.percentualK2o().isBlank()) {
                         throw AdaptadorCarbonoComum.bloquear("Produto de fertilizante classificado manualmente como "
-                                + classificacao.tipo() + " exige composição original manual de N, P2O5, K2O e sua fonte.");
+                                + classificacao.tipo() + " exige composição original manual de N, P2O5 e K2O.");
                     }
                 }
-                if (manual != null) {
+                if (classificacao.composicao() == null && manual != null) {
                     n = fracaoPercentual(manual.percentualN()); p = fracaoPercentual(manual.percentualP2o5()); k = fracaoPercentual(manual.percentualK2o());
                 }
                 String produtoNormalizador = classificacao.composicao() == null ? entrada.produto() : classificacao.produtoCanonico();

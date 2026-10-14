@@ -158,13 +158,13 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("kg");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
   await entrada.getByLabel("Fonte de CO₂ fóssil da aplicação", { exact: true }).selectOption("CALCARIO_NAO_DOLOMITICO");
-  await entrada.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true }).fill("Ficha do corretivo da regressão");
+  await expect(entrada.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true })).toHaveCount(0);
   await entrada.screenshot({ path: testInfo.outputPath(`corretivo-formulario-${testInfo.project.name}.png`) });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "Abrir inventário Safra do Carbono", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true })).toHaveValue("Ficha do corretivo da regressão");
+  await expect(page.getByLabel("Fonte de CO₂ fóssil da aplicação", { exact: true })).toHaveValue("CALCARIO_NAO_DOLOMITICO");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");

@@ -15,7 +15,7 @@ import java.util.Set;
 /** Leitura e classificação puras, compartilhadas pela preparação e pelo diagnóstico. */
 @Component
 class DadosCo2FossilCiclo {
-    static final Set<String> TIPOS = Set.of("CALCARIO_NAO_DOLOMITICO", "CALCARIO_DOLOMITICO", "UREIA", "UAN", "UAS");
+    static final Set<String> TIPOS = Set.of("CALCARIO_NAO_DOLOMITICO", "CALCARIO_DOLOMITICO", "UREIA", "UAN", "UAS", "NAO_FONTE_CO2_FOSSIL");
     private final ObjectMapper json;
     DadosCo2FossilCiclo(ObjectMapper json) { this.json = json; }
     record Classificacao(String tipo, String fonte, String origem, String produtoCanonico,
@@ -37,8 +37,6 @@ class DadosCo2FossilCiclo {
         String tipo = declarado == null || declarado.tipo() == null ? "" : declarado.tipo().strip().toUpperCase(Locale.ROOT);
         if (declarado != null) {
             if (!TIPOS.contains(tipo)) throw AdaptadorCarbonoComum.bloquear("Selecione uma das fontes de CO₂ fóssil disponíveis no formulário.");
-            if (declarado.fonte() == null || declarado.fonte().isBlank())
-                throw AdaptadorCarbonoComum.bloquear("A classificação manual de CO2 fóssil exige sua fonte.");
         }
         if (conhecido != null) {
             if (declarado != null && !conhecido.equals(tipo))
@@ -50,9 +48,10 @@ class DadosCo2FossilCiclo {
         if (declarado == null) {
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL && composicao.isEmpty())
                 throw AdaptadorCarbonoComum.bloquear("O produto " + entrada.produto()
-                        + " não possui uma classificação de CO₂ fóssil salva na Revisão. Informe a classificação e sua fonte.");
+                        + " não possui uma classificação de CO₂ fóssil salva na Revisão. Informe a classificação.");
             return null;
         }
+        if ("NAO_FONTE_CO2_FOSSIL".equals(tipo)) return null;
         // A manual classification is metadata only.  It must not replace an
         // unknown product name with a catalog name and silently import a catalog
         // composition.  If it is a fertilizer, processarEntradas requires the

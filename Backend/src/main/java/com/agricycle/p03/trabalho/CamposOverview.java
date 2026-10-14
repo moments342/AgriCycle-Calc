@@ -41,10 +41,8 @@ public final class CamposOverview {
                 continue;
             }
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.VINHACA) {
-                var dados = entrada.vinhaca();
-                boolean padrao = dados != null && "PADRAO_BR".equals(dados.origemTeorN());
-                String fonte = padrao ? "amonia/vinhaca.md; padrão brasileiro" : dados == null ? "" : Objects.toString(dados.fonte(), "");
-                var teor = padrao ? new BigDecimal("0.38") : dados != null && "MANUAL".equals(dados.origemTeorN()) && !fonte.isBlank() ? decimal(dados.nitrogenioTotalKgNM3()) : null;
+                var n = FatoresAplicacoes.vinhaca(entrada.vinhaca());
+                String fonte = n.fonte(); var teor = n.numero();
                 vinhaca.adicionar(teor, volumeVinhaca(entrada, recorte.areaHa()), new Origem(recorte.talhaoId(), entrada.id(), entrada.produto(), teor == null ? null : teor.stripTrailingZeros().toPlainString(), fonte));
                 continue;
             }
@@ -56,7 +54,6 @@ public final class CamposOverview {
             BigDecimal p = conhecida.isPresent() ? conhecida.get().fracaoP2o5().movePointRight(2) : manual == null ? null : percentual(manual.percentualP2o5());
             BigDecimal k = conhecida.isPresent() ? conhecida.get().fracaoK2o().movePointRight(2) : manual == null ? null : percentual(manual.percentualK2o());
             BigDecimal massa = massaMineral(entrada, recorte.areaHa());
-            if (fonte.isBlank()) massa = null;
             adicionar(nutrientes, "N", n, massa, entrada, recorte.talhaoId(), fonte);
             adicionar(nutrientes, "P2O5", p, massa, entrada, recorte.talhaoId(), fonte);
             adicionar(nutrientes, "K2O", k, massa, entrada, recorte.talhaoId(), fonte);
