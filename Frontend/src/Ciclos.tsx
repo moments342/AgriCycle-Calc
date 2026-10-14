@@ -14,12 +14,12 @@ import { localizarPendencia } from "./pendenciasCiclo";
 import { rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { dataCivil } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
-import { ResiduosCicloForm, ResumoResiduos } from "./ResiduosCiclo";
+import { ResiduosCicloForm, ResumoResiduos, AjudaConsultaResiduos } from "./ResiduosCiclo";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { PhPersonalizado, PhResumo, resolverPh } from "./PhFatores";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { CampoDecimal } from "./CampoDecimal";
-import { PestLciEntrada, ResumoPestLci } from "./PestLciCiclo";
+import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
 import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
@@ -211,6 +211,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     {grupo === "ETAPAS" && <nav className="mt-cycle-manejo" aria-label="Manejo do Ciclo">{manejos.map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "page" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>}
     {somenteLeitura && secao.startsWith("ETAPA") && etapa && <PhPersonalizado nome="pH específico da etapa" escopo="da etapa" solo={etapa.solo} iniciado={!!etapa.solo}
       referencia={resolverPh(contexto)} referencias={etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => ({ ...resolverPh(contexto, null, t.solo), nome: t.nome })) : undefined} alterar={() => undefined} somenteLeitura />}
+    {somenteLeitura && (secao.startsWith("ETAPA") || secao === "CONCLUSAO") && <AjudaConsultaPestLci entradas={documento.etapas.flatMap(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])])} />}
+    {somenteLeitura && (secao === "RESIDUOS" || secao === "CONCLUSAO") && <AjudaConsultaResiduos residuos={documento.residuosSolidos} />}
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={(somenteLeitura && grupo !== "PARAMETROS") || conclusaoPendente}>
       {grupo === "CULTURA" && <><legend>Perfil produtivo</legend><section className="mt-profile-part" aria-label="Cultura e período"><h3>1. Cultura e período</h3><div className="mt-form-grid">
         <label>Nome do Ciclo<input maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
