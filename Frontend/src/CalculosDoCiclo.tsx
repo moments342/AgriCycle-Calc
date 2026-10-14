@@ -61,14 +61,18 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     const acao = r.codigo === "RESULTADO_DERIVADO" ? (r.destino.secao.startsWith("CALCULOS:") ? "Conferir cálculo de origem" : "Corrigir dados de origem") : pendente(r) ? "Preencher" : "Conferir referência";
     const rotulo = r.codigo === "PRODUCAO" ? "Produção total colhida" : r.rotulo;
     const fonte = fonteLegivel(r.origem.fonte);
+    const externo = r.codigo.startsWith("PEST_") || r.codigo.startsWith("RESIDUO_");
     return <li key={r.id} data-requisito-id={r.id}>
       <div><strong>{rotulo}{r.unidade ? ` (${r.unidade})` : ""}</strong>
         {(etapa || entrada || talhao) && <p className="mt-requirement-location">{[etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ")}</p>}
-        <p>{r.motivo}</p><p>Condição: {r.condicao}</p>
-        {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
-        <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p><p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
+        {(!externo || pendente(r)) && <p>{r.motivo}</p>}{!externo && <p>Condição: {r.condicao}</p>}
+        {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{!externo && fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
+        {externo ? <AjudaContextual sobre={rotulo}><p>{r.finalidade}</p><p>Condição: {r.condicao}</p>
+          <p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p><p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
+          <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p>
+        </AjudaContextual> : <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p><p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
           <p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
-          <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>
+          <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>}
       </div>
       {podeNavegar && r.situacao !== "DISPENSADO" && <button className="mt-text" onClick={() => conferir(r)}
         aria-label={`${acao} ${rotulo}`}>{acao}</button>}
@@ -82,10 +86,12 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     {confirmado && erro && <div role="alert"><p>{erro}</p><button onClick={atualizar}>Atualizar consulta</button></div>}
     {atual && <>{dados.somenteLeitura && <p>Somente leitura. {dados.aviso}</p>}
       {dados.calculos.filter(c => c.cobertura === "DISPONIVEL").map(calculo => <article key={calculo.motor} data-calculo={calculo.motor} aria-label={calculo.nome}>
-        <h3 tabIndex={-1}>{calculo.nome}</h3><p>{calculo.finalidade}</p>
+        <h3 tabIndex={-1}>{calculo.nome}</h3>{calculo.motor === "PESTICIDAS_PESTLCI" ? <AjudaContextual sobre="orientação PestLCI">
+          <p>{calculo.finalidade}</p><p>{calculo.motivo}</p><p>Qualquer membro inicial seleciona o par inicial inteiro; os membros não se misturam. Dose e produto não multiplicam os vetores.</p>
+        </AjudaContextual> : <p>{calculo.finalidade}</p>}
         <p><strong>{calculo.aplicabilidade === "NAO_APLICAVEL" ? "Não aplicável aos dados salvos deste Ciclo." : calculo.situacaoDados !== "SUFICIENTES" ? "Requisitos pendentes para este cálculo" : calculo.requisitos.some(r => r.situacao === "FORNECEDOR_SEM_ESCOPO") ? "Dados informados; falta um resultado de origem para esta área." : "Requisitos de dados atendidos nesta consulta."}</strong></p>
         {calculo.aplicabilidade !== "NAO_APLICAVEL" && calculo.situacaoDados === "SUFICIENTES" && <p>Dados suficientes não garantem um resultado. Confira a situação abaixo{podeNavegar ? "; ao concluir o Ciclo, o sistema tentará executar os cálculos aplicáveis." : "."}</p>}
-        <p>Resultado: {resultados[calculo.situacaoResultado] || "consulte a prévia"}.</p>{calculo.motor === "BIOMASSA_QUEIMADA" ? <AjudaContextual sobre="bases e consumidores da queima">{calculo.motivo}</AjudaContextual> : <p>{calculo.motivo}</p>}
+        <p>Resultado: {resultados[calculo.situacaoResultado] || "consulte a prévia"}.</p>{calculo.motor === "BIOMASSA_QUEIMADA" ? <AjudaContextual sobre="bases e consumidores da queima">{calculo.motivo}</AjudaContextual> : calculo.motor !== "PESTICIDAS_PESTLCI" && <p>{calculo.motivo}</p>}
         {!!calculo.consumidores.length && <p>O resultado de {calculo.nome} alimenta {calculo.consumidores.map(c => nomes[c] || c).join(" e ")} na conclusão.</p>}
         <ul className="mt-requirement-list">{calculo.requisitos.filter(r => pendente(r) && r.codigo !== "RESULTADO_DERIVADO").map(requisito)}</ul>
         {calculo.requisitos.some(r => r.codigo === "RESULTADO_DERIVADO") && <section aria-label={`Dependências de ${calculo.nome}`}>
@@ -100,9 +106,10 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
       </article>)}
       <section aria-label="Orientação das declarações de resíduos" className="mt-declaration-guidance">
         <h3>Declarações de resíduos sólidos</h3>
-        <p>Registros declarativos, sem motor ou snapshot de cálculo. A natureza informada determina a projeção direta na prévia.</p>
         {dados.declaracoes.map(d => <article key={d.tipo} data-declaracao={d.tipo} aria-label={d.nome}>
-          <h4>{d.nome}</h4><p>{d.motivo}</p>
+          <h4>{d.nome}</h4><AjudaContextual sobre="orientação dos resíduos sólidos">
+            <p>Registros declarativos, sem motor ou snapshot de cálculo. A natureza informada determina a projeção direta na prévia.</p><p>{d.motivo}</p>
+          </AjudaContextual>
           {d.cobertura === "DISPONIVEL" && <>
             <p><strong>{d.situacaoDados === "SUFICIENTES" ? "Requisitos das declarações atendidos nesta consulta." : "Requisitos pendentes nas declarações"}</strong></p>
             <p>Forma de projeção: {d.formaProjecao === "DIRETA_DECLARADA" ? "quantidades aplicadas ao solo são declaradas diretamente; demais destinos ficam separados" : "sem projeção ambiental; nenhuma contribuição zero é criada"}.</p>

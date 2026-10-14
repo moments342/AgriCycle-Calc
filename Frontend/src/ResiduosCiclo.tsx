@@ -3,9 +3,18 @@ import type { ContextoInventario } from "./trabalhoApi";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
 import { useRef } from "react";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
+import { AjudaContextual } from "./AjudaContextual";
 
 const naturezas = { APLICADO_AO_SOLO: "Aplicado ao solo", GERADO_PARA_DESTINO: "Gerado para outro destino" };
 const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
+
+export function AjudaConsultaResiduos({ residuos }: { residuos?: ResiduoSolido[] }) {
+  return <AjudaContextual sobre="consulta das declarações de resíduos sólidos">
+    <p>Nome livre e quantidade positiva em kg/ha. A natureza explícita determina a projeção: aplicado ao solo é contribuição declarada; gerado para outro destino fica fora dos totais, sem motor ou snapshot. Destino e observação não determinam natureza.</p>
+    <p>Cada declaração mantém identidade própria. O perfil legado admite cinco posições.</p>
+    {residuos?.map((r, i) => <p key={r.id}>Resíduo {i + 1}: referência {r.versaoReferencia}.</p>)}
+  </AjudaContextual>;
+}
 
 export function ResiduosCicloForm({ documento, contexto, alterar }: {
   documento: DocumentoAgricola; contexto: ContextoInventario; alterar: (documento: DocumentoAgricola) => void;
@@ -15,9 +24,11 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
   const atualizar = (residuosSolidos: ResiduoSolido[]) => alterar({ ...documento, schemaVersao: Math.max(10, documento.schemaVersao), residuosSolidos });
   const editar = (id: string, mudanca: Partial<ResiduoSolido>) => atualizar(residuos.map(r => r.id === id ? { ...r, ...mudanca } : r));
   return <section className="mt-residuos" aria-label="Declarações de resíduos sólidos">
-    <p>Informe o nome e a quantidade de cada resíduo por hectare do Ciclo. A quantidade aplicada ao solo entra diretamente nos resultados, sem fator de emissão.</p>
-    <p>Resíduos gerados para outro destino ficam registrados separadamente, fora dos totais ambientais.</p>
-    <p>Use um nome livre e quantidade maior que zero. Cada declaração tem identidade própria, mesmo com nomes iguais. O perfil legado tem cinco posições; excedê-las limita apenas esse perfil, preservando todas as declarações.</p>
+    <AjudaContextual sobre="declarações de resíduos sólidos">
+      <p>Informe o nome e a quantidade de cada resíduo por hectare do Ciclo. A quantidade aplicada ao solo entra diretamente nos resultados, sem fator de emissão.</p>
+      <p>Resíduos gerados para outro destino ficam registrados separadamente, fora dos totais ambientais.</p>
+      <p>Use um nome livre e quantidade maior que zero. Cada declaração tem identidade própria, mesmo com nomes iguais. O perfil legado tem cinco posições; excedê-las limita apenas esse perfil, preservando todas as declarações.</p>
+    </AjudaContextual>
     {!residuos.length && <p>Nenhum resíduo declarado.</p>}
     {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id} data-entrada-id={r.id}>
       <h3 className="mt-residue-title">Resíduo {i + 1}</h3><div className="mt-form-grid">
@@ -29,7 +40,9 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
         <label>Tratamento ou destino<input data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
         <label className="mt-wide">Observação<textarea data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
       </div>
-      <p data-requisito-campo="versaoReferencia" tabIndex={-1}>Referência da declaração: {r.versaoReferencia}. Esta referência acompanha o registro salvo e pode ser conferida antes de criar uma nova declaração.</p>
+      <div data-requisito-campo="versaoReferencia" tabIndex={-1}><AjudaContextual sobre={`referência da declaração ${i + 1}`}>
+        <p>Referência da declaração: {r.versaoReferencia}. Esta referência acompanha o registro salvo e pode ser conferida antes de criar uma nova declaração.</p>
+      </AjudaContextual></div>
       {r.natureza && <p>{r.natureza === "APLICADO_AO_SOLO" ? "A quantidade declarada será projetada em solo agrícola." : "Sem projeção ambiental: esta declaração não entra nos totais."}</p>}
       <ConfirmarRemocao rotulo={`Remover resíduo ${i + 1}`} confirmacao="Confirmar remoção do resíduo" focoAposRemover={adicionarRef}
         descricao={`O resíduo “${r.tipoResiduo || `Resíduo ${i + 1}`}”, sua quantidade e seu destino serão retirados deste rascunho. A remoção será salva automaticamente.`}

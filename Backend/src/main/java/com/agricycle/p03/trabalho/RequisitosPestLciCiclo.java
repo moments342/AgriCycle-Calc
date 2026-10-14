@@ -54,7 +54,7 @@ class RequisitosPestLciCiclo {
         boolean naoOcorreu = !etapas.isEmpty() && etapas.stream().allMatch(this::naoOcorrenciaDeclarada) && itens.stream().noneMatch(Requisito::pendente);
         return new Avaliacao(naoOcorreu ? "NAO_APLICAVEL" : informado ? "APLICAVEL" : "INDETERMINADA",
                 naoOcorreu ? "Não ocorrência declarada; nenhum resultado zero é inventado."
-                        : "Resultados externos manuais em kg/ha. Inicial e secundário não são somados; produto e dose são metadados. Fonte, CAS e versão documentam a origem, sem criar nova exigência agrícola.", List.copyOf(itens));
+                        : "Resultados externos manuais em kg/ha. Inicial e secundário não são somados; produto e dose são metadados. CAS e versão identificam o resultado externo.", List.copyOf(itens));
     }
     private boolean naoOcorrenciaDeclarada(Etapa etapa) {
         if (etapa.declaracao() == Declaracao.NAO_OCORREU) return true;
@@ -89,7 +89,6 @@ class RequisitosPestLciCiclo {
                 var s = PreparacaoPestLciCiclo.selecionar(r);
                 String prefixo = "pestLci:" + r.id() + ".";
                 campo(itens, etapa.id(), entrada.id(), talhao, "PEST_SUBSTANCIA", "Substância PestLCI", prefixo + "substancia", r.substancia(), false, "Identifique a substância deste resultado externo.", r.fonte());
-                campo(itens, etapa.id(), entrada.id(), talhao, "PEST_FONTE", "Fonte dos resultados PestLCI", prefixo + "fonte", r.fonte(), true, "Registre a referência externa quando disponível; fonte vazia não impede a execução já existente.", r.fonte());
                 campo(itens, etapa.id(), entrada.id(), talhao, "PEST_CAS", "CAS da substância (opcional)", prefixo + "cas", r.cas(), true, "Identificador opcional da substância.", r.fonte());
                 campo(itens, etapa.id(), entrada.id(), talhao, "PEST_VERSAO", "Versão informada do PestLCI", prefixo + "versao", r.versao(), true, "Identifique a versão externa quando conhecida; não modifica a versão do executor.", r.fonte());
                 for (var grupo : List.of("inicial", "secundaria")) for (var c : PestLciAgricola.Campo.values()) {

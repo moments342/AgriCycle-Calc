@@ -54,7 +54,13 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await page.getByRole("button", { name: "Adicionar substância", exact: true }).click();
   const registro = page.getByRole("region", { name: "Resultado PestLCI 1", exact: true });
   await registro.getByLabel("Substância", { exact: true }).fill("Glifosato");
-  await registro.getByLabel("Fonte dos resultados", { exact: true }).fill("Embrapa Documentos 132, figura 16, p. 27");
+  await expect(registro.getByLabel("Fonte dos resultados", { exact: true })).toHaveCount(0);
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre resultados externos PestLCI", exact: true });
+  await expect(ajuda).toHaveAttribute("aria-expanded", "false");
+  await ajuda.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: resultados externos PestLCI", exact: true })).toContainText("par inicial inteiro");
+  await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
+  await expect(ajuda).toHaveAttribute("aria-expanded", "false");
   await registro.getByLabel("Versão informada", { exact: true }).fill("Consensus 1.0");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
@@ -84,13 +90,20 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await expect(destinos).toContainText("0,003553898779 kg/ha");
   await expect(destinos).toContainText("Água superficial");
   await expect(destinos).toContainText("0,000045743553 kg/ha");
-  await resultado.getByText("Conferir projeções da referência", { exact: true }).click();
+  await resultado.getByRole("button", { name: "Ajuda sobre projeções da referência de Glifosato", exact: true }).click();
   await expect(resultado).toContainText("pH do solo");
   await expect(resultado).not.toContainText("BR - LCI!");
   await expect(page.getByRole("region", { name: "Bloqueios da publicação" }).getByText(/PestLCI/)).toHaveCount(0);
   await resultado.screenshot({ path: testInfo.outputPath("pestlci-resultado.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre consulta dos resultados externos PestLCI", exact: true });
+  await expect(ajudaConsulta).toBeEnabled(); await ajudaConsulta.click();
+  await expect(page.getByRole("region", { name: "Ajuda: consulta dos resultados externos PestLCI", exact: true })).toContainText("Dose e produto");
+  await expect(registro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toBeDisabled();
 });
 
 test("corrige valor rejeitado e preserva zero inicial entre várias substâncias", async ({ page, request }) => {

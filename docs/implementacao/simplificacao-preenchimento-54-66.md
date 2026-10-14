@@ -25,9 +25,9 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | #60 — taxa externa LUC | #54 | Integrado em `ff71d36` | [7 critérios e validações](issue-60.md); 41 HTTP/H2, união final 29 e package; frontend 141/build; browser 24/24 nas três larguras |
 | #61 — queima | #54 | Integrado em `7e3fb01` | [8 critérios e validações](issue-61.md); full 556/557, literal legado corrigido/focal 41/41, união 9/9 e package; frontend 141/build; browser 18/18 |
 | #62 — operações e combustíveis | #54 | Integrado em `fc651cd` | [8 critérios e validações](issue-62.md); união 102 HTTP, duas expectativas corrigidas e focal 26/26; frontend 141/build/package; browser 24 cenários distintos nas três larguras |
-| #63 — PestLCI e resíduos | #54 | Em implementação isolada | Pendente |
+| #63 — PestLCI e resíduos | #54 | Integrado em `59dd40d` | [9 critérios e validações](issue-63.md); 113 HTTP focais distintos, união 11/11; frontend 141/build; browser 18 únicos e duas reconfirmações pós-conflito |
 | #64 — Cálculos anteriores | #54 | Em implementação isolada | Pendente |
-| #65 — preparação da entrega | #54 | Disponível na fronteira | Pendente |
+| #65 — preparação da entrega | #54 | Em implementação isolada | Pendente |
 | #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Aguardando predecessores | Pendente |
 
 ## Baseline executado
