@@ -51,19 +51,14 @@ class RequisitosCarbonoCiclo {
         var c = new Coleta(itens, "LUC_BRLUC", "PARAMETROS", null, null, null);
         var luc = doc.contextoCarbono() == null ? null : doc.contextoCarbono().lucBrluc();
         var taxa = luc == null ? null : luc.taxa();
-        var numero = c.numero("TAXA_LUC", "Taxa anual de LUC", "lucBrluc.taxa", taxa == null ? "" : taxa.valor(), "tCO₂/ha/ano", false, null,
-                "Taxa externa anual; ausência não é zero e não se estima pela região ou duração do Ciclo");
-        if (taxa != null) {
-            c.unidade("UNIDADE_LUC", "Unidade da taxa anual de LUC", "lucBrluc.taxa.unidade", taxa.unidade(), Set.of("tCO2/ha/ano", "t CO2/ha/ano"));
-            if (numero != null && numero.scale() > taxa.escala()) c.item("PRECISAO_LUC", "Precisão da taxa anual de LUC", "lucBrluc.taxa", taxa.unidade(),
-                    "Escala declarada na medida", "INVALIDO", "Confira as casas decimais da taxa.", "MANUAL", taxa.valor(), "Documento do Ciclo");
-        }
-        if (positivo(numero)) {
-            c.texto("FONTE_LUC", "Fonte da taxa anual de LUC", "lucBrluc.fonteLuc", luc.fonteLuc(), "Taxa positiva exige fonte externa");
+        var decisao = DadosLucBrlucCiclo.taxa(taxa);
+        var numero = decisao.valor();
+        c.item("TAXA_LUC", "Taxa anual de LUC", "lucBrluc.taxa", "tCO₂/ha/ano", "Taxa externa anual; ausência não é zero", decisao.disponibilidade(), decisao.motivo(), "MANUAL", taxa == null ? "" : taxa.valor(), "Documento do Ciclo");
+        if (decisao.positiva()) {
             c.texto("PERIODO_LUC", "Período de referência BRLUC", "lucBrluc.periodoBrluc", luc.periodoBrluc(), "Período da referência externa, não duração do Ciclo");
             c.texto("PRODUTO_LUC", "Produto agrícola da referência LUC", "lucBrluc.produtoAgricola", luc.produtoAgricola(), "Taxa positiva exige produto da referência");
             c.texto("GEOGRAFIA_LUC", "Geografia da referência BRLUC", "lucBrluc.geografiaBrluc", luc.geografiaBrluc(), "Taxa positiva exige geografia da referência");
-        } else c.item("METADADOS_LUC", "Referência da taxa LUC", "lucBrluc.fonteLuc", "", "Metadados obrigatórios somente para taxa positiva",
+        } else c.item("METADADOS_LUC", "Dados de interpretação da taxa LUC", "lucBrluc.taxa", "", "Metadados obrigatórios somente para taxa positiva",
                 numero != null ? "DISPENSADO" : "CONDICIONAL", "A taxa zero explícita é válida; os metadados preenchidos permanecem preservados.", "MANUAL", "", "Documento do Ciclo");
         return new Avaliacao(numero == null ? "INDETERMINADA" : "APLICAVEL", "Taxa BRLUC obtida externamente. Base anual integral, sem rateio pelos dias do Ciclo.", List.copyOf(itens));
     }

@@ -301,11 +301,10 @@ function ResumoLucBrluc({ resultado }: { resultado: LucBrlucResultado }) {
     <div><dt>Emissão por área e ano</dt><dd>{numero(resultado.co2LucKgHaAno)} kg CO₂/ha/ano</dd></div>
     <div><dt>Emissão anual do Ciclo</dt><dd>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano</dd></div>
     <div><dt>Emissão anual por tonelada</dt><dd>{numero(resultado.porToneladaKgCo2)} kg CO₂/t/ano</dd></div>
-    <div><dt>Fonte</dt><dd>{resultado.fonteLuc || (taxaZero ? "Não exigida para taxa zero" : "Fonte pendente")}</dd></div>
     <div><dt>Período BRLUC</dt><dd>{resultado.periodoBrluc || (taxaZero ? "Não exigido para taxa zero" : "Período pendente")}</dd></div>
     <div><dt>Produto agrícola</dt><dd>{resultado.produtoAgricola || (taxaZero ? "Não exigido para taxa zero" : "Produto pendente")}</dd></div>
     <div><dt>Geografia</dt><dd>{resultado.geografiaBrluc || (taxaZero ? "Não exigida para taxa zero" : "Geografia pendente")}</dd></div>
-  </dl><DetalhesLucBrluc detalhes={resultado.detalhes} alertas={resultado.alertas} taxaZero={taxaZero} /></>;
+  </dl>{!!resultado.fonteLuc && <details><summary>Referência histórica da taxa</summary><p>{resultado.fonteLuc}</p></details>}<DetalhesLucBrluc detalhes={resultado.detalhes} alertas={resultado.alertas} taxaZero={taxaZero} /></>;
 }
 
 function DetalhesCarbono({ detalhes, alertas }: { detalhes?: CarbonUptakeResultado["detalhes"]; alertas?: string[] }) {

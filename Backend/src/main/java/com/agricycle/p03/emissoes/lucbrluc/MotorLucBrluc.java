@@ -29,7 +29,6 @@ public class MotorLucBrluc {
         );
 
         if (emissaoLucTco2HaAno.compareTo(LucBrlucMath.ZERO) > 0) {
-            exigirTexto(entrada.fonteLuc(), "fonteLuc");
             exigirTexto(entrada.periodoBrluc(), "periodoBrluc");
             exigirTexto(entrada.produtoAgricola(), "produtoAgricola");
             exigirTexto(entrada.geografiaBrluc(), "geografiaBrluc");

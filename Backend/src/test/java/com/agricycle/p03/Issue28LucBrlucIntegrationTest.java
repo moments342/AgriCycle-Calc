@@ -66,7 +66,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"fonteLuc", "periodoBrluc", "produtoAgricola", "geografiaBrluc"})
+    @ValueSource(strings = {"periodoBrluc", "produtoAgricola", "geografiaBrluc"})
     void taxaPositivaSemCadaMetadadoObrigatorioNaoProduzSnapshotNemSubtotal(String campo) throws Exception {
         var caso = preparar();
         var luc = caso.documento().putObject("contextoCarbono").putObject("lucBrluc");
