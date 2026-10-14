@@ -2,6 +2,16 @@
 
 Status: entendimento de dominio confirmado para o issue #14.
 
+## Contextualização do preenchimento em 13/10/2026
+
+O corpo abaixo preserva as decisões e os exemplos do #14. Para preenchimento e personalização correntes, a [spec de simplificação](simplificacao-preenchimento-fatores-personalizados.md) e a [matriz integrada #54–#65](../implementacao/matriz-fatores-personalizados.md) substituem as antigas exigências de citação e a precedência baseada apenas na existência de um ajuste.
+
+Modo do bloco, seleção e valores/unidades guardados são distintos. Somente ajustes selecionados em blocos ativos participam da precedência suportada pelo campo; desativar um ajuste local herda o nível aplicável acima e preserva seu registro. Ajuste ativo vazio/inválido permanece pendente, e Voltar ao automático remove somente sua seleção. Dados necessários sem referência continuam acessíveis com o modo desligado, sem consumir backups inativos. A medição ativa de erosão, inclusive zero, prevalece; a estimativa usa referências válidas sem confirmação regional adicional. Zero conserva a regra particular de cada dado.
+
+Fonte territorial, condição climática explícita, classificação de CO₂, modelo, unidade/base e período continuam escolhas de cálculo, distintas de citação textual. Fontes históricas permanecem preservadas, sem bibliografia nova exigida. Escopos e isolamento continuam válidos: bloco consolidado não utiliza ajustes de Talhão. Documento 11/contexto 2 convertem famílias explicitamente, inclusive famílias ainda não convertidas nessa mesma versão, sem migrar oficial ou concluído por consulta.
+
+A expressão “Revisões novas usam os catálogos correntes”, no contrato original, aplica-se à criação sem origem. Cópia/correção conserva o retrato, os catálogos e os ajustes ativos/inativos da origem; a adoção posterior de contexto continua explícita e não copia resultados como atuais.
+
 ## Objetivo
 
 Este documento define o contrato persistente necessario para derivar banco de dados, API, autorizacao, autosave, retomada, calculo, resultados e revisoes do novo fluxo de inventario. Ele separa o trabalho agricola progressivo dos contratos tecnicos dos motores e nao altera nenhuma formula.

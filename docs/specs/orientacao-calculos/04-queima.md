@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:04-queima -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo preservam a orientação original. A [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026) retiram a citação dos requisitos; a ocorrência agrícola continua registrada uma vez, com área, massa seca, tipo de resíduo, categoria e cobertura territorial reais.
+
+A [entrega #61](../../implementacao/issue-61.md) conserva Não ocorreu explícito, a exigência de área positiva para ocorrência Informada, referências existentes e fontes históricas consultáveis. Não foi criado controle para editar fatores de queima. Ajuda não altera a ocorrência; identidades, bases temporais, recortes e consumidores continuam, incluindo a distinção entre NOx de biomassa e NO₂.
+
 ## What to build
 
 Como Assistente técnico, quero declarar corretamente se houve queima, saber quais dados faltam em cada recorte e entender os cálculos afetados pela mesma ocorrência.

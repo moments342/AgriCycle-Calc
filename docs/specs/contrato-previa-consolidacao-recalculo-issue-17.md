@@ -2,6 +2,14 @@
 
 Status: entendimento de dominio confirmado para o issue #17.
 
+## Contextualização da atualidade em 13/10/2026
+
+O corpo abaixo preserva o contrato original do #17. A [spec de simplificação](simplificacao-preenchimento-fatores-personalizados.md) e a [matriz integrada #54–#65](../implementacao/matriz-fatores-personalizados.md) refinam “corresponde integralmente ao Documento agrícola”: a correspondência é com a projeção efetivamente consumida por cada motor, incluindo valores, unidades/bases, escolhas, origens, referências, versões de adaptador/motor/grafo e dependências relevantes.
+
+Citações descritivas sem efeito, consulta de ajuda e valores guardados inativos não invalidam resultados. Ativar/desativar, selecionar/deselecionar ou editar um ajuste invalida consumidores e dependentes somente quando muda a decisão efetivamente consumida; ativar sem seleção conserva referências. Ajuste ativo vazio permanece pendente, sem substituição silenciosa. Diagnóstico, preparação, resumo e assinatura usam a mesma resolução por família, respeitando herança territorial e sem inventar referências.
+
+As regras de recálculo mínimo, versões obrigatórias, falhas independentes, recortes obrigatórios, contribuição numérica mínima e prévia permanecem. Compatibilidade de assinatura não torna rascunho elegível para a prévia. Oficial e Snapshots históricos não são reescritos; cópia/correção conserva contexto e catálogos originais e não leva resultados como atuais. Salvar e consultar requisitos/ajuda continuam sem executar motores. As antigas pendências exclusivamente por citação não são requisitos novos de conclusão ou finalização.
+
 ## Objetivo
 
 Este documento define quando um Ciclo pode ser concluido, como os motores aplicaveis sao executados, quando um resultado deixa de ser atual, como ocorre o recalculo e quais dados entram na Previa e no Resultado consolidado do Inventario. O criterio central e simples: nenhum resultado produzido com dados anteriores pode ser apresentado como atual.

@@ -2,6 +2,14 @@
 
 Planejamento de implementação solicitado em 26/09/2026. Base examinada: `b019e1e6048e0197aad440cd6c21d3f0eb17ff2e`. Este documento especifica trabalho futuro; não declara funcionalidades implementadas nem testes executados nesta entrega.
 
+## Contrato corrente de preenchimento — 13/10/2026
+
+O planejamento, os critérios e o estado de tracker abaixo são registros de 26/09/2026. A [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md) e a [matriz #54–#65](../../implementacao/matriz-fatores-personalizados.md) substituem suas cláusulas de citação exigida e confirmação regional de erosão. As sete páginas recebem notas por família; seus checklists, exemplos e evidências originais não são reescritos como verificações da simplificação.
+
+A orientação corrente não oferece citação como input, pendência, contador ou tarefa. Referências técnicas e fontes textuais antigas ficam em consulta secundária. Unidade/base, condição de obrigatoriedade, origem territorial, classificação, modelo, período, consumidores e destino de preenchimento continuam explícitos. Os fatores usados são os efetivos: referências válidas automáticas ou ajustes selecionados em blocos ativos, conforme a precedência por campo. Desativar preserva valores/seleção e herda o nível aplicável; ajuste ativo vazio fica pendente. Dados necessários sem referência permanecem acessíveis, sem backup inativo consumido ou zero inventado.
+
+Ajuda explicativa usa `?` por clique/toque/teclado, com nome contextual, Escape e retorno de foco, inclusive em consulta somente leitura. Rótulos, unidades, erros, avisos de ação e salvamento permanecem visíveis. Diagnóstico, resumo, preparação e assinatura usam a mesma resolução; ajuda, citação descritiva e backups inativos não alteram atualidade. Consultar/navegar continua sem executar motores nem adotar catálogos novos. Fórmulas, métodos, congelamento, recortes, falhas independentes, contribuição mínima, permissões e limites científicos permanecem.
+
 ## Objetivo
 
 O Assistente técnico deve entender quais dados alimentam cada cálculo, quais já existem, quais faltam, por que são necessários e onde preenchê-los. O sistema continua recebendo dados agrícolas compartilhados, calculando somente nos comandos existentes e preservando as fórmulas, o contexto congelado e o histórico.

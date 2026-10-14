@@ -1,5 +1,9 @@
 # Resultados derivam de contribuicoes canonicas versionadas
 
+## Contextualização em 13/10/2026
+
+A [spec de simplificação](../specs/simplificacao-preenchimento-fatores-personalizados.md) retira a cobrança de citação textual sem retirar proveniência técnica, autoria, escopo, referências/versões e fontes históricas. “Fonte de verdade” abaixo significa autoridade das contribuições, não bibliografia obrigatória. Resolução efetiva e atualidade seguem a [matriz integrada](../implementacao/matriz-fatores-personalizados.md); unidade/base, direção, normalização, mínimo numérico e os limites científicos do mapeamento permanecem. A [ADR 0029](0029-residuos-mantem-declaracao-livre-da-planilha.md) supera a identidade catalogada de resíduos do corpo original: declarações livres mantêm identidade própria, sem categoria Outro especial, motor/Snapshot fictício ou zero ambiental para ausência de projeção. Esta nota não declara exportador PDF/ICV disponível.
+
 Os contratos heterogeneos dos motores nao sao agregados diretamente. Cada sucesso e cada dado ambiental declarado sao adaptados para Contribuicoes de resultado versionadas, com identidade dimensional, base temporal, valor absoluto, referencia de normalizacao, proveniencia e versao do mapeamento; o resultado bruto permanece preservado no Snapshot como evidencia e detalhamento. A identidade individual combina a origem exata do resultado com a versao do catalogo e marca cada folha como canonica ou diagnostica, impedindo que total e componentes sejam projetados duas vezes.
 
 Quantidades absolutas sao agrupadas somente quando coincidem codigo e versao semantica do fluxo, tipo, substancia, Regiao, compartimento, subcompartimento, direcao, unidade canonica e base temporal. Bases anuais, de evento e de Ciclo nao sao somadas nem rateadas automaticamente; temporalidade indeterminada impede a publicacao. Motor, Snapshot, Ciclo e Talhao permanecem como proveniencia ou filtro.

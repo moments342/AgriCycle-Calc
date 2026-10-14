@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:06-operacoes -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo preservam a orientação original. A [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026) retiram citações de inputs, requisitos, contadores e resumos, mantendo fontes históricas em consulta secundária.
+
+A [entrega #62](../../implementacao/issue-62.md) conserva consumo/unidade, combustível, fração de biodiesel, Tier e alocação; L/h exige rendimento. O texto histórico “horas/potência quando exigidas” não autoriza novos campos: o caminho implementado usa consumo/rendimento, sem potência ou horas separadas. Somente substituições de dias já admitidas recebem personalização por cultura da alocação avançada. Referências de emissão/densidade, método Diesel BX, bases e contribuições permanecem; ajuda e backups inativos não alteram resultados.
+
 ## What to build
 
 Como Assistente técnico, quero saber quais dados são necessários para o modo de operações escolhido e como a alocação interfere no resultado, sem repetir consumo nem misturar métodos.
