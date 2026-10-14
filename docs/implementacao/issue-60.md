@@ -34,7 +34,9 @@ Oráculos literais independentes: taxa `1.25`, área `2 ha`, produção `6 t`, C
 - Red do componente público existente: ainda aparecia o editor de fonte; green removeu o input e disponibilizou ajuda.
 - Frontend: **141 testes em 28 arquivos verdes**; `npm run build` verde. Detector Impeccable executado sobre as três superfícies editadas: lista vazia de alertas. O build mantém o aviso existente de chunk acima de 500 kB.
 - Backend: **41 testes verdes**, sem falhas/erros/skips, em `Issue60LucIntegrationTest` (6), `Issue28LucBrlucIntegrationTest` (13), `RequisitosCarbonoIntegrationTest` (12), `MotorLucBrlucTest` (4) e `CalculosAnterioresIntegrationTest` (6). `mvn … package` verde na mesma rodada, em H2 descartável.
-- Navegador: contagens finais serão registradas após a integração do #57 e a rodada com lease exclusiva.
+- União com #57 (`9d6a9e3`, depois incremento documental `0c63ea3`): **29 testes HTTP/H2 verdes** — #60 (6), #57 (11), requisitos de carbono (12) — e package verde. Frontend pós-união: **141/141 e build verdes**. O tratamento compartilhado de fonte histórica `null` da prévia veio da #57 e foi preservado.
+- Chrome real: **24/24 percursos verdes** em 1440×1000, 768×1024 e 390×844: `luc-simplificado` (6), `carbono-ciclo` (9) e `requisitos-carbono` (9). Cobrem vazio/negativo/precisão inválida salváveis, dados reais faltantes com foco, taxa válida sem citação até 2500 kg/ano, zero, clique/toque/teclado/Escape/foco, recarga e consulta Administrador sem mutação. Todos os cenários pertinentes verificam ausência de rolagem horizontal global. Capturas existentes de formulário nas três larguras, ajuda readonly mobile e resultado desktop foram inspecionadas em uma rodada; nenhum ajuste adicional foi necessário.
+- Starter encerrado ao final do Playwright; verificação escalada de listeners com `ErrorAction Stop` confirmou **0** nas portas 18081/15173 ao liberar a lease.
 
 Logs e capturas: `.scratch/simplificacao-execucao/60/` no checkout principal. Maven e starter E2E são sequenciais no mesmo target. Dependências frontend usam junction para o `node_modules` principal; a limpeza futura deve remover somente o vínculo.
 

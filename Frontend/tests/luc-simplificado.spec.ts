@@ -28,6 +28,7 @@ async function preparar(request: APIRequestContext, zero = false) {
 }
 
 test("taxa externa visível sem citação, pendência com foco, ajuda acessível e resultado anual", async ({ page, request }, info) => {
+  const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
   const { token, ciclo, headers, nomeInv } = await preparar(request);
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token);
   await page.goto("/"); await page.getByRole("button", { name: `Abrir inventário ${nomeInv}`, exact: true }).click();
@@ -39,6 +40,13 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await expect(page.getByLabel("Geografia da referência BRLUC", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Fonte da taxa anual de LUC", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).toHaveCount(0);
+  const taxa = page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true });
+  await taxa.fill(""); await expect(taxa).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Taxa anual de LUC (tCO₂/ha/ano): Informe a taxa externa anual; ausência não equivale a zero.", { exact: true })).toBeVisible();
+  await taxa.fill("-1"); await expect(taxa).toHaveAttribute("aria-invalid", "true");
+  await taxa.fill("1,2500001"); await expect(taxa).toHaveAttribute("aria-invalid", "true");
+  await expect.poll(async () => (await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json()).documento.contextoCarbono.lucBrluc.taxa.valor).toBe("1.2500001");
+  await taxa.fill("1,25"); await expect(taxa).not.toHaveAttribute("aria-invalid", "true");
   const ajuda = page.getByRole("button", { name: "Ajuda sobre Taxa externa de mudança de uso da terra", exact: true });
   await ajuda.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: Taxa externa de mudança de uso da terra", exact: true })).toContainText("Zero");
@@ -65,9 +73,11 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await resultado.screenshot({ path: info.outputPath("luc-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
   expect(lotes[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(2500);
+  expect(erros).toEqual([]);
 });
 
 test("zero sem metadados conserva consulta e ajuda em somente leitura", async ({ page, request }, info) => {
+  const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
   const { token, admin, ciclo, inv, headers, nomeInv } = await preparar(request, true);
   const revisao = await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}`, { headers })).json();
   await post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: revisao.versao, chaveIdempotente: randomUUID() }, token);
@@ -87,4 +97,5 @@ test("zero sem metadados conserva consulta e ajuda em somente leitura", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json()).toEqual(antes);
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual(historico);
+  expect(erros).toEqual([]);
 });
