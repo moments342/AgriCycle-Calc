@@ -48,6 +48,10 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await iniciar(page, f.email);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Resíduos sólidos", exact: true }).click();
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre declarações de resíduos sólidos", exact: true });
+  await expect(ajuda).toHaveAttribute("aria-expanded", "false"); await ajuda.click();
+  await expect(page.getByRole("region", { name: "Ajuda: declarações de resíduos sólidos", exact: true })).toContainText("mesmo com nomes iguais");
+  await page.getByRole("region", { name: "Ajuda: declarações de resíduos sólidos", exact: true }).getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar resíduo", exact: true }).click();
   const registro = page.getByRole("region", { name: "Resíduo 1", exact: true });
   await registro.getByLabel("Tipo de resíduo", { exact: true }).fill("Resíduo declarado livremente");
@@ -61,7 +65,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await expect(registro.getByLabel("Tipo de resíduo", { exact: true })).toHaveValue("Resíduo declarado livremente");
   await expect(registro.getByLabel("Quantidade (kg/ha)", { exact: true })).toHaveValue("12,5");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.screenshot({ path: `../.scratch/issue34-${info.project.name}-cadastro.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath("residuos-cadastro.png"), fullPage: true });
   await concluir(page);
   const projecoes = page.getByRole("region", { name: "Resíduos com projeção", exact: true });
   await expect(projecoes).toContainText("Resíduo declarado livremente");
@@ -69,7 +73,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await expect(projecoes).toContainText("25 kg");
   await expect(projecoes).toContainText("0,004166666667 kg/kg de produto");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.screenshot({ path: `../.scratch/issue34-${info.project.name}-previa.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath("residuos-previa.png"), fullPage: true });
   expect(erros).toEqual([]);
 });
 
@@ -99,11 +103,20 @@ test("corrige quantidade, remove uma declaração e conclui somente com resíduo
   await expect(declaracoes).toContainText("Embalagens");
   await expect(declaracoes).toContainText("Gerado para outro destino");
   await expect(page.getByRole("region", { name: "Resíduos com projeção", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Nenhuma contribuição numérica atual está disponível.", { exact: true })).toBeVisible();
+  const resposta = await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/previa`, { headers: { Authorization: `Bearer ${f.token}` } });
+  expect(resposta.ok()).toBeTruthy();
+  const previa = await resposta.json();
+  expect(previa.contribuicoes.filter((c: { tipo: string }) => c.tipo === "RESIDUO_SOLIDO")).toEqual([]);
+  expect(previa.declaracoesSemProjecao).toHaveLength(1);
+  expect(previa.motores.some((m: { motor: string }) => m.motor.includes("RESIDUO"))).toBeFalsy();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Resíduos sólidos", exact: true }).click();
   await expect(r.getByLabel("Tipo de resíduo", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Adicionar resíduo", exact: true })).toBeDisabled();
+  const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre consulta das declarações de resíduos sólidos", exact: true });
+  await expect(ajudaConsulta).toBeEnabled(); await ajudaConsulta.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: consulta das declarações de resíduos sólidos", exact: true })).toContainText("fora dos totais");
+  await page.keyboard.press("Escape"); await expect(ajudaConsulta).toBeFocused();
 });

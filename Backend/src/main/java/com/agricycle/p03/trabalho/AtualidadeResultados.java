@@ -105,7 +105,25 @@ class AtualidadeResultados {
     }
 
     boolean corresponde(JsonNode avaliacao, String motor, JsonNode documento, JsonNode contexto) {
-        return avaliacao != null && avaliacao.path("assinatura").equals(assinatura(motor, documento, contexto));
+        if (avaliacao == null) return false;
+        JsonNode anterior = avaliacao.path("assinatura");
+        if ("PESTICIDAS_PESTLCI".equals(motor) && anterior.isObject()) {
+            ObjectNode compativel = anterior.deepCopy();
+            for (var etapa : compativel.at("/entrada/etapas")) {
+                normalizarPestLci(etapa.path("entradas"), contexto);
+                for (var recorte : etapa.path("recortes")) normalizarPestLci(recorte.path("entradas"), contexto);
+            }
+            anterior = normalizar(compativel);
+        }
+        return anterior.equals(assinatura(motor, documento, contexto));
+    }
+
+    private void normalizarPestLci(JsonNode entradas, JsonNode contexto) {
+        for (var entrada : entradas) {
+            if (entrada.path("pestLci").findValue("valoresEfetivos") == null)
+                ((ObjectNode) entrada).setAll(entradaConsumida(entrada, "PESTICIDAS_PESTLCI", contexto));
+            ((ObjectNode) entrada).remove(List.of("produto", "quantidade"));
+        }
     }
 
     ObjectNode assinaturaDeclaracoes(JsonNode documento, JsonNode contexto) {
@@ -290,7 +308,18 @@ class AtualidadeResultados {
                 if (entrada.hasNonNull("co2Fossil")) copiar(entrada.path("co2Fossil"), copia.putObject("co2Fossil"), "tipo");
             }
             case "METAIS_PESADOS" -> analiseMetais(entrada, copia, contexto);
-            case "PESTICIDAS_PESTLCI" -> copiar(entrada, copia, "pestLci");
+            case "PESTICIDAS_PESTLCI" -> {
+                copia.remove(List.of("produto", "quantidade"));
+                var registros = copia.putArray("pestLci");
+                for (var registro : entrada.path("pestLci")) {
+                    var r = json.convertValue(registro, PestLciAgricola.class);
+                    var s = PreparacaoPestLciCiclo.selecionar(r);
+                    var efetivo = registros.addObject(); copiar(registro, efetivo, "id", "substancia", "cas", "versao");
+                    efetivo.putObject("valoresEfetivos").put("ar", s.ar()).put("arInicial", s.arInicial())
+                            .put("campo", s.campo()).put("foraCampo", s.foraCampo()).put("parInicial", s.parInicial())
+                            .put("fora", s.fora()).put("foraInicial", s.foraInicial());
+                }
+            }
         }
         // Somente medidas desta aplicação: identidade, classificação e unidades não são normalizadas.
         if (Set.of("AMONIA", "NO2", "NITRATE_LEACHING", "N2O_AR", "CO2_FOSSIL", "METAIS_PESADOS").contains(motor)) {

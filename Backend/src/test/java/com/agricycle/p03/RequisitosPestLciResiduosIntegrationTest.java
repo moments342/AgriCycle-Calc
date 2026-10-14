@@ -31,10 +31,8 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
             assertThat(item.path("situacao").asText()).isEqualTo("AUSENTE");
             assertThat(item.at("/destino/campo").asText()).isEqualTo("pestLci:" + r.path("id").asText() + ".inicial.OFF_FIELD_SURFACE");
         });
-        assertThat(calculo.path("requisitos")).anySatisfy(item -> {
-            assertThat(item.path("codigo").asText()).isEqualTo("PEST_FONTE");
-            assertThat(item.path("situacao").asText()).isEqualTo("DISPENSADO");
-        });
+        assertThat(calculo.path("requisitos")).noneSatisfy(item ->
+                assertThat(item.path("codigo").asText()).isEqualTo("PEST_FONTE"));
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
         assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
         r.put("substancia", "Resultado externo");
