@@ -12,7 +12,7 @@ As fronteiras públicas HTTP e navegador real já estavam aprovadas na spec. A e
 
 ## Estado das entregas
 
-Esta tabela registra integração local, não fechamento ou publicação no tracker.
+Esta tabela registra os merges locais. Em 14/10/2026, os treze tickets foram também fechados como `completed` no GitHub após publicação e conferência do commit remoto; corpos, títulos e labels foram preservados.
 
 | Ticket | Dependências diretas | Estado local | Evidência integrada |
 | --- | --- | --- | --- |
@@ -65,4 +65,12 @@ Maven e o inicializador backend do Playwright não podem compilar/testar simulta
 
 O #54 reservou Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; as famílias foram convertidas incrementalmente, com resolução efetiva e ajuda contextual comuns. Dados necessários sem referência ficam separados dos backups, incluindo o pH acrescentado no #66. As exceções de zero e as referências congeladas permanecem nos contratos das respectivas famílias.
 
-As treze entregas e os 24 critérios globais estão integrados e verificados no alcance declarado. A [revisão independente](code-review-simplificacao-54-66.md) encontrou três achados Standards e dois Spec, corrigidos por um único implementador e reconferidos sem pendências. As correções foram integradas em `e85867e`; detalhes do mapa necessário de erosão, guardas, compatibilidade e adaptador Amônia v4 estão na [resolução](revisao-simplificacao-54-66.md). H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível. A publicação da branch e o fechamento dos filhos ainda serão registrados após verificação no GitHub.
+As treze entregas e os 24 critérios globais estão integrados e verificados no alcance declarado. A [revisão independente](code-review-simplificacao-54-66.md) encontrou três achados Standards e dois Spec, corrigidos por um único implementador e reconferidos sem pendências. As correções foram integradas em `e85867e`; detalhes do mapa necessário de erosão, guardas, compatibilidade e adaptador Amônia v4 estão na [resolução](revisao-simplificacao-54-66.md). H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível.
+
+## Publicação e encerramento
+
+Em 14/10/2026, `codex/simplificacao-54-66` foi publicada por push normal, e o remoto confirmou `c2de9e3f735f5f4202d1ba9e138a31d73867120c`, commit da entrega validada e revisada. Os comentários dos treze filhos apontam para relatórios imutáveis nesse SHA. #54–#66 foram fechados como `completed`, com um comentário de evidências cada; nova leitura confirmou estados, textos, títulos e labels preservados. #53 continua aberto, sem comentário nem alteração de corpo, título ou labels.
+
+Os 15 worktrees próprios dos implementadores foram removidos após validar caminhos, branches, ancestralidade e status limpo. XMLs, logs e traces necessários foram copiados e conferidos por SHA256 em `.scratch/simplificacao-execucao/limpeza-20261014-124113/`; as provas originais permanecem em `.scratch/simplificacao-execucao/`. As branches e a integração foram mantidas. O checkout principal continua em `main`/`07ca6fde`, com sua modificação preexistente de `.gitignore` e seus arquivos locais preservados; os worktrees anteriores à execução também permanecem.
+
+Esta atualização de encerramento modifica somente documentação. A entrega não incluiu merge em main, PR ou deploy.
