@@ -5,6 +5,7 @@ import type { ContextoInventario } from "./trabalhoApi";
 import { grupos, nomesGruposAnimais, tiposEsterco } from "./AplicacoesAgricolas";
 import { tiposResiduoQueima } from "./QueimaCiclo";
 import { rotuloProdutoEntrada } from "./rotulosCatalogos";
+import { AjudaContextual } from "./AjudaContextual";
 import "./calculosDoCiclo.css";
 
 const pendente = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE"].includes(r.situacao);
@@ -64,7 +65,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
       <div><strong>{rotulo}{r.unidade ? ` (${r.unidade})` : ""}</strong>
         {(etapa || entrada || talhao) && <p className="mt-requirement-location">{[etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ")}</p>}
         <p>{r.motivo}</p><p>Condição: {r.condicao}</p>
-        {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{fonte && ` · ${fonte}`}</p>}
+        {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
         <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p><p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
           <p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
           <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>
@@ -84,7 +85,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
         <h3 tabIndex={-1}>{calculo.nome}</h3><p>{calculo.finalidade}</p>
         <p><strong>{calculo.aplicabilidade === "NAO_APLICAVEL" ? "Não aplicável aos dados salvos deste Ciclo." : calculo.situacaoDados !== "SUFICIENTES" ? "Requisitos pendentes para este cálculo" : calculo.requisitos.some(r => r.situacao === "FORNECEDOR_SEM_ESCOPO") ? "Dados informados; falta um resultado de origem para esta área." : "Requisitos de dados atendidos nesta consulta."}</strong></p>
         {calculo.aplicabilidade !== "NAO_APLICAVEL" && calculo.situacaoDados === "SUFICIENTES" && <p>Dados suficientes não garantem um resultado. Confira a situação abaixo{podeNavegar ? "; ao concluir o Ciclo, o sistema tentará executar os cálculos aplicáveis." : "."}</p>}
-        <p>Resultado: {resultados[calculo.situacaoResultado] || "consulte a prévia"}.</p><p>{calculo.motivo}</p>
+        <p>Resultado: {resultados[calculo.situacaoResultado] || "consulte a prévia"}.</p>{calculo.motor === "BIOMASSA_QUEIMADA" ? <AjudaContextual sobre="bases e consumidores da queima">{calculo.motivo}</AjudaContextual> : <p>{calculo.motivo}</p>}
         {!!calculo.consumidores.length && <p>O resultado de {calculo.nome} alimenta {calculo.consumidores.map(c => nomes[c] || c).join(" e ")} na conclusão.</p>}
         <ul className="mt-requirement-list">{calculo.requisitos.filter(r => pendente(r) && r.codigo !== "RESULTADO_DERIVADO").map(requisito)}</ul>
         {calculo.requisitos.some(r => r.codigo === "RESULTADO_DERIVADO") && <section aria-label={`Dependências de ${calculo.nome}`}>
