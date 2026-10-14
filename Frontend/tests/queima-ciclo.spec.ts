@@ -113,11 +113,13 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   const consulta = page.getByRole("region", { name: "Resumo da queima", exact: true });
   await consulta.getByRole("button", { name: "Ajuda sobre consulta da queima", exact: true }).tap();
   await expect(consulta).toContainText("não altera dados");
+  await consulta.screenshot({ path: testInfo.outputPath(`queima-consulta-${testInfo.project.name}.png`) });
   await consulta.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("button", { name: /^Preencher / })).toHaveCount(0);
   expect(await (await request.get(caminho, { headers })).json()).toEqual(documentoConcluido);
   expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual(historico);
+  expect(erros).toEqual([]);
 });
 
 test("valida a área ocupada e combina queima em um Talhão com ausência em outro", async ({ page, request }, testInfo) => {

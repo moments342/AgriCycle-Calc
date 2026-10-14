@@ -38,6 +38,9 @@ Os literais reutilizam `Issue29QueimaAcceptanceIntegrationTest`, os testes do mo
 - Package com `-DskipTests`: verde, executado depois dos testes, sem sobrepor starter/backend ao target.
 - Frontend: **141/141 testes**, em 28 arquivos; TypeScript/Vite verde. A advertência existente de chunk maior que 500 kB continua registrada.
 - Impeccable: detector dos dois componentes alterados retornou `[]`.
-- Chrome: rodada dos seis percursos nos três tamanhos preparada e aguardando lease; resultado será registrado ao terminar.
+- União com #60 (`6083b3a`): conflito de trechos adjacentes de assinatura resolvido preservando LUC e queima; **9/9 HTTP verdes** (LUC 6, queima 2, proveniência 1), TypeScript/Vite verde. Nenhuma edição do relatório transversal.
+- Chrome real: **18/18 percursos verdes**, zero falhas, em desktop 1440×1000, tablet 768×1024 e celular 390×844. Primeiro desktop 1/1, demais desktop 5/5, tablet/celular 12/12, sem repetir cenário verde. Cobrem ocorrência consolidada/distribuída, Não ocorreu, massa zero inválida, limite de área, migração, salvar/retomar, diagnóstico com foco no campo, conclusão/oráculos e consulta concluída sem edição. Ajuda por clique, toque (`hasTouch`), Enter, Escape e retorno de foco; HTTP antes/depois comprova que ajuda/consulta não alteram Documento nem resultados.
+- Inspeção visual de formulário e consulta em desktop/tablet/celular; 30 PNGs de evidência. Campos, unidades, foco e textos preservam a identidade existente; não houve ajuste visual posterior nem redesenho. As capturas de elemento podem incluir a faixa fixa de salvamento existente na margem superior.
+- Lease18081/15173 liberada: leitura escalada `Get-NetTCPConnection -State Listen -ErrorAction Stop`, filtrada pelas portas, retornou **0 listeners** após encerrar as três rodadas.
 
 Logs e capturas ficam em `.scratch/simplificacao-execucao/61/` do checkout principal. Integrações mutáveis usam H2 descartável em modo PostgreSQL; isso não certifica PostgreSQL nativo. Não houve alteração de fórmulas, referências, motores, permissões, grafo ou critérios de publicação. Sem push, fechamento ou deploy nesta entrega local.
