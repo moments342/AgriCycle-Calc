@@ -1,6 +1,8 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+test.use({ hasTouch: true });
+
 const backend = "http://127.0.0.1:18081";
 async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
   const response = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -49,9 +51,17 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
   const { email, token, inventario } = await preparar(request);
   await iniciar(page, email);
+  await expect(page.getByLabel("Fonte do consumo", { exact: true })).toHaveCount(0);
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre operações e combustíveis", exact: true });
+  await ajuda.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: operações e combustíveis", exact: true })).toContainText("0,85 kg/L");
+  await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
+  if (testInfo.project.name === "celular") await ajuda.tap(); else await ajuda.click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
+  await expect(ajuda).toBeFocused();
   await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("100");
   await page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0,1");
-  await page.getByLabel("Fonte do consumo", { exact: true }).fill("Controle de abastecimento de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -64,7 +74,6 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   await expect(resultado).toContainText("76,500000 kg/ha");
   await expect(resultado).toContainText("8,800000 kg/ha");
   await expect(resultado).toContainText("238,680000 kg/ha");
-  await expect(resultado).toContainText("Controle de abastecimento de teste");
   const bx = resultado.getByRole("region", { name: "Projeção de Diesel BX", exact: true });
   await expect(bx).toContainText("85,300000 kg/ha");
   await expect(bx).toContainText("170,600000 kg no Ciclo");
@@ -92,7 +101,6 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await primeira.getByLabel("Consumo de combustível", { exact: true }).fill("90");
   await primeira.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0,1");
   await primeira.getByLabel("Fator de alocação", { exact: true }).fill("0,5");
-  await primeira.getByLabel("Fonte do consumo", { exact: true }).fill("Pesagem de combustível de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   const listar = async () => {
     const resposta = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
@@ -111,7 +119,6 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await segunda.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0");
   await segunda.getByLabel("Fator de alocação", { exact: true }).fill("1");
   await segunda.getByLabel("Equipamento", { exact: true }).fill("Colheitadeira de teste");
-  await segunda.getByLabel("Fonte do consumo", { exact: true }).fill("Horímetro de teste");
   await page.getByRole("button", { name: "Adicionar operação", exact: true }).click();
   const terceira = page.getByRole("region", { name: "Operação 3", exact: true });
   await terceira.getByLabel("Nome da operação", { exact: true }).fill("Pulverização");
@@ -120,7 +127,6 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await terceira.getByLabel("Rendimento operacional", { exact: true }).fill("2");
   await terceira.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0");
   await terceira.getByLabel("Fator de alocação", { exact: true }).fill("1");
-  await terceira.getByLabel("Fonte do consumo", { exact: true }).fill("Registro de área por hora de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -156,7 +162,14 @@ test("alocação avançada retoma Donate Neutral Receive e aplica período uma �
     const cultura = page.getByRole("region", { name: `Cultura da alocação ${index}`, exact: true });
     await cultura.getByLabel("Nome da cultura na alocação", { exact: true }).fill(nome);
     await cultura.getByLabel("Fração da área (0 a 1)", { exact: true }).fill("1");
+    await expect(cultura.getByLabel("Dias informados", { exact: true })).toHaveCount(0);
+    await cultura.getByLabel("Usar fatores personalizados", { exact: true }).check();
+    await cultura.getByLabel("Personalizar dias informados", { exact: true }).check();
     await cultura.getByLabel("Dias informados", { exact: true }).fill("100");
+    await cultura.getByLabel("Usar fatores personalizados", { exact: true }).uncheck();
+    await expect(cultura.getByLabel("Dias informados", { exact: true })).toHaveCount(0);
+    await cultura.getByLabel("Usar fatores personalizados", { exact: true }).check();
+    await expect(cultura.getByLabel("Dias informados", { exact: true })).toHaveValue("100");
     await cultura.getByLabel("Tratamento da carga", { exact: true }).selectOption(tratamento);
   }
   await page.getByRole("button", { name: "Adicionar operação", exact: true }).click();
@@ -166,7 +179,6 @@ test("alocação avançada retoma Donate Neutral Receive e aplica período uma �
   await operacao.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0");
   await operacao.getByLabel("Cultura que recebe esta operação", { exact: true }).selectOption("Milho");
   await operacao.getByLabel("Período da operação (anos)", { exact: true }).fill("2");
-  await operacao.getByLabel("Fonte do consumo", { exact: true }).fill("Operação compartilhada de teste");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -217,7 +229,7 @@ test("troca de modo exige confirmação e não conserva duas fontes ativas", asy
   expect((await removido.json()).ciclos[0].documento.operacoes).toBeFalsy();
 });
 
-test("retoma rascunhos da API preservando a escala e aceitando campos incompletos", async ({ page, request }) => {
+test("retoma rascunhos da API preservando a escala e aceitando campos incompletos", async ({ page, request }, testInfo) => {
   const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
   const { email, token, inventario } = await preparar(request);
   await iniciar(page, email);
@@ -255,11 +267,69 @@ test("retoma rascunhos da API preservando a escala e aceitando campos incompleto
   await expect(page.getByLabel("Nome da operação", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Nome da cultura na alocação", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Cultura que recebe esta operação", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Unidade do rendimento", { exact: true })).toBeDisabled();
+  const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre consulta de operações e combustíveis", exact: true });
+  await ajudaConsulta.focus(); await ajudaConsulta.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: consulta de operações e combustíveis", exact: true })).toContainText("A alocação é aplicada uma única vez");
+  await ajudaConsulta.press("Escape"); await expect(ajudaConsulta).toBeFocused();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Operações e combustíveis", exact: true }).click();
   await page.getByLabel("Unidade do rendimento", { exact: true }).selectOption("t/h");
   await page.getByLabel("Rendimento operacional", { exact: true }).fill("2,50");
+  await page.getByRole("region", { name: "Registro de operações e combustíveis", exact: true }).screenshot({ path: testInfo.outputPath("legado-migrado.png") });
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   const final = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers });
   expect(final.ok()).toBeTruthy();
   expect((await final.json()).ciclos[0].documento.operacoes.operacoes[0].rendimento).toEqual({ valor: "2.50", unidade: "t/h", escala: 2 });
   expect(erros).toEqual([]);
+});
+
+
+test("dias personalizados mantêm pendência, backup, retorno ao automático e ajuda após recarga", async ({ page, request }, testInfo) => {
+  const { email } = await preparar(request); await iniciar(page, email);
+  await page.getByLabel("Modo de operações", { exact: true }).selectOption("DETALHADO");
+  await page.getByRole("button", { name: "Confirmar troca de modo", exact: true }).click();
+  await page.getByLabel("Alocação das operações", { exact: true }).selectOption("AVANCADA");
+  await page.getByLabel("Anos do sistema", { exact: true }).fill("1");
+  const cultura = page.getByRole("region", { name: "Cultura da alocação 1", exact: true });
+  await cultura.getByLabel("Nome da cultura na alocação", { exact: true }).fill("Milho");
+  await cultura.getByLabel("Fração da área (0 a 1)", { exact: true }).fill("1");
+  const modo = cultura.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
+  await modo.check(); await cultura.getByRole("checkbox", { name: "Personalizar dias informados", exact: true }).check();
+  await cultura.getByLabel("Dias informados", { exact: true }).fill("100");
+  await cultura.getByLabel("Dias informados", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Adicionar operação", exact: true }).click();
+  await page.getByLabel("Nome da operação", { exact: true }).fill("Plantio");
+  await page.getByLabel("Consumo de combustível", { exact: true }).fill("100");
+  await page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0");
+  await page.getByLabel("Cultura que recebe esta operação", { exact: true }).selectOption("Milho");
+  await page.getByLabel("Período da operação (anos)", { exact: true }).fill("1");
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await expect(page.locator('[data-calculo="OPERACOES_AGRICOLAS"]')).toContainText("Requisitos pendentes");
+  await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Abrir inventário Safra das operações", exact: true }).click();
+  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Operações e combustíveis", exact: true }).click();
+  await expect(modo).toBeChecked(); await expect(cultura.getByLabel("Dias informados", { exact: true })).toHaveValue("");
+  await cultura.getByRole("button", { name: "Voltar ao automático — dias informados", exact: true }).click();
+  await expect(cultura).toContainText("Dias automáticos: 125 dias");
+  await cultura.getByRole("checkbox", { name: "Personalizar dias padrão", exact: true }).check();
+  await cultura.getByLabel("Dias padrão", { exact: true }).fill("80");
+  await modo.uncheck(); await expect(cultura.getByLabel("Dias padrão", { exact: true })).toHaveCount(0);
+  await modo.check(); await expect(cultura.getByLabel("Dias padrão", { exact: true })).toHaveValue("80");
+  const ajuda = cultura.getByRole("button", { name: "Ajuda sobre dias personalizados", exact: true });
+  await ajuda.click(); await expect(cultura.getByRole("region", { name: "Ajuda: dias personalizados", exact: true })).toBeVisible();
+  await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
+  await cultura.screenshot({ path: testInfo.outputPath("dias-personalizados.png") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await concluir(page);
+  await expect(page.getByRole("region", { name: "Origem das operações", exact: true })).toContainText("Dias personalizados: 80");
 });

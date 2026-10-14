@@ -311,7 +311,8 @@ function temSoloMedidoOuFatoresErosao(entrada: {
 
 function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | null {
   if (intake.modo === "RESUMIDO") {
-    if (intake.fracaoBiodieselPercentual < 0 || intake.fracaoBiodieselPercentual > 100) {
+    if (intake.combustivelTotalLHa === null || intake.combustivelTotalLHa <= 0) return "Informe o consumo total de combustível em L/ha.";
+    if (intake.fracaoBiodieselPercentual === null || intake.fracaoBiodieselPercentual < 0 || intake.fracaoBiodieselPercentual > 100) {
       return "Informe a mistura de biodiesel entre 0% e 100%.";
     }
     return intake.combustivelTotalLHa !== null && intake.combustivelTotalLHa > 0
@@ -324,10 +325,10 @@ function validarOperacoesAgricolas(intake: OperacoesAgricolasIntake): string | n
     if (operacao.consumoCombustivel === null || operacao.consumoCombustivel <= 0) {
       return "Informe um consumo de combustível maior que zero para cada operação.";
     }
-    if (operacao.fracaoBiodieselPercentual < 0 || operacao.fracaoBiodieselPercentual > 100) {
+    if (operacao.fracaoBiodieselPercentual === null || operacao.fracaoBiodieselPercentual < 0 || operacao.fracaoBiodieselPercentual > 100) {
       return "Informe a mistura de biodiesel de cada operação entre 0% e 100%.";
     }
-    if (intake.modoAlocacao === "MANUAL" && operacao.fatorAlocacao < 0) {
+    if (intake.modoAlocacao === "MANUAL" && (operacao.fatorAlocacao === null || operacao.fatorAlocacao < 0)) {
       return "Informe zero ou um valor positivo para o fator de alocação.";
     }
     if (operacao.unidadeConsumo === "L_H" && (operacao.rendimentoOperacional === null || operacao.rendimentoOperacional <= 0)) {

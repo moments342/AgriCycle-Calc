@@ -28,7 +28,7 @@ import java.util.List;
 /** Converte o bloco schema 8 para o motor existente e congela suas origens. */
 @Component
 class AdaptadorOperacoesCiclo {
-    static final String VERSAO = "ciclo-operacoes-agricolas-v2";
+    static final String VERSAO = "ciclo-operacoes-agricolas-v3";
     static final String MAPEAMENTO = "operacoes-agricolas-canonico-v2";
 
     private final RequisitosOperacoesCiclo requisitos;
@@ -191,8 +191,8 @@ class AdaptadorOperacoesCiclo {
         LocalDate inicio = dataOpcional(sistema.dataPlantioPrimeiraCultura());
         LocalDate fim = dataOpcional(sistema.dataColheitaUltimaCultura());
         List<LinhaAlocacaoCulturaRequest> culturas = sistema.culturas().stream().map(linha -> new LinhaAlocacaoCulturaRequest(
-                linha.nomeCultura(), decimalOpcional(linha.fracaoArea(), null), decimalOpcional(linha.diasInformados(), null),
-                decimalOpcional(linha.diasPadrao(), null), TratamentoCargaAlocacao.valueOf(linha.tratamento().name()))).toList();
+                linha.nomeCultura(), decimalOpcional(linha.fracaoArea(), null), decimalOpcional(FatoresOperacoes.dias(linha).valor(), null),
+                null, TratamentoCargaAlocacao.valueOf(linha.tratamento().name()))).toList();
         return new SistemaAlocacaoCulturasRequest(anos, inicio, fim, culturas);
     }
 

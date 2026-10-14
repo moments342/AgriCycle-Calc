@@ -1703,11 +1703,10 @@ function renderOperacoesAgricolasForm(
             value={intake.combustivelTotalLHa}
             onChange={(combustivelTotalLHa) => setIntake((state) => ({ ...state, combustivelTotalLHa }))}
           />
-          <NumberInput
+          <OptionalNumberInput
             label="Mistura de biodiesel (%)"
             value={intake.fracaoBiodieselPercentual}
             onChange={(fracaoBiodieselPercentual) => setIntake((state) => ({ ...state, fracaoBiodieselPercentual }))}
-            required={false}
           />
         </div>
       ) : (
@@ -1928,7 +1927,7 @@ function renderOperacoesAgricolasForm(
                     </label>
                   </>
                 )}
-                <NumberInput
+                <OptionalNumberInput
                   label="Mistura de biodiesel (%)"
                   value={operacao.fracaoBiodieselPercentual}
                   onChange={(fracaoBiodieselPercentual) => setIntake((state) => atualizarOperacaoAgricola(
@@ -1936,7 +1935,6 @@ function renderOperacoesAgricolasForm(
                     operacao.clientId,
                     { fracaoBiodieselPercentual },
                   ))}
-                  required={false}
                 />
                 {intake.modoAlocacao === "AVANCADA" ? (
                   <>
@@ -1962,7 +1960,7 @@ function renderOperacoesAgricolasForm(
                     />
                   </>
                 ) : intake.modoAlocacao === "MANUAL" ? (
-                  <NumberInput
+                  <OptionalNumberInput
                     label="Fator de alocacao"
                     value={operacao.fatorAlocacao}
                     onChange={(fatorAlocacao) => setIntake((state) => atualizarOperacaoAgricola(
@@ -1970,7 +1968,6 @@ function renderOperacoesAgricolasForm(
                       operacao.clientId,
                       { fatorAlocacao },
                     ))}
-                    required={false}
                   />
                 ) : null}
                 <label>

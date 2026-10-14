@@ -169,7 +169,9 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                                            String dataColheitaUltimaCultura, List<LinhaAlocacaoOperacao> culturas) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record LinhaAlocacaoOperacao(UUID id, String nomeCultura, String fracaoArea, String diasInformados,
-                                        String diasPadrao, TratamentoAlocacaoOperacao tratamento) { }
+                                        String diasPadrao, TratamentoAlocacaoOperacao tratamento, PersonalizacaoFatores personalizacao) {
+        public LinhaAlocacaoOperacao(UUID id, String nomeCultura, String fracaoArea, String diasInformados, String diasPadrao, TratamentoAlocacaoOperacao tratamento) { this(id, nomeCultura, fracaoArea, diasInformados, diasPadrao, tratamento, null); }
+    }
     public record Pendencia(String campo, String mensagem) { }
     private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
 
@@ -366,6 +368,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             for (LinhaAlocacaoOperacao linha : bloco.alocacao().culturas()) {
                 exigir(linha != null && linha.id() != null && ids.add(linha.id()),
                         "Há uma cultura repetida ou sem identificação na alocação. Confira a lista e adicione novamente a linha com problema.");
+                if (linha.personalizacao() != null) linha.personalizacao().validar(Set.copyOf(FatoresOperacoes.CAMPOS));
                 textoOpcional(linha.nomeCultura(), 160);
                 textoOpcional(linha.fracaoArea(), 80);
                 textoOpcional(linha.diasInformados(), 80);
@@ -567,7 +570,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (resumo.id() == null) pendencias.add(new Pendencia(campo, "Não foi possível identificar este resumo de combustível. Confira o registro no formulário atual."));
         verificarMedidaOperacao(pendencias, campo + ".consumo", resumo.consumo(), Set.of("L/ha"), true);
         verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", resumo.fracaoBiodiesel());
-        if (resumo.fonte() == null || resumo.fonte().isBlank()) pendencias.add(new Pendencia(campo + ".fonte", "Informe a fonte do combustível resumido."));
     }
 
     private void verificarOperacao(List<Pendencia> pendencias, String campo, Operacao operacao,
@@ -585,7 +587,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         else if (operacao.rendimento() != null)
             pendencias.add(new Pendencia(campo + ".consumo.unidade", "Rendimento só pode ser informado para consumo em L/h."));
         verificarFracaoOperacao(pendencias, campo + ".fracaoBiodiesel", operacao.fracaoBiodiesel());
-        if (operacao.fonte() == null || operacao.fonte().isBlank()) pendencias.add(new Pendencia(campo + ".fonte", "Informe a fonte da operação."));
         if (modo == ModoAlocacaoOperacoes.SIMPLES) {
             if (valorPreenchido(operacao.fatorAlocacao())) {
                 BigDecimal fator = decimal(operacao.fatorAlocacao());
@@ -643,8 +644,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             if (linha == null || linha.id() == null) { pendencias.add(new Pendencia(campo, "Não foi possível identificar esta cultura na alocação. Adicione novamente a linha e confira seus dados.")); continue; }
             if (linha.nomeCultura() == null || linha.nomeCultura().isBlank()) pendencias.add(new Pendencia(campo + ".nomeCultura", "Informe a cultura."));
             verificarDecimalFaixa(pendencias, campo + ".fracaoArea", linha.fracaoArea(), BigDecimal.ZERO, BigDecimal.ONE, true);
-            if (valorPreenchido(linha.diasInformados())) verificarNaoNegativo(pendencias, campo + ".diasInformados", linha.diasInformados());
-            if (valorPreenchido(linha.diasPadrao())) verificarNaoNegativo(pendencias, campo + ".diasPadrao", linha.diasPadrao());
+            var dias = FatoresOperacoes.dias(linha);
+            if (dias.manual()) {
+                if (!valorPreenchido(dias.valor())) pendencias.add(new Pendencia(campo + "." + dias.campo(), "Informe os dias do ajuste ativo ou use Voltar ao automático."));
+                else verificarNaoNegativo(pendencias, campo + "." + dias.campo(), dias.valor());
+            }
             if (linha.tratamento() == null) pendencias.add(new Pendencia(campo + ".tratamento", "Escolha como esta cultura participa da distribuição da carga entre as culturas."));
         }
     }
