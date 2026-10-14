@@ -23,7 +23,7 @@ import java.util.UUID;
 /**
  * Adapta as mesmas aplicações usadas por Amônia para o contrato de NO2.
  * O adaptador não aceita N derivado do TAN: para esterco, a composição de N
- * total precisa estar registrada em percentualN e fonte no Documento.
+ * total precisa estar registrada em percentualN no Documento.
  */
 @Component
 class AdaptadorNo2Ciclo {

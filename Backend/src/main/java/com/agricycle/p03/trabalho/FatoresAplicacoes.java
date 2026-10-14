@@ -44,11 +44,12 @@ final class FatoresAplicacoes {
     private static void migrarEntradas(JsonNode entradas) {
         for (var entrada : entradas) if ("VINHACA".equals(entrada.path("tipo").asText())) {
             var v = ((ObjectNode) entrada).withObject("/vinhaca");
+            boolean modoAnterior = v.path("personalizacao").isObject();
             var modo = v.withObject("/personalizacao");
             if (contem(modo.path("camposConvertidos"), N_VINHACA)) continue;
             boolean iniciado = !"PADRAO_BR".equals(v.path("origemTeorN").asText()) && (v.has("origemTeorN") || v.has(N_VINHACA));
             if (!modo.has("ativo")) modo.put("ativo", iniciado);
-            var campos = modo.withArray("campos"); if (iniciado && !contem(campos, N_VINHACA)) campos.add(N_VINHACA);
+            var campos = modo.withArray("campos"); if (!modoAnterior && iniciado && !contem(campos, N_VINHACA)) campos.add(N_VINHACA);
             modo.withArray("camposConvertidos").add(N_VINHACA);
         }
     }

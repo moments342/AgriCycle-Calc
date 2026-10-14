@@ -562,8 +562,8 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
       const metais = detalhesMetaisAplicacao(a);
       return <section key={`${a.entradaId}-${a.talhaoId || "ciclo"}`} aria-label={talhao ? `Aplicação normalizada em ${talhao}` : "Aplicação consolidada normalizada"}><h4>{tipo}{talhao ? ` · ${talhao}` : ""}</h4>
         {a.areaAtividadeHa != null && <p>Área da aplicação: {inteiro(a.areaAtividadeHa)} ha</p>}
-        {"classificacao" in a && <p>Fonte de CO₂ fóssil: {rotuloCo2Fossil(a.classificacao)} · {a.fonteClassificacao}.</p>}
-        <p>Aplicação registrada{snapshot.motor === "METAIS_PESADOS" ? ("fonteComposicao" in a && a.fonteComposicao ? ` · registro histórico: ${a.fonteComposicao}` : "") : ` · fonte: ${fonteAplicacao(a)}`}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
+        {"classificacao" in a && <p>Fonte de CO₂ fóssil: {rotuloCo2Fossil(a.classificacao)}{a.fonteClassificacao ? ` · registro histórico: ${a.fonteClassificacao}` : ""}.</p>}
+        <p>Aplicação registrada{snapshot.motor === "METAIS_PESADOS" ? ("fonteComposicao" in a && a.fonteComposicao ? ` · registro histórico: ${a.fonteComposicao}` : "") : fonteAplicacao(a) ? ` · registro histórico: ${fonteAplicacao(a)}` : ""}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
         {quantidadeOriginal(a) && <p>Quantidade original: {quantidadeOriginal(a)}</p>}
         {metais.quantidadeNaBaseTeor != null && <p>Quantidade na base do teor: {numero(metais.quantidadeNaBaseTeor)} {unidadeBaseTeor(metais.unidadeTeor)} · unidade do teor: {metais.unidadeTeor || "não informada"}.</p>}
         {metais.unidadeTeor === "mg/kg MS" && metais.composicaoMetais?.fracaoMateriaSeca && <p>Matéria seca da aplicação: {metais.composicaoMetais.fracaoMateriaSeca.valor.replace(".", ",")} {unidadeOrigem(metais.composicaoMetais.fracaoMateriaSeca.unidade)}{metais.composicaoMetais.fonteMateriaSeca ? ` · registro histórico: ${metais.composicaoMetais.fonteMateriaSeca}` : ""}.</p>}
@@ -610,7 +610,7 @@ function fontesCarbonoDocumento(documento: SnapshotCiclo["documento"], motor: Mo
   }
   const entradas = documento.etapas.flatMap(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]);
   entradas.forEach(entrada => {
-    if (motor === "CO2_FOSSIL" && entrada.co2Fossil) fontes.push(`${entrada.produto || "Aplicação agrícola"}: ${rotuloCo2Fossil(entrada.co2Fossil.tipo)} · ${entrada.co2Fossil.fonte || "Fonte pendente"}`);
+    if (motor === "CO2_FOSSIL" && entrada.co2Fossil) fontes.push(`${entrada.produto || "Aplicação agrícola"}: ${rotuloCo2Fossil(entrada.co2Fossil.tipo)}${entrada.co2Fossil.fonte ? ` · Registro histórico: ${entrada.co2Fossil.fonte}` : ""}`);
   });
   return fontes;
 }
@@ -700,8 +700,8 @@ function rotuloTipoAplicacao(aplicacao: AplicacaoNormalizada) {
 
 function fonteAplicacao(aplicacao: AplicacaoNormalizada) {
   return "tipo" in aplicacao
-    ? aplicacao.fonte || aplicacao.origemComposicao || aplicacao.origemTeorN || "Fonte pendente"
-    : aplicacao.fonteN || aplicacao.fonteComposicao || "Fonte pendente";
+    ? aplicacao.fonte || ""
+    : aplicacao.fonteN || aplicacao.fonteComposicao || "";
 }
 
 function unidadeTeorAplicacao(aplicacao: AplicacaoNormalizada) {

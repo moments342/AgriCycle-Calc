@@ -47,6 +47,12 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   const catalogada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await expect(catalogada.getByLabel("N (%)", { exact: true })).toHaveCount(0);
   await catalogada.getByText("Composição do catálogo congelado", { exact: true }).click(); await expect(catalogada).toContainText("N 45%");
+  for (const [entrada, nome] of [[1, "Composição do fertilizante"], [4, "Origem do esterco"], [5, "Classificação de CO₂ fóssil"]] as const) {
+    const regiao = page.getByRole("region", { name: `Entrada ${entrada}`, exact: true });
+    const ajuda = regiao.getByRole("button", { name: `Ajuda sobre ${nome}`, exact: true });
+    await ajuda.tap(); await expect(regiao.getByRole("region", { name: `Ajuda: ${nome}`, exact: true })).toBeVisible(); await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
+  }
+  const semMutacao = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json(); expect(semMutacao.versao).toBe(2);
   const manual = page.getByRole("region", { name: "Entrada 2", exact: true });
   await expect(manual.getByLabel("N (%)", { exact: true })).toHaveValue("45");
   await expect(page.getByLabel(/Fonte da composição|Fonte do teor de N|Fonte do N total|Fonte da classificação/)).toHaveCount(0);
@@ -79,6 +85,9 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  const card = page.getByRole("article", { name: "CO₂ fóssil · Ciclo 1 · Atual", exact: true });
+  await expect(card).toContainText("733,333333 kg CO₂"); await card.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(card).not.toContainText("Fonte pendente"); await card.screenshot({ path: info.outputPath("co2-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
   const co2 = lotes[0].snapshots.find((s: { motor: string }) => s.motor === "CO2_FOSSIL"); expect(co2.resultado.co2FossilKg).toBe(733.333333);
   const salvo = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();

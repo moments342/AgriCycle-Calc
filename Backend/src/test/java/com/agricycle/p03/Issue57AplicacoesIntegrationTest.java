@@ -13,6 +13,43 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
     record Caso(String token, String revisao, String caminho, ObjectNode documento) { }
 
     @Test
+    void grafiaDecimalEquivalenteDeDoseComposicaoEDensidadeMantemResultadosAtuais() throws Exception {
+        var c = preparar(); var e = entrada(c, "Mistura original", "FERTILIZANTE_MINERAL", "100", "L/ha");
+        var mineral = e.putObject("mineral").put("grupo", "UREA").put("densidadeKgM3", "1000");
+        var npk = mineral.putObject("composicaoManual").put("percentualN", "45").put("percentualP2o5", "0").put("percentualK2o", "0");
+        e.putObject("co2Fossil").put("tipo", "UREIA"); salvar(c); concluir(c);
+        var salvo = getOk(c.caminho(), c.token()); postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        ((ObjectNode) e.path("quantidade")).put("valor", "100.0"); mineral.put("densidadeKgM3", "1000.0"); npk.put("percentualN", "45.0").put("percentualP2o5", "0.0").put("percentualK2o", "0.0"); salvar(c);
+        var req = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
+        for (var nome : List.of("AMONIA", "NO2", "CO2_FOSSIL")) assertThat(motor(req, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("ATUAL");
+    }
+
+    @Test
+    void migracaoPreservaDeselecaoExplicitaSemMarcador() throws Exception {
+        var c = preparar(); var v = entrada(c, "Vinhaça", "VINHACA", "120", "m3/ha").putObject("vinhaca").put("origemTeorN", "MANUAL").put("nitrogenioTotalKgNM3", "").put("fonte", "Histórico");
+        v.putObject("personalizacao").put("ativo", false).putArray("campos"); var salvo = salvar(c);
+        var migrado = postOk(c.caminho() + "/migracao", c.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(migrado.at("/documento/etapas/0/entradas/0/vinhaca/personalizacao/campos")).isEmpty();
+        assertThat(migrado.at("/documento/etapas/0/entradas/0/vinhaca/personalizacao/ativo").asBoolean()).isFalse();
+        assertThat(migrado.at("/documento/etapas/0/entradas/0/vinhaca/fonte").asText()).isEqualTo("Histórico");
+    }
+
+    @Test
+    void insumoClassificadoSemFonteFossilNaoInvalidaCo2AoMudarComposicaoOuDose() throws Exception {
+        var c = preparar();
+        var e = entrada(c, "Mistura sem carbono fóssil", "FERTILIZANTE_MINERAL", "100", "kg/ha");
+        var npk = e.putObject("mineral").put("grupo", "UREA").putObject("composicaoManual").put("percentualN", "45").put("percentualP2o5", "0").put("percentualK2o", "0");
+        e.putObject("co2Fossil").put("tipo", "NAO_FONTE_CO2_FOSSIL");
+        entrada(c, "Calcário", "CORRETIVO", "1000", "kg").putObject("co2Fossil").put("tipo", "CALCARIO_NAO_DOLOMITICO");
+        salvar(c); concluir(c); var salvo = getOk(c.caminho(), c.token());
+        postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        npk.put("percentualN", "10"); ((ObjectNode) e.path("quantidade")).put("valor", "300"); salvar(c);
+        var calculos = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
+        assertThat(motor(calculos, "CO2_FOSSIL").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(motor(calculos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+    }
+
+    @Test
     void migracaoIdempotenteCopiaECliente11PreservamAjusteIncompletoEFontesHistoricas() throws Exception {
         var c = preparar(); var e = entrada(c, "Vinhaça", "VINHACA", "120", "m3/ha");
         var antigo = e.putObject("vinhaca").put("origemTeorN", "MANUAL").put("nitrogenioTotalKgNM3", "").put("fonte", "Registro antigo incompleto");
