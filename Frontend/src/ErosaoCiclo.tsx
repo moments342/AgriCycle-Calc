@@ -5,7 +5,7 @@ import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
 import type { Inventario } from "./trabalhoApi";
 import type { DocumentoAgricola, ErosaoAgricola, ErosaoDados, Medida, ModoFonte } from "./ciclosApi";
-type CampoErosao = Exclude<keyof ErosaoDados, "origens" | "fatoresRegionaisConfirmados" | "personalizacao" | "camposNecessarios">;
+type CampoErosao = Exclude<keyof ErosaoDados, "origens" | "fatoresRegionaisConfirmados" | "personalizacao" | "camposNecessarios" | "dadosNecessarios">;
 type DefinicaoCampo = { campo: CampoErosao; rotulo: string; unidade: string; grupo: "solo" | "fatores" | "fosforo" | "metais" };
 
 const definicoes: DefinicaoCampo[] = [
@@ -54,9 +54,16 @@ function referencia(inventario: Inventario, campo: CampoErosao) {
 function referenciaInvalida(inventario: Inventario, campo: CampoErosao) {
   return !!referencias[campo] && !!erroDecimal(referencia(inventario, campo) ?? "", { pendente: true, escala: 18, maximo: fracionario(campo) ? 1 : undefined });
 }
+function necessariosGuardados(dados: ErosaoDados | null | undefined): Record<string, Medida> {
+  return dados?.dadosNecessarios ?? Object.fromEntries((dados?.camposNecessarios ?? []).flatMap(campo => {
+    const nome = campo as CampoErosao, guardado = dados?.[nome];
+    return referencias[nome]?.regional && guardado ? [[nome, guardado]] : [];
+  }));
+}
 function efetivo(dados: ErosaoDados | null | undefined, campo: CampoErosao, inventario: Inventario) {
-  const necessario = referenciaInvalida(inventario, campo) && dados?.camposNecessarios?.includes(campo);
-  if (selecionado(dados, campo) || necessario) return { valor: dados?.[campo]?.valor ?? "", origem: necessario && !selecionado(dados, campo) ? "Dado necessário" : "Ajuste ativo", erro: erroDecimal(dados?.[campo]?.valor ?? "", { pendente: true, escala: dados?.[campo]?.escala ?? 6, maximo: fracionario(campo) ? 1 : undefined }) };
+  const guardado = necessariosGuardados(dados)[campo], necessario = referenciaInvalida(inventario, campo) && guardado;
+  const ajuste = selecionado(dados, campo), medida = ajuste ? dados?.[campo] : guardado;
+  if (ajuste || necessario) return { valor: medida?.valor ?? "", origem: necessario && !ajuste ? "Dado necessário" : "Ajuste ativo", erro: erroDecimal(medida?.valor ?? "", { pendente: true, escala: medida?.escala ?? 6, maximo: fracionario(campo) ? 1 : undefined }) };
   if (campo === "soloErodidoMedidoKgHaAno") return { valor: "", origem: "Estimativa por fatores", erro: "" };
   return { valor: referencia(inventario, campo) ?? "", origem: referencias[campo]?.regional ? "Referência regional" : "Padrão metodológico", erro: referenciaInvalida(inventario, campo) ? "Referência indisponível. Informe o dado necessário." : "" };
 }
@@ -105,21 +112,26 @@ export const ErosaoCicloForm = ErosaoCiclo;
 function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: ErosaoDados | null; onChange: (dados: ErosaoDados) => void; prefixo: string; inventario: Inventario }) {
   const { somenteLeitura } = useContext(ContextoEditorParametros), modo = modoErosao(dados);
   const medido = selecionado(dados, "soloErodidoMedidoKgHaAno");
-  function mudar(patch: Partial<ReturnType<typeof modoErosao>>) { onChange({ ...dados, personalizacao: { ...modo, ...patch, camposConvertidos: definicoes.map(d => d.campo) } }); }
+  function mudar(patch: Partial<ReturnType<typeof modoErosao>>) { onChange({ ...dados, dadosNecessarios: necessariosGuardados(dados), personalizacao: { ...modo, ...patch, camposConvertidos: definicoes.map(d => d.campo) } }); }
   function selecionar(campo: CampoErosao, usar: boolean) { mudar({ campos: usar ? [...new Set([...modo.campos, campo])] : modo.campos.filter(c => c !== campo) }); }
   function alterarMedida(d: DefinicaoCampo, valor: string, necessario: boolean) {
-    onChange({ ...dados, personalizacao: { ...modo, camposConvertidos: definicoes.map(c => c.campo) }, [d.campo]: { ...(dados?.[d.campo] ?? medida("", d.unidade)), valor }, ...(necessario ? { camposNecessarios: [...new Set([...(dados?.camposNecessarios ?? []), d.campo])] } : {}) });
+    const necessarios = necessariosGuardados(dados);
+    const anterior = necessario ? necessarios[d.campo] : dados?.[d.campo];
+    const proxima = { ...(anterior ?? medida("", d.unidade)), valor };
+    onChange({ ...dados, personalizacao: { ...modo, camposConvertidos: definicoes.map(c => c.campo) }, dadosNecessarios: necessario ? { ...necessarios, [d.campo]: proxima } : necessarios,
+      ...(necessario ? { camposNecessarios: [...new Set([...(dados?.camposNecessarios ?? []), d.campo])] } : { [d.campo]: proxima }) });
   }
   const obrigatorios = definicoes.filter(d => referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores"));
   function editor(d: DefinicaoCampo) {
     const ajuste = selecionado(dados, d.campo), necessario = referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores");
     const valor = efetivo(dados, d.campo, inventario);
+    const guardado = necessario && !ajuste ? necessariosGuardados(dados)[d.campo] : dados?.[d.campo];
     return <div className="mt-erosao-field">
       <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span><AjudaContextual sobre={d.rotulo}><span>{d.grupo === "solo" ? "Medição explícita, inclusive zero, tem prioridade. Sem medição ativa, usa estimativa por fatores." : `${valor.origem}. Referência preservada: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Use vírgula ou ponto, até seis casas decimais. Apagar o número conserva unidade e origem e mantém a pendência do ajuste selecionado.</span></AjudaContextual></div>
       {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(d.campo)} onChange={e => selecionar(d.campo, e.target.checked)} />Personalizar {d.rotulo}</label>}
       {necessario && !ajuste && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
       {ajuste || necessario ? <>
-        <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={necessario && !ajuste && !dados?.camposNecessarios?.includes(d.campo) ? "" : dados?.[d.campo]?.valor} escala={dados?.[d.campo]?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao automático."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
+        <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={guardado?.valor} escala={guardado?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao automático."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
         {ajuste && !somenteLeitura && <button type="button" onClick={() => selecionar(d.campo, false)}>Voltar ao automático</button>}
         {medido && d.grupo === "fatores" && <p>Este fator não é consumido enquanto a medição de solo erodido estiver ativa.</p>}
       </> : <p>{valor.origem}: {valor.valor ? `${valor.valor.replace(".", ",")} ${textoUnidade(d.unidade)}` : "sem medição ativa"}.</p>}
@@ -143,4 +155,4 @@ export function ResumoErosaoCiclo({ documento, inventario }: { documento: Docume
   const recortes = !erosao || erosao.modo === "CONSOLIDADA" ? [{ nome: "Ciclo consolidado", dados: erosao?.consolidada }] : erosao.recortes.map(r => ({ nome: nomeTalhao(inventario, r.talhaoId), dados: r.dados }));
   return <ul>{recortes.map(r => <li key={r.nome}><strong>{r.nome}</strong>: {estadoFonteErosao(r.dados)}<ul>{definicoes.filter(d => d.grupo !== "fatores" || !selecionado(r.dados, "soloErodidoMedidoKgHaAno")).map(d => { const v = efetivo(r.dados, d.campo, inventario); if (!v.valor && !v.erro) return null; return <li key={d.campo}>{d.rotulo}: {v.erro || `${v.valor.replace(".", ",")} ${textoUnidade(d.unidade)}`} · {v.origem}</li>; })}</ul></li>)}</ul>;
 }
-export function dadosErosaoVazios(): ErosaoDados { return { personalizacao: { ativo: false, campos: [], camposConvertidos: definicoes.map(d => d.campo) } }; }
+export function dadosErosaoVazios(): ErosaoDados { return { dadosNecessarios: {}, personalizacao: { ativo: false, campos: [], camposConvertidos: definicoes.map(d => d.campo) } }; }

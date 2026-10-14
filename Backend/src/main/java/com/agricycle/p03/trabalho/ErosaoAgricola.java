@@ -15,11 +15,12 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
                         Medida c1FatorCultura, Medida c2FatorPreparoSolo, Medida fatorPraticaConservacionista,
                         Medida rErosividade, Medida teorFosforoTopsoilKgPKgSolo, Medida fatorEnriquecimentoFosforo,
                         Medida fracaoSoloErodidoChegaRio, Medida fatorAcumulacaoMetais, Medida fatorErosaoMetais,
-                        Map<String, String> origens, Boolean fatoresRegionaisConfirmados, PersonalizacaoFatores personalizacao, List<String> camposNecessarios) {
+                        Map<String, String> origens, Boolean fatoresRegionaisConfirmados, PersonalizacaoFatores personalizacao, List<String> camposNecessarios,
+                        Map<String, Medida> dadosNecessarios) {
         public Dados(Medida solo, Medida k, Medida ls, Medida c1, Medida c2, Medida pratica, Medida r,
                      Medida teor, Medida enriquecimento, Medida rio, Medida acumulacao, Medida erosao,
                      Map<String, String> origens, Boolean confirmados) {
-            this(solo, k, ls, c1, c2, pratica, r, teor, enriquecimento, rio, acumulacao, erosao, origens, confirmados, null, null);
+            this(solo, k, ls, c1, c2, pratica, r, teor, enriquecimento, rio, acumulacao, erosao, origens, confirmados, null, null, null);
         }
         boolean usa(String campo, Medida medida) {
             if (personalizacao == null || personalizacao.camposConvertidos() != null && !personalizacao.camposConvertidos().contains(campo)) return medida != null;
@@ -48,16 +49,28 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
         if (!tinhaControle && !selecionados.isEmpty()) controle.put("ativo", true);
         var campos = controle.putArray("campos"); selecionados.forEach(campos::add);
         var marcadores = controle.putArray("camposConvertidos"); convertidos.forEach(marcadores::add);
+        if (!dados.hasNonNull("dadosNecessarios")) {
+            var necessarios = dados.putObject("dadosNecessarios");
+            // O contrato anterior compartilhava o número com o ajuste. Preserva as duas leituras existentes.
+            dados.path("camposNecessarios").forEach(c -> {
+                if (FatoresErosao.CAMPOS.stream().anyMatch(campo -> campo.regional() != null && campo.nome().equals(c.asText())) && dados.has(c.asText()))
+                    necessarios.set(c.asText(), dados.path(c.asText()).deepCopy());
+            });
+        }
     }
 
     boolean temPersonalizacao() { return consolidada != null && consolidada.personalizacao() != null || recortes.stream().anyMatch(r -> r.dados() != null && r.dados().personalizacao() != null); }
+    boolean temDadosNecessarios() { return consolidada != null && consolidada.dadosNecessarios() != null || recortes.stream().anyMatch(r -> r.dados() != null && r.dados().dadosNecessarios() != null); }
 
     boolean perdeControle(ErosaoAgricola proxima) {
-        if (proxima == null || modo != proxima.modo()) return false;
+        if (proxima == null) return temDadosNecessarios();
+        if (modo != proxima.modo()) return false;
         if (modo == ModoFonte.CONSOLIDADA) return perdeu(consolidada, proxima.consolidada());
         return recortes.stream().anyMatch(r -> proxima.recortes().stream().anyMatch(n -> r.talhaoId().equals(n.talhaoId()) && perdeu(r.dados(), n.dados())));
     }
     private static boolean perdeu(Dados antes, Dados depois) {
+        if (antes != null && antes.dadosNecessarios() != null && (depois == null || depois.dadosNecessarios() == null
+                || !depois.dadosNecessarios().keySet().containsAll(antes.dadosNecessarios().keySet()))) return true;
         return antes != null && antes.personalizacao() != null && depois != null && (depois.personalizacao() == null
                 || depois.personalizacao().camposConvertidos() == null
                 || antes.personalizacao().camposConvertidos() != null && !depois.personalizacao().camposConvertidos().containsAll(antes.personalizacao().camposConvertidos()));
@@ -79,6 +92,11 @@ public record ErosaoAgricola(ModoFonte modo, Dados consolidada, List<Recorte> re
         if (dados.personalizacao() != null) dados.personalizacao().validar(Set.copyOf(CAMPOS));
         if (dados.camposNecessarios() != null) exigir(!dados.camposNecessarios().contains(null) && Set.copyOf(CAMPOS).containsAll(dados.camposNecessarios())
                 && new java.util.HashSet<>(dados.camposNecessarios()).size() == dados.camposNecessarios().size(), "Confira os dados necessários de erosão, sem repetir campos.");
+        if (dados.dadosNecessarios() != null) {
+            var regionais = FatoresErosao.CAMPOS.stream().filter(c -> c.regional() != null).map(FatoresErosao.Campo::nome).collect(java.util.stream.Collectors.toSet());
+            exigir(regionais.containsAll(dados.dadosNecessarios().keySet()), "Confira os dados necessários dos fatores regionais de erosão.");
+            dados.dadosNecessarios().forEach((campo, medida) -> medidaOpcional(medida, Set.of(FatoresErosao.campo(campo).unidade())));
+        }
         medidaOpcional(dados.soloErodidoMedidoKgHaAno(), Set.of("kg solo/ha/ano"));
         medidaOpcional(dados.kErodibilidade(), Set.of("t h/MJ/mm"));
         medidaOpcional(dados.rErosividade(), Set.of("MJ mm/ha/h/ano"));

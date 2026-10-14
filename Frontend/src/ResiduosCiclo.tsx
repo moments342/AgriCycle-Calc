@@ -1,3 +1,4 @@
+import { InputAgricola, SelectAgricola, TextareaAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { DocumentoAgricola, PreviaRevisao, ResiduoSolido } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 import { DecimalAgricola } from "./AplicacoesAgricolas";
@@ -32,13 +33,13 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
     {!residuos.length && <p>Nenhum resíduo declarado.</p>}
     {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id} data-entrada-id={r.id}>
       <h3 className="mt-residue-title">Resíduo {i + 1}</h3><div className="mt-form-grid">
-        <label>Tipo de resíduo<input data-requisito-campo="tipoResiduo" maxLength={240} value={r.tipoResiduo} onChange={e => editar(r.id, { tipoResiduo: e.target.value })} /></label>
-        <label>Natureza do resíduo<select data-requisito-campo="natureza" aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
+        <label>Tipo de resíduo<InputAgricola data-requisito-campo="tipoResiduo" maxLength={240} value={r.tipoResiduo} onChange={e => editar(r.id, { tipoResiduo: e.target.value })} /></label>
+        <label>Natureza do resíduo<SelectAgricola data-requisito-campo="natureza" aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
           <option value="">Selecione a natureza</option>{Object.entries(naturezas).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
-        </select></label>
+        </SelectAgricola></label>
         <DecimalAgricola campo="quantidade.valor" nome="Quantidade (kg/ha)" escala={r.quantidade.escala} valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
-        <label>Tratamento ou destino<input data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
-        <label className="mt-wide">Observação<textarea data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
+        <label>Tratamento ou destino<InputAgricola data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
+        <label className="mt-wide">Observação<TextareaAgricola data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
       </div>
       <div data-requisito-campo="versaoReferencia" tabIndex={-1}><AjudaContextual sobre={`referência da declaração ${i + 1}`}>
         <p>Referência da declaração: {r.versaoReferencia}. Esta referência acompanha o registro salvo e pode ser conferida antes de criar uma nova declaração.</p>
@@ -48,9 +49,9 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
         descricao={`O resíduo “${r.tipoResiduo || `Resíduo ${i + 1}`}”, sua quantidade e seu destino serão retirados deste rascunho. A remoção será salva automaticamente.`}
         onRemover={() => atualizar(residuos.filter(item => item.id !== r.id))} />
     </section>)}
-    <button ref={adicionarRef} onClick={() => atualizar([...residuos, { id: crypto.randomUUID(), tipoResiduo: "", natureza: null,
+    <BotaoAgricola ref={adicionarRef} onClick={() => atualizar([...residuos, { id: crypto.randomUUID(), tipoResiduo: "", natureza: null,
       versaoReferencia: contexto.referenciaResiduos?.versao ?? "workbook-residuos-manual-v1",
-      quantidade: { valor: "", unidade: "kg/ha", escala: 6 }, destino: "", observacao: "" }])}>Adicionar resíduo</button>
+      quantidade: { valor: "", unidade: "kg/ha", escala: 6 }, destino: "", observacao: "" }])}>Adicionar resíduo</BotaoAgricola>
   </section>;
 }
 

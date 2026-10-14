@@ -8,6 +8,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
+    @Test
+    void correcaoPreservaDadoNecessarioSeparadoEAjusteInativoDeErosao() throws Exception {
+        var f = preparar(); var ciclo = concluir(f); String path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        var reaberto = postOk(path + "/reabertura", f.token, comando(ciclo.path("versao").asLong()));
+        ObjectNode doc = reaberto.path("documento").deepCopy(); doc.put("schemaVersao", 11);
+        var erosao = doc.withObject("/erosao/consolidada"); erosao.set("kErodibilidade", medida("0.02", "t h/MJ/mm"));
+        erosao.withObject("/origens").put("kErodibilidade", "Laudo antigo K");
+        erosao.putObject("dadosNecessarios").set("kErodibilidade", medida("0.03", "t h/MJ/mm"));
+        var controle = erosao.putObject("personalizacao").put("ativo", false); controle.putArray("campos").add("kErodibilidade");
+        controle.set("camposConvertidos", objectMapper.valueToTree(List.of("soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "rErosividade", "fatorPraticaConservacionista", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais")));
+        var salvo = putOk(path + "/documento", f.token, Map.of("documento", doc, "versaoEsperada", reaberto.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
+        postOk(path + "/conclusao", f.token, Map.of("versaoEsperada", salvo.path("versao").asLong(), "revisaoVersaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(getOk(f.path + "/prontidao", f.token)));
+        var historico = getOk(path + "/resultados", f.token); var documentoOficial = getOk(path, f.token).path("documento");
+        String invPath = "/api/trabalho/inventarios/" + f.inventario.path("id").asText(); var inventario = getOk(invPath, f.token);
+        var corrigida = postOk(invPath + "/revisoes", f.token, Map.of("versaoEsperada", inventario.path("versao").asLong(), "origemRevisaoId", oficial.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
+        var copia = getOk("/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText() + "/ciclos", f.token).path("ciclos").get(0);
+        assertThat(copia.at("/documento/erosao/consolidada")).isEqualTo(erosao);
+        assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(corrigida.at("/revisao/contexto")).isEqualTo(oficial.at("/revisao/contexto"));
+        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();
+        assertThat(getOk(path + "/resultados", f.token)).isEqualTo(historico); assertThat(getOk(path, f.token).path("documento")).isEqualTo(documentoOficial);
+    }
 
     @Test
     void correcaoPreservaPhInativoEContextoCongeladoSemAdotarCatalogoNovo() throws Exception {
@@ -230,7 +253,10 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         var documentoCopiado = (ObjectNode) copia.path("documento").deepCopy();
         assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/ativo").asBoolean()).isTrue();
         assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/campos").toString()).isEqualTo("[\"soloErodidoMedidoKgHaAno\"]");
+        assertThat(documentoCopiado.at("/erosao/consolidada/dadosNecessarios").isObject()).isTrue();
+        assertThat(documentoCopiado.at("/erosao/consolidada/dadosNecessarios")).isEmpty();
         ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("personalizacao");
+        ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("dadosNecessarios");
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isFalse();
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/campos")).isEmpty();
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/camposConvertidos").toString()).isEqualTo("[\"fracaoMateriaSecaManual\",\"fracaoCarbonoMateriaSeca\"]");

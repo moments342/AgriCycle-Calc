@@ -44,15 +44,18 @@ final class FatoresErosao {
     }
     static boolean ativo(ErosaoAgricola.Dados dados, String campo) { return dados != null && dados.usa(campo, medida(dados, campo)); }
     static Efetivo resolver(ErosaoAgricola.Dados dados, String nome, JsonNode contexto) {
-        var c = campo(nome); var medida = medida(dados, nome);
-        boolean necessario = c.regional() != null && dados != null && dados.camposNecessarios() != null && dados.camposNecessarios().contains(nome)
+        var c = campo(nome);
+        var guardado = dados == null ? null : dados.dadosNecessarios() != null ? dados.dadosNecessarios().get(nome)
+                : dados.camposNecessarios() != null && dados.camposNecessarios().contains(nome) ? medida(dados, nome) : null;
+        boolean necessario = c.regional() != null && guardado != null
                 && !referenciaValida(contexto.path("fatoresRegionais").path(c.regional()).asText(""), c.fracao());
         boolean ajuste = ativo(dados, nome), manual = ajuste || necessario;
+        var medida = ajuste ? medida(dados, nome) : guardado;
         if (!manual && MEDICAO.equals(nome)) return new Efetivo(nome, "", c.unidade(), "NAO_SELECIONADO", "", "", "NAO_SELECIONADO", "Medição não selecionada; usa estimativa por fatores.");
         String tipo = manual ? necessario && !ajuste ? "DADO_NECESSARIO" : "MANUAL" : c.regional() != null ? "REGIONAL_CONGELADO" : "PADRAO_MODELO";
         String valor = manual ? medida == null ? "" : medida.valor() : c.regional() != null ? contexto.path("fatoresRegionais").path(c.regional()).asText("") : c.padrao();
         String unidade = manual && medida != null ? medida.unidade() : c.unidade();
-        String fonte = manual ? dados.origens() == null ? "" : dados.origens().getOrDefault(nome, "") : c.regional() != null ? contexto.path("origemFatores").asText("") : "WFLDB BR - Calc!" + c.celula();
+        String fonte = manual ? ajuste && dados.origens() != null ? dados.origens().getOrDefault(nome, "") : "" : c.regional() != null ? contexto.path("origemFatores").asText("") : "WFLDB BR - Calc!" + c.celula();
         String versao = c.regional() != null && !manual ? contexto.path("versaoRegional").asText("") : "";
         if (c.regional() != null && !manual) fonte = "REGIONAL:" + versao + "; " + fonte;
         String situacao = "DISPONIVEL", motivo = manual ? "Ajuste ativo, inclusive zero." : "Referência congelada adotada automaticamente.";

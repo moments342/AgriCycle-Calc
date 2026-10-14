@@ -286,12 +286,16 @@ class AtualidadeResultados {
         item.put("valor", fracao.canonico()).put("unidade", fracao.unidade()).put("origem", fracao.origem()).put("escopo", "CICLO").put("disponibilidade", fracao.disponibilidade());
         if ("CATALOGO_CONGELADO".equals(fracao.origem())) item.set("versaoCatalogo", contexto.at("/catalogos/culturas/versao"));
     }
+    private com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes catalogoFertilizantes(JsonNode contexto) {
+        var dados = contexto.at("/catalogos/fertilizantes/dados");
+        var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
+        return new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes);
+    }
+
     private boolean consome(JsonNode entrada, String motor, Set<String> tipos, JsonNode contexto) {
         if ("CO2_FOSSIL".equals(motor)) {
             var e = json.convertValue(entrada, DocumentoAgricola.Entrada.class);
-            var dados = contexto.at("/catalogos/fertilizantes/dados");
-            var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
-            var catalogo = new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes);
+            var catalogo = catalogoFertilizantes(contexto);
             if (!dadosCo2.exigeMapeamentoCo2(e, catalogo)) return false;
             if (e.declaracao() != DocumentoAgricola.Declaracao.INFORMADO || e.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO && e.co2Fossil() == null) return true;
             try { return dadosCo2.classificar(e, catalogo) != null; }
@@ -366,9 +370,7 @@ class AtualidadeResultados {
         String unidade = entrada.path("quantidade").path("unidade").asText();
         if (Set.of("L/ha", "L", "m3/ha", "m3").contains(unidade)) copiar(entrada.path("mineral"), m, "densidadeKgM3");
         if (!co2) copiar(entrada.path("mineral"), m, "grupo");
-        var dados = contexto.at("/catalogos/fertilizantes/dados");
-        var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
-        var conhecida = "FERTILIZANTE_MINERAL".equals(entrada.path("tipo").asText()) ? new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes).buscar(entrada.path("produto").asText()) : Optional.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>empty();
+        var conhecida = "FERTILIZANTE_MINERAL".equals(entrada.path("tipo").asText()) ? catalogoFertilizantes(contexto).buscar(entrada.path("produto").asText()) : Optional.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>empty();
         if (conhecida.isPresent()) {
             var npk = conhecida.get();
             m.putObject("composicaoEfetiva").put("origem", "CATALOGO_CONGELADO").put("fracaoN", npk.fracaoNitrogenio())
@@ -405,9 +407,7 @@ class AtualidadeResultados {
         }
         if (Set.of("mg/kg N", "mg/kg P2O5", "mg/kg K2O").contains(base)) {
             var mineral = copia.has("mineral") ? (ObjectNode) copia.path("mineral") : copia.putObject("mineral");
-            var dados = contexto.at("/catalogos/fertilizantes/dados");
-            var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
-            var conhecida = new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes).buscar(entrada.path("produto").asText());
+            var conhecida = catalogoFertilizantes(contexto).buscar(entrada.path("produto").asText());
             if (conhecida.isPresent()) {
                 var npk = conhecida.get();
                 mineral.putObject("composicaoEfetiva").put("origem", "CATALOGO_CONGELADO")

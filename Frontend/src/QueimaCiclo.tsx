@@ -1,3 +1,4 @@
+import { BotaoAgricola } from "./ControlesAgricolas";
 import { useState } from "react";
 import { DecimalAgricola, EscolhaAgricola } from "./AplicacoesAgricolas";
 import { Dialogo } from "./Organizacao";
@@ -37,7 +38,7 @@ function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueim
     {ocorrencia.fonte && <div className="mt-wide"><AjudaContextual sobre="registro histórico da queima">Registro histórico preservado: {ocorrencia.fonte}</AjudaContextual></div>}
     {ocorrencia.declaracao === "NAO_OCORREU" && (ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <div className="mt-wide">
       <p>Há dados preenchidos junto da declaração de ausência. Confira antes de retirá-los.</p>
-      <button onClick={() => alterar({ id: ocorrencia.id, declaracao: "NAO_OCORREU", fonte: ocorrencia.fonte })}>Retirar dados da ocorrência</button>
+      <BotaoAgricola onClick={() => alterar({ id: ocorrencia.id, declaracao: "NAO_OCORREU", fonte: ocorrencia.fonte })}>Retirar dados da ocorrência</BotaoAgricola>
     </div>}
   </div>;
 }
@@ -75,7 +76,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
   return <section aria-label="Registro de queima">
     <div className="mt-factor-heading"><h3>Ocorrência de queima</h3><AjudaContextual sobre="registro de queima"><span>Registre a queima uma única vez. A área e o resíduo também serão usados no cálculo do nitrogênio dos resíduos da cultura. Ausência de declaração não significa Não ocorreu.</span><span>A emissão de NOx tem base em NO, convertida para NO₂ somente na composição. Para reconciliar o N₂O desta ocorrência com o resultado anual, o Ciclo deve ir de 1º de janeiro a 31 de dezembro do mesmo ano e território.</span></AjudaContextual></div>
     {legado ? <div className="mt-cycle-pending"><p>Este documento tem um registro anterior de queima. Ao atualizar o registro, a área, o resíduo e as fontes serão preservados. Confira os dados e complete a massa e a categoria quando houve queima.</p>
-      <ResumoQueima documento={documento} inventario={inventario} /><button data-requisito-campo="migrarQueima" onClick={migrar}>Migrar registro de queima</button></div>
+      <ResumoQueima documento={documento} inventario={inventario} /><BotaoAgricola data-requisito-campo="migrarQueima" onClick={migrar}>Migrar registro de queima</BotaoAgricola></div>
       : <>
         {inventario.revisao.modoTerritorial === "COM_TALHOES" && <EscolhaAgricola nome="Fonte territorial da queima" valor={modo}
           opcoes={{ CONSOLIDADA: "Consolidada no Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} alterar={valor => { if (valor && valor !== modo) setTroca(valor as ModoFonte); }} />}
@@ -90,7 +91,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
           })}</>}
       </>}
     {troca && <Dialogo titulo="Trocar fonte da queima" ocupado={false} onFechar={() => setTroca(null)}><p>A fonte anterior ficará no histórico. Preencha novamente os dados de queima para a fonte escolhida; os valores não serão repartidos automaticamente.</p>
-      <button onClick={confirmarTroca}>Confirmar troca de fonte</button></Dialogo>}
+      <BotaoAgricola onClick={confirmarTroca}>Confirmar troca de fonte</BotaoAgricola></Dialogo>}
   </section>;
 }
 

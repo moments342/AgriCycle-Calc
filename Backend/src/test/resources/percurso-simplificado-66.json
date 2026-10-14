@@ -25,6 +25,7 @@
   "queima": { "modo": "CONSOLIDADA", "recortes": [], "consolidada": { "id": "00000000-0000-0000-0000-000000000066", "declaracao": "NAO_OCORREU" } },
   "contextoCarbono": { "lucBrluc": { "taxa": { "valor": "0", "unidade": "tCO2/ha/ano", "escala": 6 } } },
   "erosao": { "modo": "CONSOLIDADA", "recortes": [], "consolidada": {
+    "dadosNecessarios": {},
     "soloErodidoMedidoKgHaAno": { "valor": "1000", "unidade": "kg solo/ha/ano", "escala": 6 },
     "personalizacao": { "ativo": true, "campos": ["soloErodidoMedidoKgHaAno"], "camposConvertidos": ["soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais"] }
   } },

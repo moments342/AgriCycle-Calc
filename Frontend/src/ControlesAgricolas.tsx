@@ -14,3 +14,7 @@ export const BotaoAgricola = forwardRef<HTMLButtonElement, ComponentPropsWithout
   const leitura = useContext(ContextoLeituraAgricola);
   return <button {...props} ref={ref} disabled={leitura || props.disabled} />;
 });
+export const TextareaAgricola = forwardRef<HTMLTextAreaElement, ComponentPropsWithoutRef<"textarea">>((props, ref) => {
+  const leitura = useContext(ContextoLeituraAgricola);
+  return <textarea {...props} ref={ref} disabled={leitura || props.disabled} />;
+});
