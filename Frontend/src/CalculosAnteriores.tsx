@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { calculosAnterioresApi, situacoesAnteriores, tiposAnteriores, type CalculoAnterior, type RegistroAnterior } from "./calculosAnterioresApi";
 import { DadosCalculoAnterior } from "./DadosCalculoAnterior";
 import { EditorCalculoAnterior } from "./EditorCalculoAnterior";
+import { AjudaContextual } from "./AjudaContextual";
 import "./calculosAnteriores.css";
 
 function instante(valor: string) {
@@ -74,7 +75,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
     {dados && !carregando && !erro && <>
       <header className="ca-detail-head"><h2 ref={titulo} tabIndex={-1}>{dados.registro.fazendaNome} · {dados.registro.talhaoNome}</h2><p>{tiposAnteriores[dados.registro.tipoCalculo]} · {dados.registro.dataReferencia.split("-").reverse().join("/")} · {situacoesAnteriores[dados.registro.estado]}</p><small>{dados.registro.origemIdentificacao} · Registro {dados.registro.id}</small></header>
       {editando ? <EditorCalculoAnterior key={id} token={token} dados={dados} onPendente={setPendente} onEmExecucao={setEmExecucao} onSalvo={d => { if (selecionado.current === d.registro.id) { setDados(d); setEditando(false); } }} onCancelar={async () => { if (await confirmarSaida()) { setPendente(false); setEditando(false); } }} /> : <>
-        <section className="ca-guidance"><h3>{dados.registro.podeExecutar ? "Correção ou nova execução" : "Consulta do registro"}</h3><p>{dados.registro.orientacao}</p>
+        <section className="ca-guidance"><h3>{dados.registro.podeExecutar ? "Correção ou nova execução" : "Consulta do registro"}</h3><AjudaContextual sobre="consulta de cálculos anteriores">O histórico conserva contexto, entradas, referências registradas e resultados de cada versão. Abrir esta consulta ou sua ajuda não executa cálculos. Novas execuções permanecem avulsas e usam somente os tipos disponíveis neste registro.</AjudaContextual><p>{dados.registro.orientacao}</p>
           {dados.registro.podeExecutar && <button onClick={() => setEditando(true)}>Preparar nova execução</button>}
           {!dados.registro.podeExecutar && <p>Para continuar no fluxo de Inventários, volte a Meu trabalho, selecione ou crie o Projeto e a Fazenda e abra um Inventário e um Ciclo. Use a identificação acima como referência e confirme os dados; nada será convertido automaticamente.</p>}
         </section>
@@ -82,7 +83,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
         <h3 className="ca-history-title">Histórico de resultados ({dados.historico.length})</h3>
         {!dados.historico.length && <p>Nenhum resultado salvo. Uma declaração ou entrada sem resultado não representa emissão zero.</p>}
         {dados.historico.map((h, i) => <article className="ca-history" key={h.id}><h3>{h.origem}</h3><p>{tiposAnteriores[h.tipoCalculo]} · {instante(h.criadoEm)}{h.numero ? ` · Execução ${h.numero}` : h.ativoNoLegado ? " · Último resultado no legado" : " · Substituído no legado"}</p>{h.identificacao && <p>Origem preservada: {h.identificacao.fazendaNome} · {h.identificacao.talhaoNome}</p>}{h.motivo && <p>Motivo: {h.motivo}</p>}
-          <details open={i === dados.historico.length - 1}><summary>Contexto, entradas e resultado salvo</summary><h4>Contexto preservado</h4><DadosCalculoAnterior valor={h.contexto} /><h4>Entradas desta versão</h4><DadosCalculoAnterior valor={h.entrada} /><h4>Resultado desta versão</h4><DadosCalculoAnterior valor={h.resultado} /></details>
+          <details open={i === dados.historico.length - 1}><summary>Contexto, entradas e resultado salvo</summary><h4>Contexto preservado</h4><DadosCalculoAnterior valor={h.contexto} /><h4>Entradas desta versão</h4><DadosCalculoAnterior valor={h.entrada} />{h.entradaEfetiva && <details><summary>Entrada usada no cálculo</summary><DadosCalculoAnterior valor={h.entradaEfetiva} /></details>}<h4>Resultado desta versão</h4><DadosCalculoAnterior valor={h.resultado} /></details>
         </article>)}
       </>}
     </>}

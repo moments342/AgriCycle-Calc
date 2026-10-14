@@ -4,11 +4,11 @@ export type DadosHistoricos = { [campo: string]: unknown };
 export type RegistroAnterior = { id: string; fazendaNome: string; talhaoNome: string; dataReferencia: string;
   tipoCalculo: string; estado: string; status: string; origemIdentificacao: string; podeExecutar: boolean; orientacao: string };
 export type ExecucaoAnterior = { id: string; origem: string; tipoCalculo: string; criadoEm: string; motivo?: string;
-  contexto: DadosHistoricos; entrada: DadosHistoricos | null; resultado: DadosHistoricos | null; numero?: string; ativoNoLegado?: boolean;
+  contexto: DadosHistoricos; entrada: DadosHistoricos | null; entradaEfetiva?: DadosHistoricos; resultado: DadosHistoricos | null; numero?: string; ativoNoLegado?: boolean;
   identificacao?: { fazendaNome: string; talhaoNome: string } };
 export type CalculoAnterior = { registro: RegistroAnterior; entradaSalva: DadosHistoricos | null; historico: ExecucaoAnterior[]; versao: number };
 export type NovaExecucaoAnterior = { versaoEsperada: number; chaveIdempotente: string; motivo: string; entrada: DadosHistoricos; tipoEsperado: string; aplicacoesConferidas: boolean;
-  contexto: { areaHa: string; producaoTon: string; cultura: string; dataInicial: string; dataFinal: string; fonte: string } };
+  contexto: { areaHa: string; producaoTon: string; cultura: string; dataInicial: string; dataFinal: string; fonte?: string } };
 const base = "/calculos-anteriores";
 export const calculosAnterioresApi = {
   listar: (token: string) => solicitar<RegistroAnterior[]>(token, base),
