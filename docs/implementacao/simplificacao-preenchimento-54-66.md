@@ -69,8 +69,18 @@ As treze entregas e os 24 critérios globais estão integrados e verificados no 
 
 ## Publicação e encerramento
 
-Em 14/10/2026, `codex/simplificacao-54-66` foi publicada por push normal, e o remoto confirmou `c2de9e3f735f5f4202d1ba9e138a31d73867120c`, commit da entrega validada e revisada. Os comentários dos treze filhos apontam para relatórios imutáveis nesse SHA. #54–#66 foram fechados como `completed`, com um comentário de evidências cada; nova leitura confirmou estados, textos, títulos e labels preservados. #53 continua aberto, sem comentário nem alteração de corpo, título ou labels.
+Em 14/10/2026, `codex/simplificacao-54-66` foi publicada por push normal, e o remoto confirmou `c2de9e3f735f5f4202d1ba9e138a31d73867120c`, commit da entrega validada e revisada. Os comentários dos treze filhos apontam para relatórios imutáveis nesse SHA. #54–#66 foram fechados como `completed`, com um comentário de evidências cada; nova leitura confirmou estados, textos, títulos e labels preservados. Naquela etapa, #53 foi mantido aberto, sem comentário nem alteração de corpo, título ou labels.
 
 Os 15 worktrees próprios dos implementadores foram removidos após validar caminhos, branches, ancestralidade e status limpo. XMLs, logs e traces necessários foram copiados e conferidos por SHA256 em `.scratch/simplificacao-execucao/limpeza-20261014-124113/`; as provas originais permanecem em `.scratch/simplificacao-execucao/`. As branches e a integração foram mantidas. O checkout principal continua em `main`/`07ca6fde`, com sua modificação preexistente de `.gitignore` e seus arquivos locais preservados; os worktrees anteriores à execução também permanecem.
 
-Esta atualização de encerramento modifica somente documentação. A entrega não incluiu merge em main, PR ou deploy.
+Essa atualização inicial de encerramento modificou somente documentação. A entrega inicial não incluiu merge em main, PR ou deploy.
+
+## Integração na main e fechamento do pai
+
+Em 14/10/2026, o usuário autorizou integrar `codex/simplificacao-54-66` na `main` e fechar #53 caso todos os critérios estivessem atendidos. Foram reconferidos o corpo corrente do pai, os 24 critérios contra a matriz, a revisão resolvida, as evidências executadas e os 13 filhos concluídos. As duas branches remotas permaneciam na base/tip esperados, e o runtime era o mesmo já revisado e validado.
+
+A `main` foi avançada por fast-forward de `07ca6fde` para `562cb210b5de4e07dc9a8d5f62935e023d14386d`. O push normal foi confirmado por `ls-remote`, com `main` e a branch de integração no mesmo SHA. Não houve conflito nem alteração de código durante a integração. A modificação local de `.gitignore` foi preservada com conferência SHA256. A cópia local não rastreada da spec, que ocupava o caminho do novo documento versionado, foi copiada e preservada em `.scratch/simplificacao-execucao/integracao-main/backup-local/`, também com SHA256 verificado.
+
+#53 recebeu o comentário de aceite e foi fechado como `completed`; nova consulta confirmou estado, motivo, comentário e preservação de corpo, título e labels. O comentário aponta para os relatórios imutáveis no commit integrado. A checagem do diff passou; uma primeira chamada teve erro de citação do argumento PowerShell e foi corrigida antes do push, sem alteração do produto. A integração reutilizou as evidências do código idêntico, sem apresentar testes antigos como uma nova execução.
+
+Este registro final altera somente documentação na `main`. Os limites de H2/Chrome e a ausência de exportação PDF/ICV continuam os descritos acima.
