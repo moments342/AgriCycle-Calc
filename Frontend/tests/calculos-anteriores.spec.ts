@@ -53,12 +53,12 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await page.screenshot({ path: info.outputPath("consulta.png"), fullPage: true });
   await page.getByRole("button", { name: "Preparar nova execução" }).click();
   await expect(page.getByRole("heading", { name: "Preparar nova execução" })).toBeFocused();
+  await expect(page.getByLabel("Fonte dos dados confirmados")).toHaveCount(0);
   await page.getByLabel("Área confirmada (ha)", { exact: true }).fill("20");
   await page.getByLabel("Produção confirmada (t)", { exact: true }).fill("40");
   await page.getByLabel("Cultura confirmada").fill("Milho");
   await page.getByLabel("Início do período").fill("2025-01-01");
   await page.getByLabel("Fim do período").fill("2025-12-31");
-  await page.getByLabel("Fonte dos dados confirmados").fill("Caderno de campo 2025");
   await page.getByLabel("Motivo da nova execução").fill("Correção da área conferida");
   await page.getByLabel("Ureia (kg)", { exact: true }).fill("0.0000000000000001");
   await page.screenshot({ path: info.outputPath("edicao.png"), fullPage: true });
@@ -115,7 +115,6 @@ test("confirma aplicações de amônia e não substitui um registro indisponíve
   await page.getByLabel("Cultura confirmada").fill("Cana-de-açúcar");
   await page.getByLabel("Início do período").fill("2024-01-01");
   await page.getByLabel("Fim do período").fill("2024-12-31");
-  await page.getByLabel("Fonte dos dados confirmados").fill("Registro de aplicação da vinhaça");
   await page.getByLabel("Motivo da nova execução").fill("Conferência do volume em litros por hectare");
   const confirmacao = page.getByRole("checkbox", { name: "Conferi todas as aplicações", exact: false });
   await page.getByRole("button", { name: "Salvar nova execução" }).click();

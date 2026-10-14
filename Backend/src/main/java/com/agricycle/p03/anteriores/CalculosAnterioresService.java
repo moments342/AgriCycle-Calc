@@ -11,6 +11,7 @@ import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.agricycle.p03.usuarios.StatusUsuario;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -38,7 +39,7 @@ public class CalculosAnterioresService {
 
     public record Contexto(@NotNull @Positive BigDecimal areaHa, @NotNull @Positive BigDecimal producaoTon,
                            @NotBlank @Size(max=200) String cultura, @NotNull LocalDate dataInicial,
-                           @NotNull LocalDate dataFinal, @NotBlank @Size(max=2000) String fonte) {}
+                           @NotNull LocalDate dataFinal, @Size(max=2000) String fonte) {}
     public record Comando(@NotNull @PositiveOrZero Integer versaoEsperada, @NotBlank @Size(max=100) String chaveIdempotente,
                           @NotBlank @Size(max=2000) String motivo, @NotNull @Valid Contexto contexto, @NotNull JsonNode entrada,
                           @NotNull TipoCalculoEmissao tipoEsperado, boolean aplicacoesConferidas) {
@@ -105,8 +106,20 @@ public class CalculosAnterioresService {
         }
         var anterior = detalhe(usuario, cadastro);
         if (comando.versaoEsperada() != anterior.versao()) throw new ApiException(HttpStatus.CONFLICT, "Outra execução foi salva desde que você abriu o registro. Confira o resultado mais recente antes de continuar.");
+        if (cadastro.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR && !anterior.historico().isEmpty()
+                && anterior.historico().getLast().at("/entrada/versaoPersonalizacao").asText().equals("1")
+                && !comando.entrada().path("versaoPersonalizacao").asText().equals("1"))
+            throw new ApiException(HttpStatus.CONFLICT, "Este registro possui escolhas de personalização. Reabra a nova execução para preservá-las antes de salvar.");
+        if (cadastro.getTipoCalculo() == TipoCalculoEmissao.AMONIA_BR && !anterior.historico().isEmpty()) {
+            var anteriores = anterior.historico().getLast().at("/entrada/vinhacas");
+            var recebidas = comando.entrada().path("vinhacas");
+            for (int i = 0; i < Math.min(anteriores.size(), recebidas.size()); i++)
+                if (anteriores.get(i).path("personalizacao").isObject() && !recebidas.get(i).path("personalizacao").isObject())
+                    throw new ApiException(HttpStatus.CONFLICT, "Reabra a nova execução para preservar as escolhas de personalização da vinhaça.");
+        }
         if (comando.contexto().dataFinal().isBefore(comando.contexto().dataInicial())) throw new ApiException(HttpStatus.BAD_REQUEST, "O fim do período está antes do início. Confira as duas datas antes de continuar.");
-        Object entrada = entradaCompativel(cadastro.getTipoCalculo(), comando.entrada());
+        var preparacao = entradaCompativel(cadastro.getTipoCalculo(), comando.entrada());
+        Object entrada = preparacao.efetiva();
         Object resultado;
         try {
             var contexto = comando.contexto();
@@ -118,7 +131,8 @@ public class CalculosAnterioresService {
         documento.put("id", novoId.toString()).put("origem", "Nova execução avulsa · não integra Inventário")
                 .put("tipoCalculo", cadastro.getTipoCalculo().name()).put("criadoEm", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString())
                 .put("motivo", comando.motivo()).put("autorId", usuario.id().toString()).put("numero", anterior.versao()+1);
-        documento.set("contexto", mapper.valueToTree(comando.contexto())); documento.set("entrada", mapper.valueToTree(entrada));
+        documento.set("contexto", mapper.valueToTree(comando.contexto())); documento.set("entrada", preparacao.guardada());
+        if (preparacao.guardada().has("versaoPersonalizacao")) documento.set("entradaEfetiva", mapper.valueToTree(entrada));
         documento.set("resultado", mapper.valueToTree(resultado));
         // A primeira execução também conserva a entrada de rascunho que pode nunca ter gerado snapshot.
         documento.set("entradaAnterior", anterior.entradaSalva());
@@ -129,14 +143,17 @@ public class CalculosAnterioresService {
         return detalhe(usuario, cadastro);
     }
 
-    private Object entradaCompativel(TipoCalculoEmissao tipo, JsonNode entrada) {
+    private record PreparacaoEntrada(JsonNode guardada, Object efetiva) {}
+
+    private PreparacaoEntrada entradaCompativel(TipoCalculoEmissao tipo, JsonNode entrada) {
         try {
             if (tipo == TipoCalculoEmissao.CO2_FOSSIL) {
                 for (String campo : List.of("calcarioNaoDolomiticoKg", "calcarioDolomiticoKg", "ureiaKg", "uanKg", "uasKg")) {
                     if (decimal(entrada.path(campo)).signum() < 0)
                         throw new IllegalArgumentException("Informe todas as massas em kg; use zero somente quando confirmado.");
                 }
-                return mapper.readerFor(EntradaCo2FossilRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
+                Object efetiva = mapper.readerFor(EntradaCo2FossilRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
+                return new PreparacaoEntrada(mapper.valueToTree(efetiva), efetiva);
             }
             for (String campo : List.of("fertilizantesMinerais", "manures", "vinhacas")) {
                 if (!entrada.path(campo).isArray()) throw new IllegalArgumentException("Confirme as aplicações de fertilizantes, dejetos e vinhaça.");
@@ -149,7 +166,42 @@ public class CalculosAnterioresService {
             var ph = entrada.path("contexto").path("phSolo");
             if (!ph.isNull() && !ph.isMissingNode() && (decimal(ph).signum() < 0 || decimal(ph).compareTo(new BigDecimal("14")) > 0))
                 throw new IllegalArgumentException("O pH deve ficar entre 0 e 14.");
-            return mapper.readerFor(EntradaAmoniaRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(entrada);
+            var guardada = (ObjectNode) entrada.deepCopy();
+            var efetiva = guardada.deepCopy();
+            if (guardada.has("versaoPersonalizacao")) {
+                if (!guardada.path("versaoPersonalizacao").isIntegralNumber() || guardada.path("versaoPersonalizacao").intValue() != 1)
+                    throw new IllegalArgumentException("Reabra o formulário para usar a versão atual das escolhas de personalização.");
+                efetiva.remove("versaoPersonalizacao");
+                for (int i = 0; i < guardada.path("vinhacas").size(); i++) {
+                    var aplicada = (ObjectNode) guardada.path("vinhacas").get(i);
+                    var aplicadaEfetiva = (ObjectNode) efetiva.path("vinhacas").get(i);
+                    JsonNode controle = aplicada.get("personalizacao");
+                    if (controle == null) {
+                        boolean ajusteAnterior = aplicada.hasNonNull("nitrogenioTotalKgNM3");
+                        var convertido = aplicada.putObject("personalizacao").put("ativo", ajusteAnterior);
+                        var campos = convertido.putArray("campos");
+                        if (ajusteAnterior) campos.add("nitrogenioTotalKgNM3");
+                        controle = convertido;
+                    }
+                    if (!controle.isObject() || !controle.path("ativo").isBoolean() || !controle.path("campos").isArray())
+                        throw new IllegalArgumentException("Confira as escolhas de personalização da vinhaça.");
+                    for (var campo : controle.path("campos"))
+                        if (!campo.isTextual() || !campo.asText().equals("nitrogenioTotalKgNM3"))
+                            throw new IllegalArgumentException("Somente o teor de nitrogênio da vinhaça admite substituição neste percurso.");
+                    boolean selecionado = false;
+                    for (var campo : controle.path("campos")) selecionado |= campo.asText().equals("nitrogenioTotalKgNM3");
+                    ((ObjectNode) controle).putArray("camposConvertidos").add("nitrogenioTotalKgNM3");
+                    if (controle.path("ativo").asBoolean() && selecionado) {
+                        var valor = aplicada.path("nitrogenioTotalKgNM3");
+                        if (valor.isNull() || valor.isMissingNode() || valor.asText().isBlank())
+                            throw new IllegalArgumentException("Informe o nitrogênio total da vinhaça ou escolha Voltar ao automático.");
+                        if (decimal(valor).signum() < 0) throw new IllegalArgumentException("O nitrogênio total da vinhaça deve ser zero ou positivo.");
+                    } else aplicadaEfetiva.putNull("nitrogenioTotalKgNM3");
+                    aplicadaEfetiva.remove("personalizacao");
+                }
+            }
+            Object preparada = mapper.readerFor(EntradaAmoniaRequest.class).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(efetiva);
+            return new PreparacaoEntrada(guardada.has("versaoPersonalizacao") ? guardada : mapper.valueToTree(preparada), preparada);
         } catch (java.io.IOException | IllegalArgumentException e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Confira os dados informados para este cálculo: " + MensagemCalculo.de(e));
         }
@@ -181,7 +233,7 @@ public class CalculosAnterioresService {
     }
     private String orientacao(TipoCalculoEmissao tipo) {
         return switch(tipo) {
-            case AMONIA_BR, CO2_FOSSIL -> "Nova execução avulsa exige confirmação de área, produção, cultura, período e fonte. O resultado anterior permanece preservado.";
+            case AMONIA_BR, CO2_FOSSIL -> "Nova execução avulsa exige confirmação de área, produção, cultura e período. O resultado anterior permanece preservado.";
             case PESTICIDAS_PESTLCI -> "Para corrigir PestLCI, abra um Ciclo e digite os resultados externos manualmente. Confirme Região e fatores de destino, área, produção e vetores inicial/secundário. Dose não distribui emissões; o motor P0.3 não está certificado.";
             case RESIDUOS_SOLIDOS -> "Para corrigir resíduos, abra um Ciclo e confirme nome livre, kg/ha, natureza (aplicado ao solo ou gerado para destino), destino e observação. A declaração histórica não comprova natureza e não é emissão zero.";
             case N2O_AR, NO2, NITRATE_LEACHING -> "Para nova execução, abra um Ciclo e confirme contexto agrícola e dependências de nitrogênio. Não reutilize totais históricos de outros cálculos como dependências atuais.";
