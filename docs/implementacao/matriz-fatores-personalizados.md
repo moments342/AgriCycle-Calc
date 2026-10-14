@@ -1,6 +1,6 @@
 # Matriz comum de fatores e dados agrícolas
 
-13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Famílias integradas: **pH (#54), solo/clima/nitrogênio (#55), produção (#56), erosão/fósforo (#58) e análises de metais (#59)**. As linhas das demais famílias registram contratos existentes e pontos de extensão; não declaram sua implementação antes da entrega correspondente.
+13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Famílias integradas: **pH (#54), solo/clima/nitrogênio (#55), produção (#56), erosão/fósforo (#58), análises de metais (#59) e operações/combustível (#62)**. As linhas das demais famílias registram contratos existentes e pontos de extensão; não declaram sua implementação antes da entrega correspondente.
 
 ## Contrato e extensão
 
