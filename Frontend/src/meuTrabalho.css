@@ -80,6 +80,7 @@
 .mt-plot-list { list-style: none; margin: 0; padding: 0 24px; background: var(--mt-surface); border-radius: 14px; }
 .mt-plot-list li { display: flex; justify-content: space-between; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--mt-line); }
 .mt-plot-list li:last-child { border: 0; }
+.mt-plot-list li > div { min-width: 0; overflow-wrap: anywhere; }
 .mt-plot-list strong { overflow-wrap: anywhere; }
 .mt-plot-list span { white-space: nowrap; }
 .mt-plot-management li { flex-wrap: wrap; align-items: center; gap: 12px; }

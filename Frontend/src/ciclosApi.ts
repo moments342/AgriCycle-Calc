@@ -23,6 +23,7 @@ export type ContextoCarbonoCiclo = {
 /** Campos ambientais genuínos do Ciclo, preservados com unidade e origem. */
 export type ContextoAmbientalCiclo = {
   personalizacaoProducao?: PersonalizacaoFatores;
+  personalizacaoNitrogenio?: PersonalizacaoFatores;
   irrigacaoMmAno?: Medida;
   profundidadeRaizM?: Medida;
   nitrogenioAbsorvidoCulturaKgNHa?: Medida;
@@ -84,7 +85,7 @@ export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
   const producaoConvertida = ambiente && "personalizacaoProducao" in ambiente && ambiente.personalizacaoProducao != null;
   const producaoLegada = !producaoConvertida && (ambiente?.fracaoMateriaSecaManual !== undefined || documento.contextoCarbono?.fracaoCarbonoMateriaSeca !== undefined);
   const vinhacaLegada = documento.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.tipo === "VINHACA" && !!i.vinhaca && !i.vinhaca.personalizacao?.camposConvertidos?.includes("nitrogenioTotalKgNM3")));
-  return documento.schemaVersao < 11 || producaoLegada || vinhacaLegada || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
+  return documento.schemaVersao < 11 || producaoLegada || vinhacaLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
 }
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
@@ -172,7 +173,7 @@ export type AplicacaoCo2Normalizada = AplicacaoNitrateNormalizada & {
   classificacao: string; fonteClassificacao: string; quantidadeKg: number; nitrogenioKgHa?: number;
 };
 export type AplicacaoNormalizada = AplicacaoAmoniaNormalizada | AplicacaoNitrateNormalizada | AplicacaoCo2Normalizada;
-export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string };
+export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string; origem?: string };
 export type OrigemDependenciaSnapshot = { tipo?: "DEPENDENCIA"; motor: MotorCiclo; versaoMotor?: string; snapshotId?: string;
   unidade?: string; baseTemporal?: string; campo?: string };
 export type OrigemSnapshot = AplicacaoNormalizada | OrigemAmbientalSnapshot | OrigemDependenciaSnapshot | OrigemBiomassaSnapshot;

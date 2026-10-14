@@ -1,0 +1,20 @@
+import { useContext } from "react";
+import type { ContextoAmbientalCiclo } from "./ciclosApi";
+import { CampoDecimal, erroDecimal } from "./CampoDecimal";
+import { AjudaContextual } from "./AjudaContextual";
+import { ContextoEditorParametros } from "./EditorParametros";
+export function modoNitrogenio(a:ContextoAmbientalCiclo){return a.personalizacaoNitrogenio??{ativo:a.fracaoAreaRenovadaAnualmente!==undefined,campos:a.fracaoAreaRenovadaAnualmente!==undefined?["fracaoAreaRenovadaAnualmente"]:[],camposConvertidos:["fracaoAreaRenovadaAnualmente"]};}
+export function renovacaoEfetiva(a:ContextoAmbientalCiclo){const m=modoNitrogenio(a), ativo=m.ativo&&m.campos.includes("fracaoAreaRenovadaAnualmente"), medida=a.fracaoAreaRenovadaAnualmente;return {valor:ativo?medida?.valor??"":"1",unidade:ativo?medida?.unidade??"fracao":"fracao",origem:ativo?"Ajuste do Ciclo":"Padrão do método",erro:ativo?erroDecimal(medida?.valor??"",{escala:medida?.escala??6,pendente:true,maximo:medida?.unidade==="%"?100:1}):""};}
+export function precisaMigrarNitrogenio(a?:ContextoAmbientalCiclo){return a?.fracaoAreaRenovadaAnualmente!==undefined&&!a.personalizacaoNitrogenio;}
+export function RenovacaoFatores({contexto,alterar}:{contexto:ContextoAmbientalCiclo;alterar:(a:ContextoAmbientalCiclo)=>void}){
+ const {somenteLeitura}=useContext(ContextoEditorParametros), modo=modoNitrogenio(contexto), ativo=modo.ativo&&modo.campos.includes("fracaoAreaRenovadaAnualmente"), d=renovacaoEfetiva(contexto);
+ const m=contexto.fracaoAreaRenovadaAnualmente??{valor:"",unidade:"fracao",escala:6};
+ function mudar(p:Partial<typeof modo>){alterar({...contexto,personalizacaoNitrogenio:{...modo,camposConvertidos:["fracaoAreaRenovadaAnualmente"],...p}});}
+ return <section aria-label="Renovação anual" className="mt-factor-block"><div className="mt-factor-heading"><strong>Renovação anual</strong><AjudaContextual sobre="Renovação anual">O padrão existente é 1 fração por ano. Desativar conserva o ajuste, incluindo zero e valor incompleto. Os demais dados de manejo precisam ser informados quando exigidos; ausência não equivale a zero.</AjudaContextual></div>
+ {!somenteLeitura&&<label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e=>mudar({ativo:e.target.checked})}/>Usar fatores personalizados</label>}
+ {!somenteLeitura&&modo.ativo&&<label className="mt-check"><input type="checkbox" checked={modo.campos.includes("fracaoAreaRenovadaAnualmente")} onChange={e=>mudar({campos:e.target.checked?["fracaoAreaRenovadaAnualmente"]:[]})}/>Personalizar renovação anual</label>}
+ {!somenteLeitura&&ativo&&<><CampoDecimal nome="Fração da área renovada por ano" campo="fracaoAreaRenovadaAnualmente" valor={m.valor} unidade={m.unidade} escala={m.escala} maximo={m.unidade==="%"?100:1} pendente recolherInstrucao alterar={valor=>alterar({...contexto,fracaoAreaRenovadaAnualmente:{...m,valor},personalizacaoNitrogenio:{...modo,camposConvertidos:["fracaoAreaRenovadaAnualmente"]}})}/><label>Unidade da renovação anual<select value={m.unidade} onChange={e=>alterar({...contexto,fracaoAreaRenovadaAnualmente:{...m,unidade:e.target.value}})}><option value="fracao">Fração</option><option value="%">%</option></select></label><button type="button" onClick={()=>mudar({campos:[]})}>Voltar ao automático</button></>}
+ <p>Renovação efetiva: {d.erro?"pendente":d.valor.replace(".",",")} {d.unidade} · {d.origem}{d.erro&&` · ${d.erro}`}</p>
+ {contexto.fracaoAreaRenovadaAnualmente&&<details><summary>Ajuste guardado de renovação anual</summary><p>{m.valor||"Não informado"} {m.unidade}</p>{contexto.origens?.fracaoAreaRenovadaAnualmente&&<p>Registro histórico: {contexto.origens.fracaoAreaRenovadaAnualmente}</p>}</details>}
+ </section>;
+}

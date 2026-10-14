@@ -17,14 +17,14 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | Ticket | Dependências diretas | Estado local | Evidência integrada |
 | --- | --- | --- | --- |
 | #54 — pH e mecanismo comum | — | Integrado em `2901bcd` | [12 critérios e validações](issue-54.md); backend 61 suítes/496 testes; frontend 141 testes, build e rodadas browser 84/9/33 |
-| #55 — solo, clima e nitrogênio | #54 | Validação final isolada | Pendente de integração |
+| #55 — solo, clima e nitrogênio | #54 | Integrado em `6e7349f` | [Critérios e validações](issue-55.md); união inicial 68 HTTP; união final com #59 18 HTTP/24 frontend/build/package; browser 49/60 seguido de 15/15, com as 11 falhas corrigidas |
 | #56 — produção e frações | #54 | Integrado em `f800bec` | [9 critérios e validações](issue-56.md); backend pertinente 122 testes, correção final 50; frontend 141/build; browser 27 |
-| #57 — aplicações e CO₂ fóssil | #54 | Disponível na fronteira | Pendente |
+| #57 — aplicações e CO₂ fóssil | #54 | Em implementação isolada | Pendente |
 | #58 — erosão e fósforo | #54 | Integrado em `5289e1e` | [Critérios e validações](issue-58.md); full backend 62/507; união 5 suítes/56 casos, frontend 141/build/package, browser 24; regressões anteriores 39 |
 | #59 — análises de metais | #56, #58 | Integrado em `15a1de6` | [9 critérios e validações](issue-59.md); backend 80 casos distintos com focais finais verdes, frontend 141/build/package; browser 30 cenários distintos nas três larguras |
 | #60 — taxa externa LUC | #54 | Disponível na fronteira | Pendente |
 | #61 — queima | #54 | Disponível na fronteira | Pendente |
-| #62 — operações e combustíveis | #54 | Disponível na fronteira | Pendente |
+| #62 — operações e combustíveis | #54 | Em implementação isolada | Pendente |
 | #63 — PestLCI e resíduos | #54 | Disponível na fronteira | Pendente |
 | #64 — Cálculos anteriores | #54 | Disponível na fronteira | Pendente |
 | #65 — preparação da entrega | #54 | Disponível na fronteira | Pendente |

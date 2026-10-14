@@ -66,6 +66,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   if (distribuido) { doc.contextoAmbiental.areaQueimadaHa = medida("0", "ha"); doc.producao = medida("", "t"); }
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento: doc, versaoEsperada: 1, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  await post(request, `/api/trabalho/ciclos/${ciclo.id}/migracao`, { versaoEsperada: 2, chaveIdempotente: randomUUID() }, token);
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
@@ -80,12 +81,8 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await irrigacao.focus(); await irrigacao.press("Enter");
   await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toBeFocused();
   await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
-  await page.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro da irrigação 2026");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await nitrato.locator('[data-requisito-id^="FONTE_profundidadeRaizM:"]').getByRole("button").click();
-  await expect(page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true })).toBeFocused();
-  await page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true }).fill("Perfil de solo medido");
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await expect(nitrato.locator('[data-requisito-id^="FONTE_profundidadeRaizM:"]')).toHaveCount(0);
   await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(n2o.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(n2o.getByText("Os dados do fornecedor estão completos. Será executado automaticamente na conclusão.", { exact: true })).toHaveCount(2);
@@ -106,7 +103,6 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await nitrato.locator('[data-requisito-id^="relacaoCnMateriaOrganicaSolo:"]').getByRole("button").click();
   await expect(page.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true })).toBeFocused();
   await page.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("15");
-  await page.getByLabel("Fonte da relação C/N da matéria orgânica", { exact: true }).fill("Registro agrícola 2026");
   await selecionarParametroAmbiental(page, "perdaCarbonoSoloTC");
   await page.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
@@ -123,14 +119,14 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(nitrato.getByRole("heading", { name: "Lixiviação de nitrato", exact: true })).toBeFocused();
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await nitrato.locator('[data-requisito-id^="precipitacaoMmAno:"]').getByRole("button").click();
-  await expect(page.locator('[data-requisito-campo="precipitacao"]')).toBeFocused();
+  await expect(page.locator('input[data-requisito-campo="precipitacao"]')).toBeFocused();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   for (const campo of ["teorArgilaPercentual", "carbonoOrganicoSolo"]) {
     await nitrato.getByText(/Dados disponíveis e condições/).click();
     await nitrato.locator(`[data-requisito-id^="${campo}:"]`).getByRole("button").click();
-    const referencia = distribuido ? page.locator(`[data-talhao-id="${ids[0]}"] [data-requisito-campo="${campo}"]`) : page.locator(`[data-requisito-campo="${campo}"]`).first();
+    const referencia = distribuido ? page.locator(`[data-talhao-id="${ids[0]}"] input[data-requisito-campo="${campo}"]`).first() : page.locator(`input[data-requisito-campo="${campo}"]`).first();
     await expect(referencia).toBeFocused();
-    await expect(referencia).toContainText(distribuido ? "do Talhão" : "2026");
+    await expect(referencia).toHaveValue("30");
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
   await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
