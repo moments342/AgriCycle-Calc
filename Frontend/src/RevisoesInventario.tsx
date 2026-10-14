@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AjudaContextual } from "./AjudaContextual";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho, trabalhoApi, type Inventario, type ContextoInventario } from "./trabalhoApi";
 import { estadosRevisao, revisoesApi, type Prontidao, type PreparacaoNovaRevisao, type Revisao } from "./revisoesApi";
@@ -100,6 +101,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       {ocupado && <p role="status">Conferindo a Revisão…</p>}
       {acao === "finalizar" && pronta && <>
         <p>A Revisão {revisao?.numero} será preservada como Resultado oficial. Correções posteriores serão feitas em outro rascunho.</p>
+        <AjudaContextual sobre="finalização do Inventário">A conferência usa os Ciclos, cálculos e contribuições atuais. Finalizar preserva o Resultado oficial e não executa motores novamente; a preparação não gera arquivos de exportação.</AjudaContextual>
         <ul className="mt-readiness">{pronta.checklist.map(c => <li key={c.codigo}><span className={c.atendido ? "mt-ready" : "mt-pending"}>{c.atendido ? "Conferido" : "Pendente"}</span><span>{c.mensagem}</span></li>)}</ul>
         {!!pronta.motivosPublicacao.length && <details><summary>Detalhar pendências</summary><ul>{pronta.motivosPublicacao.map(m => <li key={m}>{textoBloqueio(m)}</li>)}</ul></details>}
         {!pronta.preparacaoCompleta && <p className="mt-readonly">Há {pronta.pendenciasEntrega.length} campos de metadados ou qualidade pendentes. A exportação ficará indisponível; esses dados também serão congelados ao finalizar.</p>}

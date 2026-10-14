@@ -28,7 +28,7 @@ public class PreparacaoEntregaService {
         var registros = jdbc.query("select p.registro from preparacao_entrega p where p.revisao_id = ? and p.versao = (select max(v.versao) from preparacao_entrega v where v.revisao_id = p.revisao_id and v.chave = p.chave) order by p.chave",
                 (rs, n) -> ler(rs.getString(1)), id);
         ObjectNode resposta = json.createObjectNode().put("revisaoId", id.toString()).put("revisaoVersao", revisao.versao()).put("schemaVersao", 1);
-        resposta.set("campos", json.valueToTree(ContratoPreparacaoEntrega.CAMPOS));
+        resposta.set("campos", json.valueToTree(ContratoPreparacaoEntrega.CAMPOS_ATIVOS));
         JsonNode dataset = registros.stream().filter(r -> "dataset".equals(r.path("chave").asText())).findFirst().orElse(json.createObjectNode());
         resposta.set("dados", dataset.has("dados") ? dataset.path("dados") : json.createObjectNode());
         if (dataset.has("autorId")) { resposta.set("autorId", dataset.path("autorId")); resposta.set("autorNome", dataset.path("autorNome")); resposta.set("atualizadoEm", dataset.path("atualizadoEm")); }
@@ -41,14 +41,14 @@ public class PreparacaoEntregaService {
             if (atual) porFluxo.put(registro.path("chave").asText(), registro.path("dados"));
         }
         var pendencias = resposta.putArray("pendencias");
-        for (var campo : ContratoPreparacaoEntrega.CAMPOS) if (!campo.grupo().equals("qualidade")) {
+        for (var campo : ContratoPreparacaoEntrega.CAMPOS_ATIVOS) if (!campo.grupo().equals("qualidade")) {
             if (!ContratoPreparacaoEntrega.completo(campo, resposta.path("dados").path(campo.grupo()).path(campo.codigo()))) pendencia(pendencias, campo, null);
         }
         resposta.put("metadadosCompletos", pendencias.isEmpty());
         for (var contribuicao : previa.contribuicoes()) {
             String fluxo = contribuicao.path("id").asText();
             var qualidade = porFluxo.getOrDefault(fluxo, json.createObjectNode());
-            for (var campo : ContratoPreparacaoEntrega.CAMPOS) if (campo.grupo().equals("qualidade") && !ContratoPreparacaoEntrega.completo(campo, qualidade.path(campo.codigo()))) pendencia(pendencias, campo, fluxo);
+            for (var campo : ContratoPreparacaoEntrega.CAMPOS_ATIVOS) if (campo.grupo().equals("qualidade") && !ContratoPreparacaoEntrega.completo(campo, qualidade.path(campo.codigo()))) pendencia(pendencias, campo, fluxo);
         }
         resposta.put("preparacaoCompleta", pendencias.isEmpty());
         return resposta;
@@ -61,7 +61,10 @@ public class PreparacaoEntregaService {
             if (revisao.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "A Revisão mudou desde que você abriu esta tela. Confira os dados salvos e compare suas alterações antes de tentar salvar novamente.");
             ContratoPreparacaoEntrega.validar(comando.dados(), contribuicaoId != null);
             var registro = json.createObjectNode().put("chave", chave).put("autorId", usuario.id().toString()).put("autorNome", usuario.nome()).put("atualizadoEm", Instant.now().toString()).put("versao", revisao.versao() + 1);
-            registro.set("dados", comando.dados());
+            var anteriores = jdbc.query("select registro from preparacao_entrega where revisao_id = ? and chave = ? order by versao desc fetch first 1 row only",
+                    (rs, n) -> ler(rs.getString(1)).path("dados"), revisaoId, chave);
+            registro.set("dados", ContratoPreparacaoEntrega.preservarHistoricos(comando.dados(),
+                    anteriores.isEmpty() ? json.createObjectNode() : anteriores.get(0), contribuicaoId != null));
             if (contribuicaoId != null) {
                 var contribuicao = resultados.previa(usuario, revisaoId).contribuicoes().stream().filter(c -> chave.equals(c.path("id").asText())).findFirst()
                         .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "A contribuição não está atual nesta Revisão. Confira a prévia."));

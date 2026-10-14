@@ -1,6 +1,8 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+test.use({ hasTouch: true });
+
 const backend = "http://127.0.0.1:18081";
 async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
   const r = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -53,6 +55,11 @@ async function concluir(request: APIRequestContext, token: string, revisaoId: st
 
 test("finaliza, preserva resultado oficial e retoma correção independente", async ({ page, request }, info) => {
   const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
+  const caminhoPreparacao = `/api/trabalho/revisoes/${f.inventario.revisao.id}/preparacao-entrega`;
+  const historico = await request.put(`${backend}${caminhoPreparacao}`, { headers: { Authorization: `Bearer ${f.token}` }, data: {
+    versaoEsperada: 4, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Fonte original histórica", referencias: "Referência original histórica" } },
+  } });
+  expect(historico.ok(), await historico.text()).toBeTruthy();
   await entrar(page, f.email);
   let liberarLeituraAntiga!: () => void;
   const leituraAntiga = new Promise<void>(resolve => { liberarLeituraAntiga = resolve; });
@@ -63,13 +70,17 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
     } else await route.continue();
   });
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await page.getByLabel("Fonte dos dados", { exact: true }).fill("Caderno original preservado");
+  await page.getByLabel("Identificação do conjunto de dados", { exact: true }).fill("Caderno original preservado");
   const antigaRecebida = page.waitForResponse(r => r.url().endsWith("/preparacao-entrega") && r.request().method() === "GET");
   liberarLeituraAntiga(); await antigaRecebida;
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveValue("Caderno original preservado");
+  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Conferir finalização", exact: true }).click();
+  const ajudaFinal = page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true });
+  await ajudaFinal.tap();
+  await expect(page.getByRole("region", { name: "Ajuda: finalização do Inventário", exact: true })).toContainText("não gera arquivos");
+  await ajudaFinal.press("Escape"); await expect(ajudaFinal).toBeFocused();
   await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled();
   await page.getByRole("dialog").screenshot({ path: info.outputPath("prontidao-completa.png") });
   await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click();
@@ -78,19 +89,26 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await expect(page.getByText("18,900000 kg NH₃", { exact: true })).toBeVisible();
   const oficialPath = `/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`;
   const oficial = await get(request, oficialPath, f.token);
+  expect(oficial.preparacaoEntrega.dados.metadados.fonte).toBe("Fonte original histórica");
+  expect(oficial.preparacaoEntrega.dados.metadados.referencias).toBe("Referência original histórica");
   expect(oficial.resultados.contribuicoes.some((c: { motor: string; quantidadeAbsoluta: number }) => c.motor === "LUC_BRLUC" && c.quantidadeAbsoluta === 0)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("resultado-oficial.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveValue("Caderno original preservado");
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
+  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveCount(0);
+  const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre preparação das entregas", exact: true });
+  await ajudaConsulta.tap();
+  await expect(page.getByRole("region", { name: "Ajuda: preparação das entregas", exact: true })).toBeVisible();
+  await ajudaConsulta.press("Escape"); await expect(ajudaConsulta).toBeFocused();
   await page.getByRole("button", { name: "Corrigir inventário", exact: true }).click();
   await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveValue("Caderno original preservado");
-  await page.getByLabel("Fonte dos dados", { exact: true }).fill("Caderno da revisão corretiva");
+  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
+  await page.getByLabel("Identificação do conjunto de dados", { exact: true }).fill("Caderno da revisão corretiva");
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ver Resultado oficial", exact: true }).click();

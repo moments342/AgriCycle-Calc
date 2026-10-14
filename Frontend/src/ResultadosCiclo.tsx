@@ -4,6 +4,7 @@ import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
 import { PreparacaoEntrega } from "./PreparacaoEntrega";
+import { campoPreparacaoAtivo } from "./preparacaoEntregaApi";
 import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
@@ -127,7 +128,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
   async function sair() { if (!salvarPendente.current || await salvarPendente.current()) onVoltar(); }
   return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><h2>{titulo}</h2><p>{finalizada ? "Resultados preservados na finalização desta Revisão." : "Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial."}</p></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
-    {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{!registro.preparacaoEntrega.preparacaoCompleta && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
+    {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{registro.preparacaoEntrega.pendencias.some(p => campoPreparacaoAtivo(p.grupo, p.campo)) && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
     {dados && <>{!dados.contribuicoes.length && <p>Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.</p>}
