@@ -48,14 +48,16 @@ O #66 concluiu a união dos predecessores. As contagens abaixo são do run compl
 
 | Check final | Resultado |
 | --- | --- |
-| Backend, único Maven `clean package` | 72 suítes, 589 testes; zero falhas, erros ou ignorados; pacote gerado |
+| Backend pré-revisão, Maven `clean package` | 72 suítes, 589 testes; zero falhas, erros ou ignorados; evidência da versão anterior às correções |
+| Backend após correções | 72 suítes, 601 testes: 599 aprovados e duas expectativas históricas de cópia corrigidas; focais finais 2/2 verdes, zero erros/ignorados; `package -DskipTests` gerou o JAR |
 | Frontend, `npm test -- --run` | 28 arquivos, 141 testes aprovados |
 | Frontend, `npm run build` | TypeScript e Vite concluídos; aviso preexistente de chunk acima de 500 kB |
 | Chrome real | 156 cenários distintos: 27 próprios #66, nove pH #54 e 120 regressões; 52 em cada largura |
+| Chrome após correções | Nove cenários novos e 15 regressões pertinentes aprovados nas três larguras, sem repetir os novos já verdes |
 | Documentação corrente | 23 documentos, 122 links locais válidos, 17 corpos históricos preservados; oito conceitos novos no glossário |
 | Serviços descartáveis | Sessões encerradas e zero listeners nas portas 18081/15173, reconferido pela coordenação |
 
-O backend permaneceu estável depois do run completo. O ajuste posterior do editor de pH foi validado no frontend e navegador; as alterações seguintes foram em fixtures e documentação. Os 24 critérios globais têm rastreabilidade individual na matriz. Novos percursos com e sem Talhões, rascunho migrado, cópia, contexto, somente leitura e resultado oficial já existente foram exercitados no alcance descrito no relatório.
+O primeiro run completo pertence à entrega #66 antes da revisão. As correções posteriores de runtime foram validadas no novo run de 601 casos; depois dele mudaram apenas as duas expectativas de cópia e a documentação, com os dois focais aprovados. Não se apresenta o run de 601 como um full verde nem se somam focais como casos únicos. Os 24 critérios globais têm rastreabilidade individual na matriz. Novos percursos com e sem Talhões, rascunho migrado, cópia, contexto, somente leitura e resultado oficial já existente foram exercitados no alcance descrito nos relatórios.
 
 ## Contratos e limites
 
@@ -63,4 +65,4 @@ Maven e o inicializador backend do Playwright não podem compilar/testar simulta
 
 O #54 reservou Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; as famílias foram convertidas incrementalmente, com resolução efetiva e ajuda contextual comuns. Dados necessários sem referência ficam separados dos backups, incluindo o pH acrescentado no #66. As exceções de zero e as referências congeladas permanecem nos contratos das respectivas famílias.
 
-As treze entregas e os 24 critérios globais estão integrados e verificados no alcance declarado. A revisão independente de Standards e Spec é a próxima etapa. H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível. Não houve push, deploy, PR, fechamento de issues ou alteração do quadro externo nesta execução.
+As treze entregas e os 24 critérios globais estão integrados e verificados no alcance declarado. A [revisão independente](code-review-simplificacao-54-66.md) encontrou três achados Standards e dois Spec, corrigidos por um único implementador e reconferidos sem pendências. As correções foram integradas em `e85867e`; detalhes do mapa necessário de erosão, guardas, compatibilidade e adaptador Amônia v4 estão na [resolução](revisao-simplificacao-54-66.md). H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível. A publicação da branch e o fechamento dos filhos ainda serão registrados após verificação no GitHub.
