@@ -12,7 +12,7 @@ export type ComparacaoContexto = { versaoEsperada: number; comparacao: string; a
 export type Clima = "COOL" | "TEMPERATE" | "WARM";
 export type DadoAmbiental = { valor: string; unidade: string; fonte?: string };
 export type PersonalizacaoFatores = { ativo: boolean; campos: string[]; camposConvertidos?: string[] };
-export type Solo = { ph?: string; fonte?: string; personalizacao?: PersonalizacaoFatores; personalizacaoNitrogenio?: PersonalizacaoFatores; dadosNecessarios?: Partial<Record<"teorArgilaPercentual" | "carbonoOrganicoSolo", DadoAmbiental>>; teorArgilaPercentual?: DadoAmbiental; carbonoOrganicoSolo?: DadoAmbiental };
+export type Solo = { ph?: string; phNecessario?: string; fonte?: string; personalizacao?: PersonalizacaoFatores; personalizacaoNitrogenio?: PersonalizacaoFatores; dadosNecessarios?: Partial<Record<"teorArgilaPercentual" | "carbonoOrganicoSolo", DadoAmbiental>>; teorArgilaPercentual?: DadoAmbiental; carbonoOrganicoSolo?: DadoAmbiental };
 export type ContextoInventario = { fazenda: Omit<FazendaTrabalho, "talhoes" | "bloqueadoParaEdicao">; talhoes: (TalhaoTrabalho & { solo?: Solo | null })[];
   solo?: Solo | null; precipitacao?: DadoAmbiental | null; personalizacaoPrecipitacao?: PersonalizacaoFatores; precipitacaoNecessaria?: DadoAmbiental;
   fatoresRegionais: Record<string, string>; condicaoClimatica: Clima | null; origemClima: string; versaoRegional: string; origemFatores: string;

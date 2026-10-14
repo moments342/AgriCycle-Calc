@@ -66,6 +66,9 @@ public class CiclosService {
             if (anterior.documento().contextoAmbiental() != null && anterior.documento().contextoAmbiental().personalizacaoNitrogenio() != null
                     && !comando.documento().at("/contextoAmbiental/personalizacaoNitrogenio").isObject())
                 throw conflito("Este Ciclo já preserva os fatores de nitrogênio. Recarregue antes de salvar.");
+            for (var etapa : anterior.documento().etapas()) if (etapa.solo() != null && etapa.solo().phNecessario() != null)
+                for (var nova : comando.documento().path("etapas")) if (etapa.id().toString().equals(nova.path("id").asText()) && !nova.path("solo").has("phNecessario"))
+                    throw conflito("Este Ciclo preserva o pH necessário separado dos ajustes. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
             if (FatoresAplicacoes.perdeControle(anterior.documento(), documento))
                 throw conflito("Este Ciclo já preserva os fatores personalizados da vinhaça. Recarregue o preenchimento atual antes de salvar.");

@@ -13,6 +13,7 @@ public final class AjusteSoloSerializer extends JsonSerializer<DocumentoAgricola
         if (solo.phPresente()) json.writeStringField("ph", solo.ph());
         if (solo.fonte() != null) json.writeStringField("fonte", solo.fonte());
         if (solo.personalizacao() != null) json.writeObjectField("personalizacao", solo.personalizacao());
+        if (solo.phNecessario() != null) json.writeStringField("phNecessario", solo.phNecessario());
         json.writeEndObject();
     }
 }

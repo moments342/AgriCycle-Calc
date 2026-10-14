@@ -144,6 +144,6 @@ test("resposta de contexto sem referência mantém entrada necessária visível 
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
   await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
   const real = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json();
-  expect(real.contexto.solo.ph).toBe("7.1"); expect(real.contexto.solo.personalizacao.ativo).toBe(true);
+  expect(real.contexto.solo.ph).toBe(""); expect(real.contexto.solo.phNecessario).toBe("7.1"); expect(real.contexto.solo.personalizacao.ativo).toBe(false);
   expect(real.contexto.fatoresRegionais.soilPh).toBe("5.383696842944581");
 });

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { DestinoRequisito, Medida } from "./ciclosApi";
 import { erroDecimal } from "./CampoDecimal";
+import { ContextoLeituraAgricola } from "./ControlesAgricolas";
 
 export type OrientacaoParametro = { rotulo: string; motivo: string; destino: DestinoRequisito };
 export const ContextoEditorParametros = createContext<{
@@ -25,7 +26,7 @@ export function correspondeParametro(campo: string, id: string) {
 }
 
 /** Seleção é estado de apresentação: nunca escreve no documento agrícola. */
-export function EditorParametros({ parametros, nome = "Parâmetros deste grupo", ajuda = "Escolha um parâmetro para conferir o número e a fonte. Esta organização não confirma suficiência para os cálculos.", recolherOrientacao = false }: {
+export function EditorParametros({ parametros, nome = "Parâmetros deste grupo", ajuda = "Escolha um parâmetro para conferir valor e unidade. Esta organização não confirma suficiência para os cálculos.", recolherOrientacao = false }: {
   parametros: Parametro[]; nome?: string; ajuda?: string; recolherOrientacao?: boolean;
 }) {
   const { destino, somenteLeitura, orientacao, onDestino } = useContext(ContextoEditorParametros);
@@ -72,7 +73,7 @@ export function EditorParametros({ parametros, nome = "Parâmetros deste grupo",
       </details>
       <div className="mt-parameter-editor" ref={area} id={`${id}-editor`}>
         <h4 tabIndex={-1}>{ativo.rotulo}</h4>
-        <fieldset disabled={somenteLeitura}><legend className="mt-sr-only">{somenteLeitura ? "Consulta" : "Edição"} de {ativo.rotulo}</legend>{ativo.editor}</fieldset>
+        <ContextoLeituraAgricola.Provider value={!!somenteLeitura}><fieldset><legend className="mt-sr-only">{somenteLeitura ? "Consulta" : "Edição"} de {ativo.rotulo}</legend>{ativo.editor}</fieldset></ContextoLeituraAgricola.Provider>
       </div>
     </div>
   </section>;

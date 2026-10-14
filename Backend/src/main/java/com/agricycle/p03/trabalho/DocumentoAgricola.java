@@ -144,15 +144,18 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public record RecorteEtapa(UUID talhaoId, Declaracao declaracao, List<Entrada> entradas) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = AjusteSoloSerializer.class)
-    public record AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao, @com.fasterxml.jackson.annotation.JsonIgnore boolean phPresente) {
-        public AjusteSolo(String ph, String fonte) { this(ph, fonte, null, true); }
-        public AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao) { this(ph, fonte, personalizacao, true); }
+    public record AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao, @com.fasterxml.jackson.annotation.JsonIgnore boolean phPresente, String phNecessario) {
+        public AjusteSolo(String ph, String fonte) { this(ph, fonte, null, true, null); }
+        public AjusteSolo(String ph, String fonte, PersonalizacaoFatores personalizacao) { this(ph, fonte, personalizacao, true, null); }
         @com.fasterxml.jackson.annotation.JsonCreator
         public static AjusteSolo doJson(@com.fasterxml.jackson.annotation.JsonProperty("ph") JsonNode ph,
                                        @com.fasterxml.jackson.annotation.JsonProperty("fonte") String fonte,
-                                       @com.fasterxml.jackson.annotation.JsonProperty("personalizacao") PersonalizacaoFatores personalizacao) {
+                                       @com.fasterxml.jackson.annotation.JsonProperty("personalizacao") PersonalizacaoFatores personalizacao,
+                                       @com.fasterxml.jackson.annotation.JsonProperty("phNecessario") JsonNode necessario) {
             if (ph != null && !ph.isNull() && !ph.isTextual()) throw new IllegalArgumentException("pH deve conservar o texto decimal.");
-            return new AjusteSolo(ph == null || ph.isNull() ? null : ph.asText(), fonte, personalizacao, ph != null || fonte == null);
+            if (necessario != null && !necessario.isNull() && !necessario.isTextual()) throw new IllegalArgumentException("pH necessário deve conservar o texto decimal.");
+            return new AjusteSolo(ph == null || ph.isNull() ? null : ph.asText(), fonte, personalizacao, ph != null || fonte == null && necessario == null,
+                    necessario == null ? null : necessario.isNull() ? "" : necessario.asText());
         }
         boolean usaPh() { return personalizacao == null ? phPresente : personalizacao.ativo() && personalizacao.campos().contains("ph"); }
     }
@@ -277,6 +280,8 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             if (etapa.solo() != null) {
                 exigir(schemaVersao >= 3, "Atualize o formulário do Ciclo antes de informar o pH específico da etapa.");
                 textoOpcional(etapa.solo().ph(), 80); textoOpcional(etapa.solo().fonte(), 240);
+                textoOpcional(etapa.solo().phNecessario(), 80);
+                if (etapa.solo().phNecessario() != null) exigir(schemaVersao >= 11, "Atualize o Documento para preservar o pH necessário separado dos ajustes.");
                 if (etapa.solo().personalizacao() != null) {
                     exigir(schemaVersao >= 11, "Atualize o Documento para preservar a seleção dos fatores personalizados.");
                     etapa.solo().personalizacao().validar(Set.of("ph"));

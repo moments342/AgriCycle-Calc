@@ -11,6 +11,7 @@ import "./calculosDoCiclo.css";
 const pendente = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE"].includes(r.situacao);
 const origens: Record<string, string> = { MANUAL: "Informado", DECLARADA: "Declarado", DERIVADA: "Derivado dos dados salvos", CATALOGO_CONGELADO: "Catálogo preservado",
   CONTEXTO_REVISAO: "Contexto da Revisão", AJUSTE_BLOCO: "Ajuste da etapa", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_REVISAO: "Ajuste da Revisão",
+  DADO_NECESSARIO_BLOCO: "Dado necessário da etapa", DADO_NECESSARIO_TALHAO: "Dado necessário do Talhão", DADO_NECESSARIO_REVISAO: "Dado necessário da Revisão",
   REGIONAL_CONGELADO: "Referência regional preservada", PADRAO_MODELO: "Padrão previsto pelo método", REFERENCIA_MODELO: "Referência do método" };
 export const resultados: Record<string, string> = { NAO_CALCULADO: "ainda não calculado", ATUAL: "calculado e atual", PENDENTE: "pendente de cálculo",
   COM_ERRO: "a última tentativa teve erro", DESATUALIZADO: "desatualizado", NAO_APLICAVEL: "não aplicável na avaliação registrada", BLOQUEADO: "aguarda dependência" };
@@ -79,8 +80,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     </li>;
   }
   return <section className="mt-calculation-guidance" aria-label="Cálculos deste Ciclo">
-    <header><div><h2 ref={titulo} tabIndex={-1}>Cálculos deste Ciclo</h2><p>Requisitos dos cálculos: confira quais dados ou resultados ainda faltam e use os atalhos para completá-los.</p></div><button className="mt-text" onClick={onFechar}>Fechar consulta</button></header>
-    <p>Esta consulta usa o documento salvo. A contagem de pendências de preenchimento verifica o documento; os requisitos abaixo verificam o que cada cálculo precisa.</p>
+    <header><div><div className="mt-factor-heading"><h2 ref={titulo} tabIndex={-1}>Cálculos deste Ciclo</h2><AjudaContextual sobre="consulta dos cálculos do Ciclo">Esta consulta usa o documento salvo. A contagem de pendências de preenchimento verifica o documento; os requisitos abaixo verificam o que cada cálculo precisa. Consultar não executa motores.</AjudaContextual></div></div><button className="mt-text" onClick={onFechar}>Fechar consulta</button></header>
     {!confirmado && <p role="status">Avaliação pendente: há alterações sem confirmação. Aguarde o salvamento ou resolva o conflito do rascunho.</p>}
     {confirmado && carregando && <p role="status">Consultando os dados salvos…</p>}
     {confirmado && erro && <div role="alert"><p>{erro}</p><button onClick={atualizar}>Atualizar consulta</button></div>}

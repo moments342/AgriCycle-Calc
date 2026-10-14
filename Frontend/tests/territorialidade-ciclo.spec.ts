@@ -96,7 +96,7 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
     dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("5", "ha"), producao: medida("", "t"), talhaoIds: ids,
     areasTalhoes: ids.map((talhaoId, i) => ({ talhaoId, area: medida(i === 0 ? "2" : "3", "ha") })),
     producaoTerritorial: { modo: "DISTRIBUIDA", parcelas: ids.map((talhaoId, i) => ({ talhaoId, declaracao: "INFORMADO", quantidade: medida(i === 0 ? "2" : "3", "t") })) },
-    etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "DISTRIBUIDA", talhaoIds: ids }, entradas: [], solo: { ph: "8", fonte: "Análise da etapa" },
+    etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "DISTRIBUIDA", talhaoIds: ids }, entradas: [], solo: { ph: "8", fonte: "Análise da etapa", personalizacao: { ativo: true, campos: ["ph"], camposConvertidos: ["ph"] } },
       recortes: ids.map((talhaoId, i) => ({ talhaoId, declaracao: i === 0 ? "INFORMADO" : "NAO_OCORREU", entradas: i === 0 ? [{ id: randomUUID(), produto: "Material Norte", tipo: "MATERIAL", declaracao: "INFORMADO", quantidade: medida("100", "kg/ha") }] : [] })) }] };
   expect((await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, versaoEsperada: 1, chaveIdempotente: randomUUID(), sessaoEdicao: randomUUID() } })).ok()).toBeTruthy();
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");

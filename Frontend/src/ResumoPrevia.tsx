@@ -1,4 +1,5 @@
 import type { PreviaRevisao } from "./ciclosApi";
+import { AjudaContextual } from "./AjudaContextual";
 import "./preparacaoEntrega.css";
 const numero = (v?: number) => v === undefined ? "Indisponível" : v.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
 const rotulos: Record<string, string> = { AR: "Ar", AGUA: "Água", SOLO: "Solo", AGRICOLA: "Agrícola", SUPERFICIAL: "Superficial",
@@ -8,12 +9,11 @@ export function nomeProduto(dados: PreviaRevisao, codigo: string) {
 }
 export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nomesMotor: Record<string, string> }) {
   return <section aria-label={dados.revisao?.estado === "FINALIZADA" ? "Consolidação finalizada" : "Consolidação da prévia"}>
-    <h3>Contribuições consolidadas</h3>
+    <div className="mt-factor-heading"><h3>Contribuições consolidadas</h3><AjudaContextual sobre="contribuições consolidadas">Os totais somam quantidades compatíveis. Indicadores usam a área de atividade e a produção real de cada cultura, sem média de razões.</AjudaContextual></div>
     {dados.revisao && <p>{dados.revisao.nome} · Revisão {dados.revisao.numero} · Versão {dados.revisaoVersao}</p>}
     {dados.contagens && <p>{dados.contagens.ciclosIncluidos} Ciclos e {dados.contagens.motoresIncluidos} cálculos incluídos nos totais.
       {" "}{dados.contagens.ciclosRASCUNHO} Ciclos em rascunho; {dados.contagens.motoresPENDENTE + dados.contagens.motoresBLOQUEADO} cálculos pendentes,
       {" "}{dados.contagens.motoresCOM_ERRO} com erro, {dados.contagens.motoresDESATUALIZADO} desatualizados e {dados.contagens.motoresNAO_APLICAVEL} não aplicáveis.</p>}
-    <p>Os totais somam quantidades compatíveis. Indicadores usam a área de atividade e a produção real de cada cultura, sem média de razões.</p>
     {dados.subtotalValidado?.map((total, i) => <article className="mt-preview-total" key={i} aria-label={`Total ${total.substancia}`}>
       <h4>{total.substancia} · {rotulos[total.compartimento ?? ""] || total.compartimento}</h4>
       <dl><div><dt>Quantidade absoluta</dt><dd>{numero(total.quantidadeAbsoluta)} {total.unidade}</dd></div>

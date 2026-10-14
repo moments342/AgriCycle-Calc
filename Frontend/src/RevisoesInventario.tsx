@@ -108,7 +108,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       </>}
       {acao === "descartar" && <p>A Revisão {revisao?.numero} sairá do trabalho corrente. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && <p>A Revisão {revisao?.numero} voltará ao trabalho corrente com o mesmo conteúdo e número.</p>}
-      {acao === "corrigir" && <p>A nova Revisão copiará os dados da oficial mais recente com o contexto cadastral e os catálogos atuais. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p>}
+      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente com o contexto e os catálogos preservados na original. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><AjudaContextual sobre="correção do Inventário">A adoção de cadastros ou referências atuais é uma ação explícita em Escopo e contexto. Copiar conserva as personalizações e não copia resultados como atuais.</AjudaContextual></>}
       {acao === "novo" && <><p>Como ainda não há uma Revisão oficial, a nova Revisão começará vazia. Preencha os dados para prepará-la.</p>
         <fieldset disabled={ocupado || incerta} className="mt-new-revision"><label>Data inicial da nova Revisão<input type="date" required value={preparacao.dataInicial} onChange={e => setPreparacao(p => ({ ...p, dataInicial: e.target.value }))} /></label>
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>

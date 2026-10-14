@@ -1,3 +1,4 @@
+import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { EntradaAgricola, Medida, PestLciAgricola, PestLciCampo, PestLciResultadoCiclo } from "./ciclosApi";
 import { useRef } from "react";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
@@ -42,7 +43,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
           descricao={`A substância “${r.substancia || `Substância ${i + 1}`}” e seus resultados PestLCI serão retirados deste rascunho. A remoção será salva automaticamente.`}
           onRemover={() => alterar({ ...item, pestLci: registros.length === 1 ? undefined : registros.filter(p => p.id !== r.id) })} /></header>
         <div className="mt-form-grid">{([['substancia', 'Substância'], ['cas', 'CAS (opcional)'], ['versao', 'Versão informada']] as const).map(([campo, rotulo]) =>
-          <label key={campo}>{rotulo}<input data-requisito-campo={`pestLci:${r.id}.${campo}`} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} /></label>)}</div>
+          <label key={campo}>{rotulo}<InputAgricola data-requisito-campo={`pestLci:${r.id}.${campo}`} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} /></label>)}</div>
         {r.fonte && <AjudaContextual sobre={`referência preservada da substância ${i + 1}`}><p>{r.fonte}</p></AjudaContextual>}
         {([['inicial', 'Distribuição inicial', iniciais], ['secundaria', 'Emissões secundárias', secundarios]] as const).map(([grupo, titulo, lista]) =>
           <fieldset key={grupo}><legend>{titulo}</legend><div className="mt-form-grid">{lista.map(campo => {
@@ -54,7 +55,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
         {!!pendentes.length && <p>Falta preencher: {pendentes.join(", ")}. O rascunho pode ser salvo.</p>}
       </section>;
     })}
-    <button data-requisito-campo="pestLci" ref={adicionarRef} type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</button>
+    <BotaoAgricola data-requisito-campo="pestLci" ref={adicionarRef} type="button" onClick={() => alterar({ ...item, pestLci: [...registros, { id: crypto.randomUUID(), substancia: "", versao: "", cas: "", inicial: {}, secundaria: {} }] })}>Adicionar substância</BotaoAgricola>
   </section>;
 }
 

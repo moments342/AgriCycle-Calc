@@ -24,7 +24,8 @@ public class PersonalizacaoContextoController {
     // Ausência mantém o backup; null explícito ou texto vazio limpa somente o número.
     public record AjustePh(com.fasterxml.jackson.databind.JsonNode ph, @Size(max = 240) String fonte, PersonalizacaoFatores personalizacao,
         com.fasterxml.jackson.databind.JsonNode teorArgilaPercentual, com.fasterxml.jackson.databind.JsonNode carbonoOrganicoSolo,
-        PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios) { }
+        PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios,
+        com.fasterxml.jackson.databind.JsonNode phNecessario) { }
     public record PhTalhao(@NotNull UUID talhaoId, @NotNull @Valid AjustePh solo) { }
     public record Salvar(@NotNull Integer schemaVersao, @Valid AjustePh solo,
         com.fasterxml.jackson.databind.JsonNode precipitacao, PersonalizacaoFatores personalizacaoPrecipitacao,

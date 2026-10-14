@@ -1,3 +1,4 @@
+import { InputAgricola, SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { EntradaAgricola } from "./ciclosApi";
 import { tiposEntrada } from "./ciclosApi";
@@ -45,23 +46,23 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
   }
   return <section className="mt-product-choice" aria-label="Produto da entrada">
     {conhecido && !escolhendo ? <div className="mt-product-selected"><div><strong>{rotuloFertilizante(conhecido.nome)}</strong><p>{tiposEntrada[item.tipo]} · catálogo da Revisão</p></div>
-      <button ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</button></div>
+      <BotaoAgricola ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</BotaoAgricola></div>
       : <>
-        {!mostrarManual && <><label>Buscar produto no catálogo<input ref={buscaRef} type="search" data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
-          <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.nome}><button onClick={e => escolher(p.nome, e.currentTarget)}>{rotuloFertilizante(p.nome)}</button></li>)}</ul>
+        {!mostrarManual && <><label>Buscar produto no catálogo<InputAgricola ref={buscaRef} type="search" data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
+          <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.nome}><BotaoAgricola onClick={e => escolher(p.nome, e.currentTarget)}>{rotuloFertilizante(p.nome)}</BotaoAgricola></li>)}</ul>
           {!encontrados.length && <p>Nenhum fertilizante encontrado para esta busca.</p>}
-          <button onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</button>
-          {item.produto && <button className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</button>}
+          <BotaoAgricola onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</BotaoAgricola>
+          {item.produto && <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</BotaoAgricola>}
         </>}
-        {mostrarManual && <><div className="mt-form-grid"><label>Produto ou operação<input ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
-          <label><span id={tipoId}>Tipo de entrada</span><select aria-labelledby={tipoId} value={item.tipo} onChange={e => alterar({ ...item, tipo: e.target.value as EntradaAgricola["tipo"] })}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</select></label></div>
-          <button className="mt-text" onClick={() => { focoPendente.current = "busca"; setManual(false); setEscolhendo(true); }}>Buscar no catálogo de fertilizantes</button></>}
+        {mostrarManual && <><div className="mt-form-grid"><label>Produto ou operação<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
+          <label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={item.tipo} onChange={e => alterar({ ...item, tipo: e.target.value as EntradaAgricola["tipo"] })}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</SelectAgricola></label></div>
+          <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "busca"; setManual(false); setEscolhendo(true); }}>Buscar no catálogo de fertilizantes</BotaoAgricola></>}
       </>}
     {troca && <Dialogo titulo="Trocar produto da aplicação" ocupado={false} onFechar={() => setTroca(null)}
       retornarFoco={() => trocaConfirmada.current ? focoQuantidade() : origemTroca.current}>
       <p>O produto passará de “{rotuloProdutoEntrada(item) || "Não informado"}” para “{rotuloProdutoEntrada(troca) || "Produto manual"}”.</p>
       <p>Grupo, composição manual, classificações, densidades, teores e resultados externos desta aplicação serão retirados. Confira os complementos do novo produto. Quantidade, unidade e situação serão preservadas.</p>
-      <div className="mt-actions"><button onClick={() => setTroca(null)}>Manter produto atual</button><button className="mt-primary" onClick={() => { trocaConfirmada.current = true; alterar(troca); setTroca(null); setEscolhendo(!troca.produto); setManual(!troca.produto); }}>Confirmar troca de produto</button></div>
+      <div className="mt-actions"><BotaoAgricola onClick={() => setTroca(null)}>Manter produto atual</BotaoAgricola><BotaoAgricola className="mt-primary" onClick={() => { trocaConfirmada.current = true; alterar(troca); setTroca(null); setEscolhendo(!troca.produto); setManual(!troca.produto); }}>Confirmar troca de produto</BotaoAgricola></div>
     </Dialogo>}
   </section>;
 }
