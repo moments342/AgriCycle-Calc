@@ -73,7 +73,7 @@ class AtualidadeResultados {
             }
             case "LUC_BRLUC" -> entrada.set("lucBrluc", documento.path("contextoCarbono").path("lucBrluc"));
             case "BIOMASSA_QUEIMADA" -> copiar(documento, entrada, "queima");
-            case "OPERACOES_AGRICOLAS" -> copiar(documento, entrada, "operacoes");
+            case "OPERACOES_AGRICOLAS" -> entrada.set("operacoes", FatoresOperacoes.assinatura(documento.path("operacoes")));
             case "PESTICIDAS_PESTLCI" -> {
                 entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("DEFENSIVO")));
                 fatores(contexto, assinatura, "agriculturalSoilFactor", "naturalVegetationFactor", "waterFactor", "soilPh", "corg");

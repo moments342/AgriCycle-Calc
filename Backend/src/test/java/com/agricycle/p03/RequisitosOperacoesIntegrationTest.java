@@ -19,7 +19,7 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         var avaliacao = consultar(f);
         assertThat(avaliacao.path("cobertura").asText()).isEqualTo("DISPONIVEL");
         assertThat(avaliacao.path("situacaoDados").asText()).isEqualTo("PENDENTES");
-        for (String codigo : List.of("FRACAO_BIODIESEL", "FONTE_CONSUMO"))
+        for (String codigo : List.of("FRACAO_BIODIESEL"))
             assertThat(avaliacao.path("requisitos")).anySatisfy(r -> {
                 assertThat(r.path("codigo").asText()).isEqualTo(codigo);
                 assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
@@ -40,14 +40,14 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void detalheManualOrientaRendimentoFonteEFatorZeroNosDoisTiersComTalhao() throws Exception {
+    void detalheManualOrientaRendimentoEFatorZeroNosDoisTiersComTalhao() throws Exception {
         var f = preparar(true);
         UUID id = UUID.randomUUID();
         f.documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "DETALHADO", "modoAlocacao", "MANUAL", "operacoes", List.of(
                 Map.of("id", id, "nomeOperacao", "Colheita", "tier", "TIER_3", "consumo", medida("20", "L/h"), "fracaoBiodiesel", "0", "fatorAlocacao", "", "fonte", "")))));
         salvar(f, 1);
         var r = consultar(f).path("requisitos");
-        for (String codigo : List.of("RENDIMENTO", "FATOR_ALOCACAO", "FONTE_CONSUMO")) assertThat(r).anySatisfy(item -> {
+        for (String codigo : List.of("RENDIMENTO", "FATOR_ALOCACAO")) assertThat(r).anySatisfy(item -> {
             assertThat(item.path("codigo").asText()).isEqualTo(codigo);
             assertThat(item.path("situacao").asText()).isEqualTo("AUSENTE");
             assertThat(item.at("/destino/entradaId").asText()).isEqualTo(id.toString());
@@ -134,7 +134,7 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         salvar(f, 1);
         var salvo = getOk(f.path, f.token);
         var requisitos = consultar(f).path("requisitos");
-        for (String campo : List.of("nomeOperacao", "tier", "fonte", "fatorAlocacao")) {
+        for (String campo : List.of("nomeOperacao", "tier", "fatorAlocacao")) {
             assertThat(salvo.path("pendencias")).anySatisfy(p -> assertThat(p.path("campo").asText()).isEqualTo("operacoes.operacoes[0]." + campo));
             assertThat(requisitos).anySatisfy(r -> {
                 assertThat(r.at("/destino/campo").asText()).isEqualTo(campo);

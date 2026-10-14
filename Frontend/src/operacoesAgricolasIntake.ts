@@ -31,8 +31,8 @@ export type OperacaoAgricolaIntake = {
   unidadeConsumo: UnidadeConsumoCombustivel;
   rendimentoOperacional: number | null;
   unidadeRendimento: UnidadeRendimentoOperacional;
-  fracaoBiodieselPercentual: number;
-  fatorAlocacao: number;
+  fracaoBiodieselPercentual: number | null;
+  fatorAlocacao: number | null;
   alvoAlocacao: string;
   anosOperacao: number | null;
   equipamento: string;
@@ -41,7 +41,7 @@ export type OperacaoAgricolaIntake = {
 export type OperacoesAgricolasIntake = {
   modo: ModoEntradaOperacoesAgricolas;
   combustivelTotalLHa: number | null;
-  fracaoBiodieselPercentual: number;
+  fracaoBiodieselPercentual: number | null;
   operacoes: OperacaoAgricolaIntake[];
   modoAlocacao: ModoAlocacaoOperacoes;
   alocacao: SistemaAlocacaoCulturasIntake;
@@ -54,7 +54,7 @@ export type OperacaoAgricolaRequest = {
   unidadeConsumo: UnidadeConsumoCombustivel;
   rendimentoOperacional: number | null;
   unidadeRendimento: UnidadeRendimentoOperacional | null;
-  fracaoBiodiesel: number;
+  fracaoBiodiesel: number | null;
   fatorAlocacao: number | null;
   alvoAlocacao: string | null;
   anosOperacao: number | null;
@@ -85,8 +85,8 @@ export function criarOperacaoAgricolaInicial(): OperacaoAgricolaIntake {
     unidadeConsumo: "L_HA",
     rendimentoOperacional: null,
     unidadeRendimento: "HA_H",
-    fracaoBiodieselPercentual: 0,
-    fatorAlocacao: 1,
+    fracaoBiodieselPercentual: null,
+    fatorAlocacao: null,
     alvoAlocacao: "",
     anosOperacao: null,
     equipamento: "",
@@ -97,7 +97,7 @@ export function criarOperacoesAgricolasIntakeInicial(): OperacoesAgricolasIntake
   return {
     modo: "RESUMIDO",
     combustivelTotalLHa: null,
-    fracaoBiodieselPercentual: 0,
+    fracaoBiodieselPercentual: null,
     operacoes: [],
     modoAlocacao: "SIMPLES",
     alocacao: criarSistemaAlocacaoInicial(),
@@ -181,7 +181,7 @@ export function fromEntradaOperacoesAgricolasRequest(
   return {
     modo: detalhado ? "DETALHADO" : "RESUMIDO",
     combustivelTotalLHa: entrada.combustivelTotalLHa,
-    fracaoBiodieselPercentual: (entrada.fracaoBiodiesel ?? 0) * 100,
+    fracaoBiodieselPercentual: entrada.fracaoBiodiesel === null ? null : entrada.fracaoBiodiesel * 100,
     operacoes: entrada.operacoes.map((operacao) => ({
       clientId: criarOperacaoClientId(),
       nomeOperacao: operacao.nomeOperacao,
@@ -190,8 +190,8 @@ export function fromEntradaOperacoesAgricolasRequest(
       unidadeConsumo: operacao.unidadeConsumo,
       rendimentoOperacional: operacao.rendimentoOperacional,
       unidadeRendimento: operacao.unidadeRendimento ?? "HA_H",
-      fracaoBiodieselPercentual: operacao.fracaoBiodiesel * 100,
-      fatorAlocacao: operacao.fatorAlocacao ?? 1,
+      fracaoBiodieselPercentual: operacao.fracaoBiodiesel === null ? null : operacao.fracaoBiodiesel * 100,
+      fatorAlocacao: operacao.fatorAlocacao,
       alvoAlocacao: operacao.alvoAlocacao ?? "",
       anosOperacao: operacao.anosOperacao,
       equipamento: operacao.equipamento ?? "",
@@ -207,8 +207,8 @@ export function fromEntradaOperacoesAgricolasRequest(
   };
 }
 
-function percentualParaFracao(percentual: number): number {
-  return percentual / 100;
+function percentualParaFracao(percentual: number | null): number | null {
+  return percentual === null ? null : percentual / 100;
 }
 
 function textoOuNulo(valor: string): string | null {
