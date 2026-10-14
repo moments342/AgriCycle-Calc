@@ -42,10 +42,16 @@ final class DadosNitrogenioCiclo {
             return obrigatorioMedida(ambiente.path("areaQueimadaHa"), "areaQueimadaHa", Set.of("ha"), origens);
         if (queima.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU)
             return new Campo(BigDecimal.ZERO, "ha", queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte());
+        if (queima.declaracao() != DocumentoAgricola.Declaracao.INFORMADO)
+            throw bloquear("Declare se a queima ocorreu ou não ocorreu em Queima de biomassa.");
         if (queima.areaQueimadaHa() == null)
             throw bloquear("Informe a área efetivamente queimada em Queima de biomassa.");
+        var medida = queima.areaQueimadaHa();
+        BigDecimal area = decimal(medida.valor(), "areaQueimadaHa");
+        if (area.signum() <= 0 || !"ha".equals(medida.unidade()) || area.scale() > medida.escala())
+            throw bloquear("A área efetivamente queimada informada deve ser maior que zero, em ha e na precisão do campo.");
         String fonte = queima.fonte() == null || queima.fonte().isBlank() ? "DOCUMENTO_SCHEMA6" : queima.fonte();
-        return new Campo(decimal(queima.areaQueimadaHa().valor(), "areaQueimadaHa"), queima.areaQueimadaHa().unidade(), fonte);
+        return new Campo(area, medida.unidade(), fonte);
     }
 
     static Map<String, String> origensAmbientais(JsonNode ambiente, JsonNode revisao) {

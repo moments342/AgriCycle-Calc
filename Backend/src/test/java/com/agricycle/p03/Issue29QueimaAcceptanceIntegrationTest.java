@@ -20,12 +20,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Contrato público do bloco canônico de queima do Documento agrícola schema 6. */
 class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
 
     @Test
     void calculaBiomassaQueimadaDoBlocoCanonicoSemDuplicarGases() throws Exception {
         Caso caso = prepararCicloComQueimaConsolidada();
+        ((ObjectNode) caso.documento().path("queima").path("consolidada")).remove("fonte");
 
         JsonNode salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        JsonNode diagnostico = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "BIOMASSA_QUEIMADA");
+        assertThat(diagnostico.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(diagnostico.path("requisitos")).noneMatch(r -> "FONTE_QUEIMA".equals(r.path("codigo").asText()));
         JsonNode documentoPersistido = getOk(caso.caminho(), caso.token()).path("documento");
         assertThat(salvo.path("documento").path("schemaVersao").asInt()).isEqualTo(10);
         assertThat(documentoPersistido.path("queima").path("modo").asText()).isEqualTo("CONSOLIDADA");
@@ -109,27 +114,183 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .isEqualTo("NAO_APLICAVEL");
     }
 
-    @Test
-    void bloqueiaZeroNumericoComoQueimaInformada() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"areaQueimadaHa", "massaCombustivelKgHa"})
+    void bloqueiaZeroNumericoComoQueimaInformada(String campo) throws Exception {
         Caso caso = prepararCicloComQueimaConsolidada();
-        ((ObjectNode) caso.documento().path("queima").path("consolidada").path("areaQueimadaHa"))
+        ((ObjectNode) caso.documento().path("queima").path("consolidada").path(campo))
                 .put("valor", "0");
 
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(conclusao.getBody()).contains("maior que zero");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"massaCombustivelKgHa", "categoriaFatorEmissao", "fonte"})
-    void exigeMassaCategoriaEFonteDaOcorrenciaInformada(String campo) throws Exception {
+    @ValueSource(strings = {"massaCombustivelKgHa", "categoriaFatorEmissao"})
+    void exigeMassaECategoriaDaOcorrenciaInformada(String campo) throws Exception {
         Caso caso = prepararCicloComQueimaConsolidada();
         ((ObjectNode) caso.documento().path("queima").path("consolidada")).remove(campo);
 
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    @Test
+    void issue61CitacaoHistoricaNaoInvalidaEAlteracaoEfetivaRespeitaConsumidores() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var concluido = getOk(caso.caminho(), caso.token());
+        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", concluido.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var documento = (ObjectNode) getOk(caso.caminho(), caso.token()).path("documento").deepCopy();
+        var recorte = (ObjectNode) documento.at("/queima/recortes/0");
+        recorte.put("fonte", "Nova descrição histórica sem efeito numérico");
+        salvarAtual(caso, documento);
+        for (String motor : List.of("BIOMASSA_QUEIMADA", "NITRATE_LEACHING", "N2O_AR", "AMONIA", "NO2"))
+            assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+
+        ((ObjectNode) recorte.path("massaCombustivelKgHa")).put("valor", "2000");
+        salvarAtual(caso, documento);
+        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("DESATUALIZADO");
+        for (String motor : List.of("NITRATE_LEACHING", "N2O_AR", "AMONIA", "NO2"))
+            assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
+        ((ObjectNode) recorte.path("massaCombustivelKgHa")).put("valor", "1000");
+        recorte.put("categoriaFatorEmissao", "TROPICAL_FOREST");
+        salvarAtual(caso, documento);
+        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("DESATUALIZADO");
+        for (String motor : List.of("NITRATE_LEACHING", "N2O_AR", "AMONIA", "NO2"))
+            assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
+        recorte.put("categoriaFatorEmissao", "AGRICULTURAL_RESIDUES");
+        ((ObjectNode) recorte.path("areaQueimadaHa")).put("valor", "0.4");
+        salvarAtual(caso, documento);
+        for (String motor : List.of("BIOMASSA_QUEIMADA", "NITRATE_LEACHING", "N2O_AR"))
+            assertThat(situacao(caso, motor)).as(motor).isEqualTo("DESATUALIZADO");
+        for (String motor : List.of("AMONIA", "NO2")) assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+    }
+
+    private void salvarAtual(Caso caso, ObjectNode documento) throws Exception {
+        var atual = getOk(caso.caminho(), caso.token());
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, atual.path("versao").asLong()));
+    }
+
+    @Test
+    void issue61AreaZeroInformadaPermaneceInvalidaTambemNoDiagnosticoNitrogenio() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        caso.documento().at("/queima/recortes").forEach(r -> ((ObjectNode) r).remove("fonte"));
+        ((ObjectNode) caso.documento().at("/queima/recortes/0/areaQueimadaHa")).put("valor", "0");
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String motor : List.of("BIOMASSA_QUEIMADA", "NITRATE_LEACHING"))
+            assertThat(resultadoDoMotor(calculos, motor).path("requisitos")).as(motor).anySatisfy(r -> {
+                assertThat(r.path("codigo").asText()).isEqualTo("AREA_QUEIMADA");
+                assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO");
+            });
+        assertThat(resultadoDoMotor(calculos, "N2O_AR").path("requisitos")).anySatisfy(r -> {
+            assertThat(r.path("codigo").asText()).isEqualTo("RESULTADO_DERIVADO");
+            assertThat(r.path("situacao").asText()).isEqualTo("FORNECEDOR_PENDENTE");
+        });
+        assertThat(postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3)).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
+
+    private String situacao(Caso caso, String motor) throws Exception {
+        return resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), motor).path("situacaoResultado").asText();
+    }
+
+    @Test
+    void issue61DistribuidaSemCitacaoMantemOraculosIdentidadesEReconciliacoes() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        caso.documento().at("/queima/recortes").forEach(r -> ((ObjectNode) r).remove("fonte"));
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        var antes = getOk(caso.caminho(), caso.token());
+        var diagnostico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(resultadoDoMotor(diagnostico.path("calculos"), "BIOMASSA_QUEIMADA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(antes);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
+        var biomassa = resultadoDoMotor(snapshots, "BIOMASSA_QUEIMADA");
+        assertThat(biomassa.at("/resultado/massaQueimadaKg").decimalValue()).isEqualByComparingTo("400");
+        assertThat(biomassa.at("/resultado/emissoes/coKg").decimalValue()).isEqualByComparingTo("36.8");
+        assertThat(biomassa.at("/resultado/emissoes/ch4Kg").decimalValue()).isEqualByComparingTo("1.08");
+        assertThat(biomassa.at("/resultado/emissoes/n2oKg").decimalValue()).isEqualByComparingTo("0.028");
+        assertThat(biomassa.at("/resultado/emissoes/noxKg").decimalValue()).isEqualByComparingTo("1");
+        assertThat(biomassa.at("/resultado/emissoes/co2BiogenicoKg").decimalValue()).isEqualByComparingTo("0");
+        assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").at("/resultado/nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103986");
+        assertThat(resultadoDoMotor(snapshots, "N2O_AR").at("/resultado/n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367598");
+        assertThat(biomassa.at("/adaptacao/composicoesLegadas/D798/reconciliacao/quantidadeComposta").decimalValue()).isEqualByComparingTo("7.020399");
+        assertThat(biomassa.at("/adaptacao/composicoesLegadas/D797/reconciliacao/quantidadeComposta").decimalValue()).isEqualByComparingTo("5.395598");
+        for (String motor : List.of("NITRATE_LEACHING", "N2O_AR")) {
+            var origens = resultadoDoMotor(snapshots, motor).at("/adaptacao/origensAplicacoes");
+            for (var recorte : salvo.at("/documento/queima/recortes")) assertThat(origens).anySatisfy(o -> {
+                assertThat(o.path("tipo").asText()).isEqualTo("QUEIMA");
+                assertThat(o.path("id")).isEqualTo(recorte.path("id"));
+                assertThat(o.path("talhaoId")).isEqualTo(recorte.path("talhaoId"));
+                assertThat(o.hasNonNull("fonte")).isFalse();
+            });
+        }
+        assertThat(resultadoDoMotor(snapshots, "NO2").at("/resultado/emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("5.487066");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void issue61MigracaoHistoricaZeroSoConservaNaoOcorrenciaQuandoQualificada(boolean qualificada) throws Exception {
+        Caso caso = prepararCicloComQueimaConsolidada();
+        var legado = caso.documento(); legado.remove("queima"); legado.put("schemaVersao", 5);
+        var ambiente = legado.putObject("contextoAmbiental");
+        ambiente.set("areaQueimadaHa", objectMapper.valueToTree(medida("0", "ha")));
+        ambiente.putObject("origens").put("areaQueimadaHa", qualificada ? "Declaração antiga sem queima" : "");
+        // Fixture de documento histórico anterior ao bloco canônico. Migração e observações usam HTTP.
+        banco.update("update documentos_ciclo set schema_versao=5, documento=? where ciclo_id=? and versao=1", legado.toString(), UUID.fromString(caso.caminho().substring(caso.caminho().lastIndexOf('/') + 1)));
+        var comando = Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando);
+        var ocorrencia = migrado.at("/documento/queima/consolidada");
+        assertThat(ocorrencia.path("declaracao").asText()).isEqualTo(qualificada ? "NAO_OCORREU" : "INFORMADO");
+        assertThat(ocorrencia.path("fonte").asText()).isEqualTo(qualificada ? "Declaração antiga sem queima" : "");
+        if (!qualificada) assertThat(ocorrencia.at("/areaQueimadaHa/valor").asText()).isEqualTo("0");
+        assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
+        assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
+
+    @Test
+    void issue61MigracaoECopiaDocumento11PreservamOcorrenciaEFamiliasSemControleNovo() throws Exception {
+        Caso caso = prepararCicloTerritorialComNitrogenio(true);
+        var d = caso.documento(); d.put("schemaVersao", 11);
+        var a = d.withObject("/contextoAmbiental");
+        a.putObject("personalizacaoProducao").put("ativo", false).putArray("campos").add("fracaoMateriaSecaManual");
+        a.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("", "%")));
+        a.putObject("personalizacaoNitrogenio").put("ativo", false).putArray("campos");
+        ((ObjectNode) d.at("/etapas/0")).putObject("solo").put("ph", "").put("fonte", "Laudo antigo").putObject("personalizacao").put("ativo", false).putArray("campos").add("ph");
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(d, 1));
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(migrado.at("/documento/queima")).isEqualTo(d.path("queima"));
+        assertThat(migrado.at("/documento/queima").has("personalizacao")).isFalse();
+        assertThat(migrado.at("/documento/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isFalse();
+        assertThat(migrado.at("/documento/contextoAmbiental/personalizacaoNitrogenio/ativo").asBoolean()).isFalse();
+        assertThat(migrado.at("/documento/etapas/0/solo/personalizacao/ativo").asBoolean()).isFalse();
+        assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
+        String revPath = "/api/trabalho/revisoes/" + caso.revisaoId();
+        var revisao = getOk(revPath, caso.token()); String invId = revisao.path("inventarioId").asText();
+        // Fixture oficial histórica; a consulta preservada e a cópia corretiva são públicas.
+        banco.update("update revisoes set estado='FINALIZADA',rascunho_do_inventario=null where id=?", UUID.fromString(caso.revisaoId()));
+        banco.update("update inventarios set revisao_oficial_id=?,rascunho_ativo_id=null where id=?", UUID.fromString(caso.revisaoId()), UUID.fromString(invId));
+        var oficial = getOk(caso.caminho(), caso.token());
+        var inv = getOk("/api/trabalho/inventarios/" + invId, caso.token());
+        var copia = postOk("/api/trabalho/inventarios/" + invId + "/revisoes", caso.token(), Map.of("origemRevisaoId", caso.revisaoId(), "versaoEsperada", inv.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", caso.token()).path("ciclos").get(0);
+        assertThat(copiado.path("documento")).isEqualTo(migrado.path("documento"));
+        assertThat(copia.at("/revisao/contexto")).isEqualTo(revisao.path("contexto"));
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(oficial);
+        assertThat(postResponse(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", oficial.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
     @ParameterizedTest

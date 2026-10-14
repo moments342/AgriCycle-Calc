@@ -71,8 +71,6 @@ class RequisitosQueimaCiclo {
                 "Escolha a categoria da referência; nenhum fator é presumido por ausência de seleção.", o.categoriaFatorEmissao() == null ? "" : switch (o.categoriaFatorEmissao()) {
                     case AGRICULTURAL_RESIDUES -> "Resíduos agrícolas"; case BIOFUEL_BURNING -> "Queima de biocombustível"; case EXTRA_TROPICAL_FOREST -> "Floresta extratropical"; case SAVANNA_AND_GRASSLAND -> "Savana e pastagem"; case TROPICAL_FOREST -> "Floresta tropical";
                 }, "MANUAL", o.fonte(), BIOMASSA);
-        adicionar(itens, talhao, id, "FONTE_QUEIMA", "Fonte dos dados da queima", "fonte", "", vazio(o.fonte()) ? "AUSENTE" : "DISPONIVEL",
-                "Identifique o registro que sustenta a área, a massa seca e a classificação desta ocorrência.", o.fonte(), "MANUAL", o.fonte(), COMPARTILHADOS);
         if (o.tipoResiduo() != null) adicionar(itens, talhao, id, "FATOR_COMBUSTAO", "Fator de combustão da referência", "tipoResiduo", "fração", "DISPONIVEL",
                 "Referência já prevista para o tipo de resíduo; não precisa ser digitada novamente.", o.tipoResiduo().fatorCombustao().toPlainString(), "REFERENCIA_MODELO", "IPCC 2006/2019", BIOMASSA);
         if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0) adicionar(itens, talhao, null, "AREA_ESCOPO_QUEIMA", "Área ocupada pelo Ciclo", talhao == null ? "area" : "areaTalhao", "ha", "AUSENTE",
