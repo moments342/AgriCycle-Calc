@@ -75,9 +75,9 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(captura.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(captura.getByRole("button", { name: "Preencher Fonte da base de produção", exact: true })).toHaveCount(0);
   await expect(fossil.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
-  await luc.getByRole("button", { name: "Preencher Fonte da taxa anual de LUC", exact: true }).click();
-  await expect(page.getByLabel("Fonte da taxa anual de LUC", { exact: true })).toBeFocused();
-  await page.getByLabel("Fonte da taxa anual de LUC", { exact: true }).fill("Cenário BRLUC de regressão");
+  await expect(luc.getByRole("button", { name: "Preencher Fonte da taxa anual de LUC", exact: true })).toHaveCount(0);
+  await luc.getByRole("button", { name: "Preencher Período de referência BRLUC", exact: true }).click();
+  await expect(page.getByLabel("Período de referência BRLUC", { exact: true })).toBeFocused();
   await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2000–2020");
   await page.getByLabel("Produto agrícola da referência LUC", { exact: true }).fill("Milho");
   await page.getByLabel("Geografia da referência BRLUC", { exact: true }).fill("Mato Grosso");

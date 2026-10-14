@@ -134,6 +134,7 @@
 .mt-cycle-context > section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--mt-line); }
 .mt-cycle-carbon { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--mt-line); }
 .mt-cycle-carbon > p { max-width: 72ch; color: var(--mt-muted); line-height: 1.6; }
+.mt-cycle-carbon fieldset { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
 .mt-cycle-carbon > section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--mt-line); }
 .mt-cycle-context-field { min-width: 0; }
 .mt-cycle-context-field .mt-measure { grid-template-columns: minmax(0, 1fr) 116px; }

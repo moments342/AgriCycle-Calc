@@ -72,7 +72,12 @@ class AtualidadeResultados {
                 copiar(documento.path("contextoCarbono"), entrada.putObject("contextoCarbono"), "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono");
                 assinatura.set("culturas", contexto.path("catalogos").path("culturas"));
             }
-            case "LUC_BRLUC" -> entrada.set("lucBrluc", documento.path("contextoCarbono").path("lucBrluc"));
+            case "LUC_BRLUC" -> {
+                entrada.set("lucBrluc", DadosLucBrlucCiclo.assinatura(documento.path("contextoCarbono").path("lucBrluc"), json));
+                var canonica = entrada.deepCopy();
+                DadosLucBrlucCiclo.normalizarMedidas(canonica);
+                assinatura.set("entrada", canonica);
+            }
             case "BIOMASSA_QUEIMADA" -> copiar(documento, entrada, "queima");
             case "OPERACOES_AGRICOLAS" -> entrada.set("operacoes", FatoresOperacoes.assinatura(documento.path("operacoes")));
             case "PESTICIDAS_PESTLCI" -> {

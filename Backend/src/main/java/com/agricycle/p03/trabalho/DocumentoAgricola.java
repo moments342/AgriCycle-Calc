@@ -115,6 +115,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record ContextoCarbono(Medida fracaoCarbonoMateriaSeca, String fonteFracaoCarbono, LucBrluc lucBrluc) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    /** Taxa externa necessária; fonteLuc conserva somente a referência histórica, sem bloquear o cálculo. */
     public record LucBrluc(Medida taxa, String fonteLuc, String periodoBrluc, String produtoAgricola, String geografiaBrluc) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte, PersonalizacaoFatores personalizacao) {

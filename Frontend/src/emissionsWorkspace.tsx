@@ -838,13 +838,6 @@ function renderLucBrlucForm(lucBrlucIntake: LucBrlucIntake, setLucBrlucIntake: R
                   }
                 />
                 <label>
-                  <span>Fonte LUC</span>
-                  <input
-                    value={lucBrlucIntake.fonteLuc}
-                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, fonteLuc: event.target.value }))}
-                  />
-                </label>
-                <label>
                   <span>Periodo BRLUC</span>
                   <input
                     value={lucBrlucIntake.periodoBrluc}
