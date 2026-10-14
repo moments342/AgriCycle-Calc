@@ -37,7 +37,7 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
         salvar(caso, 1);
         var diagnostico = queima(caso);
         assertThat(requisito(diagnostico, "AREA_QUEIMADA").path("situacao").asText()).isEqualTo("INVALIDO");
-        for (String codigo : List.of("MASSA_SECA_QUEIMA", "TIPO_RESIDUO_QUEIMA", "CATEGORIA_QUEIMA", "FONTE_QUEIMA"))
+        for (String codigo : List.of("MASSA_SECA_QUEIMA", "TIPO_RESIDUO_QUEIMA", "CATEGORIA_QUEIMA"))
             assertThat(requisito(diagnostico, codigo).path("situacao").asText()).isEqualTo("AUSENTE");
         assertThat(requisito(diagnostico, "MASSA_SECA_QUEIMA").at("/destino/entradaId")).isEqualTo(ocorrencia.path("id"));
         ocorrencia.set("areaQueimadaHa", medida("0.5", "ha")); ocorrencia.set("massaCombustivelKgHa", medida("1000", "kg/ha"));

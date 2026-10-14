@@ -762,8 +762,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         else verificarValor(pendencias, campo, ocorrencia.massaCombustivelKgHa(), true);
         if (!temTipo) pendencias.add(new Pendencia(campo, "Informe o tipo de resíduo queimado."));
         if (!temCategoria) pendencias.add(new Pendencia(campo, "Informe a categoria dos fatores de emissão."));
-        if (ocorrencia.fonte() == null || ocorrencia.fonte().isBlank())
-            pendencias.add(new Pendencia(campo, "Informe a fonte dos dados da queima."));
     }
 
     private BigDecimal areaDoTalhao(UUID talhaoId, InventariosService.Revisao revisao) {

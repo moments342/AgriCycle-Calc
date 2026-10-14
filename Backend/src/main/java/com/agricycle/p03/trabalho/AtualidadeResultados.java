@@ -33,10 +33,7 @@ class AtualidadeResultados {
             case "NITRATE_LEACHING", "N2O_AR" -> {
                 entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
                 if (documento.hasNonNull("queima")) {
-                    ObjectNode queima = documento.path("queima").deepCopy();
-                    if (queima.path("consolidada").isObject()) ((ObjectNode) queima.path("consolidada")).remove(List.of("massaCombustivelKgHa", "categoriaFatorEmissao"));
-                    queima.path("recortes").forEach(r -> ((ObjectNode) r).remove(List.of("massaCombustivelKgHa", "categoriaFatorEmissao")));
-                    entrada.set("queima", queima);
+                    entrada.set("queima", queimaConsumida(documento.path("queima"), false));
                 }
                 ambiente(documento, entrada, "baseProducao", "irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa",
                         "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoMateriaSecaManual", "fracaoResiduosRemovida",
@@ -49,7 +46,7 @@ class AtualidadeResultados {
                 copiar(contexto, assinatura, "baseProducao");
                 var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
                 ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
-                ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"));
+                ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "areaQueimadaHa", "tipoResiduoQueimado"));
                 assinatura.set("soloNitrogenioEfetivo", soloNitrogenioConsumido(documento, contexto));
                 decisaoSolo(assinatura.putObject("renovacaoEfetiva"), FatoresSoloNitrogenio.renovacao(documento.path("contextoAmbiental")), contexto);
                 assinatura.set("catalogos", contexto.path("catalogos"));
@@ -73,7 +70,7 @@ class AtualidadeResultados {
                 assinatura.set("culturas", contexto.path("catalogos").path("culturas"));
             }
             case "LUC_BRLUC" -> entrada.set("lucBrluc", documento.path("contextoCarbono").path("lucBrluc"));
-            case "BIOMASSA_QUEIMADA" -> copiar(documento, entrada, "queima");
+            case "BIOMASSA_QUEIMADA" -> { if (documento.hasNonNull("queima")) entrada.set("queima", queimaConsumida(documento.path("queima"), true)); }
             case "OPERACOES_AGRICOLAS" -> entrada.set("operacoes", FatoresOperacoes.assinatura(documento.path("operacoes")));
             case "PESTICIDAS_PESTLCI" -> {
                 entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("DEFENSIVO")));
@@ -115,6 +112,19 @@ class AtualidadeResultados {
         // A forma canônica é a mesma lida do banco (inclusive campos ausentes/null e decimais).
         try { return (ObjectNode) json.readTree(valor.toString()); }
         catch (com.fasterxml.jackson.core.JsonProcessingException erro) { throw new IllegalStateException(erro); }
+    }
+
+    private JsonNode queimaConsumida(JsonNode original, boolean biomassa) {
+        ObjectNode queima = original.deepCopy();
+        var ocorrencias = new ArrayList<JsonNode>();
+        if (queima.path("consolidada").isObject()) ocorrencias.add(queima.path("consolidada"));
+        queima.path("recortes").forEach(ocorrencias::add);
+        for (var ocorrencia : ocorrencias) {
+            var dado = (ObjectNode) ocorrencia;
+            dado.remove("fonte");
+            if (!biomassa) dado.remove(List.of("massaCombustivelKgHa", "categoriaFatorEmissao"));
+        }
+        return queima;
     }
 
     private JsonNode erosaoConsumida(JsonNode documento, JsonNode contexto, String motor) {

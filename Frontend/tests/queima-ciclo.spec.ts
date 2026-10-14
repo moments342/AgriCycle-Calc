@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import { randomUUID } from "node:crypto";
 
 const backend = "http://127.0.0.1:18081";
+test.use({ hasTouch: true });
 
 async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
   const resposta = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -52,7 +53,7 @@ async function iniciar(page: Page, email: string) {
 test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro", async ({ page, request }, testInfo) => {
   const erros: string[] = [];
   page.on("pageerror", erro => erros.push(erro.message));
-  const { email } = await preparar(request);
+  const { email, token, inventario } = await preparar(request);
   await iniciar(page, email);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
@@ -61,15 +62,33 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await page.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
   await page.getByLabel("Tipo de resíduo queimado", { exact: true }).selectOption("MAIZE_RESIDUES");
   await page.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
-  await page.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro de campo da queima");
+  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  const headers = { Authorization: `Bearer ${token}` };
+  const lista = await (await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers })).json();
+  const caminho = `${backend}/api/trabalho/ciclos/${lista.ciclos[0].id}`;
+  const antes = await (await request.get(caminho, { headers })).json();
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre registro de queima", exact: true });
+  await ajuda.focus(); await ajuda.press("Enter");
+  await expect(page.getByRole("region", { name: "Ajuda: registro de queima", exact: true })).toContainText("uma única vez");
+  await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
+  await expect(ajuda).toHaveAttribute("aria-expanded", "false");
+  await ajuda.tap();
+  await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
+  await expect(ajuda).toBeFocused();
+  const referencias = page.getByRole("button", { name: "Ajuda sobre fatores de referência da queima", exact: true });
+  await referencias.click();
+  await expect(page.getByRole("region", { name: "Ajuda: fatores de referência da queima", exact: true })).toContainText("automaticamente");
+  await referencias.press("Escape");
+  expect(await (await request.get(caminho, { headers })).json()).toEqual(antes);
+  expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-formulario-${testInfo.project.name}.png`) });
   await page.screenshot({ path: testInfo.outputPath(`queima-tela-${testInfo.project.name}.png`), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
-  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveValue("Registro de campo da queima");
+  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
@@ -78,13 +97,27 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await expect(resultado).toContainText("1,080000 kg CH₄");
   await expect(resultado).toContainText("0,028000 kg N₂O");
   await expect(resultado).toContainText("1,000000 kg NOx");
+  await expect(resultado).toContainText("0,000000 kg CO₂");
   await expect(resultado).toContainText("Por evento de queima");
   await expect(resultado).not.toContainText("G212");
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
-  await expect(resultado).toContainText("Registro de campo da queima");
+  await expect(resultado).toContainText("Ciclo consolidado");
   await resultado.screenshot({ path: testInfo.outputPath(`queima-resultado-${testInfo.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
+  const historico = await (await request.get(`${caminho}/resultados`, { headers })).json();
+  const documentoConcluido = await (await request.get(caminho, { headers })).json();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Somente leitura" })).toBeVisible();
+  const consulta = page.getByRole("region", { name: "Resumo da queima", exact: true });
+  await consulta.getByRole("button", { name: "Ajuda sobre consulta da queima", exact: true }).tap();
+  await expect(consulta).toContainText("não altera dados");
+  await consulta.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("button", { name: /^Preencher / })).toHaveCount(0);
+  expect(await (await request.get(caminho, { headers })).json()).toEqual(documentoConcluido);
+  expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual(historico);
 });
 
 test("valida a área ocupada e combina queima em um Talhão com ausência em outro", async ({ page, request }, testInfo) => {
@@ -106,14 +139,21 @@ test("valida a área ocupada e combina queima em um Talhão com ausência em out
   await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
   await norte.getByLabel("Tipo de resíduo queimado", { exact: true }).selectOption("MAIZE_RESIDUES");
   await norte.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
-  await norte.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro do Norte");
+  await expect(norte.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await sul.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
-  await sul.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro do Sul sem queima");
+  await expect(sul.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("área queimada");
   await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
   await norte.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0,5");
+  await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("0");
+  await expect(norte.getByText(/Massa seca disponível.*maior que zero/)).toBeVisible();
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("maior que zero");
+  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-talhoes-${testInfo.project.name}.png`) });
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
@@ -123,7 +163,7 @@ test("valida a área ocupada e combina queima em um Talhão com ausência em out
   await expect(resultado).toContainText("1,000000 kg NOx");
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(resultado).toContainText("Norte");
-  await expect(resultado).toContainText("Registro do Norte");
+  await expect(resultado).toContainText("Não ocorreu");
   await expect(resultado).toContainText("produção: 6 t");
   await resultado.screenshot({ path: testInfo.outputPath(`queima-territorial-resultado-${testInfo.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -154,7 +194,10 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await expect(page.getByLabel("Tipo de resíduo queimado", { exact: true })).toHaveValue("MAIZE_RESIDUES");
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Categoria dos fatores de emissão", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveValue("Medição de área anterior; Registro de resíduos anterior");
+  await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ajuda sobre registro histórico da queima", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Ajuda: registro histórico da queima", exact: true })).toContainText("Medição de área anterior; Registro de resíduos anterior");
+  await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("massa seca");

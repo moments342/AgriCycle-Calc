@@ -85,7 +85,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(lote.path("versoesAdaptadores").path("NO2").asText())
                 .isEqualTo("ciclo-no2-v1/ciclo-nitrogenio-v2/ciclo-nitrogenio-canonico-v1");
         assertThat(lote.path("versoesAdaptadores").path("OPERACOES_AGRICOLAS").asText())
-                .isEqualTo("ciclo-operacoes-agricolas-v2/operacoes-agricolas-canonico-v2");
+                .isEqualTo("ciclo-operacoes-agricolas-v3/operacoes-agricolas-canonico-v2");
         assertThat(lote.path("avaliacoes")).hasSize(12);
         for (var avaliacao : lote.path("avaliacoes")) {
             String motor = avaliacao.path("motor").asText();
