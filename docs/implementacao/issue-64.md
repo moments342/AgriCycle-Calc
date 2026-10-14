@@ -1,6 +1,6 @@
 # Issue #64 — Cálculos anteriores sem citação
 
-Fonte: https://github.com/moments342/AgriCycle-Calc/issues/64. Base limpa confirmada: `8fc0de18f4f16dbaca3b2a5ca7e8ddd0e0d50b2e`; branch `codex/simplificacao-64`. Integração `200587585da10252026d441f0d7d210e337a79a5` incorporada antes da validação de navegador, preservando #54–#63 e o relatório transversal. Seams autorizadas: HTTP público com H2 descartável e Chrome real nas três larguras da spec.
+Fonte: https://github.com/moments342/AgriCycle-Calc/issues/64. Base limpa confirmada: `8fc0de18f4f16dbaca3b2a5ca7e8ddd0e0d50b2e`; branch `codex/simplificacao-64`. Integração `200587585da10252026d441f0d7d210e337a79a5` incorporada antes do navegador e tip final `5193b546237a47c1e66277e9d76cb420902044ff` (#65) incorporado sem conflito antes da entrega, preservando #54–#65 e o relatório transversal. Seams autorizadas: HTTP público com H2 descartável e Chrome real nas três larguras da spec.
 
 ## Comportamento entregue
 
@@ -39,12 +39,13 @@ Após controle persistido, omitir a versão ou o controle de uma aplicação exi
 - Red/green 02: controle de vinhaça, contrato desconhecido `400 → 200` usando referência com backup guardado.
 - Red/green 03: Chrome desktop detecta o input de fonte antigo; após a implementação, **5/5 desktop verdes**.
 - Red/green 04: assinatura efetiva ausente → presente; lote final **15/15** (9 próprios e 6 Cálculos anteriores), sem falhas/erros/pulados.
-- Red/green 05: copiar a entrada convertida lida da API, `400 → 200`; **1/1** focal e `package` verdes.
+- Red/green 05: copiar a entrada convertida lida da API, `400 → 200`; **1/1** focal e `package` verdes. Esta borda amplia o mesmo teste de cópia/legado; não é um décimo teste. A assinatura é o nono caso próprio.
 - **31 testes backend pertinentes distintos verdes**, em rodadas: 9 próprios HTTP/H2, 6 Cálculos anteriores, 12 motor Amônia, 3 motor CO₂ e 1 integração de fertilizantes. A primeira rodada focal de 27 teve um fixture de Operações com campos incorretos; o fixture público foi corrigido e a única falha rerodada verde junto aos 3 oráculos CO₂. Nenhum teste foi removido. Os counts não somam reruns como cobertura nova.
 - `mvn package` final executou o teste focal de cópia (1/1) e empacotou; o `package -DskipTests` anterior também empacotou, e não foi contado como teste.
 - Vitest da união #63/#64: **141/141**, 28 arquivos; frontend build final verde. Vite mantém aviso de chunk acima de 500 kB.
 - Chrome real: **15/15 percursos únicos**, 5 desktop (1440 × 1000) e 10 tablet/celular (768 × 1024, 390 × 844), sem falhas. A rodada desktop verde foi preservada; a rodada seguinte executou somente as larguras restantes. Inclui teclado, Escape/foco, toque real no contexto celular da consulta administrativa, recarga, seleção, estado incompleto, falha de rede, conflito, admin e isolamento.
 - Detector Impeccable: `[]`; capturas de edição, pendência e consulta histórica inspecionadas em desktop/tablet/celular, sem rolagem horizontal global nos percursos executados.
+- União final com #65: **1/1 HTTP** de isolamento do Inventário (já contado nos nove próprios), `package` backend, **141/141 Vitest** e build frontend verdes. O merge alterou preparação/consulta da entrega, sem tocar o serviço/editor avulso; não houve conflito ou repetição dos 15 browsers verdes.
 
 Evidências próprias no checkout principal: `.scratch/simplificacao-execucao/64/`, com logs red/green, Maven, Vitest, builds, detector, traces red e capturas. `Frontend/node_modules` é uma junction para as dependências do checkout principal; foi criada sem alterar essas dependências e permanece registrada para a coordenação.
 
