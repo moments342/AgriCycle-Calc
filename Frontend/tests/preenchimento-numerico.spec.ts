@@ -33,6 +33,8 @@ async function preparar(request: APIRequestContext, page: Page, territorial = fa
   const ciclo = await post(`/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   const documento = { ...ciclo.documento, nome: "Ciclo fictício", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-06-30",
     area: medida("2", "ha"), producao: medida("6", "t"), talhaoIds: ids,
+    contextoAmbiental: { origens: { profundidadeRaizM: "Perfil de solo fictício" } },
+    contextoCarbono: { fonteFracaoCarbono: "Análise fictícia de carbono" },
     ...(territorial ? { areasTalhoes: ids.map(talhaoId => ({ talhaoId, area: medida("1", "ha") })) } : {}),
   };
   const headers = { Authorization: `Bearer ${token}` };
@@ -72,18 +74,17 @@ test("unidade antes do número e fontes sobrevivem à edição, ao autosave e à
   const raiz = page.getByLabel("Profundidade efetiva de raiz (cm)", { exact: true });
   await raiz.fill("30,125");
   await selecionarParametroAmbiental(page, "profundidadeRaizM");
-  await page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true }).fill("Perfil de solo fictício");
+  await expect(page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true })).toHaveCount(0);
   await expect.poll(async () => (await ler()).contextoAmbiental?.profundidadeRaizM).toEqual(medida("30.125", "cm"));
   await raiz.fill("");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await page.getByLabel("Unidade de fração manual de carbono da matéria seca (fração)", { exact: true }).selectOption("%");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await page.getByLabel("Fração manual de carbono da matéria seca (%)", { exact: true }).fill("47,5");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await page.getByLabel("Fonte da fração manual de carbono", { exact: true }).fill("Análise fictícia de carbono");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await page.getByLabel("Fração manual de carbono da matéria seca (%)", { exact: true }).fill("");
+  const fatores = page.getByRole("region", { name: "Fatores de produção", exact: true });
+  await fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await fatores.getByRole("checkbox", { name: "Personalizar carbono", exact: true }).check();
+  await fatores.getByRole("combobox", { name: "Unidade da fração de carbono", exact: true }).selectOption("%");
+  await page.getByLabel("Fração de carbono da matéria seca", { exact: true }).fill("47,5");
+  await expect(page.getByLabel("Fonte da fração manual de carbono", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Fração de carbono da matéria seca", { exact: true }).fill("");
   await expect.poll(async () => (await ler()).contextoCarbono).toMatchObject({
     fracaoCarbonoMateriaSeca: medida("", "%"), fonteFracaoCarbono: "Análise fictícia de carbono",
   });
@@ -92,12 +93,10 @@ test("unidade antes do número e fontes sobrevivem à edição, ao autosave e à
   await selecionarParametroAmbiental(page, "profundidadeRaizM");
   await expect(raiz).toHaveValue("");
   await selecionarParametroAmbiental(page, "profundidadeRaizM");
-  await expect(page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true })).toHaveValue("Perfil de solo fictício");
+  expect((await ler()).contextoAmbiental.origens.profundidadeRaizM).toBe("Perfil de solo fictício");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await expect(page.getByLabel("Unidade de fração manual de carbono da matéria seca (%)", { exact: true })).toHaveValue("%");
-  await selecionarParametroAmbiental(page, "fracaoCarbonoMateriaSeca");
-  await expect(page.getByLabel("Fonte da fração manual de carbono", { exact: true })).toHaveValue("Análise fictícia de carbono");
+  await expect(fatores.getByRole("combobox", { name: "Unidade da fração de carbono", exact: true })).toHaveValue("%");
+  expect((await ler()).contextoCarbono.fonteFracaoCarbono).toBe("Análise fictícia de carbono");
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await selecionarParametroAmbiental(page, "profundidadeRaizM");
   await raiz.fill("31.25");
@@ -127,10 +126,11 @@ test("erros numéricos acessíveis preservam o texto salvo e os limites de cada 
   await retomar(page, "Erosão e fósforo");
   await expect(campos[1]).toHaveValue("abc"); await expect(campos[1]).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Produção e carbono", exact: true }).click();
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await page.getByLabel("Fração manual de matéria seca (fração)", { exact: true }).fill("1,000001");
-  await selecionarParametroAmbiental(page, "fracaoMateriaSecaManual");
-  await expect(page.getByLabel("Fração manual de matéria seca (fração)", { exact: true })).toHaveAccessibleDescription(/entre zero e 1/);
+  const fatores = page.getByRole("region", { name: "Fatores de produção", exact: true });
+  await fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  await fatores.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
+  await page.getByLabel("Fração de matéria seca", { exact: true }).fill("1,000001");
+  await expect(page.getByLabel("Fração de matéria seca", { exact: true })).toHaveAccessibleDescription(/entre zero e 1/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Erosão e fósforo", exact: true }).click();
   await campos[1].scrollIntoViewIfNeeded();
@@ -161,7 +161,7 @@ test("modo e seleção de erosão pertencem a cada Talhão e conservam ajustes",
   await expect.poll(async () => (await ler()).erosao?.recortes).toMatchObject([{ talhaoId: ids[0], dados: { kErodibilidade: medida("0.02", "t h/MJ/mm"), personalizacao: { ativo: true, campos: ["kErodibilidade"] } } }, { talhaoId: ids[1], dados: { soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"] } } }]);
   await retomar(page, "Erosão e fósforo"); await expect(norte).toContainText("Referências e ajustes selecionados"); await expect(page.getByRole("navigation", { name: "Talhões da erosão" }).getByRole("button", { name: /^Sul/ })).toContainText("Medição ativa pendente"); await selecionarParametroAmbiental(page, "kErodibilidade"); await expect(norte.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveValue("0,02");
 });
-test("medidas de metais preservam unidade e fonte e PestLCI mantém doze casas", async ({ page, request }) => {
+test("medidas de metais preservam unidade sem citação e PestLCI mantém doze casas", async ({ page, request }) => {
   const { ler } = await preparar(request, page);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
@@ -171,12 +171,13 @@ test("medidas de metais preservam unidade e fonte e PestLCI mantém doze casas",
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await entrada.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  await entrada.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
   await entrada.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
   await entrada.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");
-  await entrada.getByLabel("Fonte da fração de matéria seca", { exact: true }).fill("Laudo fictício MS");
+  await expect(entrada.getByLabel("Fonte da fração de matéria seca", { exact: true })).toHaveCount(0);
   await entrada.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("");
   await expect.poll(async () => (await ler()).etapas[0]?.entradas[0]?.metais).toMatchObject({
-    fracaoMateriaSeca: medida("", "%"), fonteMateriaSeca: "Laudo fictício MS",
+    fracaoMateriaSeca: medida("", "%"),
   });
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
@@ -192,6 +193,6 @@ test("medidas de metais preservam unidade e fonte e PestLCI mantém doze casas",
   await retomar(page);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await expect(entrada.getByRole("combobox", { name: "Unidade da fração", exact: true })).toHaveValue("%");
-  await expect(entrada.getByLabel("Fonte da fração de matéria seca", { exact: true })).toHaveValue("Laudo fictício MS");
+  await expect(entrada.getByLabel("Fonte da fração de matéria seca", { exact: true })).toHaveCount(0);
   await expect(ar).toHaveValue("0,123456789012");
 });
