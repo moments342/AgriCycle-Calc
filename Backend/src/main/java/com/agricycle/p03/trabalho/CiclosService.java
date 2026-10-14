@@ -75,12 +75,12 @@ public class CiclosService {
 
             if (FatoresOperacoes.perdeControle(anterior.documento().operacoes(), documento.operacoes()))
                 throw conflito("Este Ciclo já preserva os ajustes de dias das operações. Recarregue antes de salvar.");
-            if (anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()
+            if (anterior.documento().erosao() != null && (anterior.documento().erosao().temPersonalizacao() || anterior.documento().erosao().temDadosNecessarios())
                     && (!comando.documento().has("erosao") || anterior.documento().erosao().perdeControle(documento.erosao())))
                 throw conflito("Este Ciclo já preserva fatores personalizados de erosão. Reabra o preenchimento atual para manter a seleção e os ajustes guardados.");
             if (documento.schemaVersao() < anterior.documento().schemaVersao() && (documento.schemaVersao() < 10
                     || anterior.documento().etapas().stream().anyMatch(e -> e.solo() != null && e.solo().personalizacao() != null)
-                    || anterior.documento().erosao() != null && anterior.documento().erosao().temPersonalizacao()))
+                    || anterior.documento().erosao() != null && (anterior.documento().erosao().temPersonalizacao() || anterior.documento().erosao().temDadosNecessarios())))
                 throw conflito("Este Ciclo já usa um formulário mais recente. Abra o preenchimento atual para continuar sem perder os dados novos.");
             if (documento.schemaVersao() != anterior.documento().schemaVersao())
                 comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,

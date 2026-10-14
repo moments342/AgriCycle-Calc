@@ -12,7 +12,12 @@ const pendente = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PE
 const origens: Record<string, string> = { MANUAL: "Informado", DECLARADA: "Declarado", DERIVADA: "Derivado dos dados salvos", CATALOGO_CONGELADO: "Catálogo preservado",
   CONTEXTO_REVISAO: "Contexto da Revisão", AJUSTE_BLOCO: "Ajuste da etapa", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_REVISAO: "Ajuste da Revisão",
   DADO_NECESSARIO_BLOCO: "Dado necessário da etapa", DADO_NECESSARIO_TALHAO: "Dado necessário do Talhão", DADO_NECESSARIO_REVISAO: "Dado necessário da Revisão",
+  AJUSTE_CICLO: "Ajuste do Ciclo", AJUSTE_APLICACAO: "Ajuste da aplicação", DADO_NECESSARIO: "Dado necessário",
+  DADO_TALHAO: "Dado necessário do Talhão", DADO_REVISAO: "Dado necessário da Revisão", NAO_SELECIONADO: "Sem ajuste selecionado",
   REGIONAL_CONGELADO: "Referência regional preservada", PADRAO_MODELO: "Padrão previsto pelo método", REFERENCIA_MODELO: "Referência do método" };
+const origensInformadas = new Set(["MANUAL", "DECLARADA", "AJUSTE_BLOCO", "AJUSTE_TALHAO", "AJUSTE_REVISAO", "AJUSTE_CICLO", "AJUSTE_APLICACAO",
+  "DADO_NECESSARIO_BLOCO", "DADO_NECESSARIO_TALHAO", "DADO_NECESSARIO_REVISAO", "DADO_NECESSARIO", "DADO_TALHAO", "DADO_REVISAO"]);
+const rotuloOrigem = (tipo: string) => origens[tipo] || "Origem registrada";
 export const resultados: Record<string, string> = { NAO_CALCULADO: "ainda não calculado", ATUAL: "calculado e atual", PENDENTE: "pendente de cálculo",
   COM_ERRO: "a última tentativa teve erro", DESATUALIZADO: "desatualizado", NAO_APLICAVEL: "não aplicável na avaliação registrada", BLOQUEADO: "aguarda dependência" };
 const valoresOrigem: Record<string, string> = { ...grupos, ...nomesGruposAnimais, ...Object.assign({}, ...Object.values(tiposEsterco)), ...tiposResiduoQueima,
@@ -67,12 +72,12 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
       <div><strong>{rotulo}{r.unidade ? ` (${r.unidade})` : ""}</strong>
         {(etapa || entrada || talhao) && <p className="mt-requirement-location">{[etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ")}</p>}
         {(!externo || pendente(r)) && <p>{r.motivo}</p>}{!externo && <p>Condição: {r.condicao}</p>}
-        {!pendente(r) && valor && <p>{origens[r.origem.tipo] || r.origem.tipo}: <b>{valor}</b>{!externo && fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
+        {!pendente(r) && valor && <p>{rotuloOrigem(r.origem.tipo)}: <b>{valor}</b>{!externo && fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
         {externo ? <AjudaContextual sobre={rotulo}><p>{r.finalidade}</p><p>Condição: {r.condicao}</p>
-          <p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p><p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
+          <p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p><p>Origem: {rotuloOrigem(r.origem.tipo)}{fonte && ` · ${fonte}`}.</p>
           <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p>
         </AjudaContextual> : <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p><p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
-          <p>Origem: {origens[r.origem.tipo] || r.origem.tipo}{fonte && ` · ${fonte}`}.</p>
+          <p>Origem: {rotuloOrigem(r.origem.tipo)}{fonte && ` · ${fonte}`}.</p>
           <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>}
       </div>
       {podeNavegar && r.situacao !== "DISPENSADO" && <button className="mt-text" onClick={() => conferir(r)}
@@ -100,7 +105,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
         <details className="mt-requirements-available"><summary>Dados disponíveis e condições ({calculo.requisitos.filter(r => !pendente(r) && r.codigo !== "RESULTADO_DERIVADO").length})</summary>
           {([['MANUAL', 'Dados informados'], ['REFERENCIA', 'Referências preservadas'], ['DERIVADA', 'Dados derivados']] as const).map(([grupo, nome]) => {
             const itens = calculo.requisitos.filter(r => !pendente(r) && r.codigo !== "RESULTADO_DERIVADO"
-              && (grupo === "MANUAL" ? ["MANUAL", "DECLARADA"].includes(r.origem.tipo) : grupo === "DERIVADA" ? r.origem.tipo === "DERIVADA" : !["MANUAL", "DECLARADA", "DERIVADA"].includes(r.origem.tipo)));
+              && (grupo === "MANUAL" ? origensInformadas.has(r.origem.tipo) : grupo === "DERIVADA" ? r.origem.tipo === "DERIVADA" : !origensInformadas.has(r.origem.tipo) && r.origem.tipo !== "DERIVADA"));
             return itens.length ? <section key={grupo}><h4>{nome}</h4><ul className="mt-requirement-list">{itens.map(requisito)}</ul></section> : null;
           })}</details>
       </article>)}

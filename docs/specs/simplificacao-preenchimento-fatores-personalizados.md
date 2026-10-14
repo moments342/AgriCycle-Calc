@@ -257,4 +257,3 @@ Preservar as decisões de domínio sobre contexto ambiental (ADR 0007), rascunho
 Documentos anteriores que exigem fonte textual ou confirmação regional registram o comportamento anterior. A implementação desta spec deve atualizar a documentação vigente para o novo contrato sem reescrever evidências históricas. Nenhuma dessas referências históricas deve reintroduzir um campo de citação na nova experiência.
 
 O tracker configurado é GitHub Issues de moments342/AgriCycle-Calc. A classificação desta especificação é ready-for-agent: indica prontidão da especificação, não implementação entregue nem resultado científico validado.
-

@@ -68,6 +68,51 @@ test("Administrador consulta ajuda específica de erosão e análises sem libera
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("consulta-ajuda.png"), fullPage: true });
 });
 
+test("consulta desabilita controles e ações agrícolas de operações queima e resíduos", async ({ request, page }, info) => {
+  const f = await preparar(request), atual = await f.ler();
+  const documento = { ...atual.documento,
+    operacoes: { modo: "DETALHADO", modoAlocacao: "AVANCADA", operacoes: [{ id: randomUUID(), nomeOperacao: "Preparo", equipamento: "Trator", tier: "TIER_2", consumo: medida("10", "L/ha"), fracaoBiodiesel: "0", alvoAlocacao: "Milho", anosOperacao: "1" }], alocacao: { anosSistema: "1", culturas: [{ id: randomUUID(), nomeCultura: "Milho", fracaoArea: "1", tratamento: "NEUTRAL", diasInformados: "90", personalizacao: { ativo: true, campos: ["diasInformados"], camposConvertidos: ["diasInformados", "diasPadrao"] } }] } },
+    queima: { modo: "CONSOLIDADA", recortes: [], consolidada: { id: randomUUID(), declaracao: "NAO_OCORREU", areaQueimadaHa: medida("1", "ha") } },
+    residuosSolidos: [{ id: randomUUID(), tipoResiduo: "Palha", natureza: "APLICADO_AO_SOLO", quantidade: medida("2", "kg/ha"), destino: "Solo", observacao: "Registro salvo", versaoReferencia: "workbook-residuos-manual-v1" }] };
+  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
+  const antes = await f.ler(), resultados = await f.resultados();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  for (const [navegacao, regiao, ajuda, acoes] of [
+    ["Operações e combustíveis", "Registro de operações e combustíveis", "operações e combustíveis", ["Adicionar operação", "Remover registro de operações", "Adicionar cultura à alocação", "Voltar ao automático — dias informados"]],
+    ["Queima de biomassa", "Registro de queima", "registro de queima", ["Retirar dados da ocorrência"]],
+    ["Resíduos sólidos", "Declarações de resíduos sólidos", "declarações de resíduos sólidos", ["Adicionar resíduo", "Remover resíduo 1"]],
+  ] as const) {
+    await page.getByRole("navigation", { name: "Manejo do Ciclo", exact: true }).getByRole("button", { name: navegacao, exact: true }).click();
+    const grupo = page.getByRole("region", { name: regiao, exact: true });
+    for (const campo of await grupo.locator("input,select,textarea").all()) await expect(campo).toBeDisabled();
+    for (const acao of acoes) await expect(grupo.getByRole("button", { name: acao, exact: true })).toBeDisabled();
+    await conferirAjuda(page, ajuda);
+    await page.screenshot({ path: info.outputPath(`consulta-${navegacao}.png`), fullPage: true });
+  }
+  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(resultados);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("consulta apresenta ajustes do Ciclo e aplicação como dados informados legíveis", async ({ request, page }, info) => {
+  const f = await preparar(request), atual = await f.ler();
+  const documento = { ...atual.documento, contextoAmbiental: { ...atual.documento.contextoAmbiental, fracaoMateriaSecaManual: medida("50", "%"), personalizacaoProducao: { ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] } },
+    etapas: atual.documento.etapas.map((e: { entradas: unknown[] }) => ({ ...e, entradas: [...e.entradas, { id: randomUUID(), produto: "Vinhaça", tipo: "VINHACA", declaracao: "INFORMADO", quantidade: medida("10", "m3/ha"), vinhaca: { origemTeorN: "MANUAL", nitrogenioTotalKgNM3: "0.6", personalizacao: { ativo: true, campos: ["nitrogenioTotalKgNM3"], camposConvertidos: ["nitrogenioTotalKgNM3"] } } }] })) };
+  const r = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(r.ok(), await r.text()).toBeTruthy();
+  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
+  const antes = await f.ler(); await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
+  const carbono = consulta.locator('[data-calculo="CARBON_UPTAKE"]'), amonia = consulta.locator('[data-calculo="AMONIA"]');
+  for (const calculo of [carbono, amonia]) await calculo.locator("summary").filter({ hasText: "Dados disponíveis e condições" }).click();
+  const informadoCarbono = carbono.locator("section").filter({ has: page.getByRole("heading", { name: "Dados informados", exact: true }) });
+  const informadoAmonia = amonia.locator("section").filter({ has: page.getByRole("heading", { name: "Dados informados", exact: true }) });
+  await expect(informadoCarbono).toContainText("Ajuste do Ciclo: 0.5");
+  await expect(informadoAmonia).toContainText("Ajuste da aplicação: 0.6");
+  await expect(consulta).not.toContainText("AJUSTE_CICLO"); await expect(consulta).not.toContainText("AJUSTE_APLICACAO");
+  expect(await f.ler()).toEqual(antes); expect(await f.resultados()).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("origens-legiveis.png"), fullPage: true });
+});
+
 test("ajuda transversal de percurso revisão e prévia é consulta sem mutação", async ({ request, page }, info) => {
   const f = await preparar(request); await entrar(page, f.token); await abrir(page, false, f.inventario.nome);
   const antes = await f.ler();

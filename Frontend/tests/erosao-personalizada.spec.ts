@@ -112,6 +112,40 @@ test("campo sem referência fica visível no automático e a entrada explícita 
   await k.fill("0,02"); await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.camposNecessarios).toEqual(["kErodibilidade"]);
   await expect(modo).not.toBeChecked(); await page.reload(); await abrir(page); await expect(k).toHaveValue("0,02"); await expect(modo).not.toBeChecked(); expect(await f.resultados()).toHaveLength(0);
 });
+test("dado necessário de erosão preserva ajuste inativo após recarga e reativação", async ({ page, request }, info) => {
+  const f = await preparar(request), atual = await f.ler();
+  const campos = ["soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "rErosividade", "fatorPraticaConservacionista", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais"];
+  const documento = { ...atual.documento, erosao: { modo: "CONSOLIDADA", recortes: [], consolidada: { kErodibilidade: medida("0.02", "t h/MJ/mm"), origens: { kErodibilidade: "Laudo antigo K" }, personalizacao: { ativo: false, campos: ["kErodibilidade"], camposConvertidos: campos } } } };
+  const response = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, versaoEsperada: atual.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } }); expect(response.ok(), await response.text()).toBeTruthy();
+  let restaurada = false;
+  // Somente o GET de apresentação perde a referência; persistência e observações de estado são HTTP reais.
+  await page.route("**/api/trabalho/**", async route => {
+    if (route.request().method() !== "GET" || restaurada) return route.continue();
+    const response = await route.fetch(), body = await response.json();
+    for (const item of Array.isArray(body) ? body : [body]) {
+      if (item.revisao?.id === f.inventario.revisao.id) delete item.revisao.contexto.fatoresRegionais.erodibilityFactor;
+      if (item.id === f.inventario.revisao.id && item.contexto) delete item.contexto.fatoresRegionais.erodibilityFactor;
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await entrar(page, f.email);
+  const grupo = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
+  const modo = grupo.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
+  const k = grupo.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true });
+  await expect(k).toHaveValue(""); await k.fill("0,03");
+  await expect.poll(async () => (await f.ler()).versao).toBeGreaterThan(atual.versao + 1);
+  await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.kErodibilidade?.valor).toBe("0.02");
+  await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.dadosNecessarios?.kErodibilidade?.valor).toBe("0.03");
+  await page.reload(); await abrir(page); await expect(k).toHaveValue("0,03"); await expect(modo).not.toBeChecked();
+  await modo.check(); await selecionarParametroAmbiental(page, "kErodibilidade"); await expect(k).toHaveValue("0,02");
+  await expect(grupo.getByRole("checkbox", { name: "Personalizar K de erodibilidade", exact: true })).toBeChecked();
+  await modo.uncheck(); await expect(k).toHaveValue("0,03"); restaurada = true; await page.reload(); await abrir(page); await expect(k).toHaveCount(0);
+  const guardado = (await f.ler()).documento.erosao.consolidada;
+  expect(guardado.kErodibilidade).toEqual(medida("0.02", "t h/MJ/mm")); expect(guardado.dadosNecessarios.kErodibilidade).toEqual(medida("0.03", "t h/MJ/mm")); expect(guardado.origens.kErodibilidade).toBe("Laudo antigo K");
+  expect(guardado.personalizacao.ativo).toBe(false); expect(guardado.personalizacao.campos).toEqual(["kErodibilidade"]); expect(await f.resultados()).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("erosao-backup-preservado.png"), fullPage: true });
+});
+
 test("migração conjunta de erosão e produção no schema11 conserva objeto iniciado e expõe pendência", async ({ page, request }) => {
   const f = await preparar(request), atual = await f.ler();
   const documento = { ...atual.documento, contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("50", "%"), origens: { fracaoMateriaSecaManual: "Laudo histórico de produção" } }, erosao: { modo: "CONSOLIDADA", consolidada: {}, recortes: [] } };

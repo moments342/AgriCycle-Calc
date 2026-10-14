@@ -12,6 +12,47 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Issue58ErosaoIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
     @Test
+    void necessarioSeparadoConservaAjusteDesligadoEFonteSemContornarPendencia() throws Exception {
+        var caso = preparar(false); configurarMetais(caso);
+        var dados = bloco(caso); controlar(dados, false, "kErodibilidade");
+        dados.set("kErodibilidade", medida("0.02", "t h/MJ/mm"));
+        dados.putObject("origens").put("kErodibilidade", "Laudo antigo K");
+        dados.putObject("dadosNecessarios").set("kErodibilidade", medida("0.03", "t h/MJ/mm"));
+        salvar(caso);
+        var contexto = (ObjectNode) getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token()).path("contexto");
+        var incompleto = contexto.deepCopy(); ((ObjectNode) incompleto.path("fatoresRegionais")).remove("erodibilityFactor");
+        banco.update("update revisoes set contexto = ? where id = ?", incompleto.toString(), UUID.fromString(caso.revisaoId()));
+        var salvo = getOk(caso.caminho(), caso.token());
+        assertThat(salvo.at("/documento/erosao/consolidada/dadosNecessarios/kErodibilidade/valor").asText()).isEqualTo("0.03");
+        assertThat(salvo.at("/documento/erosao/consolidada/kErodibilidade/valor").asText()).isEqualTo("0.02");
+        for (String motor : List.of("FOSFORO_AGUA", "METAIS_PESADOS")) {
+            var requisitos = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), motor).path("requisitos");
+            assertThat(requisitos).anySatisfy(r -> {
+                assertThat(r.path("codigo").asText()).isEqualTo("EROSAO_kErodibilidade");
+                assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO");
+                assertThat(r.at("/origem/valor").asText()).isEqualTo("0.03");
+                assertThat(r.at("/origem/fonte").asText()).doesNotContain("Laudo antigo K");
+            });
+        }
+        var lote = concluir(caso);
+        assertThat(resultadoDoMotor(lote.path("snapshots"), "FOSFORO_AGUA").at("/adaptacao/recortes/0/entrada/kErodibilidade").decimalValue()).isEqualByComparingTo("0.03");
+        var atual = getOk(caso.caminho(), caso.token()); postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        dados.withObject("kErodibilidade").put("valor", "0.025"); salvar(caso); assertSituacoes(caso, "ATUAL", "ATUAL");
+        dados.withObject("/dadosNecessarios/kErodibilidade").put("valor", "0.04"); salvar(caso); assertSituacoes(caso, "DESATUALIZADO", "DESATUALIZADO");
+        dados.withObject("kErodibilidade").put("valor", "0.02"); dados.withObject("/dadosNecessarios/kErodibilidade").put("valor", "0.03"); salvar(caso); assertSituacoes(caso, "ATUAL", "ATUAL");
+        controlar(dados, true, "kErodibilidade"); salvar(caso);
+        assertThat(resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "FOSFORO_AGUA").path("requisitos"))
+                .anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("EROSAO_kErodibilidade"); assertThat(r.at("/origem/valor").asText()).isEqualTo("0.02"); assertThat(r.at("/origem/fonte").asText()).isEqualTo("Laudo antigo K"); });
+        dados.withObject("kErodibilidade").put("valor", ""); salvar(caso);
+        for (String motor : List.of("FOSFORO_AGUA", "METAIS_PESADOS")) assertThat(resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), motor).path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        controlar(dados, false, "kErodibilidade"); salvar(caso);
+        banco.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(caso.revisaoId()));
+        assertThat(resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "FOSFORO_AGUA").path("requisitos"))
+                .anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("EROSAO_kErodibilidade"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("REGIONAL_CONGELADO"); });
+        assertThat(getOk(caso.caminho(), caso.token()).at("/documento/erosao/consolidada/dadosNecessarios/kErodibilidade/valor").asText()).isEqualTo("0.03");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
+    }
+    @Test
     void calculaPorReferenciasCongeladasSemBlocoNemConfirmacaoRegional() throws Exception {
         var caso = preparar(false);
         salvar(caso);
@@ -26,6 +67,62 @@ class Issue58ErosaoIntegrationTest extends IntegrationTestSupport {
         assertThat(snapshot.path("resultado").path("soloErodidoKgHaAno").decimalValue()).isEqualByComparingTo("246.886241");
         assertThat(snapshot.path("resultado").path("fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo("0.050513");
         assertThat(snapshot.path("documento").has("erosao")).isFalse();
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"kErodibilidade,erodibilityFactor,t h/MJ/mm", "lsDeclividade,slopeFactor,fracao", "c1FatorCultura,cropFactor,fracao", "c2FatorPreparoSolo,tillageFactor,fracao", "rErosividade,erosivityFactor,MJ mm/ha/h/ano"})
+    void fatoresRegionaisGuardamNecessarioEAjustePorTalhaoERejeitamClienteAnterior(String campo, String regional, String unidade) throws Exception {
+        var caso = preparar(true);
+        var recortes = caso.documento().putObject("erosao").put("modo", "DISTRIBUIDA").putArray("recortes");
+        ObjectNode primeiro = null;
+        for (var talhao : caso.documento().path("talhaoIds")) {
+            var dados = recortes.addObject().put("talhaoId", talhao.asText()).putObject("dados");
+            controlar(dados, false, campo); dados.set(campo, medida("0.02", unidade));
+            dados.putObject("origens").put(campo, "Fonte do ajuste anterior");
+            dados.putObject("dadosNecessarios").set(campo, medida("0.03", unidade));
+            if (primeiro == null) primeiro = dados;
+        }
+        salvar(caso);
+        var contexto = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token()).path("contexto").deepCopy();
+        ((ObjectNode) contexto.path("fatoresRegionais")).remove(regional);
+        banco.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(caso.revisaoId()));
+        var salvo = getOk(caso.caminho(), caso.token());
+        var requisitos = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "FOSFORO_AGUA").path("requisitos");
+        assertThat(requisitos).filteredOn(r -> ("EROSAO_" + campo).equals(r.path("codigo").asText())).hasSize(2)
+                .allSatisfy(r -> { assertThat(r.at("/origem/valor").asText()).isEqualTo("0.03"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO"); });
+        var cliente = caso.documento().deepCopy(); ((ObjectNode) cliente.at("/erosao/recortes/0/dados")).remove("dadosNecessarios");
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), Map.of("documento", cliente, "versaoEsperada", salvo.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
+        assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(salvo);
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(migrado.at("/documento/erosao")).isEqualTo(salvo.at("/documento/erosao"));
+        controlar(primeiro, true, campo); salvar(caso);
+        assertThat(resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "FOSFORO_AGUA").path("requisitos"))
+                .filteredOn(r -> ("EROSAO_" + campo).equals(r.path("codigo").asText())).extracting(r -> r.at("/origem/valor").asText()).containsExactly("0.02", "0.03");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
+
+    @Test
+    void migracaoDoMarcadorNecessarioAntigoPreservaNumeroCompartilhadoEFontes() throws Exception {
+        var caso = preparar(false); var dados = bloco(caso); controlar(dados, false, "kErodibilidade");
+        dados.set("kErodibilidade", medida("0.03", "t h/MJ/mm")); dados.putArray("camposNecessarios").add("kErodibilidade");
+        dados.putObject("origens").put("kErodibilidade", "Fonte histórica compartilhada"); salvar(caso);
+        var atual = getOk(caso.caminho(), caso.token()); var comando = Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID());
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando);
+        assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
+        assertThat(migrado.at("/documento/erosao/consolidada/kErodibilidade")).isEqualTo(dados.path("kErodibilidade"));
+        assertThat(migrado.at("/documento/erosao/consolidada/dadosNecessarios/kErodibilidade")).isEqualTo(dados.path("kErodibilidade"));
+        assertThat(migrado.at("/documento/erosao/consolidada/origens")).isEqualTo(dados.path("origens"));
+        assertThat(migrado.at("/documento/erosao/consolidada/personalizacao/ativo").asBoolean()).isFalse();
+        assertThat(migrado.at("/documento/erosao/consolidada/personalizacao/campos")).isEqualTo(dados.at("/personalizacao/campos"));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+    }
+    @Test
+    void clienteAnteriorNaoApagaNecessarioMesmoSemControlePersonalizado() throws Exception {
+        var caso = preparar(false); var dados = bloco(caso);
+        dados.putObject("dadosNecessarios").set("kErodibilidade", medida("0.03", "t h/MJ/mm")); salvar(caso);
+        var salvo = getOk(caso.caminho(), caso.token());
+        var cliente = caso.documento().deepCopy(); ((ObjectNode) cliente.at("/erosao/consolidada")).remove("dadosNecessarios");
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), Map.of("documento", cliente, "versaoEsperada", salvo.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
+        assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(salvo);
     }
 
     @Test

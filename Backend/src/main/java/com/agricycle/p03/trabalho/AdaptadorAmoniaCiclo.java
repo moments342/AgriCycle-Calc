@@ -15,7 +15,7 @@ import java.util.*;
 /** Adapta dados agrícolas sem executar fórmulas durante o autosave. */
 @Component
 class AdaptadorAmoniaCiclo {
-    static final String VERSAO = "documento-amonia-v3";
+    static final String VERSAO = "documento-amonia-v4";
     private final RequisitosAmoniaCiclo requisitos;
     AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
@@ -25,7 +25,8 @@ class AdaptadorAmoniaCiclo {
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         requisitos.avaliar(documento, revisao).exigir();
-        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA || e.solo() != null && e.solo().usaPh())) {
+        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA
+                || temMineral(e.entradas()) && Set.of("AJUSTE_BLOCO", "DADO_NECESSARIO_BLOCO").contains(requisitos.ph(e, null, revisao).tipo()))) {
             var adaptacao = preparar(documento, revisao);
             return new Plano(adaptacao, List.of(new RecortePreparado(null, null, adaptacao)));
         }
@@ -52,6 +53,10 @@ class AdaptadorAmoniaCiclo {
     private boolean temAplicacao(List<DocumentoAgricola.Entrada> entradas) {
         return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO && Set.of(DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL,
                 DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO, DocumentoAgricola.TipoEntrada.VINHACA).contains(e.tipo()));
+    }
+    private boolean temMineral(List<DocumentoAgricola.Entrada> entradas) {
+        return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
+                && e.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL);
     }
     private BigDecimal toneladas(DocumentoAgricola.Medida medida) {
         var valor = new BigDecimal(medida.valor());
@@ -110,7 +115,8 @@ class AdaptadorAmoniaCiclo {
         String phOrigem = "NAO_UTILIZADO";
         if (!minerais.isEmpty()) {
             String clima = revisao.contexto().path("condicaoClimatica").asText("");
-            var ph = requisitos.ph(blocos.get(0).etapa(), soloTalhao, revisao);
+            var etapaMineral = blocos.stream().filter(b -> temMineral(b.entradas())).findFirst().orElseThrow().etapa();
+            var ph = requisitos.ph(etapaMineral, soloTalhao, revisao);
             contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), new BigDecimal(ph.valor()));
             phOrigem = (ph.manual() ? ph.tipo() : "REGIONAL") + ": " + ph.fonte();
         }

@@ -1,3 +1,4 @@
+import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef, useState } from "react";
 import { AjudaContextual } from "./AjudaContextual";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
@@ -69,25 +70,25 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
           onRemover={() => atualizar({ ...bloco, operacoes: bloco.operacoes.filter(o => o.id !== operacao.id) })} /></div>
         <OperacaoForm operacao={operacao} bloco={bloco} alterar={proxima => atualizar({ ...bloco, operacoes: bloco.operacoes.map(o => o.id === operacao.id ? proxima : o) })} />
       </section>)}
-      <button data-requisito-campo="operacoes" ref={adicionarRef} onClick={() => atualizar({ ...bloco, operacoes: [...bloco.operacoes, novaOperacao()] })}>Adicionar operação</button>
+      <BotaoAgricola data-requisito-campo="operacoes" ref={adicionarRef} onClick={() => atualizar({ ...bloco, operacoes: [...bloco.operacoes, novaOperacao()] })}>Adicionar operação</BotaoAgricola>
     </>}
-    {documento.operacoes && <p><button onClick={() => setRemover(true)}>Remover registro de operações</button></p>}
+    {documento.operacoes && <p><BotaoAgricola onClick={() => setRemover(true)}>Remover registro de operações</BotaoAgricola></p>}
     {remover && <Dialogo titulo="Remover registro de operações" ocupado={false} onFechar={() => setRemover(false)}>
       <p>O resumo, as operações e os dados de alocação serão removidos deste rascunho. As versões já salvas continuam no histórico.</p>
-      <div className="mt-actions"><button onClick={() => setRemover(false)}>Manter registro</button><button onClick={() => {
+      <div className="mt-actions"><BotaoAgricola onClick={() => setRemover(false)}>Manter registro</BotaoAgricola><BotaoAgricola onClick={() => {
         alterar({ ...documento, operacoes: undefined }); setRemover(false);
-      }}>Confirmar remoção do registro</button></div>
+      }}>Confirmar remoção do registro</BotaoAgricola></div>
     </Dialogo>}
     {trocaAlocacao && <Dialogo titulo="Trocar alocação das operações" ocupado={false} onFechar={() => setTrocaAlocacao(null)}>
       <p>A troca remove do rascunho os fatores manuais, as culturas alvo, os períodos das operações e o sistema de culturas do modo anterior. Os nomes, consumos, unidades, rendimentos, frações e fontes das operações permanecem. As versões salvas continuam no histórico.</p>
-      <div className="mt-actions"><button onClick={() => setTrocaAlocacao(null)}>Manter alocação atual</button><button onClick={() => { aplicarAlocacao(trocaAlocacao); setTrocaAlocacao(null); }}>Confirmar troca de alocação</button></div>
+      <div className="mt-actions"><BotaoAgricola onClick={() => setTrocaAlocacao(null)}>Manter alocação atual</BotaoAgricola><BotaoAgricola onClick={() => { aplicarAlocacao(trocaAlocacao); setTrocaAlocacao(null); }}>Confirmar troca de alocação</BotaoAgricola></div>
     </Dialogo>}
     {troca && <Dialogo titulo="Trocar modo de operações" ocupado={false} onFechar={() => setTroca(null)}>
       <p>Ao confirmar, os lançamentos e a alocação do modo anterior serão retirados do rascunho atual. O novo modo começa vazio. O consumo não será convertido nem repartido automaticamente. As versões já salvas continuam no histórico.</p>
-      <div className="mt-actions"><button onClick={() => setTroca(null)}>Manter modo atual</button><button onClick={() => {
+      <div className="mt-actions"><BotaoAgricola onClick={() => setTroca(null)}>Manter modo atual</BotaoAgricola><BotaoAgricola onClick={() => {
         atualizar(troca === "RESUMIDO" ? { modo: troca, modoAlocacao: "SIMPLES", resumo: novoResumo(), operacoes: [] }
           : { modo: troca, modoAlocacao: "SIMPLES", operacoes: [] }); setTroca(null);
-      }}>Confirmar troca de modo</button></div>
+      }}>Confirmar troca de modo</BotaoAgricola></div>
     </Dialogo>}
   </section>;
 }
@@ -99,9 +100,9 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
   return <div className="mt-form-grid">
     {trocaUnidade && <Dialogo titulo="Trocar unidade do consumo" ocupado={false} onFechar={() => setTrocaUnidade(null)}>
       <p>O rendimento operacional será retirado do rascunho porque só é usado com L/h. O valor do consumo será mantido sem conversão: confira-o na nova unidade. As versões salvas continuam no histórico.</p>
-      <button onClick={() => setTrocaUnidade(null)}>Manter unidade atual</button><button onClick={() => { aplicarUnidade(trocaUnidade); setTrocaUnidade(null); }}>Confirmar troca de unidade</button>
+      <BotaoAgricola onClick={() => setTrocaUnidade(null)}>Manter unidade atual</BotaoAgricola><BotaoAgricola onClick={() => { aplicarUnidade(trocaUnidade); setTrocaUnidade(null); }}>Confirmar troca de unidade</BotaoAgricola>
     </Dialogo>}
-    <label>Nome da operação<input data-requisito-campo="nomeOperacao" maxLength={240} value={operacao.nomeOperacao ?? ""} onChange={e => alterar({ ...operacao, nomeOperacao: e.target.value })} /></label>
+    <label>Nome da operação<InputAgricola data-requisito-campo="nomeOperacao" maxLength={240} value={operacao.nomeOperacao ?? ""} onChange={e => alterar({ ...operacao, nomeOperacao: e.target.value })} /></label>
     <EscolhaAgricola campo="tier" nome="Modelagem da operação" valor={operacao.tier} opcoes={{ TIER_2: "Tier 2", TIER_3: "Tier 3" }} alterar={tier => { if (tier) alterar({ ...operacao, tier: tier as OperacaoCiclo["tier"] }); }} />
     <div className="mt-wide"><AjudaContextual sobre="Tier da operação">{operacao.tier === "TIER_2" ? "Tier 2 agrupa as emissões por combustível e preserva a origem de cada consumo." : "Tier 3 mantém as emissões desta operação separadas."}</AjudaContextual></div>
     <DecimalAgricola campo="consumo.valor" positivo nome="Consumo de combustível" escala={operacao.consumo.escala} valor={operacao.consumo.valor} alterar={valor => alterar({ ...operacao, consumo: { ...operacao.consumo, valor } })} />
@@ -113,7 +114,7 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
     {bloco.modoAlocacao === "MANUAL" && <DecimalAgricola campo="fatorAlocacao" nome="Fator de alocação" valor={operacao.fatorAlocacao} alterar={fatorAlocacao => alterar({ ...operacao, fatorAlocacao })} />}
     {bloco.modoAlocacao === "AVANCADA" && <><EscolhaAgricola campo="alvoAlocacao" nome="Cultura que recebe esta operação" valor={operacao.alvoAlocacao} opcoes={Object.fromEntries((bloco.alocacao?.culturas ?? []).filter(c => c.nomeCultura?.trim()).map(c => [c.nomeCultura, c.nomeCultura]))} alterar={alvoAlocacao => alterar({ ...operacao, alvoAlocacao })} />
       <DecimalAgricola positivo campo="anosOperacao" nome="Período da operação (anos)" valor={operacao.anosOperacao} alterar={anosOperacao => alterar({ ...operacao, anosOperacao })} /></>}
-    <label>Equipamento<input data-requisito-campo="equipamento" maxLength={240} value={operacao.equipamento ?? ""} onChange={e => alterar({ ...operacao, equipamento: e.target.value })} /></label>
+    <label>Equipamento<InputAgricola data-requisito-campo="equipamento" maxLength={240} value={operacao.equipamento ?? ""} onChange={e => alterar({ ...operacao, equipamento: e.target.value })} /></label>
     {operacao.consumo.unidade === "kg/ha" && <div className="mt-wide"><AjudaContextual sobre="consumo em massa">A quantidade já é massa. A fração de biodiesel reparte essa massa; a densidade não é aplicada novamente.</AjudaContextual></div>}
   </div>;
 }
@@ -122,21 +123,21 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
   const adicionarRef = useRef<HTMLButtonElement>(null);
   return <section data-requisito-campo="alocacao" tabIndex={-1} aria-label="Alocação entre culturas"><h4>Cargas das culturas <AjudaContextual sobre="período e dias da alocação">Informe as culturas do sistema e selecione em cada operação a cultura deste Ciclo. Anos do sistema, quando diferentes de zero, prevalecem sobre as datas. Dias informados selecionados prevalecem sobre dias padrão selecionados.</AjudaContextual></h4>
     <div className="mt-form-grid"><DecimalAgricola campo="anosSistema" nome="Anos do sistema" valor={sistema.anosSistema} alterar={anosSistema => alterar({ ...sistema, anosSistema })} />
-      <label>Primeiro plantio<input data-requisito-campo="dataPlantioPrimeiraCultura" type="date" value={sistema.dataPlantioPrimeiraCultura ?? ""} onChange={e => alterar({ ...sistema, dataPlantioPrimeiraCultura: e.target.value })} /></label>
-      <label>Última colheita<input data-requisito-campo="dataColheitaUltimaCultura" type="date" value={sistema.dataColheitaUltimaCultura ?? ""} onChange={e => alterar({ ...sistema, dataColheitaUltimaCultura: e.target.value })} /></label></div>
+      <label>Primeiro plantio<InputAgricola data-requisito-campo="dataPlantioPrimeiraCultura" type="date" value={sistema.dataPlantioPrimeiraCultura ?? ""} onChange={e => alterar({ ...sistema, dataPlantioPrimeiraCultura: e.target.value })} /></label>
+      <label>Última colheita<InputAgricola data-requisito-campo="dataColheitaUltimaCultura" type="date" value={sistema.dataColheitaUltimaCultura ?? ""} onChange={e => alterar({ ...sistema, dataColheitaUltimaCultura: e.target.value })} /></label></div>
     {sistema.culturas.map((cultura, index) => {
       const modo = modoDias(cultura);
       const mudarModo = (mudanca: Partial<typeof modo>) => atualizar({ personalizacao: { ...modo, ...mudanca, camposConvertidos: [...camposDias] } });
       const atualizar = (mudanca: Partial<LinhaAlocacaoCiclo>) => alterar({ ...sistema, culturas: sistema.culturas.map(c => c.id === cultura.id ? { ...c, ...mudanca } : c) });
       return <section className="mt-operation" aria-label={`Cultura da alocação ${index + 1}`} data-entrada-id={cultura.id} key={cultura.id}><h5>Cultura {index + 1}</h5><div className="mt-form-grid">
-        <label>Nome da cultura na alocação<input data-requisito-campo="nomeCultura" maxLength={160} value={cultura.nomeCultura ?? ""} onChange={e => atualizar({ nomeCultura: e.target.value })} /></label>
+        <label>Nome da cultura na alocação<InputAgricola data-requisito-campo="nomeCultura" maxLength={160} value={cultura.nomeCultura ?? ""} onChange={e => atualizar({ nomeCultura: e.target.value })} /></label>
         <DecimalAgricola maximo={1} campo="fracaoArea" nome="Fração da área (0 a 1)" valor={cultura.fracaoArea} alterar={fracaoArea => atualizar({ fracaoArea })} />
         <div className="mt-wide">
-          <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudarModo({ ativo: e.target.checked })} />Usar fatores personalizados</label>
+          <label className="mt-check"><InputAgricola type="checkbox" checked={modo.ativo} onChange={e => mudarModo({ ativo: e.target.checked })} />Usar fatores personalizados</label>
           <AjudaContextual sobre="dias personalizados">Selecione somente os dias que deseja ajustar. Desativar conserva os valores guardados; dias informados selecionados têm prioridade. Sem ajuste, o método usa {padraoDias(cultura.nomeCultura)}. Zero explícito é válido.</AjudaContextual>
           {modo.ativo && camposDias.map(campo => <div key={campo}>
-            <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(campo)} onChange={e => mudarModo({ campos: e.target.checked ? [...modo.campos, campo] : modo.campos.filter(c => c !== campo) })} />Personalizar {campo === "diasInformados" ? "dias informados" : "dias padrão"}</label>
-            {modo.campos.includes(campo) && <><DecimalAgricola campo={campo} nome={campo === "diasInformados" ? "Dias informados" : "Dias padrão"} valor={cultura[campo]} alterar={valor => atualizar({ [campo]: valor, personalizacao: { ...modo, camposConvertidos: [...camposDias] } })} /><button type="button" onClick={() => mudarModo({ campos: modo.campos.filter(c => c !== campo) })}>Voltar ao automático — {campo === "diasInformados" ? "dias informados" : "dias padrão"}</button></>}
+            <label className="mt-check"><InputAgricola type="checkbox" checked={modo.campos.includes(campo)} onChange={e => mudarModo({ campos: e.target.checked ? [...modo.campos, campo] : modo.campos.filter(c => c !== campo) })} />Personalizar {campo === "diasInformados" ? "dias informados" : "dias padrão"}</label>
+            {modo.campos.includes(campo) && <><DecimalAgricola campo={campo} nome={campo === "diasInformados" ? "Dias informados" : "Dias padrão"} valor={cultura[campo]} alterar={valor => atualizar({ [campo]: valor, personalizacao: { ...modo, camposConvertidos: [...camposDias] } })} /><BotaoAgricola type="button" onClick={() => mudarModo({ campos: modo.campos.filter(c => c !== campo) })}>Voltar ao automático — {campo === "diasInformados" ? "dias informados" : "dias padrão"}</BotaoAgricola></>}
           </div>)}
           {!diasEfetivos(cultura) && <p>Dias automáticos: {padraoDias(cultura.nomeCultura)}.</p>}
         </div>
@@ -145,7 +146,7 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
         descricao={`A cultura “${cultura.nomeCultura || `Cultura ${index + 1}`}” será retirada da alocação. Confira as operações que destinam carga a ela. A remoção será salva automaticamente.`}
         onRemover={() => alterar({ ...sistema, culturas: sistema.culturas.filter(c => c.id !== cultura.id) })} /></section>;
     })}
-    <button data-requisito-campo="culturas" ref={adicionarRef} onClick={() => alterar({ ...sistema, culturas: [...sistema.culturas, novaCultura()] })}>Adicionar cultura à alocação</button>
+    <BotaoAgricola data-requisito-campo="culturas" ref={adicionarRef} onClick={() => alterar({ ...sistema, culturas: [...sistema.culturas, novaCultura()] })}>Adicionar cultura à alocação</BotaoAgricola>
     <AjudaContextual sobre="distribuição da carga">{referenciaDias}</AjudaContextual>
   </section>;
 }

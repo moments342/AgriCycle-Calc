@@ -62,6 +62,7 @@ export type QueimaAgricola = {
 export type ErosaoDados = {
   personalizacao?: { ativo: boolean; campos: string[]; camposConvertidos?: string[] };
   camposNecessarios?: string[];
+  dadosNecessarios?: Record<string, Medida>;
   fatoresRegionaisConfirmados?: boolean;
   soloErodidoMedidoKgHaAno?: Medida;
   kErodibilidade?: Medida;
