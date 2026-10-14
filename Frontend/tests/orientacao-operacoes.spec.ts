@@ -45,18 +45,18 @@ async function concluir(page: Page) {
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
-test("orienta fonte, preserva cancelamento de trocas, retoma e conclui", async ({ page, request }, testInfo) => {
+test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e conclui", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request);
   await iniciar(page, email);
   await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("100");
-  await page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0,1");
+  await expect(page.getByLabel("Fonte do consumo", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const calculo = page.locator('[data-calculo="OPERACOES_AGRICOLAS"]');
   await expect(calculo).toContainText("Requisitos pendentes");
-  await calculo.getByRole("button", { name: "Preencher Fonte do consumo", exact: true }).click();
-  await expect(page.getByLabel("Fonte do consumo", { exact: true })).toBeFocused();
-  await page.keyboard.type("Controle de abastecimento 51");
+  await calculo.getByRole("button", { name: "Preencher Fração de biodiesel", exact: true }).click();
+  await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toBeFocused();
+  await page.keyboard.type("0,1");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(calculo).toContainText("Requisitos de dados atendidos");
@@ -67,7 +67,7 @@ test("orienta fonte, preserva cancelamento de trocas, retoma e conclui", async (
   await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveValue("100");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Fonte do consumo", { exact: true })).toHaveValue("Controle de abastecimento 51");
+  await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("orientacao-operacoes.png"), fullPage: true });
   await concluir(page);

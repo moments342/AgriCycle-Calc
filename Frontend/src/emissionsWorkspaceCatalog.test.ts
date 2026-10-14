@@ -145,6 +145,7 @@ describe("catalogo do workspace de emissoes", () => {
       nomeOperacao: "Plantio",
       consumoCombustivel: 20,
       unidadeConsumo: "L_H",
+      fracaoBiodieselPercentual: 0,
     });
 
     expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
@@ -214,6 +215,7 @@ describe("catalogo do workspace de emissoes", () => {
     Object.assign(intakes.OPERACOES_AGRICOLAS.operacoes[0], {
       nomeOperacao: "Plantio",
       consumoCombustivel: 10,
+      fracaoBiodieselPercentual: 0,
       alvoAlocacao: "Soja",
       anosOperacao: 1,
     });

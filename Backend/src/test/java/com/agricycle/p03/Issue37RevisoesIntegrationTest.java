@@ -235,6 +235,9 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/campos")).isEmpty();
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoProducao/camposConvertidos").toString()).isEqualTo("[\"fracaoMateriaSecaManual\",\"fracaoCarbonoMateriaSeca\"]");
         ((ObjectNode) documentoCopiado.path("contextoAmbiental")).remove("personalizacaoProducao");
+        assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoNitrogenio/ativo").asBoolean()).isTrue();
+        assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoNitrogenio/campos")).extracting(JsonNode::asText).containsExactly("fracaoAreaRenovadaAnualmente");
+        ((ObjectNode) documentoCopiado.path("contextoAmbiental")).remove("personalizacaoNitrogenio");
         assertThat(documentoCopiado).isEqualTo(ciclo.path("documento"));
         assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();

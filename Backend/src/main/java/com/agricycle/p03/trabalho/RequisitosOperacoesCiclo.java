@@ -37,7 +37,6 @@ class RequisitosOperacoesCiclo {
             UUID id = r == null ? null : r.id();
             medida(itens, id, "CONSUMO", "Consumo resumido", "consumo.valor", r == null ? null : r.consumo(), Set.of("L/ha"), "Consumo da mistura destinado ao Ciclo; não será somado a operações detalhadas.");
             numero(itens, id, "FRACAO_BIODIESEL", "Fração de biodiesel", "fracaoBiodiesel", "0 a 1 em volume", r == null ? null : r.fracaoBiodiesel(), false, BigDecimal.ONE, "Divide os litros entre diesel e biodiesel. Zero explícito é permitido.");
-            texto(itens, id, "FONTE_CONSUMO", "Fonte do consumo", "fonte", r == null ? null : r.fonte(), "Registro que sustenta o consumo e a composição informados.");
             adicionar(itens, null, "ALOCACAO_SIMPLES", "Alocação simples", "modo", "fator", "1", "Resumo já destinado ao Ciclo; fator um previsto pelo modo simples.", "DISPONIVEL", "PADRAO_MODELO", "Modo simples explicitamente escolhido");
         } else {
             adicionar(itens, null, "MODO_ALOCACAO", "Alocação das operações", "modoAlocacao", "", switch (b.modoAlocacao()) { case SIMPLES -> "Simples"; case MANUAL -> "Manual"; case AVANCADA -> "Avançada"; }, "Alocação aplicada uma única vez aos componentes do combustível.", "DISPONIVEL", "MANUAL", "Documento do Ciclo");
@@ -50,7 +49,6 @@ class RequisitosOperacoesCiclo {
                 if (o.consumo() != null && "L/h".equals(o.consumo().unidade()))
                     medida(itens, o.id(), "RENDIMENTO", "Rendimento operacional", "rendimento.valor", o.rendimento(), Set.of("ha/h", "t/h"), "Consumo horário exige rendimento positivo. t/h também usa a produtividade do perfil.");
                 numero(itens, o.id(), "FRACAO_BIODIESEL", "Fração de biodiesel", "fracaoBiodiesel", o.consumo() != null && "kg/ha".equals(o.consumo().unidade()) ? "0 a 1 em massa" : "0 a 1 em volume", o.fracaoBiodiesel(), false, BigDecimal.ONE, "Reparte diesel e biodiesel na base da unidade informada; zero é válido e ausência é pendência.");
-                texto(itens, o.id(), "FONTE_CONSUMO", "Fonte do consumo", "fonte", o.fonte(), "Fonte rastreável do consumo, rendimento e fração informados.");
                 if (b.modoAlocacao() == ModoAlocacaoOperacoes.MANUAL)
                     numero(itens, o.id(), "FATOR_ALOCACAO", "Fator de alocação", "fatorAlocacao", "fator", o.fatorAlocacao(), false, null, "Fator manual não negativo aplicado uma vez; zero informado é permitido, ausência não vira um.");
                 else if (b.modoAlocacao() == ModoAlocacaoOperacoes.SIMPLES)
@@ -120,9 +118,9 @@ class RequisitosOperacoesCiclo {
             boolean repetido = !vazio(nome) && !nomes.add(nome.trim().toLowerCase(Locale.ROOT));
             adicionar(itens, c.id(), "NOME_CULTURA", "Nome da cultura na alocação", "nomeCultura", "", nome, repetido ? "Cultura repetida no sistema de alocacao: " + nome.trim() : "Nomes devem ser únicos, sem distinguir maiúsculas de minúsculas.", vazio(nome) ? "AUSENTE" : repetido ? "INVALIDO" : "DISPONIVEL", "MANUAL", "Sistema informado no Documento");
             numero(itens, c.id(), "FRACAO_AREA", "Fração da área", "fracaoArea", "0 a 1", c.fracaoArea(), false, BigDecimal.ONE, "Fração da área destinada à cultura. Zero explícito é permitido; não distribui automaticamente os Talhões.");
-            if (!vazio(c.diasInformados())) numero(itens, c.id(), "DIAS_INFORMADOS", "Dias informados", "diasInformados", "dias", c.diasInformados(), false, null, "Dias informados prevalecem sobre dias padrão; zero é válido.");
-            if (!vazio(c.diasPadrao())) numero(itens, c.id(), "DIAS_PADRAO", "Dias padrão", "diasPadrao", "dias", c.diasPadrao(), false, null, "Usados somente quando dias informados estão ausentes; zero é válido.");
-            if (vazio(c.diasInformados()) && vazio(c.diasPadrao())) {
+            var dias = FatoresOperacoes.dias(c);
+            if (dias.manual()) numero(itens, c.id(), "diasInformados".equals(dias.campo()) ? "DIAS_INFORMADOS" : "DIAS_PADRAO", "Dias personalizados", dias.campo(), "dias", dias.valor(), false, null, "Ajuste ativo: informe os dias ou use Voltar ao automático. Zero explícito é permitido.");
+            if (!dias.manual()) {
                 String nomeNormalizado = vazio(nome) ? "" : java.text.Normalizer.normalize(nome.trim(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
                 boolean pastagem = Set.of("pasture", "pastagem", "fallow", "pousio").contains(nomeNormalizado);
                 adicionar(itens, c.id(), "DIAS_PADRAO", "Dias padrão do método", "diasInformados", "dias", pastagem ? "240 × duração do sistema em anos" : "125", "Padrão existente quando ambos os campos de dias estão ausentes; calculado somente na conclusão.", "DISPONIVEL", "PADRAO_MODELO", "Método vigente de alocação de culturas");

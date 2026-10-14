@@ -242,7 +242,7 @@ public class CatalogoCalculosEmissao {
                 EntradaOperacoesAgricolasRequest.class,
                 EntradasCalculoEmissao::operacoesAgricolas,
                 "Preencha as operações agrícolas e os consumos de combustível antes de calcular.",
-                (contexto, entrada) -> motor.calcular(entrada, contexto.produtividadeTonHa())
+                (contexto, entrada) -> { entrada.exigirDadosExplicitos(); return motor.calcular(entrada, contexto.produtividadeTonHa()); }
         );
     }
 

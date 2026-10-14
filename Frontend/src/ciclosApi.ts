@@ -85,7 +85,7 @@ export function documentoPrecisaMigracao(documento: DocumentoAgricola) {
   const producaoConvertida = ambiente && "personalizacaoProducao" in ambiente && ambiente.personalizacaoProducao != null;
   const producaoLegada = !producaoConvertida && (ambiente?.fracaoMateriaSecaManual !== undefined || documento.contextoCarbono?.fracaoCarbonoMateriaSeca !== undefined);
   const vinhacaLegada = documento.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.tipo === "VINHACA" && !!i.vinhaca && !i.vinhaca.personalizacao?.camposConvertidos?.includes("nitrogenioTotalKgNM3")));
-  return documento.schemaVersao < 11 || producaoLegada || vinhacaLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
+  return (documento.operacoes?.alocacao?.culturas ?? []).some(c => ["diasInformados", "diasPadrao"].some(campo => !c.personalizacao?.camposConvertidos?.includes(campo))) || documento.schemaVersao < 11 || producaoLegada || vinhacaLegada || (ambiente?.fracaoAreaRenovadaAnualmente !== undefined && !ambiente.personalizacaoNitrogenio) || dados.some(d => d != null && camposErosaoPersonalizados.some(c => !d.personalizacao?.camposConvertidos?.includes(c)));
 }
 export type MetaisValores = { cd?: string; cu?: string; pb?: string; cr?: string; hg?: string; as?: string };
 export type UnidadeTeoresMetais = "mg/kg produto" | "mg/kg MS" | "mg/L" | "mg/kg N" | "mg/kg P2O5" | "mg/kg K2O";
