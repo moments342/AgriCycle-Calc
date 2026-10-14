@@ -1,3 +1,4 @@
+import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef } from "react";
 import type { Vinhaca } from "./ciclosApi";
 import type { PersonalizacaoFatores } from "./trabalhoApi";
@@ -22,10 +23,10 @@ export function VinhacaFatores({ vinhaca = {}, alterar }: { vinhaca?: Vinhaca; a
   function mudar(patch: Partial<PersonalizacaoFatores>) { alterar({ ...vinhaca, personalizacao: { ...modo, camposConvertidos: [campoN], ...patch } }); }
   return <section className="mt-factor-block" role="region" aria-label="Fatores da vinhaça">
     <div className="mt-factor-heading"><h4>Nitrogênio da vinhaça</h4><AjudaContextual sobre="Nitrogênio da vinhaça"><span>O padrão brasileiro é 0,38 kg N/m³. Selecionar o teor personalizado substitui somente esse padrão; zero informado continua zero.</span><span>Desativar guarda o número, a seleção e os registros antigos. Apagar um ajuste ativo mantém a pendência. Voltar ao automático conserva o registro e usa o padrão.</span></AjudaContextual></div>
-    <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>
-    {modo.ativo && <label className="mt-check"><input ref={selecao} type="checkbox" checked={selecionado} data-requisito-campo="vinhaca.origemTeorN" onChange={e => mudar({ campos: e.target.checked ? [campoN] : [] })} />Personalizar teor de N</label>}
+    <label className="mt-check"><InputAgricola type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>
+    {modo.ativo && <label className="mt-check"><InputAgricola ref={selecao} type="checkbox" checked={selecionado} data-requisito-campo="vinhaca.origemTeorN" onChange={e => mudar({ campos: e.target.checked ? [campoN] : [] })} />Personalizar teor de N</label>}
     {modo.ativo && selecionado && <><CampoDecimal campo="vinhaca.nitrogenioTotalKgNM3" nome="Teor de N da vinhaça (kg N/m³)" unidade="kg N/m³" valor={vinhaca.nitrogenioTotalKgNM3} pendente recolherInstrucao mensagemAusente="Informe o teor de N ou use Voltar ao automático." alterar={nitrogenioTotalKgNM3 => alterar({ ...vinhaca, nitrogenioTotalKgNM3, personalizacao: { ...modo, camposConvertidos: [campoN] } })} />
-      <button type="button" aria-label="Voltar ao automático: teor de N" onClick={() => { mudar({ campos: [] }); selecao.current?.focus(); }}>Voltar ao automático</button></>}
+      <BotaoAgricola type="button" aria-label="Voltar ao automático: teor de N" onClick={() => { mudar({ campos: [] }); selecao.current?.focus(); }}>Voltar ao automático</BotaoAgricola></>}
     <ResumoVinhaca vinhaca={vinhaca} />
     {(vinhaca.nitrogenioTotalKgNM3 !== undefined || vinhaca.fonte) && <details><summary>Ajuste guardado e origem</summary><p>Teor guardado: {vinhaca.nitrogenioTotalKgNM3?.replace(".", ",") || "não informado"} kg N/m³.</p>{vinhaca.fonte && <p>Registro histórico: {vinhaca.fonte}</p>}</details>}
   </section>;

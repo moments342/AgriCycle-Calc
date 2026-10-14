@@ -230,11 +230,14 @@ class RequisitosAmoniaCiclo {
             return consumidores.stream().map(Enum::name).toList();
         }
         void adicionar(String codigo, String rotulo, String campo, String unidade, String condicao, String situacao, String motivo, Origem origem) {
-            String secao = "condicaoClimatica".equals(campo) || ("ph".equals(campo) && !"AJUSTE_BLOCO".equals(origem.tipo())) ? "CONTEXTO"
+            String secao = "condicaoClimatica".equals(campo) || ("ph".equals(campo) && !Set.of("AJUSTE_BLOCO", "DADO_NECESSARIO_BLOCO").contains(origem.tipo())) ? "CONTEXTO"
                     : etapa != null ? "ETAPA:" + etapa : "etapas".equals(campo) ? "ETAPAS" : "CULTURA";
             String id = codigo + ":" + Objects.toString(etapa, "ciclo") + ":" + Objects.toString(talhao, "consolidado") + ":" + Objects.toString(entrada, "bloco");
+            // O recorte consumidor identifica o requisito; o destino identifica o ajuste efetivo.
+            boolean contexto = "CONTEXTO".equals(secao);
+            UUID talhaoDestino = contexto && !Set.of("AJUSTE_TALHAO", "DADO_NECESSARIO_TALHAO").contains(origem.tipo()) ? null : talhao;
             itens.add(new Requisito(id, codigo, rotulo, condicao, unidade, talhao == null ? "Ciclo consolidado" : "Talhão", "Ciclo", condicao, situacao, motivo, origem,
-                    consumidoresDoRequisito(codigo), new Destino(secao, "CONTEXTO".equals(secao) && "solo.fonte".equals(campo) ? "ph" : campo, etapa, entrada, talhao)));
+                    consumidoresDoRequisito(codigo), new Destino(secao, contexto && "solo.fonte".equals(campo) ? "ph" : campo, contexto ? null : etapa, contexto ? null : entrada, talhaoDestino)));
         }
     }
 }

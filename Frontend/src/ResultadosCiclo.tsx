@@ -1,4 +1,5 @@
 import { modoProducao } from "./ProducaoFatores";
+import { AjudaContextual } from "./AjudaContextual";
 import { PreviaResiduos } from "./ResiduosCiclo";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
@@ -54,7 +55,7 @@ const unidadeMedida = (valor: number | Medida | null | undefined, padrao: string
   valor && typeof valor === "object" && valor.unidade ? normalizarUnidade(valor.unidade) : padrao;
 const inteiro = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
   ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 6 }) : "não disponível";
-const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:");
+const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:").replace("DADO_NECESSARIO_BLOCO:", "Dado necessário da etapa:").replace("DADO_NECESSARIO_TALHAO:", "Dado necessário do Talhão:").replace("DADO_NECESSARIO_REVISAO:", "Dado necessário da Revisão:");
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
@@ -93,8 +94,7 @@ export function textoBloqueio(codigo: string) {
 export function ConclusaoCiclo({ controle, onCorrigir, requisitos }: { controle: ControleConclusaoCiclo; onCorrigir: (destino: DestinoRequisito) => void; requisitos?: React.ReactNode }) {
   const { aberto, ocupado, erro, erroValidacao, conflito, ciclo, preparar, confirmar, fechar, acionador } = controle;
   const pendencias = erroValidacao && ciclo ? ciclo.pendencias.map(p => localizarPendencia(p, ciclo)) : [];
-  return <div className="mt-conclusion"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button>
-    <p>Concluir valida o documento e tenta executar os cálculos aplicáveis. Um Ciclo concluído pode ter resultados pendentes. Salvar o rascunho preserva os dados, sem calcular.</p>
+  return <div className="mt-conclusion"><div className="mt-factor-heading"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button><AjudaContextual sobre="conclusão do Ciclo">Concluir valida o documento e tenta executar os cálculos aplicáveis. Um Ciclo concluído pode ter resultados pendentes. Salvar o rascunho preserva os dados, sem calcular.</AjudaContextual></div>
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
     {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar} retornarFoco={() => acionador.current}>
       <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {ciclo.documento.area.valor} ha · {(ciclo.producaoTotal ?? ciclo.documento.producao).valor} {(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas.</p>
@@ -127,7 +127,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
   async function sair() { if (!salvarPendente.current || await salvarPendente.current()) onVoltar(); }
-  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><h2>{titulo}</h2><p>{finalizada ? "Resultados preservados na finalização desta Revisão." : "Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial."}</p></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Resultados preservados na finalização desta Revisão." : "Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial."} Os filtros e a consulta não executam cálculos. Confira os bloqueios visíveis antes de finalizar.</AjudaContextual></div></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
     {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{registro.preparacaoEntrega.pendencias.some(p => campoPreparacaoAtivo(p.grupo, p.campo)) && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}

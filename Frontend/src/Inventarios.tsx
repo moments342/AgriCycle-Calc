@@ -50,10 +50,7 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
     <div tabIndex={-1} data-requisito-campo="precipitacao"><dt>Precipitação (mm/ano)</dt><dd>{`${precipitacao.erro ? "pendente" : decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.origem}`}</dd></div>
     <div tabIndex={-1} data-requisito-campo="carbonoOrganicoSolo"><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{`${corg.erro ? "pendente" : decimal(corg.valor)} ${corg.unidade} · ${corg.origem}`}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
-    <div tabIndex={-1} data-requisito-campo="fatoresRegionais"><dt>Destinos regionais PestLCI</dt><dd>
-      <p>Frações preservadas para repartir os resultados fora do campo: solo agrícola {exibirFator(contexto.fatoresRegionais, "", "agriculturalSoilFactor")}; solo natural {exibirFator(contexto.fatoresRegionais, "", "naturalVegetationFactor")}; água superficial {exibirFator(contexto.fatoresRegionais, "", "waterFactor")}.</p>
-      <p>São referências desta Revisão. A consulta não altera esses fatores; confira a referência regional antes de adotar uma atualização de contexto.</p>
-    </dd></div>
+    <div tabIndex={-1} data-requisito-campo="fatoresRegionais"><dt><span>Destinos regionais PestLCI</span> <AjudaContextual sobre="destinos regionais PestLCI"><span>Frações preservadas para repartir os resultados fora do campo: solo agrícola {exibirFator(contexto.fatoresRegionais, "", "agriculturalSoilFactor")}; solo natural {exibirFator(contexto.fatoresRegionais, "", "naturalVegetationFactor")}; água superficial {exibirFator(contexto.fatoresRegionais, "", "waterFactor")}.</span><span>São referências desta Revisão. A consulta não altera esses fatores; confira a referência regional antes de adotar uma atualização de contexto.</span></AjudaContextual></dt><dd>Referências preservadas na Revisão.</dd></div>
   </dl>;
 }
 
@@ -97,12 +94,11 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
     {retornoCalculos && <button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button>}
     <div className="mt-inventory-detail">
-      <section className="mt-form-panel"><h2>Preparação salva</h2>
+      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Preparação salva</h2><AjudaContextual sobre="preparação salva">Os dados desta Revisão permanecem como estavam na preparação, mesmo que o cadastro da Fazenda mude.</AjudaContextual></div>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
         <p>{revisao.modoTerritorial === "COM_TALHOES" ? "Com Talhões" : "Sem Talhões"} · {decimal(contexto.fazenda.areaProdutiva)} ha produtivos</p>
-        <p>Os dados desta Revisão permanecem como estavam na preparação, mesmo que o cadastro da Fazenda mude.</p>
       </section>
-      <section className="mt-form-panel"><h2>Contexto ambiental preservado</h2><ContextoAmbiental contexto={contexto} />
+      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Contexto ambiental preservado</h2><AjudaContextual sobre="contexto ambiental preservado">As referências regionais e os catálogos ficam congelados nesta Revisão. Personalizações ativas seguem sua precedência; consultar não adota atualizações.</AjudaContextual></div><ContextoAmbiental contexto={contexto} />
         <PersonalizacaoContexto token={token} revisao={revisao} somenteLeitura={somenteLeitura} onSalvo={nova => { const atualizado = { ...item, revisao: nova }; setItem(atualizado); onAtualizado(atualizado); }} />
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
         {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} climaAtual={contexto.condicaoClimatica} antesDeAbrir={async () => !saida.current || await saida.current()}
@@ -162,12 +158,12 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     finally { setSalvando(false); }
   }
   return <div className="mt-form-layout"><form onSubmit={salvar}>
-    <fieldset className="mt-form-panel" disabled={salvando}><legend>Nome e período</legend><div className="mt-form-grid">
+    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Nome e período</span> <AjudaContextual sobre="preparação do Inventário">O período inclui as duas datas e deve abranger os Ciclos avaliados. Cada Inventário é uma avaliação independente; períodos sobrepostos são permitidos. A preparação preserva o contexto e as referências da primeira Revisão.</AjudaContextual></legend><div className="mt-form-grid">
       <label className="mt-wide">Nome do inventário<input required maxLength={160} value={nome} onChange={e => setNome(e.target.value)} /></label>
       <label>Data inicial<input type="date" required value={dataInicial} onChange={e => setDataInicial(e.target.value)} /></label>
       <label>Data final<input type="date" required value={dataFinal} onChange={e => setDataFinal(e.target.value)} /></label>
-    </div><small>O período inclui as duas datas e deve abranger os Ciclos avaliados.</small></fieldset>
-    <fieldset className="mt-form-panel" disabled={salvando}><legend>Organização territorial</legend><div className="mt-territory-options">
+    </div></fieldset>
+    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Organização territorial</span> <AjudaContextual sobre="organização territorial do Inventário">Com Talhões conserva os recortes selecionados; os blocos distribuídos usam o ajuste de seu Talhão. Blocos consolidados usam o contexto geral. Dados não são repartidos automaticamente.</AjudaContextual></legend><div className="mt-territory-options">
       <label><input type="radio" name="modo" checked={modo === "SEM_TALHOES"} onChange={() => setModo("SEM_TALHOES")} />Sem Talhões</label>
       <label><input type="radio" name="modo" checked={modo === "COM_TALHOES"} onChange={() => setModo("COM_TALHOES")} />Com Talhões</label>
     </div>{modo === "COM_TALHOES" && <div className="mt-territory-options mt-plot-options">{!fazenda.talhoes.length ? <p>Esta Fazenda ainda não possui Talhões. Use o modo sem Talhões ou volte ao cadastro.</p> : fazenda.talhoes.map(t => <label key={t.id}>
@@ -198,5 +194,5 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     {erro && !contexto && <button type="button" onClick={() => { setErro(""); setTentativaContexto(v => v + 1); }}>Recarregar contexto</button>}
     {conflito && <button type="button" onClick={async () => { try { await onAtualizar(); setConflito(false); setErro("Fazenda atualizada. Confira os dados e envie novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar Fazenda mantendo os campos</button>}
     <div className="mt-form-footer"><button type="button" className="mt-text" onClick={onVoltar} disabled={salvando}>Voltar à Fazenda</button><button className="mt-primary" disabled={salvando || conflito || !contexto}>{salvando ? "Criando…" : "Criar inventário"}</button></div>
-  </form><aside className="mt-form-context"><h2>{fazenda.nome}</h2><p>Cada Inventário é uma avaliação independente. Períodos sobrepostos são permitidos.</p><p>A preparação define as referências da primeira Revisão.</p></aside></div>;
+  </form><aside className="mt-form-context"><h2>{fazenda.nome}</h2><p>{fazenda.regiao.nome} · {decimal(fazenda.areaProdutiva)} ha produtivos</p></aside></div>;
 }

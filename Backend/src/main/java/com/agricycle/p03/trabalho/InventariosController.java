@@ -57,8 +57,8 @@ public class InventariosController {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Solo(@Size(max = 80) String ph,
                        @Size(max = 240) String fonte, @Valid DadoAmbiental teorArgilaPercentual,
-                       @Valid DadoAmbiental carbonoOrganicoSolo, PersonalizacaoFatores personalizacao, PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios) {
-        public Solo(String ph, String fonte, DadoAmbiental argila, DadoAmbiental carbono) { this(ph, fonte, argila, carbono, null, null, null); }
+                       @Valid DadoAmbiental carbonoOrganicoSolo, PersonalizacaoFatores personalizacao, PersonalizacaoFatores personalizacaoNitrogenio, com.fasterxml.jackson.databind.JsonNode dadosNecessarios, @Size(max = 80) String phNecessario) {
+        public Solo(String ph, String fonte, DadoAmbiental argila, DadoAmbiental carbono) { this(ph, fonte, argila, carbono, null, null, null, null); }
     }
     public record SoloTalhao(@NotNull UUID talhaoId, @NotNull @Valid Solo solo) { }
 

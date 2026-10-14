@@ -57,6 +57,11 @@ public class PersonalizacaoContextoService {
             solo.put("ph", ajuste.ph().isNull() ? "" : ajuste.ph().asText());
         }
         if (ajuste.fonte() != null) solo.put("fonte", ajuste.fonte());
+        if (ajuste.phNecessario() != null) {
+            if (!ajuste.phNecessario().isNull() && (!ajuste.phNecessario().isTextual() || ajuste.phNecessario().asText().length() > 80))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Informe o pH necessário como texto decimal com até 80 caracteres.");
+            solo.put("phNecessario", ajuste.phNecessario().isNull() ? "" : ajuste.phNecessario().asText());
+        }
         if (ajuste.personalizacao() != null) solo.set("personalizacao", json.valueToTree(ajuste.personalizacao()));
         if (ajuste.personalizacaoNitrogenio() != null) {
             ajuste.personalizacaoNitrogenio().validar(FatoresSoloNitrogenio.SOLO);

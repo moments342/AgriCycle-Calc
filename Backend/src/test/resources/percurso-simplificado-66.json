@@ -1,0 +1,36 @@
+{
+  "schemaVersao": 11,
+  "nome": "Milho anual sem citações",
+  "culturaCodigo": "maize",
+  "dataInicial": "2026-01-01",
+  "dataFinal": "2026-12-31",
+  "area": { "valor": "2", "unidade": "ha", "escala": 6 },
+  "producao": { "valor": "6", "unidade": "t", "escala": 6 },
+  "contextoAmbiental": {
+    "baseProducao": "MASSA_FRESCA",
+    "tipoSoloOrganico": "SELECT",
+    "irrigacaoMmAno": { "valor": "0", "unidade": "mm/ano", "escala": 6 },
+    "profundidadeRaizM": { "valor": "1", "unidade": "m", "escala": 6 },
+    "nitrogenioAbsorvidoCulturaKgNHa": { "valor": "60", "unidade": "kg N/ha", "escala": 6 },
+    "nitrogenioPastejoCppKgN": { "valor": "0", "unidade": "kg N", "escala": 6 },
+    "nitrogenioPastejoSoKgN": { "valor": "0", "unidade": "kg N", "escala": 6 },
+    "fracaoResiduosRemovida": { "valor": "0", "unidade": "fracao", "escala": 6 },
+    "fracaoAreaRenovadaAnualmente": { "valor": "", "unidade": "fracao", "escala": 6 },
+    "personalizacaoNitrogenio": { "ativo": false, "campos": ["fracaoAreaRenovadaAnualmente"], "camposConvertidos": ["fracaoAreaRenovadaAnualmente"] },
+    "personalizacaoProducao": { "ativo": false, "campos": [], "camposConvertidos": ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] },
+    "perdaCarbonoSoloTC": { "valor": "0", "unidade": "t C", "escala": 6 },
+    "relacaoCnMateriaOrganicaSolo": { "valor": "15", "unidade": "C/N", "escala": 6 },
+    "areaSoloOrganicoHa": { "valor": "0", "unidade": "ha", "escala": 6 }
+  },
+  "queima": { "modo": "CONSOLIDADA", "recortes": [], "consolidada": { "id": "00000000-0000-0000-0000-000000000066", "declaracao": "NAO_OCORREU" } },
+  "contextoCarbono": { "lucBrluc": { "taxa": { "valor": "0", "unidade": "tCO2/ha/ano", "escala": 6 } } },
+  "erosao": { "modo": "CONSOLIDADA", "recortes": [], "consolidada": {
+    "soloErodidoMedidoKgHaAno": { "valor": "1000", "unidade": "kg solo/ha/ano", "escala": 6 },
+    "personalizacao": { "ativo": true, "campos": ["soloErodidoMedidoKgHaAno"], "camposConvertidos": ["soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais"] }
+  } },
+  "metais": { "anoReferencia": "2026", "baseAnualConfirmada": true, "teoresColheita": { "unidade": "mg/kg MS", "valores": { "cd": "0", "cu": "0", "pb": "0", "cr": "0", "hg": "0", "as": "0" } } },
+  "etapas": [{ "id": "00000000-0000-0000-0000-000000000067", "tipo": "FERTILIZACAO_BASE", "nome": "Adubação", "declaracao": "INFORMADO", "fonte": { "modo": "CONSOLIDADA", "talhaoIds": [] },
+    "solo": { "ph": "", "personalizacao": { "ativo": false, "campos": ["ph"], "camposConvertidos": ["ph"] } },
+    "entradas": [{ "id": "00000000-0000-0000-0000-000000000068", "produto": "Urea", "tipo": "FERTILIZANTE_MINERAL", "declaracao": "INFORMADO", "quantidade": { "valor": "100", "unidade": "kg/ha", "escala": 6 }, "mineral": { "grupo": "UREA" }, "metais": { "teores": { "unidade": "mg/kg produto", "valores": { "cd": "1", "cu": "1", "pb": "1", "cr": "1", "hg": "1", "as": "1" } } } }]
+  }]
+}

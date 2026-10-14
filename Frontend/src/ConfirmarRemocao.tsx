@@ -1,3 +1,4 @@
+import { BotaoAgricola } from "./ControlesAgricolas";
 import { useRef, useState, type RefObject } from "react";
 import { Dialogo } from "./Organizacao";
 
@@ -8,12 +9,12 @@ export function ConfirmarRemocao({ rotulo, descricao, confirmacao, onRemover, fo
   const [aberto, setAberto] = useState(false);
   const acionador = useRef<HTMLButtonElement>(null), confirmada = useRef(false);
   return <>
-    <button type="button" ref={acionador} onClick={() => { confirmada.current = false; setAberto(true); }}>{rotulo}</button>
+    <BotaoAgricola type="button" ref={acionador} onClick={() => { confirmada.current = false; setAberto(true); }}>{rotulo}</BotaoAgricola>
     {aberto && <Dialogo titulo={rotulo} ocupado={false} onFechar={() => setAberto(false)}
       retornarFoco={() => confirmada.current ? focoAposRemover.current : acionador.current}>
       <p>{descricao}</p>
-      <div className="mt-actions"><button type="button" onClick={() => setAberto(false)}>Manter dados</button>
-        <button type="button" onClick={() => { confirmada.current = true; onRemover(); setAberto(false); }}>{confirmacao}</button></div>
+      <div className="mt-actions"><BotaoAgricola type="button" onClick={() => setAberto(false)}>Manter dados</BotaoAgricola>
+        <BotaoAgricola type="button" onClick={() => { confirmada.current = true; onRemover(); setAberto(false); }}>{confirmacao}</BotaoAgricola></div>
     </Dialogo>}
   </>;
 }

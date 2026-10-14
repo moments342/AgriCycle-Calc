@@ -1,3 +1,4 @@
+import { SelectAgricola } from "./ControlesAgricolas";
 import { AjudaContextual } from "./AjudaContextual";
 import { VinhacaFatores } from "./VinhacaFatores";
 import { useId } from "react";
@@ -9,9 +10,9 @@ import { rotuloFertilizante } from "./rotulosCatalogos";
 
 export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo?: string; nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void }) {
   const id = useId();
-  return <label><span id={id}>{nome}</span><select data-requisito-campo={campo} aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
+  return <label><span id={id}>{nome}</span><SelectAgricola data-requisito-campo={campo} aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
     <option value="">Selecione</option>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}
-  </select></label>;
+  </SelectAgricola></label>;
 }
 export const DecimalAgricola = CampoDecimal;
 export const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",

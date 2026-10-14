@@ -1,3 +1,5 @@
+import { SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
+import { AjudaContextual } from "./AjudaContextual";
 import { useEffect, useState } from "react";
 import { ciclosApi, type Ciclo, type DocumentoAgricola, type Ocupacao, type TipoOcupacao } from "./ciclosApi";
 import type { Inventario } from "./trabalhoApi";
@@ -28,8 +30,7 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
     alterar({ ...documento, ocupacoes: tipo ? [...restantes, { cicloId: ciclo.id, talhaoId, tipo: tipo as TipoOcupacao }] : restantes });
   }
   const inativas = ocupacoes.filter(o => !compartilhados.some(c => chave(o) === chave({ cicloId: c.ciclo.id, talhaoId: c.talhaoId })));
-  return <section className="mt-area-distribution" aria-label="Ocupação simultânea"><h3>Ocupação simultânea</h3>
-    <p>Datas incluem o primeiro e o último dia. Cultivos sucessivos podem reutilizar a área. Para cultivos simultâneos, declare como os hectares são ocupados.</p>
+  return <section className="mt-area-distribution" aria-label="Ocupação simultânea"><div className="mt-factor-heading"><h3>Ocupação simultânea</h3><AjudaContextual sobre="ocupação simultânea">Datas incluem o primeiro e o último dia. Cultivos sucessivos podem reutilizar a área. Para cultivos simultâneos, declare como os hectares são ocupados.</AjudaContextual></div>
     <button disabled={carregando} onClick={() => void carregar()}>Atualizar Ciclos para conferência</button>
     {carregando && <p role="status">Consultando os Ciclos da Revisão…</p>}
     {erro && <p role="alert" className="mt-error">{erro}</p>}
@@ -40,17 +41,17 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
       const area = talhaoId === null ? ciclo.documento.area.valor : ciclo.documento.areasTalhoes?.find(a => a.talhaoId === talhaoId)?.area.valor;
       return <section className="mt-area-parcel" key={chave({ cicloId: ciclo.id, talhaoId })}><h4>Ciclo {ciclo.numero} · {ciclo.documento.nome || "Sem nome"}</h4>
         <p>{nomeEscopo(talhaoId)} · {area || "Área pendente"}{area ? " ha" : ""} · {ciclo.documento.dataInicial} a {ciclo.documento.dataFinal}</p>
-        <label>Ocupação com Ciclo {ciclo.numero} em {nomeEscopo(talhaoId)}<select aria-label={`Ocupação com Ciclo ${ciclo.numero} em ${nomeEscopo(talhaoId)}`} value={local?.tipo ?? ""} onChange={e => classificar(ciclo, talhaoId, e.target.value)}>
+        <label>Ocupação com Ciclo {ciclo.numero} em {nomeEscopo(talhaoId)}<SelectAgricola aria-label={`Ocupação com Ciclo ${ciclo.numero} em ${nomeEscopo(talhaoId)}`} value={local?.tipo ?? ""} onChange={e => classificar(ciclo, talhaoId, e.target.value)}>
           <option value="">{outro ? "Usar declaração do outro Ciclo" : "Selecione a ocupação"}</option>
           {Object.entries(tiposOcupacao).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
-        </select></label>
+        </SelectAgricola></label>
         {outro && <p>Declarado no Ciclo {ciclo.numero}: {tiposOcupacao[outro.tipo]}.</p>}
         {local && outro && local.tipo !== outro.tipo && <p>As declarações divergem. Confira os dois Ciclos antes de concluir.</p>}
       </section>;
     })}</div>
     {!!inativas.length && <details><summary>Relações fora do período ou participação atual</summary><p>Estas declarações permanecem no Documento; confira se ainda devem ser mantidas.</p>
       <ul>{inativas.map(o => <li key={chave(o)}>Ciclo {ciclos.find(c => c.id === o.cicloId)?.numero ?? o.cicloId} · {nomeEscopo(o.talhaoId)} · {tiposOcupacao[o.tipo]}
-        <button onClick={() => alterar({ ...documento, ocupacoes: ocupacoes.filter(atual => chave(atual) !== chave(o)) })}>Retirar esta classificação</button></li>)}</ul>
+        <BotaoAgricola onClick={() => alterar({ ...documento, ocupacoes: ocupacoes.filter(atual => chave(atual) !== chave(o)) })}>Retirar esta classificação</BotaoAgricola></li>)}</ul>
     </details>}
     {!!compartilhados.length && <p>Nas áreas separadas, a soma de todos os cultivos simultâneos deve caber na área disponível registrada na Revisão. No consórcio, os hectares podem ser compartilhados.</p>}
   </section>;

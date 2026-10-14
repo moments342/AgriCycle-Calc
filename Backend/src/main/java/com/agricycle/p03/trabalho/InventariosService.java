@@ -106,7 +106,7 @@ public class InventariosService {
         if (solo.personalizacaoNitrogenio() != null) solo.personalizacaoNitrogenio().validar(FatoresSoloNitrogenio.SOLO);
         if (solo.personalizacaoNitrogenio() == null) validarDadoAmbiental(solo.teorArgilaPercentual(), "%", new java.math.BigDecimal("100"));
         if (solo.personalizacaoNitrogenio() == null) validarDadoAmbiental(solo.carbonoOrganicoSolo(), "t C/ha", null);
-        if (solo.ph() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null && solo.personalizacao() == null && solo.personalizacaoNitrogenio() == null && solo.dadosNecessarios() == null)
+        if (solo.ph() == null && solo.phNecessario() == null && solo.teorArgilaPercentual() == null && solo.carbonoOrganicoSolo() == null && solo.personalizacao() == null && solo.personalizacaoNitrogenio() == null && solo.dadosNecessarios() == null)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Informe ao menos um dado de solo.");
     }
 

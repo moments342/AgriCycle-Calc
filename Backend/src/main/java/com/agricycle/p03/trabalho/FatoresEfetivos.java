@@ -23,11 +23,20 @@ final class FatoresEfetivos {
         if (PersonalizacaoFatores.usa(soloEtapa, "ph", phEtapaIniciado(soloEtapa))) return ajuste(soloEtapa, "AJUSTE_BLOCO", "ETAPA");
         if (PersonalizacaoFatores.usa(soloTalhao, "ph", false)) return ajuste(soloTalhao, "AJUSTE_TALHAO", "TALHAO");
         if (PersonalizacaoFatores.usa(contexto.path("solo"), "ph", false)) return ajuste(contexto.path("solo"), "AJUSTE_REVISAO", "REVISAO");
-        return new Efetivo(contexto.path("fatoresRegionais").path("soilPh").asText(""), "pH", "REGIONAL_CONGELADO", "REVISAO",
+        var regional = new Efetivo(contexto.path("fatoresRegionais").path("soilPh").asText(""), "pH", "REGIONAL_CONGELADO", "REVISAO",
                 contexto.path("origemFatores").asText(""), false);
+        if ("DISPONIVEL".equals(regional.disponibilidade())) return regional;
+        for (var candidato : new JsonNode[]{soloEtapa, soloTalhao, contexto.path("solo")}) {
+            if (candidato != null && candidato.has("phNecessario")) {
+                String escopo = candidato == soloEtapa ? "BLOCO" : candidato == soloTalhao ? "TALHAO" : "REVISAO";
+                return new Efetivo(candidato.path("phNecessario").asText(""), "pH", "DADO_NECESSARIO_" + escopo,
+                        "BLOCO".equals(escopo) ? "ETAPA" : escopo, "", true);
+            }
+        }
+        return regional;
     }
     static boolean phEtapaIniciado(JsonNode solo) {
-        return solo != null && solo.isObject() && (solo.has("ph") || !solo.has("fonte"));
+        return solo != null && solo.isObject() && (solo.has("ph") || !solo.has("fonte") && !solo.has("phNecessario"));
     }
     private static Efetivo ajuste(JsonNode solo, String tipo, String escopo) {
         return new Efetivo(solo.path("ph").asText(""), "pH", tipo, escopo, solo.path("fonte").asText(""), true);

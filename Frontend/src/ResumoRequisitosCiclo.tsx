@@ -3,6 +3,7 @@ import type { ContextoInventario } from "./trabalhoApi";
 import type { ConsultaRequisitosCalculo } from "./useRequisitosCalculo";
 import { resultados } from "./CalculosDoCiclo";
 import { rotuloProdutoEntrada } from "./rotulosCatalogos";
+import { AjudaContextual } from "./AjudaContextual";
 
 const precisaAtencao = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE", "FORNECEDOR_SEM_ESCOPO", "RESULTADO_INVALIDO", "DESATUALIZADO"].includes(r.situacao);
 
@@ -22,7 +23,7 @@ export function ResumoRequisitosCiclo({ ciclo, contexto, consulta, confirmado, s
     return [etapa?.nome, contexto.talhoes.find(t => t.id === r.destino.talhaoId)?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ");
   }
   return <section className="mt-requirements-summary" aria-label={naConfirmacao ? "Requisitos na confirmação" : "Requisitos conhecidos dos cálculos"}>
-    <h3 tabIndex={-1}>Requisitos conhecidos dos cálculos</h3>
+    <div className="mt-factor-heading"><h3 tabIndex={-1}>Requisitos conhecidos dos cálculos</h3><AjudaContextual sobre="requisitos conhecidos dos cálculos">Dados suficientes não garantem sucesso do cálculo. A conclusão valida o preenchimento e tenta executar os cálculos aplicáveis; o Ciclo pode ser concluído com resultados pendentes. Esta consulta não calcula nem confirma a prontidão do Inventário.</AjudaContextual></div>
     {!confirmado && <p role="status">Há alterações ainda não confirmadas no servidor. Aguarde o salvamento ou resolva a falha ou o conflito para conferir os requisitos atualizados.</p>}
     {confirmado && carregando && <p role="status">Consultando requisitos do documento salvo…</p>}
     {confirmado && (erro || revisaoMudou) && <div role="alert"><p>Não foi possível conferir os requisitos dos cálculos. {revisaoMudou ? "A Revisão mudou desde esta consulta. Consulte os requisitos novamente para conferir as referências." : erro}</p><button disabled={ocupado} onClick={atualizar}>Tentar consultar requisitos novamente</button></div>}
@@ -54,7 +55,6 @@ export function ResumoRequisitosCiclo({ ciclo, contexto, consulta, confirmado, s
       </div>}
       <button disabled={ocupado} onClick={onConsulta}>Ver requisitos e referências dos cálculos</button>
     </>}
-    <p>Dados suficientes não garantem sucesso do cálculo. A conclusão valida o preenchimento e tenta executar os cálculos aplicáveis; o Ciclo pode ser concluído com resultados pendentes.</p>
-    <p><strong>Prontidão do Inventário:</strong> confira na Prévia da Revisão os resultados atuais e os bloqueios antes de finalizar. Esta consulta não calcula nem confirma a prontidão do Inventário.</p>
+    <p><strong>Prontidão do Inventário:</strong> confira na Prévia da Revisão os resultados atuais e os bloqueios antes de finalizar.</p>
   </section>;
 }
