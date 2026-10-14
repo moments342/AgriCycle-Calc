@@ -9,6 +9,7 @@ export type Declaracao = "AUSENTE" | "INFORMADO" | "NAO_OCORREU";
 export type Medida = { valor: string; unidade: string; escala: number };
 export type LucBrlucCiclo = {
   taxa?: Medida;
+  /** Metadado histórico preservado; não participa de requisitos nem de atualidade. */
   fonteLuc?: string;
   periodoBrluc?: string;
   produtoAgricola?: string;

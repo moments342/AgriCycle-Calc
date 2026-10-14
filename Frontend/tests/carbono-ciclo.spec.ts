@@ -140,7 +140,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await page.getByLabel("Fração de carbono da matéria seca", { exact: true }).fill("0,4");
   await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("1,25");
-  await page.getByLabel("Fonte da taxa anual de LUC", { exact: true }).fill("Taxa sintética de regressão, conforme contrato BRLUC");
+  await expect(page.getByLabel("Fonte da taxa anual de LUC", { exact: true })).toHaveCount(0);
   await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2000–2020 (cenário de teste)");
   await page.getByLabel("Produto agrícola da referência LUC", { exact: true }).fill("Cana-de-açúcar");
   await page.getByLabel("Geografia da referência BRLUC", { exact: true }).fill("Mato Grosso (cenário de teste)");
@@ -178,7 +178,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await expect(remocao.locator(".mt-result-number")).toHaveText("4.400,000000 kg CO₂");
   await expect(fossil.locator(".mt-result-number")).toHaveText("44,000000 kg CO₂");
   await expect(luc.locator(".mt-result-number")).toHaveText("2.500,000000 kg CO₂/ano");
-  await expect(luc).toContainText("Taxa sintética de regressão, conforme contrato BRLUC");
+  await expect(luc).not.toContainText("Fonte pendente");
   await expect(luc).toContainText("2000–2020 (cenário de teste)");
   await expect(luc).toContainText("416,666667");
   await expect(remocao).toContainText("Direção: remoção do ar");

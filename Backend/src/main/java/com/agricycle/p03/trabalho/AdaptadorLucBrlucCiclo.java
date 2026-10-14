@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 /** Entrada externa anual consolidada; não estima BRLUC nem distribui taxas entre Talhões. */
 @Component
 class AdaptadorLucBrlucCiclo {
-    static final String VERSAO = "ciclo-luc-brluc-v1";
+    static final String VERSAO = "ciclo-luc-brluc-v2";
     private final ObjectMapper json;
     private final RequisitosCarbonoCiclo requisitos;
     AdaptadorLucBrlucCiclo(ObjectMapper json, RequisitosCarbonoCiclo requisitos) { this.json = json; this.requisitos = requisitos; }
@@ -20,15 +20,10 @@ class AdaptadorLucBrlucCiclo {
         requisitos.luc(documento, revisao).exigir();
         var contexto = documento.contextoCarbono();
         var luc = contexto == null ? null : contexto.lucBrluc();
-        if (luc == null || luc.taxa() == null || luc.taxa().valor().isBlank())
-            throw AdaptadorCarbonoComum.bloquear("Informe a taxa externa BRLUC. Ausência de taxa não equivale a zero.");
-        if (!"tCO2/ha/ano".equals(luc.taxa().unidade()) && !"t CO2/ha/ano".equals(luc.taxa().unidade()))
-            throw AdaptadorCarbonoComum.bloquear("A taxa BRLUC deve estar em tCO2/ha/ano.");
-        BigDecimal taxa = AdaptadorCarbonoComum.decimal(luc.taxa().valor(), "Taxa anual BRLUC");
-        if (taxa.scale() > luc.taxa().escala())
-            throw AdaptadorCarbonoComum.bloquear("A taxa BRLUC: confira a quantidade de casas decimais indicada no formulário.");
+        var decisao = DadosLucBrlucCiclo.taxa(luc == null ? null : luc.taxa());
+        if (decisao.valor() == null) throw AdaptadorCarbonoComum.bloquear(decisao.motivo());
+        BigDecimal taxa = decisao.valor();
         if (taxa.signum() > 0) {
-            exigir(luc.fonteLuc(), "a fonte da taxa BRLUC");
             exigir(luc.periodoBrluc(), "o período de referência BRLUC");
             exigir(luc.produtoAgricola(), "o produto agrícola da referência BRLUC");
             exigir(luc.geografiaBrluc(), "a geografia da referência BRLUC");
@@ -49,7 +44,7 @@ class AdaptadorLucBrlucCiclo {
         adaptacao.set("proveniencia", json.valueToTree(luc));
         adaptacao.putArray("origensAmbientais").addObject().put("tipo", "AMBIENTAL")
                 .put("campo", "emissaoLucTco2HaAno").put("valor", taxa)
-                .put("unidade", "tCO2/ha/ano").put("fonte", luc.fonteLuc());
+                .put("unidade", "tCO2/ha/ano").put("origem", "MANUAL").put("fonte", luc.fonteLuc());
         return new Plano(adaptacao, entrada, area, toneladas);
     }
     private static void exigir(String valor, String campo) {

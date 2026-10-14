@@ -47,15 +47,16 @@ class MotorLucBrlucTest {
     }
 
     @Test
-    void exigeAuditoriaQuandoTaxaBrlucForInformada() {
-        assertThatThrownBy(() -> motor.calcular(new EntradaLucBrlucRequest(
+    void taxaPositivaSemCitacaoPreservaOsDemaisMetadados() {
+        var resultado = motor.calcular(new EntradaLucBrlucRequest(
                 new BigDecimal("1.23"),
                 "",
                 "2020-2040",
                 "Cana-de-acucar",
                 "Ribeirao Preto/SP"
-        ), new BigDecimal("10"), new BigDecimal("72")))
-                .hasMessageContaining("Fonte da taxa de mudança de uso da terra");
+        ), new BigDecimal("10"), new BigDecimal("72"));
+        assertThat(resultado.co2LucKgTalhaoAno()).isEqualByComparingTo("12300");
+        assertThat(resultado.fonteLuc()).isNull();
     }
 
     @Test

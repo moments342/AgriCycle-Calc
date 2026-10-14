@@ -52,7 +52,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(captura.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
         assertThat(captura.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         var luc = resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC");
-        for (var codigo : List.of("FONTE_LUC", "PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC"))
+        for (var codigo : List.of("PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC"))
             assertThat(requisito(luc, codigo).path("situacao").asText()).isEqualTo("AUSENTE");
         assertThat(resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
