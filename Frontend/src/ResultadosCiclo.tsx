@@ -331,9 +331,10 @@ function rotuloComponenteCarbono(componente?: string) {
   return chave ? "Parcela de Carbono" : "Aplicação agrícola";
 }
 
-function nomeOrigemAmbiental(origem?: string, fonte = "") {
+function nomeOrigemAmbiental(origem?: string, fonte: string | null | undefined = "") {
+  const referencia = fonte ?? "";
   const nomes: Record<string, string> = { MANUAL: "Dado agrícola informado", AJUSTE_REVISAO: "Ajuste da Revisão", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_CICLO: "Ajuste do Ciclo", DADO_REVISAO: "Dado necessário da Revisão", DADO_TALHAO: "Dado necessário do Talhão", REGIONAL_CONGELADO: "Referência regional congelada", CATALOGO_CONGELADO: "Catálogo congelado", PADRAO_MODELO: "Padrão do método", DERIVADA: "Dado derivado" };
-  return nomes[origem ?? ""] ?? (fonte.startsWith("REGIONAL_FATOR_CONGELADO:") ? nomes.REGIONAL_CONGELADO : fonte.startsWith("CATALOGO_CONGELADO:") ? nomes.CATALOGO_CONGELADO : fonte.startsWith("PADRAO_MODELO:") ? nomes.PADRAO_MODELO : fonte.startsWith("DERIVADO") ? nomes.DERIVADA : nomes.MANUAL);
+  return nomes[origem ?? ""] ?? (referencia.startsWith("REGIONAL_FATOR_CONGELADO:") ? nomes.REGIONAL_CONGELADO : referencia.startsWith("CATALOGO_CONGELADO:") ? nomes.CATALOGO_CONGELADO : referencia.startsWith("PADRAO_MODELO:") ? nomes.PADRAO_MODELO : referencia.startsWith("DERIVADO") ? nomes.DERIVADA : nomes.MANUAL);
 }
 
 function ResumoNitrate({ resultado }: { resultado: ResultadoMotorCiclo }) {

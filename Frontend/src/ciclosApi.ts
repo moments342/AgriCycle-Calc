@@ -173,7 +173,7 @@ export type AplicacaoCo2Normalizada = AplicacaoNitrateNormalizada & {
   classificacao: string; fonteClassificacao: string; quantidadeKg: number; nitrogenioKgHa?: number;
 };
 export type AplicacaoNormalizada = AplicacaoAmoniaNormalizada | AplicacaoNitrateNormalizada | AplicacaoCo2Normalizada;
-export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte: string; origem?: string };
+export type OrigemAmbientalSnapshot = { tipo: "AMBIENTAL"; campo: string; valor: number; unidade: string; fonte?: string | null; origem?: string };
 export type OrigemDependenciaSnapshot = { tipo?: "DEPENDENCIA"; motor: MotorCiclo; versaoMotor?: string; snapshotId?: string;
   unidade?: string; baseTemporal?: string; campo?: string };
 export type OrigemSnapshot = AplicacaoNormalizada | OrigemAmbientalSnapshot | OrigemDependenciaSnapshot | OrigemBiomassaSnapshot;

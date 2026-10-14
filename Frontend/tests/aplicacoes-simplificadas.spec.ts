@@ -39,6 +39,13 @@ async function abrir(page: Page) {
   await page.getByRole("button", { name: "Abrir inventário Safra aplicações", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await abrirEntradas(page);
+}
+async function abrirEntradas(page: Page) {
+  for (let numero = 1; numero <= 5; numero++) {
+    const detalhes = page.getByRole("region", { name: `Entrada ${numero}`, exact: true }).locator("details").first();
+    if (await detalhes.getAttribute("open") === null) await detalhes.locator("summary").first().click();
+  }
 }
 
 test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem citações", async ({ page, request }, info) => {
@@ -99,7 +106,7 @@ test("rascunho 11 migra vinhaça incompleta sem apagar fonte ou executar motores
   const f = await preparar(request, true); await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token); await page.goto("/");
   await page.getByRole("button", { name: "Abrir inventário Safra aplicações", exact: true }).click();
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await abrirEntradas(page);
   const vin = page.getByRole("region", { name: "Entrada 3", exact: true });
   await expect(vin.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).toBeChecked();
   await expect(vin.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveAttribute("aria-invalid", "true");
