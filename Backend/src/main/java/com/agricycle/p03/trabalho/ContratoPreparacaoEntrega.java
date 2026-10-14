@@ -2,14 +2,16 @@ package com.agricycle.p03.trabalho;
 
 import com.agricycle.p03.comum.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.util.*;
 
-/** Campos do contrato PDF/ICV; ausência é preservada até a validação de completude. */
+/** Campos ativos de preparação e compatibilidade com citações já registradas. */
 final class ContratoPreparacaoEntrega {
     record Campo(String grupo, String codigo, String rotulo, String tipo) { }
-    static final List<Campo> CAMPOS = new ArrayList<>();
+    private static final List<Campo> CAMPOS_ACEITOS = new ArrayList<>();
+    static final List<Campo> CAMPOS_ATIVOS;
     static {
         campos("metadados", "texto", "identificacao", "Identificação do conjunto de dados", "idioma", "Idioma", "administracao", "Administração dos dados",
                 "fonte", "Fonte dos dados", "referencias", "Referências", "primarioOuReferencia", "Dados primários ou de referência",
@@ -26,9 +28,26 @@ final class ContratoPreparacaoEntrega {
                 "diferencaGeografica", "Diferença geográfica", "diferencaTecnologica", "Diferença tecnológica");
         campos("qualidade", "texto", "comentario", "Comentário de qualidade", "fonte", "Fonte do fluxo", "tipoDado", "Tipo de dado",
                 "incertezaTipo", "Tipo de incerteza", "incertezaParametros", "Parâmetros ou justificativa da incerteza");
+        CAMPOS_ATIVOS = CAMPOS_ACEITOS.stream().filter(c -> !historico(c)).toList();
+    }
+    private static boolean historico(Campo campo) {
+        return (campo.grupo.equals("metadados") && Set.of("fonte", "referencias").contains(campo.codigo))
+                || (campo.grupo.equals("qualidade") && campo.codigo.equals("fonte"));
     }
     private static void campos(String grupo, String tipo, String... pares) {
-        for (int i = 0; i < pares.length; i += 2) CAMPOS.add(new Campo(grupo, pares[i], pares[i + 1], tipo));
+        for (int i = 0; i < pares.length; i += 2) CAMPOS_ACEITOS.add(new Campo(grupo, pares[i], pares[i + 1], tipo));
+    }
+    static ObjectNode preservarHistoricos(JsonNode enviados, JsonNode anteriores, boolean qualidade) {
+        ObjectNode dados = enviados.deepCopy();
+        for (var campo : CAMPOS_ACEITOS) if (historico(campo) && campo.grupo.equals("qualidade") == qualidade) {
+            JsonNode antes = qualidade ? anteriores : anteriores.path(campo.grupo);
+            JsonNode agora = qualidade ? dados : dados.path(campo.grupo);
+            if (antes.has(campo.codigo) && !agora.has(campo.codigo)) {
+                ObjectNode grupo = qualidade ? dados : dados.withObject("/" + campo.grupo);
+                grupo.set(campo.codigo, antes.path(campo.codigo).deepCopy());
+            }
+        }
+        return dados;
     }
     static void validar(JsonNode dados, boolean qualidade) {
         if (dados == null || !dados.isObject()) throw invalido("Não conseguimos ler os campos enviados. Confira os dados no formulário atual antes de salvar.");
@@ -41,7 +60,7 @@ final class ContratoPreparacaoEntrega {
     private static void validarGrupo(JsonNode dados, String grupo) {
         if (!dados.isObject()) throw invalido("Não conseguimos ler esta seção da preparação da entrega. Confira os campos antes de salvar.");
         dados.fields().forEachRemaining(e -> {
-            Campo campo = CAMPOS.stream().filter(c -> c.grupo.equals(grupo) && c.codigo.equals(e.getKey())).findFirst()
+            Campo campo = CAMPOS_ACEITOS.stream().filter(c -> c.grupo.equals(grupo) && c.codigo.equals(e.getKey())).findFirst()
                     .orElseThrow(() -> invalido("Alguns campos não fazem parte desta seção. Confira os dados na versão atual do formulário antes de salvar."));
             JsonNode valor = e.getValue();
             if (valor.isNull()) return;
