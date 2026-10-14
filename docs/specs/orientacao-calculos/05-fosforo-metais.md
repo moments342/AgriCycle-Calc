@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:05-fosforo-metais -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo preservam a orientação original, inclusive seu cenário bibliográfico. Para requisitos atuais, a [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026) substituem citação e confirmação regional adicional; nenhuma ausência de fonte textual oculta medida ou cria pendência.
+
+A [entrega #58](../../implementacao/issue-58.md) usa medição ativa de erosão, inclusive zero, antes da estimativa com fatores efetivos; referências regionais/metodológicas válidas são automáticas. A [entrega #59](../../implementacao/issue-59.md) mantém Cd, Cu, Pb, Cr, Hg e As e bases analíticas como dados necessários sem catálogo universal. Matéria seca do produto aplicado e da colheita são distintas; densidade e confirmação anual continuam exigidas quando consumidas. Fonte antiga, pesquisa e limites científicos permanecem; retirar citação não certifica equivalência analítica/territorial nem torna Fósforo fornecedor de Metais.
+
 ## What to build
 
 Como Assistente técnico, quero saber quais dados de erosão e teores faltam, suas unidades e fontes, sem preencher o mesmo contexto duas vezes nem confundir ausência com teor zero.

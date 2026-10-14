@@ -121,12 +121,16 @@ Uso informado de um insumo no Ciclo ou em um recorte territorial, incluindo dose
 _Evitar_: Emissão, quantidade de nutriente sem base declarada.
 
 **Medida agrícola**:
-Valor associado à unidade e à base exigidas pelo dado, como massa total, dose por hectare ou taxa anual. Sua interpretação também preserva a fonte quando ela é exigida.
+Valor associado à unidade e à base exigidas pelo dado, como massa total, dose por hectare ou taxa anual. Citação bibliográfica não é condição de suficiência da medida.
 _Evitar_: Número sem unidade, unidade inferida pela magnitude, ausência transformada em zero.
 
 **Fonte do dado**:
-Referência que explica a origem de um valor, composição ou parâmetro utilizado na avaliação. Não se confunde com a escolha entre dado consolidado e dado distribuído.
-_Evitar_: Valor manual sem proveniência, origem territorial como referência bibliográfica.
+Citação ou referência textual associada a um valor, composição ou parâmetro. Fontes anteriores permanecem no histórico, sem solicitação de novas citações no preenchimento.
+_Evitar_: Citação obrigatória, origem territorial como referência bibliográfica.
+
+**Origem do dado**:
+Proveniência que identifica uma informação manual, uma referência congelada ou um padrão metodológico, com seu escopo e autoria quando pertinentes. Não depende de uma citação bibliográfica digitada.
+_Evitar_: Bibliografia inventada, origem territorial como única proveniência.
 
 **Pendência de preenchimento**:
 Dado ausente ou inconsistente que precisa de conferência no Documento agrícola. A ausência dessas pendências não comprova suficiência para todos os cálculos nem atualidade dos resultados.
@@ -151,12 +155,40 @@ Retrato dos dados da Fazenda e dos Talhões selecionados mantido pela Revisão. 
 _Evitar_: Cadastro atual usado retroativamente, histórico mutável.
 
 **Contexto ambiental da Revisão**:
-Conjunto de referências regionais, fatores e ajustes ambientais que sustenta a avaliação daquele período. Dados específicos podem prevalecer conforme as regras de cada parâmetro e de seu escopo territorial.
+Conjunto de referências regionais, fatores e ajustes ambientais que sustenta a avaliação daquele período. Ajustes selecionados em blocos ativos podem prevalecer conforme as regras de cada parâmetro e de seu escopo territorial.
 _Evitar_: Parâmetros regionais redigitados em cada Ciclo, substituição silenciosa de fonte.
 
 **Contexto de solo do Talhão**:
-Informações específicas do solo associadas ao Talhão no contexto da Revisão, como pH, argila e carbono orgânico. São pertinentes aos dados distribuídos naquele Talhão, sem impor seu uso em dados consolidados do Ciclo.
+Informações específicas do solo associadas ao Talhão no contexto da Revisão, como pH, argila e carbono orgânico. Ajustes ativos são pertinentes aos dados distribuídos naquele Talhão; desativados, herdam o contexto acima e não impõem valores aos dados consolidados do Ciclo.
 _Evitar_: Clima do Talhão, ajuste territorial aplicado a todo o Ciclo por suposição.
+
+**Fator automático**:
+Valor regional, metodológico ou de catálogo da cultura adotado quando sua referência válida é aplicável e nenhum ajuste ativo prevalece. Conserva a referência congelada da avaliação e a regra própria de cada parâmetro.
+_Evitar_: Default inventado, referência atualizada silenciosamente, zero por ausência.
+
+**Fatores personalizados**:
+Ajustes locais permitidos de um bloco ambiental, cujo uso depende da ativação do bloco e da seleção de cada parâmetro. Parâmetros não selecionados conservam as referências aplicáveis ou a necessidade de um dado sem referência.
+_Evitar_: Modo global do Inventário, edição de qualquer constante metodológica.
+
+**Seleção de ajustes**:
+Escolha dos parâmetros personalizados de um bloco, preservada mesmo quando ele está desativado. Um parâmetro selecionado em bloco ativo permanece pendente se seu valor estiver vazio ou inválido.
+_Evitar_: Seleção visual de seção, todos os fatores obrigatoriamente personalizados.
+
+**Valor guardado**:
+Medida e unidade de um ajuste preservadas para retomada, inclusive quando seu uso está desativado. Sua existência não autoriza consumo nem supre um dado necessário sem referência.
+_Evitar_: Ajuste efetivo por mera existência, valor apagado ao desativar.
+
+**Fator efetivo**:
+Valor, unidade, origem e escopo que prevalecem para um cálculo conforme a referência, a seleção e a herança aplicáveis. Sua disponibilidade ou pendência é a mesma para orientação, resumo, execução e atualidade.
+_Evitar_: Backup inativo consumido, valor escolhido apenas pela apresentação.
+
+**Dado necessário sem referência**:
+Informação agrícola exigida quando não existe referência válida que a resolva. Permanece acessível com a personalização desativada, sem ser substituída por valor guardado inativo ou zero presumido.
+_Evitar_: Personalização obrigatória de padrão inexistente, lacuna escondida.
+
+**Voltar ao automático**:
+Escolha de remover a precedência de um ajuste específico, preservando sua medida guardada e os demais ajustes do bloco. A falta de referência válida continua sendo uma necessidade explícita de preenchimento.
+_Evitar_: Apagar número ativo, desligar todos os fatores, garantia de referência disponível.
 
 **Condição climática**:
 Classificação climática confirmada para os cálculos que dependem dela. Não equivale à ecozona predominante nem pode ser deduzida dela sem uma regra metodológica definida.
@@ -205,12 +237,12 @@ Emissão atribuída aos corretivos e fertilizantes abrangidos pelo cálculo, a p
 _Evitar_: Todo CO₂ do Inventário, soma automática com Operações agrícolas.
 
 **Mudança de uso da terra (LUC/BRLUC)**:
-Resultado associado a uma taxa externa de mudança de uso da terra, acompanhada de fonte, produto, geografia e período. A taxa conserva sua base anual.
+Resultado associado a uma taxa externa anual de mudança de uso da terra, sem referência automática ou citação obrigatória. Taxa positiva exige produto, geografia e período; zero explícito dispensa esses metadados.
 _Evitar_: Taxa inventada pelo sistema, rateio automático pelos dias do Ciclo.
 
 **Erosão**:
-Perda de solo considerada nos cálculos ambientais que dependem dela, informada diretamente ou estimada a partir de fatores confirmados. Ausência de medida não constitui confirmação de uso dos fatores regionais.
-_Evitar_: Erosão zero por falta de informação, referência regional aceita implicitamente.
+Perda de solo considerada nos cálculos ambientais, resolvida por medição ativa, inclusive zero, ou estimativa pelos fatores efetivos. Referências regionais e metodológicas válidas são automáticas, sem confirmação adicional, e ausência de referência não equivale a perda zero.
+_Evitar_: Erosão zero por falta de informação, medição inventada, confirmação regional obrigatória.
 
 **Fósforo para água superficial**:
 Estimativa anual do fósforo transportado pelo solo erodido até a água superficial, considerando teor de fósforo do solo, enriquecimento e fração que chega ao rio.
@@ -275,7 +307,7 @@ Registro imutável de uma tentativa, com entradas, contexto, referências, vers�
 _Evitar_: Documento agrícola editável, apenas o último sucesso, declaração ambiental.
 
 **Resultado atual do motor**:
-Resultado bem-sucedido compatível com os dados, referências e dependências exigidos para o Ciclo no contexto avaliado. A mera existência de um sucesso no histórico não comprova essa compatibilidade.
+Resultado bem-sucedido compatível com os dados efetivamente consumidos, referências, versões e dependências exigidos para o Ciclo no contexto avaliado. Citações descritivas e valores guardados inativos não alteram essa compatibilidade.
 _Evitar_: Último sucesso conhecido, dado suficiente, resultado antigo selecionado por conveniência.
 
 **Último sucesso conhecido**:

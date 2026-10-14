@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:03-carbono -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo registram a orientação original. “Entrada manual exige fonte”, “fonte exigida” e o requisito bibliográfico de LUC foram substituídos pela [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), pela [matriz](../../implementacao/matriz-fatores-personalizados.md) e pela [nota comum](README.md#contrato-corrente-de-preenchimento--13102026), sem reescrever evidências anteriores.
+
+Produção conserva massa fresca explícita, matéria seca do catálogo ou dado necessário e carbono metodológico, com ajustes ativos/selecionados conforme [#56](../../implementacao/issue-56.md). CO₂ conserva as classificações reais das aplicações ([#57](../../implementacao/issue-57.md)). LUC continua uma taxa externa sem catálogo ou default: positivo exige período, produto e geografia; zero explícito dispensa esses metadados ([#60](../../implementacao/issue-60.md)). Citações históricas ficam em consulta secundária; base anual, unidade, direção e independência dos três resultados permanecem.
+
 ## What to build
 
 Como Assistente técnico, quero distinguir dados já disponíveis da produção, dados dos insumos e referências externas necessárias para cada cálculo de carbono.

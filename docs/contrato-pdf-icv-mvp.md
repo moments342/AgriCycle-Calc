@@ -1,5 +1,15 @@
 # Contrato real de PDF e ICV para o primeiro MVP
 
+## Contextualização da preparação em 13/10/2026
+
+Este documento conserva a pesquisa, o contrato proposto e as lacunas datadas do #18; não é inventário atualizado de um exportador. A geração de PDF/ICV continua indisponível no percurso integrado. Preparação de metadados, qualidade, prontidão e finalização são capacidades distintas de gerar arquivos.
+
+A [spec de simplificação](specs/simplificacao-preenchimento-fatores-personalizados.md), a [matriz corrente](implementacao/matriz-fatores-personalizados.md) e a [entrega #65](implementacao/issue-65.md) substituem as antigas exigências de citação no preenchimento/completude. O contrato aceita os 39 campos históricos, mas considera 36 ativos: 21 metadados, seis campos de fluxo de referência e nove de qualidade por contribuição. `metadados.fonte`, `metadados.referencias` e `qualidade.fonte` permanecem aceitos/preservados para compatibilidade, fora da interface, das pendências e dos contadores; ausência de citação não cria um gate de finalização. Unidade SI, produto/quantidade de referência, coberturas, notas, tipo e incerteza conservam seus critérios reais, sem defaults fabricados.
+
+As referências obrigatórias observadas no workbook e os campos de fontes/referências propostos abaixo para manifesto, Snapshot ou PDF são evidência estrutural e proveniência técnica/histórica, sem autorizar sua cobrança como entrada nova. Um futuro exportador deve conservar referências automáticas, versões, autoria, escopo e fontes textuais existentes, representando ausência de citação sem inventar bibliografia. A regra de não remover o envelope técnico por seleção de módulo continua válida, sem reintroduzir bloqueios exclusivos por fonte textual ausente.
+
+Para LUC, a [entrega #60](implementacao/issue-60.md) mantém a taxa externa anual sem referência automática: positivo exige período, produto e geografia; zero explícito dispensa esses metadados. `fonteLuc` é histórico opcional. Esta contextualização não altera fórmulas, mapeamentos, hashes, oráculos, bases temporais ou exigências técnicas de um formato futuro e não reescreve testes antigos nem certifica exportação ou PostgreSQL nativo.
+
 ## Objetivo e base da pesquisa
 
 Este documento responde ao [issue #18 - Definir o contrato real de PDF e ICV do primeiro MVP](https://github.com/moments342/AgriCycle-Calc/issues/18), consultado aberto, sem comentarios, em 2026-09-02 (America/Cuiaba). A ponta remota de `origin/main` confirmada na mesma consulta foi [`d758873f7b910b4481f6fccf5cbfba34923efff5`](https://github.com/moments342/AgriCycle-Calc/commit/d758873f7b910b4481f6fccf5cbfba34923efff5). Esse merge acrescentou apenas o [mapa de entradas compartilhadas do MVP](https://github.com/moments342/AgriCycle-Calc/blob/d758873f7b910b4481f6fccf5cbfba34923efff5/docs/pesquisa-planilha/Mapa%20de%20entradas%20compartilhadas%20do%20MVP.md); o codigo executavel auditado e identico ao pai `00d83455dfb52abaa7ac5ac796aaea3a79a6f788` usado por este worktree.

@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-AgriCycle — contexto de produto para decisões de interface. Conferido com a documentação e o código em 2 de outubro de 2026. O usuário confirmou o computador como ambiente principal de trabalho. Este registro orienta o Impeccable; regras detalhadas, fórmulas e evidências continuam nas fontes indicadas abaixo.
+AgriCycle — contexto de produto para decisões de interface. Regras de preenchimento reconferidas por leitura da documentação e do código integrado de #54–#65 em 13 de outubro de 2026; a verificação transversal pertence à entrega #66. O usuário confirmou o computador como ambiente principal de trabalho. Este registro orienta o Impeccable; regras detalhadas, fórmulas e evidências continuam nas fontes indicadas abaixo.
 
 ## Platform
 
@@ -10,7 +10,7 @@ web
 
 ## Users
 
-O **Assistente técnico (AT)** é o operador principal. Usa o computador para organizar e revisar dados agrícolas coletados, manter as Fazendas sob sua responsabilidade e preparar seus Inventários. O preenchimento pode ocorrer em várias sessões, com dados ainda incompletos e necessidade de conferir fontes, unidades e pendências.
+O **Assistente técnico (AT)** é o operador principal. Usa o computador para organizar e revisar dados agrícolas coletados, manter as Fazendas sob sua responsabilidade e preparar seus Inventários. O preenchimento pode ocorrer em várias sessões, com dados ainda incompletos e necessidade de conferir unidades, referências disponíveis e pendências reais.
 
 Cada Projeto tem um único Assistente técnico responsável, com acesso de edição a todas as Fazendas desse Projeto. Essa responsabilidade não é transferível no contrato atual. A desativação da conta preserva o trabalho e bloqueia a edição.
 
@@ -42,7 +42,9 @@ O rascunho salva automaticamente os dados, inclusive incompletos ou inconsistent
 
 **Concluir Ciclo** é uma ação explícita que valida o documento e tenta executar os cálculos aplicáveis. O operador consulta resultados e pendências na prévia da Revisão. **Finalizar Inventário** confere a prontidão da Revisão e preserva seu resultado oficial; uma correção posterior cria outra Revisão e conserva a anterior.
 
-Informações técnicas podem vir de catálogos congelados, referências metodológicas ou entradas manuais acompanhadas de fonte. Células e fórmulas da planilha pertencem à pesquisa e à rastreabilidade técnica; não devem se tornar instruções comuns de preenchimento para o usuário final.
+Informações técnicas podem vir de catálogos congelados, referências metodológicas ou entradas manuais sem citação bibliográfica. Referências automáticas e fontes textuais antigas permanecem consultáveis em detalhe secundário; a origem manual, o escopo e a autoria seguem os registros existentes. Origem territorial, classificação de CO₂ fóssil, modelo, unidade, base e período continuam escolhas reais quando exigidos. Células e fórmulas da planilha pertencem à pesquisa e à rastreabilidade técnica; não devem se tornar instruções comuns de preenchimento para o usuário final.
+
+Referências válidas são automáticas, inclusive as de erosão, sem confirmação regional adicional. **Usar fatores personalizados** controla cada bloco e escopo; ativar sem selecionar ajustes mantém as referências. Desligar guarda números, unidades e seleção; reativar recupera esse estado. Ajuste ativo vazio permanece pendente até o preenchimento ou **Voltar ao automático** no campo. Dados necessários sem referência ficam acessíveis mesmo com o bloco desligado e não são supridos por backups inativos. Zero mantém a regra específica de cada campo.
 
 ## Capabilities and Constraints
 
@@ -67,7 +69,7 @@ Informações técnicas podem vir de catálogos congelados, referências metodol
 - Conclusão, consulta, reabertura e recálculo de Ciclos conforme seu estado e o da Revisão; prévias, resultados oficiais, Revisões corretivas e histórico preservado.
 - Cálculos de Amônia, lixiviação de nitrato, NO₂, N₂O, queima de biomassa, remoção de carbono pela produção, CO₂ fóssil, mudança de uso da terra, fósforo na água, metais pesados e operações agrícolas, conforme aplicabilidade, dados e limites de cada motor.
 - PestLCI com resultados externos informados manualmente e sua proveniência. Resíduos sólidos são declarações agrícolas com regras próprias de projeção; não devem receber um motor fictício.
-- Consulta opcional **Cálculos deste Ciclo**, baseada no documento salvo. A orientação detalhada atual cobre Amônia, lixiviação de nitrato, NO₂ e N₂O; cobertura indisponível de outras famílias deve permanecer explícita. Consultar requisitos não executa motores.
+- Consulta opcional **Cálculos deste Ciclo**, baseada no documento salvo, com orientação das famílias de nitrogênio, carbono, queima, fósforo/metais, operações e PestLCI e uma seção declarativa de resíduos. Documento legado e histórico preservado continuam identificados conforme sua cobertura. Consultar requisitos não executa motores.
 - **Cálculos anteriores** preserva o percurso P0.3 e seus resultados. Novas execuções avulsas admitidas nesse percurso não criam Ciclos, não entram na prévia do Inventário e não geram resultado oficial.
 
 ### Restrições que futuras interfaces devem respeitar
@@ -77,7 +79,8 @@ Informações técnicas podem vir de catálogos congelados, referências metodol
 - Cada medida conserva unidade, precisão, base territorial e base temporal. Produção total do Ciclo não é sinônimo de produtividade por hectare. Conversões e normalizações devem seguir o contrato do campo.
 - Dados consolidados não são rateados automaticamente entre culturas, Ciclos ou Talhões. Sobreposição de datas exige tratar a ocupação simultânea da área conforme o domínio, sem presumir consórcio.
 - Falhas de um cálculo não apagam sucessos independentes. Resultados pendentes, desatualizados, provisórios ou diagnósticos precisam permanecer distinguíveis dos valores canônicos atuais que entram nos totais.
-- Documentos concluídos, resultados oficiais e snapshots históricos não são reescritos por novas referências ou por edições cadastrais. As correções preservam a origem e seguem as transições de Revisão e Ciclo.
+- Documentos concluídos, resultados oficiais e snapshots históricos não são reescritos por novas referências ou por edições cadastrais. Cópia/correção conserva referências e catálogos do retrato original e os ajustes ativos/inativos, sem resultados copiados como atuais; adotar contexto novo continua uma ação explícita.
+- Diagnóstico, resumo, cálculo e atualidade consideram a mesma resolução efetiva. Citações descritivas, ajuda e ajustes guardados inativos não invalidam resultados; mudanças efetivamente consumidas alcançam os consumidores e dependentes correspondentes, preservando versões obrigatórias e recálculo mínimo.
 - As telas de preparação de entrega registram metadados e qualidade. **A geração de arquivos de exportação ainda está indisponível no percurso atual**, inclusive após a finalização; contratos e protótipos de PDF/ICV não comprovam uma entrega implementada.
 - O sistema não oferece um saldo universal de carbono ou um total genérico de CO₂e pela soma de seus resultados. Compatibilidade de fluxo, unidade, direção, escopo e tempo precisa ser respeitada.
 - Não há neste registro confirmação de lançamento comercial, preços, clientes, integração automática com instrumentos de coleta, operação offline ou aplicativos nativos. Esses pontos permanecem abertos e não devem ser convertidos em promessas de interface.
@@ -95,7 +98,8 @@ O compromisso visual existente está documentado em [DESIGN.md](DESIGN.md). Pale
 - [Contrato persistente](docs/specs/contrato-persistente-issue-14.md) e [responsabilidade do Assistente técnico](docs/adr/0014-assistente-tecnico-edita-todas-as-fazendas-do-projeto.md): atores, entidades, estados e isolamento.
 - [Contrato de prévia, consolidação e recálculo](docs/specs/contrato-previa-consolidacao-recalculo-issue-17.md): atualidade, dependências e resultados utilizáveis.
 - [Flow A implementado](docs/implementacao/issue-44.md), [finalização e Revisões corretivas](docs/implementacao/issue-37.md) e [Cálculos anteriores](docs/implementacao/issue-45.md): comportamento entregue e seus limites.
-- [Orientação de Amônia](docs/implementacao/issue-46.md) e [cadeia de nitrogênio](docs/implementacao/issue-47.md): cobertura atual da assistência ao preenchimento.
+- [Orientação de cálculos](docs/specs/orientacao-calculos/README.md) e seus relatos #46–#52: contratos e evidências datadas da assistência ao preenchimento.
+- [Spec de simplificação](docs/specs/simplificacao-preenchimento-fatores-personalizados.md), [matriz corrente de fatores](docs/implementacao/matriz-fatores-personalizados.md) e [documentação #66](docs/implementacao/issue-66-documentacao.md): referências automáticas, seleção, uso efetivo e atualização documental. A matriz liga cada família a seus relatos #54–#65 e testes executados.
 - [Pesquisa da planilha](docs/pesquisa-planilha/) e [metodologia de rastreamento](docs/pesquisa-planilha/metodologia-rastreamento.md): fontes científicas, células ativas, conversões e divergências. São as referências para investigar regras de cálculo.
 - [Interface de trabalho](Frontend/src/MeuTrabalho.tsx), [editor de Ciclos](Frontend/src/Ciclos.tsx), [resultados](Frontend/src/ResultadosCiclo.tsx), [registro de motores](Backend/src/main/java/com/agricycle/p03/trabalho/MotorCiclo.java) e [serviço de Revisões](Backend/src/main/java/com/agricycle/p03/trabalho/RevisoesService.java): implementação corrente a conferir antes de ampliar funcionalidades.
 - [Auditoria de Ciclos e correções](docs/auditorias/ciclos-2026-10-01.md), [testes de navegador](Frontend/tests/) e [testes do backend](Backend/src/test/): evidências com escopo e ambiente próprios.
@@ -108,11 +112,11 @@ Documentos de implementação são registros datados, e testes com dados sintét
 2. **Preservar o progresso:** permitir preenchimento gradual, comunicar a confirmação do salvamento e manter continuidade ao retomar, corrigir ou cancelar uma ação.
 3. **Mostrar o estado real:** separar preenchimento, cálculo, atualidade e finalização; revelar lacunas e limitações sem prometer resultados ausentes.
 4. **Manter responsabilidade e histórico:** respeitar o isolamento por Fazenda, as permissões dos atores e a imutabilidade dos registros oficiais.
-5. **Conservar a rastreabilidade:** manter unidade, fonte, escopo, método e proveniência legíveis, com detalhes acessíveis para conferência.
+5. **Conservar a rastreabilidade:** manter unidade, escopo, método e proveniência legíveis, com referências técnicas e fontes históricas acessíveis para conferência, sem solicitar citações novas.
 
 ## Accessibility & Inclusion
 
-O pH usa referências congeladas ou fatores personalizados por Revisão, Talhão aplicável e Etapa, com seleção explícita e valores guardados ao desativar. Seu preenchimento não solicita citação; a origem técnica e as fontes anteriores permanecem consultáveis. A conversão das outras famílias é acompanhada pela [matriz de fatores](docs/implementacao/matriz-fatores-personalizados.md) e a entrega de pH pelo [relatório #54](docs/implementacao/issue-54.md).
+Ajuda explicativa fica recolhida em **?** próximo ao campo, grupo ou ação, com nome acessível contextual, clique, toque, teclado, Escape e retorno de foco. Rótulos, unidades, erros, avisos de ação, dados necessários e estado de salvamento permanecem visíveis. Consultar ajuda ou referências não muda a personalização nem executa cálculos; a consulta em somente leitura conserva acesso à ajuda.
 
 O computador é a experiência principal confirmada. Preservar navegação por teclado, foco visível e previsível, nomes acessíveis coerentes com o texto visível, hierarquia de títulos e associação de rótulos, unidades, ajuda e erros aos campos.
 

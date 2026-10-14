@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:01-amonia -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo registram a orientação original. Para o preenchimento corrente, prevalecem a [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz de fatores](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026): nenhuma citação é solicitada ou contada como pendência; fontes antigas e referências técnicas permanecem consultáveis, com ajuda `?` acessível.
+
+pH e teor N da vinhaça usam referências aplicáveis ou ajustes selecionados em blocos ativos, preservando medidas ao desativar. Clima, composição não catalogada, N total distinto de TAN, densidade necessária, sazonalidade e confirmações agrícolas reais continuam conforme seus contratos. Não há pH regional presumido no percurso avulso. Escopos, fórmulas e dependências permanecem; ver entregas [#54](../../implementacao/issue-54.md), [#57](../../implementacao/issue-57.md) e [#64](../../implementacao/issue-64.md).
+
 ## What to build
 
 Como Assistente técnico, quero saber se tenho os dados necessários para Amônia, identificar o que falta e ir ao campo certo, sem perder o preenchimento ou alterar o resultado calculado.

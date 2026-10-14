@@ -1,5 +1,9 @@
 # Catalogos e motores nao atualizam Revisoes silenciosamente
 
+## Contextualização em 13/10/2026
+
+Na [spec de simplificação](../specs/simplificacao-preenchimento-fatores-personalizados.md), abrir ajuda/formulário, migrar a apresentação ou desligar um ajuste não atualiza catálogos. A adoção explícita e as versões obrigatórias descritas abaixo permanecem. “Novas Revisões adotam os catálogos atuais” aplica-se à criação sem origem; cópia/correção conserva o retrato e as versões da origem, com ajustes ativos/inativos preservados e sem resultados copiados como atuais. A atualização posterior continua explícita; ver [CopiaRevisao](../../Backend/src/main/java/com/agricycle/p03/trabalho/CopiaRevisao.java) e [matriz de fatores](../implementacao/matriz-fatores-personalizados.md). Resíduos seguem a [ADR 0029](0029-residuos-mantem-declaracao-livre-da-planilha.md), sem catálogo técnico obrigatório.
+
 Uma Revisao rascunho continua vinculada as versoes de catalogo congeladas quando foi criada. Se regioes, culturas, fertilizantes, residuos ou fatores mudarem, o assistente tecnico pode comparar as versoes e confirmar uma Atualizacao explicita do contexto; somente os resultados e projecoes afetados sao invalidados, e Ciclos sao reabertos apenas quando a mudanca romper seus invariantes. Uma declaracao `SEM_PROJECAO_AMBIENTAL` nao adota automaticamente um fluxo reconhecido por catalogo posterior. Novas Revisoes adotam os catalogos atuais por padrao, enquanto Revisoes finalizadas permanecem imutaveis.
 
 Quando uma nova versao de motor for declarada obrigatoria, resultados produzidos por versao anterior em Revisao rascunho tornam-se desatualizados e devem ser recalculados antes da finalizacao. A obrigatoriedade nao reabre nem recalcula Revisoes finalizadas: seus Snapshots continuam reproduziveis com a versao historica registrada.

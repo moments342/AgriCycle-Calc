@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:02-nitrogenio -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo preservam a orientação original; as cláusulas de “massa fresca e fonte” e “fontes efetivamente exigidas” não são exigências atuais de citação. Prevalecem a [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026).
+
+Massa fresca, N total, bases e manejo continuam dados/declarações reais. Solo, precipitação, renovação e matéria seca usam a resolução efetiva entregue em [#55](../../implementacao/issue-55.md)/[#56](../../implementacao/issue-56.md), com seleção, backups preservados e dados necessários visíveis sem referência. Não inferir clima da ecozona nem manejo zero. Ajuda é consulta sem execução; N₂O conserva fornecedores Amônia/nitrato, a base anual e o método da ADR 0030, sem dependência de NO₂.
+
 ## What to build
 
 Como Assistente técnico, quero entender quais dados de água, solo e nitrogênio faltam e quais resultados serão reaproveitados automaticamente entre os cálculos.

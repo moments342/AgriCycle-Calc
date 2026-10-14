@@ -1,5 +1,11 @@
 <!-- orientacao-calculos-v1:07-pestlci-residuos -->
 
+## Contextualização do preenchimento — 13/10/2026
+
+O corpo e os critérios abaixo preservam a orientação original. A [spec de simplificação](../simplificacao-preenchimento-fatores-personalizados.md), a [matriz](../../implementacao/matriz-fatores-personalizados.md) e a [nota comum](README.md#contrato-corrente-de-preenchimento--13102026) substituem a cobrança de citação, inclusive opcional; fontes antigas permanecem em consulta secundária.
+
+A [entrega #63](../../implementacao/issue-63.md) conserva substância/CAS/modelo, vetores externos, seleção inicial/secundária, zero explícito, unidade/base e destinos regionais congelados. Não há override novo nem importação/integração PestLCI. Resíduos conservam nome livre, quantidade, natureza, destino, observação e identidade lógica de versão; esta não é bibliografia. As ADRs 0028/0029 e seus limites continuam, sem motor, Snapshot ou zero ambiental fictício para declarações sem projeção.
+
 ## What to build
 
 Como Assistente técnico, quero saber quais resultados externos e declarações preciso informar e como entram na prévia, sem imaginar que o sistema gera distribuições PestLCI ou calcula um motor de resíduos.

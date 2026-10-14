@@ -184,6 +184,8 @@ O sistema trabalha com camadas tonais discretas. Botões, campos e painéis são
 
 Registro do frontend de produção em **1º de outubro de 2026**, a partir do checkout `9986e83`. A metáfora, o tom e os nomes descritivos foram escolhidos pelo usuário. Os tokens vêm do código; não são uma proposta de redesign. `PRODUCT.md` não existia nesta extração.
 
+Orientação de ajuda e personalização atualizada por leitura dos contratos e do código integrado de #54–#65 em **13/10/2026**. As capturas e medidas da extração original permanecem históricas; a verificação transversal de interação pertence ao #66.
+
 | Fonte | Autoridade visual |
 | --- | --- |
 | [Meu trabalho](Frontend/src/meuTrabalho.css) e [componente](Frontend/src/MeuTrabalho.tsx) | Base do fluxo autenticado: cores `mt-*`, tipografia, controles, cabeçalho, cadastros e diálogos. |
@@ -310,7 +312,9 @@ A transição de fundo dura 150 ms. Campos herdam transições globais de 160 ms
 
 ### Inputs / Fields
 
-Campos têm fundo `field`, borda de controle, raio `control`, padding de 10 × 12 px e altura mínima de 46 px. O rótulo fica acima com intervalo de 7 px. O valor usa `field` da tipografia; ajuda permanece visível abaixo. Unidades aparecem ao lado do número ou em seletor fechado, conforme o componente de medida existente.
+Campos têm fundo `field`, borda de controle, raio `control`, padding de 10 × 12 px e altura mínima de 46 px. O rótulo fica acima com intervalo de 7 px. O valor usa `field` da tipografia. Ajuda explicativa fica recolhida em `?` adjacente ao rótulo, grupo ou ação, usando [AjudaContextual](Frontend/src/AjudaContextual.tsx): nome acessível contextual, clique/toque/teclado, Escape e retorno de foco. Unidades aparecem ao lado do número ou em seletor fechado, conforme o componente de medida existente; rótulos, erros, avisos de ação e estado de salvamento permanecem visíveis.
+
+A [simplificação do preenchimento](docs/specs/simplificacao-preenchimento-fatores-personalizados.md) distingue consulta de ajuda e alteração persistente de uso. Abrir ajuda não modifica dados; **Usar fatores personalizados** muda o uso dos ajustes selecionados do bloco e preserva os valores ao desligar. Campos necessários sem referência ficam acessíveis fora da área recolhida. A consulta em somente leitura mantém a ajuda acionável fora dos controles agrícolas desabilitados.
 
 Textareas de pesticidas e resíduos têm altura mínima de 78 px e redimensionamento vertical. Checkbox e radio usam dimensões locais de 20 px. Foco por teclado segue o azul do ambiente; o foco de destino da orientação usa contorno verde próprio, com scroll-margin de 5rem. Não há variante global de borda vermelha por campo inválido: erros também aparecem em mensagens de alerta.
 
