@@ -225,6 +225,9 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoCopiado.at("/erosao/consolidada/personalizacao/camposConvertidos")).extracting(JsonNode::asText)
                 .containsExactly("soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais");
         ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("personalizacao");
+        assertThat(documentoCopiado.at("/erosao/consolidada/dadosNecessarios").isObject()).isTrue();
+        assertThat(documentoCopiado.at("/erosao/consolidada/dadosNecessarios")).isEmpty();
+        ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("dadosNecessarios");
         assertThat(documentoCopiado).isEqualTo(salvo.path("documento"));
         assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(copia.at("/revisao/contexto/catalogos")).isEqualTo(revisao.at("/contexto/catalogos"));
