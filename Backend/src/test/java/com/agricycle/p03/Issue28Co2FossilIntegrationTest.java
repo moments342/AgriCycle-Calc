@@ -214,7 +214,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
                         "UREIA", "Catálogo congelado E28", "UREA"));
         recortes.addObject().put("talhaoId", cenario.talhoes().get(1)).put("declaracao", "INFORMADO")
                 .putArray("entradas").add(entradaCo2("Corretivo sem classificação", "CORRETIVO", "100", "kg",
-                        "CALCARIO_NAO_DOLOMITICO", "", null));
+                        "", "", null));
 
         JsonNode lote = concluir(cenario);
         assertThat(lote.path("snapshots")).noneSatisfy(item ->

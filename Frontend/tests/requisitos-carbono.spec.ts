@@ -71,13 +71,9 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   const captura = consulta.getByRole("article", { name: "Captura de carbono", exact: true });
   const fossil = consulta.getByRole("article", { name: "CO₂ fóssil", exact: true });
   const luc = consulta.getByRole("article", { name: "Mudança de uso da terra", exact: true });
-  for (const artigo of [fossil, luc]) await expect(artigo.getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
+  await expect(luc.getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
   await expect(captura.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(captura.getByRole("button", { name: "Preencher Fonte da base de produção", exact: true })).toHaveCount(0);
-  await fossil.getByRole("button", { name: "Preencher Fonte da classificação de CO₂ fóssil", exact: true }).click();
-  await expect(page.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true })).toBeFocused();
-  await page.getByLabel("Fonte da classificação de CO₂ fóssil", { exact: true }).fill("Ficha técnica da ureia");
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(fossil.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(luc.getByRole("button", { name: "Preencher Fonte da taxa anual de LUC", exact: true })).toHaveCount(0);
   await luc.getByRole("button", { name: "Preencher Período de referência BRLUC", exact: true }).click();

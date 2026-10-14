@@ -85,7 +85,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void classificacaoManualColetaQuantidadeDensidadeComposicaoEFontesDaMesmaEntrada() throws Exception {
+    void classificacaoManualColetaQuantidadeDensidadeEComposicaoSemCitacao() throws Exception {
         var caso = preparar();
         var entrada = (ObjectNode) caso.documento().at("/etapas/0/entradas/0");
         entrada.put("produto", "Mistura não catalogada");
@@ -93,7 +93,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         entrada.putObject("co2Fossil").put("tipo", "UREIA").put("fonte", "");
         salvar(caso);
         var co2 = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CO2_FOSSIL");
-        for (var codigo : List.of("QUANTIDADE_CO2", "DENSIDADE_CO2", "FONTE_CLASSIFICACAO_CO2", "N_CO2", "P_CO2", "K_CO2", "FONTE_COMPOSICAO_CO2")) {
+        for (var codigo : List.of("QUANTIDADE_CO2", "DENSIDADE_CO2", "N_CO2", "P_CO2", "K_CO2")) {
             var requisito = requisito(co2, codigo);
             assertThat(requisito.path("situacao").asText()).as(codigo).isEqualTo("AUSENTE");
             assertThat(requisito.at("/destino/entradaId")).isEqualTo(entrada.path("id"));
@@ -103,14 +103,14 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void composicaoManualIlegivelPreservadaJuntoDoCatalogoNaoAnunciaDadosSuficientes() throws Exception {
+    void composicaoManualIlegivelGuardadaNaoInterfereNoCatalogo() throws Exception {
         var caso = preparar();
         ((ObjectNode) caso.documento().at("/etapas/0/entradas/0/mineral")).putObject("composicaoManual")
                 .put("percentualN", "ilegível").put("percentualP2o5", "0").put("percentualK2o", "0").put("fonte", "Registro anterior");
         salvar(caso);
         var co2 = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CO2_FOSSIL");
-        assertThat(co2.path("situacaoDados").asText()).isEqualTo("PENDENTES");
-        assertThat(requisito(co2, "N_MANUAL_PRESERVADO_CO2").at("/destino/campo").asText()).isEqualTo("mineral.composicaoManual.percentualN");
+        assertThat(co2.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(co2.path("requisitos")).noneMatch(r -> r.path("codigo").asText().contains("MANUAL_PRESERVADO"));
     }
 
     @ParameterizedTest
@@ -142,7 +142,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void recorteFossilSemFonteNaoPublicaSubtotalNemOcultaOutraPendencia() throws Exception {
+    void recorteFossilSemCitacaoPublicaResultadoCompleto() throws Exception {
         var caso = preparar(2);
         var ambiente = caso.documento().putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA");
         ambiente.putObject("origens").put("baseProducao", "Pesagem");
@@ -151,11 +151,11 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var consulta = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         var co2 = resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL");
-        assertThat(requisito(co2, "FONTE_CLASSIFICACAO_CO2").at("/destino/talhaoId")).isEqualTo(caso.documento().at("/etapas/0/recortes/1/talhaoId"));
-        assertThat(co2.path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        assertThat(co2.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
+        assertThat(co2.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
-        assertThat(snapshots).noneMatch(n -> "CO2_FOSSIL".equals(n.path("motor").asText()));
+        assertThat(resultadoDoMotor(snapshots, "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
         assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
 

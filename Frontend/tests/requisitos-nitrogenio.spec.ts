@@ -145,7 +145,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   expect(snapshots.find(s => s.motor === "N2O_AR")?.resultado.n2oTotalKg).toBe(distribuido ? 5.492018 : 5.367597);
 });
 
-test("N total do esterco tem preenchimento próprio, fonte e referência legível", async ({ page, request }) => {
+test("N total do esterco tem preenchimento próprio sem citação e referência legível", async ({ page, request }) => {
   const { token, fazenda } = await preparar(request);
   const inv = await criarInventario(request, token, fazenda);
   const headers = { Authorization: `Bearer ${token}` };
@@ -167,13 +167,11 @@ test("N total do esterco tem preenchimento próprio, fonte e referência legíve
   await expect(page.getByLabel("N total do esterco (%)", { exact: true })).toBeFocused();
   await page.getByLabel("N total do esterco (%)", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await nitrato.locator('[data-requisito-id^="FONTE_N_TOTAL:"]').getByRole("button").click();
-  await expect(page.getByLabel("Fonte do N total", { exact: true })).toBeFocused();
-  await page.getByLabel("Fonte do N total", { exact: true }).fill("Laudo do teor de N total");
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
+  await expect(nitrato.locator('[data-requisito-id^="FONTE_N_TOTAL:"]')).toHaveCount(0);
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await expect(nitrato.getByText("Dejeto líquido bovino", { exact: true })).toBeVisible();
   await expect(nitrato.getByText("CATTLE_SLURRY", { exact: true })).toHaveCount(0);
   const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
-  expect(atual.documento.etapas[0].entradas[0].esterco).toMatchObject({ tipo: "CATTLE_SLURRY", percentualN: "2", fonte: "Laudo do teor de N total" });
+  expect(atual.documento.etapas[0].entradas[0].esterco).toMatchObject({ tipo: "CATTLE_SLURRY", percentualN: "2" });
+  expect(atual.documento.etapas[0].entradas[0].esterco).not.toHaveProperty("fonte");
 });

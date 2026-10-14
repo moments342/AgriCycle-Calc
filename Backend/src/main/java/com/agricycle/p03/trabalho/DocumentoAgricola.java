@@ -118,7 +118,9 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     /** Taxa externa necessária; fonteLuc conserva somente a referência histórica, sem bloquear o cálculo. */
     public record LucBrluc(Medida taxa, String fonteLuc, String periodoBrluc, String produtoAgricola, String geografiaBrluc) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte) { }
+    public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte, PersonalizacaoFatores personalizacao) {
+        public Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte) { this(origemTeorN, nitrogenioTotalKgNM3, fonte, null); }
+    }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Co2Fossil(String tipo, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -311,7 +313,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                     exigir(schemaVersao >= 2, "Atualize o formulário do Ciclo antes de detalhar as aplicações agrícolas.");
                     textoOpcional(item.mineral().grupo(), 80); textoOpcional(item.mineral().densidadeKgM3(), 80);
                     var manual = item.mineral().composicaoManual();
-                    if (manual != null) { texto(manual.percentualN(), 80); texto(manual.percentualP2o5(), 80); texto(manual.percentualK2o(), 80); texto(manual.fonte(), 240); }
+                    if (manual != null) { texto(manual.percentualN(), 80); texto(manual.percentualP2o5(), 80); texto(manual.percentualK2o(), 80); textoOpcional(manual.fonte(), 240); }
                 }
                 if (item.esterco() != null) {
                     exigir(schemaVersao >= 2, "Atualize o formulário do Ciclo antes de detalhar as aplicações agrícolas.");
@@ -324,6 +326,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 if (item.vinhaca() != null) {
                     exigir(schemaVersao >= 2, "Atualize o formulário do Ciclo antes de detalhar as aplicações agrícolas.");
                     textoOpcional(item.vinhaca().origemTeorN(), 80); textoOpcional(item.vinhaca().nitrogenioTotalKgNM3(), 80); textoOpcional(item.vinhaca().fonte(), 240);
+                    if (item.vinhaca().personalizacao() != null) {
+                        exigir(schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados da vinhaça.");
+                        item.vinhaca().personalizacao().validar(Set.of(FatoresAplicacoes.N_VINHACA));
+                    }
                 }
                 if (item.co2Fossil() != null) {
                     exigir(schemaVersao >= 5, "Atualize o formulário do Ciclo antes de classificar as fontes de CO2 fóssil.");

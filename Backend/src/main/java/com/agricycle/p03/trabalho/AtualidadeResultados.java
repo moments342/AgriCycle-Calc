@@ -12,7 +12,8 @@ class AtualidadeResultados {
     private static final String VERSAO_GRAFO = MotorCiclo.VERSAO_GRAFO;
     private static final Map<String, List<String>> DEPENDENCIAS = MotorCiclo.grafo();
     private final ObjectMapper json;
-    AtualidadeResultados(ObjectMapper json) { this.json = json; }
+    private final DadosCo2FossilCiclo dadosCo2;
+    AtualidadeResultados(ObjectMapper json, DadosCo2FossilCiclo dadosCo2) { this.json = json; this.dadosCo2 = dadosCo2; }
 
     ObjectNode assinatura(String motor, JsonNode documento, JsonNode contexto) {
         var assinatura = json.createObjectNode().put("versaoGrafo", VERSAO_GRAFO).put("versaoMotor", MotorCiclo.valueOf(motor).versaoMotor())
@@ -194,12 +195,12 @@ class AtualidadeResultados {
         for (var etapa : documento.path("etapas")) {
             var filtrada = json.createObjectNode(); copiar(etapa, filtrada, "id", "tipo", "declaracao", "fonte");
             var entradas = filtrada.putArray("entradas");
-            etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) entradas.add(entradaConsumida(e, motor, contexto)); });
+            etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos, contexto)) entradas.add(entradaConsumida(e, motor, contexto)); });
             var recortes = filtrada.putArray("recortes");
             for (var recorte : etapa.path("recortes")) {
                 var copia = json.createObjectNode(); copiar(recorte, copia, "talhaoId", "declaracao");
                 var itens = copia.putArray("entradas");
-                recorte.path("entradas").forEach(e -> { if (consome(e, motor, tipos)) itens.add(entradaConsumida(e, motor, contexto)); });
+                recorte.path("entradas").forEach(e -> { if (consome(e, motor, tipos, contexto)) itens.add(entradaConsumida(e, motor, contexto)); });
                 if (!itens.isEmpty() || "NAO_OCORREU".equals(recorte.path("declaracao").asText())) recortes.add(copia);
             }
             if (!entradas.isEmpty() || !recortes.isEmpty() || "NAO_OCORREU".equals(etapa.path("declaracao").asText())) etapas.add(filtrada);
@@ -257,7 +258,17 @@ class AtualidadeResultados {
         item.put("valor", fracao.canonico()).put("unidade", fracao.unidade()).put("origem", fracao.origem()).put("escopo", "CICLO").put("disponibilidade", fracao.disponibilidade());
         if ("CATALOGO_CONGELADO".equals(fracao.origem())) item.set("versaoCatalogo", contexto.at("/catalogos/culturas/versao"));
     }
-    private boolean consome(JsonNode entrada, String motor, Set<String> tipos) {
+    private boolean consome(JsonNode entrada, String motor, Set<String> tipos, JsonNode contexto) {
+        if ("CO2_FOSSIL".equals(motor)) {
+            var e = json.convertValue(entrada, DocumentoAgricola.Entrada.class);
+            var dados = contexto.at("/catalogos/fertilizantes/dados");
+            var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
+            var catalogo = new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes);
+            if (!dadosCo2.exigeMapeamentoCo2(e, catalogo)) return false;
+            if (e.declaracao() != DocumentoAgricola.Declaracao.INFORMADO || e.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO && e.co2Fossil() == null) return true;
+            try { return dadosCo2.classificar(e, catalogo) != null; }
+            catch (com.agricycle.p03.comum.ApiException pendente) { return true; }
+        }
         return tipos.contains(entrada.path("tipo").asText()) || ("CO2_FOSSIL".equals(motor)
                 && !"OPERACAO".equals(entrada.path("tipo").asText()) && entrada.hasNonNull("co2Fossil"));
     }
@@ -265,15 +276,67 @@ class AtualidadeResultados {
         var copia = json.createObjectNode(); copiar(entrada, copia, "id", "produto", "tipo", "declaracao", "quantidade");
         switch (motor) {
             case "AMONIA" -> {
-                copiar(entrada, copia, "mineral", "vinhaca");
+                mineralConsumido(entrada, copia, contexto, motor);
+                vinhacaConsumida(entrada, copia);
                 if (entrada.hasNonNull("esterco")) copiar(entrada.path("esterco"), copia.putObject("esterco"), "grupoAnimal", "tipo", "densidadeKgM3", "fatorSazonalPercentual");
             }
-            case "NO2", "NITRATE_LEACHING", "N2O_AR" -> copiar(entrada, copia, "mineral", "esterco", "vinhaca");
-            case "CO2_FOSSIL" -> copiar(entrada, copia, "mineral", "co2Fossil");
+            case "NO2", "NITRATE_LEACHING", "N2O_AR" -> {
+                mineralConsumido(entrada, copia, contexto, motor);
+                vinhacaConsumida(entrada, copia);
+                if (entrada.hasNonNull("esterco")) copiar(entrada.path("esterco"), copia.putObject("esterco"), "grupoAnimal", "tipo", "densidadeKgM3", "percentualN");
+            }
+            case "CO2_FOSSIL" -> {
+                mineralConsumido(entrada, copia, contexto, motor);
+                if (entrada.hasNonNull("co2Fossil")) copiar(entrada.path("co2Fossil"), copia.putObject("co2Fossil"), "tipo");
+            }
             case "METAIS_PESADOS" -> analiseMetais(entrada, copia, contexto);
             case "PESTICIDAS_PESTLCI" -> copiar(entrada, copia, "pestLci");
         }
+        // Somente medidas desta aplicação: identidade, classificação e unidades não são normalizadas.
+        if (Set.of("AMONIA", "NO2", "NITRATE_LEACHING", "N2O_AR", "CO2_FOSSIL", "METAIS_PESADOS").contains(motor)) {
+            canonizarNumeros(copia.path("quantidade"), "valor");
+            canonizarNumeros(copia.path("mineral"), "densidadeKgM3");
+            canonizarNumeros(copia.path("mineral").path("composicaoManual"), "percentualN", "percentualP2o5", "percentualK2o");
+            canonizarNumeros(copia.path("esterco"), "densidadeKgM3", "percentualN", "fatorSazonalPercentual");
+        }
         return copia;
+    }
+
+    private void canonizarNumeros(JsonNode bloco, String... campos) {
+        if (!bloco.isObject()) return;
+        for (String campo : campos) {
+            var raw = bloco.path(campo);
+            if (!raw.isTextual() || !raw.asText().matches("\\d+(\\.\\d+)?")) continue;
+            var numero = new java.math.BigDecimal(raw.asText());
+            if (numero.scale() <= 6 && numero.precision() - numero.scale() <= 18)
+                ((ObjectNode) bloco).put(campo, numero.stripTrailingZeros().toPlainString());
+        }
+    }
+
+    private void vinhacaConsumida(JsonNode entrada, ObjectNode copia) {
+        if (!"VINHACA".equals(entrada.path("tipo").asText())) return;
+        var n = FatoresAplicacoes.vinhaca(entrada.path("vinhaca"));
+        copia.putObject("vinhacaEfetiva").put("valor", n.canonico()).put("unidade", "kg N/m3")
+                .put("origem", n.origem()).put("disponibilidade", n.disponibilidade());
+    }
+
+    private void mineralConsumido(JsonNode entrada, ObjectNode copia, JsonNode contexto, String motor) {
+        boolean co2 = "CO2_FOSSIL".equals(motor);
+        if (!co2 && !"FERTILIZANTE_MINERAL".equals(entrada.path("tipo").asText())) return;
+        var m = copia.putObject("mineral");
+        String unidade = entrada.path("quantidade").path("unidade").asText();
+        if (Set.of("L/ha", "L", "m3/ha", "m3").contains(unidade)) copiar(entrada.path("mineral"), m, "densidadeKgM3");
+        if (!co2) copiar(entrada.path("mineral"), m, "grupo");
+        var dados = contexto.at("/catalogos/fertilizantes/dados");
+        var composicoes = dados.isArray() ? Arrays.asList(json.convertValue(dados, com.agricycle.p03.fertilizantes.ComposicaoFertilizante[].class)) : List.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>of();
+        var conhecida = "FERTILIZANTE_MINERAL".equals(entrada.path("tipo").asText()) ? new com.agricycle.p03.fertilizantes.CatalogoComposicaoFertilizantes(composicoes).buscar(entrada.path("produto").asText()) : Optional.<com.agricycle.p03.fertilizantes.ComposicaoFertilizante>empty();
+        if (conhecida.isPresent()) {
+            var npk = conhecida.get();
+            m.putObject("composicaoEfetiva").put("origem", "CATALOGO_CONGELADO").put("fracaoN", npk.fracaoNitrogenio())
+                    .put("fracaoP2o5", npk.fracaoP2o5()).put("fracaoK2o", npk.fracaoK2o());
+        } else if (!co2 || Set.of("UREIA", "UAN", "UAS").contains(entrada.at("/co2Fossil/tipo").asText())) {
+            copiar(entrada.path("mineral").path("composicaoManual"), m.putObject("composicaoManual"), "percentualN", "percentualP2o5", "percentualK2o");
+        }
     }
 
     private JsonNode teoresMetais(JsonNode teores) {
