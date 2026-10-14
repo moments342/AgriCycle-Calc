@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { preparacaoEntregaApi, type CampoEntrega, type DadosEntrega, type PreparacaoEntregaDados } from "./preparacaoEntregaApi";
+import { campoPreparacaoAtivo, preparacaoEntregaApi, type CampoEntrega, type DadosEntrega, type PreparacaoEntregaDados } from "./preparacaoEntregaApi";
+import { AjudaContextual } from "./AjudaContextual";
 import { useComando } from "./useComando";
 import type { ContribuicaoCiclo } from "./ciclosApi";
 import type { GuardarSaida } from "./Ciclos";
@@ -27,8 +28,10 @@ export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSai
   const fluxoId = selecionado || fluxos?.[0]?.id;
   const qualidade = dados?.qualidades.find(q => q.chave === fluxoId && q.atual);
   return <section className="mt-delivery" aria-label={fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}>
-    <h2>{fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}</h2>
-    <p>{fluxos ? "Avalie cada contribuição a partir de suas fontes. As notas não são preenchidas automaticamente." : "Registre as fontes, a cobertura e o produto de referência. Você pode salvar e retomar com campos pendentes."}</p>
+    <div className="mt-section-head"><h2>{fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}</h2>
+      <AjudaContextual sobre={fluxos ? "qualidade dos fluxos" : "preparação das entregas"}>{fluxos
+        ? "Avalie cada contribuição com os dados disponíveis. As notas não são preenchidas automaticamente."
+        : "Registre a cobertura e o produto de referência. Você pode salvar e retomar com campos pendentes. A completude desta preparação é distinta da prontidão para finalizar."}</AjudaContextual></div>
     {!fluxos && <p>{finalizada ? "Metadados preservados na finalização. Exportação indisponível nesta versão; os campos pendentes estão indicados abaixo." : "As entregas finais dependem da finalização da Revisão. A preparação ainda não gera arquivos."}</p>}
     {erro && <p role="alert">{erro}<button onClick={() => void carregar()}>Tentar novamente</button></p>}
     {!dados && !erro && <p role="status">Carregando preparação…</p>}
@@ -55,8 +58,8 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
   const emCurso = useRef<Promise<boolean> | null>(null);
   const comando = useComando();
   const alterado = JSON.stringify(valores) !== confirmado;
-  const campos = dados.campos.filter(c => fluxoId ? c.grupo === "qualidade" : c.grupo !== "qualidade");
-  const pendencias = dados.pendencias.filter(p => fluxoId ? p.contribuicaoId === fluxoId : !p.contribuicaoId);
+  const campos = dados.campos.filter(c => campoPreparacaoAtivo(c.grupo, c.codigo) && (fluxoId ? c.grupo === "qualidade" : c.grupo !== "qualidade"));
+  const pendencias = dados.pendencias.filter(p => campoPreparacaoAtivo(p.grupo, p.campo) && (fluxoId ? p.contribuicaoId === fluxoId : !p.contribuicaoId));
   useEffect(() => { setValores(original); setConfirmado(JSON.stringify(original)); }, [dados, fluxoId]);
   async function salvar(): Promise<boolean> {
     if (emCurso.current) return emCurso.current;
@@ -65,9 +68,11 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
     const executar = async () => {
       setOcupado(true); setErro("");
       try {
+        const ativos = Object.fromEntries(Object.entries(valores).map(([grupo, itens]) => [grupo,
+          Object.fromEntries(Object.entries(itens).filter(([codigo]) => campoPreparacaoAtivo(grupo, codigo)))]));
         const resposta = fluxoId
-          ? await preparacaoEntregaApi.salvarQualidade(token, revisaoId, fluxoId, comando({ versaoEsperada: dados.revisaoVersao, dados: valores.qualidade ?? {} }))
-          : await preparacaoEntregaApi.salvarMetadados(token, revisaoId, comando({ versaoEsperada: dados.revisaoVersao, dados: valores }));
+          ? await preparacaoEntregaApi.salvarQualidade(token, revisaoId, fluxoId, comando({ versaoEsperada: dados.revisaoVersao, dados: ativos.qualidade ?? {} }))
+          : await preparacaoEntregaApi.salvarMetadados(token, revisaoId, comando({ versaoEsperada: dados.revisaoVersao, dados: ativos }));
         aoSalvar(resposta); setConfirmado(JSON.stringify(valores)); return true;
       } catch (e) { setErro(e instanceof Error ? e.message : "Não recebemos a confirmação do salvamento. Mantenha esta tela aberta e tente salvar novamente."); setConflito(e instanceof ErroTrabalho && e.status === 409); return false; }
       finally { setOcupado(false); emCurso.current = null; }
@@ -84,7 +89,7 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
     setValores(v => ({ ...v, [c.grupo]: { ...v[c.grupo], [c.codigo]: valor } }));
   }
   return <form onSubmit={e => { e.preventDefault(); void salvar(); }}>
-    {fluxoId && <p>Pedigree Matrix: notas de 1 a 5. Consulte os critérios da sua avaliação e justifique no comentário.</p>}
+    {fluxoId && <AjudaContextual sobre="notas de qualidade">Pedigree Matrix: notas de 1 a 5. Consulte os critérios da sua avaliação e justifique no comentário.</AjudaContextual>}
     <fieldset disabled={somenteLeitura || ocupado || conflito} className="mt-delivery-fields">
       <legend>{fluxoId ? "Avaliação da contribuição" : "Metadados do Inventário"}</legend>
       {campos.map(c => <div key={`${c.grupo}-${c.codigo}`} className="mt-delivery-field"><label htmlFor={`entrega-${c.grupo}-${c.codigo}`}>{c.rotulo}</label>
@@ -99,7 +104,7 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
     }}>Recarregar dados salvos</button>}
     {!somenteLeitura && <button className="mt-primary" disabled={ocupado || conflito || !alterado}>{ocupado ? "Salvando…" : fluxoId ? "Salvar qualidade" : "Salvar metadados"}</button>}
     <p role="status">{alterado ? "Há alterações ainda não salvas." : "Dados salvos."}</p>
-    {!!pendencias.length && <details><summary>{pendencias.length} campos pendentes para a entrega</summary><ul>{pendencias.map(p => <li key={`${p.grupo}-${p.campo}`}><a href={`#entrega-${p.grupo}-${p.campo}`}>{p.mensagem}</a></li>)}</ul></details>}
+    {!!pendencias.length && <><p>{pendencias.length} campos pendentes para a entrega</p><ul>{pendencias.map(p => <li key={`${p.grupo}-${p.campo}`}><a href={`#entrega-${p.grupo}-${p.campo}`}>{p.mensagem}</a></li>)}</ul></>}
     {!pendencias.length && <p>Preenchimento completo nesta seção.</p>}
   </form>;
 }

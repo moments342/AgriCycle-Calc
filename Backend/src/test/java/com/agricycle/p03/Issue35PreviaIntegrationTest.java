@@ -62,11 +62,11 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
             if (!dados.has(grupo)) dados.putObject(grupo);
             ((ObjectNode) dados.path(grupo)).put(campo.path("codigo").asText(), "decimal".equals(campo.path("tipo").asText()) ? "1" : "Fonte documentada na fixture");
         }
-        ((ObjectNode) dados.path("metadados")).put("fonte", "[Select]");
+        ((ObjectNode) dados.path("metadados")).put("coberturaGeografica", "[Select]");
         var salvo = putOk(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "dados", dados));
         assertThat(salvo.path("metadadosCompletos").asBoolean()).isFalse();
         assertThat(salvo.path("pendencias")).hasSize(1);
-        ((ObjectNode) dados.path("metadados")).put("fonte", "Caderno 2026");
+        ((ObjectNode) dados.path("metadados")).put("coberturaGeografica", "Mato Grosso");
         salvo = putOk(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "dados", dados));
         assertThat(salvo.path("metadadosCompletos").asBoolean()).isTrue();
         assertThat(salvo.path("qualidades")).isEmpty();
