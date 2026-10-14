@@ -4,7 +4,7 @@ Data de início: 13/10/2026. Spec: [#53](https://github.com/moments342/AgriCycle
 
 ## Escopo e execução
 
-O usuário autorizou a execução via `implement-spec`, começando pelo #54 e mantendo no máximo dois implementadores simultâneos. Cada ticket usa uma branch e um worktree isolados; as entregas verificadas serão reunidas em `codex/simplificacao-54-66`. O checkout principal e suas alterações locais preexistentes foram preservados na branch `main`.
+O usuário autorizou a execução via `implement-spec`, começando pelo #54 e mantendo no máximo dois implementadores simultâneos. Cada ticket usou uma branch e um worktree isolados; as treze entregas verificadas foram reunidas em `codex/simplificacao-54-66`. O checkout principal e suas alterações locais preexistentes foram preservados na branch `main`.
 
 A base local e `origin/main` foram conferidas em `07ca6fde1cd0cb76e6ab13754aec8a8e28f871fa`. Os corpos e estados dos tickets foram lidos no GitHub, e suas 21 dependências nativas foram conferidas por GraphQL. Todos estavam abertos e sem comentários nessa leitura inicial.
 
@@ -28,7 +28,7 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | #63 — PestLCI e resíduos | #54 | Integrado em `59dd40d` | [9 critérios e validações](issue-63.md); 113 HTTP focais distintos, união 11/11; frontend 141/build; browser 18 únicos e duas reconfirmações pós-conflito |
 | #64 — Cálculos anteriores | #54 | Integrado em `607cfd1` | [8 critérios e validações](issue-64.md); 31 backend distintos/união focal e package; frontend 141/build; browser 15/15, original e idempotência preservados |
 | #65 — preparação da entrega | #54 | Integrado em `fde8418` | [8 critérios e validações](issue-65.md); 26 HTTP/H2, frontend 141/build/package; browser 15/15, preservação de citações históricas após save sem reenvio |
-| #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Documentação integrada em `1ac0311`; percurso em implementação | [Fatia documental](issue-66-documentacao.md): 23 documentos, 122 links locais, 17 corpos históricos preservados. Comportamento e 24 critérios ainda em verificação |
+| #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Integrado em `6332d6a`; documentação em `1ac0311` | [11 critérios e validações](issue-66.md), [matriz dos 24 AC](matriz-fatores-personalizados.md#rastreabilidade-dos-24-critérios): backend 72/589, frontend 141/build, Chrome 156 distintos. [Fatia documental](issue-66-documentacao.md): 23 documentos, 122 links locais, 17 corpos históricos preservados |
 
 ## Baseline executado
 
@@ -42,10 +42,25 @@ Antes de integrar alterações de comportamento, foram executadas as suítes sob
 
 Os logs locais de baseline ficam em `.scratch/simplificacao-execucao/` no checkout principal. O primeiro lançamento de Maven recebeu `Acesso negado` no ambiente restrito; a repetição autorizada fora do sandbox concluiu os testes em H2.
 
+## Validação do conjunto integrado
+
+O #66 concluiu a união dos predecessores. As contagens abaixo são do run completo ou do conjunto de cenários distintos, sem somar rodadas focais ou repetir os casos já verdes. [O relatório](issue-66.md) registra as falhas red, as fixtures corrigidas, os comandos e os limites das provas.
+
+| Check final | Resultado |
+| --- | --- |
+| Backend, único Maven `clean package` | 72 suítes, 589 testes; zero falhas, erros ou ignorados; pacote gerado |
+| Frontend, `npm test -- --run` | 28 arquivos, 141 testes aprovados |
+| Frontend, `npm run build` | TypeScript e Vite concluídos; aviso preexistente de chunk acima de 500 kB |
+| Chrome real | 156 cenários distintos: 27 próprios #66, nove pH #54 e 120 regressões; 52 em cada largura |
+| Documentação corrente | 23 documentos, 122 links locais válidos, 17 corpos históricos preservados; oito conceitos novos no glossário |
+| Serviços descartáveis | Sessões encerradas e zero listeners nas portas 18081/15173, reconferido pela coordenação |
+
+O backend permaneceu estável depois do run completo. O ajuste posterior do editor de pH foi validado no frontend e navegador; as alterações seguintes foram em fixtures e documentação. Os 24 critérios globais têm rastreabilidade individual na matriz. Novos percursos com e sem Talhões, rascunho migrado, cópia, contexto, somente leitura e resultado oficial já existente foram exercitados no alcance descrito no relatório.
+
 ## Contratos e limites
 
 Maven e o inicializador backend do Playwright não podem compilar/testar simultaneamente no mesmo worktree: ambos usam `Backend/target`. Cada rodada é sequencial dentro do worktree; as portas E2E 18081 e 15173 ficam reservadas a um implementador por vez. As contagens efetivas de suítes e testes são conferidas além do exit code.
 
-O #54 reserva Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; a compatibilidade das famílias ainda não convertidas será verificada em cada entrega. As futuras fatias devem reutilizar a resolução efetiva e a ajuda contextual, preservando as exceções de zero e as referências congeladas.
+O #54 reservou Documento agrícola 11 e contexto da Revisão 2. A fundação separa modo, seleção e valores guardados; as famílias foram convertidas incrementalmente, com resolução efetiva e ajuda contextual comuns. Dados necessários sem referência ficam separados dos backups, incluindo o pH acrescentado no #66. As exceções de zero e as referências congeladas permanecem nos contratos das respectivas famílias.
 
-As entregas integradas acima têm seus próprios critérios e evidências. O conjunto ainda aguarda os demais tickets, a verificação dos 24 critérios globais e a revisão final. H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível. Não houve push, deploy, PR, fechamento de issues ou alteração do quadro externo nesta execução.
+As treze entregas e os 24 critérios globais estão integrados e verificados no alcance declarado. A revisão independente de Standards e Spec é a próxima etapa. H2 não certifica PostgreSQL nativo; exportação PDF/ICV continua indisponível. Não houve push, deploy, PR, fechamento de issues ou alteração do quadro externo nesta execução.
