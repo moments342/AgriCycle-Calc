@@ -26,9 +26,9 @@ Esta tabela registra integração local, não fechamento ou publicação no trac
 | #61 — queima | #54 | Integrado em `7e3fb01` | [8 critérios e validações](issue-61.md); full 556/557, literal legado corrigido/focal 41/41, união 9/9 e package; frontend 141/build; browser 18/18 |
 | #62 — operações e combustíveis | #54 | Integrado em `fc651cd` | [8 critérios e validações](issue-62.md); união 102 HTTP, duas expectativas corrigidas e focal 26/26; frontend 141/build/package; browser 24 cenários distintos nas três larguras |
 | #63 — PestLCI e resíduos | #54 | Integrado em `59dd40d` | [9 critérios e validações](issue-63.md); 113 HTTP focais distintos, união 11/11; frontend 141/build; browser 18 únicos e duas reconfirmações pós-conflito |
-| #64 — Cálculos anteriores | #54 | Em implementação isolada | Pendente |
+| #64 — Cálculos anteriores | #54 | Integrado em `607cfd1` | [8 critérios e validações](issue-64.md); 31 backend distintos/união focal e package; frontend 141/build; browser 15/15, original e idempotência preservados |
 | #65 — preparação da entrega | #54 | Integrado em `fde8418` | [8 critérios e validações](issue-65.md); 26 HTTP/H2, frontend 141/build/package; browser 15/15, preservação de citações históricas após save sem reenvio |
-| #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Aguardando predecessores | Pendente |
+| #66 — percurso integrado | #55, #57, #59, #60, #61, #62, #63, #64, #65 | Em implementação isolada: percurso e documentação | Pendente |
 
 ## Baseline executado
 

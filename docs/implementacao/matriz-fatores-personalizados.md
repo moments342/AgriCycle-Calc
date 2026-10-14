@@ -1,6 +1,6 @@
 # Matriz comum de fatores e dados agrícolas
 
-13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Famílias e percursos integrados: **pH (#54), solo/clima/nitrogênio (#55), produção (#56), aplicações/CO₂ fóssil (#57), erosão/fósforo (#58), análises de metais (#59), taxa externa LUC (#60), ocorrência de queima (#61), operações/combustível (#62), PestLCI/resíduos (#63) e preparação/qualidade (#65)**. As linhas dos demais percursos registram contratos existentes e pontos de extensão; não declaram sua implementação antes da entrega correspondente.
+13/10/2026. Fonte de produto: [spec aprovada](../specs/simplificacao-preenchimento-fatores-personalizados.md). Famílias e percursos integrados: **pH (#54), solo/clima/nitrogênio (#55), produção (#56), aplicações/CO₂ fóssil (#57), erosão/fósforo (#58), análises de metais (#59), taxa externa LUC (#60), ocorrência de queima (#61), operações/combustível (#62), PestLCI/resíduos (#63), Cálculos anteriores (#64) e preparação/qualidade (#65)**. A verificação transversal dos 24 critérios da spec pertence à entrega #66.
 
 ## Contrato e extensão
 
