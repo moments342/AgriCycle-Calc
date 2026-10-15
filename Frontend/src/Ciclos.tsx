@@ -18,7 +18,7 @@ import type { DestinoRequisito } from "./ciclosApi";
 import { ResiduosCicloForm, ResumoResiduos, AjudaConsultaResiduos } from "./ResiduosCiclo";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { PhPersonalizado, PhResumo, resolverPh } from "./PhFatores";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CampoDecimal } from "./CampoDecimal";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
@@ -199,14 +199,14 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       confirmado={documentoConfirmado}
       onDestino={irAoRequisito} onFechar={fecharConsulta} />
     <div className="mt-cycle-layout"><div className="mt-cycle-guide">
-      <nav aria-label="Preenchimento do Ciclo"><div className="mt-factor-heading"><p>Percurso do Ciclo</p><AjudaContextual sobre="percurso do Ciclo">O progresso depende dos dados salvos. Visitar uma seção não a conclui. Você pode retomar cada parte; salvar preserva o rascunho sem executar cálculos.</AjudaContextual></div>{percurso.map((p, i) => <button key={p.id} aria-current={grupo === p.id ? "step" : undefined} onClick={() => void navegar(p.id === "PARAMETROS" ? secaoAmbiental(ultimoGrupoAmbiental.current) : p.id)}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><strong>{p.nome}</strong></button>)}</nav>
+      <nav aria-label="Preenchimento do Ciclo"><div className="mt-factor-heading"><p>Percurso do Ciclo</p></div>{percurso.map((p, i) => <button key={p.id} aria-current={grupo === p.id ? "step" : undefined} onClick={() => void navegar(p.id === "PARAMETROS" ? secaoAmbiental(ultimoGrupoAmbiental.current) : p.id)}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><strong>{p.nome}</strong></button>)}</nav>
       <details className="mt-cycle-scope"><summary>Contexto do Ciclo</summary><h3>{contexto.fazenda.nome}</h3><p>{inventario.nome} · Revisão {inventario.revisao.numero}</p>
         <p>{inventario.revisao.modoTerritorial === "COM_TALHOES" ? `${documento.talhaoIds.length} Talhões no Ciclo` : "Sem Talhões"}</p>
         <p>{contexto.fazenda.regiao.nome}</p>
         {confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p className="mt-cycle-territory">Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
         </details>
     </div><div className="mt-cycle-content">
-    <div className="mt-cycle-screen-head"><div><div className="mt-factor-heading"><h2 ref={tituloSecao} tabIndex={-1}>{percurso[passo].titulo}</h2>{grupo === "CULTURA" && <AjudaContextual sobre="Perfil produtivo"><span>Informe uma única cultura, o período e sua área. Outra cultura exige outro Ciclo.</span><span>Produção é o total colhido em kg ou t; produtividade é por hectare. Multiplique a produtividade pela área correspondente antes de preencher. Exemplo: 7.000 kg/ha × 10 ha = 70.000 kg = 70 t.</span><span>Trocar a unidade não converte o número. No modo distribuído, informe cada Talhão e declare onde não houve colheita. A massa fresca é declarada em Produção e carbono.</span></AjudaContextual>}{grupo !== "CULTURA" && grupo !== "PARAMETROS" && <AjudaContextual sobre={percurso[passo].nome}>{percurso[passo].descricao} As pendências e ações continuam visíveis nesta seção.</AjudaContextual>}</div></div><span>{passo + 1} de {percurso.length}</span></div>
+    <div className="mt-cycle-screen-head"><div><div className="mt-factor-heading"><h2 ref={tituloSecao} tabIndex={-1}>{percurso[passo].titulo}</h2>{grupo === "CULTURA" && <AjudaContextual sobre="Perfil produtivo">Use um Ciclo por cultura. Para registrar outra cultura, crie outro Ciclo.</AjudaContextual>}</div></div><span>{passo + 1} de {percurso.length}</span></div>
     {secao === "CONCLUSAO" && <ResumoRequisitosCiclo ciclo={confirmado} contexto={contexto} consulta={consultaRequisitos} confirmado={documentoConfirmado}
       somenteLeitura={somenteLeitura} ocupado={conclusaoPendente} onDestino={completarRequisito} onConsulta={() => setConsultaAberta(true)} />}
     {grupo === "ETAPAS" && <nav className="mt-cycle-manejo" aria-label="Manejo do Ciclo">{manejos.map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "page" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>}
@@ -226,7 +226,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
         <Producao documento={documento} inventario={inventario} alterar={alterar} totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} />
         <OcupacaoCiclo token={token} cicloId={inicial.id} documento={documento} inventario={inventario} alterar={alterar} /></section></>}
       {grupo === "PARAMETROS" && <><legend>Parâmetros ambientais</legend>
-        <div className="mt-factor-heading"><strong>Parâmetros deste Ciclo</strong><AjudaContextual sobre="Parâmetros ambientais">Confira um parâmetro por vez. Os demais valores e referências continuam disponíveis para consulta. Dados necessários sem referência permanecem visíveis.</AjudaContextual></div>
+        <div className="mt-factor-heading"><strong>Parâmetros deste Ciclo</strong></div>
         <details className="mt-environment-navigation"><summary>Grupos ambientais <span>{indiceAmbiental + 1} de {gruposAmbientais.length} · {gruposAmbientais[indiceAmbiental].nome}</span></summary>
         <nav className="mt-environment-index" aria-label="Grupos ambientais">{gruposAmbientais.map((g, i) => {
           const pendencias = confirmado.pendencias.filter(p => localizarPendencia(p, confirmado).destino.secao.startsWith("PARAMETROS") && grupoAmbientalDoCampo(p.campo) === g.id).length;
@@ -299,8 +299,9 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   </section></ContextoLeituraAgricola.Provider>;
 }
 
-function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel, campo }: { campo?: string; rotulo: string; valor: string; opcoes: Record<string, string>; onChange: (v: string) => void; rotuloVisivel?: string }) {
+function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel, campo, ajuda }: { campo?: string; rotulo: string; valor: string; opcoes: Record<string, string>; onChange: (v: string) => void; rotuloVisivel?: string; ajuda?: ReactNode }) {
   const id = useRef(crypto.randomUUID());
+  if (ajuda) return <div className="mt-select-field"><div className="mt-factor-heading"><label id={id.current} htmlFor={`${id.current}-select`}>{rotuloVisivel ?? rotulo}</label>{ajuda}</div><SelectAgricola id={`${id.current}-select`} data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</SelectAgricola></div>;
   return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><SelectAgricola data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</SelectAgricola></label>;
 }
 function unidadeHumana(unidade: string) {
@@ -338,7 +339,7 @@ function CampoContextoMedida({ contexto, definicao, alterar }: { contexto: Conte
   const medida = contexto[definicao.campo] ?? medidaVazia(definicao.unidade);
   function alterarMedida(proximo: Medida) { alterar({ ...contexto, [definicao.campo]: proximo }); }
   return <div className="mt-cycle-context-field">
-    <div className="mt-factor-heading"><strong>{definicao.rotulo}</strong><AjudaContextual sobre={definicao.rotulo}>{definicao.ajuda || "Informe valor e unidade quando este dado for exigido. Zero deve ser declarado; deixar vazio mantém a pendência. Medidas extensivas positivas não são replicadas entre Talhões."}</AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>{definicao.rotulo}</strong><AjudaContextual sobre={definicao.rotulo}>{definicao.ajuda || "Informe valor e unidade. Zero é um valor declarado; vazio mantém a pendência. Distribua as quantidades entre os Talhões, sem repetir o total."}</AjudaContextual></div>
     <CampoMedida campo={definicao.campo} rotulo={`${definicao.rotulo} (${unidadeHumana(medida.unidade)})`} medida={medida} unidadeCompacta unidadesPermitidas={definicao.unidades.length > 1 ? definicao.unidades : undefined}
       pendente={!!contexto[definicao.campo]} maximo={medida.unidade === "%" ? 100 : medida.unidade === "fracao" ? 1 : undefined} onChange={alterarMedida} />
   </div>;
@@ -348,7 +349,7 @@ const tiposSoloOrganico: Record<string, string> = { "": "Não informar solo org�
 const tiposResiduoQueimado: Record<string, string> = { "": "Não informar resíduo", WHEAT_RESIDUES: "Resíduos de trigo", MAIZE_RESIDUES: "Resíduos de milho", RICE_RESIDUES: "Resíduos de arroz", SUGARCANE: "Cana-de-açúcar", OTHER_CROPS: "Outras culturas" };
 function CampoContextoTexto({ contexto, campo, rotulo, opcoes, alterar }: { contexto: ContextoAmbientalCiclo; campo: "tipoSoloOrganico" | "tipoResiduoQueimado"; rotulo: string; opcoes: Record<string, string>; alterar: (proximo: ContextoAmbientalCiclo) => void }) {
   const valor = contexto[campo] ?? "";
-  return <div className="mt-cycle-context-field"><Selecao campo={campo} rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => alterar({ ...contexto, [campo]: proximo || undefined })} /><AjudaContextual sobre={rotulo}>O tipo de solo orgânico é necessário quando sua área é positiva. A área global positiva não pode ser replicada entre Talhões.</AjudaContextual></div>;
+  return <div className="mt-cycle-context-field"><Selecao campo={campo} rotulo={rotulo} valor={valor} opcoes={opcoes} onChange={proximo => alterar({ ...contexto, [campo]: proximo || undefined })} ajuda={<AjudaContextual sobre={rotulo}>Selecione o tipo de solo orgânico quando houver área desse solo. No modo distribuído, informe a área de cada Talhão.</AjudaContextual>} /></div>;
 }
 
 /** Formulário dos dados que pertencem ao Ciclo; chuva, argila e Corg seguem a Revisão/Talhão. */
@@ -367,8 +368,7 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
     return <EditorParametros parametros={parametros} ajuda="Escolha um dado para conferir valor e unidade. Campos vazios continuam pendentes quando exigidos pelo cálculo." />;
   }
   return <section className="mt-cycle-context" aria-label="Dados ambientais do Ciclo">
-    {!grupo && <h3>Dados ambientais do Ciclo</h3>}
-    <AjudaContextual sobre="Dados ambientais do Ciclo">Informe as medidas necessárias com valor e unidade. Campos vazios continuam pendentes quando exigidos pelo cálculo.</AjudaContextual>
+    <div className="mt-factor-heading"><h3>Dados ambientais do Ciclo</h3><AjudaContextual sobre="Dados ambientais do Ciclo">Informe valor e unidade dos dados necessários. Deixar vazio mantém a pendência.</AjudaContextual></div>
     <ProducaoFatores ambiente={contexto} carbono={contextoCarbono} contexto={contextoReferencia} culturaCodigo={culturaCodigo} alterar={alterar} alterarCarbono={alterarCarbono} />
     <div className="mt-form-grid">
       {definicoesMedidaContexto.filter(d => d.campo !== "areaQueimadaHa" && d.campo !== "fracaoMateriaSecaManual" && (!grupo || grupoAmbientalDoCampo(d.campo) === grupo)).map(definicao => definicao.campo === "fracaoAreaRenovadaAnualmente" ? <RenovacaoFatores key={definicao.campo} contexto={contexto} alterar={alterar}/> : <CampoContextoMedida key={definicao.campo} contexto={contexto} definicao={definicao} alterar={alterar} />)}
@@ -380,7 +380,7 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
 
 function CampoTextoCarbono({ campo, rotulo, valor, obrigatorio, maxLength = 400, onChange }: { campo?: string; rotulo: string; valor?: string; obrigatorio?: boolean; maxLength?: number; onChange: (valor: string) => void }) {
   const id = useId(), ausente = obrigatorio && !valor?.trim();
-  return <div><label htmlFor={id}>{rotulo}<InputAgricola id={id} data-requisito-campo={campo} maxLength={maxLength} required={obrigatorio} value={valor ?? ""} aria-invalid={ausente || undefined} aria-describedby={ausente ? `${id}-erro` : undefined} onChange={e => onChange(e.target.value)} /></label>{ausente && <small id={`${id}-erro`} className="mt-field-error">Informe {rotulo.toLowerCase()} para uma taxa positiva.</small>}</div>;
+  return <div className="mt-text-field"><label htmlFor={id}>{rotulo}<InputAgricola id={id} data-requisito-campo={campo} maxLength={maxLength} required={obrigatorio} value={valor ?? ""} aria-invalid={ausente || undefined} aria-describedby={ausente ? `${id}-erro` : undefined} onChange={e => onChange(e.target.value)} /></label>{ausente && <small id={`${id}-erro`} className="mt-field-error">Informe {rotulo.toLowerCase()} para uma taxa positiva.</small>}</div>;
 }
 
 function medidaPositiva(medida: Medida) {
@@ -402,12 +402,12 @@ export function ContextoCarbonoCicloForm({ contexto, alterar, grupo }: { grupo?:
   const taxa = contexto.lucBrluc?.taxa ?? medidaVazia("tCO2/ha/ano");
   const lucPositivo = medidaPositiva(taxa);
   return <section className="mt-cycle-carbon" aria-label="Dados de Carbono do Ciclo">
-    {grupo !== "LUC" && <><div className="mt-factor-heading"><h3>Carbono da matéria seca</h3><AjudaContextual sobre="Fração de carbono da matéria seca">Zero retorna ao padrão metodológico 0,475. A produção e a matéria seca são declaradas no bloco Produção e carbono.</AjudaContextual></div><CampoDecimal nome="Fração de carbono da matéria seca" campo="fracaoCarbonoMateriaSeca" valor={contexto.fracaoCarbonoMateriaSeca?.valor} unidade={contexto.fracaoCarbonoMateriaSeca?.unidade || "fracao"} maximo={contexto.fracaoCarbonoMateriaSeca?.unidade === "%" ? 100 : 1} pendente={!!contexto.fracaoCarbonoMateriaSeca} alterar={valor => alterar({ ...contexto, fracaoCarbonoMateriaSeca: { ...(contexto.fracaoCarbonoMateriaSeca ?? medidaVazia("fracao")), valor } })} /></>}
-    {grupo !== "PRODUCAO" && <section aria-label="Mudança de uso da terra"><div className="mt-factor-heading"><h4>Mudança de uso da terra · BRLUC</h4><AjudaContextual sobre="Taxa externa de mudança de uso da terra"><span>Informe a taxa externa anual. O sistema não estima a taxa pela região nem a reparte pelos dias do Ciclo.</span><span>Zero é válido e dispensa período, produto e geografia. Taxa vazia permanece pendente e não equivale a zero. Taxa positiva exige esses dados para interpretar o valor, sem citação bibliográfica.</span><span>Use vírgula ou ponto, sem separador de milhares, com até {taxa.escala} casas decimais. Área e produção são as medidas reais do mesmo Ciclo.</span></AjudaContextual></div>
+    {grupo !== "LUC" && <><div className="mt-factor-heading"><h3>Carbono da matéria seca</h3><AjudaContextual sobre="Fração de carbono da matéria seca">Zero usa o padrão de 0,475. Informe produção e matéria seca em Produção e carbono.</AjudaContextual></div><CampoDecimal nome="Fração de carbono da matéria seca" campo="fracaoCarbonoMateriaSeca" valor={contexto.fracaoCarbonoMateriaSeca?.valor} unidade={contexto.fracaoCarbonoMateriaSeca?.unidade || "fracao"} maximo={contexto.fracaoCarbonoMateriaSeca?.unidade === "%" ? 100 : 1} pendente={!!contexto.fracaoCarbonoMateriaSeca} alterar={valor => alterar({ ...contexto, fracaoCarbonoMateriaSeca: { ...(contexto.fracaoCarbonoMateriaSeca ?? medidaVazia("fracao")), valor } })} /></>}
+    {grupo !== "PRODUCAO" && <section aria-label="Mudança de uso da terra"><div className="mt-factor-heading"><h4>Mudança de uso da terra · BRLUC</h4><AjudaContextual sobre="Taxa externa de mudança de uso da terra">Informe a taxa anual obtida externamente. Zero é válido; vazio fica pendente. Para taxa positiva, informe período, produto e localização. O valor não é dividido pelos dias do Ciclo.</AjudaContextual></div>
       <p>Base anual integral · sem rateio pela duração do Ciclo.</p>
       <fieldset disabled={somenteLeitura}><legend className="mt-sr-only">Dados da taxa externa de mudança de uso da terra</legend>
       <div className="mt-form-grid">
-        <div className="mt-cycle-context-field"><CampoDecimal campo="lucBrluc.taxa" nome="Taxa anual de LUC (tCO₂/ha/ano)" valor={taxa.valor} escala={taxa.escala} unidade="tCO₂/ha/ano" pendente obrigatorio recolherInstrucao mensagemAusente="Informe a taxa externa anual; ausência não equivale a zero." alterar={valor => atualizarLucBrluc(contexto, alterar, "taxa", { ...taxa, valor })} /></div>
+        <CampoDecimal campo="lucBrluc.taxa" nome="Taxa anual de LUC (tCO₂/ha/ano)" valor={taxa.valor} escala={taxa.escala} unidade="tCO₂/ha/ano" pendente obrigatorio recolherInstrucao mensagemAusente="Informe a taxa externa anual; ausência não equivale a zero." alterar={valor => atualizarLucBrluc(contexto, alterar, "taxa", { ...taxa, valor })} />
         <CampoTextoCarbono campo="lucBrluc.periodoBrluc" rotulo="Período de referência BRLUC" maxLength={120} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.periodoBrluc}
           onChange={periodoBrluc => atualizarLucBrluc(contexto, alterar, "periodoBrluc", periodoBrluc)} />
         <CampoTextoCarbono campo="lucBrluc.produtoAgricola" rotulo="Produto agrícola da referência LUC" maxLength={160} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.produtoAgricola}
@@ -434,7 +434,7 @@ function Producao({ documento, inventario, alterar, totalConfirmado }: { documen
     alterar({ ...documento, producao: { valor: "", unidade: "t", escala: 6 }, producaoTerritorial: { modo: troca, parcelas: troca === "DISTRIBUIDA" ? documento.talhaoIds.map(vazia) : [] } });
     setTroca(null);
   }
-  return <><div className="mt-factor-heading"><h4>{modo === "CONSOLIDADA" ? "Produção total colhida no Ciclo" : "Produção total colhida por Talhão"}</h4><AjudaContextual sobre="produção total colhida">Informe a produção total em kg ou t. Produtividade por hectare deve ser multiplicada pela área correspondente.</AjudaContextual></div><span className="mt-sr-only" id={ajudaId}>Produção total colhida em kg ou t.</span>
+  return <><div className="mt-factor-heading"><h4>{modo === "CONSOLIDADA" ? "Produção total colhida no Ciclo" : "Produção total colhida por Talhão"}</h4><AjudaContextual sobre="produção total colhida">Informe o total colhido em kg ou t. Se tiver produtividade por hectare, multiplique pela área.</AjudaContextual></div><span className="mt-sr-only" id={ajudaId}>Produção total colhida em kg ou t.</span>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <Selecao rotulo="Fonte da produção" valor={modo} opcoes={{ CONSOLIDADA: "Valor consolidado do Ciclo", DISTRIBUIDA: "Distribuída nos Talhões" }} onChange={v => { if (v !== modo) setTroca(v as ModoFonte); }} />}
     {modo === "CONSOLIDADA" ? <div className="mt-form-grid"><CampoMedida positivo campo="producao" rotulo="Produção colhida" descricaoId={ajudaId} medida={documento.producao} onChange={producao => alterar({ ...documento, producao })} unidadesPermitidas={["t", "kg"]} unidadeCompacta /></div>
       : <section aria-label="Produção por Talhão" data-requisito-campo="producao" tabIndex={-1}><p>O total soma a produção informada em cada Talhão. Declare também onde não houve colheita.</p>
@@ -473,7 +473,7 @@ function AreasTerritoriais({ documento, contexto, alterar }: { documento: Docume
         recortes: e.recortes?.filter(r => r.talhaoId !== remover) })) });
     setRemover(null);
   }
-  return <section data-requisito-campo="areasTalhoes" tabIndex={-1} className="mt-area-distribution"><div className="mt-factor-heading"><h3>Talhões participantes</h3><AjudaContextual sobre="áreas dos Talhões">Distribua a área do Ciclo nos recortes ocupados. A soma deve coincidir exatamente com a área informada acima. Os valores não são rateados automaticamente.</AjudaContextual></div>
+  return <section data-requisito-campo="areasTalhoes" tabIndex={-1} className="mt-area-distribution"><div className="mt-factor-heading"><h3>Talhões participantes</h3><AjudaContextual sobre="áreas dos Talhões">Informe a área ocupada em cada Talhão. A soma deve ser igual à área do Ciclo; a distribuição é manual.</AjudaContextual></div>
     <div className="mt-form-grid">{talhoes.map(t => <div data-talhao-id={t.id} key={t.id} className="mt-area-parcel">
       <div className="mt-territory-options"><label><InputAgricola type="checkbox" disabled={!contexto.talhoes.some(atual => atual.id === t.id)} checked={documento.talhaoIds.includes(t.id)} onChange={e => selecionar(t.id, e.target.checked)} />{t.nome}</label></div>
       {t.area && <small>Área disponível: {t.area.replace(".", ",")} ha</small>}

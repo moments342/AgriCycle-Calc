@@ -94,12 +94,12 @@ export function textoBloqueio(codigo: string) {
 export function ConclusaoCiclo({ controle, onCorrigir, requisitos }: { controle: ControleConclusaoCiclo; onCorrigir: (destino: DestinoRequisito) => void; requisitos?: React.ReactNode }) {
   const { aberto, ocupado, erro, erroValidacao, conflito, ciclo, preparar, confirmar, fechar, acionador } = controle;
   const pendencias = erroValidacao && ciclo ? ciclo.pendencias.map(p => localizarPendencia(p, ciclo)) : [];
-  return <div className="mt-conclusion"><div className="mt-factor-heading"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button><AjudaContextual sobre="conclusão do Ciclo">Concluir valida o documento e tenta executar os cálculos aplicáveis. Um Ciclo concluído pode ter resultados pendentes. Salvar o rascunho preserva os dados, sem calcular.</AjudaContextual></div>
+  return <div className="mt-conclusion"><div className="mt-factor-heading"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button></div>
     {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
     {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar} retornarFoco={() => acionador.current}>
       <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {ciclo.documento.area.valor} ha · {(ciclo.producaoTotal ?? ciclo.documento.producao).valor} {(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas.</p>
-      <p>Depois da conclusão, os dados ficarão disponíveis apenas para consulta. A prévia mostrará os resultados obtidos e os cálculos que ainda precisam de dados ou de outros resultados.</p>
-      <p>Concluir o Ciclo não finaliza o Inventário. Para completar dados depois, volte aos Ciclos e use Reabrir. Para revisar agora, use os atalhos abaixo ou Voltar ao preenchimento.</p>
+      <p>Concluir confere os dados e tenta calcular. A prévia mostrará os resultados obtidos e os cálculos que ainda precisam de dados ou de outros resultados. Salvar o rascunho não executa cálculos.</p>
+      <p>Os dados ficarão disponíveis apenas para consulta. Para completar depois, volte aos Ciclos e use Reabrir. Concluir o Ciclo não finaliza o Inventário.</p>
       {requisitos}
       {erro && <div role="alert" className="mt-error">{pendencias.length ? <><p>O Ciclo continua em rascunho. Confira os campos indicados e tente concluir novamente.</p>
         <ul className="mt-validation-list">{pendencias.map((p, i) => <li key={`${p.campo}-${i}`}><strong>{p.rotulo}</strong><p>{p.mensagem}</p>
@@ -127,7 +127,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
   async function sair() { if (!salvarPendente.current || await salvarPendente.current()) onVoltar(); }
-  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Resultados preservados na finalização desta Revisão." : "Resultados atuais dos Ciclos concluídos. Esta prévia ainda não é um resultado oficial."} Os filtros e a consulta não executam cálculos. Confira os bloqueios visíveis antes de finalizar.</AjudaContextual></div></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Resultados oficiais preservados nesta Revisão." : "Prévia dos resultados atuais dos Ciclos concluídos. Confira os bloqueios antes de finalizar."}</AjudaContextual></div></div><button onClick={() => void sair()}>Voltar aos Ciclos</button></div>
     {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Exportação indisponível nesta versão.{registro.preparacaoEntrega.pendencias.some(p => campoPreparacaoAtivo(p.grupo, p.campo)) && " Há campos de metadados ou qualidade pendentes na Revisão finalizada."}</p></div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
     {!dados && !erro && <p role="status">Carregando prévia…</p>}
@@ -139,7 +139,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
       </div>}
       <ResumoPrevia dados={dados} nomesMotor={nomesMotor} />
       {!!dados.orientacoes?.length && <p>Complete as entradas agrícolas nos Ciclos para obter contribuições atuais. Você pode continuar salvando e concluir declarações completas.</p>}
-      <button onClick={async () => { if (!salvarPendente.current || await salvarPendente.current()) { setQualidade(!qualidade); void carregar(); } }}>{qualidade ? "Fechar avaliação de qualidade" : finalizada ? "Consultar qualidade dos fluxos" : "Avaliar qualidade dos fluxos"}</button>
+      <div className="mt-actions mt-content-actions"><button onClick={async () => { if (!salvarPendente.current || await salvarPendente.current()) { setQualidade(!qualidade); void carregar(); } }}>{qualidade ? "Fechar avaliação de qualidade" : finalizada ? "Consultar qualidade dos fluxos" : "Avaliar qualidade dos fluxos"}</button></div>
       {qualidade && <PreparacaoEntrega token={token} revisaoId={revisaoId} finalizada={finalizada} somenteLeitura={somenteLeitura} fluxos={dados.contribuicoes}
         rotulosFluxos={Object.fromEntries(dados.contribuicoes.map(c => [c.id, `${c.substancia} · ${nomeProduto(dados, c.produtoReferencia ?? "")} · Ciclo ${dados.resumoCiclos.find(item => item.id === c.cicloId)?.numero} · ${c.quantidadeAbsoluta.toLocaleString("pt-BR")} ${c.unidade}`]))}
         guardarSaida={salvar => { salvarPendente.current = salvar; guardarSaida(salvar); }} />}

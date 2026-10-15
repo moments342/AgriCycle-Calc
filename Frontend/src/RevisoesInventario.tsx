@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AjudaContextual } from "./AjudaContextual";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho, trabalhoApi, type Inventario, type ContextoInventario } from "./trabalhoApi";
 import { estadosRevisao, revisoesApi, type Prontidao, type PreparacaoNovaRevisao, type Revisao } from "./revisoesApi";
@@ -100,20 +99,20 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
     <form onSubmit={confirmar}>
       {ocupado && <p role="status">Conferindo a Revisão…</p>}
       {acao === "finalizar" && pronta && <>
-        <p>A Revisão {revisao?.numero} será preservada como Resultado oficial. Correções posteriores serão feitas em outro rascunho.</p>
-        <AjudaContextual sobre="finalização do Inventário">A conferência usa os Ciclos, cálculos e contribuições atuais. Finalizar preserva o Resultado oficial e não executa motores novamente; a preparação não gera arquivos de exportação.</AjudaContextual>
+        <p>A Revisão {revisao?.numero} será preservada como Resultado oficial, sem recalcular. Correções posteriores serão feitas em outro rascunho.</p>
+        <p>A geração de arquivos de exportação ainda não está disponível.</p>
         <ul className="mt-readiness">{pronta.checklist.map(c => <li key={c.codigo}><span className={c.atendido ? "mt-ready" : "mt-pending"}>{c.atendido ? "Conferido" : "Pendente"}</span><span>{c.mensagem}</span></li>)}</ul>
         {!!pronta.motivosPublicacao.length && <details><summary>Detalhar pendências</summary><ul>{pronta.motivosPublicacao.map(m => <li key={m}>{textoBloqueio(m)}</li>)}</ul></details>}
         {!pronta.preparacaoCompleta && <p className="mt-readonly">Há {pronta.pendenciasEntrega.length} campos de metadados ou qualidade pendentes. A exportação ficará indisponível; esses dados também serão congelados ao finalizar.</p>}
       </>}
       {acao === "descartar" && <p>A Revisão {revisao?.numero} sairá do trabalho corrente. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && <p>A Revisão {revisao?.numero} voltará ao trabalho corrente com o mesmo conteúdo e número.</p>}
-      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente com o contexto e os catálogos preservados na original. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><AjudaContextual sobre="correção do Inventário">A adoção de cadastros ou referências atuais é uma ação explícita em Escopo e contexto. Copiar conserva as personalizações e não copia resultados como atuais.</AjudaContextual></>}
+      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente, incluindo as personalizações, com o contexto e os catálogos preservados na original. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><p>Para adotar cadastros ou referências atuais, use Escopo e contexto.</p></>}
       {acao === "novo" && <><p>Como ainda não há uma Revisão oficial, a nova Revisão começará vazia. Preencha os dados para prepará-la.</p>
         <fieldset disabled={ocupado || incerta} className="mt-new-revision"><label>Data inicial da nova Revisão<input type="date" required value={preparacao.dataInicial} onChange={e => setPreparacao(p => ({ ...p, dataInicial: e.target.value }))} /></label>
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>
           <label>Organização territorial<select value={preparacao.modoTerritorial} onChange={e => setPreparacao(p => ({ ...p, modoTerritorial: e.target.value as PreparacaoNovaRevisao["modoTerritorial"], talhaoIds: [] }))}><option value="SEM_TALHOES">Sem Talhões</option><option value="COM_TALHOES">Com Talhões</option></select></label>
-          {preparacao.modoTerritorial === "COM_TALHOES" && <div>{contexto?.talhoes.length ? contexto.talhoes.map(t => <label key={t.id}><input type="checkbox" checked={preparacao.talhaoIds.includes(t.id)} onChange={e => setPreparacao(p => ({ ...p, talhaoIds: e.target.checked ? [...p.talhaoIds, t.id] : p.talhaoIds.filter(id => id !== t.id) }))} />{t.nome}</label>) : <p>Cadastre Talhões na Fazenda antes de usar este modo.</p>}</div>}
+          {preparacao.modoTerritorial === "COM_TALHOES" && <div>{contexto?.talhoes.length ? contexto.talhoes.map(t => <label className="mt-check" key={t.id}><input type="checkbox" checked={preparacao.talhaoIds.includes(t.id)} onChange={e => setPreparacao(p => ({ ...p, talhaoIds: e.target.checked ? [...p.talhaoIds, t.id] : p.talhaoIds.filter(id => id !== t.id) }))} />{t.nome}</label>) : <p>Cadastre Talhões na Fazenda antes de usar este modo.</p>}</div>}
           <label>Condição climática<select value={preparacao.condicaoClimatica ?? ""} onChange={e => setPreparacao(p => ({ ...p, condicaoClimatica: (e.target.value || null) as PreparacaoNovaRevisao["condicaoClimatica"] }))}><option value="">Confirmar quando necessário</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option></select></label>
         </fieldset></>}
       {erro && <p role="alert" className="mt-error">{erro}</p>}

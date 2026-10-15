@@ -38,11 +38,7 @@ export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, 
   function mudar(patch: Partial<ReturnType<typeof modoPh>>) { alterar({ ...solo, personalizacao: { ...modo, camposConvertidos: modo.camposConvertidos ?? ["ph"], ...patch } }); }
   function selecionar(valor: boolean) { mudar({ campos: valor ? [...new Set([...modo.campos, "ph"])] : modo.campos.filter(c => c !== "ph") }); }
   return <section className="mt-area-distribution mt-factor-block" role="region" aria-label={`Fatores ${escopo}`}>
-    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}>
-      <span>A precedência do pH é: Etapa, Talhão aplicável, Revisão e referência regional. Desativar preserva a seleção e o número guardado. Apagar o número mantém a pendência até informar outro valor ou voltar ao automático.</span>
-      <span>Origem herdada: {referencia.origem}. {referencia.fonte && `Referência preservada: ${referencia.fonte}.`}</span>
-      <span>Use vírgula ou ponto, sem separador de milhares. Ajustes de pH aceitam até seis casas decimais, entre zero e 14.</span>
-    </AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}><span>Informe pH de 0 a 14. A prioridade é Etapa, Talhão, Revisão e referência regional. Desligar guarda seu ajuste.</span><span>Origem: {referencia.origem}.{referencia.fonte && ` Referência: ${referencia.fonte}.`}</span></AjudaContextual></div>
     {somenteLeitura ? <p>{modo.ativo && selecionado ? `pH personalizado: ${solo?.ph || "pendente"}.` : "Consulta dos fatores preservados."}</p> : <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {!somenteLeitura && modo.ativo && <label className="mt-check"><input ref={selecao} type="checkbox" checked={selecionado} onChange={e => selecionar(e.target.checked)} />Personalizar pH</label>}
     {(ajuste || necessario) && <>

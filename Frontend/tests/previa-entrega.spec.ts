@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { conferirAjudasAlinhadas } from "./ajudas-layout";
 
 test.use({ hasTouch: true });
 
@@ -42,6 +43,7 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Referências", { exact: true })).toHaveCount(0);
   const ajuda = page.getByRole("button", { name: "Ajuda sobre preparação das entregas", exact: true });
+  await conferirAjudasAlinhadas(page);
   await ajuda.focus(); await ajuda.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: preparação das entregas", exact: true })).toContainText("produto de referência");
   await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
@@ -99,11 +101,9 @@ test("filtra contribuições, rastreia recortes e salva cinco notas sem alterar 
   await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toBeInViewport();
   await page.getByRole("button", { name: "Avaliar qualidade dos fluxos", exact: true }).click();
   await expect(page.getByLabel("Fonte do fluxo", { exact: true })).toHaveCount(0);
-  const ajudaQualidade = page.getByRole("button", { name: "Ajuda sobre qualidade dos fluxos", exact: true });
-  await ajudaQualidade.click();
-  await expect(page.getByRole("region", { name: "Ajuda: qualidade dos fluxos", exact: true })).toContainText("não são preenchidas automaticamente");
-  await ajudaQualidade.press("Escape");
+  await expect(page.getByRole("button", { name: "Ajuda sobre qualidade dos fluxos", exact: true })).toHaveCount(0);
   const pedigree = page.getByRole("button", { name: "Ajuda sobre notas de qualidade", exact: true });
+  await conferirAjudasAlinhadas(page);
   await pedigree.focus(); await pedigree.press("Space");
   await expect(page.getByRole("region", { name: "Ajuda: notas de qualidade", exact: true })).toContainText("1 a 5");
   await pedigree.press("Escape"); await expect(pedigree).toBeFocused();

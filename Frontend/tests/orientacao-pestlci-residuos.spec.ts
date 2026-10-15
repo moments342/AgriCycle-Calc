@@ -108,6 +108,12 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   await expect(resultado).toContainText("0,946020357668 kg/ha");
   await expect(resultado).toContainText("0,003553898779 kg/ha");
   await expect(resultado).toContainText("0,000045743553 kg/ha");
+  const fatores = resultado.locator("summary").filter({ hasText: "Fatores de distribuição de" });
+  await fatores.first().press("Enter");
+  await expect(fatores.first().locator("..").getByText("A soma deve ser 1.", { exact: false })).toBeVisible();
+  await expect(fatores.first().locator("..").locator("li")).toHaveCount(3);
+  await fatores.first().press("Space");
+  await expect(fatores.first().locator("..").locator("ul")).not.toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("pestlci-previa.png"), fullPage: true });
   expect(erros).toEqual([]);
@@ -133,10 +139,10 @@ test("orienta a segunda declaração livre e mantém destino sem projeção sepa
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const declaracoes = page.locator('[data-declaracao="RESIDUOS_SOLIDOS"]');
-  await declaracoes.getByRole("button", { name: "Ajuda sobre orientação dos resíduos sólidos", exact: true }).click();
-  await expect(declaracoes).toContainText("sem motor ou snapshot");
+  await expect(declaracoes.getByRole("button", { name: "Ajuda sobre orientação dos resíduos sólidos", exact: true })).toHaveCount(0);
+  await expect(declaracoes).toContainText("quantidades aplicadas ao solo são declaradas diretamente");
+  await declaracoes.getByText("Detalhes das declarações", { exact: true }).click();
   await expect(declaracoes).toContainText("cinco posições");
-  await declaracoes.getByRole("region", { name: "Ajuda: orientação dos resíduos sólidos", exact: true }).getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await declaracoes.getByRole("button", { name: "Preencher Tratamento ou destino do resíduo", exact: true }).click();
   await expect(segunda.getByLabel("Tratamento ou destino", { exact: true })).toBeFocused();
   await page.keyboard.type("Incorporação declarada");

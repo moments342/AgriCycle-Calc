@@ -78,7 +78,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await expect(ajuda).toBeFocused();
   const referencias = page.getByRole("button", { name: "Ajuda sobre fatores de referência da queima", exact: true });
   await referencias.click();
-  await expect(page.getByRole("region", { name: "Ajuda: fatores de referência da queima", exact: true })).toContainText("automaticamente");
+  await expect(page.getByRole("region", { name: "Ajuda: fatores de referência da queima", exact: true })).toContainText("Os fatores são automáticos");
   await referencias.press("Escape");
   expect(await (await request.get(caminho, { headers })).json()).toEqual(antes);
   expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual([]);
@@ -112,7 +112,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await expect(page.getByRole("status").filter({ hasText: "Somente leitura" })).toBeVisible();
   const consulta = page.getByRole("region", { name: "Resumo da queima", exact: true });
   await consulta.getByRole("button", { name: "Ajuda sobre consulta da queima", exact: true }).tap();
-  await expect(consulta).toContainText("não altera dados");
+  await expect(consulta).toContainText("A mesma queima fornece dados para biomassa, nitrato e N₂O");
   await consulta.screenshot({ path: testInfo.outputPath(`queima-consulta-${testInfo.project.name}.png`) });
   await consulta.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
@@ -197,9 +197,12 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Categoria dos fatores de emissão", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Ajuda sobre registro histórico da queima", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Ajuda: registro histórico da queima", exact: true })).toContainText("Medição de área anterior; Registro de resíduos anterior");
-  await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
+  const referencia = page.getByText("Ver referência da queima", { exact: true });
+  await referencia.press("Enter");
+  await expect(referencia.locator("..")).toContainText("Medição de área anterior; Registro de resíduos anterior");
+  await expect(referencia.locator("..").locator("p")).toBeVisible();
+  await referencia.press("Space");
+  await expect(referencia.locator("..").locator("p")).not.toBeVisible();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("massa seca");

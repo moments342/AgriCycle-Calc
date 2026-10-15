@@ -90,12 +90,7 @@ export function ErosaoCiclo({ documento, inventario, alterar }: { documento: Doc
     atualizar(troca === "DISTRIBUIDA" ? { modo: troca, consolidada: null, recortes: documento.talhaoIds.map(talhaoId => ({ talhaoId, dados: null })) } : { modo: troca, consolidada: null, recortes: [] }); setTroca(null);
   }
   return <section className="mt-cycle-erosao" aria-label="Erosão e fósforo para água superficial">
-    <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">
-      <span>Usa as referências regionais congeladas e os padrões metodológicos. Medição ativa de solo erodido, inclusive zero, prevalece sobre a estimativa por fatores. Não inventa uma medição.</span>
-      <span>Este contexto é compartilhado com metais. Um parâmetro exclusivo de fósforo não impede o cálculo de metais. Os resultados são anuais, sem rateio por dias.</span>
-      <span>Desativar mantém seleção, números e origens. Apagar um número mantém a pendência; Voltar ao automático retira somente o ajuste daquele campo.</span>
-      <span>Referências: {inventario.revisao.contexto.origemFatores} · versão {inventario.revisao.contexto.versaoRegional}.</span>
-    </AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">As referências são automáticas. A medição de solo erodido, inclusive zero, tem prioridade sobre a estimativa. Os resultados são anuais. Desligar a personalização guarda seus ajustes.</AjudaContextual></div>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão<select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={e => { if (e.target.value !== modo) setTroca(e.target.value as ModoFonte); }}><option value="CONSOLIDADA">Consolidada no Ciclo</option><option value="DISTRIBUIDA">Distribuída nos Talhões</option></select></label>}
     {modo === "CONSOLIDADA" ? <DadosErosaoForm dados={erosao?.consolidada ?? null} onChange={dados => atualizar({ modo, consolidada: dados, recortes: [] })} inventario={inventario} prefixo="Ciclo consolidado" /> : <section aria-label="Erosão por Talhão">
       {!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}
@@ -127,7 +122,7 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
     const valor = efetivo(dados, d.campo, inventario);
     const guardado = necessario && !ajuste ? necessariosGuardados(dados)[d.campo] : dados?.[d.campo];
     return <div className="mt-erosao-field">
-      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span><AjudaContextual sobre={d.rotulo}><span>{d.grupo === "solo" ? "Medição explícita, inclusive zero, tem prioridade. Sem medição ativa, usa estimativa por fatores." : `${valor.origem}. Referência preservada: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Use vírgula ou ponto, até seis casas decimais. Apagar o número conserva unidade e origem e mantém a pendência do ajuste selecionado.</span></AjudaContextual></div>
+      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span>{(d.grupo === "solo" || ajuste || necessario) && <AjudaContextual sobre={d.rotulo}><span>{d.grupo === "solo" ? "Informe o solo erodido medido. Zero é válido; sem medição ativa, o cálculo usa os fatores." : `${valor.origem}. Referência: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Até seis casas decimais. Preencha o ajuste selecionado ou volte ao automático.</span></AjudaContextual>}</div>
       {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(d.campo)} onChange={e => selecionar(d.campo, e.target.checked)} />Personalizar {d.rotulo}</label>}
       {necessario && !ajuste && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
       {ajuste || necessario ? <>

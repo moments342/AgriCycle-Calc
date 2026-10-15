@@ -50,7 +50,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await page.getByRole("button", { name: "Resíduos sólidos", exact: true }).click();
   const ajuda = page.getByRole("button", { name: "Ajuda sobre declarações de resíduos sólidos", exact: true });
   await expect(ajuda).toHaveAttribute("aria-expanded", "false"); await ajuda.click();
-  await expect(page.getByRole("region", { name: "Ajuda: declarações de resíduos sólidos", exact: true })).toContainText("mesmo com nomes iguais");
+  await expect(page.getByRole("region", { name: "Ajuda: declarações de resíduos sólidos", exact: true })).toContainText("Resíduos aplicados ao solo entram diretamente nos totais");
   await page.getByRole("region", { name: "Ajuda: declarações de resíduos sólidos", exact: true }).getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar resíduo", exact: true }).click();
   const registro = page.getByRole("region", { name: "Resíduo 1", exact: true });

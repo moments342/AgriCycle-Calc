@@ -1,0 +1,9 @@
+<svg width="64" height="64" viewBox="27 21 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M65.7488 68.2845L61.9284 58.9799H44.3666L40.5461 68.2845H31.2415L49.0497 26.4443H57.4917L75.3 68.2845H65.7488ZM53.1783 37.4127L47.6941 50.9076H58.7241L53.1783 37.4127Z" fill="url(#agricycle-a)"/>
+  <defs>
+    <linearGradient id="agricycle-a" x1="31.2538" y1="47.3459" x2="75.2692" y2="47.3459" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BED956"/>
+      <stop offset="0.6313" stop-color="#287530"/>
+    </linearGradient>
+  </defs>
+</svg>

@@ -60,9 +60,10 @@ for (const modo of ["sem Talhões", "consolidado com Talhões", "distribuído"] 
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(calculo.locator('[' + 'data-requisito-id^="FONTE_QUEIMA:"' + ']')).toHaveCount(0);
   await expect(calculo.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
-  await calculo.getByRole("button", { name: "Ajuda sobre bases e consumidores da queima", exact: true }).click();
+  await expect(calculo.getByRole("button", { name: "Ajuda sobre bases e consumidores da queima", exact: true })).toHaveCount(0);
+  await calculo.getByText("Detalhes do cálculo", { exact: true }).click();
   await expect(calculo).toContainText("NOx da queima tem base em NO");
-  await calculo.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
+  await calculo.getByText("Detalhes do cálculo", { exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await calculo.screenshot({ path: info.outputPath(`orientacao-queima-${modo}.png`) });
   await calculo.getByText(/Dados disponíveis e condições/).click();

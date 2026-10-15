@@ -1,5 +1,6 @@
 .mt-app {
   --mt-ink: #17322d; --mt-muted: #526b63; --mt-green: #1d6b54; --mt-dark: #103b31;
+  --mt-control-height: 46px;
   --mt-soft: #f3f7f4; --mt-line: #dfe7e3;
   --mt-surface: #fff; --mt-on-emphasis: #fff; --mt-field: #fbfcfa; --mt-control-border: #789087;
   --mt-selection: #e8f5ed; --mt-cycle-guide: #f9fbf9; --mt-cycle-context-text: #d7ece3;
@@ -12,7 +13,7 @@
   font-family: "Segoe UI", Arial, sans-serif; font-size: 15px; line-height: 1.5;
 }
 .mt-app *, .mt-app *::before, .mt-app *::after { box-sizing: border-box; }
-.mt-app button { min-height: 44px; padding: 10px 16px; border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-surface); color: var(--mt-ink); font-weight: 600; font-size: 14px; cursor: pointer; transition: background-color .15s; }
+.mt-app button { min-height: var(--mt-control-height); padding: 10px 16px; border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-surface); color: var(--mt-ink); font-weight: 600; font-size: 14px; cursor: pointer; transition: background-color .15s; }
 .mt-app button:hover { background: var(--mt-selection); }
 .mt-app button:disabled { cursor: wait; opacity: .7; }
 .mt-app button:focus-visible, .mt-app input:focus-visible, .mt-app select:focus-visible, .mt-app a:focus-visible { outline: 3px solid var(--mt-focus); outline-offset: 3px; }
@@ -26,8 +27,8 @@
 .mt-app h3 { margin: 0 0 12px; font-size: 18px; overflow-wrap: anywhere; }
 .mt-app p { margin: 0 0 16px; line-height: 1.65; }
 .mt-app small { display: block; color: var(--mt-muted); font-size: 12px; }
-.mt-app label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; min-width: 0; }
-.mt-app input, .mt-app select { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; color: var(--mt-ink); border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-field); font-size: 16px; }
+.mt-app label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; line-height: 24px; min-width: 0; }
+.mt-app input, .mt-app select { width: 100%; min-width: 0; min-height: var(--mt-control-height); padding: 10px 12px; color: var(--mt-ink); border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-field); font-size: 16px; line-height: 24px; }
 .mt-app .mt-skip { position: absolute; left: 16px; top: -100px; padding: 14px; background: var(--mt-surface); z-index: 10; }
 .mt-app .mt-skip:focus { top: 12px; }
 .mt-header { background: var(--mt-surface); border-bottom: 1px solid var(--mt-line); }
@@ -43,6 +44,12 @@
 .mt-page-head { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 16px 0 32px; }
 .mt-page-head p { color: var(--mt-muted); margin: 0; max-width: 650px; }
 .mt-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mt-actions:not(:has(> :not(button))) { align-items: stretch; }
+.mt-content-actions { margin-block: 16px; }
+/* Ações após campos precisam de respiro; margens locais maiores continuam valendo. */
+:where(.mt-app) :where(.mt-form-grid, .mt-decimal, .mt-select-field, .mt-metais-measure, .ca-fields, .mt-factor-block, .mt-context-diff) + :where(button, .mt-actions) { margin-block-start: 16px; }
+:where(.mt-app) :where(.mt-select-field, label:has(> select), .mt-form-grid) + :where(.mt-form-grid:not(:empty)) { margin-block-start: 16px; }
+:where(.mt-app) :where([role="alert"]) > :where(button) { display: block; margin-block-start: 12px; }
 .mt-crumbs { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; }
 .mt-app .mt-crumbs button { border: 0; background: transparent; color: var(--mt-muted); padding: 6px 8px; }
 .mt-crumbs span { overflow-wrap: anywhere; }
@@ -92,6 +99,7 @@
 .mt-form-panel legend { font-size: 19px; font-weight: 600; padding: 0 8px; }
 .mt-form-panel > p { color: var(--mt-muted); font-size: 14px; }
 .mt-form-grid, .mt-plot-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.mt-plot-fields > label { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
 .mt-wide { grid-column: 1 / -1; }
 .mt-count { max-width: 210px; }
 .mt-plot-fields { margin-top: 24px; }

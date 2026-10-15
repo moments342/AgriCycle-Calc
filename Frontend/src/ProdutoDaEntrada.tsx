@@ -51,8 +51,8 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
         {!mostrarManual && <><label>Buscar produto no catálogo<InputAgricola ref={buscaRef} type="search" data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
           <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.nome}><BotaoAgricola onClick={e => escolher(p.nome, e.currentTarget)}>{rotuloFertilizante(p.nome)}</BotaoAgricola></li>)}</ul>
           {!encontrados.length && <p>Nenhum fertilizante encontrado para esta busca.</p>}
-          <BotaoAgricola onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</BotaoAgricola>
-          {item.produto && <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</BotaoAgricola>}
+          <div className="mt-actions mt-content-actions"><BotaoAgricola onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</BotaoAgricola>
+          {item.produto && <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</BotaoAgricola>}</div>
         </>}
         {mostrarManual && <><div className="mt-form-grid"><label>Produto ou operação<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
           <label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={item.tipo} onChange={e => alterar({ ...item, tipo: e.target.value as EntradaAgricola["tipo"] })}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</SelectAgricola></label></div>

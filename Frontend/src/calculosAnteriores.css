@@ -26,6 +26,7 @@
 .ca-editor fieldset { min-width: 0; margin: 22px 0; padding: 18px; border: 1px solid #789087; border-radius: 8px; }
 .ca-editor legend { padding: 0 8px; font-weight: 600; }
 .ca-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ca-fields > label, .ca-filters > label { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 7px; }
 .ca-editor .mt-actions { margin-top: 24px; }
 .ca-editor section { margin-top: 24px; }
 .mt-app .ca-check { display: flex; flex-direction: row; align-items: start; gap: 12px; margin-top: 20px; }

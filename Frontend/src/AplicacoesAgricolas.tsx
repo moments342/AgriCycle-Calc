@@ -1,18 +1,18 @@
 import { SelectAgricola } from "./ControlesAgricolas";
 import { AjudaContextual } from "./AjudaContextual";
 import { VinhacaFatores } from "./VinhacaFatores";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { EntradaAgricola } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { CampoDecimal } from "./CampoDecimal";
 import { rotuloFertilizante } from "./rotulosCatalogos";
 
-export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo }: { campo?: string; nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void }) {
+export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo, ajuda }: { campo?: string; nome: string; valor?: string; opcoes: Record<string, string>; alterar: (v: string) => void; ajuda?: ReactNode }) {
   const id = useId();
-  return <label><span id={id}>{nome}</span><SelectAgricola data-requisito-campo={campo} aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
+  return <div className="mt-select-field"><div className="mt-factor-heading"><label id={id} htmlFor={`${id}-select`}>{nome}</label>{ajuda}</div><SelectAgricola id={`${id}-select`} data-requisito-campo={campo} aria-labelledby={id} value={valor || ""} onChange={e => alterar(e.target.value)}>
     <option value="">Selecione</option>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}
-  </SelectAgricola></label>;
+  </SelectAgricola></div>;
 }
 export const DecimalAgricola = CampoDecimal;
 export const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
@@ -52,7 +52,7 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
     alterar({ ...item, co2Fossil: { tipo, fonte: classificacao?.fonte || "" } });
   }
   return <section className="mt-co2-classification" aria-label="Classificação de CO₂ fóssil">
-    <div className="mt-factor-heading"><h4>Classificação de CO₂ fóssil</h4><AjudaContextual sobre="Classificação de CO₂ fóssil"><span>Classifique a aplicação uma única vez. Ureia, UAN e UAS reconhecidos pelo catálogo entram pelo mesmo registro; não adicione outra entrada para o mesmo produto.</span><span>Fonte de CO₂ é a classificação agrícola do insumo. Produtos sem classificação de referência precisam dessa escolha.</span></AjudaContextual></div>
+    <div className="mt-factor-heading"><h4>Classificação de CO₂ fóssil</h4><AjudaContextual sobre="Classificação de CO₂ fóssil">Escolha a fonte de CO₂ quando o produto não tiver classificação automática. Registre cada aplicação uma única vez.</AjudaContextual></div>
     <div className="mt-form-grid">
       <EscolhaAgricola campo="co2Fossil.tipo" nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
 
@@ -66,7 +66,7 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
     const mineral = item.mineral || {}, catalogo = contexto.catalogos.fertilizantes?.dados || [];
     const conhecida = encontrarComposicaoCatalogada(catalogo, item.produto);
     const manual = mineral.composicaoManual || { percentualN: "", percentualP2o5: "", percentualK2o: "", fonte: "" };
-    return <div className="mt-application"><div className="mt-factor-heading"><h4>Composição do fertilizante</h4><AjudaContextual sobre="Composição do fertilizante"><span>O catálogo congelado prevalece quando o produto é reconhecido. Para outro produto, informe N, P₂O₅ e K₂O; zero é permitido. O grupo metodológico continua obrigatório e determina a volatilização.</span><span>Densidade é necessária para converter volume em massa. Para nitrato de potássio, escolha solução nitrogenada ou NK.</span></AjudaContextual></div><div className="mt-form-grid">
+    return <div className="mt-application"><div className="mt-factor-heading"><h4>Composição do fertilizante</h4><AjudaContextual sobre="Composição do fertilizante">Produtos catalogados já têm composição. Para os demais, informe N, P₂O₅ e K₂O; zero é aceito. Selecione o grupo e informe a densidade quando usar volume.</AjudaContextual></div><div className="mt-form-grid">
       {!produtoSelecionado && <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, rotuloFertilizante(c.nome)])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />}
       <EscolhaAgricola campo="mineral.grupo" nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
       {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
@@ -80,7 +80,7 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
-    return <div className="mt-application"><div className="mt-factor-heading"><h4>Origem do esterco</h4><AjudaContextual sobre="Origem do esterco"><span>A densidade é obrigatória para esterco líquido e unidades de volume. Informe fator sazonal de 0 a 100%; datas não o determinam.</span><span>O TAN vem da referência AGRAMMON por grupo e tipo. N total é um dado independente e não é inferido do TAN.</span></AjudaContextual></div><div className="mt-form-grid">
+    return <div className="mt-application"><div className="mt-factor-heading"><h4>Origem do esterco</h4><AjudaContextual sobre="Origem do esterco">Selecione o grupo animal e o tipo de esterco. Informe o fator sazonal de 0 a 100% e a densidade para esterco líquido ou volume. N total e TAN são dados distintos.</AjudaContextual></div><div className="mt-form-grid">
       <EscolhaAgricola campo="esterco.grupoAnimal" nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
       <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
       {(item.quantidade.unidade === "L/ha" || item.quantidade.unidade === "m3/ha" || ["LIQUID_MANURE", "LOW_EXCREMENT_LIQUID_MANURE"].includes(esterco.tipo || "") || !!esterco.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />}

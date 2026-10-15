@@ -77,10 +77,9 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Conferir finalização", exact: true }).click();
-  const ajudaFinal = page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true });
-  await ajudaFinal.tap();
-  await expect(page.getByRole("region", { name: "Ajuda: finalização do Inventário", exact: true })).toContainText("não gera arquivos");
-  await ajudaFinal.press("Escape"); await expect(ajudaFinal).toBeFocused();
+  await expect(page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText("sem recalcular");
+  await expect(page.getByRole("dialog")).toContainText("A geração de arquivos de exportação ainda não está disponível");
   await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled();
   await page.getByRole("dialog").screenshot({ path: info.outputPath("prontidao-completa.png") });
   await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click();

@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { conferirAjudasAlinhadas } from "./ajudas-layout";
 import { readFileSync } from "node:fs";
 import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 
@@ -87,6 +88,9 @@ test("volume e base seca mantêm dados necessários e guardam medidas fora da ba
   await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/L");
   await page.reload(); await abrir(page); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await entrada.locator("summary").first().click();
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await expect(densidade).toHaveValue("1000"); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveValue("50");
+  await conferirAjudasAlinhadas(page);
+  const seca = analise.getByRole("button", { name: /Ajuda sobre matéria seca/ });
+  expect(await seca.evaluate(botao => botao.closest(".mt-decimal")?.querySelector("label")?.textContent)).toBe("Fração de matéria seca da entrada");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await analise.screenshot({ path: info.outputPath("metais-volume-ms.png") });
   await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/kg MS");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();

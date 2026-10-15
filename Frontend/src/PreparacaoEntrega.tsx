@@ -29,9 +29,7 @@ export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSai
   const qualidade = dados?.qualidades.find(q => q.chave === fluxoId && q.atual);
   return <section className="mt-delivery" aria-label={fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}>
     <div className="mt-section-head"><h2>{fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}</h2>
-      <AjudaContextual sobre={fluxos ? "qualidade dos fluxos" : "preparação das entregas"}>{fluxos
-        ? "Avalie cada contribuição com os dados disponíveis. As notas não são preenchidas automaticamente."
-        : "Registre a cobertura e o produto de referência. Você pode salvar e retomar com campos pendentes. A completude desta preparação é distinta da prontidão para finalizar."}</AjudaContextual></div>
+      {!fluxos && <AjudaContextual sobre="preparação das entregas">Informe a cobertura e o produto de referência. Você pode salvar e completar depois. Esta preparação não finaliza o Inventário.</AjudaContextual>}</div>
     {!fluxos && <p>{finalizada ? "Metadados preservados na finalização. Exportação indisponível nesta versão; os campos pendentes estão indicados abaixo." : "As entregas finais dependem da finalização da Revisão. A preparação ainda não gera arquivos."}</p>}
     {erro && <p role="alert">{erro}<button onClick={() => void carregar()}>Tentar novamente</button></p>}
     {!dados && !erro && <p role="status">Carregando preparação…</p>}
@@ -88,8 +86,8 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
   function alterar(c: CampoEntrega, valor: string | number | null) {
     setValores(v => ({ ...v, [c.grupo]: { ...v[c.grupo], [c.codigo]: valor } }));
   }
-  return <form onSubmit={e => { e.preventDefault(); void salvar(); }}>
-    {fluxoId && <AjudaContextual sobre="notas de qualidade">Pedigree Matrix: notas de 1 a 5. Consulte os critérios da sua avaliação e justifique no comentário.</AjudaContextual>}
+  return <form className="mt-delivery-editor" onSubmit={e => { e.preventDefault(); void salvar(); }}>
+    {fluxoId && <span className="mt-factor-heading"><span>Critérios das notas</span><AjudaContextual sobre="notas de qualidade">Atribua notas de 1 a 5 conforme os critérios da Pedigree Matrix. Justifique no comentário.</AjudaContextual></span>}
     <fieldset disabled={somenteLeitura || ocupado || conflito} className="mt-delivery-fields">
       <legend>{fluxoId ? "Avaliação da contribuição" : "Metadados do Inventário"}</legend>
       {campos.map(c => <div key={`${c.grupo}-${c.codigo}`} className="mt-delivery-field"><label htmlFor={`entrega-${c.grupo}-${c.codigo}`}>{c.rotulo}</label>
@@ -99,10 +97,10 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
       </div>)}
     </fieldset>
     {erro && <p role="alert" className="mt-error">{erro}</p>}
-    {conflito && <button type="button" onClick={async () => {
+    {(conflito || !somenteLeitura) && <div className="mt-actions mt-content-actions">{conflito && <button type="button" onClick={async () => {
       if (window.confirm("Substituir os campos desta tela pelos dados salvos? As alterações que ainda não foram salvas serão perdidas.")) { await aoRecarregar(); setConflito(false); setErro(""); }
     }}>Recarregar dados salvos</button>}
-    {!somenteLeitura && <button className="mt-primary" disabled={ocupado || conflito || !alterado}>{ocupado ? "Salvando…" : fluxoId ? "Salvar qualidade" : "Salvar metadados"}</button>}
+    {!somenteLeitura && <button className="mt-primary" disabled={ocupado || conflito || !alterado}>{ocupado ? "Salvando…" : fluxoId ? "Salvar qualidade" : "Salvar metadados"}</button>}</div>}
     <p role="status">{alterado ? "Há alterações ainda não salvas." : "Dados salvos."}</p>
     {!!pendencias.length && <><p>{pendencias.length} campos pendentes para a entrega</p><ul>{pendencias.map(p => <li key={`${p.grupo}-${p.campo}`}><a href={`#entrega-${p.grupo}-${p.campo}`}>{p.mensagem}</a></li>)}</ul></>}
     {!pendencias.length && <p>Preenchimento completo nesta seção.</p>}

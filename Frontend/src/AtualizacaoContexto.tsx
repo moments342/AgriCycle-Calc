@@ -38,10 +38,10 @@ export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir
     finally { setOcupado(false); }
   }
   return <>
-    <label><span id={climaId}>Condição climática da Revisão</span><select aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
+    <div className="mt-select-field"><div className="mt-factor-heading"><label id={climaId} htmlFor={`${climaId}-select`}>Condição climática da Revisão</label><AjudaContextual sobre="Condição climática da Revisão">Selecione o clima das aplicações. A ecozona não define essa condição.</AjudaContextual></div><select id={`${climaId}-select`} aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
       <option value="">Manter condição preservada</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option>
-    </select></label>
-    <p>A seleção será adotada após comparar e confirmar a atualização.</p><AjudaContextual sobre="Condição climática da Revisão">A ecozona não define esta condição. Selecione a declaração agrícola que corresponde às aplicações; a consulta não altera as referências congeladas.</AjudaContextual>
+    </select></div>
+    <p>A seleção será adotada após comparar e confirmar a atualização.</p>
     <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
     {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
       <p>Confira os cadastros e as referências disponíveis. A confirmação preserva o histórico e retira da prévia apenas os resultados afetados.</p>
@@ -53,9 +53,11 @@ export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir
           <dl><div><dt>Preservado na Revisão</dt><dd>{valor(d.anterior)}</dd></div><div><dt>Disponível para adoção</dt><dd>{valor(d.proposto)}</dd></div></dl>
         </section>)}</div>
         {!!comparacao.ciclosReabertura.length && <p>{comparacao.ciclosReabertura.length} Ciclo(s) serão reabertos porque seus dados deixam de atender ao novo contexto. Confira as pendências após a atualização.</p>}
-        <button className="mt-primary" disabled={ocupado || conflito} onClick={() => void adotar()}>Confirmar atualização</button>
       </> : <p>O contexto já está atualizado. Nenhum dado foi alterado.</p>)}
-      <button disabled={ocupado} onClick={() => void comparar()}>Comparar novamente</button>
+      <div className="mt-actions">
+        {!!comparacao?.diferencas.length && <button className="mt-primary" disabled={ocupado || conflito} onClick={() => void adotar()}>Confirmar atualização</button>}
+        <button disabled={ocupado} onClick={() => void comparar()}>Comparar novamente</button>
+      </div>
     </Dialogo>}
   </>;
 }

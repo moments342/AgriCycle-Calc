@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { conferirAjudasAlinhadas } from "./ajudas-layout";
 
 test.use({ hasTouch: true });
 
@@ -52,14 +53,31 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   const { email, token, inventario } = await preparar(request);
   await iniciar(page, email);
   await expect(page.getByLabel("Fonte do consumo", { exact: true })).toHaveCount(0);
-  const ajuda = page.getByRole("button", { name: "Ajuda sobre operações e combustíveis", exact: true });
+  await expect(page.getByRole("button", { name: "Ajuda sobre operações e combustíveis", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ajuda sobre consumo resumido", exact: true })).toHaveCount(0);
+  const ajuda = page.getByRole("button", { name: "Ajuda sobre origem e alocação do consumo", exact: true });
   await ajuda.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("region", { name: "Ajuda: operações e combustíveis", exact: true })).toContainText("0,85 kg/L");
+  await expect(page.getByRole("region", { name: "Ajuda: origem e alocação do consumo", exact: true })).toContainText("Para repartir consumo entre culturas");
   await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
   if (testInfo.project.name === "celular") await ajuda.tap(); else await ajuda.click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await expect(ajuda).toBeFocused();
+  const grupo = page.getByRole("region", { name: "Registro de operações e combustíveis", exact: true });
+  const alinhamento = await grupo.locator("input").evaluateAll(campos => campos.map(c => {
+    const r = c.getBoundingClientRect(); return { x: r.x, y: r.y };
+  }));
+  if (Math.abs(alinhamento[0].x - alinhamento[1].x) > 1) expect(Math.abs(alinhamento[0].y - alinhamento[1].y)).toBeLessThanOrEqual(1);
+  const biodiesel = grupo.getByRole("button", { name: "Ajuda sobre fração de biodiesel do resumo", exact: true });
+  const separacao = await biodiesel.evaluate(botao => {
+    const campo = botao.closest(".mt-operation-form")!.querySelector("select")!;
+    const anterior = campo.getBoundingClientRect(), icone = botao.getBoundingClientRect();
+    const x = Math.min(Math.max(icone.x + icone.width / 2, anterior.left + 1), anterior.right - 1);
+    return { espaco: icone.top - anterior.bottom, campoRecebePonteiro: document.elementFromPoint(x, anterior.bottom - 2) === campo };
+  });
+  expect(separacao.espaco).toBeGreaterThanOrEqual(12);
+  expect(separacao.campoRecebePonteiro).toBeTruthy();
+  await grupo.screenshot({ path: testInfo.outputPath("operacoes-ajudas-reorganizadas.png") });
   await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("100");
   await page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true }).fill("0,1");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
@@ -96,6 +114,10 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   await page.getByLabel("Alocação das operações", { exact: true }).selectOption("MANUAL");
   await page.getByRole("button", { name: "Adicionar operação", exact: true }).click();
   const primeira = page.getByRole("region", { name: "Operação 1", exact: true });
+  await conferirAjudasAlinhadas(page);
+  const nome = await primeira.getByLabel("Nome da operação", { exact: true }).boundingBox();
+  const tier = await primeira.getByLabel("Modelagem da operação", { exact: true }).boundingBox();
+  if (nome!.x !== tier!.x) expect(Math.abs(nome!.y - tier!.y)).toBeLessThanOrEqual(1);
   await primeira.getByLabel("Nome da operação", { exact: true }).fill("Plantio");
   await primeira.getByLabel("Unidade do consumo", { exact: true }).selectOption("kg/ha");
   await primeira.getByLabel("Consumo de combustível", { exact: true }).fill("90");

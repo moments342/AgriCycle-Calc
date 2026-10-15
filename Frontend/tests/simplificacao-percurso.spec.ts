@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { conferirAjudasAlinhadas } from "./ajudas-layout";
 import { abrirContextoInventario, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
@@ -79,7 +80,7 @@ test("consulta desabilita controles e ações agrícolas de operações queima e
   const antes = await f.ler(), resultados = await f.resultados();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   for (const [navegacao, regiao, ajuda, acoes] of [
-    ["Operações e combustíveis", "Registro de operações e combustíveis", "operações e combustíveis", ["Adicionar operação", "Remover registro de operações", "Adicionar cultura à alocação", "Voltar ao automático — dias informados"]],
+    ["Operações e combustíveis", "Registro de operações e combustíveis", "origem e alocação do consumo", ["Adicionar operação", "Remover registro de operações", "Adicionar cultura à alocação", "Voltar ao automático — dias informados"]],
     ["Queima de biomassa", "Registro de queima", "registro de queima", ["Retirar dados da ocorrência"]],
     ["Resíduos sólidos", "Declarações de resíduos sólidos", "declarações de resíduos sólidos", ["Adicionar resíduo", "Remover resíduo 1"]],
   ] as const) {
@@ -88,6 +89,13 @@ test("consulta desabilita controles e ações agrícolas de operações queima e
     for (const campo of await grupo.locator("input,select,textarea").all()) await expect(campo).toBeDisabled();
     for (const acao of acoes) await expect(grupo.getByRole("button", { name: acao, exact: true })).toBeDisabled();
     await conferirAjuda(page, ajuda);
+    if (navegacao === "Resíduos sólidos") {
+      const referencia = grupo.getByText("Ver referência do resíduo 1", { exact: true });
+      await referencia.press("Enter");
+      await expect(referencia.locator("..").getByText("Referência deste registro: workbook-residuos-manual-v1.", { exact: true })).toBeVisible();
+      await referencia.press("Space");
+      await expect(referencia.locator("..").locator("p")).not.toBeVisible();
+    }
     await page.screenshot({ path: info.outputPath(`consulta-${navegacao}.png`), fullPage: true });
   }
   expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(resultados);
@@ -113,17 +121,22 @@ test("consulta apresenta ajustes do Ciclo e aplicação como dados informados le
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("origens-legiveis.png"), fullPage: true });
 });
 
-test("ajuda transversal de percurso revisão e prévia é consulta sem mutação", async ({ request, page }, info) => {
+test("ajudas úteis e referências expansíveis são consultadas sem mutação", async ({ request, page }, info) => {
   const f = await preparar(request); await entrar(page, f.token); await abrir(page, false, f.inventario.nome);
   const antes = await f.ler();
-  await conferirAjuda(page, "percurso do Ciclo");
+  await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await conferirAjuda(page, "Perfil produtivo"); await conferirAjuda(page, "produção total colhida");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click(); await conferirAjuda(page, "Revisão e conclusão");
-  await conferirAjuda(page, "requisitos conhecidos dos cálculos"); await conferirAjuda(page, "conclusão do Ciclo");
-  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click(); await conferirAjuda(page, "consulta dos cálculos do Ciclo");
+  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Revisão e conclusão", exact: true })).toHaveCount(0);
+  await conferirAjuda(page, "requisitos conhecidos dos cálculos");
+  await expect(page.getByRole("button", { name: "Ajuda sobre conclusão do Ciclo", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Salvar o rascunho não executa cálculos");
+  await expect(page.getByRole("dialog")).toContainText("Concluir o Ciclo não finaliza o Inventário");
+  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre consulta dos cálculos do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click(); await conferirAjuda(page, "preparação salva"); await conferirAjuda(page, "contexto ambiental preservado"); await conferirAjuda(page, "destinos regionais PestLCI"); await page.getByRole("button", { name: "Resultados", exact: true }).click();
+  await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click(); await conferirAjuda(page, "preparação salva"); await conferirAjuda(page, "contexto ambiental preservado"); const fatoresRegionais = page.getByText("Ver fatores regionais PestLCI", { exact: true }); await fatoresRegionais.press("Enter"); await expect(fatoresRegionais.locator("..").getByText("Solo agrícola:", { exact: false })).toBeVisible(); await fatoresRegionais.press("Space"); await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await conferirAjuda(page, "resultados da Revisão"); await conferirAjuda(page, "contribuições consolidadas");
   expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("previa-ajuda.png"), fullPage: true });
@@ -174,6 +187,7 @@ for (const territorial of [false, true]) test(`novo Inventário ${territorial ? 
   const f = await preparar(request, territorial); await entrar(page, f.token);
   await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click(); await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await conferirAjuda(page, "preparação do Inventário"); await conferirAjuda(page, "organização territorial do Inventário");
+  await conferirAjudasAlinhadas(page);
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Novo 66"); await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31"); await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
   if (territorial) { await page.getByRole("radio", { name: "Com Talhões", exact: true }).check(); await page.getByRole("checkbox", { name: "Norte · 5 ha", exact: true }).check(); await page.getByRole("checkbox", { name: "Sul · 5 ha", exact: true }).check(); }
   const criada = page.waitForResponse(r => r.url().endsWith(`/fazendas/${f.fazenda.id}/inventarios`) && r.request().method() === "POST"); await page.getByRole("button", { name: "Criar inventário", exact: true }).click(); const novo = await (await criada).json();
@@ -187,17 +201,17 @@ for (const territorial of [false, true]) test(`novo Inventário ${territorial ? 
   const salvo = await request.put(`${backend}${path}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(salvo.ok(), await salvo.text()).toBeTruthy(); const documentoPersistido = (await salvo.json()).documento;
   await page.reload(); await page.getByRole("button", { name: "Abrir inventário Novo 66", exact: true }).click(); await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await conferirAjuda(page, "produção total colhida");
   if (territorial) await conferirAjuda(page, "áreas dos Talhões");
-  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await conferirAjuda(page, "Insumos agrícolas");
-  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await conferirAjuda(page, "Parâmetros ambientais");
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Insumos agrícolas", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Parâmetros ambientais", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click(); await expect(page.getByRole("region", { name: "Dados deste Ciclo", exact: true })).not.toContainText("Fonte pendente");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const resultados = await (await request.get(`${backend}${path}/resultados`, { headers: f.headers })).json();
   expect(resultados).toHaveLength(1); const amonia = resultados[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA"); expect(amonia.resultado.totalKgNh3Ha).toBe(8.91);
   const carbono = resultados[0].snapshots.find((s: { motor: string }) => s.motor === "CARBON_UPTAKE"); expect(carbono.resultado.co2CapturadoKgTalhao).toBe(9091.5);
-  await conferirAjuda(page, "resultados da Revisão"); await abrirContextoInventario(page); await page.getByRole("button", { name: "Conferir finalização", exact: true }).click(); await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled(); await conferirAjuda(page, "finalização do Inventário"); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
+  await conferirAjuda(page, "resultados da Revisão"); await abrirContextoInventario(page); await page.getByRole("button", { name: "Conferir finalização", exact: true }).click(); await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled(); await expect(page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   const oficial = await (await request.get(`${backend}/api/trabalho/inventarios/${novo.id}/resultado-oficial`, { headers: f.headers })).json();
   await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click(); await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Metais"); await selecionarParametroAmbiental(page, "teoresColheita.valores.hg"); await conferirAjuda(page, "teor de Hg na colheita"); await expect(page.getByLabel("Teor de Hg (mg/kg MS)", { exact: true })).toBeDisabled();
-  await abrirContextoInventario(page); await page.getByRole("button", { name: "Corrigir inventário", exact: true }).click(); await expect(page.getByRole("dialog")).toContainText("catálogos preservados na original"); await conferirAjuda(page, "correção do Inventário"); await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click(); await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible();
+  await abrirContextoInventario(page); await page.getByRole("button", { name: "Corrigir inventário", exact: true }).click(); await expect(page.getByRole("dialog")).toContainText("catálogos preservados na original"); await expect(page.getByRole("button", { name: "Ajuda sobre correção do Inventário", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click(); await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible();
   const copia = await (await request.get(`${backend}/api/trabalho/inventarios/${novo.id}`, { headers: f.headers })).json(); expect(copia.revisao.id).not.toBe(oficial.revisao.id); expect(copia.revisao.contexto.catalogos).toEqual(oficial.revisao.contexto.catalogos); const copiados = await (await request.get(`${backend}/api/trabalho/revisoes/${copia.revisao.id}/ciclos`, { headers: f.headers })).json(); expect(copiados.ciclos[0].documento).toEqual(documentoPersistido);
   expect((await (await request.get(`${backend}/api/trabalho/inventarios/${novo.id}/resultado-oficial`, { headers: f.headers })).json())).toEqual(oficial);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath(`novo-${territorial ? "com" : "sem"}-talhoes.png`), fullPage: true });
@@ -237,7 +251,7 @@ test("rascunho migrado guarda citações antigas e ajustes mistos até finaliza�
   doc.etapas[0].solo.ph = "7.1"; doc.etapas[0].solo.fonte = "Laudo histórico da Etapa";
   const path = `/api/trabalho/ciclos/${ciclo.id}`;
   const save = await request.put(`${backend}${path}/documento`, { headers: f.headers, data: { documento: doc, sessaoEdicao: randomUUID(), versaoEsperada: 1, chaveIdempotente: randomUUID() } }); expect(save.ok(), await save.text()).toBeTruthy();
-  await entrar(page, f.token); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Consultar Ciclo 2", exact: true }).click(); await conferirAjuda(page, "percurso do Ciclo"); await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await entrar(page, f.token); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Consultar Ciclo 2", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Atualizar documento Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click(); await expect(page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true })).toBeVisible();
   const migrado = await (await request.get(`${backend}${path}`, { headers: f.headers })).json(); expect(migrado.documento.etapas[0].solo.ph).toBe("7.1"); expect(migrado.documento.etapas[0].solo.fonte).toBe("Laudo histórico da Etapa"); expect(migrado.documento.contextoAmbiental.personalizacaoNitrogenio.ativo).toBe(true); expect(migrado.documento.contextoAmbiental.fracaoAreaRenovadaAnualmente.valor).toBe("");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Resíduos e solo"); await selecionarParametroAmbiental(page, "fracaoAreaRenovadaAnualmente");

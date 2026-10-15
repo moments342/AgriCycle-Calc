@@ -344,7 +344,7 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await page.getByRole("checkbox", { name: "Norte · 60 ha", exact: true }).check();
   await expect(page.getByRole("alert")).not.toBeVisible();
   await page.getByRole("button", { name: "Conferir contexto ambiental", exact: true }).click();
-  await expect(page.getByText("5,383696842944581", { exact: true })).toBeVisible();
+  await expect(page.locator("#mt-contexto").getByText("pH 5,383696842944581 · Referência regional", { exact: true })).toBeVisible();
   await page.getByLabel("Condição climática", { exact: true }).selectOption("COOL");
   await page.screenshot({ path: testInfo.outputPath("preparar-inventario.png"), fullPage: true });
   let perderResposta = true;
