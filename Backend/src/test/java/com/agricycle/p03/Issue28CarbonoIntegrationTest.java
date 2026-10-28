@@ -97,9 +97,22 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void baseDaProducaoAusenteBloqueiaSemContribuicao() throws Exception {
+    void baseDaProducaoAusenteUsaMassaFrescaAutomaticamente() throws Exception {
         Caso caso = prepararCarbono("maize", null, null, null, null, false, false);
-        assertCarbonoBloqueado(caso);
+        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE");
+        assertThat(snapshot.at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
+        assertThat(snapshot.at("/adaptacao/baseProducao").asText()).isEqualTo("MASSA_FRESCA");
+    }
+
+    @Test
+    void semContextoAmbientalUsaMassaFrescaEReferenciaDaCultura() throws Exception {
+        Caso caso = prepararCarbono("maize", null, null, null, null, false, false);
+        var ciclo = getOk(caso.caminho(), caso.token());
+        ObjectNode documento = ciclo.path("documento").deepCopy();
+        documento.remove("contextoAmbiental");
+        salvar(documento, ciclo, caso.token());
+        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE");
+        assertThat(snapshot.at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
 
     @Test
@@ -155,8 +168,10 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     private JsonNode concluir(Caso caso) throws Exception {
+        var ciclo = getOk(caso.caminho(), caso.token());
+        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
         postOk(caso.caminho() + "/conclusao", caso.token(), Map.of(
-                "versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+                "versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         return getOk(caso.caminho() + "/resultados", caso.token()).get(0);
     }
 
@@ -262,7 +277,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
 
     private void salvar(ObjectNode documento, JsonNode ciclo, String token) throws Exception {
         putOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", token, Map.of(
-                "documento", documento, "versaoEsperada", 1, "sessaoEdicao", UUID.randomUUID(),
+                "documento", documento, "versaoEsperada", ciclo.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(),
                 "chaveIdempotente", UUID.randomUUID()));
     }
 

@@ -345,6 +345,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
     @ValueSource(strings = {"apagado", "invalido", "apagadoConfirmado"})
     void rascunhoPreservaDadosSemTransformarAusenciaOuErroEmConsentimento(String estado) throws Exception {
         var caso = preparar(false, "MESORREGIAO:AGRESTE ALAGOANO");
+        caso.documento().put("culturaCodigo", "cana-de-acucar"); // Sem remoção automática por FCR para isolar a pendência de erosão.
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
         var dados = bloco.putObject("consolidada");
         if (!estado.equals("legado")) dados.put("fatoresRegionaisConfirmados", estado.equals("apagadoConfirmado"));

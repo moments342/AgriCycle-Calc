@@ -50,7 +50,7 @@ async function preencherContextoCiclo(page: Page) {
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   const contexto = page.locator(".mt-parameter-editor");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await expect(page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true })).toHaveCount(0);
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await contexto.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
   await selecionarParametroAmbiental(page, "profundidadeRaizM");

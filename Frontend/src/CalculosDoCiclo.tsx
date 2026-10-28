@@ -14,7 +14,7 @@ const origens: Record<string, string> = { MANUAL: "Informado", DECLARADA: "Decla
   DADO_NECESSARIO_BLOCO: "Dado necessário da etapa", DADO_NECESSARIO_TALHAO: "Dado necessário do Talhão", DADO_NECESSARIO_REVISAO: "Dado necessário da Revisão",
   AJUSTE_CICLO: "Ajuste do Ciclo", AJUSTE_APLICACAO: "Ajuste da aplicação", DADO_NECESSARIO: "Dado necessário",
   DADO_TALHAO: "Dado necessário do Talhão", DADO_REVISAO: "Dado necessário da Revisão", NAO_SELECIONADO: "Sem ajuste selecionado",
-  REGIONAL_CONGELADO: "Referência regional preservada", PADRAO_MODELO: "Padrão previsto pelo método", REFERENCIA_MODELO: "Referência do método" };
+  REGIONAL_CONGELADO: "Referência regional preservada", PADRAO_MODELO: "Padrão previsto pelo método", REFERENCIA_MODELO: "Referência do método", REGRA_SISTEMA: "Regra do sistema" };
 const origensInformadas = new Set(["MANUAL", "DECLARADA", "AJUSTE_BLOCO", "AJUSTE_TALHAO", "AJUSTE_REVISAO", "AJUSTE_CICLO", "AJUSTE_APLICACAO",
   "DADO_NECESSARIO_BLOCO", "DADO_NECESSARIO_TALHAO", "DADO_NECESSARIO_REVISAO", "DADO_NECESSARIO", "DADO_TALHAO", "DADO_REVISAO"]);
 const rotuloOrigem = (tipo: string) => origens[tipo] || "Origem registrada";

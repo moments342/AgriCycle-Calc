@@ -11,6 +11,31 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
 
     @Test
+    void alterarAjusteLegadoDaEtapaNaoInvalidaResultadosNemCriaPendencias() throws Exception {
+        String token = tokenUsuario("ph-herdado-atualidade-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token, Map.of("ph", "7.1"));
+        var ciclo = cicloMineral(token, inventario.path("revisao"));
+        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var historico = getOk(caminho(ciclo) + "/resultados", token);
+        var antes = getOk(caminho(ciclo) + "/requisitos-calculo", token);
+        ciclo = getOk(caminho(ciclo), token);
+        ciclo = postOk(caminho(ciclo) + "/reabertura", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        ObjectNode documento = ciclo.path("documento").deepCopy();
+        var solo = ((ObjectNode) documento.path("etapas").get(0)).putObject("solo").put("ph", "99").put("phNecessario", "8").put("fonte", "Laudo histórico preservado");
+        solo.putObject("personalizacao").put("ativo", true).putArray("campos").add("ph");
+        ciclo = salvar(token, ciclo, documento);
+        assertThat(ciclo.path("pendencias")).noneMatch(p -> p.path("mensagem").asText().contains("pH"));
+        assertThat(ciclo.at("/documento/etapas/0/solo")).isEqualTo(solo);
+        var depois = getOk(caminho(ciclo) + "/requisitos-calculo", token);
+        for (String motor : List.of("AMONIA", "NO2", "N2O_AR")) {
+            assertThat(resultadoDoMotor(depois.path("calculos"), motor).path("situacaoResultado"))
+                    .as(motor).isEqualTo(resultadoDoMotor(antes.path("calculos"), motor).path("situacaoResultado"));
+        }
+        assertPh(token, ciclo, "AJUSTE_REVISAO", "7.1");
+        assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEqualTo(historico);
+    }
+
+    @Test
     void selecaoEstruturalNulaRetornaErroDeCampoSemAlterarContexto() throws Exception {
         String token = tokenUsuario("ph-selecao54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, Map.of("ph", "7.1"));
@@ -86,7 +111,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void salvaPhNuloExplicitoComoAjusteIniciadoESemPerderFonte() throws Exception {
+    void preservaPhNuloDaEtapaSemUsaLoNoLugarDaRevisao() throws Exception {
         String token = tokenUsuario("ph-nulo54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, Map.of("ph", "7.1"));
         var ciclo = cicloMineral(token, inventario.path("revisao"));
@@ -98,7 +123,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertThat(relido.at("/documento/etapas/0/solo/ph").isNull()).isTrue();
         assertThat(relido.at("/documento/etapas/0/solo/fonte").asText()).isEqualTo("Ajuste iniciado anteriormente");
         var amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
-        assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("AJUSTE_BLOCO"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
+        assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("AJUSTE_REVISAO"); assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL"); });
     }
 
     @Test
@@ -117,7 +142,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void precedenciaEtapaTalhaoRevisaoRegionalNaoMisturaBlocoConsolidado() throws Exception {
+    void herdaTalhaoRevisaoRegionalIgnorandoAjusteLegadoDaEtapa() throws Exception {
         String token = tokenUsuario("ph-territorial54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, Map.of("ph", "6.5"), true);
         var revisao = inventario.path("revisao");
@@ -138,7 +163,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertPh(token, ciclo, "AJUSTE_REVISAO", "6.5");
         var solo = etapa.putObject("solo").put("ph", "8"); solo.putObject("personalizacao").put("ativo", true).putArray("campos").add("ph");
         ciclo = salvar(token, ciclo, documento);
-        assertPh(token, ciclo, "AJUSTE_BLOCO", "8");
+        assertPh(token, ciclo, "AJUSTE_REVISAO", "6.5");
         solo.withObject("/personalizacao").put("ativo", false);
         ciclo = salvar(token, ciclo, documento);
         assertPh(token, ciclo, "AJUSTE_REVISAO", "6.5");
@@ -251,7 +276,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEqualTo(atual);
     }
     @Test
-    void desativarEtapaPreservaAjusteVazioEHerdaRevisaoAteReativar() throws Exception {
+    void selecaoLegadaDaEtapaNaoSubstituiOPhDaRevisao() throws Exception {
         String token = tokenUsuario("ph-etapa54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, Map.of("ph", "7.1"));
         var ciclo = cicloMineral(token, inventario.path("revisao"));
@@ -266,7 +291,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         solo.withObject("/personalizacao").put("ativo", true);
         ciclo = salvar(token, ciclo, documento);
         requisitos = getOk(caminho(ciclo) + "/requisitos-calculo", token).toString();
-        assertThat(requisitos).contains("AJUSTE_BLOCO").contains("Informe o pH");
+        assertThat(requisitos).contains("AJUSTE_REVISAO").doesNotContain("AJUSTE_BLOCO");
         solo.withObject("/personalizacao").putArray("campos");
         ciclo = salvar(token, ciclo, documento);
         assertThat(getOk(caminho(ciclo) + "/requisitos-calculo", token).toString()).contains("AJUSTE_REVISAO");

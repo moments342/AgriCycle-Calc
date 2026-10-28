@@ -67,7 +67,7 @@ async function dadosErosao(page: Page) {
 async function dadosMetais(page: Page, negativo = false) {
   await dadosErosao(page);
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await expect(page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true })).toHaveCount(0);
   await page.getByRole("region", { name: "Fatores de produção", exact: true }).getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
   await page.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
   await page.getByLabel("Fração de matéria seca", { exact: true }).fill("0,5");
@@ -113,7 +113,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await expect(page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true })).toHaveCount(0);
   await page.getByRole("region", { name: "Fatores de produção", exact: true }).getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
   await page.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check();
   await page.getByLabel("Fração de matéria seca", { exact: true }).fill("0,85");

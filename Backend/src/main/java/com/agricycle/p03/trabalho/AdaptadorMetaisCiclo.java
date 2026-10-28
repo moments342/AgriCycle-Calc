@@ -189,8 +189,6 @@ class AdaptadorMetaisCiclo {
         return valor;
     }
     private BigDecimal materiaSecaColheita(DocumentoAgricola documento, InventariosService.Revisao revisao, ArrayNode origens) {
-        var ambiente = documento.contextoAmbiental();
-        if (ambiente == null || !"MASSA_FRESCA".equals(ambiente.baseProducao())) throw bloquear("Confirme a massa fresca da produção para obter sua matéria seca.");
         var seca = FatoresProducao.seca(documento, revisao);
         BigDecimal fracao = seca.exigir();
         origens.addObject().put("tipo", "AMBIENTAL").put("campo", seca.destinoMateriaSeca()).put("valor", fracao).put("unidade", "fracao").put("fonte", seca.fonte()).put("origem", seca.origem());

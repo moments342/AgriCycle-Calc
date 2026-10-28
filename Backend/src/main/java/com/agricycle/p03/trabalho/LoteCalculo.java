@@ -93,7 +93,6 @@ public class LoteCalculo {
             var no2 = familia.no2();
             var carbono = moduloCarbono.executar(ciclo.documento(), revisao, executar);
             var planoCarbon = carbono.planoCarbon(); var carbon = carbono.carbon();
-            boolean carbonDeclarado = carbono.carbonDeclarado();
             var planoCo2 = carbono.planoCo2(); var co2 = carbono.co2();
             var planoLuc = carbono.planoLuc(); var luc = carbono.luc();
             boolean lucDeclarado = carbono.lucDeclarado();
@@ -148,8 +147,7 @@ public class LoteCalculo {
             }
             if (executar.contains("CARBON_UPTAKE")) {
                 if (carbon != null) registro.registrarMotor(carbonId, carbon.motor(), carbon.versaoMotor(), carbon.adaptacao(), carbon.resultado(), carbon.erro(), carbon.invocacaoReal(), json.createArrayNode(), carbon.subexecucoes());
-                else if (carbonDeclarado) registro.salvarAvaliacao("CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Os dados deste Ciclo não indicam uma produção aplicável ao cálculo de remoção de carbono.", null, json.createArrayNode());
-                else registro.salvarAvaliacao("CARBON_UPTAKE", false, false, "Informe o contexto de produção fresca e sua fonte.", null, json.createArrayNode());
+                else registro.salvarAvaliacao("CARBON_UPTAKE", "NAO_APLICAVEL", false, false, "Os dados deste Ciclo não indicam uma produção aplicável ao cálculo de remoção de carbono.", null, json.createArrayNode());
             }
             if (executar.contains("CO2_FOSSIL")) {
                 if (co2 != null) registro.registrarMotor(co2Id, co2.motor(), co2.versaoMotor(), co2.adaptacao(), co2.resultado(), co2.erro(), co2.invocacaoReal(), json.createArrayNode(), co2.subexecucoes());

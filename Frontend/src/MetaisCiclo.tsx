@@ -35,16 +35,16 @@ export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, 
           alterar={valor => { const valores = { ...(teores?.valores ?? {}) }; if (valor.trim()) valores[campo] = valor; else delete valores[campo]; alterar({ ...metais, teoresColheita: { ...teores, unidade: "mg/kg MS", valores } }); }} /> })),
     ]} />
     <section className="mt-metais-base" aria-label="Base de matéria seca dos metais"><h4>Base de matéria seca</h4>
-      {contextoAmbiental?.baseProducao === "MASSA_FRESCA" ? <ResumoFracoesProducao somenteMateriaSeca ambiente={contextoAmbiental} contexto={contextoReferencia} culturaCodigo={culturaCodigo} /> : <p role="status">Declare a massa fresca da produção em Produção e carbono.</p>}
+      <ResumoFracoesProducao somenteMateriaSeca ambiente={contextoAmbiental} contexto={contextoReferencia} culturaCodigo={culturaCodigo} />
     </section>
   </section>;
 }
 
-export function ResumoMetaisCiclo({ metais, contextoAmbiental }: { metais?: MetaisCicloDocumento; contextoAmbiental?: ContextoAmbientalCiclo }) {
+export function ResumoMetaisCiclo({ metais }: { metais?: MetaisCicloDocumento; contextoAmbiental?: ContextoAmbientalCiclo }) {
   if (!metais) return <p>Metais pesados ainda não informados.</p>;
   const teores = metais.teoresColheita;
   return <section aria-label="Resumo dos metais pesados"><p>Ano de referência: {metais.anoReferencia || "pendente"} · {metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente"}</p>
-    {contextoAmbiental?.baseProducao === "MASSA_FRESCA" && <p>Matéria seca: reutilizada do contexto da produção fresca.</p>}
+    <p>Matéria seca: reutilizada do contexto da produção fresca.</p>
     <ul>{METAIS.map(([chave, nome]) => <li key={chave}>{nome}: {teores?.valores?.[chave]?.replace(".", ",") || "pendente"} mg/kg MS</li>)}</ul>
     {(metais.fontePeriodo || teores?.fonte) && <details><summary>Registros históricos das análises</summary>{metais.fontePeriodo && <p>Período: {metais.fontePeriodo}</p>}{teores?.fonte && <p>Colheita: {teores.fonte}</p>}</details>}
   </section>;

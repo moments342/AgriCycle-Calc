@@ -43,6 +43,6 @@ export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbi
   const preenchidos = medidas.filter(([, valor]) => typeof valor === "string" ? valor : valor && "valor" in valor && valor.valor !== "").length;
   const iniciado = medidas.length > 0 || Object.values(contexto.origens ?? {}).some(Boolean)
     || (id === "PRODUCAO" && (documento.contextoCarbono?.fracaoCarbonoMateriaSeca || documento.contextoCarbono?.fonteFracaoCarbono));
-  if (id === "PRODUCAO" && contexto.baseProducao === "MASSA_FRESCA") return "Massa fresca colhida · conferir frações efetivas";
+  if (id === "PRODUCAO") return "Massa fresca colhida · conferir frações efetivas";
   return preenchidos ? `${preenchidos} ${preenchidos === 1 ? "dado informado" : "dados informados"} · conferir unidades` : iniciado ? "Em preenchimento" : "Nenhum dado informado";
 }

@@ -40,6 +40,7 @@ export type ContextoAmbientalCiclo = {
   areaSoloOrganicoHa?: Medida;
   tipoSoloOrganico?: string;
   tipoResiduoQueimado?: string;
+  /** Campo legado preservado; toda produção é considerada massa fresca colhida. */
   baseProducao?: "MASSA_FRESCA";
   origens?: Record<string, string>;
 };

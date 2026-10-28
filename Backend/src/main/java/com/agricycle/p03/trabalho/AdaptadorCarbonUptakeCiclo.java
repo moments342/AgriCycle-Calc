@@ -32,12 +32,8 @@ class AdaptadorCarbonUptakeCiclo {
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         requisitos.captura(documento, revisao).exigir();
         DocumentoAgricola.ContextoAmbiental ambiente = documento.contextoAmbiental();
-        if (ambiente == null || ambiente.baseProducao() == null || ambiente.baseProducao().isBlank())
-            throw AdaptadorCarbonoComum.bloquear("Declare a produção em massa fresca antes de calcular a remoção de carbono.");
-        String baseProducao = ambiente.baseProducao();
-        if (!"MASSA_FRESCA".equals(baseProducao))
-            throw AdaptadorCarbonoComum.bloquear("Carbon Uptake exige produção do Ciclo em massa fresca.");
-        String fonteBase = AdaptadorCarbonoComum.origemContexto(ambiente, "baseProducao", "");
+        String baseProducao = FatoresProducao.BASE_PRODUCAO;
+        String fonteBase = FatoresProducao.FONTE_BASE_PRODUCAO;
 
         var secaEfetiva = FatoresProducao.seca(documento, revisao);
         var carbonoEfetivo = FatoresProducao.carbono(documento);

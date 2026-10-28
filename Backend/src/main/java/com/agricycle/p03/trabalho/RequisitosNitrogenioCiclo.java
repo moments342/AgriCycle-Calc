@@ -122,9 +122,8 @@ class RequisitosNitrogenioCiclo {
         for (var escopo : escopos) {
             var c = new Coleta(itens, escopo.talhaoId(), "PARAMETROS", null, null, n2o ? List.of("N2O_AR") : SOLO);
             if (!n2o) {
-                String base = texto(ambiente, "baseProducao", texto(contexto, "baseProducao", null));
-                c.item("BASE_PRODUCAO", "Produção em massa fresca", "baseProducao", "massa fresca", "Confirmação explícita da base da produção colhida.",
-                        base == null ? "AUSENTE" : "MASSA_FRESCA".equals(base) ? "DISPONIVEL" : "INVALIDO", "Confirme a massa fresca; não é inferida da cultura.", origem(ambiente.hasNonNull("baseProducao") ? "MANUAL" : "CONTEXTO_REVISAO", base, fontes.get("baseProducao")));
+                c.item("BASE_PRODUCAO", "Produção em massa fresca", "baseProducao", "massa fresca", "Produção fresca colhida.",
+                        "DISPONIVEL", FatoresProducao.FONTE_BASE_PRODUCAO, origem("REGRA_SISTEMA", FatoresProducao.BASE_PRODUCAO, "Regra do sistema"));
                 var perfil = c.leitura("PERFIL_RESIDUOS", "Referência de resíduos da cultura", "culturaCodigo", "", "CULTURA", () -> {
                     var referencia = perfilCongelado(doc.culturaCodigo(), revisao);
                     return new Campo(referencia.getFracaoMateriaSeca(), "fração de matéria seca", "CATALOGO_CONGELADO:" + referencia.getNomePlanilha());

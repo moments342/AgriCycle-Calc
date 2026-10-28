@@ -239,15 +239,15 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await norte.getByRole("button", { name: "Ureia", exact: true }).click();
   await norte.getByLabel("Quantidade", { exact: true }).fill("100");
   await sul.getByLabel("Situação do recorte", { exact: true }).selectOption("NAO_OCORREU");
-  await personalizarPh(page, "da etapa");
-  await page.getByLabel("pH específico da etapa", { exact: true }).fill("8");
+  await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(page.getByText("Nenhuma pendência de preenchimento", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
   await expect(sul.getByLabel("Situação do recorte", { exact: true })).toHaveValue("NAO_OCORREU");
-  await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveValue("8");
+  await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "pH utilizado nos insumos", exact: true })).toContainText("Referência regional");
   await expect(page.getByLabel("Fonte do pH da etapa", { exact: true })).toHaveCount(0);
   const resumo = page.getByRole("region", { name: "Resumo derivado da etapa", exact: true });
   await expect(resumo).toContainText("Varia por Talhão");
@@ -312,8 +312,7 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   if (misto) {
-    await personalizarPh(page, "da etapa");
-    await page.getByLabel("pH específico da etapa", { exact: true }).fill("8");
+    await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
     await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_COBERTURA");
     await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
     await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");
@@ -332,8 +331,8 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   }
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByText(`${misto ? "93,420000" : "44,550000"} kg NH₃`, { exact: true })).toBeVisible();
-  await expect(page.getByText(misto ? "18,684000 kg NH₃/ha · 9,342000 kg NH₃/t de produto" : "8,910000 kg NH₃/ha · 4,455000 kg NH₃/t de produto", { exact: true })).toBeVisible();
+  await expect(page.getByText(`${misto ? "90,720000" : "44,550000"} kg NH₃`, { exact: true })).toBeVisible();
+  await expect(page.getByText(misto ? "18,144000 kg NH₃/ha · 9,072000 kg NH₃/t de produto" : "8,910000 kg NH₃/ha · 4,455000 kg NH₃/t de produto", { exact: true })).toBeVisible();
   if (misto) {
     await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
     await expect(page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true })).toContainText("17,820000 kg NH₃");

@@ -17,7 +17,7 @@ import { dataCivil } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
 import { ResiduosCicloForm, ResumoResiduos, AjudaConsultaResiduos } from "./ResiduosCiclo";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
-import { PhPersonalizado, PhResumo, resolverPh } from "./PhFatores";
+import { PhResumo } from "./PhFatores";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CampoDecimal } from "./CampoDecimal";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
@@ -210,8 +210,9 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     {secao === "CONCLUSAO" && <ResumoRequisitosCiclo ciclo={confirmado} contexto={contexto} consulta={consultaRequisitos} confirmado={documentoConfirmado}
       somenteLeitura={somenteLeitura} ocupado={conclusaoPendente} onDestino={completarRequisito} onConsulta={() => setConsultaAberta(true)} />}
     {grupo === "ETAPAS" && <nav className="mt-cycle-manejo" aria-label="Manejo do Ciclo">{manejos.map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "page" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>}
-    {somenteLeitura && secao.startsWith("ETAPA") && etapa && <PhPersonalizado nome="pH específico da etapa" escopo="da etapa" solo={etapa.solo} iniciado={!!etapa.solo}
-      referencia={resolverPh(contexto)} referencias={etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => ({ ...resolverPh(contexto, null, t.solo), nome: t.nome })) : undefined} alterar={() => undefined} somenteLeitura />}
+    {secao.startsWith("ETAPA") && etapa && <section className="mt-cycle-context" aria-label="pH utilizado nos insumos">
+      {etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => <p key={t.id}>{t.nome}: <PhResumo contexto={contexto} soloTalhao={t.solo} /></p>) : <p><PhResumo contexto={contexto} /></p>}
+    </section>}
     {somenteLeitura && (secao.startsWith("ETAPA") || secao === "CONCLUSAO") && <AjudaConsultaPestLci entradas={documento.etapas.flatMap(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])])} />}
     {somenteLeitura && (secao === "RESIDUOS" || secao === "CONCLUSAO") && <AjudaConsultaResiduos residuos={documento.residuosSolidos} />}
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={(somenteLeitura && !["PARAMETROS", "ETAPAS", "CULTURA"].includes(grupo)) || conclusaoPendente}>
@@ -261,8 +262,6 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
             descricao={`A etapa “${etapa.nome || etapasAgricolas[etapa.tipo]}” será retirada deste rascunho com ${quantidadeEntradas} ${quantidadeEntradas === 1 ? "entrada" : "entradas"}, incluindo os dados por Talhão. A remoção será salva automaticamente.`}
             onRemover={() => { alterar({ ...documento, etapas: documento.etapas.filter(e => e.id !== etapa.id) }); void navegar("ETAPAS"); }} /></div>
             <div className="mt-form-grid"><label>Nome da etapa<InputAgricola maxLength={160} value={etapa.nome} onChange={e => atualizarEtapa({ ...etapa, nome: e.target.value })} /></label><Selecao campo="declaracao" rotulo="Situação da etapa" valor={etapa.declaracao} opcoes={declaracoes} onChange={v => atualizarEtapa({ ...etapa, declaracao: v as Declaracao })} /></div>
-            {!somenteLeitura && <PhPersonalizado nome="pH específico da etapa" escopo="da etapa" solo={etapa.solo} iniciado={!!etapa.solo}
-              referencia={resolverPh(contexto)} referencias={etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => ({ ...resolverPh(contexto, null, t.solo), nome: t.nome })) : undefined} alterar={solo => atualizarEtapa({ ...etapa, solo })} />}
             <EntradasDaEtapa key={etapa.id} etapa={etapa} documento={documento} inventario={inventario} alterar={atualizarEtapa} />
             <ResumoEtapa etapa={etapa} contexto={contexto} resumo={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.overviewEtapas?.find(r => r.etapaId === etapa.id) : undefined} />
             <div className="mt-actions"><BotaoAgricola onClick={() => void fluxo.copia.preparar()}>Copiar para outro Ciclo</BotaoAgricola></div>
@@ -570,7 +569,7 @@ function mover<T extends { id: string }>(itens: T[], id: string, direcao: number
   const copia = [...itens]; [copia[origem], copia[destino]] = [copia[destino], copia[origem]]; return copia;
 }
 function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo, carbono?: ContextoCarbonoCiclo, referencia?: Inventario["revisao"]["contexto"], culturaCodigo?: string) {
-  if (!contexto && !carbono) return [];
+  if (!contexto && !carbono) return ["Base da produção: massa fresca colhida"];
   if (!contexto) contexto = {};
   const medidas = definicoesMedidaContexto.filter(d => d.campo !== "fracaoMateriaSecaManual").flatMap(definicao => {
     if (definicao.campo === "fracaoAreaRenovadaAnualmente") { const d=renovacaoEfetiva(contexto!); return [`${definicao.rotulo}: ${d.erro?"pendente":d.valor.replace(".",",")} ${d.unidade} · ${d.origem}`]; }
@@ -584,7 +583,7 @@ function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo, carbono?: Co
     const origem = campo === "tipoSoloOrganico" && valor === "SELECT" ? "Sem fator de solo orgânico" : "Dado agrícola do Ciclo";
     return valor || fonte ? [`${nome}: ${rotulo || "Opção não reconhecida"} · ${origem}`] : [];
   });
-  const baseProducao = contexto.baseProducao === "MASSA_FRESCA" ? ["Base da produção: massa fresca colhida"] : [];
+  const baseProducao = ["Base da produção: massa fresca colhida"];
   const seco = fracaoEfetivaProducao("fracaoMateriaSecaManual", contexto, carbono ?? {}, referenciaMateriaSeca(referencia, culturaCodigo));
   const fracaoC = fracaoEfetivaProducao("fracaoCarbonoMateriaSeca", contexto, carbono ?? {}, "0.475");
   const carbonoResumo = referencia || contexto.fracaoMateriaSecaManual || carbono?.fracaoCarbonoMateriaSeca ? [
@@ -649,7 +648,7 @@ function ResumoDocumento({ titulo, documento, inventario, nivel = 3 }: { titulo:
     <ResumoResiduos nivel={nivel === 3 ? 4 : 5} residuos={documento.residuosSolidos} />
     <section aria-label="Resumo das operações"><Subtitulo className="mt-summary-subtitle">Operações e combustíveis</Subtitulo><ResumoOperacoes operacoes={documento.operacoes} /></section>
     {documento.etapas.map(e => <div key={e.id}><strong>{e.nome} · {declaracoes[e.declaracao]}</strong><p>{etapasAgricolas[e.tipo]} · {e.fonte.modo === "CONSOLIDADA" ? "Fonte consolidada" : "Fonte distribuída"} · Talhões: {talhoes(e.fonte.talhaoIds)}</p>
-      {e.fonte.modo === "CONSOLIDADA" ? <p><PhResumo contexto={contexto} soloEtapa={e.solo} /></p> : e.recortes?.map(r => <p key={`ph-${r.talhaoId}`}>{talhoes([r.talhaoId])}: <PhResumo contexto={contexto} soloEtapa={e.solo} soloTalhao={contexto.talhoes.find(t => t.id === r.talhaoId)?.solo} /></p>)}
+      {e.fonte.modo === "CONSOLIDADA" ? <p><PhResumo contexto={contexto} /></p> : e.recortes?.map(r => <p key={`ph-${r.talhaoId}`}>{talhoes([r.talhaoId])}: <PhResumo contexto={contexto} soloTalhao={contexto.talhoes.find(t => t.id === r.talhaoId)?.solo} /></p>)}
       <ResumoEntradas entradas={e.entradas} />
       {e.recortes?.map(r => <section key={r.talhaoId}><Subtitulo className="mt-summary-subtitle">{talhoes([r.talhaoId])} · {declaracoes[r.declaracao]}</Subtitulo><ResumoEntradas entradas={r.entradas} /></section>)}
     </div>)}

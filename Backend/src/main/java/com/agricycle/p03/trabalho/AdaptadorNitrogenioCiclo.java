@@ -53,7 +53,6 @@ class AdaptadorNitrogenioCiclo {
     private static final BigDecimal CEM = new BigDecimal("100");
     private static final BigDecimal MIL = new BigDecimal("1000");
     private static final BigDecimal N_PADRAO_VINHACA = new BigDecimal("0.38");
-    private static final String BASE_MASSA_FRESCA = "MASSA_FRESCA";
 
     private final ObjectMapper json;
 
@@ -192,9 +191,7 @@ class AdaptadorNitrogenioCiclo {
         Map<String, String> origensAmbientais = origensAmbientais(ambiente, revisao);
         QueimaAgricola.Ocorrencia queima = ocorrenciaQueima(plano.documento(), escopo);
         if (queima != null) adicionarOrigemQueima(origensAmbientais, queima);
-        String baseProducao = texto(ambiente, "baseProducao", texto(revisao, "baseProducao", null));
-        if (!BASE_MASSA_FRESCA.equals(baseProducao))
-            throw bloquear("Para calcular a lixiviação de nitrato, confirme que a produção está em massa fresca. O sistema não escolhe essa base automaticamente.");
+        String baseProducao = FatoresProducao.BASE_PRODUCAO;
         if (escopo.areaHa() == null || escopo.areaHa().signum() <= 0)
             throw bloquear("Nitrate Leaching exige área positiva no escopo.");
         if (escopo.producaoTon() == null || escopo.producaoTon().signum() <= 0)
@@ -288,7 +285,7 @@ class AdaptadorNitrogenioCiclo {
                 .put("areaHa", escopo.areaHa()).put("producaoTon", escopo.producaoTon())
                 .put("produtividadeTonHa", escopo.producaoTon().divide(escopo.areaHa(), 12, RoundingMode.HALF_UP))
                 .put("baseTemporal", "ANUAL").put("baseProducao", baseProducao)
-                .put("fonteBaseProducao", origensAmbientais.get("baseProducao"));
+                .put("fonteBaseProducao", FatoresProducao.FONTE_BASE_PRODUCAO);
         adaptacao.set("entrada", json.valueToTree(entrada));
         adaptacao.set("origensAplicacoes", origens);
         adaptacao.set("origensAmbientais", origensAmbientaisJson);

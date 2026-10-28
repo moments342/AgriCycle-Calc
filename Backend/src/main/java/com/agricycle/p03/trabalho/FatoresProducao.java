@@ -8,6 +8,8 @@ import java.util.*;
 
 /** Frações compartilhadas: seleção vazia é pendência; zero conserva o retorno ao padrão do método. */
 final class FatoresProducao {
+    static final String BASE_PRODUCAO = "MASSA_FRESCA";
+    static final String FONTE_BASE_PRODUCAO = "Produção informada considerada massa fresca colhida por regra do sistema";
     static final String SECA = "fracaoMateriaSecaManual", CARBONO = "fracaoCarbonoMateriaSeca", NECESSARIA = "fracaoMateriaSecaNecessaria";
     static final Set<String> CAMPOS = Set.of(SECA, CARBONO);
     record Decisao(String valor, String unidade, String origem, String disponibilidade, String fonte, String motivo, boolean manual) {

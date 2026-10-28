@@ -19,18 +19,17 @@ final class FatoresEfetivos {
             return "DISPONIVEL".equals(disponibilidade()) ? new BigDecimal(valor).stripTrailingZeros().toPlainString() : valor;
         }
     }
-    static Efetivo ph(JsonNode soloEtapa, JsonNode soloTalhao, JsonNode contexto) {
-        if (PersonalizacaoFatores.usa(soloEtapa, "ph", phEtapaIniciado(soloEtapa))) return ajuste(soloEtapa, "AJUSTE_BLOCO", "ETAPA");
+    static Efetivo ph(JsonNode soloTalhao, JsonNode contexto) {
         if (PersonalizacaoFatores.usa(soloTalhao, "ph", false)) return ajuste(soloTalhao, "AJUSTE_TALHAO", "TALHAO");
         if (PersonalizacaoFatores.usa(contexto.path("solo"), "ph", false)) return ajuste(contexto.path("solo"), "AJUSTE_REVISAO", "REVISAO");
         var regional = new Efetivo(contexto.path("fatoresRegionais").path("soilPh").asText(""), "pH", "REGIONAL_CONGELADO", "REVISAO",
                 contexto.path("origemFatores").asText(""), false);
         if ("DISPONIVEL".equals(regional.disponibilidade())) return regional;
-        for (var candidato : new JsonNode[]{soloEtapa, soloTalhao, contexto.path("solo")}) {
+        for (var candidato : new JsonNode[]{soloTalhao, contexto.path("solo")}) {
             if (candidato != null && candidato.has("phNecessario")) {
-                String escopo = candidato == soloEtapa ? "BLOCO" : candidato == soloTalhao ? "TALHAO" : "REVISAO";
+                String escopo = candidato == soloTalhao ? "TALHAO" : "REVISAO";
                 return new Efetivo(candidato.path("phNecessario").asText(""), "pH", "DADO_NECESSARIO_" + escopo,
-                        "BLOCO".equals(escopo) ? "ETAPA" : escopo, "", true);
+                        escopo, "", true);
             }
         }
         return regional;

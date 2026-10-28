@@ -45,7 +45,7 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-06-30");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Produção e carbono");
-  await page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true }).check();
+  await expect(page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true })).toHaveCount(0);
 }
 
 async function producao(page: Page) {
@@ -78,6 +78,7 @@ test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhã
   page.on("pageerror", erro => erros.push(erro.message));
   const { email } = await preparar(request);
   await iniciar(page, email);
+  await page.getByRole("region", { name: "Fatores de produção", exact: true }).screenshot({ path: testInfo.outputPath("producao-automatica.png") });
   await producao(page);
   await ureia(page);
   await concluir(page);

@@ -35,11 +35,8 @@ class RequisitosCarbonoCiclo {
     Avaliacao captura(DocumentoAgricola doc, InventariosService.Revisao revisao) {
         var itens = perfil(doc, revisao);
         var c = new Coleta(itens, "CARBON_UPTAKE", "PARAMETROS", null, null, null);
-        var a = doc.contextoAmbiental();
-        String base = a == null ? null : a.baseProducao();
         c.item("BASE_PRODUCAO", "Base da produção em massa fresca", "baseProducao", "", "Produção fresca colhida",
-                vazio(base) ? "AUSENTE" : "MASSA_FRESCA".equals(base) ? "DISPONIVEL" : "INVALIDO",
-                "Confirme a base da produção informada; não é inferida pela cultura.", "MANUAL", base, "Documento do Ciclo");
+                "DISPONIVEL", FatoresProducao.FONTE_BASE_PRODUCAO, "REGRA_SISTEMA", FatoresProducao.BASE_PRODUCAO, "Regra do sistema");
         var seca = FatoresProducao.seca(doc, revisao);
         c.item("MATERIA_SECA_EFETIVA", "Matéria seca da cultura", seca.destinoMateriaSeca(), seca.unidade(), "Fração compartilhada com nitrogênio e metais", seca.disponibilidade(), seca.motivo(), seca.origem(), seca.valor(), seca.fonte());
         var carbono = FatoresProducao.carbono(doc);

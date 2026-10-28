@@ -510,12 +510,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (schemaVersao >= 8) verificarOperacoes(pendencias);
         for (Etapa etapa : etapas) {
             String campo = "etapa:" + etapa.id();
-            if (etapa.solo() != null && etapa.solo().usaPh()) {
-                int antes = pendencias.size();
-                verificarValor(pendencias, campo, new Medida(Objects.toString(etapa.solo().ph(), ""), "pH", 6), false);
-                if (antes == pendencias.size() && new BigDecimal(etapa.solo().ph()).compareTo(new BigDecimal("14")) > 0)
-                    pendencias.add(new Pendencia(campo, "Informe um pH entre 0 e 14 para esta etapa."));
-            }
             if (etapa.declaracao() == Declaracao.AUSENTE) pendencias.add(new Pendencia(campo, "Declare o que ocorreu nesta etapa."));
             if (!permitidos.containsAll(etapa.fonte().talhaoIds()) || !talhaoIds.containsAll(etapa.fonte().talhaoIds())
                     || new HashSet<>(etapa.fonte().talhaoIds()).size() != etapa.fonte().talhaoIds().size()

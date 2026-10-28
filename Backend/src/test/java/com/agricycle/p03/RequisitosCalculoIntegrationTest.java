@@ -253,7 +253,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void phPorTalhaoEAjusteDeEtapaMantemPrecedenciaDestinosEEquivalenciaTerritorial() throws Exception {
+    void phPorTalhaoERevisaoIgnoraAjusteGuardadoNaEtapa() throws Exception {
         String token = tokenUsuario("requisitos-ph@agricycle.local");
         var inv = inventario(token, true, true, true);
         String rev = inv.at("/revisao/id").asText();
@@ -279,8 +279,8 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         putOk(caminho(ciclo) + "/documento", token, salvar(doc, 2));
         requisitos = amonia(ciclo, token).path("requisitos");
         assertThat(requisitos).filteredOn(r -> r.path("codigo").asText().equals("PH")).allSatisfy(r -> {
-            assertThat(r.path("origem").path("valor").asText()).isEqualTo("0");
-            assertThat(r.path("origem").path("tipo").asText()).isEqualTo("AJUSTE_BLOCO");
+            assertThat(r.path("origem").path("valor").asText()).isEqualTo("7.1");
+            assertThat(r.at("/destino/secao").asText()).isEqualTo("CONTEXTO");
         });
         assertThat(requisitos).filteredOn(r -> r.path("codigo").asText().equals("FONTE_PH")).allSatisfy(r -> {
             assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");

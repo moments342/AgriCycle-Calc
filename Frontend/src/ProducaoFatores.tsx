@@ -56,9 +56,8 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
     else alterarCarbono?.({ ...carbono, [campo]: proxima });
   }
   return <section role="region" aria-label="Fatores de produção" className="mt-factor-block">
-    <div className="mt-factor-heading"><strong>Produção e carbono</strong><AjudaContextual sobre="Produção e carbono">Confirme a massa fresca colhida. Matéria seca e carbono usam referências automáticas; personalize se necessário. Zero usa a referência. Desligar guarda seus ajustes.</AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>Produção e carbono</strong><AjudaContextual sobre="Produção e carbono">A produção é a massa fresca colhida, incluindo água. A fração de matéria seca é a parte que permanece após retirar a água: 0,3 ou 30% significa 300 kg de matéria seca em 1.000 kg colhidos. A fração de carbono indica quanto dessa matéria seca é carbono. O sistema usa referências automáticas; personalize com dados da cultura. Zero retoma a referência quando ela existe. Sem referência válida de matéria seca, informe um valor maior que zero. Desligar guarda seus ajustes.</AjudaContextual></div>
     <fieldset className="mt-production-fields" disabled={somenteLeitura}>
-      <label className="mt-check"><input data-requisito-campo="baseProducao" type="checkbox" checked={ambiente.baseProducao === "MASSA_FRESCA"} onChange={e => alterar({ ...ambiente, baseProducao: e.target.checked ? "MASSA_FRESCA" : undefined })} />A produção informada corresponde à massa fresca colhida</label>
       <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>
       {camposProducao.map(campo => {
         const seca = campo === "fracaoMateriaSecaManual", nome = seca ? "matéria seca" : "carbono", selecionado = modo.campos.includes(campo), campoEfetivo = seca && semReferencia && !(modo.ativo && selecionado) ? "fracaoMateriaSecaNecessaria" : campo, valor = medida(campoEfetivo), visivel = modo.ativo && selecionado || seca && semReferencia;

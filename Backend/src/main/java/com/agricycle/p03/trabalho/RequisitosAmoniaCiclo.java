@@ -28,10 +28,8 @@ class RequisitosAmoniaCiclo {
         return new CatalogoComposicaoFertilizantes(json.convertValue(revisao.contexto().path("catalogos").path("fertilizantes").path("dados"), new TypeReference<List<ComposicaoFertilizante>>() { }));
     }
 
-    Ph ph(Etapa etapa, JsonNode soloTalhao, InventariosService.Revisao revisao) {
-        com.fasterxml.jackson.databind.node.ObjectNode soloEtapa = etapa.solo() == null ? null : json.valueToTree(etapa.solo());
-        if (soloEtapa != null && etapa.solo().personalizacao() == null && etapa.solo().phPresente() && !soloEtapa.has("ph")) soloEtapa.putNull("ph");
-        var efetivo = FatoresEfetivos.ph(soloEtapa, soloTalhao, revisao.contexto());
+    Ph ph(JsonNode soloTalhao, InventariosService.Revisao revisao) {
+        var efetivo = FatoresEfetivos.ph(soloTalhao, revisao.contexto());
         return new Ph(efetivo.valor(), efetivo.tipo(), efetivo.fonte(), efetivo.manual());
     }
 
@@ -114,10 +112,10 @@ class RequisitosAmoniaCiclo {
             var c = new Coleta(itens, etapa.id(), null, talhao);
             c.escolha("CLIMA", "Condição climática", "condicaoClimatica", revisao.contexto().path("condicaoClimatica").asText(""), CondicaoClimatica.class,
                     "Confirmação explícita na Revisão; não é inferida da ecozona.", "CONTEXTO_REVISAO");
-            var ph = ph(etapa, solo, revisao);
-            c.adicionar("PH", "pH do solo", "ph", "pH", "Mineral: etapa > Talhão distribuído > Revisão > regional",
+            var ph = ph(solo, revisao);
+            c.adicionar("PH", "pH do solo", "ph", "pH", "Mineral: Talhão distribuído > Revisão > regional",
                     vazio(ph.valor()) ? "AUSENTE" : numero(ph.valor(), false, new BigDecimal("14"), ph.manual() ? 6 : 18) == null ? "INVALIDO" : "DISPONIVEL",
-                    vazio(ph.valor()) ? "Informe o pH ou volte ao automático quando houver referência válida." : "Usa a referência de maior precedência, sem redigitação.", origem(ph.tipo(), ph.valor(), ph.fonte()));
+                    vazio(ph.valor()) ? "Confira o pH no contexto da Revisão ou do Talhão." : "Usa automaticamente o pH definido no contexto, sem redigitação na etapa.", origem(ph.tipo(), ph.valor(), ph.fonte()));
         }
         return aplicavel;
     }
@@ -230,7 +228,7 @@ class RequisitosAmoniaCiclo {
             return consumidores.stream().map(Enum::name).toList();
         }
         void adicionar(String codigo, String rotulo, String campo, String unidade, String condicao, String situacao, String motivo, Origem origem) {
-            String secao = "condicaoClimatica".equals(campo) || ("ph".equals(campo) && !Set.of("AJUSTE_BLOCO", "DADO_NECESSARIO_BLOCO").contains(origem.tipo())) ? "CONTEXTO"
+            String secao = "condicaoClimatica".equals(campo) || "ph".equals(campo) ? "CONTEXTO"
                     : etapa != null ? "ETAPA:" + etapa : "etapas".equals(campo) ? "ETAPAS" : "CULTURA";
             String id = codigo + ":" + Objects.toString(etapa, "ciclo") + ":" + Objects.toString(talhao, "consolidado") + ":" + Objects.toString(entrada, "bloco");
             // O recorte consumidor identifica o requisito; o destino identifica o ajuste efetivo.

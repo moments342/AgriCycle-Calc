@@ -24,17 +24,23 @@ async function preparar(request: APIRequestContext) {
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
   const documento = { ...ciclo.documento, schemaVersao: 11, nome: "Ciclo pH", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-12-31", area: medida("2", "ha"), producao: medida("6", "t"),
     etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] },
-      solo: { ph: "6.5", fonte: "Laudo histórico", personalizacao: { ativo: false, campos: ["ph"] } },
+      solo: { ph: "99", fonte: "Laudo histórico", personalizacao: { ativo: true, campos: ["ph"] } },
       entradas: [{ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("100", "kg/ha"), mineral: { grupo: "UREA" } }] }] };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${token}` }, data: { documento, sessaoEdicao: randomUUID(), ...cmd(1) } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   return { email, token, inventario, ciclo, headers: { Authorization: `Bearer ${token}` } };
 }
 
-test("pH da etapa preserva seleção e valor, ajuda acessível e pendência após recarga", async ({ page, request }, testInfo) => {
+for (const origem of ["personalizado", "regional"] as const) test(`insumos herdam pH ${origem} sem escolha local e preservam ajuste antigo`, async ({ page, request }, testInfo) => {
   const f = await preparar(request);
+  if (origem === "regional") {
+    const resposta = await request.put(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/personalizacao`, { headers: f.headers,
+      data: { schemaVersao: 2, solo: { personalizacao: { ativo: false, campos: ["ph"] } }, versaoEsperada: 3, chaveIdempotente: randomUUID() } });
+    expect(resposta.ok(), await resposta.text()).toBeTruthy();
+  }
   await page.goto("/");
-  await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
+  await page.getByLabel("E-mail", { exact: true }).fill(f.email);
+  await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   async function abrir() {
     await page.getByRole("button", { name: "Abrir inventário Safra pH", exact: true }).click();
@@ -42,40 +48,24 @@ test("pH da etapa preserva seleção e valor, ajuda acessível e pendência apó
     await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   }
   await abrir();
-  const fatores = page.getByRole("region", { name: "Fatores da etapa", exact: true });
-  const modo = fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
-  await expect(modo).not.toBeChecked();
-  await expect(fatores.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
-  await modo.check();
-  const ph = fatores.getByLabel("pH específico da etapa", { exact: true });
-  await expect(ph).toHaveValue("6,5");
-  await expect(fatores.getByLabel(/Fonte/)).toHaveCount(0);
-  const ajuda = fatores.getByRole("button", { name: "Ajuda sobre pH específico da etapa", exact: true });
-  await ajuda.tap();
-  await expect(fatores.getByRole("region", { name: "Ajuda: pH específico da etapa", exact: true })).toBeVisible();
-  await fatores.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
-  await ajuda.focus(); await ajuda.press("Enter");
-  await expect(fatores.getByRole("region", { name: "Ajuda: pH específico da etapa", exact: true })).toBeVisible();
-  await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
-  await ph.fill("");
-  await expect(ph).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
+  const herdado = page.getByRole("region", { name: "pH utilizado nos insumos", exact: true });
+  await expect(herdado).toContainText(origem === "regional" ? "Referência regional" : "pH 7,1 · Ajuste da Revisão");
+  await expect(page.getByRole("region", { name: "Fatores da etapa", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Personalizar pH", exact: true })).toHaveCount(0);
+  await herdado.screenshot({ path: testInfo.outputPath(`ph-herdado-${origem}.png`) });
   await page.reload(); await abrir();
-  await expect(ph).toHaveValue("");
-  await expect(modo).toBeChecked();
-  await fatores.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
-  await expect(ph).toHaveCount(0);
-  await fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
-  await expect(ph).toHaveValue("");
-  await ph.fill("7,1");
-  await modo.uncheck(); await expect(ph).toHaveCount(0); await modo.check(); await expect(ph).toHaveValue("7,1");
-  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("ph-personalizado.png"), fullPage: true });
-  await ajuda.tap(); await page.screenshot({ path: testInfo.outputPath("ph-ajuda.png"), fullPage: true }); await ajuda.press("Escape");
+  await expect(herdado).toContainText(origem === "regional" ? "Referência regional" : "Ajuste da Revisão");
+  const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
+  expect(atual.documento.etapas[0].solo).toMatchObject({ ph: "99", fonte: "Laudo histórico", personalizacao: { ativo: true, campos: ["ph"] } });
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const historico = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
+  const amonia = historico[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA");
+  expect(amonia.adaptacao.entrada.contexto.phSolo).toBe(origem === "regional" ? 5.383696842944581 : 7.1);
+  expect(amonia.resultado.totalKgNh3Talhao).toBe(origem === "regional" ? 17.82 : 18.9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Fatores da Revisão", exact: true })).toBeVisible();
-  expect((await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json()).length).toBe(0);
 });
 
 test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação", async ({ page, request }) => {
@@ -89,7 +79,7 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   }
   await contexto();
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
-  const modo = fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
+  const modo = fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true });
   const ph = fatores.getByLabel("pH do solo", { exact: true });
   await expect(ph).toHaveValue("7,1"); await ph.fill("");
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
@@ -98,7 +88,8 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await modo.uncheck();
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
   await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
-  await page.reload(); await contexto(); await expect(modo).not.toBeChecked();
+  await page.reload(); await contexto();
+  await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click(); await expect(modo).not.toBeChecked();
   await modo.check(); await expect(ph).toHaveValue("");
   await fatores.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
   await fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
@@ -136,7 +127,7 @@ test("resposta de contexto sem referência mantém entrada necessária visível 
   await page.getByRole("button", { name: "Abrir inventário Safra pH", exact: true }).click();
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
-  await expect(fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");
   const ph = fatores.getByLabel("pH do solo", { exact: true });
   await expect(ph).toBeVisible(); await expect(ph).toHaveAttribute("aria-invalid", "true");
   await expect(fatores.getByText("Não há referência válida de pH. Informe o dado necessário para as aplicações minerais.", { exact: true })).toBeVisible();

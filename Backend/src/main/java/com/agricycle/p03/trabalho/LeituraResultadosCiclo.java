@@ -74,7 +74,7 @@ class LeituraResultadosCiclo {
                 boolean atual = !"RASCUNHO".equals(revisao.estado()) || atualidade.corresponde(avaliacao, entry.getKey(), documento, revisao.contexto());
                 // Compatibilidade exclusiva da prévia: orientação e reúso continuam exigindo assinatura.
                 if ("RASCUNHO".equals(revisao.estado()) && !avaliacao.has("assinatura") && snapshot != null)
-                    atual = documento.equals(snapshot.path("documento")) && revisao.contexto().equals(snapshot.path("contextoRevisao"));
+                    atual = documentoAtivo(documento).equals(documentoAtivo(snapshot.path("documento"))) && revisao.contexto().equals(snapshot.path("contextoRevisao"));
                 if (!atual) {
                     ObjectNode exibida = avaliacao.deepCopy();
                     exibida.put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto ou versão obrigatória mudaram. Recalcule o Ciclo.");
@@ -103,6 +103,13 @@ class LeituraResultadosCiclo {
             motores.add(new MotorNaPrevia(motor, situacao, avaliacao, snapshot, ultimoSucesso));
         }
         return new Previa(lote, documento, anteriorAoPestLci, snapshots, motores, contribuicoes);
+    }
+
+    private JsonNode documentoAtivo(JsonNode documento) {
+        if (!documento.isObject()) return documento;
+        ObjectNode ativo = documento.deepCopy();
+        ativo.path("etapas").forEach(etapa -> { if (etapa.isObject()) ((ObjectNode) etapa).remove("solo"); });
+        return ativo.without(List.of("operacoes", "residuosSolidos"));
     }
 
     private Map<String, JsonNode> ultimasAvaliacoes(UUID cicloId) {

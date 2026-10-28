@@ -17,13 +17,12 @@ class ModuloCarbonoCiclo {
         adaptadorCarbon = carbon; adaptadorCo2 = co2; adaptadorLuc = luc; executorCarbono = executor;
     }
     record Tentativas(AdaptadorCarbonUptakeCiclo.Plano planoCarbon, ExecucaoCarbonoCiclo.MotorExecucao carbon,
-            boolean carbonDeclarado, AdaptadorCo2FossilCiclo.Plano planoCo2, ExecucaoCarbonoCiclo.MotorExecucao co2,
+            AdaptadorCo2FossilCiclo.Plano planoCo2, ExecucaoCarbonoCiclo.MotorExecucao co2,
             AdaptadorLucBrlucCiclo.Plano planoLuc, ExecucaoCarbonoCiclo.MotorExecucao luc, boolean lucDeclarado) { }
     Tentativas executar(DocumentoAgricola documento, InventariosService.Revisao revisao, Set<String> executar) {
             AdaptadorCarbonUptakeCiclo.Plano planoCarbon = null;
             ExecucaoCarbonoCiclo.MotorExecucao carbon = null;
-            boolean carbonDeclarado = documento.contextoAmbiental() != null;
-            if (executar.contains("CARBON_UPTAKE") && carbonDeclarado) {
+            if (executar.contains("CARBON_UPTAKE")) {
                 try {
                     planoCarbon = adaptadorCarbon.planejar(documento, revisao);
                     if (planoCarbon != null) carbon = executorCarbono.executarCarbon(planoCarbon);
@@ -51,7 +50,7 @@ class ModuloCarbonoCiclo {
                     luc = executorCarbono.erro("LUC_BRLUC", com.agricycle.p03.emissoes.lucbrluc.MotorLucBrluc.VERSAO, null, MensagemCalculo.de(erro));
                 }
             }
-        return new Tentativas(planoCarbon, carbon, carbonDeclarado, planoCo2, co2, planoLuc, luc, lucDeclarado);
+        return new Tentativas(planoCarbon, carbon, planoCo2, co2, planoLuc, luc, lucDeclarado);
     }
     boolean ausenciaDeclarada(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         return adaptadorCo2.ausenciaDeclarada(documento, revisao);

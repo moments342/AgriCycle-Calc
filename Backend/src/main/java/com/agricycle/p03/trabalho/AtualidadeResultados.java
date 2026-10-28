@@ -43,7 +43,6 @@ class AtualidadeResultados {
                     copiar(documento.path("contextoAmbiental"), ambiental, "areaSoloOrganicoHa", "tipoSoloOrganico");
                     copiar(documento.path("contextoAmbiental").path("origens"), (ObjectNode) ambiental.path("origens"), "areaSoloOrganicoHa", "tipoSoloOrganico");
                 }
-                copiar(contexto, assinatura, "baseProducao");
                 var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
                 ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
                 ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "areaQueimadaHa", "tipoResiduoQueimado"));
@@ -86,6 +85,7 @@ class AtualidadeResultados {
         if (Set.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS").contains(motor)) {
             var ambienteEfetivo = entrada.path("contextoAmbiental");
             if (ambienteEfetivo.isObject()) {
+                ((ObjectNode) ambienteEfetivo).put("baseProducao", FatoresProducao.BASE_PRODUCAO);
                 ((ObjectNode) ambienteEfetivo).remove(List.of("fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria"));
                 if (ambienteEfetivo.path("origens").isObject()) ((ObjectNode) ambienteEfetivo.path("origens")).remove(List.of("baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria"));
             }
@@ -245,11 +245,11 @@ class AtualidadeResultados {
                     JsonNode solo = null;
                     for (var talhao : contexto.path("talhoes")) if (talhao.path("id").equals(recorte.path("talhaoId"))) solo = talhao.path("solo");
                     var item = fatores.addObject().put("etapaId", etapa.path("id").asText()).put("talhaoId", recorte.path("talhaoId").asText());
-                    phAssinatura(item, FatoresEfetivos.ph(etapa.path("solo"), solo, contexto), contexto);
+                    phAssinatura(item, FatoresEfetivos.ph(solo, contexto), contexto);
                 }
             } else if (temMineral(etapa.path("entradas"))) {
                 var item = fatores.addObject().put("etapaId", etapa.path("id").asText());
-                phAssinatura(item, FatoresEfetivos.ph(etapa.path("solo"), null, contexto), contexto);
+                phAssinatura(item, FatoresEfetivos.ph(null, contexto), contexto);
             }
         }
         return fatores;

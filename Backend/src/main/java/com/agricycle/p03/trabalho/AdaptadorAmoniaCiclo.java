@@ -15,7 +15,7 @@ import java.util.*;
 /** Adapta dados agrícolas sem executar fórmulas durante o autosave. */
 @Component
 class AdaptadorAmoniaCiclo {
-    static final String VERSAO = "documento-amonia-v4";
+    static final String VERSAO = "documento-amonia-v5-ph-herdado";
     private final RequisitosAmoniaCiclo requisitos;
     AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
@@ -25,8 +25,7 @@ class AdaptadorAmoniaCiclo {
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         requisitos.avaliar(documento, revisao).exigir();
-        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA
-                || temMineral(e.entradas()) && Set.of("AJUSTE_BLOCO", "DADO_NECESSARIO_BLOCO").contains(requisitos.ph(e, null, revisao).tipo()))) {
+        if (documento.etapas().stream().noneMatch(e -> e.fonte().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA)) {
             var adaptacao = preparar(documento, revisao);
             return new Plano(adaptacao, List.of(new RecortePreparado(null, null, adaptacao)));
         }
@@ -115,8 +114,7 @@ class AdaptadorAmoniaCiclo {
         String phOrigem = "NAO_UTILIZADO";
         if (!minerais.isEmpty()) {
             String clima = revisao.contexto().path("condicaoClimatica").asText("");
-            var etapaMineral = blocos.stream().filter(b -> temMineral(b.entradas())).findFirst().orElseThrow().etapa();
-            var ph = requisitos.ph(etapaMineral, soloTalhao, revisao);
+            var ph = requisitos.ph(soloTalhao, revisao);
             contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), new BigDecimal(ph.valor()));
             phOrigem = (ph.manual() ? ph.tipo() : "REGIONAL") + ": " + ph.fonte();
         }

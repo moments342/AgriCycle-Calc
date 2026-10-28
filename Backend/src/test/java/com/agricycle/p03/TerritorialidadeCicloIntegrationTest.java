@@ -46,7 +46,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(salvo.path("pendencias")).isEmpty();
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        var subexecucao = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA").path("subexecucoes").get(0);
+        var subexecucao = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(subexecucao.path("adaptacao").path("producaoTon").decimalValue()).isEqualByComparingTo("1999999999999999998");
         assertThat(subexecucao.path("resultado").path("porToneladaKgNh3").isNumber()).isTrue();
     }
@@ -125,15 +125,15 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
-        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("93.42");
-        assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.684");
-        assertThat(snapshot.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("18.684");
+        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("90.72");
+        assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.144");
+        assertThat(snapshot.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("18.144");
         assertThat(snapshot.path("subexecucoes")).hasSize(3);
         assertThat(snapshot.path("subexecucoes")).anySatisfy(s -> {
             assertThat(s.path("etapaId")).isEqualTo(consolidado.path("id"));
             assertThat(s.path("adaptacao").path("areaHa").decimalValue()).isEqualByComparingTo("5");
             assertThat(s.path("adaptacao").path("producaoTon").decimalValue()).isEqualByComparingTo("5");
-            assertThat(s.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_BLOCO: Análise da cobertura");
+            assertThat(s.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_REVISAO: Laudo geral");
         });
         assertThat(snapshot.path("aplicacoesNormalizadas")).hasSize(3);
         assertThat(getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token).path("contribuicoes"))
@@ -463,7 +463,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void preservaContextoExplicitoNaProjecaoDoBlocoConsolidado() throws Exception {
+    void blocoConsolidadoHerdaContextoDaRevisaoIgnorandoPhLegado() throws Exception {
         String token = tokenUsuario("terr-contexto-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -479,13 +479,13 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
-        assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_BLOCO: Análise da aplicação");
-        assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("8");
-        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("47.25");
+        assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_REVISAO: Laudo geral");
+        assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("6.2");
+        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("44.55");
     }
 
     @Test
-    void ajusteExplicitoDoBlocoPrevaleceSobreOsSolosTerritoriais() throws Exception {
+    void blocoDistribuidoHerdaCadaSoloTerritorialIgnorandoPhLegado() throws Exception {
         String token = tokenUsuario("territorio-solo-bloco-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -496,10 +496,13 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
-        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("47.25");
-        assertThat(snapshot.path("subexecucoes")).hasSize(2).allSatisfy(s -> {
-            assertThat(s.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_BLOCO: Análise da aplicação");
-            assertThat(s.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("8");
+        assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("46.17");
+        assertThat(snapshot.path("subexecucoes")).hasSize(2).anySatisfy(s -> {
+            assertThat(s.at("/adaptacao/phOrigem").asText()).isEqualTo("AJUSTE_TALHAO: Laudo Norte");
+            assertThat(s.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("5.5");
+        }).anySatisfy(s -> {
+            assertThat(s.at("/adaptacao/phOrigem").asText()).isEqualTo("AJUSTE_TALHAO: Laudo Sul");
+            assertThat(s.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("7.1");
         });
     }
 

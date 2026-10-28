@@ -132,6 +132,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = documento(ciclo, inventario);
+        documento.put("culturaCodigo", "cana-de-acucar"); // Sem referência de matéria seca nem ajuste para calcular a remoção.
         ObjectNode semente = entrada("Semente", "SEMENTE", "10", "kg/ha", "mineral", Map.of()); semente.remove("mineral");
         adicionarEtapa(documento, semente);
         var erosao = documento.putObject("erosao").put("modo", "CONSOLIDADA"); erosao.putArray("recortes");
