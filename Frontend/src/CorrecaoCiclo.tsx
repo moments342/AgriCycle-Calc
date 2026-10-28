@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ciclosApi, documentoPrecisaMigracao, type Ciclo } from "./ciclosApi";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho } from "./trabalhoApi";
+import { IconeInventario } from "./IconeInventario";
 
 type Acao = "reabrir" | "recalcular" | "descartar" | "restaurar" | "migrar";
 const textos: Record<Acao, { nome: string; confirmar: string; explicacao: string }> = {
@@ -29,7 +30,7 @@ export function CorrecaoCiclo({ token, ciclo, revisaoVersao, onSalvo, onRecalcul
     finally { setOcupado(false); }
   }
   return <>
-    {acoes.map(a => <button key={a} aria-label={`${textos[a].nome} Ciclo ${ciclo.numero}`} onClick={() => { chave.current = crypto.randomUUID(); setAcao(a); setErro(""); setConflito(false); }}>{textos[a].nome}</button>)}
+    {acoes.map(a => <button key={a} className={`mt-cycle-row-action${a === "descartar" ? " mt-cycle-row-discard" : ""}`} aria-label={`${textos[a].nome} Ciclo ${ciclo.numero}`} onClick={() => { chave.current = crypto.randomUUID(); setAcao(a); setErro(""); setConflito(false); }}>{a === "descartar" && <IconeInventario nome="trash" />}{textos[a].nome}</button>)}
     {acao && <Dialogo titulo={`${textos[acao].nome} Ciclo ${ciclo.numero}`} ocupado={ocupado} onFechar={() => setAcao(null)}>
       <p>{textos[acao].explicacao}</p>{erro && <p role="alert" className="mt-error">{erro}</p>}
       {conflito ? <button onClick={() => { setAcao(null); onSalvo(); }}>Recarregar Ciclos</button> : <button className="mt-primary" disabled={ocupado} onClick={() => void executar()}>{textos[acao].confirmar}</button>}

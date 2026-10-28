@@ -1,0 +1,118 @@
+.mt-workspace:has(.mt-inventory-workspace) { max-width: 1320px; padding-inline: 28px; }
+.mt-workspace:has(.mt-inventory-workspace) > .mt-crumbs { margin-bottom: 24px; }
+.mt-inventory-workspace { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 590px; background: var(--mt-surface); border: 1px solid var(--mt-line); border-radius: 12px; }
+.mt-inventory-workspace > * { min-width: 0; }
+.mt-inventory-sidebar { background: #eaf0e7; border-right: 1px solid #d6e1d2; border-radius: 12px 0 0 12px; }
+.mt-inventory-sidebar[open] { display: flex; flex-direction: column; }
+.mt-inventory-sidebar[open]::details-content { display: flex; flex: 1; }
+.mt-inventory-sidebar-inner { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 28px 18px 20px; }
+.mt-inventory-identity { padding: 0 12px 22px; margin-bottom: 17px; border-bottom: 1px solid #cbd8c7; overflow-wrap: anywhere; }
+.mt-inventory-identity strong { display: block; font: 400 19px/1.35 Georgia, serif; }
+.mt-inventory-identity span { display: block; margin-top: 5px; color: var(--mt-muted); font-size: 12px; }
+.mt-inventory-side-nav { display: grid; gap: 5px; }
+.mt-app .mt-inventory-side-nav button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 13px 12px; border: 0; background: transparent; text-align: left; font-weight: 500; font-size: 13px; }
+.mt-app .mt-inventory-side-nav button:hover { background: #f7faf5; }
+.mt-app .mt-inventory-side-nav button[aria-current="page"] { background: var(--mt-surface); color: var(--mt-green); font-weight: 700; }
+.mt-inventory-workspace svg { width: 20px; height: 20px; flex-shrink: 0; }
+.mt-inventory-side-nav svg { width: 18px; height: 18px; }
+.mt-inventory-sidebar-foot { margin-top: auto; padding: 22px 11px 0; border-top: 1px solid #cbd8c7; }
+.mt-app .mt-inventory-sidebar-foot p { margin: 7px 0 4px; font-size: 11px; color: var(--mt-muted); }
+.mt-app .mt-inventory-sidebar-foot button { display: flex; align-items: center; gap: 8px; padding-inline: 0; text-align: left; font-size: 12px; font-weight: 400; }
+.mt-inventory-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 5px; color: #80571c; background: #f8efd9; font: 650 11px/1.5 "Segoe UI", Arial, sans-serif; }
+.mt-inventory-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.mt-inventory-badge-final { color: var(--mt-green); background: var(--mt-selection); }
+.mt-inventory-content { padding: 30px 36px; min-width: 0; }
+.mt-inventory-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 35px; }
+.mt-inventory-heading > div:first-child { min-width: 0; }
+.mt-app .mt-inventory-heading h1 { margin: 0; font: 400 32px/1.2 Georgia, serif; letter-spacing: -.5px; overflow-wrap: anywhere; text-wrap: balance; }
+.mt-inventory-title-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; color: var(--mt-muted); font-size: 12px; }
+.mt-app .mt-inventory-title-meta h2 { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--mt-muted); font: 400 12px/1.5 "Segoe UI", Arial, sans-serif; }
+.mt-inventory-heading-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.mt-app .mt-inventory-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; font-weight: 400; }
+.mt-inventory-actions-menu { position: relative; }
+.mt-inventory-actions-menu > summary { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-surface); list-style: none; cursor: pointer; }
+.mt-inventory-actions-menu > summary::-webkit-details-marker { display: none; }
+.mt-inventory-actions-menu > summary:hover { background: var(--mt-selection); }
+.mt-inventory-actions-menu > summary:focus-visible { outline: 3px solid var(--mt-focus); outline-offset: 3px; }
+.mt-inventory-menu-content { position: absolute; right: 0; top: 54px; z-index: 8; display: flex; flex-direction: column; width: min(250px, calc(100vw - 64px)); padding: 7px; border: 1px solid var(--mt-line); border-radius: 10px; background: var(--mt-surface); }
+.mt-app .mt-inventory-menu-content button { width: 100%; text-align: left; border: 0; background: transparent; color: var(--mt-ink); font-weight: 400; padding: 10px 12px; }
+.mt-app .mt-inventory-menu-content button:hover { background: var(--mt-selection); }
+.mt-inventory-history-mobile { display: none; }
+.mt-inventory-actions-consulta { display: none; }
+.mt-inventory-notice { font-size: 13px; color: var(--mt-muted); }
+.mt-inventory-content > .mt-cycle-list { margin: 0; }
+.mt-inventory-content .mt-cycle-list > .mt-section-head { align-items: center; gap: 20px; margin: 0 0 23px; }
+.mt-app .mt-inventory-content .mt-cycle-list > .mt-section-head h2 { margin: 0; font: 650 20px/1.3 "Segoe UI", Arial, sans-serif; }
+.mt-app .mt-inventory-content .mt-cycle-list > .mt-section-head p { margin: 5px 0 0; color: var(--mt-muted); font-size: 13px; }
+.mt-app .mt-inventory-inline-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; font-size: 13px; }
+.mt-inventory-empty-table { border-block: 1px solid var(--mt-line); }
+.mt-inventory-table-labels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 13px 0; border-bottom: 1px solid var(--mt-line); color: var(--mt-muted); font-size: 11px; }
+.mt-inventory-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 253px; padding: 35px 22px; text-align: center; }
+.mt-inventory-cycle-mark { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--mt-line); border-radius: 12px; color: var(--mt-green); flex-shrink: 0; }
+.mt-inventory-empty .mt-inventory-cycle-mark { margin-bottom: 18px; }
+.mt-app .mt-inventory-empty h3 { margin: 0; font: 400 25px/1.3 Georgia, serif; text-wrap: balance; }
+.mt-app .mt-inventory-empty p { max-width: 390px; margin: 9px 0 0; color: var(--mt-muted); font-size: 13px; }
+.mt-inventory-content .mt-inventory-cycles { border-radius: 0; padding: 0; }
+.mt-inventory-content .mt-inventory-cycles article { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--mt-line); }
+.mt-inventory-content .mt-inventory-cycles article > div { min-width: 0; }
+.mt-app .mt-inventory-cycles h3 { margin: 0 0 6px; font: 650 16px/1.35 "Segoe UI", Arial, sans-serif; overflow-wrap: anywhere; }
+.mt-app .mt-inventory-cycles p { margin: 0 0 5px; color: var(--mt-muted); font-size: 12px; }
+.mt-inventory-cycles .mt-cycle-row-actions { justify-content: flex-end; align-items: center; gap: 8px; }
+.mt-app .mt-cycle-row-open { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-color: var(--mt-green); border-radius: 10px; background: var(--mt-green); color: var(--mt-on-emphasis); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.mt-app .mt-cycle-row-open:hover:not(:disabled) { background: var(--mt-dark); border-color: var(--mt-dark); }
+.mt-cycle-row-open svg { width: 18px; height: 18px; }
+.mt-app .mt-cycle-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-color: transparent; border-radius: 10px; background: transparent; color: var(--mt-muted); font-size: 13px; font-weight: 500; line-height: 20px; white-space: nowrap; }
+.mt-app .mt-cycle-row-action:hover { background: var(--mt-selection); color: var(--mt-green); }
+.mt-cycle-row-action svg { width: 16px; height: 16px; }
+.mt-app .mt-cycle-row-discard:hover { background: var(--mt-error-surface); color: var(--mt-error-text); }
+.mt-inventory-cycle-pending { margin-top: 6px; color: var(--mt-muted); font-size: 12px; }
+.mt-inventory-cycle-pending > summary { cursor: pointer; padding-block: 6px; }
+.mt-inventory-review { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 25px; }
+.mt-inventory-review strong { font-size: 12px; }
+.mt-app .mt-inventory-review p { margin: 4px 0 0; color: var(--mt-muted); font-size: 12px; }
+.mt-inventory-content .mt-inventory-detail { grid-template-columns: minmax(0, 1fr); }
+.mt-inventory-content > .mt-inventory-detail > .mt-form-panel { border-radius: 8px; }
+.mt-inventory-editing { display: block; }
+.mt-inventory-editing > .mt-inventory-sidebar { border: 0; border-bottom: 1px solid var(--mt-line); border-radius: 12px 12px 0 0; }
+.mt-inventory-editing .mt-inventory-sidebar-inner { padding: 12px; }
+.mt-inventory-editing .mt-inventory-identity, .mt-inventory-editing .mt-inventory-sidebar-foot { display: none; }
+.mt-inventory-editing .mt-inventory-side-nav { display: flex; flex-wrap: wrap; }
+.mt-inventory-editing .mt-inventory-side-nav button { width: auto; }
+.mt-inventory-editing .mt-inventory-tools > summary { padding: 12px 24px; }
+.mt-inventory-editing .mt-inventory-heading { margin-bottom: 16px; }
+.mt-inventory-editing .mt-inventory-heading h1 { font-size: 26px; }
+.mt-inventory-editing .mt-inventory-history-mobile, .mt-inventory-editing .mt-inventory-actions-consulta { display: block; }
+@media (max-width: 1080px) {
+  .mt-inventory-workspace { grid-template-columns: 205px minmax(0, 1fr); }
+  .mt-inventory-content { padding: 27px; }
+  .mt-inventory-heading { align-items: flex-start; gap: 14px; }
+  .mt-inventory-back span { display: none; }
+  .mt-app .mt-inventory-back { width: 46px; padding: 10px; }
+}
+@media (max-width: 800px) {
+  .mt-inventory-workspace { display: block; }
+  .mt-inventory-sidebar { border-right: 0; border-bottom: 1px solid #d6e1d2; border-radius: 12px 12px 0 0; }
+  .mt-inventory-sidebar-inner { padding: 14px 18px; }
+  .mt-inventory-identity, .mt-inventory-sidebar-foot { display: none; }
+  .mt-inventory-side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #9aae9f transparent; padding-block: 3px; }
+  .mt-app .mt-inventory-side-nav button { width: auto; flex-shrink: 0; padding: 10px; white-space: nowrap; font-size: 12px; }
+  .mt-inventory-side-nav svg { display: none; }
+  .mt-inventory-history-mobile, .mt-inventory-actions-consulta { display: block; }
+}
+@media (max-width: 600px) {
+  .mt-workspace:has(.mt-inventory-workspace) { padding-inline: 18px; }
+  .mt-inventory-content { padding: 23px 20px; }
+  .mt-app .mt-inventory-heading h1 { font-size: 28px; }
+  .mt-inventory-heading-actions { gap: 4px; }
+  .mt-inventory-content .mt-cycle-list > .mt-section-head { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .mt-app .mt-inventory-content .mt-cycle-list > .mt-section-head h2 { font-size: 17px; }
+  .mt-app .mt-inventory-content .mt-cycle-list > .mt-section-head p { font-size: 12px; }
+  .mt-app .mt-inventory-content .mt-cycle-list > .mt-section-head button { font-size: 11px; padding: 10px 8px; }
+  .mt-inventory-table-labels { grid-template-columns: 1fr 1fr; }
+  .mt-inventory-table-labels > :last-child { display: none; }
+  .mt-inventory-content .mt-inventory-cycles article { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; }
+  .mt-inventory-cycles .mt-inventory-cycle-mark { width: 36px; height: 36px; }
+  .mt-inventory-cycles article > .mt-actions { grid-column: 2; justify-content: flex-start; max-width: none; }
+  .mt-inventory-review { align-items: flex-start; }
+  .mt-inventory-editing .mt-inventory-content { padding-inline: 12px; }
+}

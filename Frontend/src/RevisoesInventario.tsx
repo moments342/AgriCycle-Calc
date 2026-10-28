@@ -1,60 +1,58 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho, trabalhoApi, type Inventario, type ContextoInventario } from "./trabalhoApi";
 import { estadosRevisao, revisoesApi, type Prontidao, type PreparacaoNovaRevisao, type Revisao } from "./revisoesApi";
 import { useComando } from "./useComando";
 import { textoBloqueio } from "./ResultadosCiclo";
 import "./revisoes.css";
+import { IconeInventario } from "./IconeInventario";
 
 type Acao = "finalizar" | "descartar" | "restaurar" | "corrigir" | "novo";
 const titulos: Record<Acao, string> = { finalizar: "Finalizar inventário", descartar: "Descartar rascunho", restaurar: "Restaurar rascunho", corrigir: "Corrigir inventário", novo: "Criar rascunho vazio" };
 const confirmacoes: Record<Acao, string> = { finalizar: "Confirmar finalização", descartar: "Confirmar descarte", restaurar: "Confirmar restauração", corrigir: "Criar revisão corretiva", novo: "Criar novo rascunho" };
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemos a confirmação desta ação. Mantenha esta tela aberta e tente novamente.";
 
-export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado }: {
+export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado, children }: {
   token: string; item: Inventario; bloqueado: boolean; antesDeAbrir: () => Promise<boolean>;
   onSelecionar: (item: Inventario, resultados: boolean) => void; onAtualizado: (item: Inventario, resultados: boolean) => void;
+  children: (controles: { acoes: ReactNode; historico: ReactNode; descarte: ReactNode; erro: ReactNode; possuiAcoes: boolean }) => ReactNode;
 }) {
   const [acao, setAcao] = useState<{ tipo: Acao; alvo: string } | null>(null);
   const [historico, setHistorico] = useState<Revisao[] | null>(null), [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const editavel = !bloqueado && item.rascunhoAtivoId === item.revisao.id && item.revisao.estado === "RASCUNHO";
-  async function abrir(tipo: Acao, alvo = item.revisao.id) { if (await antesDeAbrir()) setAcao({ tipo, alvo }); }
+  async function abrir(tipo: Acao, alvo = item.revisao.id) { if (await antesDeAbrir()) { setHistorico(null); setAcao({ tipo, alvo }); } }
   async function selecionar(id: string) {
     if (!await antesDeAbrir()) return;
     setOcupado(true); setErro("");
     try {
       const [atual, revisao] = await Promise.all([trabalhoApi.inventario(token, item.id), revisoesApi.obter(token, id)]);
       onSelecionar({ ...atual, revisao }, revisao.estado === "FINALIZADA");
+      setHistorico(null);
     } catch (e) { setErro(mensagem(e)); } finally { setOcupado(false); }
   }
-  return <section className="mt-revisions" aria-label="Revisões do Inventário">
-    <div className="mt-section-head"><div><h2>Revisão {item.revisao.numero} · {item.revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[item.revisao.estado]}</h2>
-      {!item.rascunhoAtivoId && <p>Sem rascunho ativo</p>}
-      {item.revisao.id === item.rascunhoAtivoId && item.revisaoOficialId && <p>Correção em andamento. O Resultado oficial permanece preservado.</p>}
-      {!item.revisaoOficialId && <p>Este Inventário ainda não tem resultado oficial. Conclua os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.</p>}
-    </div><div className="mt-actions">
+  const acoes = <>
       {editavel && <button className="mt-primary" onClick={() => void abrir("finalizar")}>Conferir finalização</button>}
       {item.revisaoOficialId && <button disabled={ocupado} onClick={() => void selecionar(item.revisaoOficialId!)}>Ver Resultado oficial</button>}
       {item.rascunhoAtivoId && item.revisao.id !== item.rascunhoAtivoId && <button disabled={ocupado} onClick={() => void selecionar(item.rascunhoAtivoId!)}>Retomar rascunho</button>}
       {!bloqueado && !item.rascunhoAtivoId && <button className="mt-primary" onClick={() => void abrir(item.revisaoOficialId ? "corrigir" : "novo")}>{item.revisaoOficialId ? "Corrigir inventário" : "Criar rascunho vazio"}</button>}
-    </div></div>
-    <div className="mt-actions"><button className="mt-text" aria-expanded={!!historico} disabled={ocupado} onClick={async () => {
-      if (historico) { setHistorico(null); return; }
+    </>;
+  const botaoHistorico = <button className="mt-text" aria-haspopup="dialog" disabled={ocupado} onClick={async () => {
       setOcupado(true); setErro("");
       try { setHistorico(await revisoesApi.listar(token, item.id)); } catch (e) { setErro(mensagem(e)); } finally { setOcupado(false); }
-    }}>Histórico de Revisões</button>
-      {editavel && <button className="mt-text" onClick={() => void abrir("descartar")}>Descartar rascunho</button>}
-    </div>
-    {erro && <p role="alert" className="mt-error">{erro}</p>}
-    {historico && <ul className="mt-revision-history">{historico.map(r => <li key={r.id}>
+    }}><IconeInventario nome="history" />Histórico de Revisões</button>;
+  return <>
+    {children({ acoes, historico: botaoHistorico, descarte: editavel && <button className="mt-text" onClick={() => void abrir("descartar")}>Descartar rascunho</button>, erro: erro && !historico && <p role="alert" className="mt-error">{erro}</p>, possuiAcoes: editavel || !!item.revisaoOficialId || !!(item.rascunhoAtivoId && item.revisao.id !== item.rascunhoAtivoId) || !bloqueado && !item.rascunhoAtivoId })}
+    {historico && <Dialogo titulo="Histórico de Revisões" ocupado={ocupado} onFechar={() => setHistorico(null)}>
+      {erro && <p role="alert" className="mt-error">{erro}</p>}
+      <ul className="mt-revision-history">{historico.map(r => <li key={r.id}>
       <div><strong>Revisão {r.numero}</strong><p>{r.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[r.estado]} · {r.dataInicial.split("-").reverse().join("/")} a {r.dataFinal.split("-").reverse().join("/")}</p></div>
       <div className="mt-actions"><button disabled={ocupado} onClick={() => void selecionar(r.id)}>Consultar Revisão {r.numero}</button>
         {!bloqueado && r.estado === "DESCARTADA" && !item.rascunhoAtivoId && <button onClick={() => void abrir("restaurar", r.id)}>Restaurar Revisão {r.numero}</button>}</div>
-    </li>)}</ul>}
+    </li>)}</ul></Dialogo>}
     {acao && <ComandoRevisao key={`${acao.tipo}:${acao.alvo}`} token={token} item={item} acao={acao.tipo} alvo={acao.alvo} onFechar={() => setAcao(null)}
       onSalvo={atual => { setAcao(null); setHistorico(null); onAtualizado(atual, acao.tipo === "finalizar"); }} />}
-  </section>;
+  </>;
 }
 
 function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {

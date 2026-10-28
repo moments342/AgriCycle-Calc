@@ -91,13 +91,12 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
         {fazenda && <><span aria-hidden="true">/</span><button onClick={() => abrirFazenda(fazenda)}>{fazenda.nome}</button></>}
         {inventario && <><span aria-hidden="true">/</span><span>{inventario.nome}</span></>}
       </nav>}
-      <div className="mt-page-head"><div><h1 ref={titulo} tabIndex={-1}>{nomePagina || "Seu trabalho"}</h1>
+      {(rota.pagina !== "inventario" || carregando || erro) && <div className="mt-page-head"><div><h1 ref={titulo} tabIndex={-1}>{nomePagina || "Seu trabalho"}</h1>
         {rota.pagina === "inicio" && <p>{administrador ? "Consulte os Projetos acompanhados pelos Assistentes técnicos." : "Organize seus Projetos e continue o trabalho em cada Fazenda."}</p>}
         {rota.pagina === "projeto" && <p>Fazendas acompanhadas neste Projeto.</p>}
         {rota.pagina === "nova-fazenda" && <p>Cadastre a Fazenda e seus Talhões juntos.</p>}
       </div><div className="mt-actions">
         {rota.pagina === "fazenda" && fazenda && projeto && !administrador && !fazenda.bloqueadoParaEdicao && <button className="mt-primary" onClick={() => setRota({ pagina: "novo-inventario", projetoId: projeto.id, fazendaId: fazenda.id })}>Novo inventário</button>}
-        {rota.pagina === "inventario" && fazenda && <button onClick={() => abrirFazenda(fazenda)}>Inventários da Fazenda</button>}
         {rota.pagina === "inicio" && !administrador && <button className="mt-primary" onClick={() => setModal("criar")}>Novo projeto</button>}
         {rota.pagina === "projeto" && projeto && !administrador && !projeto.bloqueadoParaEdicao && <>
           <button className="mt-text" onClick={() => setModal("renomear")}>Renomear projeto</button>
@@ -106,8 +105,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
         {!carregando && !administrador && rota.pagina === "projeto" && projeto && <Arquivamento token={token} tipo="Projeto" item={projeto} antesDeAbrir={salvarAntesDeOrganizar} onSalvo={() => setRevisao(v => v + 1)} />}
         {!carregando && !administrador && rota.pagina === "fazenda" && fazenda && !projeto?.bloqueadoParaEdicao && <Arquivamento token={token} tipo="Fazenda" item={fazenda} antesDeAbrir={salvarAntesDeOrganizar} onSalvo={() => setRevisao(v => v + 1)} />}
         {!carregando && !administrador && rota.pagina === "fazenda" && fazenda && !fazenda.bloqueadoParaEdicao && <MovimentacaoFazenda token={token} fazenda={fazenda} projetos={projetos} onSalvo={abrirFazenda} />}
-        {!carregando && !administrador && rota.pagina === "inventario" && inventario && !fazenda?.bloqueadoParaEdicao && <Arquivamento token={token} tipo="Inventário" item={inventario} antesDeAbrir={salvarAntesDeOrganizar} onSalvo={() => setRevisao(v => v + 1)} />}
-      </div></div>
+      </div></div>}
       {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setRevisao(value => value + 1)}>Tentar carregar novamente</button></div>}
       {carregando && <p role="status" className="mt-loading">Carregando seu trabalho…</p>}
       {!carregando && !erro && <>
@@ -133,7 +131,8 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
         </>}
         {rota.pagina === "novo-inventario" && fazenda && !fazenda.bloqueadoParaEdicao && !administrador && <InventarioForm token={token} fazenda={fazenda} onVoltar={() => abrirFazenda(fazenda)} onAtualizar={async () => setFazenda(await trabalhoApi.fazenda(token, fazenda.id))} onSalvo={abrirInventario} />}
         {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} token={token} guardarSaida={guardarSaida}
-          somenteLeitura={administrador || inventario.bloqueadoParaEdicao} onAtualizado={setInventario} />}
+          somenteLeitura={administrador || inventario.bloqueadoParaEdicao} onAtualizado={setInventario} tituloRef={titulo} onVoltar={() => { if (fazenda) abrirFazenda(fazenda); }}
+          acoesCadastro={!administrador && !fazenda?.bloqueadoParaEdicao && <Arquivamento token={token} tipo="Inventário" item={inventario} antesDeAbrir={salvarAntesDeOrganizar} onSalvo={() => setRevisao(v => v + 1)} />} />}
         {rota.pagina === "admin" && administracao}
         {rota.pagina === "anteriores" && <CalculosAnteriores token={token} guardarSaida={guardarSaida} onVoltar={() => setRota({ pagina: "inicio" })} />}
       </>}

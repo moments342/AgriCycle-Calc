@@ -78,7 +78,7 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   await expect(page.getByLabel("Idioma", { exact: true })).toHaveValue("Português");
 });
 
-test("filtra contribuições, rastreia recortes e salva cinco notas sem alterar totais", async ({ request, page }, info) => {
+test("filtra contribuições e rastreia recortes sem alterar totais", async ({ request, page }, info) => {
   const f = await preparar(request);
   const revisao = `/api/trabalho/revisoes/${f.inventario.revisao.id}`;
   const ciclo = await post(request, `${revisao}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, f.token);
@@ -99,29 +99,10 @@ test("filtra contribuições, rastreia recortes e salva cinco notas sem alterar 
   await page.getByText("Rastrear 1 contribuições", { exact: true }).click();
   await page.getByRole("link", { name: "Ver cálculo e recortes", exact: true }).click();
   await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toBeInViewport();
-  await page.getByRole("button", { name: "Avaliar qualidade dos fluxos", exact: true }).click();
-  await expect(page.getByLabel("Fonte do fluxo", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ajuda sobre qualidade dos fluxos", exact: true })).toHaveCount(0);
-  const pedigree = page.getByRole("button", { name: "Ajuda sobre notas de qualidade", exact: true });
-  await conferirAjudasAlinhadas(page);
-  await pedigree.focus(); await pedigree.press("Space");
-  await expect(page.getByRole("region", { name: "Ajuda: notas de qualidade", exact: true })).toContainText("1 a 5");
-  await pedigree.press("Escape"); await expect(pedigree).toBeFocused();
-  for (const [i, campo] of ["Confiabilidade", "Completude", "Diferença temporal", "Diferença geográfica", "Diferença tecnológica"].entries()) {
-    await page.getByLabel(campo, { exact: true }).selectOption(String(i + 1));
-  }
-  await page.getByLabel("Comentário de qualidade", { exact: true }).fill("Conferido com o caderno da safra");
-  await page.getByRole("button", { name: "Salvar qualidade", exact: true }).click();
-  await expect(page.getByText("Dados salvos.", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.screenshot({ path: info.outputPath("qualidade.png"), fullPage: true });
-  await page.getByRole("button", { name: "Fechar avaliação de qualidade", exact: true }).click();
-  await page.getByRole("button", { name: "Avaliar qualidade dos fluxos", exact: true }).click();
-  await expect(page.getByLabel("Diferença tecnológica", { exact: true })).toHaveValue("5");
-  await expect(page.getByLabel("Comentário de qualidade", { exact: true })).toHaveValue("Conferido com o caderno da safra");
-  await page.getByRole("button", { name: "Fechar avaliação de qualidade", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Avaliar qualidade dos fluxos", exact: true })).toHaveCount(0);
   await page.getByLabel("Filtrar por Ciclo").selectOption(ciclo.id);
   await page.getByLabel("Filtrar por cultura").selectOption("maize");
+  await page.locator(".mt-preview-warnings").screenshot({ path: info.outputPath("avisos-previa.png") });
   await page.getByRole("heading", { name: "Prévia da Revisão", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("previa.png"), fullPage: true });
 });

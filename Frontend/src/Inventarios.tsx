@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { PreparacaoEntrega } from "./PreparacaoEntrega";
 import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
@@ -10,10 +10,18 @@ import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { AtualizacaoContexto } from "./AtualizacaoContexto";
 import { GestaoRevisoes } from "./RevisoesInventario";
 import { estadosRevisao } from "./revisoesApi";
-import { PhPersonalizado, PhResumo, resolverPh } from "./PhFatores";
-import { SoloNitrogenioFatores, SoloNitrogenioResumo, PrecipitacaoFatores, resolverChuva, resolverSolo } from "./SoloNitrogenioFatores";
+import { PhResumo } from "./PhFatores";
+import { SoloNitrogenioResumo, resolverChuva, resolverSolo } from "./SoloNitrogenioFatores";
 import { AjudaContextual } from "./AjudaContextual";
 import { PersonalizacaoContexto } from "./PersonalizacaoContexto";
+import { FatoresContexto } from "./FatoresContexto";
+import { IconeInventario } from "./IconeInventario";
+import "./inventario.css";
+
+const areasInventario = [
+  { nome: "Visão geral", icone: "overview" }, { nome: "Escopo e contexto", icone: "context" },
+  { nome: "Ciclos produtivos", icone: "cycles" }, { nome: "Resultados", icone: "results" }, { nome: "Exportações", icone: "exports" },
+] as const;
 
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
@@ -58,7 +66,7 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
   </dl>;
 }
 
-export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloqueado, guardarSaida, onAtualizado }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida; onAtualizado: (item: Inventario) => void }) {
+export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloqueado, guardarSaida, onAtualizado, onVoltar, acoesCadastro, tituloRef }: { item: Inventario; token: string; somenteLeitura: boolean; guardarSaida: GuardarSaida; onAtualizado: (item: Inventario) => void; onVoltar: () => void; acoesCadastro?: ReactNode; tituloRef?: Ref<HTMLHeadingElement> }) {
   const [item, setItem] = useState(inicial);
   useEffect(() => setItem(inicial), [inicial]);
   const { revisao } = item;
@@ -68,6 +76,15 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const [editorAberto, setEditorAberto] = useState(false);
   const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
   const painelContexto = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function fecharFora(evento: MouseEvent) { if (!document.querySelector("dialog:modal") && evento.target instanceof Node && !menu.current?.contains(evento.target)) menu.current?.removeAttribute("open"); }
+    function fecharTeclado(evento: KeyboardEvent) {
+      if (evento.key === "Escape" && menu.current?.open && !document.querySelector("dialog:modal")) { menu.current.open = false; menu.current.querySelector("summary")?.focus(); }
+    }
+    document.addEventListener("click", fecharFora); document.addEventListener("keydown", fecharTeclado);
+    return () => { document.removeEventListener("click", fecharFora); document.removeEventListener("keydown", fecharTeclado); };
+  }, []);
   useEffect(() => {
     if (secao !== "Escopo e contexto" || !retornoCalculos) return;
     const { destino } = retornoCalculos;
@@ -83,26 +100,43 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   async function navegar(destino: string, retornarAosCalculos = false) {
     if (!saida.current || await saida.current()) {
       if (!retornarAosCalculos) setRetornoCalculos(null);
+      menu.current?.removeAttribute("open");
       setSecao(destino);
     }
   }
   function selecionar(novo: Inventario, resultados: boolean) { guardar(null); setRetornoCalculos(null); setItem(novo); setSecao(resultados ? "Resultados" : "Ciclos produtivos"); }
-  return <>
-    <details className={`mt-inventory-tools${editorAberto ? " mt-inventory-tools-compact" : ""}`} open={!editorAberto}>
-      <summary>Contexto e ações do Inventário <span>Revisão {revisao.numero}</span></summary>
-    <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
-      onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }} />
-    <nav className="mt-inventory-nav" aria-label="Áreas do Inventário">{["Visão geral", "Escopo e contexto", "Ciclos produtivos", "Resultados", "Exportações"].map(s => <button key={s} aria-current={secao === s ? "page" : undefined} onClick={() => void navegar(s)}>{s}</button>)}</nav>
-    </details>
+  const estado = revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[revisao.estado];
+  return <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
+    onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }}>
+    {({ acoes, historico, descarte, erro, possuiAcoes }) => <div className={`mt-inventory-workspace${editorAberto ? " mt-inventory-editing" : ""}`}>
+      <details className={`mt-inventory-tools mt-inventory-sidebar${editorAberto ? " mt-inventory-tools-compact" : ""}`} open={!editorAberto}>
+        <summary>Contexto e ações do Inventário <span>Revisão {revisao.numero}</span></summary>
+        <div className="mt-inventory-sidebar-inner">
+          <div className="mt-inventory-identity"><strong>{contexto.fazenda.nome}</strong><span>Inventário · Revisão {revisao.numero}</span></div>
+          <nav className="mt-inventory-side-nav" aria-label="Áreas do Inventário">{areasInventario.map(s => <button key={s.nome} aria-current={secao === s.nome ? "page" : undefined} onClick={() => void navegar(s.nome)}><IconeInventario nome={s.icone} />{s.nome}</button>)}</nav>
+          <div className="mt-inventory-sidebar-foot"><span className={`mt-inventory-badge${revisao.estado === "FINALIZADA" ? " mt-inventory-badge-final" : ""}`}>{estado}</span><p>{item.revisaoOficialId ? "Resultado oficial preservado" : "Sem resultado oficial"}</p>{historico}</div>
+        </div>
+      </details>
+      <div className="mt-inventory-content">
+        <header className="mt-inventory-heading"><div><h1 ref={tituloRef} tabIndex={-1}>{item.nome}</h1><div className="mt-inventory-title-meta"><span>{/^fazenda\b/i.test(contexto.fazenda.nome) ? contexto.fazenda.nome : `Fazenda ${contexto.fazenda.nome}`}</span><h2>Revisão {revisao.numero} · <span className={`mt-inventory-badge${revisao.estado === "FINALIZADA" ? " mt-inventory-badge-final" : ""}`}>{estado}</span></h2></div></div>
+          <div className="mt-inventory-heading-actions"><button className="mt-inventory-back" onClick={onVoltar} aria-label="Inventários da Fazenda"><IconeInventario nome="back" /><span>Inventários da Fazenda</span></button>
+            <details className={`mt-inventory-actions-menu${!possuiAcoes && !acoesCadastro ? " mt-inventory-actions-consulta" : ""}`} ref={menu}><summary aria-label="Ações do Inventário"><IconeInventario nome="more" /></summary><div className="mt-inventory-menu-content" aria-label="Ações do Inventário">
+              {acoes}<div className="mt-inventory-history-mobile">{historico}</div>{acoesCadastro}{descarte}
+            </div></details>
+          </div>
+        </header>
+        {!item.rascunhoAtivoId && <p className="mt-inventory-notice">Sem rascunho ativo</p>}
+        {revisao.id === item.rascunhoAtivoId && item.revisaoOficialId && <p className="mt-inventory-notice">Correção em andamento. O Resultado oficial permanece preservado.</p>}
+        {erro}
     {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
       : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
     {retornoCalculos && <div className="mt-actions mt-content-actions"><button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button></div>}
     <div className="mt-inventory-detail">
-      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Preparação salva</h2><AjudaContextual sobre="preparação salva">Esta Revisão guarda os dados da preparação, mesmo que o cadastro da Fazenda mude.</AjudaContextual></div>
+      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Preparação salva</h2><AjudaContextual sobre="preparação salva">É o conjunto de dados escolhido para esta Revisão: período, organização territorial e contexto da Fazenda. Ele fica preservado para que a avaliação continue usando a mesma base, mesmo se o cadastro da Fazenda mudar depois.</AjudaContextual></div>
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
         <p>{revisao.modoTerritorial === "COM_TALHOES" ? "Com Talhões" : "Sem Talhões"} · {decimal(contexto.fazenda.areaProdutiva)} ha produtivos</p>
       </section>
-      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Contexto ambiental preservado</h2><AjudaContextual sobre="contexto ambiental preservado">Esta Revisão mantém seus catálogos e referências. Consultar não adota atualizações.</AjudaContextual></div><ContextoAmbiental contexto={contexto} />
+      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Contexto ambiental preservado</h2><AjudaContextual sobre="contexto ambiental preservado">Reúne os catálogos de culturas e insumos e as referências ambientais usadas nesta Revisão. Esses dados indicam a origem dos valores automáticos dos cálculos. Consultar o contexto não incorpora atualizações; adotar outro contexto exige uma ação explícita.</AjudaContextual></div><ContextoAmbiental contexto={contexto} />
         <PersonalizacaoContexto token={token} revisao={revisao} somenteLeitura={somenteLeitura} onSalvo={nova => { const atualizado = { ...item, revisao: nova }; setItem(atualizado); onAtualizado(atualizado); }} />
         <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
         {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} climaAtual={contexto.condicaoClimatica} antesDeAbrir={async () => !saida.current || await saida.current()}
@@ -115,7 +149,9 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
     </>}</div><span>{decimal(t.area)} ha</span></li>)}</ul></section>}
     </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
       onEditorAberto={setEditorAberto} retomarCalculos={retornoCalculos?.cicloId} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
-  </>;
+      </div>
+    </div>}
+  </GestaoRevisoes>;
 }
 
 export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo }: {
@@ -131,7 +167,6 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   const [chuva, setChuva] = useState<Partial<ContextoInventario>>({personalizacaoPrecipitacao:{ativo:false,campos:[],camposConvertidos:["precipitacao"]}});
   const [solosTalhoes, setSolosTalhoes] = useState<Record<string, Solo>>({});
   const [contexto, setContexto] = useState<ContextoInventario | null>(null);
-  const [expandido, setExpandido] = useState(false);
   const [erro, setErro] = useState("");
   const [exibirErroSelecao, setExibirErroSelecao] = useState(false);
   const [conflito, setConflito] = useState(false);
@@ -162,36 +197,25 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     finally { setSalvando(false); }
   }
   return <div className="mt-form-layout"><form onSubmit={salvar}>
-    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Nome e período</span> <AjudaContextual sobre="preparação do Inventário">Escolha um período que inclua todos os Ciclos avaliados. As duas datas contam. Inventários são independentes e podem ter períodos sobrepostos.</AjudaContextual></legend><div className="mt-form-grid">
+    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Nome e período</span> <AjudaContextual sobre="preparação do Inventário">O nome identifica a avaliação desta Fazenda. O período delimita as datas em que todos os Ciclos avaliados devem caber, incluindo o dia inicial e o final. Inventários são avaliações independentes da mesma Fazenda e podem ter períodos sobrepostos.</AjudaContextual></legend><div className="mt-form-grid">
       <label className="mt-wide">Nome do inventário<input required maxLength={160} value={nome} onChange={e => setNome(e.target.value)} /></label>
       <label>Data inicial<input type="date" required value={dataInicial} onChange={e => setDataInicial(e.target.value)} /></label>
       <label>Data final<input type="date" required value={dataFinal} onChange={e => setDataFinal(e.target.value)} /></label>
     </div></fieldset>
-    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Organização territorial</span> <AjudaContextual sobre="organização territorial do Inventário">Com Talhões, informe os dados de cada recorte. Dados consolidados usam o contexto geral. A distribuição é manual.</AjudaContextual></legend><div className="mt-territory-options">
+    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Organização territorial</span> <AjudaContextual sobre="organização territorial do Inventário">Define como localizar os dados agrícolas. Com Talhões, você seleciona os recortes participantes e pode informar área, produção e aplicações por Talhão. Dados consolidados representam o Ciclo inteiro e usam o contexto geral da Revisão. A distribuição entre Talhões é manual.</AjudaContextual></legend><div className="mt-territory-options">
       <label><input type="radio" name="modo" checked={modo === "SEM_TALHOES"} onChange={() => setModo("SEM_TALHOES")} />Sem Talhões</label>
       <label><input type="radio" name="modo" checked={modo === "COM_TALHOES"} onChange={() => setModo("COM_TALHOES")} />Com Talhões</label>
     </div>{modo === "COM_TALHOES" && <div className="mt-territory-options mt-plot-options">{!fazenda.talhoes.length ? <p>Esta Fazenda ainda não possui Talhões. Use o modo sem Talhões ou volte ao cadastro.</p> : fazenda.talhoes.map(t => <label key={t.id}>
       <input type="checkbox" checked={selecionados.includes(t.id)} onChange={e => setSelecionados(atuais => e.target.checked ? [...atuais, t.id] : atuais.filter(id => id !== t.id))} />{t.nome} · {decimal(t.area)} ha
     </label>)}</div>}</fieldset>
     <fieldset className="mt-form-panel" disabled={salvando}><legend>Contexto ambiental</legend>
-      <p>{fazenda.regiao.nome} · {decimal(fazenda.areaProdutiva)} ha produtivos. Os dados da Fazenda e as referências ambientais serão preservados nesta Revisão.</p>
-      <button type="button" aria-expanded={expandido} aria-controls="mt-contexto" onClick={() => setExpandido(v => !v)}>Conferir contexto ambiental</button>
-      {expandido && <div id="mt-contexto">{contexto ? <ContextoAmbiental contexto={{ ...contexto, condicaoClimatica: clima || null }} /> : <p role="status">Carregando contexto…</p>}</div>}
-      <div className="mt-select-field mt-climate-label"><div className="mt-factor-heading"><label id="mt-clima-label" htmlFor="mt-clima">Condição climática</label><AjudaContextual sobre="Condição climática">Informe o clima das aplicações quando exigido. A ecozona não define essa condição.</AjudaContextual></div><select id="mt-clima" aria-labelledby="mt-clima-label" value={clima} onChange={e => setClima(e.target.value as Clima | "")}>
+      <div id="mt-contexto">{contexto ? <ContextoAmbiental contexto={{ ...contexto, condicaoClimatica: clima || null }} /> : <p role="status">Carregando contexto…</p>}</div>
+      <div className="mt-select-field mt-climate-label"><div className="mt-factor-heading"><label id="mt-clima-label" htmlFor="mt-clima">Condição climática</label><AjudaContextual sobre="Condição climática">É a categoria de clima das aplicações: frio, temperado ou quente. Ela seleciona fatores de emissão de amônia dos fertilizantes minerais quando esse cálculo a exige. Escolha a condição correspondente aos dados avaliados; a ecozona não define essa categoria automaticamente.</AjudaContextual></div><select id="mt-clima" aria-labelledby="mt-clima-label" value={clima} onChange={e => setClima(e.target.value as Clima | "")}>
         <option value="">Confirmar quando necessário</option>{Object.entries(climas).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
       </select></div>
-      {contexto && <PhPersonalizado nome="pH do solo" escopo="da Revisão" solo={soloPh} alterar={setSoloPh} referencia={resolverPh({ ...contexto, solo: null })} />}
-      {contexto && <><PrecipitacaoFatores contexto={{...contexto,...chuva}} alterar={setChuva} /><SoloNitrogenioFatores contexto={contexto} solo={soloPh} alterar={setSoloPh}/></>}
-      {modo === "COM_TALHOES" && selecionados.length > 0 && <section className="mt-area-distribution" aria-label="Ajustes de solo por Talhão"><h3>Ajustes opcionais por Talhão</h3>
-        <p>Os blocos distribuídos usam o ajuste de seu Talhão. Os blocos consolidados usam o ajuste geral ou a referência regional.</p>
-        {fazenda.talhoes.filter(t => selecionados.includes(t.id)).map(t => {
-          const solo = solosTalhoes[t.id] ?? {};
-          return <div className="mt-area-parcel" key={t.id}><h4>{t.nome}</h4><div className="mt-form-grid">
-            {contexto && <PhPersonalizado nome={`pH do solo em ${t.nome}`} escopo={`do Talhão ${t.nome}`} solo={solo} alterar={valor => setSolosTalhoes(atuais => ({ ...atuais, [t.id]: valor }))} referencia={resolverPh({ ...contexto, solo: soloPh })} />}
-            {contexto && <SoloNitrogenioFatores contexto={{...contexto,solo:soloPh}} solo={solo} talhao nome={`do Talhão ${t.nome}`} alterar={valor=>setSolosTalhoes(atuais=>({...atuais,[t.id]:valor}))}/>}
-          </div></div>;
-        })}
-      </section>}
+      {contexto && <FatoresContexto contexto={{ ...contexto, ...chuva }} solo={soloPh} alterarSolo={setSoloPh} alterarChuva={setChuva}
+        talhoes={modo === "COM_TALHOES" ? fazenda.talhoes.filter(t => selecionados.includes(t.id)).map(t => ({ ...t, solo: solosTalhoes[t.id] ?? {} })) : []}
+        alterarTalhao={(id, solo) => setSolosTalhoes(atuais => ({ ...atuais, [id]: solo }))} />}
     </fieldset>
     {erro && <p className="mt-error" role="alert">{erro}</p>}
     {exibirErroSelecao && modo === "COM_TALHOES" && !selecionados.length && <p className="mt-error" role="alert">Selecione ao menos um Talhão.</p>}

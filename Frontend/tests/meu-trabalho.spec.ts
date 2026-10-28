@@ -1,3 +1,4 @@
+import { executarAcaoInventario } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -37,7 +38,7 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await expect(page.getByRole("button", { name: "Novo inventário", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Editar Talhão Histórico", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
-  await expect(page.getByText("Nenhum Ciclo cadastrado.", { exact: true })).toBeVisible();
+  await expect(page.getByText("A primeira cultura começa aqui.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Arquivar Inventário", exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("inventario-somente-leitura.png"), fullPage: true });
@@ -59,10 +60,10 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await page.getByRole("button", { name: "Desarquivar Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
-  await page.getByRole("button", { name: "Arquivar Inventário", exact: true }).click();
+  await executarAcaoInventario(page, "Arquivar Inventário");
   await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
   await expect(page.getByRole("button", { name: "Desarquivar Inventário", exact: true })).toBeVisible();
-  await expect(page.getByText("Nenhum Ciclo cadastrado.", { exact: true })).toBeVisible();
+  await expect(page.getByText("A primeira cultura começa aqui.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Desarquivar Inventário", exact: true }).click();
   await page.getByLabel("Nome ao desarquivar", { exact: true }).fill("Inventário retomado");
@@ -313,7 +314,6 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await expect(page.getByRole("alert")).toHaveText("Selecione ao menos um Talhão.");
   await page.getByRole("checkbox", { name: "Norte · 60 ha", exact: true }).check();
   await expect(page.getByRole("alert")).not.toBeVisible();
-  await page.getByRole("button", { name: "Conferir contexto ambiental", exact: true }).click();
   await expect(page.locator("#mt-contexto").getByText("pH 5,383696842944581 · Referência regional", { exact: true })).toBeVisible();
   await page.getByLabel("Condição climática", { exact: true }).selectOption("COOL");
   await page.screenshot({ path: testInfo.outputPath("preparar-inventario.png"), fullPage: true });

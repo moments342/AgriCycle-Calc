@@ -23,7 +23,6 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra da Amônia");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByRole("button", { name: "Conferir contexto ambiental", exact: true }).click();
   await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
   await personalizarPh(page, "da Revisão");
   await page.getByLabel("pH do solo", { exact: true }).fill("7,1");

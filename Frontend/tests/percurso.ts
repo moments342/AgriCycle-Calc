@@ -40,3 +40,12 @@ export async function abrirContextoInventario(page: Page) {
   const contexto = page.locator(".mt-inventory-tools");
   if (await contexto.getAttribute("open") === null) await contexto.locator("summary").first().click();
 }
+
+export async function executarAcaoInventario(page: Page, nome: string) {
+  const acao = page.getByRole("button", { name: nome, exact: true });
+  if (!await acao.isVisible()) {
+    const menu = page.locator(".mt-inventory-actions-menu");
+    if (await menu.getAttribute("open") === null) await menu.locator("summary").click();
+  }
+  await acao.click();
+}
