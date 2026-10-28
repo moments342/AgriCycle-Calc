@@ -204,6 +204,10 @@ _Evitar_: Atualização automática do histórico, recálculo silencioso.
 
 ## Famílias ambientais
 
+**Família de nitrogênio**:
+Conjunto dos cálculos de Amônia, Lixiviação de nitrato, Dióxido de nitrogênio e Óxido nitroso associados aos dados agrícolas do Ciclo. Amônia fornece dados ao NO₂ e, junto do nitrato técnico, ao N₂O; a Lixiviação de nitrato independe de Amônia, e os fluxos da Queima de biomassa permanecem distintos.
+_Evitar_: Cadeia linear Amônia → nitrato → NO₂ → N₂O, total único de nitrogênio, inclusão indistinta dos fluxos nitrogenados da queima.
+
 **Amônia (NH₃)**:
 Emissão de amônia associada às aplicações agrícolas abrangidas pelo modelo, incluindo fertilizantes minerais, esterco e vinhaça. A massa de NH₃ e a massa de nitrogênio contida nela são grandezas distintas.
 _Evitar_: NH₃-N como massa de NH₃, total somado novamente aos próprios componentes.
