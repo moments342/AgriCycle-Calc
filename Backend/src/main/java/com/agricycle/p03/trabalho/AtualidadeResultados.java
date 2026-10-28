@@ -36,13 +36,8 @@ class AtualidadeResultados {
                     entrada.set("queima", queimaConsumida(documento.path("queima"), false));
                 }
                 ambiente(documento, entrada, "baseProducao", "irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa",
-                        "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoMateriaSecaManual", "fracaoResiduosRemovida",
+                        "fracaoMateriaSecaManual", "fracaoResiduosRemovida",
                         "areaQueimadaHa", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "tipoResiduoQueimado");
-                if ("N2O_AR".equals(motor)) {
-                    var ambiental = (ObjectNode) entrada.path("contextoAmbiental");
-                    copiar(documento.path("contextoAmbiental"), ambiental, "areaSoloOrganicoHa", "tipoSoloOrganico");
-                    copiar(documento.path("contextoAmbiental").path("origens"), (ObjectNode) ambiental.path("origens"), "areaSoloOrganicoHa", "tipoSoloOrganico");
-                }
                 var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
                 ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
                 ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "areaQueimadaHa", "tipoResiduoQueimado"));
@@ -124,11 +119,7 @@ class AtualidadeResultados {
     }
 
     ObjectNode assinaturaDeclaracoes(JsonNode documento, JsonNode contexto) {
-        var assinatura = json.createObjectNode();
-        copiar(documento, assinatura, "residuosSolidos", "area", "producao", "producaoTerritorial", "culturaCodigo", "dataInicial", "dataFinal");
-        assinatura.set("referencia", contexto.path("referenciaResiduos"));
-        assinatura.set("regiao", contexto.path("fazenda").path("regiao").path("id"));
-        return normalizar(assinatura);
+        return json.createObjectNode(); // Família congelada; nenhum dado afeta os cálculos ativos.
     }
 
     private ObjectNode normalizar(ObjectNode valor) {

@@ -21,11 +21,14 @@ describe("contexto ambiental do Ciclo", () => {
     expect(html).toContain("mm/ano");
   });
 
-  it("apresenta opções de domínio com rótulos humanos", () => {
+  it.each([undefined, "SOLO"] as const)("oculta solos orgânicos legados no formulário %s", grupo => {
     const html = renderToStaticMarkup(createElement(ContextoAmbientalCicloForm, { contexto: {
       tipoSoloOrganico: "GRASSLAND", tipoResiduoQueimado: "MAIZE_RESIDUES", origens: { tipoSoloOrganico: "Cadastro do solo", tipoResiduoQueimado: "Registro da queima" },
-    }, alterar: () => undefined }));
-    expect(html).toContain("Pastagem");
+      areaSoloOrganicoHa: { valor: "100", unidade: "ha", escala: 6 },
+    }, grupo, alterar: () => undefined }));
+    expect(html).not.toContain("Pastagem");
+    expect(html).not.toContain("solo orgânico");
+    expect(html).toContain("Perda de carbono do solo");
     expect(html).not.toContain("Tipo de resíduo queimado");
     expect(html).not.toContain(">GRASSLAND<");
     expect(html).not.toContain(">MAIZE_RESIDUES<");

@@ -261,9 +261,9 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(conclusao.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("situacao").asText()).isEqualTo("COM_ERRO");
-        assertThat(resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS").path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(resultadoDoMotor(previa.path("motores"), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(previa.path("contribuicoes")).noneMatch(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI"));
-        assertThat(previa.path("contribuicoes")).anyMatch(c -> c.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
+        assertThat(previa.path("contribuicoes")).anyMatch(c -> c.path("motor").asText().equals("CARBON_UPTAKE"));
     }
 
     @Test

@@ -43,7 +43,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(recalculado.get(0).path("snapshots")).isEqualTo(lote.path("snapshots"));
         var n2oNovo = resultadoDoMotor(recalculado.get(1).path("snapshots"), "N2O_AR");
         assertThat(n2oNovo.path("id")).isNotEqualTo(resultadoDoMotor(lote.path("snapshots"), "N2O_AR").path("id"));
-        assertThat(n2oNovo.path("resultado").path("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
+        assertThat(n2oNovo.path("resultado").path("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v4-sem-pastejo-solos-organicos");
     }
 
     private static final Set<String> MOTORES_NITROGENIO = Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR");

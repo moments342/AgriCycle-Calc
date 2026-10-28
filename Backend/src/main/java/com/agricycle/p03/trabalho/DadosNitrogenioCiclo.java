@@ -152,13 +152,6 @@ final class DadosNitrogenioCiclo {
         throw bloquear("Selecione um tipo de resíduo queimado disponível para o cálculo de N₂O.");
     }
 
-    static TipoSoloOrganicoN2OAr tipoSolo(String valor) {
-        if (valor == null || valor.isBlank()) return null;
-        for (TipoSoloOrganicoN2OAr tipo : TipoSoloOrganicoN2OAr.values())
-            if (tipo.name().equalsIgnoreCase(valor) || tipo.descricao().equalsIgnoreCase(valor)) return tipo;
-        throw bloquear("Selecione um tipo de solo orgânico disponível para o cálculo de N₂O.");
-    }
-
     static BigDecimal decimalRegional(String raw, String campo) {
         try {
             if (raw == null || !raw.matches("\\d+(\\.\\d+)?")) throw new NumberFormatException();

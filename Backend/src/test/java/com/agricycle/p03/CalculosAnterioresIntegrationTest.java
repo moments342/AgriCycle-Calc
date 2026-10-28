@@ -7,6 +7,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
     @Test
     void formatoIncompativelExplicaCorrecaoSemExporDetalhesDoLeitorJson() throws Exception {
         String token = tokenUsuario("formato-legivel@teste.local");
@@ -62,12 +63,16 @@ class CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
         var entrada = Map.of("unidadeTerritorialRegional", "AGRESTE ALAGOANO", "aplicacoes", java.util.List.of(Map.of("produto", "Herbicida", "substancia", "Atrazine", "tipoCatalogo", "INVENTORIED", "quantidadeAplicada", 1, "unidadeQuantidade", "kg/ha", "fonteValoresPestLci", "Documento externo", "distribuicaoInicial", Map.of("airKgHa", 1), "emissoesSecundarias", Map.of())));
         postOk("/api/emissoes/cadastros/" + pest + "/calcular-pesticidas-pestlci", token, entrada);
         String residuo = criarCadastro(token, t.path("id").asText(), LocalDate.of(2025, 6, 2)).path("id").asText();
-        putOk("/api/emissoes/cadastros/" + residuo + "/entrada-residuos-solidos", token, Map.of("tipoResiduo", "Outro", "quantidadeKgHa", 12, "tratamentoOuDestino", "Solo"));
+        var entradaResiduo = Map.of("tipoResiduo", "Outro", "quantidadeKgHa", 12, "tratamentoOuDestino", "Solo");
+        assertThat(putResponse("/api/emissoes/cadastros/" + residuo + "/entrada-residuos-solidos", token, entradaResiduo).getStatusCode().value()).isEqualTo(422);
+        // Registro de antes do congelamento: a consulta deve preservá-lo sem habilitar novas entradas.
+        banco.update("update cadastros_emissao set tipo_calculo = 'RESIDUOS_SOLIDOS', estado = 'DADO_DECLARADO', entrada_json = ? where id = ?",
+                objectMapper.writeValueAsString(entradaResiduo), java.util.UUID.fromString(residuo));
         for (String id : java.util.List.of(pest, residuo)) {
             String path = "/api/trabalho/calculos-anteriores/" + id;
             var antes = getOk(path, token);
             assertThat(antes.path("registro").path("podeExecutar").asBoolean()).isFalse();
-            assertThat(antes.path("registro").path("orientacao").asText()).contains("Ciclo");
+            assertThat(antes.path("registro").path("orientacao").asText()).contains(id.equals(pest) ? "Ciclo" : "desativada");
             assertThat(postResponse(path + "/execucoes", token, comando(entradaCo2())).getStatusCode().value()).isEqualTo(409);
             assertThat(getOk(path, token)).isEqualTo(antes);
         }

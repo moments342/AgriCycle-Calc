@@ -3,12 +3,215 @@ package com.agricycle.p03;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Seams aprovadas: HTTP real, persistência H2 descartável e resultados observáveis. */
 class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     record Caso(String token, JsonNode ciclo, String revisaoId) { String caminho() { return "/api/trabalho/ciclos/" + ciclo.path("id").asText(); } }
+
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate banco;
+
+    @ParameterizedTest
+    @ValueSource(strings = { "PASTEJO", "SOLOS_ORGANICOS", "SOLOS_ORGANICOS_INVALIDOS", "OPERACOES", "RESIDUOS" })
+    void dadosCongeladosNaoBloqueiamNemAlteramNenhumCalculoOuSuaAtualidade(String grupo) throws Exception {
+        var caso = preparar("maize");
+        var documento = completo(caso);
+        boolean pastejo = grupo.equals("PASTEJO"), operacoes = grupo.equals("OPERACOES"), residuos = grupo.equals("RESIDUOS");
+        boolean agricola = operacoes || residuos;
+        var alvo = agricola ? documento : (ObjectNode) documento.path("contextoAmbiental");
+        var campos = operacoes ? List.of("operacoes") : residuos ? List.of("residuosSolidos")
+                : pastejo ? List.of("nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN") : List.of("areaSoloOrganicoHa", "tipoSoloOrganico");
+        alvo.remove(campos);
+        if (!agricola) ((ObjectNode) alvo.path("origens")).remove(campos);
+        var salvo = salvar(caso, documento);
+        concluir(caso, salvo);
+        var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var snapshots = historico.get(0).path("snapshots");
+        assertThat(motor(snapshots, "NITRATE_LEACHING").at("/resultado/nitrogenioPastejoKgNHa").decimalValue()).isZero();
+        assertThat(motor(snapshots, "N2O_AR").at("/resultado/n2oNPastejoKg").decimalValue()).isZero();
+        assertThat(motor(snapshots, "N2O_AR").at("/resultado/n2oNSolosOrganicosKg").decimalValue()).isZero();
+        var atual = getOk(caso.caminho(), caso.token());
+        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        if (operacoes) {
+            var bloco = alvo.putObject("operacoes").put("modo", "RESUMIDO").put("modoAlocacao", "SIMPLES");
+            bloco.putArray("operacoes");
+            var resumo = bloco.putObject("resumo").put("id", UUID.randomUUID().toString()).put("fracaoBiodiesel", "legado inválido");
+            resumo.set("consumo", objectMapper.valueToTree(medida("999999999999", "unidade antiga")));
+        } else if (residuos) {
+            var legado = alvo.putArray("residuosSolidos").addObject().put("id", UUID.randomUUID().toString())
+                    .put("tipoResiduo", "Registro preservado").put("natureza", "APLICADO_AO_SOLO").put("versaoReferencia", "antiga").putNull("destino").put("observacao", "");
+            legado.set("quantidade", objectMapper.valueToTree(medida("999999999999", "unidade antiga")));
+        } else {
+            if (pastejo) {
+                alvo.set(campos.get(0), objectMapper.valueToTree(medida("999999999999", "kg N")));
+                alvo.set(campos.get(1), objectMapper.valueToTree(medida("legado inválido", "unidade antiga")));
+            } else {
+                boolean invalido = grupo.endsWith("INVALIDOS");
+                alvo.set(campos.get(0), objectMapper.valueToTree(medida(invalido ? "legado inválido" : "999999999999", invalido ? "unidade antiga" : "ha")));
+                alvo.put(campos.get(1), invalido ? "tipo antigo inválido" : "GRASSLAND");
+            }
+            alvo.withObject("/origens").putNull(campos.get(0)).put(campos.get(1), "Registro preservado");
+        }
+        salvo = salvar(caso, documento);
+        for (String campo : campos) assertThat((agricola ? salvo.path("documento") : salvo.at("/documento/contextoAmbiental")).path(campo)).isEqualTo(alvo.path(campo));
+        var consulta = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        var calculos = consulta.path("calculos");
+        assertThat(consulta.path("declaracoes")).isEmpty();
+        assertThat(calculos).noneMatch(c -> c.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
+        for (var snapshot : snapshots) {
+            var calculo = motor(calculos, snapshot.path("motor").asText());
+            assertThat(calculo.path("situacaoResultado").asText()).as(snapshot.path("motor").asText()).isEqualTo("ATUAL");
+        }
+        for (var calculo : calculos) assertThat(calculo.path("requisitos")).noneMatch(r -> campos.contains(r.at("/destino/campo").asText()));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+        var independente = preparar("maize");
+        var documentoIndependente = completo(independente);
+        var alvoIndependente = agricola ? documentoIndependente : (ObjectNode) documentoIndependente.path("contextoAmbiental");
+        for (String campo : campos) alvoIndependente.set(campo, alvo.path(campo).deepCopy());
+        concluir(independente, salvar(independente, documentoIndependente));
+        var loteIndependente = getOk(independente.caminho() + "/resultados", independente.token()).get(0);
+        assertThat(loteIndependente.path("declaracoesAmbientais")).isEmpty();
+        assertThat(loteIndependente.path("avaliacoes")).noneMatch(a -> a.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
+        var resultadosIndependentes = loteIndependente.path("snapshots");
+        for (var snapshot : snapshots) assertThat(motor(resultadosIndependentes, snapshot.path("motor").asText()).path("resultado"))
+                .as(snapshot.path("motor").asText()).isEqualTo(snapshot.path("resultado"));
+        concluir(caso, salvo);
+        var novos = getOk(caso.caminho() + "/resultados", caso.token());
+        JsonNode novo = null, anterior = null;
+        for (var lote : novos) {
+            if (lote.path("id").equals(historico.get(0).path("id"))) anterior = lote;
+            else novo = lote;
+        }
+        assertThat(novo).isNotNull();
+        assertThat(novo.path("snapshots")).isEmpty();
+        assertThat(anterior).isEqualTo(historico.get(0));
+        var previaDepois = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        assertThat(previaDepois.path("subtotalValidado")).isEqualTo(previaAntes.path("subtotalValidado"));
+        assertThat(previaDepois.path("declaracoesSemProjecao")).isEmpty();
+        assertThat(previaDepois.path("contribuicoes")).noneMatch(c -> c.path("motor").asText().equals("OPERACOES_AGRICOLAS") || c.path("tipo").asText().equals("RESIDUO_SOLIDO"));
+    }
+
+    @Test
+    void compatibilidadeDeSnapshotSemAssinaturaIgnoraFamiliasCongeladas() throws Exception {
+        var caso = preparar("maize");
+        concluir(caso, salvar(caso, completo(caso)));
+        var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        ObjectNode avaliacao = motor(lote.path("avaliacoes"), "AMONIA").deepCopy();
+        avaliacao.remove("assinatura");
+        ObjectNode snapshot = motor(lote.path("snapshots"), "AMONIA").deepCopy();
+        var documentoHistorico = (ObjectNode) snapshot.path("documento");
+        documentoHistorico.putObject("operacoes").put("combustivelLegado", "100");
+        documentoHistorico.putArray("residuosSolidos").addObject().put("registroLegado", "preservado");
+        ((ObjectNode) documentoHistorico.path("etapas").get(0)).putObject("solo").put("ph", "99").put("fonte", "Ajuste antigo da etapa");
+        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'AMONIA'", avaliacao.toString(), UUID.fromString(lote.path("id").asText()));
+        banco.update("update snapshots_motor set dados = ? where id = ?", snapshot.toString(), UUID.fromString(snapshot.path("id").asText()));
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var depois = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        assertThat(motor(depois.path("motores"), "AMONIA").path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(depois.path("contribuicoes")).isEqualTo(previaAntes.path("contribuicoes"));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+    }
+
+    @Test
+    void lotesHistoricosDeOperacoesEResiduosNaoEntramNaPreviaAtualNemSaoReescritos() throws Exception {
+        var caso = preparar("maize");
+        concluir(caso, salvar(caso, completo(caso)));
+        var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        UUID loteId = UUID.fromString(lote.path("id").asText()), snapshotId = UUID.randomUUID(), contribuicaoId = UUID.randomUUID();
+        ObjectNode snapshot = lote.path("snapshots").get(0).deepCopy();
+        snapshot.put("id", snapshotId.toString()).put("motor", "OPERACOES_AGRICOLAS");
+        ObjectNode avaliacao = lote.path("avaliacoes").get(0).deepCopy();
+        avaliacao.put("motor", "OPERACOES_AGRICOLAS").put("situacao", "ATUAL").put("snapshotId", snapshotId.toString());
+        ObjectNode contribuicao = previaAntes.path("contribuicoes").get(0).deepCopy();
+        contribuicao.put("id", contribuicaoId.toString()).put("motor", "OPERACOES_AGRICOLAS").put("snapshotId", snapshotId.toString());
+        banco.update("insert into snapshots_motor (id, lote_id, motor, dados) values (?, ?, ?, ?)", snapshotId, loteId, "OPERACOES_AGRICOLAS", snapshot.toString());
+        banco.update("insert into avaliacoes_aplicabilidade (lote_id, motor, dados) values (?, ?, ?)", loteId, "OPERACOES_AGRICOLAS", avaliacao.toString());
+        banco.update("insert into contribuicoes_resultado (id, snapshot_id, dados) values (?, ?, ?)", contribuicaoId, snapshotId, contribuicao.toString());
+        ObjectNode loteAntigo = lote.deepCopy();
+        var residuo = contribuicao.deepCopy().put("tipo", "RESIDUO_SOLIDO");
+        residuo.remove(List.of("motor", "snapshotId"));
+        loteAntigo.putArray("declaracoesAmbientais").addObject().set("contribuicao", residuo);
+        banco.update("update lotes_calculo set dados = ? where id = ?", loteAntigo.toString(), loteId);
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var previaDepois = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        assertThat(previaDepois.path("contribuicoes")).isEqualTo(previaAntes.path("contribuicoes"));
+        assertThat(previaDepois.path("subtotalValidado")).isEqualTo(previaAntes.path("subtotalValidado"));
+        assertThat(previaDepois.path("motores")).noneMatch(m -> m.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
+        assertThat(previaDepois.path("declaracoesSemProjecao")).isEmpty();
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+    }
+
+    @Test
+    void endpointsAvulsosCongeladosRejeitamNovosDadosSemAlterarResultadoExistente() throws Exception {
+        var caso = preparar("maize");
+        var cultura = primeiraCultura(caso.token()).path("id").asText();
+        var fazenda = criarFazenda(caso.token(), "Legado", java.math.BigDecimal.TEN, java.math.BigDecimal.TEN, java.math.BigDecimal.TEN);
+        var talhao = criarTalhao(caso.token(), fazenda.path("id").asText(), "Campo", java.math.BigDecimal.TEN, cultura);
+        var cadastro = criarCadastro(caso.token(), talhao.path("id").asText(), java.time.LocalDate.of(2026, 10, 20));
+        String path = "/api/emissoes/cadastros/" + cadastro.path("id").asText();
+        var antes = postOk(path + "/calcular-amonia", caso.token(), entradaAmoniaSomenteVinhaca(java.math.BigDecimal.TEN));
+        var operacoes = Map.of("combustivelTotalLHa", "100", "fracaoBiodiesel", "0.2");
+        var residuos = Map.of("tipoResiduo", "Embalagem", "quantidadeKgHa", "10", "tratamentoOuDestino", "Solo");
+        assertThat(putResponse(path + "/entrada-operacoes-agricolas", caso.token(), operacoes).getStatusCode().value()).isEqualTo(422);
+        assertThat(postResponse(path + "/calcular-operacoes-agricolas", caso.token(), operacoes).getStatusCode().value()).isEqualTo(422);
+        assertThat(putResponse(path + "/entrada-residuos-solidos", caso.token(), residuos).getStatusCode().value()).isEqualTo(422);
+        for (String tipo : List.of("OPERACOES_AGRICOLAS", "RESIDUOS_SOLIDOS"))
+            assertThat(putResponse(path + "/entradas/" + tipo, caso.token(), tipo.equals("RESIDUOS_SOLIDOS") ? residuos : operacoes).getStatusCode().value()).isEqualTo(422);
+        assertThat(getOk(path, caso.token())).isEqualTo(antes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "AUSENTE", "NULO", "VAZIO" })
+    void massaFrescaAutomaticaEmTodosOsConsumidoresSemConfirmacao(String estado) throws Exception {
+        var caso = preparar("maize");
+        var documento = completo(caso);
+        var ambiente = (ObjectNode) documento.path("contextoAmbiental");
+        switch (estado) {
+            case "AUSENTE" -> ambiente.remove("baseProducao");
+            case "NULO" -> ambiente.putNull("baseProducao");
+            default -> ambiente.put("baseProducao", "");
+        }
+        var salvo = salvar(caso, documento);
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "METAIS_PESADOS")) {
+            assertThat(motor(calculos, codigo).path("requisitos")).as(codigo).anySatisfy(r -> {
+                assertThat(r.path("codigo").asText()).startsWith("BASE_PRODUCAO");
+                assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
+                assertThat(r.at("/origem/tipo").asText()).isEqualTo("REGRA_SISTEMA");
+                assertThat(r.at("/origem/valor").asText()).isEqualTo("MASSA_FRESCA");
+            });
+        }
+        concluir(caso, salvo);
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) {
+            assertThat(motor(lote.path("snapshots"), codigo).hasNonNull("resultado")).as(codigo).isTrue();
+        }
+        assertThat(motor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
+    }
+
+    @Test
+    void retirarMarcacaoLegadaNaoInvalidaResultadosNemReescreveHistorico() throws Exception {
+        var caso = preparar("maize");
+        var documento = completo(caso);
+        var salvo = salvar(caso, documento);
+        concluir(caso, salvo);
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        var atual = getOk(caso.caminho(), caso.token());
+        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        ((ObjectNode) documento.path("contextoAmbiental")).remove("baseProducao");
+        salvar(caso, documento);
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) {
+            assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("ATUAL");
+        }
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+    }
 
     @Test
     void modoAutomaticoIgnoraFracoesGuardadasSemApagarMetadados() throws Exception {

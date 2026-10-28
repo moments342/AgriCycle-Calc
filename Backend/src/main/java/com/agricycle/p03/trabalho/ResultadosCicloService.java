@@ -55,15 +55,7 @@ public class ResultadosCicloService {
             var lote = leituraAtual.lote();
             String capacidadeAnterior = "PestLCI não avaliado em conclusões anteriores";
             if (leituraAtual.anteriorAoPestLci() && !capacidadesNaoIntegradas.contains(capacidadeAnterior)) capacidadesNaoIntegradas.add(capacidadeAnterior);
-            if (lote != null) {
-                boolean declaracoesAtuais = !"RASCUNHO".equals(revisao.estado()) || !lote.has("assinaturaDeclaracoes")
-                        || lote.path("assinaturaDeclaracoes").equals(atualidade.assinaturaDeclaracoes(leituraAtual.documento(), revisao.contexto()));
-                lote.path("declaracoesAmbientais").forEach(original -> {
-                    ObjectNode d = original.deepCopy();
-                    if (!declaracoesAtuais) { d.remove("contribuicao"); d.put("situacao", "DESATUALIZADO").put("bloqueiaPublicacao", true); }
-                    if (d.has("contribuicao")) contribuicoes.add(d.path("contribuicao")); else declaracoes.add(d);
-                });
-            }
+            // Declarações de resíduos permanecem no histórico, fora da prévia e dos totais ativos.
             contribuicoes.addAll(leituraAtual.contribuicoes());
             for (var resultado : leituraAtual.motores()) {
                 String nome = resultado.motor();

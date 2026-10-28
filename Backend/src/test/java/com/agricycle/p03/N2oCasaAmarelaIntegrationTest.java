@@ -31,7 +31,7 @@ class N2oCasaAmarelaIntegrationTest extends IntegrationTestSupport {
         return "/api/emissoes/cadastros/" + criarCadastro(token, talhao.path("id").asText(), LocalDate.of(2024, 6, 30)).path("id").asText();
     }
     @Test
-    void fontesOrganicasEPastejoUsamSomenteNitrogenioVolatilizado() throws Exception {
+    void fontesOrganicasMantemVolatilizacaoSemConsumirPastejoLegado() throws Exception {
         String token = tokenUsuario("organico-n2o@teste.local");
         var fazenda = criarFazenda(token, "Orgânicos", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE);
         var talhao = criarTalhao(token, fazenda.path("id").asText(), "1 ha", BigDecimal.ONE, primeiraCultura(token).path("id").asText());
@@ -40,10 +40,10 @@ class N2oCasaAmarelaIntegrationTest extends IntegrationTestSupport {
                 "nitrogenioFontesOrganicasKgN", "200", "emissaoNh3OrganicoVinhacaKg", "17",
                 "nitrogenioUrinaEstercoCppKgN", "100", "nitrogenioUrinaEstercoSoKgN", "50"
         )).path("resultado").path("n2oAr");
-        // N volatilizado: orgânicos 16,232 kg N + pastejo 31,5 kg N (IPCC 2019, tabela 11.3).
-        assertThat(resultado.path("n2oNDeposicaoAtmosfericaKg").decimalValue()).isEqualByComparingTo("0.477320");
+        // N volatilizado: apenas os 16,232 kg N das fontes orgânicas.
+        assertThat(resultado.path("n2oNDeposicaoAtmosfericaKg").decimalValue()).isEqualByComparingTo("0.162320");
         assertThat(resultado.path("fracGasm").decimalValue()).isEqualByComparingTo("0.081160");
-        assertThat(resultado.path("n2oTotalKg").decimalValue()).isEqualByComparingTo("4.757217");
+        assertThat(resultado.path("n2oTotalKg").decimalValue()).isEqualByComparingTo("3.397931");
     }
 
     @ParameterizedTest
@@ -67,7 +67,7 @@ class N2oCasaAmarelaIntegrationTest extends IntegrationTestSupport {
         ));
         var calculado = postOk(caminho + "/calcular-n2o-ar", token, entrada);
         var resultado = calculado.path("resultado").path("n2oAr");
-        assertThat(resultado.path("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
+        assertThat(resultado.path("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v4-sem-pastejo-solos-organicos");
         assertThat(resultado.path("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(total);
         assertThat(resultado.path("n2oNDeposicaoAtmosfericaKg").decimalValue()).isEqualByComparingTo(deposicaoN);
         assertThat(resultado.path("n2oDiretoKg").decimalValue()).isEqualByComparingTo(direto);
@@ -81,12 +81,12 @@ class N2oCasaAmarelaIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void pastejoSemFertilizanteOrganicoNaoPerdeDeposicao() throws Exception {
+    void pastejoIsoladoNaoGeraEmissaoDiretaNemIndireta() throws Exception {
         String token = tokenUsuario("pastejo-" + java.util.UUID.randomUUID() + "@teste.local");
         var resultado = postOk(cadastro(token, "1", "1") + "/calcular-n2o-ar", token,
                 Map.of("nitrogenioUrinaEstercoCppKgN", "100")).path("resultado").path("n2oAr");
-        assertThat(resultado.path("n2oNDeposicaoAtmosfericaKg").decimalValue()).isEqualByComparingTo("0.210000");
-        assertThat(resultado.path("n2oTotalKg").decimalValue()).isEqualByComparingTo("0.958571");
+        assertThat(resultado.path("n2oNDeposicaoAtmosfericaKg").decimalValue()).isZero();
+        assertThat(resultado.path("n2oTotalKg").decimalValue()).isZero();
     }
 
     @ParameterizedTest

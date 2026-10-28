@@ -68,6 +68,7 @@ class LeituraResultadosCiclo {
                 avaliacoes.put(avaliacao.path("motor").asText(), avaliacao);
             }, UUID.fromString(lote.path("id").asText()));
             for (var entry : avaliacoes.entrySet()) {
+                if (!MotorCiclo.codigos().contains(entry.getKey())) continue;
                 var avaliacao = entry.getValue();
                 var id = snapshotId(avaliacao);
                 var snapshot = snapshot(id);
@@ -115,7 +116,7 @@ class LeituraResultadosCiclo {
     private Map<String, JsonNode> ultimasAvaliacoes(UUID cicloId) {
         Map<String, JsonNode> avaliacoes = new LinkedHashMap<>();
         jdbc.query("select a.motor, a.dados from avaliacoes_aplicabilidade a where a.lote_id = (select l.id from lotes_calculo l where l.ciclo_id = ? order by l.ciclo_versao desc fetch first 1 row only)",
-                rs -> { avaliacoes.put(rs.getString(1), ler(rs.getString(2))); }, cicloId);
+                rs -> { if (MotorCiclo.codigos().contains(rs.getString(1))) avaliacoes.put(rs.getString(1), ler(rs.getString(2))); }, cicloId);
         return avaliacoes;
     }
 

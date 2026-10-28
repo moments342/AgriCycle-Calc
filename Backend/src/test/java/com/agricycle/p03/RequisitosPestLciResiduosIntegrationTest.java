@@ -50,6 +50,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @org.junit.jupiter.api.Disabled("Declarações de resíduos congeladas; ausência de influência coberta em Issue56ProducaoIntegrationTest.")
     void residuosTemSecaoDeclarativaCamposIndividuaisEProjecaoDiretaSemMotor() throws Exception {
         var f = preparar(false);
         f.documento.putArray("etapas");
@@ -88,7 +89,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
             assertThat(c.has("snapshotId")).isFalse(); assertThat(c.has("motor")).isFalse();
         });
         assertThat(previa.path("declaracoesSemProjecao")).hasSize(1);
-        assertThat(consultar(f).at("/declaracoes/0/cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        assertThat(consultar(f).path("declaracoes")).isEmpty();
         assertThat(consultar(f).at("/declaracoes/0/requisitos")).isEmpty();
     }
 
@@ -161,7 +162,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
         postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
-        assertThat(resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS").path("situacao").asText()).isEqualTo("ATUAL");
+        assertThat(resultadoDoMotor(previa.path("motores"), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("situacao").asText()).isEqualTo(caso.equals("dentroTolerancia") ? "ATUAL" : "COM_ERRO");
         if (!caso.equals("dentroTolerancia")) assertThat(previa.path("contribuicoes")).noneMatch(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI"));
     }
@@ -175,9 +176,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         salvar(f, 1);
         var diagnostico = consultar(f);
         assertThat(resultadoDoMotor(diagnostico.path("calculos"), "PESTICIDAS_PESTLCI").path("aplicabilidade").asText()).isEqualTo("INDETERMINADA");
-        assertThat(diagnostico.at("/declaracoes/0/requisitos")).anySatisfy(r -> {
-            assertThat(r.path("codigo").asText()).isEqualTo("RESIDUO_REFERENCIA"); assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO");
-        });
+        assertThat(diagnostico.path("declaracoes")).isEmpty();
         assertThat(getResponse(f.path + "/requisitos-calculo", null).getStatusCode().value()).isEqualTo(403);
         assertThat(getResponse(f.path + "/requisitos-calculo", tokenUsuario("externo-" + UUID.randomUUID() + "@agricycle.local")).getStatusCode().value()).isEqualTo(404);
         assertThat(getOk(f.path + "/requisitos-calculo", tokenAdmin()).path("somenteLeitura").asBoolean()).isTrue();
@@ -185,6 +184,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @org.junit.jupiter.api.Disabled("Declarações de resíduos congeladas; ausência de influência coberta em Issue56ProducaoIntegrationTest.")
     void declaracaoDiretaOrientaAreaEProducaoCompartilhadasSemProjetar() throws Exception {
         var f = preparar(false);
         f.documento.putArray("etapas");

@@ -11,7 +11,7 @@ import java.util.Map;
 @Component
 public class MotorN2OAr {
 
-    public static final String VERSAO = "n2o-ar-ipcc-2019-adaptado-v2";
+    public static final String VERSAO = "n2o-ar-ipcc-2019-adaptado-v4-sem-pastejo-solos-organicos";
 
     public N2OArResultado calcular(
             EntradaN2OArRequest entrada,
@@ -29,17 +29,13 @@ public class MotorN2OAr {
         BigDecimal fon = N2OArMath.zeroSeNulo(entrada.nitrogenioFontesOrganicasKgN());
         ValorComOrigem fcr = nitrogenioResiduosCultura(entrada);
         BigDecimal fsom = nitrogenioMineralizadoSolo(entrada);
-        TipoSoloOrganicoN2OAr tipoSoloOrganico = entrada.tipoSoloOrganico() == null
-                ? TipoSoloOrganicoN2OAr.SELECT
-                : entrada.tipoSoloOrganico();
-        BigDecimal areaSoloOrganico = N2OArMath.zeroSeNulo(entrada.areaSoloOrganicoHa());
-        BigDecimal fatorSoloOrganico = tipoSoloOrganico.fatorEmissaoKgN2ONHaAno();
-        BigDecimal fprpCpp = N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoCppKgN());
-        BigDecimal fprpSo = N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoSoKgN());
+        // Solos orgânicos congelados: área e tipo legados não são consumidos, nem validados.
+        BigDecimal fatorSoloOrganico = BigDecimal.ZERO;
 
         BigDecimal n2oNInsumos = fsn.add(fon).add(fcr.valor()).add(fsom).multiply(N2OArMath.EF1_INSUMOS_N);
-        BigDecimal n2oNSolosOrganicos = areaSoloOrganico.multiply(fatorSoloOrganico);
-        BigDecimal n2oNPastejo = fprpCpp.multiply(N2OArMath.EF3_CPP).add(fprpSo.multiply(N2OArMath.EF3_SO));
+        BigDecimal n2oNSolosOrganicos = BigDecimal.ZERO;
+        // Pastejo congelado: os campos legados não são consumidos, nem validados.
+        BigDecimal n2oNPastejo = BigDecimal.ZERO;
         BigDecimal n2oDireto = n2oNInsumos.add(n2oNSolosOrganicos).add(n2oNPastejo)
                 .multiply(N2OArMath.CONVERSAO_N2O_N_PARA_N2O);
 
@@ -54,13 +50,11 @@ public class MotorN2OAr {
         BigDecimal noxOrganicoComoN = fon.subtract(nh3OrganicoComoN)
                 .multiply(N2OArMath.EF_NOX_N);
         BigDecimal fracGasm = N2OArMath.dividirOuZero(nh3OrganicoComoN.add(noxOrganicoComoN), fon);
-        BigDecimal fprpIndireto = entrada.nitrogenioPastejoIndiretoKgN() == null
-                ? fprpCpp.add(fprpSo)
-                : entrada.nitrogenioPastejoIndiretoKgN();
+        BigDecimal fprpIndireto = BigDecimal.ZERO;
 
         BigDecimal nVolatilizadoMineral = nh3MineralComoN.add(noxMineralComoN);
         BigDecimal nVolatilizadoOrganico = nh3OrganicoComoN.add(noxOrganicoComoN);
-        BigDecimal nVolatilizadoPastejo = fprpIndireto.multiply(N2OArMath.FRAC_GAS_PASTEJO);
+        BigDecimal nVolatilizadoPastejo = BigDecimal.ZERO;
         BigDecimal n2oNDeposicao = nVolatilizadoMineral.add(nVolatilizadoOrganico).add(nVolatilizadoPastejo)
                 .multiply(N2OArMath.EF4_DEPOSICAO);
         BigDecimal n2oNLixiviacao = N2OArMath.zeroSeNulo(entrada.nitratoLixiviadoTotalKgNo3())
@@ -96,7 +90,7 @@ public class MotorN2OAr {
                                 "nitrogenioVolatilizadoOrganicoKgN", N2OArMath.escala(nVolatilizadoOrganico),
                                 "nitrogenioVolatilizadoPastejoKgN", N2OArMath.escala(nVolatilizadoPastejo),
                                 "fatorNoxN", N2OArMath.EF_NOX_N,
-                                "fracaoVolatilizacaoPastejo", N2OArMath.FRAC_GAS_PASTEJO,
+                                "fracaoVolatilizacaoPastejo", BigDecimal.ZERO,
                                 "fatorLixiviacaoEf5", N2OArMath.EF5_LIXIVIACAO
                         )
                 ),
@@ -136,7 +130,7 @@ public class MotorN2OAr {
                 N2OArMath.escala(hectares),
                 N2OArMath.escala(produtividade),
                 detalhes,
-                alertas(entrada, fcr, fprpIndireto)
+                alertas(fcr)
         );
     }
 
@@ -218,32 +212,16 @@ public class MotorN2OAr {
         N2OArMath.exigirNaoNegativo(entrada.fracaoAreaRenovadaAnualmente(), "fracaoAreaRenovadaAnualmente");
         N2OArMath.exigirNaoNegativo(entrada.perdaCarbonoSoloTC(), "perdaCarbonoSoloTC");
         N2OArMath.exigirNaoNegativo(entrada.relacaoCnMateriaOrganicaSolo(), "relacaoCnMateriaOrganicaSolo");
-        N2OArMath.exigirNaoNegativo(entrada.areaSoloOrganicoHa(), "areaSoloOrganicoHa");
-        N2OArMath.exigirNaoNegativo(entrada.nitrogenioUrinaEstercoCppKgN(), "nitrogenioUrinaEstercoCppKgN");
-        N2OArMath.exigirNaoNegativo(entrada.nitrogenioUrinaEstercoSoKgN(), "nitrogenioUrinaEstercoSoKgN");
         N2OArMath.exigirNaoNegativo(entrada.emissaoNh3MineralKg(), "emissaoNh3MineralKg");
         N2OArMath.exigirNaoNegativo(entrada.emissaoNh3OrganicoVinhacaKg(), "emissaoNh3OrganicoVinhacaKg");
         N2OArMath.exigirNaoNegativo(entrada.nitrogenioOrganicoAplicadoParaVolatilizacaoKgN(), "nitrogenioOrganicoAplicadoParaVolatilizacaoKgN");
-        N2OArMath.exigirNaoNegativo(entrada.nitrogenioPastejoIndiretoKgN(), "nitrogenioPastejoIndiretoKgN");
         N2OArMath.exigirNaoNegativo(entrada.nitratoLixiviadoTotalKgNo3(), "nitratoLixiviadoTotalKgNo3");
     }
 
-    private List<String> alertas(
-            EntradaN2OArRequest entrada,
-            ValorComOrigem fcr,
-            BigDecimal fprpIndireto
-    ) {
+    private List<String> alertas(ValorComOrigem fcr) {
         List<String> alertas = new ArrayList<>();
         if ("NAO_INFORMADO".equals(fcr.origem())) {
             alertas.add("O nitrogênio dos resíduos da cultura ficou em zero. Confira esse resultado; você pode informar o nitrogênio em kg N ou completar os dados de resíduos da cultura (FCR).");
-        }
-        if (entrada.nitrogenioPastejoIndiretoKgN() == null
-                && (N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoCppKgN()).compareTo(N2OArMath.ZERO) > 0
-                || N2OArMath.zeroSeNulo(entrada.nitrogenioUrinaEstercoSoKgN()).compareTo(N2OArMath.ZERO) > 0)) {
-            alertas.add("O nitrogênio de pastejo usado na emissão indireta foi obtido pela soma das categorias CPP e SO da emissão direta. Confira se esses dados representam o pastejo informado.");
-        }
-        if (fprpIndireto.signum() > 0) {
-            alertas.add("A deposição atmosférica do pastejo usa a fração padrão de volatilização de 0,21 do IPCC 2019 (Tabela 11.3), aplicada ao nitrogênio de urina e esterco informado.");
         }
         return alertas;
     }

@@ -35,13 +35,11 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("codigo").asText()).isEqualTo("APLICACOES");
             assertThat(r.path("destino").path("secao").asText()).isEqualTo("ETAPAS");
         });
-        assertThat(diagnostico.path("calculos")).hasSize(12).allSatisfy(c -> {
+        assertThat(diagnostico.path("calculos")).hasSize(11).allSatisfy(c -> {
             assertThat(c.path("cobertura").asText()).isEqualTo("DISPONIVEL");
             assertThat(c.path("aplicabilidade").asText()).isNotEqualTo("NAO_AVALIADA");
         });
-        assertThat(diagnostico.path("declaracoes")).hasSize(1);
-        assertThat(diagnostico.at("/declaracoes/0/tipo").asText()).isEqualTo("RESIDUOS_SOLIDOS");
-        assertThat(diagnostico.at("/declaracoes/0/cobertura").asText()).isEqualTo("DISPONIVEL");
+        assertThat(diagnostico.path("declaracoes")).isEmpty();
         assertThat(getOk(caminho + "/requisitos-calculo", token)).isEqualTo(diagnostico);
         assertThat(getOk(caminho, token)).isEqualTo(ciclo);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();

@@ -64,10 +64,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
             });
         assertThat(nitrato.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
         var n2o = resultadoDoMotor(consulta.path("calculos"), "N2O_AR");
-        assertThat(n2o.path("requisitos")).anySatisfy(r -> {
-            assertThat(r.path("codigo").asText()).isEqualTo("TIPO_SOLO_ORGANICO");
-            assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
-        });
+        assertThat(n2o.path("requisitos")).noneMatch(r -> Set.of("areaSoloOrganicoHa", "tipoSoloOrganico").contains(r.at("/destino/campo").asText()));
         assertThat(resultadoDoMotor(consulta.path("calculos"), "NO2").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
     }
 

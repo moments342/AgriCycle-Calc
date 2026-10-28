@@ -135,7 +135,10 @@ class Issue64CalculosAnterioresIntegrationTest extends IntegrationTestSupport {
             if (tipo.equals("LUC_BRLUC")) { endpoint = "calcular-luc-brluc"; entrada = Map.of("emissaoLucTco2HaAno", 0); }
             else if (tipo.equals("OPERACOES_AGRICOLAS")) { endpoint = "entrada-operacoes-agricolas"; entrada = Map.of("combustivelTotalLHa", 1, "fracaoBiodiesel", 0); }
             else { endpoint = "calcular-pesticidas-pestlci"; entrada = Map.of("unidadeTerritorialRegional", "AGRESTE ALAGOANO", "aplicacoes", List.of(Map.of("produto", "Herbicida", "substancia", "Atrazine", "tipoCatalogo", "INVENTORIED", "quantidadeAplicada", 1, "unidadeQuantidade", "kg/ha", "fonteValoresPestLci", "Documento externo histórico", "distribuicaoInicial", Map.of("airKgHa", 1), "emissoesSecundarias", Map.of()))); }
-            if (endpoint.startsWith("entrada")) putOk("/api/emissoes/cadastros/" + id + "/" + endpoint, token, entrada);
+            if (endpoint.startsWith("entrada")) {
+                assertThat(putResponse("/api/emissoes/cadastros/" + id + "/" + endpoint, token, entrada).getStatusCode().value()).isEqualTo(422);
+                continue;
+            }
             else postOk("/api/emissoes/cadastros/" + id + "/" + endpoint, token, entrada);
             String path = "/api/trabalho/calculos-anteriores/" + id;
             var original = getOk(path, token);

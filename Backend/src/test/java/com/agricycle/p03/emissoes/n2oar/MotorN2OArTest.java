@@ -39,24 +39,55 @@ class MotorN2OArTest {
                 new BigDecimal("620")
         ), new BigDecimal("10"), new BigDecimal("72"));
 
-        assertThat(resultado.versaoMotor()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
+        assertThat(resultado.versaoMotor()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v4-sem-pastejo-solos-organicos");
         assertThat(resultado.origemNitrogenioResiduosCultura()).isEqualTo("INFORMADO");
         assertThat(resultado.nitrogenioMineralizadoSoloKgN()).isEqualByComparingTo(new BigDecimal("150.000000"));
         assertThat(resultado.n2oNInsumosKg()).isEqualByComparingTo(new BigDecimal("14.000000"));
-        assertThat(resultado.n2oNSolosOrganicosKg()).isEqualByComparingTo(new BigDecimal("10.000000"));
-        assertThat(resultado.n2oNPastejoKg()).isEqualByComparingTo(new BigDecimal("0.550000"));
-        assertThat(resultado.n2oDiretoKg()).isEqualByComparingTo(new BigDecimal("38.578571"));
+        assertThat(resultado.n2oNSolosOrganicosKg()).isZero();
+        assertThat(resultado.fatorEmissaoSoloOrganico()).isZero();
+        assertThat(resultado.n2oNPastejoKg()).isZero();
+        assertThat(resultado.n2oDiretoKg()).isEqualByComparingTo(new BigDecimal("22.000000"));
         assertThat(resultado.fracGasf()).isEqualByComparingTo(new BigDecimal("0.039664"));
         assertThat(resultado.fracGasm()).isEqualByComparingTo(new BigDecimal("0.081160"));
-        assertThat(resultado.nitrogenioPastejoIndiretoKgN()).isEqualByComparingTo(new BigDecimal("150.000000"));
-        assertThat(resultado.n2oNDeposicaoAtmosfericaKg()).isEqualByComparingTo(new BigDecimal("0.873960"));
+        assertThat(resultado.nitrogenioPastejoIndiretoKgN()).isZero();
+        assertThat(resultado.n2oNDeposicaoAtmosfericaKg()).isEqualByComparingTo(new BigDecimal("0.558960"));
         assertThat(resultado.n2oNLixiviacaoEscoamentoKg()).isEqualByComparingTo(new BigDecimal("1.540000"));
-        assertThat(resultado.n2oIndiretoKg()).isEqualByComparingTo(new BigDecimal("3.793366"));
-        assertThat(resultado.n2oTotalKg()).isEqualByComparingTo(new BigDecimal("42.371937"));
-        assertThat(resultado.n2oTotalKgHa()).isEqualByComparingTo(new BigDecimal("4.237194"));
-        assertThat(resultado.n2oPorToneladaKg()).isEqualByComparingTo(new BigDecimal("0.058850"));
+        assertThat(resultado.n2oIndiretoKg()).isEqualByComparingTo(new BigDecimal("3.298366"));
+        assertThat(resultado.n2oTotalKg()).isEqualByComparingTo(new BigDecimal("25.298366"));
+        assertThat(resultado.n2oTotalKgHa()).isEqualByComparingTo(new BigDecimal("2.529837"));
+        assertThat(resultado.n2oPorToneladaKg()).isEqualByComparingTo(new BigDecimal("0.035137"));
         assertThat(resultado.detalhes()).hasSize(3);
-        assertThat(resultado.alertas()).anyMatch(alerta -> alerta.contains("0,21"));
+        assertThat(resultado.alertas()).noneMatch(alerta -> alerta.toLowerCase().contains("pastejo"));
+    }
+
+    @Test
+    void solosOrganicosAusentesPositivosOuNegativosNaoAlteramNenhumaSaida() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var dados = mapper.createObjectNode().put("nitrogenioFertilizantesMineraisKgN", "100")
+                .put("nitrogenioResiduosCulturaKgN", "50").put("emissaoNh3MineralKg", "17");
+        var esperado = motor.calcular(mapper.treeToValue(dados, EntradaN2OArRequest.class), BigDecimal.TEN, BigDecimal.ONE);
+        for (var tipo : TipoSoloOrganicoN2OAr.values()) {
+            for (String area : java.util.List.of("0", "150", "-100", "999999999999999999999")) {
+                var legado = dados.deepCopy().put("areaSoloOrganicoHa", area).put("tipoSoloOrganico", tipo.name());
+                assertThat(motor.calcular(mapper.treeToValue(legado, EntradaN2OArRequest.class), BigDecimal.TEN, BigDecimal.ONE))
+                        .as(tipo + ": " + area).isEqualTo(esperado);
+            }
+        }
+    }
+
+    @Test
+    void pastejoAusentePositivoOuNegativoNaoAlteraNenhumaSaida() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var dados = mapper.createObjectNode().put("nitrogenioFertilizantesMineraisKgN", "100")
+                .put("nitrogenioResiduosCulturaKgN", "50").put("emissaoNh3MineralKg", "17");
+        var esperado = motor.calcular(mapper.treeToValue(dados, EntradaN2OArRequest.class), BigDecimal.TEN, BigDecimal.ONE);
+        for (String campo : java.util.List.of("nitrogenioUrinaEstercoCppKgN", "nitrogenioUrinaEstercoSoKgN", "nitrogenioPastejoIndiretoKgN")) {
+            for (String valor : java.util.List.of("0", "150", "-100", "999999999999999999999")) {
+                var legado = dados.deepCopy().put(campo, valor);
+                assertThat(motor.calcular(mapper.treeToValue(legado, EntradaN2OArRequest.class), BigDecimal.TEN, BigDecimal.ONE))
+                        .as(campo + "=" + valor).isEqualTo(esperado);
+            }
+        }
     }
 
     @Test

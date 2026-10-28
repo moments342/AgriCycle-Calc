@@ -12,6 +12,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fronteira HTTP do bloco canônico de Operações Agrícolas no Documento schema 8. */
+@org.junit.jupiter.api.Disabled("Família congelada por decisão de produto; contrato ativo coberto em Issue56ProducaoIntegrationTest.")
 class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
 
     @Test

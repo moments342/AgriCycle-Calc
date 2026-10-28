@@ -211,14 +211,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     private void validarEstrutura() {
         exigir(schemaVersao >= 1 && schemaVersao <= 11, "Este formulário usa uma versão que não está disponível no sistema. Reabra o Ciclo pelo preenchimento atual.");
-        if (residuosSolidos != null) {
-            exigir(schemaVersao >= 10, "Atualize o formulário do Ciclo antes de registrar os resíduos sólidos.");
-            Set<UUID> identidades = new HashSet<>();
-            for (var residuo : residuosSolidos) {
-                exigir(residuo != null && residuo.id() != null && identidades.add(residuo.id()), "Há um resíduo sem identificação ou repetido. Confira as declarações e adicione novamente o item com problema.");
-                residuo.validarEstrutura();
-            }
-        }
+        // Operações e resíduos sólidos congelados: dados legados são preservados sem validação ativa.
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os dados de erosão.");
             erosao.validarEstrutura();
@@ -227,10 +220,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         if (metais != null) {
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os teores de metais.");
             metais.validarEstrutura();
-        }
-        if (operacoes != null) {
-            exigir(schemaVersao >= 8, "Atualize o formulário do Ciclo antes de preencher as operações e os combustíveis.");
-            validarEstruturaOperacoes(operacoes);
         }
         texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
@@ -395,8 +384,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         medidaOpcional(contexto.irrigacaoMmAno(), Set.of("mm/ano"));
         medidaOpcional(contexto.profundidadeRaizM(), Set.of("m", "cm"));
         medidaOpcional(contexto.nitrogenioAbsorvidoCulturaKgNHa(), Set.of("kg N/ha"));
-        medidaOpcional(contexto.nitrogenioPastejoCppKgN(), Set.of("kg N/ha", "kg N"));
-        medidaOpcional(contexto.nitrogenioPastejoSoKgN(), Set.of("kg N/ha", "kg N"));
+        // Pastejo congelado: valores legados permanecem guardados e não bloqueiam o documento.
         medidaOpcional(contexto.fracaoMateriaSecaManual(), Set.of("fracao", "%"));
         medidaOpcional(contexto.fracaoMateriaSecaNecessaria(), Set.of("fracao", "%"));
         medidaOpcional(contexto.fracaoResiduosRemovida(), Set.of("fracao", "%"));
@@ -405,8 +393,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         medidaOpcional(contexto.fracaoAreaRenovadaAnualmente(), Set.of("fracao", "%"));
         medidaOpcional(contexto.perdaCarbonoSoloTC(), Set.of("t C", "t C/ha", "kg C", "kg C/ha"));
         medidaOpcional(contexto.relacaoCnMateriaOrganicaSolo(), Set.of("C/N", "razao"));
-        medidaOpcional(contexto.areaSoloOrganicoHa(), Set.of("ha"));
-        textoOpcional(contexto.tipoSoloOrganico(), 120);
+        // Solos orgânicos congelados: os dados históricos não participam da validação ativa.
         textoOpcional(contexto.tipoResiduoQueimado(), 120);
         exigir(contexto.baseProducao() == null || Set.of("", "MASSA_FRESCA").contains(contexto.baseProducao()), "Este cálculo aceita produção em massa fresca. Confira a base da produção informada.");
         if (contexto.origens() != null) {
@@ -414,8 +401,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                     "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria",
                     "fracaoResiduosRemovida", "areaQueimadaHa", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC",
                     "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "tipoResiduoQueimado", "baseProducao");
-            exigir(campos.containsAll(contexto.origens().keySet()) && !contexto.origens().containsValue(null), "Confira as fontes dos dados ambientais. Use os campos disponíveis no formulário.");
-            contexto.origens().forEach((campo, fonte) -> { texto(campo, 120); texto(fonte, 400); });
+            exigir(campos.containsAll(contexto.origens().keySet()), "Confira as fontes dos dados ambientais. Use os campos disponíveis no formulário.");
+            contexto.origens().forEach((campo, fonte) -> {
+                if (Set.of("nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "areaSoloOrganicoHa", "tipoSoloOrganico").contains(campo)) return;
+                exigir(fonte != null, "Confira as fontes dos dados ambientais. Use os campos disponíveis no formulário.");
+                texto(campo, 120); texto(fonte, 400);
+            });
         }
     }
 
@@ -479,7 +470,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     public List<Pendencia> pendencias(InventariosService.Revisao revisao) {
         List<Pendencia> pendencias = new ArrayList<>();
-        if (residuosSolidos != null) residuosSolidos.forEach(r -> r.pendencias(pendencias, revisao.contexto()));
         boolean culturaExiste = false;
         for (JsonNode cultura : revisao.contexto().path("catalogos").path("culturas").path("dados")) {
             if (cultura.path("codigo").asText().equals(culturaCodigo)) culturaExiste = true;
@@ -507,7 +497,6 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         // si só a conclusão de um ciclo histórico. Quando o bloco existe, sua
         // declaração e sua completude passam a ser obrigatórias.
         if (schemaVersao >= 6) verificarQueima(pendencias, revisao);
-        if (schemaVersao >= 8) verificarOperacoes(pendencias);
         for (Etapa etapa : etapas) {
             String campo = "etapa:" + etapa.id();
             if (etapa.declaracao() == Declaracao.AUSENTE) pendencias.add(new Pendencia(campo, "Declare o que ocorreu nesta etapa."));

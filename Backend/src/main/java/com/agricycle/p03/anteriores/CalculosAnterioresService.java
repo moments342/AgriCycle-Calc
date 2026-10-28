@@ -249,7 +249,7 @@ public class CalculosAnterioresService {
         return switch(tipo) {
             case AMONIA_BR, CO2_FOSSIL -> "Nova execução avulsa exige confirmação de área, produção, cultura e período. O resultado anterior permanece preservado.";
             case PESTICIDAS_PESTLCI -> "Para corrigir PestLCI, abra um Ciclo e digite os resultados externos manualmente. Confirme Região e fatores de destino, área, produção e vetores inicial/secundário. Dose não distribui emissões; o motor P0.3 não está certificado.";
-            case RESIDUOS_SOLIDOS -> "Para corrigir resíduos, abra um Ciclo e confirme nome livre, kg/ha, natureza (aplicado ao solo ou gerado para destino), destino e observação. A declaração histórica não comprova natureza e não é emissão zero.";
+            case RESIDUOS_SOLIDOS, OPERACOES_AGRICOLAS -> "Esta família está desativada. O registro histórico permanece preservado para consulta.";
             case N2O_AR, NO2, NITRATE_LEACHING -> "Para nova execução, abra um Ciclo e confirme contexto agrícola e dependências de nitrogênio. Não reutilize totais históricos de outros cálculos como dependências atuais.";
             default -> "Para nova execução deste tipo, abra um Ciclo e confirme Região, período, cultura, área, produção e entradas aplicáveis. O cadastro anterior não contém o contrato completo da Revisão.";
         };

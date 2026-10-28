@@ -55,11 +55,12 @@ enum MotorCiclo {
     String versaoMotor() { return versaoMotor; }
     String versaoAdaptador() { return versaoAdaptador; }
     List<String> dependencias() { return dependencias; }
-    static List<String> codigos() { return Arrays.stream(values()).map(Enum::name).toList(); }
+    static List<MotorCiclo> ativos() { return Arrays.stream(values()).filter(m -> m != OPERACOES_AGRICOLAS).toList(); }
+    static List<String> codigos() { return ativos().stream().map(Enum::name).toList(); }
 
     static Map<String, List<String>> grafo() {
         Map<String, List<String>> grafo = new LinkedHashMap<>();
-        for (var motor : values()) if (!motor.dependencias.isEmpty()) grafo.put(motor.name(), motor.dependencias);
+        for (var motor : ativos()) if (!motor.dependencias.isEmpty()) grafo.put(motor.name(), motor.dependencias);
         return Collections.unmodifiableMap(grafo);
     }
 }

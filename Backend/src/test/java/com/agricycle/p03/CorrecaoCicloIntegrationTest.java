@@ -33,7 +33,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "AMONIA").path("snapshotAtual").path("id"));
-        assertThat(motor(depois, "OPERACOES_AGRICOLAS").path("snapshotAtual")).isEqualTo(motor(antes, "OPERACOES_AGRICOLAS").path("snapshotAtual"));
+        assertThat(depois.path("motores")).noneMatch(m -> m.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
         assertThat(getOk(caso.caminho() + "/resultados", caso.token()).get(0)).isEqualTo(legado.get(0));
     }
 
@@ -84,9 +84,8 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         // NO2 também consome a adaptação de Nitrogênio e seu mapeamento canônico.
         assertThat(lote.path("versoesAdaptadores").path("NO2").asText())
                 .isEqualTo("ciclo-no2-v1/ciclo-nitrogenio-v2/ciclo-nitrogenio-canonico-v1");
-        assertThat(lote.path("versoesAdaptadores").path("OPERACOES_AGRICOLAS").asText())
-                .isEqualTo("ciclo-operacoes-agricolas-v3/operacoes-agricolas-canonico-v2");
-        assertThat(lote.path("avaliacoes")).hasSize(12);
+        assertThat(lote.path("versoesAdaptadores").has("OPERACOES_AGRICOLAS")).isFalse();
+        assertThat(lote.path("avaliacoes")).hasSize(11);
         for (var avaliacao : lote.path("avaliacoes")) {
             String motor = avaliacao.path("motor").asText();
             assertThat(lote.path("versoesAdaptadores").path(motor))
@@ -102,13 +101,13 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         UUID lote = UUID.fromString(historico.get(0).path("id").asText());
         // Simula a avaliação persistida por uma versão anterior do adaptador.
-        var avaliacao = objectMapper.readTree(banco.queryForObject("select dados from avaliacoes_aplicabilidade where lote_id = ? and motor = 'OPERACOES_AGRICOLAS'", String.class, lote));
-        ((ObjectNode) avaliacao.path("assinatura")).put("versaoAdaptador", "ciclo-operacoes-anterior");
-        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'OPERACOES_AGRICOLAS'", avaliacao.toString(), lote);
-        assertThat(motor(getOk(caso.previa(), caso.token()), "OPERACOES_AGRICOLAS").path("situacao").asText()).isEqualTo("DESATUALIZADO");
+        var avaliacao = objectMapper.readTree(banco.queryForObject("select dados from avaliacoes_aplicabilidade where lote_id = ? and motor = 'CARBON_UPTAKE'", String.class, lote));
+        ((ObjectNode) avaliacao.path("assinatura")).put("versaoAdaptador", "ciclo-carbono-anterior");
+        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'CARBON_UPTAKE'", avaliacao.toString(), lote);
+        assertThat(motor(getOk(caso.previa(), caso.token()), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("DESATUALIZADO");
         postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
         var depois = getOk(caso.previa(), caso.token());
-        assertThat(motor(depois, "OPERACOES_AGRICOLAS").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "OPERACOES_AGRICOLAS").path("snapshotAtual").path("id"));
+        assertThat(motor(depois, "CARBON_UPTAKE").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "CARBON_UPTAKE").path("snapshotAtual").path("id"));
         assertThat(motor(depois, "AMONIA").path("snapshotAtual")).isEqualTo(motor(antes, "AMONIA").path("snapshotAtual"));
         assertThat(getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots")).isEqualTo(historico.get(0).path("snapshots"));
     }
@@ -186,7 +185,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
         postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
         var depois = getOk(caso.previa(), caso.token());
-        for (String independente : List.of("AMONIA", "NO2", "CARBON_UPTAKE", "OPERACOES_AGRICOLAS"))
+        for (String independente : List.of("AMONIA", "NO2", "CARBON_UPTAKE"))
             assertThat(motor(depois, independente).path("snapshotAtual")).as(independente).isEqualTo(motor(antes, independente).path("snapshotAtual"));
         for (String dependente : List.of("NITRATE_LEACHING", "N2O_AR"))
             assertThat(motor(depois, dependente).path("snapshotAtual").path("id")).as(dependente).isNotEqualTo(motor(antes, dependente).path("snapshotAtual").path("id"));
@@ -228,17 +227,17 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
     }
     @Test
-    void correcaoDaDoseReexecutaConsumidoresEPreservaOperacoesIndependentes() throws Exception {
+    void correcaoDaDoseReexecutaConsumidoresEPreservaCarbonoIndependente() throws Exception {
         var caso = preparar();
         var antes = getOk(caso.previa(), caso.token());
-        var operacoes = motor(antes, "OPERACOES_AGRICOLAS").path("snapshotAtual");
+        var carbono = motor(antes, "CARBON_UPTAKE").path("snapshotAtual");
         postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         ((ObjectNode) documento.path("etapas").get(0).path("entradas").get(0).path("quantidade")).put("valor", "200");
         putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
         postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
         var depois = getOk(caso.previa(), caso.token());
-        assertThat(motor(depois, "OPERACOES_AGRICOLAS").path("snapshotAtual")).isEqualTo(operacoes);
+        assertThat(motor(depois, "CARBON_UPTAKE").path("snapshotAtual")).isEqualTo(carbono);
         assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "AMONIA").path("snapshotAtual").path("id"));
         assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.900000");
         var historico = getOk(caso.caminho() + "/resultados", caso.token());

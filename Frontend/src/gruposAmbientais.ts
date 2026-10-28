@@ -4,8 +4,7 @@ import type { ContextoAmbientalCiclo, DocumentoAgricola } from "./ciclosApi";
 export const gruposAmbientais = [
   { id: "PRODUCAO", nome: "Produção e carbono", campos: ["personalizacaoProducao", "baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria", "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono"] },
   { id: "AGUA", nome: "Água, raízes e nitrogênio", campos: ["irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa"] },
-  { id: "PASTEJO", nome: "Pastejo", campos: ["nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN"] },
-  { id: "SOLO", nome: "Resíduos e solo", campos: ["personalizacaoNitrogenio", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico"] },
+  { id: "SOLO", nome: "Resíduos e solo", campos: ["personalizacaoNitrogenio", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo"] },
   { id: "EROSAO", nome: "Erosão e fósforo", campos: ["erosao"] },
   { id: "METAIS", nome: "Metais", campos: ["metais"] },
   { id: "LUC", nome: "Mudança de uso da terra", campos: ["lucBrluc"] },

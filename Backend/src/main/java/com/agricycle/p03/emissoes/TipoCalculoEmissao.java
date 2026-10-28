@@ -27,6 +27,10 @@ public enum TipoCalculoEmissao {
         return calculavel;
     }
 
+    public boolean ativo() {
+        return this != OPERACOES_AGRICOLAS && this != RESIDUOS_SOLIDOS;
+    }
+
     public static EnumSet<TipoCalculoEmissao> tiposCalculaveis() {
         EnumSet<TipoCalculoEmissao> tipos = EnumSet.allOf(TipoCalculoEmissao.class);
         tipos.removeIf(tipo -> !tipo.calculavel());

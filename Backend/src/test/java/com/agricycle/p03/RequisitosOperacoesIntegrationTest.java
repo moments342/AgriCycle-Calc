@@ -7,6 +7,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** HTTP real: orientação não executa alocação, motores ou gravações. */
+@org.junit.jupiter.api.Disabled("Família congelada por decisão de produto; contrato ativo coberto em Issue56ProducaoIntegrationTest.")
 class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
     @Test
     void resumoIncompletoColetaCamposECorrigeSemCalcularNaConsulta() throws Exception {

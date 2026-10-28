@@ -123,11 +123,11 @@ export function criarN2OArIntakeInicial(): N2OArIntake {
 }
 
 export function toEntradaN2OArRequest(intake: N2OArIntake): EntradaN2OArRequest {
-  return { ...intake };
+  return { ...intake, areaSoloOrganicoHa: 0, tipoSoloOrganico: "SELECT", nitrogenioUrinaEstercoCppKgN: 0, nitrogenioUrinaEstercoSoKgN: 0, nitrogenioPastejoIndiretoKgN: 0 };
 }
 
 export function somaCamposNumericosN2OAr(intake: EntradaN2OArRequest): number {
-  return Object.values(intake).reduce<number>((total, valor) => {
+  return Object.values(toEntradaN2OArRequest(intake)).reduce<number>((total, valor) => {
     return total + (typeof valor === "number" ? valor : 0);
   }, 0);
 }

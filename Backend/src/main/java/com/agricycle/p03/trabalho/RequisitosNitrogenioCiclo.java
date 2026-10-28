@@ -143,23 +143,10 @@ class RequisitosNitrogenioCiclo {
                 c.medida(ambiente, fontes, "perdaCarbonoSoloTC", Set.of("t C", "t C/ha", "kg C", "kg C/ha"), true, false, escopo);
                 queima(c, doc, ambiente, fontes, escopo);
             }
-            c.medida(ambiente, fontes, "nitrogenioPastejoCppKgN", Set.of("kg N/ha", "kg N"), true, false, escopo);
-            c.medida(ambiente, fontes, "nitrogenioPastejoSoKgN", Set.of("kg N/ha", "kg N"), true, false, escopo);
             boolean perda = positivo(ambiente.path("perdaCarbonoSoloTC").path("valor").asText());
             var cn = c.medida(ambiente, fontes, "relacaoCnMateriaOrganicaSolo", Set.of("C/N", "razao"), perda, false, escopo);
             if (perda && cn != null && cn.valor().signum() <= 0)
                 c.item("CN_POSITIVA", "Relação C/N positiva", "relacaoCnMateriaOrganicaSolo", "C/N", "Perda de carbono positiva.", "INVALIDO", "Informe C/N maior que zero quando há perda de carbono.", origem("MANUAL", cn.valor().toPlainString(), cn.fonte()));
-            if (n2o) {
-                var area = c.medida(ambiente, fontes, "areaSoloOrganicoHa", Set.of("ha"), true, false, escopo);
-                String tipo = texto(ambiente, "tipoSoloOrganico", null);
-                boolean obrigatorio = area != null && area.valor().signum() > 0;
-                String estado = tipo == null ? obrigatorio ? "AUSENTE" : "DISPENSADO" : "DISPONIVEL";
-                try { tipoSolo(tipo); } catch (ApiException e) { estado = "INVALIDO"; }
-                c.item("TIPO_SOLO_ORGANICO", "Tipo de solo orgânico", "tipoSoloOrganico", "", "Exigido quando a área de solo orgânico é positiva.", estado,
-                        "Seleciona o fator de solo orgânico; não exige fonte textual adicional no motor.", origem("MANUAL", tipo, fontes.get("tipoSoloOrganico")));
-                if (obrigatorio && escopo.talhaoId() != null)
-                    c.item("SOLO_ORGANICO_TERRITORIAL", "Área de solo orgânico por Talhão", "areaSoloOrganicoHa", "ha", "Solo orgânico positivo em escopos distribuídos.", "INVALIDO", "A área global não pode ser replicada entre Talhões; o contrato atual não admite essa distribuição.", origem("MANUAL", area.valor().toPlainString(), area.fonte()));
-            }
         }
     }
 

@@ -9,7 +9,6 @@ import com.agricycle.p03.emissoes.biomassaqueimada.MotorBiomassaQueimada;
 import com.agricycle.p03.emissoes.no2.*;
 import com.agricycle.p03.emissoes.nitrateleaching.*;
 import com.agricycle.p03.emissoes.n2oar.*;
-import com.agricycle.p03.emissoes.operacoesagricolas.MotorOperacoesAgricolas;
 import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
@@ -38,12 +37,11 @@ public class LoteCalculo {
     private final ModuloCarbonoCiclo moduloCarbono;
     private final ModuloQueimaCiclo moduloQueima;
     private final ModuloFosforoMetaisCiclo moduloFosforoMetais;
-    private final ModuloOperacoesCiclo moduloOperacoes;
     public LoteCalculo(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, CiclosService ciclos,
             ModuloAmoniaCiclo moduloAmonia, ResultadosCicloProjector projector,
             ModuloNitrogenioCiclo moduloNitrogenio,
             ModuloCarbonoCiclo moduloCarbono,
-            ModuloQueimaCiclo moduloQueima, ModuloFosforoMetaisCiclo moduloFosforoMetais, ModuloOperacoesCiclo moduloOperacoes, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+            ModuloQueimaCiclo moduloQueima, ModuloFosforoMetaisCiclo moduloFosforoMetais, ExecucaoPestLciCiclo executorPestLci, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
         this.atualidade = atualidade;
         this.leitura = leitura;
         this.executorPestLci = executorPestLci;
@@ -51,7 +49,6 @@ public class LoteCalculo {
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.ciclos = ciclos; this.moduloAmonia = moduloAmonia;
         this.projector = projector; this.moduloNitrogenio = moduloNitrogenio;
         this.moduloCarbono = moduloCarbono; this.moduloQueima = moduloQueima;
-        this.moduloOperacoes = moduloOperacoes;
     }
 
     @Transactional
@@ -78,7 +75,6 @@ public class LoteCalculo {
             UUID loteId = UUID.randomUUID(), amoniaId = UUID.randomUUID(), nitrateId = UUID.randomUUID();
             UUID no2Id = UUID.randomUUID(), n2oId = UUID.randomUUID();
             UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
-            UUID operacoesId = UUID.randomUUID();
             if (!executar.contains("AMONIA")) amoniaId = anteriores.snapshotId("AMONIA");
             if (!executar.contains("NITRATE_LEACHING")) nitrateId = anteriores.snapshotId("NITRATE_LEACHING");
             Instant instante = Instant.now();
@@ -102,24 +98,16 @@ public class LoteCalculo {
             var fosforoMetais = moduloFosforoMetais.executar(ciclo.documento(), revisao, executar);
             var fosforo = fosforoMetais.fosforo();
             var metais = fosforoMetais.metais();
-            boolean operacoesDeclaradas = ciclo.documento().operacoes() != null;
-            var tentativaOperacoes = moduloOperacoes.executar(ciclo.documento(), executar.contains("OPERACOES_AGRICOLAS"));
-            var planoOperacoes = tentativaOperacoes.plano();
-            var operacoes = tentativaOperacoes.resultado();
-            var erroOperacoes = tentativaOperacoes.erro();
-            boolean operacoesInvocadas = tentativaOperacoes.invocacaoReal();
             var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
             if (anteriores.semAvaliacoes() && pestLci == null && planoAmonia == null && !metais.invocacaoReal() && !fosforo.invocacaoReal() && !nitrogenio.nitrate().invocacaoReal() && !nitrogenio.n2o().invocacaoReal()
-                    && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal() && !operacoesInvocadas
-                    && (ciclo.documento().residuosSolidos() == null || ciclo.documento().residuosSolidos().isEmpty()))
+                    && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal())
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
-                        operacoesDeclaradas && erroOperacoes != null ? erroOperacoes
-                        : ciclo.documento().erosao() != null ? fosforo.erro()
+                        ciclo.documento().erosao() != null ? fosforo.erro()
                         : ciclo.documento().metais() != null ? metais.erro()
                         : amonia.erro() == null ? nitrogenio.nitrate().erro() : amonia.erro());
             long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
             var lote = novoLote(loteId, ciclo, revisao, usuario, comando, documentoVersao, instante);
-            lote.set("declaracoesAmbientais", ProjecaoResiduos.registrar(json, ciclo, revisao));
+            lote.set("declaracoesAmbientais", json.createArrayNode());
             lote.set("assinaturaDeclaracoes", atualidade.assinaturaDeclaracoes(documentoAtual, revisao.contexto()));
             var registro = new RegistroLote(loteId, ciclo, revisao, usuario.id(), instante, lote);
             if (executar.contains("AMONIA")) {
@@ -180,18 +168,6 @@ public class LoteCalculo {
             if (executar.contains("METAIS_PESADOS")) {
                 registro.registrarMotor(UUID.randomUUID(), metais.motor(), metais.versaoMotor(), metais.adaptacao(), metais.resultado(), metais.erro(), metais.invocacaoReal(), json.createArrayNode(), metais.subexecucoes());
             }
-            if (executar.contains("OPERACOES_AGRICOLAS")) {
-                if (planoOperacoes != null)
-                    registro.registrarMotor(operacoesId, "OPERACOES_AGRICOLAS", MotorOperacoesAgricolas.VERSAO,
-                            planoOperacoes.adaptacao(), operacoes, erroOperacoes, operacoesInvocadas, json.createArrayNode(), List.of());
-                else if (operacoesDeclaradas)
-                    registro.salvarAvaliacao("OPERACOES_AGRICOLAS", false, false,
-                            erroOperacoes == null ? "Não foi possível preparar as operações para o cálculo. Confira os consumos, as unidades e a alocação em Operações e combustíveis." : erroOperacoes,
-                            null, json.createArrayNode());
-                else
-                    registro.salvarAvaliacao("OPERACOES_AGRICOLAS", "NAO_APLICAVEL", false, false,
-                            "Não foram informadas operações agrícolas neste Ciclo.", null, json.createArrayNode());
-            }
             if (executar.contains("PESTICIDAS_PESTLCI")) {
                 if (pestLci != null) registro.registrarMotor(UUID.randomUUID(),
                         pestLci.motor(), pestLci.versaoMotor(), pestLci.adaptacao(), pestLci.resultado(), pestLci.erro(), pestLci.invocacaoReal(),
@@ -223,7 +199,7 @@ public class LoteCalculo {
         var versoesMotores = lote.putObject("versoesMotores");
         var versoesAdaptadores = lote.putObject("versoesAdaptadores");
         var dependencias = lote.putObject("dependencias");
-        for (var motor : MotorCiclo.values()) {
+        for (var motor : MotorCiclo.ativos()) {
             versoesMotores.put(motor.name(), motor.versaoMotor());
             versoesAdaptadores.put(motor.name(), motor.versaoAdaptador());
             dependencias.set(motor.name(), json.valueToTree(motor.dependencias()));

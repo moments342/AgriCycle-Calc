@@ -7,6 +7,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Seams públicas HTTP/H2; oráculos literais da ADR 0027. */
+@org.junit.jupiter.api.Disabled("Família congelada por decisão de produto; contrato ativo coberto em Issue56ProducaoIntegrationTest.")
 class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
     @Test
     void resumoSemCitacaoSalvaRetomaDiagnosticaEProduzMassaDosComponentes() throws Exception {

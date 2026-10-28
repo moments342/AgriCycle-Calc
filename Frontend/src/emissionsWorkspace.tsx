@@ -8,7 +8,7 @@ import {
 import {
   CULTURAS_FCR_CARBON_UPTAKE,
 } from "./carbonUptakeIntake";
-import { createInitialEmissionIntakes, EMISSION_CALCULATION_MODULES, getEmissionCalculationModule, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
+import { createInitialEmissionIntakes, ACTIVE_EMISSION_CALCULATION_MODULES, isEmissionCalculationActive, getEmissionCalculationModule, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
 import type { EmissionIntakes } from "./emissionsWorkspaceCatalog";
 import type { Co2FossilIntake } from "./co2FossilIntake";
 import type { FosforoAguaIntake } from "./fosforoAguaIntake";
@@ -17,7 +17,6 @@ import type { MetaisPesadosIntake, MetaisPesadosValoresIntake } from "./metaisPe
 import {
   CULTURAS_FCR_N2O_AR,
   TIPOS_RESIDUO_COMBUSTAO_N2O_AR,
-  TIPOS_SOLO_ORGANICO_N2O_AR,
 } from "./n2oArIntake";
 import {
   CULTURAS_FCR_NITRATE_LEACHING,
@@ -41,7 +40,7 @@ import type {
 } from "./amoniaIntake";
 import type { BiomassaQueimadaIntake, CategoriaFatorEmissaoBiomassa, TipoResiduoBiomassa } from "./biomassaQueimadaIntake";
 import type { CarbonUptakeIntake, CulturaFcrCarbonUptake } from "./carbonUptakeIntake";
-import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr, TipoSoloOrganicoN2OAr } from "./n2oArIntake";
+import type { CulturaFcrN2OAr, N2OArIntake, TipoResiduoCombustaoN2OAr } from "./n2oArIntake";
 import type { CulturaFcrNitrateLeaching, NitrateLeachingIntake, TipoResiduoCombustaoNitrateLeaching } from "./nitrateLeachingIntake";
 import type { No2Intake } from "./no2Intake";
 import {
@@ -154,7 +153,7 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, fertilizantes = [],
   const cadastroInicial = cadastros[0] ?? null;
   const [talhaoId, setTalhaoId] = useState("");
   const [dataReferencia, setDataReferencia] = useState(() => new Date().toISOString().slice(0, 10));
-  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>(cadastroInicial?.tipoCalculo ?? "AMONIA_BR");
+  const [tipoCalculo, setTipoCalculo] = useState<TipoCalculoEmissao>(cadastroInicial && isEmissionCalculationActive(cadastroInicial.tipoCalculo) ? cadastroInicial.tipoCalculo : "AMONIA_BR");
   const [cadastro, setCadastro] = useState<CadastroEmissao | null>(cadastroInicial);
   const [intakes, setIntakes] = useState<EmissionIntakes>(() => createInitialEmissionIntakes(cadastroInicial));
   const [erro, setErro] = useState("");
@@ -219,14 +218,14 @@ function EmissoesView({ token, fazendas, talhoes, cadastros, fertilizantes = [],
           <label>
             <span>Calculo</span>
             <select value={tipoCalculo} onChange={(event) => setTipoCalculo(event.target.value as TipoCalculoEmissao)}>
-              {EMISSION_CALCULATION_MODULES.map((module) => <option key={module.tipo} value={module.tipo}>{module.label}</option>)}
+              {ACTIVE_EMISSION_CALCULATION_MODULES.map((module) => <option key={module.tipo} value={module.tipo}>{module.label}</option>)}
             </select>
           </label>
           <button className="primary-button" type="button" onClick={iniciar}>Iniciar cadastro</button>
         </div>
       )}
 
-      {cadastro && (
+      {cadastro && isEmissionCalculationActive(cadastro.tipoCalculo) && (
         <form className="panel" onSubmit={salvarECalcular}>
           <h2>Entrada de {nomeCalculoSelecionado}</h2>
           <EmissionCalculationForm tipoCalculo={tipoCalculo} intakes={intakes} setIntakes={setIntakes} fertilizantes={fertilizantes} />
@@ -963,7 +962,7 @@ function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatc
                 />
               </div>
 
-              <h3>Solo organico, FSOM e pastejo</h3>
+              <h3>Mineralização do solo</h3>
               <div className="question-grid">
                 <OptionalNumberInput
                   label="Perda carbono solo (t C)"
@@ -977,38 +976,6 @@ function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatc
                   value={n2oArIntake.relacaoCnMateriaOrganicaSolo}
                   onChange={(relacaoCnMateriaOrganicaSolo) =>
                     setN2OArIntake((state) => ({ ...state, relacaoCnMateriaOrganicaSolo }))
-                  }
-                />
-                <OptionalNumberInput
-                  label="Area solo organico (ha)"
-                  value={n2oArIntake.areaSoloOrganicoHa}
-                  onChange={(areaSoloOrganicoHa) =>
-                    setN2OArIntake((state) => ({ ...state, areaSoloOrganicoHa }))
-                  }
-                />
-                <label>
-                  <span>Tipo solo organico</span>
-                  <select
-                    value={n2oArIntake.tipoSoloOrganico ?? "SELECT"}
-                    onChange={(event) =>
-                      setN2OArIntake((state) => ({ ...state, tipoSoloOrganico: event.target.value as TipoSoloOrganicoN2OAr }))
-                    }
-                  >
-                    {TIPOS_SOLO_ORGANICO_N2O_AR.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                </label>
-                <OptionalNumberInput
-                  label="N pastejo CPP (kg N)"
-                  value={n2oArIntake.nitrogenioUrinaEstercoCppKgN}
-                  onChange={(nitrogenioUrinaEstercoCppKgN) =>
-                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoCppKgN }))
-                  }
-                />
-                <OptionalNumberInput
-                  label="N pastejo SO (kg N)"
-                  value={n2oArIntake.nitrogenioUrinaEstercoSoKgN}
-                  onChange={(nitrogenioUrinaEstercoSoKgN) =>
-                    setN2OArIntake((state) => ({ ...state, nitrogenioUrinaEstercoSoKgN }))
                   }
                 />
               </div>
@@ -1037,13 +1004,6 @@ function renderN2OArForm(n2oArIntake: N2OArIntake, setN2OArIntake: React.Dispatc
                   }
                 />
                 <p>Se preenchido, deve repetir o total de N das fontes orgânicas. Deixe vazio para usar esse total automaticamente.</p>
-                <OptionalNumberInput
-                  label="N pastejo indireto (kg N)"
-                  value={n2oArIntake.nitrogenioPastejoIndiretoKgN}
-                  onChange={(nitrogenioPastejoIndiretoKgN) =>
-                    setN2OArIntake((state) => ({ ...state, nitrogenioPastejoIndiretoKgN }))
-                  }
-                />
                 <OptionalNumberInput
                   label="Nitrato lixiviado total (kg NO3)"
                   value={n2oArIntake.nitratoLixiviadoTotalKgNo3}
@@ -1216,15 +1176,8 @@ function renderNitrateLeachingForm(nitrateLeachingIntake: NitrateLeachingIntake,
                 />
               </div>
 
-              <h3>Residuos, pastejo e solo</h3>
+              <h3>Resíduos e solo</h3>
               <div className="question-grid">
-                <OptionalNumberInput
-                  label="N pastejo (kg N/ha)"
-                  value={nitrateLeachingIntake.nitrogenioPastejoKgNHa}
-                  onChange={(nitrogenioPastejoKgNHa) =>
-                    setNitrateLeachingIntake((state) => ({ ...state, nitrogenioPastejoKgNHa }))
-                  }
-                />
                 <OptionalNumberInput
                   label="N residuos cultura direto (kg N/ha)"
                   value={nitrateLeachingIntake.nitrogenioResiduosCulturaKgNHa}

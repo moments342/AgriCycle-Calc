@@ -230,17 +230,6 @@ class AdaptadorNitrogenioCiclo {
             throw bloquear("Você informou uma área queimada. Selecione também o tipo de resíduo queimado.");
 
         BigDecimal rendimentoFrescoKgHa = escopo.producaoTon().divide(escopo.areaHa(), 12, RoundingMode.HALF_UP).multiply(MIL);
-        // FPRP é a soma das parcelas CPP e SO. O agregado antigo não é lido,
-        // pois pedir CPP+SO e novamente N total seria uma dupla digitação.
-        Campo pastejoCpp = obrigatorioMedida(ambiente.path("nitrogenioPastejoCppKgN"), "nitrogenioPastejoCppKgN",
-                Set.of("kg N/ha", "kg N"), origensAmbientais);
-        Campo pastejoSo = obrigatorioMedida(ambiente.path("nitrogenioPastejoSoKgN"), "nitrogenioPastejoSoKgN",
-                Set.of("kg N/ha", "kg N"), origensAmbientais);
-        exigirExtensivoDistribuido(pastejoCpp, escopo, "nitrogenioPastejoCppKgN");
-        exigirExtensivoDistribuido(pastejoSo, escopo, "nitrogenioPastejoSoKgN");
-        BigDecimal pastejoTotal = total(pastejoCpp, escopo.areaHa()).add(total(pastejoSo, escopo.areaHa()));
-        BigDecimal pastejoKgNHa = pastejoTotal.divide(escopo.areaHa(), 12, RoundingMode.HALF_UP);
-        Campo pastejo = new Campo(pastejoKgNHa, "kg N/ha", "DERIVADO_CPP_SO");
         EntradaNitrateLeachingRequest entrada = new EntradaNitrateLeachingRequest(
                 irrigacao.valor(), precipitacao.valor(), argila.valor(), profundidadeM, corg.valor(), absorvido.valor(),
                 null, totais.mineralKgNHa(), totais.manurePorCampo().get("cattleLiquidManureKgNHa"),
@@ -249,7 +238,7 @@ class AdaptadorNitrogenioCiclo {
                 totais.manurePorCampo().get("broilerLitterKgNHa"), totais.manurePorCampo().get("layingHenManureKgNHa"),
                 totais.manurePorCampo().get("pigLiquidManureKgNHa"), totais.manurePorCampo().get("pigSolidManureKgNHa"),
                 totais.manurePorCampo().get("pulletLitterKgNHa"), totais.manurePorCampo().get("filterCakeKgNHa"),
-                totais.vinacaKgNHa(), pastejoKgNHa, null, perfil, rendimentoFrescoKgHa,
+                totais.vinacaKgNHa(), BigDecimal.ZERO, null, perfil, rendimentoFrescoKgHa,
                 fracao(fracaoSeca), fracao(removida), queimada, escopo.areaHa(), tipoQueimado, fracaoArea,
                 perdaCHa, cn == null ? null : cn.valor(), unidadeRegional(revisao)
         );
@@ -264,9 +253,6 @@ class AdaptadorNitrogenioCiclo {
         adicionarOrigemAmbiental(origensAmbientaisJson, "carbonoOrganicoSolo", corg);
         adicionarOrigemAmbiental(origensAmbientaisJson, "profundidadeRaizM", raiz);
         adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioAbsorvidoCulturaKgNHa", absorvido);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoKgNHa", pastejo);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoCppKgN", pastejoCpp);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoSoKgN", pastejoSo);
         adicionarOrigemAmbiental(origensAmbientaisJson, secaEfetiva.destinoMateriaSeca(), fracaoSeca);
         adicionarOrigemAmbiental(origensAmbientaisJson, "fracaoResiduosRemovida", removida);
         adicionarOrigemAmbiental(origensAmbientaisJson, "areaQueimadaHa", areaQueimada);
@@ -315,24 +301,8 @@ class AdaptadorNitrogenioCiclo {
             throw bloquear("Informe a relação C/N da matéria orgânica do solo para calcular o nitrogênio liberado pela perda de carbono no cálculo de N2O.");
         BigDecimal perdaCarbonoTotal = cn == null ? null : fsomTotal.multiply(cn.valor()).divide(MIL, 12, RoundingMode.HALF_UP);
 
-        Campo cpp = obrigatorioMedida(ambiente.path("nitrogenioPastejoCppKgN"), "nitrogenioPastejoCppKgN",
-                Set.of("kg N/ha", "kg N"), origensAmbientais);
-        Campo so = obrigatorioMedida(ambiente.path("nitrogenioPastejoSoKgN"), "nitrogenioPastejoSoKgN",
-                Set.of("kg N/ha", "kg N"), origensAmbientais);
-        exigirExtensivoDistribuido(cpp, escopo, "nitrogenioPastejoCppKgN");
-        exigirExtensivoDistribuido(so, escopo, "nitrogenioPastejoSoKgN");
-        BigDecimal cppTotal = total(cpp, area);
-        BigDecimal soTotal = total(so, area);
         BigDecimal mineralNh3 = nz(amonia.componentes().fertilizantesMineraisKgNh3Ha()).multiply(area);
         BigDecimal organicoNh3 = nz(amonia.componentes().manureKgNh3Ha()).add(nz(amonia.componentes().vinhacaKgNh3Ha())).multiply(area);
-
-        Campo areaSolo = obrigatorioMedida(ambiente.path("areaSoloOrganicoHa"), "areaSoloOrganicoHa", Set.of("ha"), origensAmbientais);
-        BigDecimal areaSoloHa = areaSolo.valor();
-        if (escopo.talhaoId() != null && areaSoloHa.signum() > 0)
-            throw bloquear("Distribua a área de solo orgânico entre os Talhões antes de calcular N2O.");
-        TipoSoloOrganicoN2OAr tipoSolo = tipoSolo(texto(ambiente, "tipoSoloOrganico", null));
-        if (areaSoloHa.signum() > 0 && tipoSolo == null)
-            throw bloquear("Você informou uma área de solo orgânico. Selecione também o tipo de solo orgânico.");
 
         BigDecimal fcrTotal = nz(nitrate.nitrogenioResiduosCulturaKgNHa()).multiply(area);
         Campo areaQueimada = queima == null ? null : campoAreaQueimada(ambiente, queima, origensAmbientais);
@@ -342,9 +312,9 @@ class AdaptadorNitrogenioCiclo {
                 totais.mineralKgNHa().multiply(area), totais.organicoKgNHa().multiply(area), fcrTotal,
                 null, null, null, null, areaQueimada == null ? null : areaQueimada.valor(),
                 areaQueimada == null ? null : area, tipoQueimado, null, perdaCarbonoTotal,
-                cn == null ? null : cn.valor(), areaSoloHa, tipoSolo == null ? TipoSoloOrganicoN2OAr.SELECT : tipoSolo,
-                cppTotal, soTotal, mineralNh3, organicoNh3, totais.organicoKgNHa().multiply(area),
-                cppTotal.add(soTotal), nz(nitrate.nitratoTotalTecnicoKgNo3TalhaoAno())
+                cn == null ? null : cn.valor(), BigDecimal.ZERO, TipoSoloOrganicoN2OAr.SELECT,
+                BigDecimal.ZERO, BigDecimal.ZERO, mineralNh3, organicoNh3, totais.organicoKgNHa().multiply(area),
+                BigDecimal.ZERO, nz(nitrate.nitratoTotalTecnicoKgNo3TalhaoAno())
         );
         ArrayNode origens = json.createArrayNode();
         escopo.aplicacoes().forEach(a -> origens.add(origemAplicacao(a)));
@@ -377,9 +347,6 @@ class AdaptadorNitrogenioCiclo {
         adaptacao.set("entrada", json.valueToTree(entrada));
         adaptacao.set("origensAplicacoes", origens);
         ArrayNode origensAmbientaisJson = json.createArrayNode();
-        adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoCppKgN", cpp);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "nitrogenioPastejoSoKgN", so);
-        adicionarOrigemAmbiental(origensAmbientaisJson, "areaSoloOrganicoHa", areaSolo);
         if (cn != null) adicionarOrigemAmbiental(origensAmbientaisJson, "relacaoCnMateriaOrganicaSolo", cn);
         adaptacao.set("origensAmbientais", origensAmbientaisJson);
         if (queima != null) {
@@ -614,10 +581,6 @@ class AdaptadorNitrogenioCiclo {
         return valor;
     }
 
-    private BigDecimal total(Campo campo, BigDecimal area) {
-        if (campo == null) return BigDecimal.ZERO;
-        return "kg N/ha".equals(campo.unidade()) ? campo.valor().multiply(area) : campo.valor();
-    }
 
 
 

@@ -14,7 +14,7 @@ import java.util.Map;
 @Component
 public class MotorNitrateLeaching {
 
-    public static final String VERSAO = "nitrate-leaching-sqcb-no3-wfldb-br";
+    public static final String VERSAO = "nitrate-leaching-sqcb-no3-wfldb-br-v2-sem-pastejo";
     private static final String MANUAL = "MANUAL";
     private static final String INSUMOS_PONDERADOS = "INSUMOS_PONDERADOS";
 
@@ -60,7 +60,8 @@ public class MotorNitrateLeaching {
                 nitrogenioOrganicoSolo,
                 nitrogenioAbsorvido
         );
-        BigDecimal nitrogenioPastejo = NitrateLeachingMath.zeroSeNulo(entrada.nitrogenioPastejoKgNHa());
+        // Pastejo congelado: preserva o contrato histórico, sem consumir a entrada.
+        BigDecimal nitrogenioPastejo = BigDecimal.ZERO;
         ValorComOrigem fcr = nitrogenioResiduosCultura(entrada);
         BigDecimal fsom = nitrogenioMineralizadoSolo(entrada);
         BigDecimal nitratoResiduosSolo = nitrogenioPastejo.add(fcr.valor()).add(fsom)
@@ -264,7 +265,6 @@ public class MotorNitrateLeaching {
         NitrateLeachingMath.exigirNaoNegativo(entrada.pulletLitterKgNHa(), "pulletLitterKgNHa");
         NitrateLeachingMath.exigirNaoNegativo(entrada.filterCakeKgNHa(), "filterCakeKgNHa");
         NitrateLeachingMath.exigirNaoNegativo(entrada.vinhacaKgNHa(), "vinhacaKgNHa");
-        NitrateLeachingMath.exigirNaoNegativo(entrada.nitrogenioPastejoKgNHa(), "nitrogenioPastejoKgNHa");
         NitrateLeachingMath.exigirNaoNegativo(entrada.nitrogenioResiduosCulturaKgNHa(), "nitrogenioResiduosCulturaKgNHa");
         NitrateLeachingMath.exigirNaoNegativo(entrada.rendimentoFrescoKgHa(), "rendimentoFrescoKgHa");
         NitrateLeachingMath.exigirNaoNegativo(entrada.fracaoMateriaSecaManual(), "fracaoMateriaSecaManual");

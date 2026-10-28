@@ -65,11 +65,12 @@ Referências válidas são automáticas, inclusive as de erosão, sem confirmaç
 
 - Cadastro, organização, arquivamento e restauração de Projetos, Fazendas e Inventários, conforme as permissões do responsável; cadastro de Talhões e preparação de Inventários.
 - Preenchimento com ou sem Talhões. No modo territorial, a área do Ciclo é explicada por parcelas; produção e aplicações podem ter origem consolidada ou distribuída, sem duas fontes concorrentes para o mesmo dado.
-- Cultura, período, área e produção na mesma ficha do Perfil produtivo; inclusão progressiva de etapas, entradas, operações, queima, resíduos e parâmetros. O fluxo implementado segue a alternativa Flow A aprovada; protótipos são referências, não evidência de persistência ou cálculo.
+- Cultura, período, área e produção na mesma ficha do Perfil produtivo; inclusão progressiva de etapas, entradas, queima e parâmetros. O fluxo implementado segue a alternativa Flow A aprovada; protótipos são referências, não evidência de persistência ou cálculo.
 - Conclusão, consulta, reabertura e recálculo de Ciclos conforme seu estado e o da Revisão; prévias, resultados oficiais, Revisões corretivas e histórico preservado.
-- Cálculos de Amônia, lixiviação de nitrato, NO₂, N₂O, queima de biomassa, remoção de carbono pela produção, CO₂ fóssil, mudança de uso da terra, fósforo na água, metais pesados e operações agrícolas, conforme aplicabilidade, dados e limites de cada motor.
-- PestLCI com resultados externos informados manualmente e sua proveniência. Resíduos sólidos são declarações agrícolas com regras próprias de projeção; não devem receber um motor fictício.
-- Consulta opcional **Cálculos deste Ciclo**, baseada no documento salvo, com orientação das famílias de nitrogênio, carbono, queima, fósforo/metais, operações e PestLCI e uma seção declarativa de resíduos. Documento legado e histórico preservado continuam identificados conforme sua cobertura. Consultar requisitos não executa motores.
+- Cálculos de Amônia, lixiviação de nitrato, NO₂, N₂O, queima de biomassa, remoção de carbono pela produção, CO₂ fóssil, mudança de uso da terra, fósforo na água e metais pesados, conforme aplicabilidade, dados e limites de cada motor.
+- PestLCI com resultados externos informados manualmente e sua proveniência.
+- Operações e combustíveis e Resíduos sólidos estão congelados por decisão de produto. Seus campos, requisitos, execuções e contribuições ficam fora do percurso e da prévia atuais, inclusive quando existem dados antigos. Os documentos, lotes e resultados históricos são preservados para consulta.
+- Consulta opcional **Cálculos deste Ciclo**, baseada no documento salvo, com orientação das famílias de nitrogênio, carbono, queima, fósforo/metais e PestLCI. Documento legado e histórico preservado continuam identificados conforme sua cobertura. Consultar requisitos não executa motores.
 - **Cálculos anteriores** preserva o percurso P0.3 e seus resultados. Novas execuções avulsas admitidas nesse percurso não criam Ciclos, não entram na prévia do Inventário e não geram resultado oficial.
 
 ### Restrições que futuras interfaces devem respeitar

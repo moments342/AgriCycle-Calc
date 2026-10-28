@@ -219,6 +219,9 @@ export const EMISSION_CALCULATION_MODULES = [
   },
 ] satisfies { [K in TipoCalculoEmissao]: EmissionCalculationModule<K> }[TipoCalculoEmissao][];
 
+export const isEmissionCalculationActive = (tipo: TipoCalculoEmissao) => !["OPERACOES_AGRICOLAS", "RESIDUOS_SOLIDOS"].includes(tipo);
+export const ACTIVE_EMISSION_CALCULATION_MODULES = EMISSION_CALCULATION_MODULES.filter(module => isEmissionCalculationActive(module.tipo));
+
 export function createInitialEmissionIntakes(cadastro?: CadastroEmissao | null): EmissionIntakes {
   return Object.fromEntries(
     EMISSION_CALCULATION_MODULES.map((module) => {
@@ -241,6 +244,7 @@ export async function submitEmissionCalculation(
   tipo: TipoCalculoEmissao,
   intakes: EmissionIntakes,
 ): Promise<EmissionSubmitResult> {
+  if (!isEmissionCalculationActive(tipo)) return { ok: false, error: "Operações, combustíveis e resíduos sólidos estão desativados. Consulte os registros históricos ou escolha outro cálculo." };
   const module = getEmissionCalculationModule(tipo);
   const intake = intakes[tipo] as never;
   const error = module.validate(intake);

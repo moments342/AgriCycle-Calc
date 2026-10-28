@@ -96,6 +96,7 @@ class EmissaoWorkflow {
     }
 
     CadastroEmissao salvarEntradaResiduosSolidos(CadastroEmissao cadastro, EntradaResiduosSolidosRequest entrada) {
+        exigirAtivo(TipoCalculoEmissao.RESIDUOS_SOLIDOS);
         cadastro.salvarEntradaJson(toJson(entrada), TipoCalculoEmissao.RESIDUOS_SOLIDOS);
         cadastro.definirEstado(EstadoCadastroEmissao.DADO_DECLARADO);
         desativarResultados(cadastro);
@@ -103,6 +104,7 @@ class EmissaoWorkflow {
     }
 
     CadastroEmissao salvarEntrada(CadastroEmissao cadastro, TipoCalculoEmissao tipoCalculo, Object entrada) {
+        exigirAtivo(tipoCalculo);
         try {
             Object entradaTipada = catalogo.normalizarEntrada(cadastro, tipoCalculo, entrada, objectMapper);
             catalogo.calcular(cadastro, tipoCalculo, entradaTipada);
@@ -246,9 +248,15 @@ class EmissaoWorkflow {
     }
 
     private void exigirCalculavel(TipoCalculoEmissao tipoCalculo) {
+        exigirAtivo(tipoCalculo);
         if (!tipoCalculo.calculavel()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, AVISO_RESIDUOS_SOLIDOS);
         }
+    }
+
+    private void exigirAtivo(TipoCalculoEmissao tipoCalculo) {
+        if (!tipoCalculo.ativo())
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Operações, combustíveis e resíduos sólidos estão desativados. Consulte os registros históricos ou escolha outro cálculo.");
     }
 
     private ResultadoEmissaoResponse toResultadoResponse(ResultadoEmissao resultado) {

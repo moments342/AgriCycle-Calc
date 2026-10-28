@@ -53,7 +53,7 @@ public class RequisitosCalculoService {
         var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
         var familiaCarbono = documento == null ? Map.<MotorCiclo, RequisitosCarbonoCiclo.Avaliacao>of() : carbono.avaliar(documento, revisao);
         var requisitosFosforoMetais = documento == null ? Map.<MotorCiclo, RequisitosFosforoMetaisCiclo.Avaliacao>of() : fosforoMetais.avaliar(documento, revisao);
-        for (var motor : MotorCiclo.values()) {
+        for (var motor : MotorCiclo.ativos()) {
             String resultado = leituraAtual.situacoes().get(motor.name());
             String cobertura = historico ? "HISTORICO_PRESERVADO" : legado ? "LEGADO" : "NAO_DISPONIVEL";
             String aplicabilidade = "NAO_AVALIADA", dados = "NAO_AVALIADOS";
@@ -78,11 +78,6 @@ public class RequisitosCalculoService {
             }
             if (motor == MotorCiclo.BIOMASSA_QUEIMADA && documento != null) {
                 var avaliacao = queima.avaliar(documento, revisao);
-                cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
-                dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
-            }
-            if (motor == MotorCiclo.OPERACOES_AGRICOLAS && documento != null) {
-                var avaliacao = operacoes.avaliar(documento);
                 cobertura = "DISPONIVEL"; aplicabilidade = avaliacao.aplicabilidade(); motivo = avaliacao.motivo();
                 dados = avaliacao.suficiente() ? "SUFICIENTES" : "PENDENTES"; requisitos = avaliacao.requisitos();
             }
@@ -115,10 +110,7 @@ public class RequisitosCalculoService {
                     cobertura, aplicabilidade, dados, resultado, motivo, motor.dependencias(), consumidores(motor), requisitos));
         }
         return new RequisitosCalculo(id, revisao.id(), salvo.versao(), revisao.versao(), schema, VERSAO,
-                consulta.somenteLeitura() || historico || legado, historico ? "Histórico preservado" : legado ? "Documento legado; nenhuma migração foi realizada." : "", List.copyOf(calculos), List.of(documento == null
-                        ? new OrientacaoDeclaracao("RESIDUOS_SOLIDOS", "Resíduos declarados", historico ? "HISTORICO_PRESERVADO" : "LEGADO", "NAO_AVALIADOS", "NAO_AVALIADA",
-                                "Consulte as declarações registradas na prévia. Histórico e documentos legados não recebem requisitos novos nesta consulta.", List.of())
-                        : residuos.avaliar(documento, revisao)));
+                consulta.somenteLeitura() || historico || legado, historico ? "Histórico preservado" : legado ? "Documento legado; nenhuma migração foi realizada." : "", List.copyOf(calculos), List.of());
     }
 
     private JsonNode ler(String valor) { try { return json.readTree(valor); } catch (java.io.IOException e) { throw new IllegalStateException("Documento persistido ilegível", e); } }

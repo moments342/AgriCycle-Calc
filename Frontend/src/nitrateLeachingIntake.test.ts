@@ -6,6 +6,12 @@ import {
 } from "./nitrateLeachingIntake";
 
 describe("nitrateLeachingIntake", () => {
+  it("ignora pastejo guardado no envio e na contagem sem apagar o estado", () => {
+    const intake = { ...criarNitrateLeachingIntakeInicial(), nitrogenioMineralKgNHa: 100, nitrogenioPastejoKgNHa: -200 };
+    expect(toEntradaNitrateLeachingRequest(intake).nitrogenioPastejoKgNHa).toBe(0);
+    expect(somaCamposNumericosNitrateLeaching(intake)).toBe(100);
+    expect(intake.nitrogenioPastejoKgNHa).toBe(-200);
+  });
   it("cria intake vazio com FCR desativado por padrao", () => {
     const intake = criarNitrateLeachingIntakeInicial();
 

@@ -28,6 +28,7 @@ export type ContextoAmbientalCiclo = {
   irrigacaoMmAno?: Medida;
   profundidadeRaizM?: Medida;
   nitrogenioAbsorvidoCulturaKgNHa?: Medida;
+  /** Dados legados congelados: preservados, sem uso nos cálculos ou requisitos. */
   nitrogenioPastejoCppKgN?: Medida;
   nitrogenioPastejoSoKgN?: Medida;
   fracaoMateriaSecaManual?: Medida;
@@ -37,6 +38,7 @@ export type ContextoAmbientalCiclo = {
   fracaoAreaRenovadaAnualmente?: Medida;
   perdaCarbonoSoloTC?: Medida;
   relacaoCnMateriaOrganicaSolo?: Medida;
+  /** Dados históricos congelados; não consumidos pelos cálculos. */
   areaSoloOrganicoHa?: Medida;
   tipoSoloOrganico?: string;
   tipoResiduoQueimado?: string;

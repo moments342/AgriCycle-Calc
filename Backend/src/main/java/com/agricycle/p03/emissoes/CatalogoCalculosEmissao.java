@@ -111,6 +111,7 @@ public class CatalogoCalculosEmissao {
     }
 
     public Object calcular(TipoCalculoEmissao tipo, Object entrada, ContextoCalculo contexto) {
+        if (!tipo.ativo()) throw new IllegalArgumentException("Operações, combustíveis e resíduos sólidos estão desativados.");
         return calcular(exigir(tipo), contexto, entrada);
     }
 

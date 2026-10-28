@@ -255,13 +255,13 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("N2O_AR");
         assertThat(calculado.get("entradaN2OAr").get("tipoSoloOrganico").asText()).isEqualTo("GRASSLAND");
         assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("N2O_AR");
-        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v2");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("n2o-ar-ipcc-2019-adaptado-v4-sem-pastejo-solos-organicos");
         assertThat(calculado.get("resultado").get("n2oAr").get("origemNitrogenioResiduosCultura").asText()).isEqualTo("INFORMADO");
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oDiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("38.578571"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oIndiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("3.793366"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKg").decimalValue()).isEqualByComparingTo(new BigDecimal("42.371937"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("4.237194"));
-        assertThat(calculado.get("resultado").get("n2oAr").get("n2oPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.058850"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oDiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("22.000000"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oIndiretoKg").decimalValue()).isEqualByComparingTo(new BigDecimal("3.298366"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKg").decimalValue()).isEqualByComparingTo(new BigDecimal("25.298366"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oTotalKgHa").decimalValue()).isEqualByComparingTo(new BigDecimal("2.529837"));
+        assertThat(calculado.get("resultado").get("n2oAr").get("n2oPorToneladaKg").decimalValue()).isEqualByComparingTo(new BigDecimal("0.035137"));
         assertThat(calculado.get("resultado").get("detalhesN2OAr")).hasSize(3);
 
         assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);
@@ -297,14 +297,14 @@ class EmissoesDashboardIntegrationTest extends IntegrationTestSupport {
         assertThat(calculado.get("tipoCalculo").asText()).isEqualTo("NITRATE_LEACHING");
         assertThat(calculado.get("entradaNitrateLeaching").get("teorArgilaPercentual").decimalValue()).isEqualByComparingTo(new BigDecimal("20"));
         assertThat(calculado.get("resultado").get("tipoCalculo").asText()).isEqualTo("NITRATE_LEACHING");
-        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("nitrate-leaching-sqcb-no3-wfldb-br");
+        assertThat(calculado.get("resultado").get("versaoMotor").asText()).isEqualTo("nitrate-leaching-sqcb-no3-wfldb-br-v2-sem-pastejo");
         assertThat(calculado.get("resultado").get("nitrateLeaching").get("origemSuprimentoNitrogenio").asText()).isEqualTo("INSUMOS_PONDERADOS");
         assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoLixiviadoDiretoKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("174.162675"));
-        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoResiduosSoloKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("318.857143"));
-        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("493.019817"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoResiduosSoloKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("212.571429"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("386.734103"));
         assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoLciKgNo3HaAno").decimalValue()).isEqualByComparingTo(new BigDecimal("174.162675"));
-        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo(new BigDecimal("4930.198175"));
-        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoPorToneladaKgNo3").decimalValue()).isEqualByComparingTo(new BigDecimal("6.847497"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo(new BigDecimal("3867.341032"));
+        assertThat(calculado.get("resultado").get("nitrateLeaching").get("nitratoTotalTecnicoPorToneladaKgNo3").decimalValue()).isEqualByComparingTo(new BigDecimal("5.371307"));
         assertThat(calculado.get("resultado").get("detalhesNitrateLeaching")).hasSize(3);
 
         assertThat(getOk("/api/dashboards/anual", token)).hasSize(0);

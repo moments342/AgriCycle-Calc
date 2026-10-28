@@ -22,7 +22,10 @@ type OpcoesPercurso = {
 /** Coordena o percurso sem misturar o Documento agrícola com o Ponto de retomada. */
 export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido }: OpcoesPercurso) {
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
-  const [secao, setSecao] = useState(inicioConsulta ?? inicial.pontoRetomada.subsecao);
+  const [secao, setSecao] = useState(() => {
+    const solicitada = inicioConsulta ?? inicial.pontoRetomada.subsecao;
+    return ["OPERACOES", "RESIDUOS"].includes(solicitada) ? "ETAPAS" : solicitada;
+  });
   const secaoAtual = useRef(secao);
   const ponto = useRef(inicial.pontoRetomada), pontoExecutando = useRef<Promise<void> | null>(null);
   const [erroRetomada, setErroRetomada] = useState("");

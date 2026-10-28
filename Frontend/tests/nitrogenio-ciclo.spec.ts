@@ -1,4 +1,4 @@
-import { personalizarPh, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { abrirGruposAmbientais, personalizarPh, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -57,18 +57,15 @@ async function preencherContextoCiclo(page: Page) {
   await contexto.getByLabel("Profundidade efetiva de raiz (m)", { exact: true }).fill("1");
   await selecionarParametroAmbiental(page, "nitrogenioAbsorvidoCulturaKgNHa");
   await contexto.getByLabel("Nitrogênio absorvido pela cultura (kg N/ha)", { exact: true }).fill("60");
-  await selecionarGrupoAmbiental(page, "Pastejo");
-  await selecionarParametroAmbiental(page, "nitrogenioPastejoCppKgN");
-  await contexto.getByLabel("Nitrogênio do pastejo CPP (kg N)", { exact: true }).fill("0");
-  await selecionarParametroAmbiental(page, "nitrogenioPastejoSoKgN");
-  await contexto.getByLabel("Nitrogênio do pastejo SO (kg N)", { exact: true }).fill("0");
+  await expect(page.getByRole("button", { name: "Pastejo", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(/Nitrogênio do pastejo/)).toHaveCount(0);
   await selecionarGrupoAmbiental(page, "Resíduos e solo");
   await selecionarParametroAmbiental(page, "fracaoResiduosRemovida");
   await contexto.getByLabel("Fração de resíduos removida (fração)", { exact: true }).fill("0");
   await selecionarParametroAmbiental(page, "perdaCarbonoSoloTC");
   await contexto.getByLabel("Perda de carbono do solo (t C)", { exact: true }).fill("0");
-  await selecionarParametroAmbiental(page, "areaSoloOrganicoHa");
-  await contexto.getByLabel("Área de solo orgânico (ha)", { exact: true }).fill("0");
+  await expect(contexto.getByLabel("Área de solo orgânico (ha)", { exact: true })).toHaveCount(0);
+  await expect(contexto.getByLabel("Tipo de solo orgânico", { exact: true })).toHaveCount(0);
   await selecionarParametroAmbiental(page, "relacaoCnMateriaOrganicaSolo");
   await contexto.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
@@ -105,6 +102,66 @@ async function preencherAplicacao(page: Page, territorial = false) {
   await vinhaca.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3/ha");
   await vinhaca.getByLabel("Quantidade", { exact: true }).fill("120");
 }
+
+test("retoma o antigo grupo de pastejo sem campos ou perda de dados legados", async ({ page, request }, testInfo) => {
+  const { email, token, fazenda } = await preparar(request);
+  const inventario = await criarInventario(request, token, fazenda);
+  const cmd = (versaoEsperada: number) => ({ versaoEsperada, chaveIdempotente: randomUUID() });
+  const ciclo = await post(request, `/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, cmd(1), token);
+  const ambiente = { nitrogenioPastejoCppKgN: { valor: "registro antigo inválido", unidade: "kg N", escala: 6 }, nitrogenioPastejoSoKgN: { valor: "300", unidade: "kg N", escala: 6 },
+    areaSoloOrganicoHa: { valor: "registro antigo inválido", unidade: "unidade antiga", escala: 6 }, tipoSoloOrganico: "tipo antigo inválido" };
+  const headers = { Authorization: `Bearer ${token}` };
+  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
+    documento: { ...ciclo.documento, schemaVersao: 11, culturaCodigo: "maize", contextoAmbiental: ambiente }, sessaoEdicao: randomUUID(), ...cmd(1) } });
+  expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  const retomada = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/retomada`, { headers, data: { subsecao: "PARAMETROS:PASTEJO", ...cmd(ciclo.pontoRetomada.versao) } });
+  expect(retomada.ok(), await retomada.text()).toBeTruthy();
+  await entrar(page, email);
+  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await expect(page.locator(".mt-environment-active h3")).toHaveText("Produção e carbono");
+  await abrirGruposAmbientais(page);
+  const grupos = page.getByRole("navigation", { name: "Grupos ambientais", exact: true });
+  await expect(grupos.getByRole("button")).toHaveCount(6);
+  await expect(grupos.getByRole("button", { name: "Pastejo", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(/Nitrogênio do pastejo/)).toHaveCount(0);
+  await page.locator(".mt-environment-navigation").screenshot({ path: testInfo.outputPath("grupos-sem-pastejo.png") });
+  await selecionarGrupoAmbiental(page, "Resíduos e solo");
+  await expect(page.locator('[data-parametro-id="areaSoloOrganicoHa"], [data-parametro-id="tipoSoloOrganico"]')).toHaveCount(0);
+  await expect(page.getByText(/Área de solo orgânico|Tipo de solo orgânico/)).toHaveCount(0);
+  await page.locator(".mt-environment-active").screenshot({ path: testInfo.outputPath("solo-sem-organicos.png") });
+  const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
+  expect(atual.documento.contextoAmbiental).toMatchObject(ambiente);
+});
+
+for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção congelada ${secao} sem formulário nem perda dos registros`, async ({ page, request }, testInfo) => {
+  const { email, token, fazenda } = await preparar(request);
+  const inventario = await criarInventario(request, token, fazenda);
+  const cmd = (versaoEsperada: number) => ({ versaoEsperada, chaveIdempotente: randomUUID() });
+  const ciclo = await post(request, `/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, cmd(1), token);
+  const operacoes = { modo: "RESUMIDO", modoAlocacao: "SIMPLES", operacoes: [], resumo: { id: randomUUID(), consumo: { valor: "99999", unidade: "unidade antiga", escala: 6 }, fracaoBiodiesel: "legado inválido" } };
+  const residuosSolidos = [{ id: randomUUID(), natureza: "APLICADO_AO_SOLO", tipoResiduo: "Registro antigo", versaoReferencia: "antiga", quantidade: { valor: "99999", unidade: "unidade antiga", escala: 6 } }];
+  const headers = { Authorization: `Bearer ${token}` };
+  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
+    documento: { ...ciclo.documento, schemaVersao: 11, culturaCodigo: "maize", operacoes, residuosSolidos }, sessaoEdicao: randomUUID(), ...cmd(1) } });
+  expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  const retomada = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/retomada`, { headers, data: { subsecao: secao, ...cmd(ciclo.pontoRetomada.versao) } });
+  expect(retomada.ok(), await retomada.text()).toBeTruthy();
+  await entrar(page, email);
+  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await expect(page.locator(".mt-cycle-fields legend")).toHaveText("Etapas agrícolas");
+  for (const nome of ["Operações e combustíveis", "Resíduos sólidos"])
+    await expect(page.getByRole("button", { name: nome, exact: true })).toHaveCount(0);
+  await page.locator(".mt-cycle-content").screenshot({ path: testInfo.outputPath(`familias-congeladas-${secao}.png`) });
+  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Operações e combustíveis|Resíduos sólidos/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  await expect(page.getByRole("article", { name: /Operações agrícolas|Resíduos declarados/ })).toHaveCount(0);
+  const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
+  expect(atual.documento.operacoes).toMatchObject(operacoes);
+  expect(atual.documento.residuosSolidos).toMatchObject(residuosSolidos);
+});
 
 test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", async ({ page, request }, testInfo) => {
   const errosConsole: string[] = [], errosPagina: string[] = [];

@@ -141,12 +141,13 @@ export function criarNitrateLeachingIntakeInicial(): NitrateLeachingIntake {
 export function toEntradaNitrateLeachingRequest(intake: NitrateLeachingIntake): EntradaNitrateLeachingRequest {
   return {
     ...intake,
+    nitrogenioPastejoKgNHa: 0,
     unidadeTerritorialRegional: textoOuNulo(intake.unidadeTerritorialRegional),
   };
 }
 
 export function somaCamposNumericosNitrateLeaching(intake: EntradaNitrateLeachingRequest): number {
-  return Object.values(intake).reduce<number>((total, valor) => {
+  return Object.values({ ...intake, nitrogenioPastejoKgNHa: 0 }).reduce<number>((total, valor) => {
     return total + (typeof valor === "number" ? valor : 0);
   }, 0);
 }

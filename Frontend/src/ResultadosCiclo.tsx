@@ -1,6 +1,5 @@
 import { modoProducao } from "./ProducaoFatores";
 import { AjudaContextual } from "./AjudaContextual";
-import { PreviaResiduos } from "./ResiduosCiclo";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
@@ -144,7 +143,6 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, somenteLeitura = true
         rotulosFluxos={Object.fromEntries(dados.contribuicoes.map(c => [c.id, `${c.substancia} · ${nomeProduto(dados, c.produtoReferencia ?? "")} · Ciclo ${dados.resumoCiclos.find(item => item.id === c.cicloId)?.numero} · ${c.quantidadeAbsoluta.toLocaleString("pt-BR")} ${c.unidade}`]))}
         guardarSaida={salvar => { salvarPendente.current = salvar; guardarSaida(salvar); }} />}
       {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
-      <PreviaResiduos dados={dados} />
       {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={dados.contribuicoes} />)}
       <section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3>{dados.capacidadesNaoIntegradas.length
         ? <><p>As capacidades abaixo continuam pendentes e impedem tratar esta Revisão como completa.</p><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></>

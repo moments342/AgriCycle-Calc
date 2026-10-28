@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
-import { createInitialEmissionIntakes, EMISSION_CALCULATION_MODULES, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
+import { createInitialEmissionIntakes, EMISSION_CALCULATION_MODULES, ACTIVE_EMISSION_CALCULATION_MODULES, getEmissionCalculationModule, submitEmissionCalculation } from "./emissionsWorkspaceCatalog";
 import { adicionarOperacaoAgricola } from "./operacoesAgricolasIntake";
 import type { TipoCalculoEmissao } from "./types";
 
@@ -20,7 +20,23 @@ const TODOS_OS_TIPOS: TipoCalculoEmissao[] = [
   "RESIDUOS_SOLIDOS",
 ];
 
+
+async function submeterContratoCongelado(token: string, id: string, tipo: TipoCalculoEmissao, intakes: ReturnType<typeof createInitialEmissionIntakes>) {
+  const modulo = getEmissionCalculationModule(tipo);
+  const intake = intakes[tipo] as never;
+  const error = modulo.validate(intake);
+  return error ? { ok: false, error } : { ok: true, cadastro: await modulo.submit(token, id, intake) };
+}
+
 describe("catalogo do workspace de emissoes", () => {
+  it.each(["OPERACOES_AGRICOLAS", "RESIDUOS_SOLIDOS"] as const)("bloqueia a submissão pública de %s sem chamar a API", async tipo => {
+    const operacoes = vi.spyOn(api, "salvarECalcularOperacoesAgricolas");
+    const residuos = vi.spyOn(api, "salvarEntradaResiduosSolidos");
+    expect(ACTIVE_EMISSION_CALCULATION_MODULES.some(m => m.tipo === tipo)).toBe(false);
+    expect(await submitEmissionCalculation("token", "cadastro", tipo, createInitialEmissionIntakes())).toMatchObject({ ok: false, error: expect.stringContaining("desativados") });
+    expect(operacoes).not.toHaveBeenCalled();
+    expect(residuos).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -105,14 +121,14 @@ describe("catalogo do workspace de emissoes", () => {
       resultado: null,
     });
 
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe o consumo total de combustível em L/ha.",
     });
 
     intakes.OPERACOES_AGRICOLAS.combustivelTotalLHa = 100;
     intakes.OPERACOES_AGRICOLAS.fracaoBiodieselPercentual = 20;
-    const result = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+    const result = await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
 
     expect(result.ok).toBe(true);
     expect(salvarECalcularOperacoesAgricolas).toHaveBeenCalledWith("token", "cadastro-1", {
@@ -148,13 +164,13 @@ describe("catalogo do workspace de emissoes", () => {
       fracaoBiodieselPercentual: 0,
     });
 
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe o rendimento operacional para consumos em L/h.",
     });
 
     intakes.OPERACOES_AGRICOLAS.operacoes[0].rendimentoOperacional = 2;
-    const result = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+    const result = await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
 
     expect(result.ok).toBe(true);
     expect(salvarECalcularOperacoesAgricolas).toHaveBeenCalledWith(
@@ -171,25 +187,25 @@ describe("catalogo do workspace de emissoes", () => {
     intakes.OPERACOES_AGRICOLAS.modo = "DETALHADO";
     const operacao = intakes.OPERACOES_AGRICOLAS.operacoes[0];
 
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Preencha o nome de cada operação agrícola.",
     });
     operacao.nomeOperacao = "Plantio";
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe um consumo de combustível maior que zero para cada operação.",
     });
     operacao.consumoCombustivel = 20;
     operacao.fracaoBiodieselPercentual = 101;
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe a mistura de biodiesel de cada operação entre 0% e 100%.",
     });
     operacao.fracaoBiodieselPercentual = 20;
     intakes.OPERACOES_AGRICOLAS.modoAlocacao = "MANUAL";
     operacao.fatorAlocacao = -0.1;
-    expect(await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes)).toEqual({
       ok: false,
       error: "Informe zero ou um valor positivo para o fator de alocação.",
     });
@@ -222,7 +238,7 @@ describe("catalogo do workspace de emissoes", () => {
     Object.assign(intakes.OPERACOES_AGRICOLAS.alocacao, { anosSistema: 0 });
     Object.assign(intakes.OPERACOES_AGRICOLAS.alocacao.culturas[0], { nomeCultura: "Soja" });
 
-    const resultado = await submitEmissionCalculation("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
+    const resultado = await submeterContratoCongelado("token", "cadastro-1", "OPERACOES_AGRICOLAS", intakes);
 
     expect(resultado.ok).toBe(true);
     expect(salvar).toHaveBeenCalledWith("token", "cadastro-1", expect.objectContaining({
@@ -275,7 +291,7 @@ describe("catalogo do workspace de emissoes", () => {
     intakes.RESIDUOS_SOLIDOS.quantidadeKgHa = 12.5;
     intakes.RESIDUOS_SOLIDOS.tratamentoOuDestino = "Logistica reversa";
 
-    const result = await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes);
+    const result = await submeterContratoCongelado("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes);
 
     expect(result.ok).toBe(true);
     expect(salvarEntradaResiduosSolidos).toHaveBeenCalledWith("token", "cadastro-1", {
@@ -290,17 +306,17 @@ describe("catalogo do workspace de emissoes", () => {
     const intakes = createInitialEmissionIntakes();
     const salvarEntradaResiduosSolidos = vi.spyOn(api, "salvarEntradaResiduosSolidos");
 
-    expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
       error: "Informe o nome ou o tipo do resíduo sólido.",
     });
     intakes.RESIDUOS_SOLIDOS.tipoResiduo = "Embalagens";
-    expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
       error: "Informe uma quantidade de resíduo sólido maior que zero, em kg/ha.",
     });
     intakes.RESIDUOS_SOLIDOS.quantidadeKgHa = 12.5;
-    expect(await submitEmissionCalculation("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
+    expect(await submeterContratoCongelado("token", "cadastro-1", "RESIDUOS_SOLIDOS", intakes)).toEqual({
       ok: false,
       error: "Informe o tratamento ou o destino do resíduo sólido.",
     });
