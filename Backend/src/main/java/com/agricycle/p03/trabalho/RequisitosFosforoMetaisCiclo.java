@@ -115,12 +115,13 @@ class RequisitosFosforoMetaisCiclo {
         boolean volume = Set.of("L", "L/ha", "m3", "m3/ha").contains(unidadeQuantidade);
         boolean unidadeValida = volume || Set.of("kg", "kg/ha", "t", "t/ha").contains(unidadeQuantidade);
         c.dado("UNIDADE_QUANTIDADE_METAIS", "Unidade da aplicação", "quantidade.unidade", unidadeQuantidade, "Massa ou volume original da aplicação", unidadeValida ? "DISPONIVEL" : "INVALIDO", "Use kg, t, L ou m³, como total ou por hectare.", "MANUAL", unidadeQuantidade, "Documento do Ciclo");
-        var m = entrada.metais();
+        var m = ReferenciaMetaisProdutos.efetiva(entrada);
         var teores = m == null ? null : m.teores();
         var analise = new Coleta(itens, "ETAPA:" + etapa.id(), "metais.", etapa.id(), entrada.id(), talhao, List.of("METAIS_PESADOS"));
-        teores(analise, teores, "teores", "aplicação", "base a informar");
+        boolean referencia = !ReferenciaMetaisProdutos.manual(entrada) && teores != null;
+        teores(analise, teores, "teores", "aplicação", "base a informar", referencia ? "REFERENCIA_MODELO" : "MANUAL");
         String base = teores == null ? null : teores.unidade();
-        analise.dado("BASE_TEOR_METAIS", "Base dos teores da aplicação", m == null ? "teores" : "teores.unidade", "mg/kg produto; mg/kg MS; mg/L; mg/kg N, P₂O₅ ou K₂O", "Base analítica explicitamente informada", vazio(base) ? "AUSENTE" : "DISPONIVEL", "A unidade determina massa, volume, matéria seca ou nutriente. Não deduza a base pelo nome do produto.", "MANUAL", base, teores == null ? "" : teores.fonte());
+        analise.dado("BASE_TEOR_METAIS", "Base dos teores da aplicação", m == null ? "teores" : "teores.unidade", "mg/kg produto; mg/kg MS; mg/L; mg/kg N, P₂O₅ ou K₂O", "Base analítica dos teores efetivos", vazio(base) ? "AUSENTE" : "DISPONIVEL", referencia ? "Base da referência do produto; os teores ausentes devem ser informados manualmente." : "A unidade determina massa, volume, matéria seca ou nutriente.", referencia ? "REFERENCIA_MODELO" : "MANUAL", base, teores == null ? "" : teores.fonte());
         if (vazio(base)) return;
         if ("mg/kg MS".equals(base)) {
             analise.medida("MS_APLICACAO_METAIS", "Matéria seca da aplicação", "fracaoMateriaSeca", m.fracaoMateriaSeca(), "fracao", true, true, "Obrigatória em mg/kg MS; massa fresca é convertida uma única vez.");
@@ -199,11 +200,14 @@ class RequisitosFosforoMetaisCiclo {
         }
     }
     private void teores(Coleta c, MetaisAgricolas.Teores teores, String campo, String material, String unidadePadrao) {
+        teores(c, teores, campo, material, unidadePadrao, "MANUAL");
+    }
+    private void teores(Coleta c, MetaisAgricolas.Teores teores, String campo, String material, String unidadePadrao, String origem) {
         JsonNode valores = json.valueToTree(teores == null ? null : teores.valores());
         String unidade = teores == null ? unidadePadrao : teores.unidade();
         for (String metal : ELEMENTOS) c.numero("TEOR_" + metal.toUpperCase(Locale.ROOT), "Teor de " + (metal.equals("as") ? "As" : metal.substring(0, 1).toUpperCase(Locale.ROOT) + metal.substring(1)) + " da " + material,
                 teores == null && c.entrada != null ? campo : campo + ".valores." + metal, valores.path(metal).asText(""), unidade, false, null,
-                "Concentração explícita de cada elemento; vazio e na não equivalem a zero.", teores == null ? "" : teores.fonte());
+                "REFERENCIA_MODELO".equals(origem) ? "Teor da referência do produto; se ausente, informe manualmente. Ausência não equivale a zero." : "Concentração explícita de cada elemento; vazio e na não equivalem a zero.", teores == null ? "" : teores.fonte(), origem);
     }
     private static boolean vazio(String valor) { return valor == null || valor.isBlank(); }
     private class Coleta {
@@ -227,12 +231,15 @@ class RequisitosFosforoMetaisCiclo {
             numero(codigo, rotulo, campo, valor, unidade, positivo, maximo, condicao, "Documento do Ciclo");
         }
         void numero(String codigo, String rotulo, String campo, String valor, String unidade, boolean positivo, BigDecimal maximo, String condicao, String fonte) {
+            numero(codigo, rotulo, campo, valor, unidade, positivo, maximo, condicao, fonte, "MANUAL");
+        }
+        void numero(String codigo, String rotulo, String campo, String valor, String unidade, boolean positivo, BigDecimal maximo, String condicao, String fonte, String origem) {
             String situacao = vazio(valor) ? "AUSENTE" : "DISPONIVEL", motivo = condicao;
             if (!vazio(valor)) try {
                 var numero = AdaptadorAmoniaCiclo.decimal(valor, rotulo);
                 if (positivo && numero.signum() <= 0 || maximo != null && numero.compareTo(maximo) > 0) throw new IllegalArgumentException("Confira o intervalo permitido para " + rotulo + ".");
             } catch (ApiException | IllegalArgumentException e) { situacao = "INVALIDO"; motivo = MensagemCalculo.de(e); }
-            dado(codigo, rotulo, campo, unidade, condicao, situacao, motivo, "MANUAL", valor, fonte);
+            dado(codigo, rotulo, campo, unidade, condicao, situacao, motivo, origem, valor, fonte);
         }
         void medida(String codigo, String rotulo, String campo, Medida medida, String unidadePadrao, boolean positivo, boolean fracao, String condicao) {
             String valor = medida == null ? "" : medida.valor(), unidade = medida == null ? unidadePadrao : medida.unidade();

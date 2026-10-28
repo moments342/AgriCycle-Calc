@@ -1,0 +1,488 @@
+{
+  "versao": "icv-metais-produtos-v1",
+  "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B897:J925; quantidades de produto comercial conforme Input Data!C87; orgânicos em matéria seca conforme BR - Calc!D302",
+  "sha256Origem": "9a2373172fcb05cd200376a93e013ac790fb89ead97d6dd8e8f96917ede9f6ec",
+  "produtos": [
+    {
+      "id": "icv-898",
+      "nome": "Urea",
+      "rotulo": "Ureia",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "Ureia",
+        "UREA"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B898:J898",
+      "valores": {
+        "cd": "0.03",
+        "cu": "3.94",
+        "pb": "0.72",
+        "cr": "1.31",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-899",
+      "nome": "Ammonium nitrate (AN)",
+      "rotulo": "Nitrato de amônio (AN)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "AN",
+        "AMMONIUM_NITRATE_AN"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B899:J899",
+      "valores": {
+        "cd": "0.03",
+        "cu": "4.78",
+        "pb": "1.29",
+        "cr": "2.73",
+        "hg": null,
+        "as": "2.71"
+      }
+    },
+    {
+      "id": "icv-900",
+      "nome": "Mono-Ammonium Phosphate (MAP)",
+      "rotulo": "Fosfato monoamônico (MAP)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "MAP"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B900:J900",
+      "valores": {
+        "cd": "13.19",
+        "cu": "33.61",
+        "pb": "16.11",
+        "cr": "142.86",
+        "hg": null,
+        "as": "8.2"
+      }
+    },
+    {
+      "id": "icv-901",
+      "nome": "Ammonium sulphate (AS)",
+      "rotulo": "Sulfato de amônio (AS)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "AS",
+        "AMMONIUM_SULPHATE_AS"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B901:J901",
+      "valores": {
+        "cd": "0.05",
+        "cu": "4.0",
+        "pb": "1.1",
+        "cr": "1.99",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-902",
+      "nome": "Calcium ammonium nitrate (CAN)",
+      "rotulo": "Nitrato de cálcio e amônio (CAN)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "CAN",
+        "CALCIUM_AMMONIUM_NITRATE_CAN"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B902:J902",
+      "valores": {
+        "cd": "0.25",
+        "cu": "60.0",
+        "pb": "5.5",
+        "cr": "10.0",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-903",
+      "nome": "Di-Ammonium Phosphate (DAP)",
+      "rotulo": "Fosfato diamônico (DAP)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "DAP"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B903:J903",
+      "valores": {
+        "cd": null,
+        "cu": null,
+        "pb": null,
+        "cr": null,
+        "hg": null,
+        "as": "5.2"
+      }
+    },
+    {
+      "id": "icv-904",
+      "nome": "Magnesium ammonium nitrate",
+      "rotulo": "Nitrato de magnésio e amônio",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B904:J904",
+      "valores": {
+        "cd": "0.43",
+        "cu": "56.52",
+        "pb": "4.35",
+        "cr": "6.09",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-905",
+      "nome": "Triple superphosphate (TSP)",
+      "rotulo": "Superfosfato triplo (TSP)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "TSP"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B905:J905",
+      "valores": {
+        "cd": "0.12",
+        "cu": "0.88",
+        "pb": "0.44",
+        "cr": "0.68",
+        "hg": null,
+        "as": "8.2"
+      }
+    },
+    {
+      "id": "icv-906",
+      "nome": "Single Superphosphate (SSP)",
+      "rotulo": "Superfosfato simples (SSP)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "SSP"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B906:J906",
+      "valores": {
+        "cd": "3.39",
+        "cu": "26.78",
+        "pb": "87.32",
+        "cr": "30.98",
+        "hg": null,
+        "as": "2.3"
+      }
+    },
+    {
+      "id": "icv-907",
+      "nome": "Potassium chloride (KCl)",
+      "rotulo": "Cloreto de potássio (KCl)",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "KCl"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B907:J907",
+      "valores": {
+        "cd": "0.05",
+        "cu": "4.36",
+        "pb": "4.8",
+        "cr": "1.74",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-908",
+      "nome": "Potassium sulphate",
+      "rotulo": "Sulfato de potássio",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B908:J908",
+      "valores": {
+        "cd": "0.1",
+        "cu": "4.0",
+        "pb": "6.6",
+        "cr": "4.0",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-909",
+      "nome": "Potassium nitrate",
+      "rotulo": "Nitrato de potássio",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [
+        "POTASSIUM_NITRATE"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B909:J909",
+      "valores": {
+        "cd": "6.17",
+        "cu": "16.89",
+        "pb": "2.51",
+        "cr": "84.35",
+        "hg": "0.22",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-910",
+      "nome": "Hyperphosphate",
+      "rotulo": "Hiperfosfato",
+      "tipoEntrada": "FERTILIZANTE_MINERAL",
+      "aliases": [],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B910:J910",
+      "valores": {
+        "cd": "50.0",
+        "cu": "115.38",
+        "pb": "23.85",
+        "cr": "611.54",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-911",
+      "nome": "Limestone",
+      "rotulo": "Calcário",
+      "tipoEntrada": "CORRETIVO",
+      "aliases": [
+        "Calcário dolomítico",
+        "Calcário não dolomítico",
+        "Calcário calcítico",
+        "Calcário magnesiano",
+        "CALCARIO_DOLOMITICO",
+        "CALCARIO_NAO_DOLOMITICO"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B911:J911",
+      "valores": {
+        "cd": null,
+        "cu": "6.0",
+        "pb": null,
+        "cr": "9.9",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-912",
+      "nome": "Lime",
+      "rotulo": "Cal",
+      "tipoEntrada": "CORRETIVO",
+      "aliases": [
+        "Cal virgem",
+        "Cal (CaO)"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B912:J912",
+      "valores": {
+        "cd": null,
+        "cu": "6.0",
+        "pb": null,
+        "cr": "9.9",
+        "hg": null,
+        "as": null
+      }
+    },
+    {
+      "id": "icv-913",
+      "nome": "Calcium and Magnesium Silicate",
+      "rotulo": "Silicato de cálcio e magnésio",
+      "tipoEntrada": "CORRETIVO",
+      "aliases": [
+        "Agrosilício"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B913:J913",
+      "valores": {
+        "cd": "4.47",
+        "cu": null,
+        "pb": "49.92",
+        "cr": "1335.1",
+        "hg": "0.08",
+        "as": "0.8"
+      }
+    },
+    {
+      "id": "icv-914",
+      "nome": "Gypsum",
+      "rotulo": "Gesso agrícola",
+      "tipoEntrada": "CORRETIVO",
+      "aliases": [
+        "Gesso",
+        "Gypsum, kg"
+      ],
+      "unidade": "mg/kg produto",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B914:J914",
+      "valores": {
+        "cd": "0.8",
+        "cu": "10.0",
+        "pb": "9.9",
+        "cr": "9.9",
+        "hg": null,
+        "as": "10.7"
+      }
+    },
+    {
+      "id": "icv-917",
+      "nome": "Cattle liquid manure",
+      "rotulo": "Esterco bovino líquido",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B917:J917",
+      "valores": {
+        "cd": "0.18",
+        "cu": "37.1",
+        "pb": "3.77",
+        "cr": "3.9",
+        "hg": "0.4",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-918",
+      "nome": "Cattle slurry",
+      "rotulo": "Chorume bovino",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B918:J918",
+      "valores": {
+        "cd": "0.16",
+        "cu": "19.1",
+        "pb": "2.92",
+        "cr": "2.1",
+        "hg": "0.6",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-919",
+      "nome": "Cattle staple manure",
+      "rotulo": "Esterco bovino sólido",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B919:J919",
+      "valores": {
+        "cd": "0.17",
+        "cu": "23.9",
+        "pb": "3.77",
+        "cr": "3.9",
+        "hg": "0.4",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-920",
+      "nome": "Cattle manure form loose housing",
+      "rotulo": "Esterco bovino de alojamento livre",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B920:J920",
+      "valores": {
+        "cd": "0.15",
+        "cu": "22.0",
+        "pb": "2.81",
+        "cr": "3.9",
+        "hg": "0.4",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-921",
+      "nome": "Pig liquid manure",
+      "rotulo": "Dejeto suíno líquido",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B921:J921",
+      "valores": {
+        "cd": "0.21",
+        "cu": "115.3",
+        "pb": "1.76",
+        "cr": "6.7",
+        "hg": "0.8",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-922",
+      "nome": "Pig solid manure",
+      "rotulo": "Esterco suíno sólido",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B922:J922",
+      "valores": {
+        "cd": "0.21",
+        "cu": "115.3",
+        "pb": "1.76",
+        "cr": "6.7",
+        "hg": "0.8",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-923",
+      "nome": "Litter from broilers",
+      "rotulo": "Cama de frango de corte",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B923:J923",
+      "valores": {
+        "cd": "0.29",
+        "cu": "43.8",
+        "pb": "2.92",
+        "cr": "10.0",
+        "hg": "0.2",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-924",
+      "nome": "Litter from laying hens",
+      "rotulo": "Cama de galinha poedeira",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B924:J924",
+      "valores": {
+        "cd": "0.25",
+        "cu": "39.6",
+        "pb": "2.24",
+        "cr": "5.5",
+        "hg": "0.2",
+        "as": null
+      }
+    },
+    {
+      "id": "icv-925",
+      "nome": "Litter from deep pits from laying hens",
+      "rotulo": "Cama de galinha poedeira de fossa profunda",
+      "tipoEntrada": "FERTILIZANTE_ORGANICO",
+      "aliases": [],
+      "unidade": "mg/kg MS",
+      "fonte": "ICVCalc_jun2025_v1.1; BR - Calc!B925:J925",
+      "valores": {
+        "cd": "0.25",
+        "cu": "39.6",
+        "pb": "2.24",
+        "cr": "5.5",
+        "hg": "0.2",
+        "as": null
+      }
+    }
+  ]
+}

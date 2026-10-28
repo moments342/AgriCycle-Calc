@@ -381,8 +381,11 @@ class AtualidadeResultados {
             copia.remove(List.of("produto", "quantidade"));
             return;
         }
-        var analise = entrada.path("metais");
+        var original = json.convertValue(entrada, DocumentoAgricola.Entrada.class);
+        var composicao = ReferenciaMetaisProdutos.efetiva(original);
+        JsonNode analise = json.valueToTree(composicao);
         var efetiva = copia.putObject("metais");
+        if (!ReferenciaMetaisProdutos.manual(original)) efetiva.put("versaoReferencia", ReferenciaMetaisProdutos.CATALOGO.versao());
         efetiva.set("teores", teoresMetais(analise.path("teores")));
         String base = analise.path("teores").path("unidade").asText();
         if ("mg/kg MS".equals(base)) copiar(analise, efetiva, "fracaoMateriaSeca");

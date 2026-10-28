@@ -251,6 +251,12 @@
 .mt-metais-base, .mt-metais-entry { margin-top: 22px; padding: 18px; background: var(--mt-surface-inset); border-radius: 10px; }
 .mt-metais-base p, .mt-metais-entry small { color: var(--mt-muted); line-height: 1.5; }
 .mt-metais-entry h4 { margin-top: 0; }
+.mt-metais-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.mt-metais-mode p { margin: 0; }
+.mt-metais-reference { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; margin: 18px 0; }
+.mt-metais-reference dt { font-weight: 700; }
+.mt-metais-reference dd { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.mt-metais-source { color: var(--mt-muted); overflow-wrap: anywhere; font-size: .875rem; }
 .mt-metais-entry > button:last-child { margin-top: 18px; }
 .mt-metais-measure { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; min-width: 0; }
 .mt-metais-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 22px 0; }

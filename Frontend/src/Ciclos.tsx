@@ -31,7 +31,7 @@ import { Dialogo } from "./Organizacao";
 import { OcupacaoCiclo, tiposOcupacao } from "./OcupacaoCiclo";
 import { QueimaCicloForm, ResumoQueima } from "./QueimaCiclo";
 import { ErosaoCiclo, ResumoErosaoCiclo } from "./ErosaoCiclo";
-import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao } from "./MetaisCiclo";
+import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao, ResumoTeoresMetaisAplicacao } from "./MetaisCiclo";
 
 export type GuardarSaida = (guardar: (() => Promise<boolean>) | null) => void;
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
@@ -640,7 +640,7 @@ function ResumoEntradas({ entradas }: { entradas: EntradaAgricola[] }) {
       {i.mineral.composicaoManual && <p>Composição manual guardada: N {i.mineral.composicaoManual.percentualN || "ausente"}%, P₂O₅ {i.mineral.composicaoManual.percentualP2o5 || "ausente"}%, K₂O {i.mineral.composicaoManual.percentualK2o || "ausente"}% · {i.mineral.composicaoManual.fonte && `Registro histórico: ${i.mineral.composicaoManual.fonte}`}</p>}</>}
     {i.esterco && <p>Esterco: {nomesGruposAnimais[i.esterco.grupoAnimal || ""] || i.esterco.grupoAnimal || "Grupo pendente"} · {tiposEsterco[i.esterco.grupoAnimal || ""]?.[i.esterco.tipo || ""] || i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte ? `Registro histórico: ${i.esterco.fonte}` : "Dado manual"}` : " · N total não informado"}</p>}
     {i.tipo === "VINHACA" && <ResumoVinhaca vinhaca={i.vinhaca} />}
-    {i.metais && <p>Metais: {i.metais.teores?.unidade || "unidade pendente"}{i.metais.teores?.fonte ? ` · registro histórico: ${i.metais.teores.fonte}` : ""}</p>}
+    <ResumoTeoresMetaisAplicacao item={i} />
     <ResumoPestLci registros={i.pestLci} />
   </li>)}</ul>;
 }

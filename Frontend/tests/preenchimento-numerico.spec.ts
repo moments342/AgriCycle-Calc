@@ -170,7 +170,7 @@ test("medidas de metais preservam unidade sem citação e PestLCI mantém doze c
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-  await entrada.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  await entrada.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   await entrada.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
   await entrada.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");
   await entrada.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");

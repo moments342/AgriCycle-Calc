@@ -11,6 +11,43 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** HTTP/H2; expectativas literais da ficha CONTASOL/IPE556, calculadas independentemente. */
 class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
     @Test
+    void referenciaAutomaticaParticipaDasPendenciasEManualPrevaleceNoCalculo() throws Exception {
+        var caso = preparar();
+        var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) caso.documento().at("/etapas/0/entradas");
+        entradas.remove(1);
+        var entrada = (ObjectNode) entradas.get(0);
+        entrada.put("tipo", "CORRETIVO").put("produto", "Gesso agrícola"); entrada.remove("metais");
+        for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as")) caso.documento().withObject("metais").withObject("teoresColheita").withObject("valores").put(metal, "0");
+        salvar(caso);
+        var requisitos = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos")).path("requisitos");
+        assertThat(requisitos).anySatisfy(r -> {
+            assertThat(r.at("/destino/entradaId").asText()).isEqualTo(entrada.path("id").asText());
+            assertThat(r.path("codigo").asText()).isEqualTo("TEOR_CD");
+            assertThat(r.at("/origem/tipo").asText()).isEqualTo("REFERENCIA_MODELO");
+            assertThat(r.at("/origem/valor").asText()).isEqualTo("0.8");
+            assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
+        });
+        assertThat(requisitos).anySatisfy(r -> {
+            assertThat(r.at("/destino/entradaId").asText()).isEqualTo(entrada.path("id").asText());
+            assertThat(r.path("codigo").asText()).isEqualTo("TEOR_HG");
+            assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
+        });
+        var manual = entrada.putObject("metais").put("usarReferencia", false).putObject("teores").put("unidade", "mg/kg produto").putObject("valores");
+        manual.put("cd", "2").put("cu", "10").put("pb", "9.9").put("cr", "9.9").put("hg", "0").put("as", "10.7");
+        salvar(caso);
+        var snapshot = metais(concluir(caso).path("snapshots"));
+        assertThat(snapshot.at("/resultado/entradaMineralMgHaAno/cd").decimalValue()).isEqualByComparingTo("600");
+        assertThat(snapshot.at("/adaptacao/origensAplicacoes/0/origemTeores").asText()).isEqualTo("MANUAL");
+        var atual = getOk(caso.caminho(), caso.token());
+        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        entrada.withObject("metais").put("usarReferencia", true); salvar(caso);
+        var calculo = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"));
+        assertThat(calculo.path("situacaoDados").asText()).isNotEqualTo("SUFICIENTES");
+        assertThat(calculo.path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
+        assertThat(getOk(caso.caminho(), caso.token()).at("/documento/etapas/0/entradas/0/metais/teores/valores/cd").asText()).isEqualTo("2");
+    }
+
+    @Test
     void analisesGuardadasEmEntradaSemOcorrenciaNaoSaoConsumidasNemInvalidam() throws Exception {
         var caso = preparar();
         var etapa = (ObjectNode) caso.documento().at("/etapas/0");

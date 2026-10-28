@@ -88,7 +88,7 @@ async function dadosMetais(page: Page, negativo = false) {
   await entrada.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   // 1000 kg/ha em 2 ha = 2000 kg de produto, sem redigitar dose na análise.
   await entrada.getByLabel("Quantidade", { exact: true }).fill("1000");
-  await entrada.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  await entrada.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   let valor = 1;
   for (const metal of ["Cd", "Cu", "Pb", "Cr", "Hg", "As"]) await entrada.getByLabel(`Teor de ${metal} (mg/kg de produto)`, { exact: true }).fill(String(valor++));
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
@@ -137,7 +137,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await mineral.getByLabel("P₂O₅ (%)", { exact: true }).fill("0");
   await mineral.getByLabel("K₂O (%)", { exact: true }).fill("0");
   await mineral.getByLabel("Quantidade", { exact: true }).fill("300");
-  await mineral.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  await mineral.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   for (const [metal, valor] of Object.entries(entradas.mineral))
     await mineral.getByLabel(`Teor de ${metal[0].toUpperCase() + metal.slice(1)} (mg/kg de produto)`, { exact: true }).fill(valor);
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -149,7 +149,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await organico.getByLabel("Tipo de esterco", { exact: true }).selectOption("STAPLE_MANURE");
   await organico.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha");
   await organico.getByLabel("Quantidade", { exact: true }).fill("25");
-  await organico.getByRole("button", { name: "Informar teores de metais", exact: true }).click();
+  await organico.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   const analise = organico.getByRole("region", { name: "Teores de metais da entrada", exact: true });
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS");
   await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%");

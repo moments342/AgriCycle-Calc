@@ -5,15 +5,25 @@ import { EditorParametros } from "./EditorParametros";
 import type { EntradaAgricola, Medida, MetaisCiclo as MetaisCicloDocumento, TeoresMetais, UnidadeTeoresMetais, ContextoAmbientalCiclo } from "./ciclosApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
+import { referenciasMetais, referenciaMetaisProduto, teoresDaReferencia, usaTeoresManuais } from "./metaisReferencia";
 
 const METAIS = [["cd", "Cd"], ["cu", "Cu"], ["pb", "Pb"], ["cr", "Cr"], ["hg", "Hg"], ["as", "As"]] as const;
 const unidadesBase: UnidadeTeoresMetais[] = ["mg/kg produto", "mg/kg MS", "mg/L"];
 const unidadesMineral: UnidadeTeoresMetais[] = [...unidadesBase, "mg/kg N", "mg/kg P2O5", "mg/kg K2O"];
+const nomesMetais: Record<string, string> = { Cd: "cádmio", Cu: "cobre", Pb: "chumbo", Cr: "cromo", Hg: "mercúrio", As: "arsênio" };
+const ajudasUnidades: Record<UnidadeTeoresMetais, string> = {
+  "mg/kg produto": "A unidade mg/kg de produto indica miligramas do elemento por quilograma do insumo aplicado.",
+  "mg/kg MS": "MS significa matéria seca: mg/kg MS indica miligramas do elemento por quilograma de material sem água.",
+  "mg/L": "A unidade mg/L indica miligramas do elemento por litro do produto.",
+  "mg/kg N": "A unidade mg/kg N indica miligramas do elemento por quilograma de nitrogênio do fertilizante.",
+  "mg/kg P2O5": "A unidade mg/kg P₂O₅ indica miligramas do elemento por quilograma de fósforo expresso como P₂O₅ no fertilizante.",
+  "mg/kg K2O": "A unidade mg/kg K₂O indica miligramas do elemento por quilograma de potássio expresso como K₂O no fertilizante.",
+};
 const medida = (valor: string, unidade: string): Medida => ({ valor, unidade, escala: 6 });
 const textoUnidade = (unidade: string) => unidade.replace("produto", "de produto").replace("P2O5", "P₂O₅").replace("K2O", "K₂O");
 
-function AjudaTeor({ nome, material, fonte }: { nome: string; material: string; fonte?: string }) {
-  return <AjudaContextual sobre={`teor de ${nome} ${material}`}><span>Informe o teor do laudo na unidade indicada. Não há teor automático. Digite zero somente quando confirmado; vazio ou “na” não equivale a zero.</span>{fonte && <span>Referência: {fonte}</span>}</AjudaContextual>;
+function AjudaTeor({ nome, material, fonte, unidade = "mg/kg MS" }: { nome: string; material: string; fonte?: string; unidade?: UnidadeTeoresMetais }) {
+  return <AjudaContextual sobre={`teor de ${nome} ${material}`}><span>O teor de {nomesMetais[nome] ?? nome} ({nome}) é a concentração desse elemento no material analisado. {ajudasUnidades[unidade]} Ao informar manualmente, use o valor do laudo. Digite zero somente quando confirmado; vazio ou “na” não equivale a zero.</span>{fonte && <span>Referência: {fonte}</span>}</AjudaContextual>;
 }
 
 export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, culturaCodigo, alterar }: {
@@ -25,7 +35,7 @@ export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, 
     <div className="mt-factor-heading"><h3>Metais pesados do Ciclo</h3></div>
     <EditorParametros nome="Parâmetros de metais" recolherOrientacao parametros={[
       { id: "anoReferencia", rotulo: "Período anual", valor: metais.anoReferencia || "Ano não informado", fonte: metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente", erro: erroAno,
-        editor: <><div className="mt-factor-heading"><span>Base anual</span><AjudaContextual sobre="período anual dos metais"><span>Confirme que aplicações e colheita são os totais do ano informado. As quantidades não são ajustadas pelos dias do Ciclo.</span>{metais.fontePeriodo && <span>Referência: {metais.fontePeriodo}</span>}</AjudaContextual></div>
+        editor: <><div className="mt-factor-heading"><span>Base anual</span><AjudaContextual sobre="período anual dos metais"><span>É o ano ao qual pertencem as quantidades de insumos aplicados e de produto colhido usadas no balanço de metais. Informe os quatro dígitos e confirme que as quantidades representam os totais desse ano. O cálculo não ajusta essas quantidades aos dias do Ciclo.</span>{metais.fontePeriodo && <span>Referência: {metais.fontePeriodo}</span>}</AjudaContextual></div>
           <div className="mt-form-grid">
             <label>Ano de referência dos metais<InputAgricola data-requisito-campo="anoReferencia" inputMode="numeric" maxLength={4} pattern="[1-9][0-9]{3}" required value={metais.anoReferencia ?? ""} aria-invalid={!/^[1-9][0-9]{3}$/.test(metais.anoReferencia ?? "") || undefined} onChange={e => alterar({ ...metais, anoReferencia: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
             <label className="mt-check"><InputAgricola data-requisito-campo="baseAnualConfirmada" type="checkbox" checked={metais.baseAnualConfirmada === true} onChange={e => alterar({ ...metais, baseAnualConfirmada: e.target.checked })} />Confirmo que os totais informados representam o ano de referência</label>
@@ -53,28 +63,57 @@ export function ResumoMetaisCiclo({ metais }: { metais?: MetaisCicloDocumento; c
 export function TeoresMetaisAplicacao({ item, alterar, escopo }: { item: EntradaAgricola; alterar: (item: EntradaAgricola) => void; escopo?: string }) {
   if (!["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "CORRETIVO"].includes(item.tipo)) return null;
   const metais = item.metais;
-  if (!metais) return <section className="mt-metais-entry" aria-label="Metais pesados da entrada"><BotaoAgricola data-requisito-campo="metais.teores" type="button" onClick={() => alterar({ ...item, metais: { teores: { unidade: "mg/kg produto", valores: {} } } })}>Informar teores de metais</BotaoAgricola></section>;
-  const base = metais.teores?.unidade ?? "mg/kg produto";
+  const manual = usaTeoresManuais(item);
+  const referencia = referenciaMetaisProduto(item), teoresReferencia = teoresDaReferencia(referencia);
+  const referenciaAutomatica = referenciaMetaisProduto({ ...item, metais: { ...metais, produtoReferencia: undefined } });
+  const teoresEfetivos = manual ? metais?.teores : teoresReferencia;
+  const base = teoresEfetivos?.unidade ?? "mg/kg produto";
   const material = `${item.produto || "esta entrada"}${escopo ? ` · ${escopo}` : ""}`;
   const densidadeExistente = item.mineral?.densidadeKgM3 || item.esterco?.densidadeKgM3;
   const precisaDensidade = (base === "mg/L") !== ["L", "L/ha", "m3", "m3/ha"].includes(item.quantidade.unidade);
-  const valores = metais.teores?.valores ?? {};
+  const valores = teoresEfetivos?.valores ?? {};
+  const ausentes = METAIS.filter(([campo]) => valores[campo] === undefined);
+  const usarManual = () => alterar({ ...item, metais: { ...metais, usarReferencia: false,
+    teores: metais?.teores ?? { ...teoresReferencia, unidade: base, valores: { ...valores }, fonte: referencia ? `Valores iniciais: ${referencia.fonte}; edição manual` : undefined } } });
   const alterarTeores = (teores: TeoresMetais) => alterar({ ...item, metais: { ...metais, teores } });
   return <section className="mt-metais-entry" aria-label="Teores de metais da entrada" data-requisito-campo="metais.teores" tabIndex={-1}>
-    <div className="mt-factor-heading"><h4>Teores de metais desta entrada</h4><AjudaContextual sobre={`base analítica de ${material}`}>Selecione a unidade usada no laudo. A densidade é necessária para converter massa e volume. Matéria seca do produto e da colheita são dados distintos.</AjudaContextual></div>
-    <div className="mt-form-grid">
-      {METAIS.map(([campo, nome]) => <CampoDecimal key={campo} campo={`metais.teores.valores.${campo}`} nome={`Teor de ${nome} (${textoUnidade(base)})`} ajuda={<AjudaTeor nome={nome} material={`em ${material}`} fonte={metais.teores?.fonte} />} obrigatorio pendente recolherInstrucao mensagemAusente={`Informe o teor de ${nome}; ausência não equivale a zero.`} valor={valores[campo]}
-          alterar={valor => { const novos = { ...valores }; if (valor.trim()) novos[campo] = valor; else delete novos[campo]; alterarTeores({ ...metais.teores, unidade: base, valores: novos }); }} />)}
-      <label>Unidade dos teores<SelectAgricola data-requisito-campo="metais.teores.unidade" value={base} onChange={e => alterarTeores({ ...metais.teores, unidade: e.target.value as UnidadeTeoresMetais, valores })}>{(item.tipo === "FERTILIZANTE_MINERAL" ? unidadesMineral : unidadesBase).map(opcao => <option key={opcao} value={opcao}>{textoUnidade(opcao)}</option>)}</SelectAgricola></label>
+    <div className="mt-factor-heading"><h4>Teores de metais desta entrada</h4><AjudaContextual sobre={`base analítica de ${material}`}>A base analítica indica a que quantidade de material o teor do laudo se refere: produto, matéria seca (MS), volume ou nutriente. Selecione a mesma unidade da análise. A densidade permite converter massa e volume quando necessário. A matéria seca do insumo aplicado e a da colheita são dados distintos.{referencia && <span>Referência do produto: {referencia.fonte}</span>}</AjudaContextual></div>
+    <div className="mt-metais-mode">
+      <p><strong>{manual ? "Teores informados manualmente" : referencia ? "Usando a referência do produto" : "Selecione a referência do produto"}</strong></p>
+      <BotaoAgricola onClick={manual ? () => alterar({ ...item, metais: { ...metais, usarReferencia: true } }) : usarManual}>{manual ? "Usar teores de referência" : "Informar teores manualmente"}</BotaoAgricola>
     </div>
+    {!manual && <>
+      <label>Produto de referência dos metais<SelectAgricola data-requisito-campo="metais.produtoReferencia" value={metais?.produtoReferencia ?? ""} onChange={e => alterar({ ...item, metais: { ...metais, produtoReferencia: e.target.value || undefined } })}>
+        <option value="">{referenciaAutomatica ? `Automático: ${referenciaAutomatica.rotulo}` : "Detectar pelo produto"}</option>
+        {referenciasMetais.filter(p => p.tipoEntrada === item.tipo).map(p => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+      </SelectAgricola></label>
+      {referencia ? <><p className="mt-metais-source">ICV Calc 1.1 · {textoUnidade(base)}</p>
+        <dl className="mt-metais-reference">{METAIS.map(([campo, nome]) => <div key={campo}><dt>{nome}</dt><dd>{valores[campo]?.replace(".", ",") ?? "Sem referência"}</dd></div>)}</dl>
+        {ausentes.length > 0 && <p role="status">Sem referência para {ausentes.map(([, nome]) => nome).join(", ")}. Informe esses teores manualmente para concluir o cálculo de metais. Os valores disponíveis serão preenchidos para você.</p>}</>
+        : <p role="status">Não há referência identificada para este produto. Selecione o produto correspondente na lista ou informe os teores manualmente.</p>}
+    </>}
+    {manual && <div className="mt-form-grid">
+      {METAIS.map(([campo, nome]) => <CampoDecimal key={campo} campo={`metais.teores.valores.${campo}`} nome={`Teor de ${nome} (${textoUnidade(base)})`} ajuda={<AjudaTeor nome={nome} material={`em ${material}`} fonte={metais?.teores?.fonte} unidade={base} />} obrigatorio pendente recolherInstrucao mensagemAusente={`Informe o teor de ${nome}; ausência não equivale a zero.`} valor={valores[campo]}
+          alterar={valor => { const novos = { ...valores }; if (valor.trim()) novos[campo] = valor; else delete novos[campo]; alterarTeores({ ...metais?.teores, unidade: base, valores: novos }); }} />)}
+      <label>Unidade dos teores<SelectAgricola data-requisito-campo="metais.teores.unidade" value={base} onChange={e => alterarTeores({ ...metais?.teores, unidade: e.target.value as UnidadeTeoresMetais, valores })}>{(item.tipo === "FERTILIZANTE_MINERAL" ? unidadesMineral : unidadesBase).map(opcao => <option key={opcao} value={opcao}>{textoUnidade(opcao)}</option>)}</SelectAgricola></label>
+    </div>}
     <div className="mt-form-grid">
       {base === "mg/kg MS" && <div className="mt-metais-measure">
-        <CampoDecimal campo="metais.fracaoMateriaSeca" nome="Fração de matéria seca da entrada" ajuda={<AjudaContextual sobre={`matéria seca de ${material}`}><span>Informe a matéria seca do produto aplicado: maior que 0 e até 1, ou até 100%. A fração da cultura não substitui esta análise.</span>{metais.fonteMateriaSeca && <span>Referência: {metais.fonteMateriaSeca}</span>}</AjudaContextual>} obrigatorio pendente positivo recolherInstrucao valor={metais.fracaoMateriaSeca?.valor} escala={metais.fracaoMateriaSeca?.escala} maximo={metais.fracaoMateriaSeca?.unidade === "%" ? 100 : 1} alterar={valor => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais.fracaoMateriaSeca ?? medida("", "fracao")), valor } } })} />
-        <label>Unidade da fração<SelectAgricola data-requisito-campo="metais.fracaoMateriaSeca.unidade" value={metais.fracaoMateriaSeca?.unidade === "%" ? "%" : "fracao"} onChange={e => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais.fracaoMateriaSeca ?? medida("", "fracao")), unidade: e.target.value } } })}><option value="fracao">fração</option><option value="%">%</option></SelectAgricola></label>
+        <CampoDecimal campo="metais.fracaoMateriaSeca" nome="Fração de matéria seca da entrada" ajuda={<AjudaContextual sobre={`matéria seca de ${material}`}><span>É a parte da massa do produto aplicado que permanece após retirar a água. Informe um valor maior que 0 e até 1, ou até 100% na unidade percentual: 0,4 equivale a 40% de matéria seca. A fração da cultura não substitui esta análise.</span>{metais?.fonteMateriaSeca && <span>Referência: {metais.fonteMateriaSeca}</span>}</AjudaContextual>} obrigatorio pendente positivo recolherInstrucao valor={metais?.fracaoMateriaSeca?.valor} escala={metais?.fracaoMateriaSeca?.escala} maximo={metais?.fracaoMateriaSeca?.unidade === "%" ? 100 : 1} alterar={valor => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais?.fracaoMateriaSeca ?? medida("", "fracao")), valor } } })} />
+        <label>Unidade da fração<SelectAgricola data-requisito-campo="metais.fracaoMateriaSeca.unidade" value={metais?.fracaoMateriaSeca?.unidade === "%" ? "%" : "fracao"} onChange={e => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais?.fracaoMateriaSeca ?? medida("", "fracao")), unidade: e.target.value } } })}><option value="fracao">fração</option><option value="%">%</option></SelectAgricola></label>
       </div>}
-      {precisaDensidade && (densidadeExistente ? <div><p>Densidade reutilizada da aplicação: {densidadeExistente} kg/m³.</p>{!!metais.densidadeKgM3?.valor?.trim() && <><p role="alert">Retire a densidade duplicada da análise de metais; preserve a densidade original da aplicação.</p><BotaoAgricola type="button" onClick={() => { const proximo = { ...metais }; delete proximo.densidadeKgM3; alterar({ ...item, metais: proximo }); }}>Retirar densidade duplicada</BotaoAgricola></>}</div> : <div className="mt-metais-measure">
-        <CampoDecimal campo="metais.densidadeKgM3" nome="Densidade usada pelos metais (kg/m³)" ajuda={<AjudaContextual sobre={`densidade de ${material}`}><span>Informe a densidade do produto em kg/m³, maior que zero, para converter massa e volume.</span>{metais.fonteDensidade && <span>Referência: {metais.fonteDensidade}</span>}</AjudaContextual>} obrigatorio valor={metais.densidadeKgM3?.valor} escala={metais.densidadeKgM3?.escala} positivo pendente recolherInstrucao alterar={valor => alterar({ ...item, metais: { ...metais, densidadeKgM3: { ...(metais.densidadeKgM3 ?? medida("", "kg/m3")), valor } } })} /></div>)}
+      {precisaDensidade && (densidadeExistente ? <div><p>Densidade reutilizada da aplicação: {densidadeExistente} kg/m³.</p>{!!metais?.densidadeKgM3?.valor?.trim() && <><p role="alert">Retire a densidade duplicada da análise de metais; preserve a densidade original da aplicação.</p><BotaoAgricola type="button" onClick={() => { const proximo = { ...metais }; delete proximo.densidadeKgM3; alterar({ ...item, metais: proximo }); }}>Retirar densidade duplicada</BotaoAgricola></>}</div> : <div className="mt-metais-measure">
+        <CampoDecimal campo="metais.densidadeKgM3" nome="Densidade usada pelos metais (kg/m³)" ajuda={<AjudaContextual sobre={`densidade de ${material}`}><span>É a massa de um metro cúbico do produto aplicado, em kg/m³. Esse dado, maior que zero, permite relacionar a dose aplicada ao teor de metais quando um está em massa e o outro em volume.</span>{metais?.fonteDensidade && <span>Referência: {metais.fonteDensidade}</span>}</AjudaContextual>} obrigatorio valor={metais?.densidadeKgM3?.valor} escala={metais?.densidadeKgM3?.escala} positivo pendente recolherInstrucao alterar={valor => alterar({ ...item, metais: { ...metais, densidadeKgM3: { ...(metais?.densidadeKgM3 ?? medida("", "kg/m3")), valor } } })} /></div>)}
     </div>
-    <BotaoAgricola type="button" onClick={() => { const proximo = { ...item }; delete proximo.metais; alterar(proximo); }}>Remover teores de metais</BotaoAgricola>
   </section>;
+}
+
+export function ResumoTeoresMetaisAplicacao({ item }: { item: EntradaAgricola }) {
+  if (!["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "CORRETIVO"].includes(item.tipo)) return null;
+  const manual = usaTeoresManuais(item), referencia = referenciaMetaisProduto(item);
+  const teores = manual ? item.metais?.teores : teoresDaReferencia(referencia);
+  const pendentes = METAIS.filter(([campo]) => !teores?.valores?.[campo]?.trim()).length;
+  return <p>Metais: {manual ? "teores manuais" : referencia ? `referência de ${referencia.rotulo}` : "referência não identificada"}
+    {teores && <> · {textoUnidade(teores.unidade)} · {pendentes ? `${pendentes} teores pendentes` : "teores completos"}</>}
+    {manual && teores?.fonte ? ` · registro histórico: ${teores.fonte}` : ""}</p>;
 }
