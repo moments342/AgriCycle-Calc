@@ -6,21 +6,21 @@ import { AjudaContextual } from "./AjudaContextual";
 import type { Inventario } from "./trabalhoApi";
 import type { DocumentoAgricola, ErosaoAgricola, ErosaoDados, Medida, ModoFonte } from "./ciclosApi";
 type CampoErosao = Exclude<keyof ErosaoDados, "origens" | "fatoresRegionaisConfirmados" | "personalizacao" | "camposNecessarios" | "dadosNecessarios">;
-type DefinicaoCampo = { campo: CampoErosao; rotulo: string; unidade: string; grupo: "solo" | "fatores" | "fosforo" | "metais" };
+type DefinicaoCampo = { campo: CampoErosao; rotulo: string; unidade: string; grupo: "solo" | "fatores" | "fosforo" | "metais"; ajuda: string };
 
 const definicoes: DefinicaoCampo[] = [
-  { campo: "soloErodidoMedidoKgHaAno", rotulo: "Solo erodido medido", unidade: "kg solo/ha/ano", grupo: "solo" },
-  { campo: "kErodibilidade", rotulo: "K de erodibilidade", unidade: "t h/MJ/mm", grupo: "fatores" },
-  { campo: "lsDeclividade", rotulo: "LS da declividade", unidade: "fracao", grupo: "fatores" },
-  { campo: "c1FatorCultura", rotulo: "Fator de cultura C1", unidade: "fracao", grupo: "fatores" },
-  { campo: "c2FatorPreparoSolo", rotulo: "Fator de preparo do solo C2", unidade: "fracao", grupo: "fatores" },
-  { campo: "fatorPraticaConservacionista", rotulo: "Fator de prática conservacionista", unidade: "fracao", grupo: "fatores" },
-  { campo: "rErosividade", rotulo: "R de erosividade", unidade: "MJ mm/ha/h/ano", grupo: "fatores" },
-  { campo: "teorFosforoTopsoilKgPKgSolo", rotulo: "Teor de fósforo no topsoil", unidade: "kg P/kg solo", grupo: "fosforo" },
-  { campo: "fatorEnriquecimentoFosforo", rotulo: "Fator de enriquecimento de fósforo", unidade: "fracao", grupo: "fosforo" },
-  { campo: "fracaoSoloErodidoChegaRio", rotulo: "Fração do solo erodido que chega ao rio", unidade: "fracao", grupo: "fosforo" },
-  { campo: "fatorAcumulacaoMetais", rotulo: "Fator de acumulação de metais", unidade: "fracao", grupo: "metais" },
-  { campo: "fatorErosaoMetais", rotulo: "Fator de erosão até a água", unidade: "fracao", grupo: "metais" },
+  { campo: "soloErodidoMedidoKgHaAno", rotulo: "Solo erodido medido", unidade: "kg solo/ha/ano", grupo: "solo", ajuda: "É a perda anual de solo obtida por medição, em kg de solo por hectare por ano. Uma medição ativa substitui a estimativa por chuva, relevo, solo e manejo. Informe a medição correspondente à área avaliada." },
+  { campo: "kErodibilidade", rotulo: "K de erodibilidade", unidade: "t h/MJ/mm", grupo: "fatores", ajuda: "Representa a facilidade com que o solo se desprende e é transportado pela chuva. O fator K depende das características do solo. Use uma referência técnica da área na unidade indicada; ele não representa a quantidade de solo já perdida." },
+  { campo: "lsDeclividade", rotulo: "LS da declividade", unidade: "fracao", grupo: "fatores", ajuda: "Representa o efeito combinado do comprimento e da inclinação da encosta sobre a erosão. Informe o fator LS adimensional da área, não o ângulo nem a porcentagem de declividade do terreno." },
+  { campo: "c1FatorCultura", rotulo: "Fator de cultura C1", unidade: "fracao", grupo: "fatores", ajuda: "Representa como a cultura e sua cobertura do solo influenciam a perda por erosão. Use o fator adimensional correspondente à cultura avaliada. Ele é um multiplicador da estimativa, não uma porcentagem da área cultivada." },
+  { campo: "c2FatorPreparoSolo", rotulo: "Fator de preparo do solo C2", unidade: "fracao", grupo: "fatores", ajuda: "Representa a influência do preparo e manejo do solo na erosão, como o sistema de cultivo adotado. Informe o fator adimensional da prática usada; ele modifica a estimativa de perda de solo." },
+  { campo: "fatorPraticaConservacionista", rotulo: "Fator de prática conservacionista", unidade: "fracao", grupo: "fatores", ajuda: "Representa o efeito de práticas de conservação sobre a perda de solo. É um multiplicador da estimativa: mantendo os demais fatores, um valor de 0,5 reduz a perda estimada à metade. Use uma referência técnica da prática presente na área." },
+  { campo: "rErosividade", rotulo: "R de erosividade", unidade: "MJ mm/ha/h/ano", grupo: "fatores", ajuda: "Representa a capacidade da chuva de causar erosão ao longo do ano, considerando sua energia e intensidade. Informe o fator R na unidade indicada. Ele é diferente da precipitação anual em milímetros." },
+  { campo: "teorFosforoTopsoilKgPKgSolo", rotulo: "Teor de fósforo no topsoil", unidade: "kg P/kg solo", grupo: "fosforo", ajuda: "É a concentração de fósforo na camada superficial do solo, chamada topsoil. Informe kg de fósforo por kg de solo. O cálculo combina esse teor com a perda de solo para estimar o fósforo transportado pela erosão até a água." },
+  { campo: "fatorEnriquecimentoFosforo", rotulo: "Fator de enriquecimento de fósforo", unidade: "fracao", grupo: "fosforo", ajuda: "Relaciona a concentração de fósforo no sedimento erodido à concentração no solo de origem. Um fator 1 mantém o mesmo teor; 1,86 representa um teor 1,86 vez maior no sedimento. É uma razão adimensional, não uma porcentagem." },
+  { campo: "fracaoSoloErodidoChegaRio", rotulo: "Fração do solo erodido que chega ao rio", unidade: "fracao", grupo: "fosforo", ajuda: "É a parte do solo perdido por erosão que alcança o rio, usada para estimar o transporte de fósforo. Informe de 0 a 1: 0,2 equivale a 20%, zero indica que nada chega ao rio e 1 indica que todo o solo erodido chega." },
+  { campo: "fatorAcumulacaoMetais", rotulo: "Fator de acumulação de metais", unidade: "fracao", grupo: "metais", ajuda: "Relaciona o teor de metais no sedimento erodido ao teor no solo de origem. O fator ajusta a concentração usada no transporte de metais pela erosão. Um valor 1 mantém o mesmo teor; valores acima de 1 indicam enriquecimento. É uma razão, não uma porcentagem." },
+  { campo: "fatorErosaoMetais", rotulo: "Fator de erosão até a água", unidade: "fracao", grupo: "metais", ajuda: "É a proporção do material erodido com metais que alcança a água. Informe de 0 a 1: 0,2 corresponde a 20%. O cálculo usa esse fator para estimar a parcela dos metais transportada do solo até a água." },
 ];
 
 const nomesGrupo: Record<DefinicaoCampo["grupo"], string> = {
@@ -90,7 +90,7 @@ export function ErosaoCiclo({ documento, inventario, alterar }: { documento: Doc
     atualizar(troca === "DISTRIBUIDA" ? { modo: troca, consolidada: null, recortes: documento.talhaoIds.map(talhaoId => ({ talhaoId, dados: null })) } : { modo: troca, consolidada: null, recortes: [] }); setTroca(null);
   }
   return <section className="mt-cycle-erosao" aria-label="Erosão e fósforo para água superficial">
-    <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">As referências são automáticas. A medição de solo erodido, inclusive zero, tem prioridade sobre a estimativa. Os resultados são anuais. Desligar a personalização guarda seus ajustes.</AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">A erosão é a perda de solo, que pode transportar fósforo e metais até a água. O sistema usa referências de solo, relevo, chuva e manejo para estimar a perda anual. Uma medição ativa de solo erodido, inclusive zero, substitui essa estimativa. Personalize os fatores quando tiver dados adequados à área; desligar guarda seus ajustes.</AjudaContextual></div>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão<select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={e => { if (e.target.value !== modo) setTroca(e.target.value as ModoFonte); }}><option value="CONSOLIDADA">Consolidada no Ciclo</option><option value="DISTRIBUIDA">Distribuída nos Talhões</option></select></label>}
     {modo === "CONSOLIDADA" ? <DadosErosaoForm dados={erosao?.consolidada ?? null} onChange={dados => atualizar({ modo, consolidada: dados, recortes: [] })} inventario={inventario} prefixo="Ciclo consolidado" /> : <section aria-label="Erosão por Talhão">
       {!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}
@@ -122,7 +122,7 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
     const valor = efetivo(dados, d.campo, inventario);
     const guardado = necessario && !ajuste ? necessariosGuardados(dados)[d.campo] : dados?.[d.campo];
     return <div className="mt-erosao-field">
-      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span>{(d.grupo === "solo" || ajuste || necessario) && <AjudaContextual sobre={d.rotulo}><span>{d.grupo === "solo" ? "Informe o solo erodido medido. Zero é válido; sem medição ativa, o cálculo usa os fatores." : `${valor.origem}. Referência: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Até seis casas decimais. Preencha o ajuste selecionado ou volte ao automático.</span></AjudaContextual>}</div>
+      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span>{(d.grupo === "solo" || ajuste || necessario) && <AjudaContextual sobre={d.rotulo}><span>{d.ajuda}</span><span>{d.grupo === "solo" ? "Zero declara ausência de perda medida. Sem medição ativa, o cálculo estima a perda pelos fatores." : `${valor.origem}. Referência: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Use até seis casas decimais. Um ajuste selecionado precisa de valor; Voltar ao automático retoma a referência disponível.</span></AjudaContextual>}</div>
       {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(d.campo)} onChange={e => selecionar(d.campo, e.target.checked)} />Personalizar {d.rotulo}</label>}
       {necessario && !ajuste && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
       {ajuste || necessario ? <>

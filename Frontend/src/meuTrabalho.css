@@ -132,6 +132,8 @@
 .mt-app .mt-territory-options input { width: 20px; height: 20px; min-height: 20px; padding: 0; flex-shrink: 0; accent-color: var(--mt-green); }
 .mt-plot-options { margin-top: 20px; }
 .mt-climate-label { margin: 22px 0 10px; }
+.mt-context-factors { margin-top: 20px; }
+.mt-context-factors > div > p { margin-top: 16px; }
 .mt-revision-state { color: var(--mt-green); font-size: 13px; font-weight: 600; }
 @media (max-width: 1050px) {
   .mt-context-values { grid-template-columns: minmax(0, 1fr); }

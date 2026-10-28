@@ -25,17 +25,65 @@ async function entrar(page:Page,f:{email:string;senha:string}){await page.goto("
 async function contexto(page:Page){await page.getByRole("button",{name:"Abrir inventário Safra Solo55",exact:true}).click();await page.getByRole("button",{name:"Escopo e contexto",exact:true}).click();}
 async function salvar(page:Page){await page.getByRole("button",{name:"Salvar fatores personalizados",exact:true}).click();await expect(page.getByText("Fatores personalizados salvos",{exact:true})).toBeVisible();}
 
+test("um único botão revela os valores e preserva os ajustes ao criar o Inventário", async ({ page, request }, info) => {
+  const f = await preparar(request); await entrar(page, f);
+  await page.getByRole("button", { name: "Abrir projeto Solo e nitrogênio", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir Fazenda Fazenda Solo55", exact: true }).click();
+  await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
+  await page.getByLabel("Nome do inventário", { exact: true }).fill("Contexto personalizado");
+  await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
+  const painel = page.getByRole("group", { name: "Contexto ambiental", exact: true });
+  await painel.getByRole("combobox", { name: "Condição climática", exact: true }).selectOption("WARM");
+  const abrir = painel.getByRole("button", { name: "Usar fatores personalizados", exact: true });
+  await expect(abrir).toHaveCount(1); await expect(abrir).toHaveAttribute("aria-expanded", "false");
+  await expect(painel.getByRole("checkbox")).toHaveCount(0);
+  await painel.screenshot({ path: info.outputPath("contexto-recolhido.png") });
+  await abrir.focus(); await abrir.press("Enter");
+  await expect(abrir).toHaveAttribute("aria-expanded", "true");
+  await expect(painel.getByRole("checkbox")).toHaveCount(4);
+  await expect(painel.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(painel.getByRole("textbox")).toHaveCount(0);
+  await painel.screenshot({ path: info.outputPath("contexto-opcoes.png") });
+  await painel.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
+  await painel.getByLabel("pH do solo", { exact: true }).fill("6,2");
+  await painel.getByRole("checkbox", { name: "Personalizar precipitação", exact: true }).check();
+  await painel.getByLabel("Precipitação anual", { exact: true }).fill("1000");
+  await painel.getByRole("checkbox", { name: "Personalizar teor de argila", exact: true }).check();
+  await painel.getByLabel("Teor de argila", { exact: true }).fill("0");
+  await abrir.click(); await expect(painel.getByRole("textbox")).toHaveCount(0);
+  await expect(painel.getByText("3 valores personalizados em uso.", { exact: true })).toBeVisible();
+  await abrir.click();
+  await expect(painel.getByLabel("pH do solo", { exact: true })).toHaveValue("6,2");
+  await expect(painel.getByLabel("Precipitação anual", { exact: true })).toHaveValue("1000");
+  await expect(painel.getByLabel("Teor de argila", { exact: true })).toHaveValue("0");
+  await painel.getByRole("checkbox", { name: "Personalizar teor de argila", exact: true }).uncheck();
+  await expect(painel.getByLabel("Teor de argila", { exact: true })).toHaveCount(0);
+  await painel.getByRole("checkbox", { name: "Personalizar teor de argila", exact: true }).check();
+  await expect(painel.getByLabel("Teor de argila", { exact: true })).toHaveValue("0");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  const resposta = page.waitForResponse(response => response.url().endsWith("/inventarios") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  const criado = await resposta; expect(criado.ok(), await criado.text()).toBeTruthy();
+  const { revisao } = await criado.json();
+  expect(revisao.contexto.solo).toMatchObject({ ph: "6.2", personalizacao: { ativo: true, campos: ["ph"] }, teorArgilaPercentual: { valor: "0", unidade: "%" }, personalizacaoNitrogenio: { ativo: true, campos: ["teorArgilaPercentual"] } });
+  expect(revisao.contexto.precipitacao).toMatchObject({ valor: "1000", unidade: "mm/ano" });
+  expect(revisao.contexto.personalizacaoPrecipitacao).toMatchObject({ ativo: true, campos: ["precipitacao"] });
+  expect(revisao.contexto.solo.carbonoOrganicoSolo).toBeUndefined();
+});
+
 test("solo e chuva mantêm seleção, herança e ajuda por teclado e toque após recarga",async({page,request},info)=>{
  const f=await preparar(request);await entrar(page,f);await contexto(page);
  const geral=page.getByRole("region",{name:"Solo e nitrogênio da Revisão",exact:true});
  const talhao=page.getByRole("region",{name:"Solo e nitrogênio do Talhão Norte",exact:true});
- await expect(geral.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();
- await geral.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await geral.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await geral.getByLabel("Teor de argila",{exact:true}).fill("27");
- await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await talhao.getByLabel("Teor de argila",{exact:true}).fill("0");
- const chuva=page.getByRole("region",{name:"Precipitação da Revisão",exact:true});await chuva.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await chuva.getByRole("checkbox",{name:"Personalizar precipitação",exact:true}).check();await chuva.getByLabel("Precipitação anual",{exact:true}).fill("1000");await salvar(page);
- await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).uncheck();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();await salvar(page);
- await page.reload();await contexto(page);await expect(talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();
- await talhao.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true}).check();await expect(talhao.getByLabel("Teor de argila",{exact:true})).toHaveValue("0");
+ const abrir=page.getByRole("button",{name:"Usar fatores personalizados",exact:true});await expect(abrir).toHaveAttribute("aria-expanded","false");await abrir.click();
+ await geral.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await geral.getByLabel("Teor de argila",{exact:true}).fill("27");
+ await talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await talhao.getByLabel("Teor de argila",{exact:true}).fill("0");
+ const chuva=page.getByRole("region",{name:"Precipitação da Revisão",exact:true});await chuva.getByRole("checkbox",{name:"Personalizar precipitação",exact:true}).check();await chuva.getByLabel("Precipitação anual",{exact:true}).fill("1000");await salvar(page);
+ await abrir.click();await expect(abrir).toHaveAttribute("aria-expanded","false");await expect(page.getByText("3 valores personalizados em uso.",{exact:true})).toBeVisible();await salvar(page);await abrir.click();
+ await talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).uncheck();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();await salvar(page);
+ await page.reload();await contexto(page);await expect(talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true})).not.toBeChecked();await expect(talhao.getByText(/Teor de argila: 27 % · Ajuste da Revisão/)).toBeVisible();
+ await talhao.getByRole("checkbox",{name:"Personalizar teor de argila",exact:true}).check();await expect(talhao.getByLabel("Teor de argila",{exact:true})).toHaveValue("0");
  await geral.getByLabel("Teor de argila",{exact:true}).fill("");await expect(geral.getByLabel("Teor de argila",{exact:true})).toHaveAttribute("aria-invalid","true");await salvar(page);
  await geral.getByRole("button",{name:"Voltar ao automático",exact:true}).click();await expect(geral.getByLabel("Teor de argila",{exact:true})).toHaveCount(0);await salvar(page);
  const ajuda=geral.getByRole("button",{name:"Ajuda sobre Solo e nitrogênio da Revisão",exact:true});await ajuda.tap();await expect(geral.getByRole("region",{name:"Ajuda: Solo e nitrogênio da Revisão",exact:true})).toBeVisible();await ajuda.press("Escape");await expect(ajuda).toBeFocused();await ajuda.press("Enter");await page.screenshot({path:info.outputPath("solo-ajuda.png"),fullPage:true});await ajuda.press("Escape");
@@ -58,7 +106,7 @@ test("referência ausente revela entrada necessária sem ativar o backup desliga
  await entrar(page,f);await contexto(page);
  const solo=page.getByRole("region",{name:"Solo e nitrogênio da Revisão",exact:true}), chuva=page.getByRole("region",{name:"Precipitação da Revisão",exact:true});
  await expect(solo.getByLabel("Teor de argila necessário",{exact:true})).toHaveValue("");await solo.getByLabel("Teor de argila necessário",{exact:true}).fill("30");await chuva.getByLabel("Precipitação anual necessária",{exact:true}).fill("1000");
- await expect(solo.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();await expect(chuva.getByRole("checkbox",{name:"Usar fatores personalizados",exact:true})).not.toBeChecked();await salvar(page);
+ await expect(page.getByRole("button",{name:"Usar fatores personalizados",exact:true})).toHaveAttribute("aria-expanded","false");await salvar(page);
  const revisao=await (await request.get(`${backend}/api/trabalho/revisoes/${f.inv.revisao.id}`,{headers:f.headers})).json();expect(revisao.contexto.solo.teorArgilaPercentual.valor).toBe("99");expect(revisao.contexto.solo.dadosNecessarios.teorArgilaPercentual.valor).toBe("30");expect(revisao.contexto.precipitacao.valor).toBe("999");expect(revisao.contexto.precipitacaoNecessaria.valor).toBe("1000");expect(revisao.contexto.solo.personalizacaoNitrogenio.ativo).toBe(false);
  await page.screenshot({path:info.outputPath("solo-dado-necessario.png"),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });

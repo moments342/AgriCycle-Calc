@@ -112,7 +112,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await expect(page.getByRole("status").filter({ hasText: "Somente leitura" })).toBeVisible();
   const consulta = page.getByRole("region", { name: "Resumo da queima", exact: true });
   await consulta.getByRole("button", { name: "Ajuda sobre consulta da queima", exact: true }).tap();
-  await expect(consulta).toContainText("A mesma queima fornece dados para biomassa, nitrato e N₂O");
+  await expect(consulta).toContainText("O mesmo registro fornece dados aos cálculos de biomassa queimada, nitrato e óxido nitroso (N₂O)");
   await consulta.screenshot({ path: testInfo.outputPath(`queima-consulta-${testInfo.project.name}.png`) });
   await consulta.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();

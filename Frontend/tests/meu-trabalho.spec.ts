@@ -166,13 +166,12 @@ test("Administrador consulta Projeto arquivado sem restaurar", async ({ page, re
   await page.screenshot({ path: testInfo.outputPath("consulta-administrativa.png"), fullPage: true });
 });
 
-test("concilia duas abas e copia, reordena e remove etapas por identidade", async ({ page, request, context }, testInfo) => {
+test("concilia duas abas, reordena e remove entradas e etapas por identidade", async ({ page, request, context }, testInfo) => {
   const token = await sessaoAtiva(request, page), headers = { Authorization: `Bearer ${token}` };
   const projeto = await (await request.post(`${backend}/api/trabalho/projetos`, { headers, data: { nome: "Concorrência agrícola", versaoEsperada: 0, chaveIdempotente: randomUUID() } })).json();
   const fazenda = await (await request.post(`${backend}/api/trabalho/projetos/${projeto.id}/fazendas`, { headers, data: { nome: "Fazenda", areaTotal: "100", areaProdutiva: "100", talhoes: [], regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const inv = await (await request.post(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers, data: { nome: "Cópias e conflito", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const primeiro = await (await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers, data: { versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
-  const segundo = await (await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers, data: { versaoEsperada: 2, chaveIdempotente: randomUUID() } })).json();
   async function abrir(p: Page) { await p.goto("/"); await p.getByRole("button", { name: "Abrir inventário Cópias e conflito", exact: true }).click(); await p.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click(); }
   await abrir(page);
   const outra = await context.newPage(); await abrir(outra);
@@ -189,30 +188,14 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   await outra.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("PLANTIO"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await outra.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await outra.getByLabel("Produto ou operação", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await outra.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await outra.getByRole("region", { name: "Entrada 2", exact: true }).getByLabel("Produto ou operação", { exact: true }).fill("Inoculante");
-  await outra.getByRole("button", { name: "Mover entrada 2 para cima", exact: true }).click();
+  await outra.getByRole("button", { name: "Subir entrada 2", exact: true }).click();
   await expect(outra.getByRole("region", { name: "Entrada 1", exact: true }).getByLabel("Produto ou operação", { exact: true })).toHaveValue("Inoculante");
-  await outra.getByRole("button", { name: "Copiar para outro Ciclo", exact: true }).click();
-  await outra.getByLabel("Ciclo de destino", { exact: true }).selectOption(segundo.id);
-  await outra.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
-  await expect(outra.getByText("Etapa copiada. As próximas edições serão independentes.", { exact: true })).toBeVisible();
   const ler = async (id: string) => (await (await request.get(`${backend}/api/trabalho/ciclos/${id}`, { headers })).json()).documento;
-  const original = await ler(primeiro.id), copia = await ler(segundo.id);
-  expect(copia.etapas[0].id).not.toBe(original.etapas[0].id);
-  expect(copia.etapas[0].entradas[0].id).not.toBe(original.etapas[0].entradas[0].id);
-  expect(copia.etapas[0].entradas.map((i: { produto: string }) => i.produto)).toEqual(["Inoculante", "Sementes"]);
-  await outra.getByRole("button", { name: "Copiar para outro Ciclo", exact: true }).click();
-  await outra.getByLabel("Ciclo de destino", { exact: true }).selectOption(segundo.id);
-  const foraDaTela = await (await request.get(`${backend}/api/trabalho/ciclos/${primeiro.id}`, { headers })).json();
-  await request.put(`${backend}/api/trabalho/ciclos/${primeiro.id}/documento`, { headers, data: { documento: { ...foraDaTela.documento, nome: "Alterado por outra aba" }, versaoEsperada: foraDaTela.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } });
-  const conflitoCopia = outra.waitForResponse(r => r.url().endsWith("/copiar-etapa"));
-  await outra.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
-  expect((await conflitoCopia).status()).toBe(409);
-  expect((await ler(segundo.id)).etapas).toHaveLength(1);
+  await expect(outra.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ler(primeiro.id)).etapas[0].entradas.map((i: { produto: string }) => i.produto)).toEqual(["Inoculante", "Sementes"]);
   await outra.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await outra.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("COLHEITA"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
@@ -224,12 +207,11 @@ test("concilia duas abas e copia, reordena e remove etapas por identidade", asyn
   await outra.getByRole("button", { name: "Confirmar remoção da etapa", exact: true }).click();
   await expect(outra.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect((await ler(primeiro.id)).etapas.map((e: { tipo: string }) => e.tipo)).toEqual(["COLHEITA"]);
-  expect((await ler(segundo.id)).etapas[0].entradas).toHaveLength(2);
   expect(await outra.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await outra.close();
 });
 
-test("copia a etapa exibida na confirmação e preserva a origem quando o recibo se perde", async ({ page, request }) => {
+test("não oferece cópia nas áreas de insumos agrícolas", async ({ page, request }) => {
   const { headers, inv } = await organizacaoPreparada(request, page);
   for (const versaoEsperada of [1, 2]) {
     expect((await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, {
@@ -242,31 +224,19 @@ test("copia a etapa exibida na confirmação e preserva a origem quando o recibo
   await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  for (const tipo of ["PLANTIO", "COLHEITA"]) {
+  const copias: string[] = [];
+  page.on("request", r => { if (r.url().endsWith("/copiar-etapa")) copias.push(r.url()); });
+  for (const tipo of ["CORRECAO_SOLO", "PLANTIO", "FERTILIZACAO_BASE", "FERTILIZACAO_COBERTURA", "IRRIGACAO", "DEFENSIVOS", "COLHEITA", "TRANSPORTE_INTERNO"]) {
     await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(tipo);
     await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Ciclo de destino", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirmar cópia", exact: true })).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "1. Plantio / semeadura", exact: true }).click();
-  await page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true }).click();
-  await page.getByLabel("Ciclo de destino", { exact: true }).selectOption(destino.id);
-  await page.getByRole("button", { name: "2. Colheita", exact: true }).click();
-  await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Colheita");
-  let perderResposta = true;
-  await page.route(`**/ciclos/${destino.id}/copiar-etapa`, async route => {
-    if (perderResposta) {
-      expect((await route.fetch()).ok()).toBeTruthy(); perderResposta = false;
-      await route.abort("failed");
-    } else await route.continue();
-  });
-  const respostaPerdida = page.waitForEvent("requestfailed", request => request.url().endsWith(`/ciclos/${destino.id}/copiar-etapa`));
-  await page.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
-  await respostaPerdida;
-  const etapasCopiadas = async () => (await (await request.get(`${backend}/api/trabalho/ciclos/${destino.id}`, { headers })).json()).documento.etapas;
-  expect((await etapasCopiadas()).map((etapa: { tipo: string }) => etapa.tipo)).toEqual(["COLHEITA"]);
-  await page.getByRole("button", { name: "1. Plantio / semeadura", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar cópia", exact: true }).click();
-  await expect(page.getByText("Etapa copiada. As próximas edições serão independentes.", { exact: true })).toBeVisible();
-  expect((await etapasCopiadas()).map((etapa: { tipo: string }) => etapa.tipo)).toEqual(["COLHEITA"]);
+  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Copiar|Confirmar cópia/ })).toHaveCount(0);
+  const semCopia = await (await request.get(`${backend}/api/trabalho/ciclos/${destino.id}`, { headers })).json();
+  expect(semCopia.documento.etapas).toEqual([]); expect(copias).toEqual([]);
 });
 
 test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nova sessão", async ({ page, request }, testInfo) => {
@@ -303,7 +273,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await expect(page.getByText("Distribuição por Talhão: Não aplicável. O Inventário foi preparado sem Talhões.", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Situação da entrada", { exact: true }).locator('option[value="NAO_APLICAVEL"]')).toHaveCount(0);
+  await expect(page.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
   await page.getByLabel("Quantidade", { exact: true }).fill("100,000001");
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();

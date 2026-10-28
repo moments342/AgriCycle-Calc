@@ -10,7 +10,7 @@ const naturezas = { APLICADO_AO_SOLO: "Aplicado ao solo", GERADO_PARA_DESTINO: "
 const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
 
 export function AjudaConsultaResiduos({ residuos }: { residuos?: ResiduoSolido[] }) {
-  return <><span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="consulta das declarações de resíduos sólidos">Resíduos aplicados ao solo entram diretamente nos totais. Outros destinos ficam separados. Nome e destino não substituem a natureza selecionada.</AjudaContextual></span>
+  return <><span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="consulta das declarações de resíduos sólidos">As declarações identificam o material residual, sua quantidade e o destino. A natureza Aplicado ao solo inclui a quantidade diretamente nos totais de solo agrícola. Gerado para outro destino mantém o resíduo registrado fora desses totais. O texto do nome ou destino não altera a natureza selecionada.</AjudaContextual></span>
     {!!residuos?.length && <details className="mt-reference-details"><summary>Referências dos resíduos</summary><ul>{residuos.map((r, i) => <li key={r.id}>Resíduo {i + 1}: {r.versaoReferencia}.</li>)}</ul></details>}</>;
 }
 
@@ -22,7 +22,7 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
   const atualizar = (residuosSolidos: ResiduoSolido[]) => alterar({ ...documento, schemaVersao: Math.max(10, documento.schemaVersao), residuosSolidos });
   const editar = (id: string, mudanca: Partial<ResiduoSolido>) => atualizar(residuos.map(r => r.id === id ? { ...r, ...mudanca } : r));
   return <section className="mt-residuos" aria-label="Declarações de resíduos sólidos">
-    <span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="declarações de resíduos sólidos">Informe nome, natureza e quantidade maior que zero em kg/ha. Resíduos aplicados ao solo entram diretamente nos totais. Resíduos gerados para outro destino ficam registrados separadamente.</AjudaContextual></span>
+    <span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="declarações de resíduos sólidos">O tipo identifica o material residual e a natureza informa se ele foi aplicado ao solo ou gerado para outro destino. Informe a quantidade maior que zero em kg por hectare da área declarada. Descreva o tratamento ou destino, como reciclagem ou disposição. Aplicado ao solo entra diretamente nos totais de solo agrícola; Gerado para outro destino fica registrado separadamente.</AjudaContextual></span>
     {!residuos.length && <p>Nenhum resíduo declarado.</p>}
     {residuos.map((r, i) => <section className="mt-form-panel" aria-label={`Resíduo ${i + 1}`} key={r.id} data-entrada-id={r.id}>
       <h3 className="mt-residue-title">Resíduo {i + 1}</h3><div className="mt-form-grid">

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { ErroTrabalho, trabalhoApi, type Inventario, type Solo } from "./trabalhoApi";
 import { revisoesApi } from "./revisoesApi";
 import { useComando } from "./useComando";
-import { SoloNitrogenioFatores, PrecipitacaoFatores } from "./SoloNitrogenioFatores";
-import { modoPh, PhPersonalizado, resolverPh } from "./PhFatores";
+import { modoPh } from "./PhFatores";
+import { FatoresContexto } from "./FatoresContexto";
 
 export function PersonalizacaoContexto({ token, revisao, somenteLeitura, onSalvo }: { token: string; revisao: Inventario["revisao"]; somenteLeitura: boolean; onSalvo: (revisao: Inventario["revisao"]) => void }) {
   const [solo, setSolo] = useState<Solo>(revisao.contexto.solo ?? {});
@@ -25,11 +25,8 @@ export function PersonalizacaoContexto({ token, revisao, somenteLeitura, onSalvo
   }
   if (((revisao.schemaVersao ?? 1) < 2 || !revisao.contexto.personalizacaoPrecipitacao || !revisao.contexto.solo?.personalizacaoNitrogenio) && !somenteLeitura) return <section><p>Atualize os ajustes deste contexto para editar os fatores preservando o histórico.</p><button disabled={salvando} onClick={() => void executar(true)}>Atualizar ajustes do contexto</button>{erro && <p role="alert">{erro}</p>}</section>;
   return <section aria-label="Personalização do contexto"><fieldset disabled={salvando || conflito}>
-    <PhPersonalizado nome="pH do solo" escopo="da Revisão" solo={solo} alterar={v => { setSolo(v); setSalvo(false); }} somenteLeitura={somenteLeitura}
-      referencia={resolverPh({ ...revisao.contexto, solo: null })} />
-    <PrecipitacaoFatores contexto={chuva} alterar={v => {setChuva(v);setSalvo(false);}} somenteLeitura={somenteLeitura} />
-    <SoloNitrogenioFatores contexto={revisao.contexto} solo={solo} alterar={v => {setSolo(v);setSalvo(false);}} somenteLeitura={somenteLeitura} />
-    {revisao.contexto.talhoes.map(t => <div key={t.id} data-talhao-id={t.id}><h3>{t.nome}</h3><PhPersonalizado nome={`pH do solo em ${t.nome}`} escopo={`do Talhão ${t.nome}`} solo={talhoes[t.id] ?? t.solo} alterar={v => { setTalhoes(atuais => ({ ...atuais, [t.id]: v })); setSalvo(false); }} somenteLeitura={somenteLeitura} referencia={resolverPh({ ...revisao.contexto, solo })} /><SoloNitrogenioFatores contexto={{...revisao.contexto,solo}} solo={talhoes[t.id]??t.solo} nome={`do Talhão ${t.nome}`} talhao alterar={v=>{setTalhoes(atuais=>({...atuais,[t.id]:v}));setSalvo(false);}} somenteLeitura={somenteLeitura}/></div>)}
+    <FatoresContexto contexto={chuva} solo={solo} alterarSolo={v => { setSolo(v); setSalvo(false); }} alterarChuva={v => { setChuva(v); setSalvo(false); }} somenteLeitura={somenteLeitura}
+      talhoes={revisao.contexto.talhoes.map(t => ({ ...t, solo: talhoes[t.id] ?? t.solo }))} alterarTalhao={(id, valor) => { setTalhoes(atuais => ({ ...atuais, [id]: valor })); setSalvo(false); }} />
     {!somenteLeitura && <div className="mt-actions mt-content-actions"><button className="mt-primary" type="button" onClick={() => void executar()}>Salvar fatores personalizados</button></div>}
   </fieldset>{salvando && <p role="status">Salvando fatores…</p>}{salvo && <p role="status">Fatores personalizados salvos</p>}
     {erro && <p role="alert" className="mt-error">{erro}</p>}{conflito && <button onClick={async () => { try { onSalvo(await revisoesApi.obter(token, revisao.id)); setConflito(false); setErro(""); } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível recarregar."); } }}>Recarregar ajustes do contexto</button>}

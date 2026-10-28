@@ -38,7 +38,7 @@ export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir
     finally { setOcupado(false); }
   }
   return <>
-    <div className="mt-select-field"><div className="mt-factor-heading"><label id={climaId} htmlFor={`${climaId}-select`}>Condição climática da Revisão</label><AjudaContextual sobre="Condição climática da Revisão">Selecione o clima das aplicações. A ecozona não define essa condição.</AjudaContextual></div><select id={`${climaId}-select`} aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
+    <div className="mt-select-field"><div className="mt-factor-heading"><label id={climaId} htmlFor={`${climaId}-select`}>Condição climática da Revisão</label><AjudaContextual sobre="Condição climática da Revisão">É a categoria de clima das aplicações, usada para selecionar os fatores de emissão de amônia dos fertilizantes minerais: frio, temperado ou quente. Escolha a condição correspondente aos dados avaliados. A ecozona descreve o contexto ecológico e não preenche esse campo automaticamente.</AjudaContextual></div><select id={`${climaId}-select`} aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
       <option value="">Manter condição preservada</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option>
     </select></div>
     <p>A seleção será adotada após comparar e confirmar a atualização.</p>

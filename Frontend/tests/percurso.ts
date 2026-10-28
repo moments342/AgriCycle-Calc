@@ -1,8 +1,14 @@
 import type { Page } from "@playwright/test";
 
 export async function personalizarPh(page: Page, escopo: string) {
+  if (escopo !== "da etapa") {
+    const abrir = page.getByRole("button", { name: "Usar fatores personalizados", exact: true });
+    await abrir.waitFor({ state: "visible" });
+    if (await abrir.getAttribute("aria-expanded") === "false") await abrir.click();
+  }
   const bloco = page.getByRole("region", { name: `Fatores ${escopo}`, exact: true });
-  await bloco.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check();
+  const modo = bloco.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
+  if (await modo.count()) await modo.check();
   await bloco.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
 }
 

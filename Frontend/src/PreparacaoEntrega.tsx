@@ -29,7 +29,7 @@ export function PreparacaoEntrega({ token, revisaoId, somenteLeitura, guardarSai
   const qualidade = dados?.qualidades.find(q => q.chave === fluxoId && q.atual);
   return <section className="mt-delivery" aria-label={fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}>
     <div className="mt-section-head"><h2>{fluxos ? "Qualidade dos fluxos" : "Preparação das entregas"}</h2>
-      {!fluxos && <AjudaContextual sobre="preparação das entregas">Informe a cobertura e o produto de referência. Você pode salvar e completar depois. Esta preparação não finaliza o Inventário.</AjudaContextual>}</div>
+      {!fluxos && <AjudaContextual sobre="preparação das entregas">A cobertura descreve o período, o local e as tecnologias representados pela avaliação. O produto de referência identifica a produção à qual os resultados se referem. Registre essas informações para documentar o Inventário e complete depois o que faltar. Salvar a preparação não finaliza o Inventário nem gera arquivos de entrega.</AjudaContextual>}</div>
     {!fluxos && <p>{finalizada ? "Metadados preservados na finalização. Exportação indisponível nesta versão; os campos pendentes estão indicados abaixo." : "As entregas finais dependem da finalização da Revisão. A preparação ainda não gera arquivos."}</p>}
     {erro && <p role="alert">{erro}<button onClick={() => void carregar()}>Tentar novamente</button></p>}
     {!dados && !erro && <p role="status">Carregando preparação…</p>}
@@ -87,7 +87,7 @@ function EditorEntrega({ dados, token, revisaoId, somenteLeitura, fluxoId, aoSal
     setValores(v => ({ ...v, [c.grupo]: { ...v[c.grupo], [c.codigo]: valor } }));
   }
   return <form className="mt-delivery-editor" onSubmit={e => { e.preventDefault(); void salvar(); }}>
-    {fluxoId && <span className="mt-factor-heading"><span>Critérios das notas</span><AjudaContextual sobre="notas de qualidade">Atribua notas de 1 a 5 conforme os critérios da Pedigree Matrix. Justifique no comentário.</AjudaContextual></span>}
+    {fluxoId && <span className="mt-factor-heading"><span>Critérios das notas</span><AjudaContextual sobre="notas de qualidade">A Pedigree Matrix avalia a qualidade dos dados de cada contribuição ambiental. Confiabilidade considera a origem e a comprovação; completude, a cobertura dos dados. As diferenças temporal, geográfica e tecnológica comparam o período, o local e a tecnologia dos dados com a realidade avaliada. Atribua de 1 a 5 conforme os critérios da matriz e explique a evidência no comentário. A nota avalia o dado; o valor da emissão é apresentado separadamente.</AjudaContextual></span>}
     <fieldset disabled={somenteLeitura || ocupado || conflito} className="mt-delivery-fields">
       <legend>{fluxoId ? "Avaliação da contribuição" : "Metadados do Inventário"}</legend>
       {campos.map(c => <div key={`${c.grupo}-${c.codigo}`} className="mt-delivery-field"><label htmlFor={`entrega-${c.grupo}-${c.codigo}`}>{c.rotulo}</label>

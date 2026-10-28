@@ -24,15 +24,15 @@ function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueim
       alterar={declaracao => { if (declaracao) alterar({ ...ocorrencia, declaracao: declaracao as Declaracao }); }} />
     {(ocorrencia.declaracao === "INFORMADO" || ocorrencia.areaQueimadaHa || ocorrencia.massaCombustivelKgHa || ocorrencia.tipoResiduo || ocorrencia.categoriaFatorEmissao) && <>
       <DecimalAgricola campo="areaQueimadaHa" nome="Área efetivamente queimada (ha)" recolherInstrucao obrigatorio pendente positivo mensagemAusente="Informe a área efetivamente queimada; ausência não equivale a Não ocorreu." valor={ocorrencia.areaQueimadaHa?.valor} escala={ocorrencia.areaQueimadaHa?.escala}
-        ajuda={<AjudaContextual sobre="área efetivamente queimada">Informe hectares queimados, maiores que zero e dentro da área do Ciclo ou recorte. Se não houve queima, selecione Não ocorreu.</AjudaContextual>}
+        ajuda={<AjudaContextual sobre="área efetivamente queimada">É a superfície em que houve queima de biomassa, em hectares, e pode ser menor que a área cultivada. Informe um valor maior que zero que caiba na área do Ciclo ou do Talhão correspondente. Quando não houve queima, selecione Não ocorreu.</AjudaContextual>}
         alterar={valor => alterar({ ...ocorrencia, areaQueimadaHa: { ...(ocorrencia.areaQueimadaHa ?? medida("", "ha")), valor } })} />
       <DecimalAgricola campo="massaCombustivelKgHa" nome="Massa seca disponível (kg/ha)" recolherInstrucao obrigatorio pendente positivo mensagemAusente="Informe a massa seca disponível; não há massa presumida." valor={ocorrencia.massaCombustivelKgHa?.valor} escala={ocorrencia.massaCombustivelKgHa?.escala}
-        ajuda={<AjudaContextual sobre="massa seca disponível">Informe a massa seca por hectare antes da queima, maior que zero. Não use massa fresca nem massa total.</AjudaContextual>}
+        ajuda={<AjudaContextual sobre="massa seca disponível">É a quantidade de biomassa sem água disponível como combustível em cada hectare antes da queima. Informe em kg de matéria seca por hectare, com valor maior que zero. Por exemplo, 2.000 kg/ha em 3 ha representam 6.000 kg de massa seca disponível no total.</AjudaContextual>}
         alterar={valor => alterar({ ...ocorrencia, massaCombustivelKgHa: { ...(ocorrencia.massaCombustivelKgHa ?? medida("", "kg/ha")), valor } })} />
       <EscolhaAgricola campo="tipoResiduo" nome="Tipo de resíduo queimado" valor={ocorrencia.tipoResiduo} opcoes={tiposResiduoQueima}
         alterar={tipoResiduo => alterar({ ...ocorrencia, tipoResiduo: tipoResiduo || undefined })} />
       <EscolhaAgricola campo="categoriaFatorEmissao" nome="Categoria dos fatores de emissão" valor={ocorrencia.categoriaFatorEmissao} opcoes={categoriasQueima}
-        ajuda={<AjudaContextual sobre="fatores de referência da queima">Selecione o resíduo e a categoria. Os fatores são automáticos e podem ser consultados no resultado.</AjudaContextual>}
+        ajuda={<AjudaContextual sobre="fatores de referência da queima">O tipo identifica a biomassa queimada, como palha de milho ou cana. A categoria seleciona o conjunto de fatores que relaciona a massa queimada às emissões de cada substância. Escolha as opções correspondentes à ocorrência. Os fatores são automáticos e podem ser consultados no resultado.</AjudaContextual>}
         alterar={categoriaFatorEmissao => alterar({ ...ocorrencia, categoriaFatorEmissao: categoriaFatorEmissao || undefined })} />
     </>}
     {ocorrencia.fonte && <div className="mt-wide"><details className="mt-reference-details"><summary>Ver referência da queima</summary><p>{ocorrencia.fonte}</p></details></div>}
@@ -74,7 +74,7 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
     setTroca(null);
   }
   return <section aria-label="Registro de queima">
-    <div className="mt-factor-heading"><h3>Ocorrência de queima</h3><AjudaContextual sobre="registro de queima">Registre a queima uma única vez ou selecione Não ocorreu. A área e o resíduo também entram nos cálculos de nitrogênio.</AjudaContextual></div>
+    <div className="mt-factor-heading"><h3>Ocorrência de queima</h3><AjudaContextual sobre="registro de queima">É a ocorrência de queima de resíduos ou outra biomassa na área avaliada. Informe a área atingida, a massa seca por hectare, o resíduo e a categoria uma única vez. Esses dados alimentam o cálculo de queima e os de nitrogênio que dependem dessa ocorrência. Se não houve queima, selecione Não ocorreu; deixar vazio significa que ainda falta informar.</AjudaContextual></div>
     {legado ? <div className="mt-cycle-pending"><p>Este documento tem um registro anterior de queima. Ao atualizar o registro, a área, o resíduo e as fontes serão preservados. Confira os dados e complete a massa e a categoria quando houve queima.</p>
       <ResumoQueima documento={documento} inventario={inventario} /><BotaoAgricola data-requisito-campo="migrarQueima" onClick={migrar}>Migrar registro de queima</BotaoAgricola></div>
       : <>
@@ -101,7 +101,7 @@ export function ResumoQueima({ documento, inventario }: { documento: DocumentoAg
     return legado?.areaQueimadaHa || legado?.tipoResiduoQueimado ? <p>Registro anterior: {legado.areaQueimadaHa?.valor || "Área pendente"} ha · {tiposResiduoQueima[legado.tipoResiduoQueimado ?? ""] || "Resíduo pendente"}</p> : <p>Queima ainda não informada.</p>;
   }
   const registros = documento.queima.modo === "CONSOLIDADA" ? [{ ...documento.queima.consolidada, talhaoId: undefined }] : documento.queima.recortes;
-  return <><span className="mt-factor-heading"><span>Dados da queima</span><AjudaContextual sobre="consulta da queima">A mesma queima fornece dados para biomassa, nitrato e N₂O. Consulte os fatores no resultado. Não ocorreu é uma declaração explícita.</AjudaContextual></span><ul>{registros.map((r, i) => <li key={r.id ?? i}>
+  return <><span className="mt-factor-heading"><span>Dados da queima</span><AjudaContextual sobre="consulta da queima">Este resumo mostra a situação da queima, a área atingida e a massa seca por hectare disponível antes de queimar. O mesmo registro fornece dados aos cálculos de biomassa queimada, nitrato e óxido nitroso (N₂O). Não ocorreu confirma a ausência de queima; um registro vazio continua sem informação. Os fatores usados ficam no resultado.</AjudaContextual></span><ul>{registros.map((r, i) => <li key={r.id ?? i}>
     {r.talhaoId ? inventario.revisao.contexto.talhoes.find(t => t.id === r.talhaoId)?.nome ?? "Talhão fora do contexto" : "Ciclo consolidado"}: {declaracoes[r.declaracao ?? "AUSENTE"]}
     {r.declaracao === "INFORMADO" && <> · {r.areaQueimadaHa?.valor || "Área pendente"} ha · {r.massaCombustivelKgHa?.valor || "Massa pendente"} kg/ha · {tiposResiduoQueima[r.tipoResiduo ?? ""] || "Resíduo pendente"} · {categoriasQueima[r.categoriaFatorEmissao ?? ""] || "Categoria pendente"}</>}
     {r.fonte && <details className="mt-reference-details"><summary>Ver referência da queima {i + 1}</summary><p>{r.fonte}</p></details>}

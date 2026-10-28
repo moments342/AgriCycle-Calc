@@ -54,7 +54,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   const catalogada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await expect(catalogada.getByLabel("N (%)", { exact: true })).toHaveCount(0);
   await catalogada.getByText("Composição do catálogo congelado", { exact: true }).click(); await expect(catalogada).toContainText("N 45%");
-  for (const [entrada, nome] of [[1, "Composição do fertilizante"], [4, "Origem do esterco"], [5, "Classificação de CO₂ fóssil"]] as const) {
+  for (const [entrada, nome] of [[1, "Composição do fertilizante"], [4, "Origem do esterco"]] as const) {
     const regiao = page.getByRole("region", { name: `Entrada ${entrada}`, exact: true });
     const ajuda = regiao.getByRole("button", { name: `Ajuda sobre ${nome}`, exact: true });
     await ajuda.tap(); await expect(regiao.getByRole("region", { name: `Ajuda: ${nome}`, exact: true })).toBeVisible(); await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
@@ -85,7 +85,8 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await expect(esterco.getByLabel("Densidade do esterco (kg/m³)", { exact: true })).toHaveCount(0);
   await esterco.getByLabel("N total do esterco (%)", { exact: true }).fill("5,2");
   const corretivo = page.getByRole("region", { name: "Entrada 5", exact: true });
-  await corretivo.getByLabel("Fonte de CO₂ fóssil da aplicação", { exact: true }).selectOption("CALCARIO_NAO_DOLOMITICO");
+  await corretivo.getByLabel("Tipo de corretivo", { exact: true }).selectOption("CALCARIO_NAO_DOLOMITICO");
+  await expect(corretivo.getByRole("region", { name: "Classificação de CO₂ fóssil", exact: true })).toHaveCount(0);
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("aplicacoes.png"), fullPage: true });
   await ajuda.tap(); await page.screenshot({ path: info.outputPath("aplicacoes-ajuda.png"), fullPage: true }); await ajuda.press("Escape");

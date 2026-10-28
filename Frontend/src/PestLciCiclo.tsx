@@ -16,7 +16,7 @@ const origem = (valor: string) => valor.startsWith("INICIAL") ? "distribuição 
 export function AjudaConsultaPestLci({ entradas }: { entradas: EntradaAgricola[] }) {
   const registros = entradas.flatMap(e => e.pestLci ?? []);
   if (!registros.length) return null;
-  return <><span className="mt-factor-heading"><span>Resultados externos PestLCI</span><AjudaContextual sobre="consulta dos resultados externos PestLCI">Resultados externos em kg/ha. O par inicial tem prioridade, inclusive com zero. Dose e produto não alteram os valores.</AjudaContextual></span>
+  return <><span className="mt-factor-heading"><span>Resultados externos PestLCI</span><AjudaContextual sobre="consulta dos resultados externos PestLCI">São quantidades de substância por hectare obtidas em uma execução externa do PestLCI. Distribuição inicial descreve os destinos logo após a aplicação; emissões secundárias descrevem os processos posteriores. O par inicial Solo do campo e Fora do campo tem prioridade, inclusive com zero. Dose e produto não recalculam os valores informados.</AjudaContextual></span>
     {registros.some(r => r.fonte) && <details className="mt-reference-details"><summary>Fontes dos resultados PestLCI</summary>{registros.filter(r => r.fonte).map(r => <p key={r.id}>{r.substancia}: {r.fonte}</p>)}</details>}</>;
 }
 
@@ -26,7 +26,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
   const registros = item.pestLci ?? [];
   const salvar = (registro: PestLciAgricola) => alterar({ ...item, pestLci: registros.map(r => r.id === registro.id ? registro : r) });
   return <section aria-label="Resultados externos PestLCI" className="mt-pestlci">
-    <h4>Resultados PestLCI <AjudaContextual sobre="resultados externos PestLCI">Informe os resultados externos em kg/ha da aplicação. Deixe vazio o que não souber; digite zero quando confirmado. O par inicial tem prioridade, inclusive com zero. Dose e produto não alteram os resultados.</AjudaContextual></h4>
+    <h4>Resultados PestLCI <AjudaContextual sobre="resultados externos PestLCI">Registre a substância do defensivo e sua versão de resultado externo; CAS é o identificador químico opcional. Os valores, em kg de substância por hectare, descrevem os destinos iniciais e os processos posteriores, como absorção foliar, água subterrânea e degradação. Deixe vazio o que não souber e use zero apenas quando confirmado. O par inicial inteiro, Solo do campo e Fora do campo, tem prioridade, inclusive com zero; os dois valores devem vir do mesmo grupo. Dose e produto não recalculam os resultados.</AjudaContextual></h4>
     {registros.map((r, i) => {
       const inicialCampo = temValor(r.inicial.FIELD_SOIL_SURFACE) || temValor(r.inicial.OFF_FIELD_SURFACE);
       const par = inicialCampo ? r.inicial : r.secundaria;
@@ -66,7 +66,7 @@ export function ResultadoPestLci({ resultado }: { resultado: PestLciResultadoCic
   const destinos: Record<string, string> = { FIELD_SOIL_SURFACE: "Solo agrícola", NATURAL_SOIL: "Solo natural", SURFACE_WATER: "Água superficial" };
   const fatores: Record<string, string> = { soilPh: "pH do solo", corg: "Carbono orgânico", agriculturalSoilFactor: "Fator de solo agropecuário" };
   const aplicacoes = [...new Set(resultado.aplicacoes.map(a => a.aplicacaoId))];
-  return <section aria-label="Consulta PestLCI" className="mt-pestlci"><span className="mt-factor-heading"><span>Interpretação dos resultados</span><AjudaContextual sobre="interpretação dos resultados PestLCI"><p>{resultado.aviso}</p></AjudaContextual></span>{resultado.aplicacoes.map(a => <section key={a.registroId}>
+  return <section aria-label="Consulta PestLCI" className="mt-pestlci"><span className="mt-factor-heading"><span>Interpretação dos resultados</span><AjudaContextual sobre="interpretação dos resultados PestLCI"><span>Os valores por hectare expressam a quantidade de substância na área de referência; os valores em kg representam o total dessa área e os valores por kg de produto relacionam o resultado à produção colhida. Os destinos indicam para onde a substância foi distribuída.</span><p>{resultado.aviso}</p></AjudaContextual></span>{resultado.aplicacoes.map(a => <section key={a.registroId}>
     <h4>{a.substancia} · Aplicação {aplicacoes.indexOf(a.aplicacaoId) + 1}{a.produto ? ` · ${a.produto}` : ""}</h4>
     <p>Área de referência: {numero(a.areaHa)} ha{a.talhaoId ? " · Recorte de Talhão" : " · Ciclo consolidado"}.</p>
     <p>Ar: <strong>{numero(a.ar.quantidadeKgHa)} kg/ha</strong> · {numero(a.ar.quantidadeKg)} kg no escopo · {numero(a.ar.quantidadeKgPorKgProduto)} kg/kg de produto.</p>

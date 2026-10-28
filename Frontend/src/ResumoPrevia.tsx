@@ -9,7 +9,7 @@ export function nomeProduto(dados: PreviaRevisao, codigo: string) {
 }
 export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nomesMotor: Record<string, string> }) {
   return <section aria-label={dados.revisao?.estado === "FINALIZADA" ? "Consolidação finalizada" : "Consolidação da prévia"}>
-    <div className="mt-factor-heading"><h3>Contribuições consolidadas</h3><AjudaContextual sobre="contribuições consolidadas">Os totais somam quantidades compatíveis. Os indicadores usam a área e a produção de cada cultura.</AjudaContextual></div>
+    <div className="mt-factor-heading"><h3>Contribuições consolidadas</h3><AjudaContextual sobre="contribuições consolidadas">Cada contribuição é uma quantidade de substância declarada ou calculada para um Ciclo. Os totais reúnem contribuições compatíveis em substância, destino, unidade, período e direção. Quantidade absoluta é o total; por hectare relaciona o resultado à área de atividade e por kg de produto relaciona à produção colhida de cada cultura.</AjudaContextual></div>
     {dados.revisao && <p>{dados.revisao.nome} · Revisão {dados.revisao.numero} · Versão {dados.revisaoVersao}</p>}
     {dados.contagens && <p>{dados.contagens.ciclosIncluidos} Ciclos e {dados.contagens.motoresIncluidos} cálculos incluídos nos totais.
       {" "}{dados.contagens.ciclosRASCUNHO} Ciclos em rascunho; {dados.contagens.motoresPENDENTE + dados.contagens.motoresBLOQUEADO} cálculos pendentes,

@@ -64,7 +64,25 @@
 .mt-entry > details > summary { padding: 12px 0; min-height: 44px; cursor: pointer; }
 .mt-entry > details > summary > span, .mt-entry > details > summary > small { display: block; margin-top: 4px; margin-left: 16px; color: var(--mt-muted); font-size: 13px; line-height: 1.5; }
 .mt-entry-fields { margin-top: 20px; }
-.mt-entry-actions { margin-top: 24px; }
+.mt-entry-quantity :is(input, select) { height: var(--mt-control-height); align-self: start; }
+.mt-entry-actions { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-top: 24px; }
+.mt-entry-order { display: grid; gap: 8px; }
+.mt-entry-order > span { color: var(--mt-muted); font-size: 13px; }
+.mt-entry-order > div { display: flex; gap: 8px; }
+.mt-entry-order button, .mt-entry-add button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.mt-entry-order svg, .mt-entry-add svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.mt-entry-remove { margin-left: auto; }
+.mt-app .mt-entry-remove > button { color: var(--mt-error-text); border-color: currentColor; background: var(--mt-surface); }
+.mt-app .mt-entry-remove > button:not(:disabled):hover { background: var(--mt-error-surface); }
+.mt-entry-add { margin: 24px 0; }
+.mt-app .mt-entry-quantity { grid-template-columns: minmax(0, 1fr); max-width: 480px; }
+@container cycle-content (max-width: 480px) {
+  .mt-entry-actions { align-items: center; }
+  .mt-entry-order { width: 100%; }
+  .mt-entry-order > div { display: grid; grid-template-columns: 1fr 1fr; }
+  .mt-entry-remove { margin-left: 0; }
+  .mt-entry-add > button { width: 100%; }
+}
 .mt-product-choice { margin-bottom: 24px; }
 .mt-product-selected, .mt-review-row { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
 .mt-product-selected p { margin: 8px 0 0; color: var(--mt-muted); }
@@ -185,7 +203,6 @@
 .mt-cycle-pending > p:last-of-type { max-width: 72ch; font-size: 14px; }
 .mt-cycle-pending ul { padding-left: 20px; }
 .mt-cycle-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; overflow-wrap: anywhere; }
-.mt-stage-copy { display: flex; align-items: end; gap: 12px; margin: 20px 0; flex-wrap: wrap; }
 .mt-application { margin-top: 22px; padding: 20px; background: var(--mt-surface-inset); border-radius: 10px; }
 .mt-application h4 { margin-top: 0; }
 .mt-application p, .mt-conclusion p { color: var(--mt-muted); line-height: 1.6; }

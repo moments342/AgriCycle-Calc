@@ -30,7 +30,7 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
     alterar({ ...documento, ocupacoes: tipo ? [...restantes, { cicloId: ciclo.id, talhaoId, tipo: tipo as TipoOcupacao }] : restantes });
   }
   const inativas = ocupacoes.filter(o => !compartilhados.some(c => chave(o) === chave({ cicloId: c.ciclo.id, talhaoId: c.talhaoId })));
-  return <section className="mt-area-distribution" aria-label="Ocupação simultânea"><div className="mt-factor-heading"><h3>Ocupação simultânea</h3><AjudaContextual sobre="ocupação simultânea">Cultivos sucessivos podem usar a mesma área. Se os períodos se sobrepõem, declare como a área é compartilhada. As datas inicial e final contam.</AjudaContextual></div>
+  return <section className="mt-area-distribution" aria-label="Ocupação simultânea"><div className="mt-factor-heading"><h3>Ocupação simultânea</h3><AjudaContextual sobre="ocupação simultânea">Indica como duas culturas ocupam a Fazenda ou o mesmo Talhão em datas coincidentes. Escolha Consórcio quando compartilham a mesma área ou Áreas separadas quando ocupam partes distintas. Cultivos sucessivos podem usar a mesma área em períodos diferentes. Os dias inicial e final contam para identificar a sobreposição.</AjudaContextual></div>
     <button disabled={carregando} onClick={() => void carregar()}>Atualizar Ciclos para conferência</button>
     {carregando && <p role="status">Consultando os Ciclos da Revisão…</p>}
     {erro && <p role="alert" className="mt-error">{erro}</p>}

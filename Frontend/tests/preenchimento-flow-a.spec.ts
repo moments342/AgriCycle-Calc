@@ -51,7 +51,10 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
   await expect(page.getByLabel("Cultura", { exact: true }).locator('option[value="maize"]')).toHaveText("Milho");
   await expect(page.getByLabel("Cultura", { exact: true }).locator('option[value="soybeans"]')).toHaveText("Soja");
   await expect(page.getByText("Produção total colhida no Ciclo", { exact: true })).toBeVisible();
-  await expect(page.getByText(/7.000 kg\/ha × 10 ha = 70.000 kg = 70 t/)).toBeVisible();
+  const ajudaProducao = page.getByRole("button", { name: "Ajuda sobre produção total colhida", exact: true });
+  await ajudaProducao.click();
+  await expect(page.getByRole("region", { name: "Ajuda: produção total colhida", exact: true })).toContainText("Se tiver produtividade por hectare, multiplique pela área.");
+  await ajudaProducao.press("Escape");
   await expect(page.getByLabel("Irrigação anual", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cultura e período", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Produção", exact: true })).toHaveCount(0);
@@ -67,7 +70,7 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
   await pendencias.locator("summary").click();
   await pendencias.getByRole("button", { name: "Corrigir Produção total colhida", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveAccessibleDescription(/Informe o total colhido.*kg\/ha/);
+  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveAccessibleDescription(/Produção total colhida em kg ou t/);
   await page.getByLabel("Produção colhida", { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("producao-total.png") });
   // Ampliação no computador; no celular mantemos a largura suportada de 390 px.
@@ -165,7 +168,7 @@ test("contexto fica no Inventário e parâmetros específicos retomam na seção
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
-  await page.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro de sequeiro");
+  await expect(page.getByLabel("Fonte da irrigação", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();

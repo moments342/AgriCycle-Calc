@@ -31,19 +31,21 @@ export function resolverChuva(c: ContextoInventario) {
   return r.erro && c.precipitacaoNecessaria ? decisao(c.precipitacaoNecessaria, "Dado da Revisão", "mm/ano") : r;
 }
 export function SoloNitrogenioResumo({ contexto, soloTalhao }: { contexto: ContextoInventario; soloTalhao?: Solo | null }) { return <>{camposSolo.map(c => { const d = resolverSolo(contexto,c,soloTalhao); return <p key={c}>{definicoes[c].nome}: {d.erro ? "pendente" : formatarDecimal(d.valor)} {d.unidade} · {d.origem}{d.erro && ` · ${d.erro}`}</p>; })}</>; }
-export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = false, nome = "da Revisão", somenteLeitura = false }: { contexto: ContextoInventario; solo?: Solo | null; alterar: (s: Solo) => void; talhao?: boolean; nome?: string; somenteLeitura?: boolean }) {
+export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = false, nome = "da Revisão", somenteLeitura = false, personalizacaoAberta }: { contexto: ContextoInventario; solo?: Solo | null; alterar: (s: Solo) => void; talhao?: boolean; nome?: string; somenteLeitura?: boolean; personalizacaoAberta?: boolean }) {
   const modo = modoSolo(solo), valores = solo ?? {};
   function mudar(p: Partial<PersonalizacaoFatores>) { alterar({ ...valores, personalizacaoNitrogenio: { ...modo, camposConvertidos: [...camposSolo], ...p } }); }
+  if (personalizacaoAberta === false && !camposSolo.some(campo => !(modo.ativo && modo.campos.includes(campo)) && resolverSolo(talhao ? contexto : { ...contexto, solo: null }, campo).erro)) return null;
   return <section className="mt-factor-block mt-area-distribution" aria-label={`Solo e nitrogênio ${nome}`}>
-    <div className="mt-factor-heading"><strong>Solo e nitrogênio {nome}</strong><AjudaContextual sobre={`Solo e nitrogênio ${nome}`}>Dados por Talhão usam seu contexto; dados consolidados usam a Revisão. Zero é válido; vazio fica pendente. Informe carbono em t C/ha, na camada de 0–30 cm. Desligar guarda seus ajustes.</AjudaContextual></div>
-    {!somenteLeitura && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
+    <div className="mt-factor-heading"><strong>Solo e nitrogênio {nome}</strong><AjudaContextual sobre={`Solo e nitrogênio ${nome}`}>O teor de argila é a porcentagem de partículas de argila no solo, de 0 a 100%. O carbono orgânico é o estoque de carbono na camada de 0–30 cm, em toneladas de C por hectare. Esses dados entram nos cálculos de nitrogênio. Dados por Talhão usam seu contexto; dados consolidados usam a Revisão. Zero é um valor declarado; vazio mantém a pendência. Desligar guarda os ajustes.</AjudaContextual></div>
+    {!somenteLeitura && personalizacaoAberta === undefined && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {camposSolo.map(campo => {
       const d = definicoes[campo], selecionado = modo.ativo && modo.campos.includes(campo);
       const herdada = resolverSolo(talhao ? contexto : { ...contexto, solo: null }, campo);
       const necessario = !selecionado && !!herdada.erro;
       const efetivo = resolverSolo(talhao ? contexto : { ...contexto, solo: valores }, campo, talhao ? valores : undefined);
+      if (personalizacaoAberta === false && !necessario) return null;
       return <div key={campo}>
-        {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(campo)} onChange={e => mudar({ campos: e.target.checked ? [...new Set([...modo.campos,campo])] : modo.campos.filter(c => c !== campo) })} />Personalizar {d.nome.toLocaleLowerCase()}</label>}
+        {!somenteLeitura && (personalizacaoAberta ?? modo.ativo) && <label className="mt-check"><input type="checkbox" checked={personalizacaoAberta === undefined ? modo.campos.includes(campo) : selecionado} onChange={e => mudar({ ...(personalizacaoAberta !== undefined && e.target.checked ? { ativo: true } : {}), campos: e.target.checked ? [...new Set([...(modo.ativo ? modo.campos : []),campo])] : modo.campos.filter(c => c !== campo) })} />Personalizar {d.nome.toLocaleLowerCase()}</label>}
         {!somenteLeitura && (selecionado || necessario) && <>
           {necessario && <p role="status">Não há referência válida de {d.nome.toLocaleLowerCase()}. Informe o dado necessário.</p>}
           <CampoDecimal nome={`${d.nome}${necessario ? " necessário" : ""}`} campo={campo} unidade={d.unidade} valor={(necessario ? valores.dadosNecessarios?.[campo] : valores[campo])?.valor ?? ""} maximo={d.maximo} pendente recolherInstrucao alterar={valor => {
@@ -58,14 +60,15 @@ export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = f
     })}
   </section>;
 }
-export function PrecipitacaoFatores({ contexto, alterar, somenteLeitura = false }: { contexto: ContextoInventario; alterar: (c: ContextoInventario) => void; somenteLeitura?: boolean }) {
+export function PrecipitacaoFatores({ contexto, alterar, somenteLeitura = false, personalizacaoAberta }: { contexto: ContextoInventario; alterar: (c: ContextoInventario) => void; somenteLeitura?: boolean; personalizacaoAberta?: boolean }) {
   const modo=modoChuva(contexto), selecionado=modo.ativo&&modo.campos.includes("precipitacao");
   const ref=resolverChuva({...contexto, precipitacao:null, precipitacaoNecessaria:undefined,personalizacaoPrecipitacao:{ativo:false,campos:[]}});
   const necessario=!selecionado&&!!ref.erro, efetivo=resolverChuva(contexto);
   function mudar(p:Partial<PersonalizacaoFatores>){alterar({...contexto,personalizacaoPrecipitacao:{...modo,camposConvertidos:["precipitacao"],...p}});}
-  return <section className="mt-factor-block mt-area-distribution" aria-label="Precipitação da Revisão"><div className="mt-factor-heading"><strong>Precipitação anual</strong>{(modo.ativo || necessario) && <AjudaContextual sobre="Precipitação anual">Informe chuva em mm/ano. A referência regional é automática. Se não houver referência, preencha o dado necessário. Desligar guarda seu ajuste.</AjudaContextual>}</div>
-    {!somenteLeitura&&<label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e=>mudar({ativo:e.target.checked})}/>Usar fatores personalizados</label>}
-    {!somenteLeitura&&modo.ativo&&<label className="mt-check"><input type="checkbox" checked={modo.campos.includes("precipitacao")} onChange={e=>mudar({campos:e.target.checked?["precipitacao"]:[]})}/>Personalizar precipitação</label>}
+  if (personalizacaoAberta === false && !necessario) return null;
+  return <section className="mt-factor-block mt-area-distribution" aria-label="Precipitação da Revisão"><div className="mt-factor-heading"><strong>Precipitação anual</strong>{(modo.ativo || necessario) && <AjudaContextual sobre="Precipitação anual">É a quantidade de chuva acumulada em um ano, em milímetros, usada para estimar as perdas de nitrogênio pela água. Por exemplo, 1.200 mm/ano representa a chuva anual, não apenas a do período do Ciclo. A referência regional é automática; personalize com o dado da área ou preencha o campo necessário quando não houver referência. Desligar guarda seu ajuste.</AjudaContextual>}</div>
+    {!somenteLeitura&&personalizacaoAberta===undefined&&<label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e=>mudar({ativo:e.target.checked})}/>Usar fatores personalizados</label>}
+    {!somenteLeitura&&(personalizacaoAberta??modo.ativo)&&<label className="mt-check"><input type="checkbox" checked={personalizacaoAberta===undefined?modo.campos.includes("precipitacao"):selecionado} onChange={e=>mudar({...(personalizacaoAberta!==undefined&&e.target.checked?{ativo:true}:{}),campos:e.target.checked?["precipitacao"]:[]})}/>Personalizar precipitação</label>}
     {!somenteLeitura&&(selecionado||necessario)&&<>{necessario&&<p role="status">Sem referência válida de precipitação. Informe o dado necessário.</p>}<CampoDecimal nome={`Precipitação anual${necessario?" necessária":""}`} campo="precipitacao" valor={(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao)?.valor??""} unidade="mm/ano" pendente recolherInstrucao alterar={valor=>alterar({...contexto,[necessario?"precipitacaoNecessaria":"precipitacao"]:{...(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao),valor,unidade:"mm/ano"},personalizacaoPrecipitacao:{...modo,camposConvertidos:["precipitacao"]}})}/>{selecionado&&<button type="button" onClick={()=>mudar({campos:[]})}>Voltar ao automático</button>}</>}
     <p>Precipitação efetiva: {efetivo.erro?"pendente":formatarDecimal(efetivo.valor)} mm/ano · {efetivo.origem}{efetivo.erro&&` · ${efetivo.erro}`}</p>
     {contexto.precipitacao&&<details><summary>Ajuste guardado de precipitação</summary><p>{contexto.precipitacao.valor||"Não informado"} {contexto.precipitacao.unidade}</p>{contexto.precipitacao.fonte&&<p>Registro histórico: {contexto.precipitacao.fonte}</p>}</details>}

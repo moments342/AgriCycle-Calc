@@ -71,7 +71,6 @@ async function preencherContextoCiclo(page: Page) {
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
-  await page.getByLabel("Fonte dos dados da queima", { exact: true }).fill("Registro de queima do Ciclo");
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   return contexto;
 }
@@ -249,7 +248,6 @@ test("preserva pH selecionado vazio como pendência ao criar a Revisão", async 
   await page.getByLabel("pH do solo", { exact: true }).fill("6,2");
   await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
   const soloNitrogenio = page.getByRole("region", { name:"Solo e nitrogênio da Revisão", exact:true });
-  await soloNitrogenio.getByRole("checkbox", {name:"Usar fatores personalizados",exact:true}).check();
   await soloNitrogenio.getByRole("checkbox", {name:"Personalizar carbono orgânico do solo (0–30 cm)",exact:true}).check();
   await soloNitrogenio.getByLabel("Carbono orgânico do solo (0–30 cm)", { exact: true }).fill("40");
   await page.getByLabel("pH do solo", { exact: true }).fill("");
