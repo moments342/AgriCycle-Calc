@@ -3,6 +3,7 @@
 *.xlsx
 /P0.2/
 /CONTEXT.md
+/obsidian/
 
 # Segredos e configuracoes locais
 .env
@@ -52,3 +53,16 @@ temp/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Estado local de ferramentas, checkouts e arquivos de trabalho
+/.codex/
+/.impeccable/
+/.scratch/
+/.worktrees/
+
+# Capturas e evidencias geradas (preservadas apenas no disco local)
+/prints-agricycle-*/
+/AgriCycle-prints-*.zip
+/docs/auditorias/evidencias-*/
+/docs/implementacao/evidencias-*/
+/prototype-front-*/preview-*.png
