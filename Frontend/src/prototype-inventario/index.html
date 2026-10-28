@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AgriCycle · Protótipo do Inventário</title>
+  <link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+  <!-- PROTÓTIPO DESCARTÁVEL. Três estruturas da mesma página, via ?variant=A|B|C.
+       Pergunta: qual hierarquia ajuda a começar e retomar os Ciclos sem dispersar as ações?
+       Réplica isolada do ambiente; não importada pela aplicação e sem chamadas à API. -->
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="app-header">
+    <button class="brand" data-action="home" aria-label="AgriCycle, Meu trabalho"><img src="agricycle-logo.svg" alt="AgriCycle" width="151" height="44"></button>
+    <nav class="global-nav" aria-label="Navegação principal"><button data-action="home">Meu trabalho</button><button data-action="previous">Cálculos anteriores</button></nav>
+    <div class="account"><span class="avatar" aria-hidden="true">G</span><span><strong>Gabriel</strong><small>Assistente técnico</small></span><button class="text-button" data-action="session">Sair</button></div>
+  </header>
+  <main id="conteudo" tabindex="-1"></main>
+  <aside class="prototype-bar" aria-label="Controles do protótipo">
+    <div class="variant-controls">
+      <button id="previous-variant" class="round" aria-label="Design anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+      <label class="variant-choice"><span>Protótipo · escolha o layout</span><select id="variant" aria-label="Variação de design"><option value="A">A · Área de trabalho</option><option value="B">B · Navegação lateral</option><option value="C">C · Percurso guiado</option></select></label>
+      <button id="next-variant" class="round" aria-label="Próximo design"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+    </div>
+    <label class="scenario-choice"><span>Cenário</span><select id="scenario"><option value="empty">Sem Ciclos</option><option value="filled">Com Ciclos</option></select></label>
+    <details class="state-inspector"><summary>Estado da demonstração</summary><div><strong>Dados de exemplo · sem salvamento</strong><p id="design-rationale"></p><pre id="prototype-state"></pre></div></details>
+  </aside>
+  <dialog id="prototype-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <script src="prototype.js"></script>
+</body>
+</html>

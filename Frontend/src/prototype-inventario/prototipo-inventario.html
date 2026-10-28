@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AgriCycle · Protótipo do Inventário</title>
+  <style>
+:root {
+  --ink: #17382f; --muted: #536c61; --green: #1d6b54; --dark: #123e32;
+  --line: #dce5dd; --surface: #fff; --page: #f3f6f1; --tint: #eaf2e9;
+  --amber: #80571c; --amber-bg: #f8efd9; --focus: #165dbe;
+  font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--page);
+  font-synthesis: none; font-size: 15px; line-height: 1.5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+::selection { background: #cbe3cb; color: var(--dark); }
+button, input, select { font: inherit; color: inherit; }
+button, a, summary, select { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button, select, input { border-radius: 7px; }
+button { min-height: 44px; border: 1px solid #a1b3a7; padding: 10px 16px; background: var(--surface); font-size: 13px; font-weight: 600; line-height: 1.4; }
+button:hover { background: var(--tint); }
+button:disabled { opacity: .6; cursor: default; }
+button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+button.primary:hover { background: var(--dark); border-color: var(--dark); }
+button.inverse { background: #edf3dc; color: #173b2e; border-color: #edf3dc; }
+button.inverse:hover { background: #fff; border-color: #fff; }
+button.text-button { border-color: transparent; background: transparent; padding-inline: 10px; }
+button.text-button:hover { background: var(--tint); }
+button.icon-button { width: 44px; padding: 10px; }
+svg { width: 20px; height: 20px; flex-shrink: 0; vertical-align: middle; }
+button:has(> svg), .inline-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+:is(button, a, input, select, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+input { caret-color: var(--green); }
+a { color: var(--green); text-underline-offset: 4px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-family: Georgia, serif; font-size: 38px; font-weight: 400; line-height: 1.2; letter-spacing: -.7px; text-wrap: balance; }
+h2 { font-size: 20px; line-height: 1.3; font-weight: 650; }
+h3 { font-size: 16px; font-weight: 650; line-height: 1.35; }
+p { max-width: 70ch; }
+small, .small { font-size: 12px; }
+.muted { color: var(--muted); }
+.app-header { min-height: 78px; background: #fff; display: flex; align-items: center; gap: 38px; padding: 12px max(24px, calc((100vw - 1320px) / 2)); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.brand:hover { background: transparent; }
+.brand img { display: block; width: 151px; height: 44px; }
+.global-nav { display: flex; gap: 24px; }
+.global-nav button { padding: 8px 0; border: 0; border-radius: 0; background: transparent; font-size: 13px; }
+.global-nav button:first-child { color: var(--green); }
+.account { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+.account strong { font-size: 12px; display: block; font-weight: 650; }
+.account small { display: block; color: var(--muted); font-size: 11px; }
+.avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); font-size: 12px; }
+main { max-width: 1296px; margin: auto; padding: 30px 28px 150px; }
+.breadcrumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 25px; font-size: 12px; color: var(--muted); }
+.breadcrumbs button { font-size: 12px; font-weight: 400; border: 0; min-height: 28px; padding: 0 3px; background: transparent; }
+.breadcrumbs svg { width: 12px; height: 12px; color: #748b7e; }
+.breadcrumbs > span:last-child { color: var(--ink); }
+.page-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.page-heading .title-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.page-actions { display: flex; align-items: center; gap: 10px; }
+.badge { display: inline-flex; gap: 7px; align-items: center; padding: 4px 10px; border-radius: 5px; font-size: 11px; line-height: 1.5; background: var(--amber-bg); color: var(--amber); font-weight: 650; white-space: nowrap; }
+.badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.badge.green { background: var(--tint); color: var(--green); }
+.actions-menu { position: relative; }
+.actions-menu > summary { width: 44px; height: 44px; border: 1px solid #a1b3a7; border-radius: 7px; display: grid; place-items: center; cursor: pointer; background: #fff; list-style: none; }
+.actions-menu > summary::-webkit-details-marker { display: none; }
+.actions-menu[open] > div { display: flex; flex-direction: column; width: 225px; position: absolute; right: 0; top: 52px; z-index: 8; padding: 7px; background: #fff; box-shadow: 0 12px 32px #123e3226; border-radius: 10px; }
+.actions-menu button { text-align: left; border: 0; background: transparent; font-weight: 400; }
+.actions-menu button:hover { background: var(--tint); }
+.actions-menu button:last-child { color: #963c2c; }
+.tabs { margin-top: 30px; margin-bottom: 30px; border-bottom: 1px solid #cdd9ce; display: flex; gap: 28px; overflow-x: auto; scrollbar-color: #9aae9f transparent; scrollbar-width: thin; }
+.tabs button { position: relative; white-space: nowrap; border: 0; border-radius: 0; padding: 13px 0 14px; background: transparent; color: var(--muted); font-weight: 500; }
+.tabs button[aria-current="page"] { color: var(--green); font-weight: 700; }
+.tabs button[aria-current="page"]::after { position: absolute; content: ""; height: 3px; inset: auto 0 -1px; background: var(--green); }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 23px; }
+.section-heading p { margin-top: 5px; color: var(--muted); font-size: 13px; }
+.section-heading .text-button { font-weight: 500; }
+.revision-line { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.revision-line strong { color: var(--ink); font-weight: 650; }
+.revision-line button { margin-left: auto; }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 35px; }
+.workspace-grid > *, .side-layout > *, .guide-grid > * { min-width: 0; }
+.paper { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.empty-workspace { min-height: 382px; padding: 43px 44px 32px; display: flex; flex-direction: column; align-items: flex-start; }
+.empty-symbol { display: grid; place-items: center; width: 48px; height: 48px; color: var(--green); background: #eef4ea; border-radius: 12px; margin-bottom: 23px; }
+.empty-symbol svg { width: 25px; height: 25px; }
+.empty-workspace h3 { font: 400 30px/1.22 Georgia, serif; letter-spacing: -.4px; max-width: 410px; text-wrap: balance; }
+.empty-workspace p { margin-top: 14px; color: var(--muted); font-size: 14px; max-width: 470px; }
+.empty-workspace > button { margin-top: 25px; }
+.process-hint { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-top: 35px; padding-top: 20px; border-top: 1px solid var(--line); width: 100%; color: var(--muted); font-size: 11px; }
+.process-hint svg { width: 11px; height: 11px; }
+.context-note { padding-top: 4px; }
+.context-note h3 { font-size: 14px; margin-bottom: 18px; }
+dl { margin: 0; }
+.context-note dl > div { margin-bottom: 16px; }
+dt { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+dd { margin: 0; font-size: 13px; }
+.context-note .revision-note { padding-top: 21px; margin-top: 23px; border-top: 1px solid #cfdccf; }
+.revision-note p { color: var(--muted); font-size: 12px; margin: 10px 0; }
+.revision-note .text-button { padding-left: 0; color: var(--green); }
+.revision-note .text-button:hover { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
+.cycle-list { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 0 25px; }
+.cycle-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 15px; align-items: center; padding: 25px 0; }
+.cycle-row + .cycle-row { border-top: 1px solid var(--line); }
+.cycle-mark { width: 38px; height: 42px; border-radius: 6px; display: grid; place-items: center; background: var(--tint); color: var(--green); }
+.cycle-row h3 { font-size: 15px; margin-bottom: 4px; }
+.cycle-row p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.cycle-row .badge { font-size: 10px; margin-top: 9px; }
+.list-foot { margin-top: 15px; font-size: 12px; color: var(--muted); }
+.layout-b { max-width: 1320px; }
+.side-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; min-height: 590px; overflow: hidden; }
+.inventory-sidebar { background: #eaf0e7; padding: 28px 18px 20px; display: flex; flex-direction: column; border-right: 1px solid #d6e1d2; }
+.sidebar-id { padding: 0 12px 22px; border-bottom: 1px solid #cbd8c7; margin-bottom: 17px; }
+.sidebar-id strong { display: block; font: 400 19px/1.35 Georgia, serif; }
+.sidebar-id span { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; }
+.side-nav { display: grid; gap: 5px; }
+.side-nav button { display: flex; align-items: center; gap: 11px; border: 0; background: transparent; text-align: left; padding: 13px 12px; font-weight: 500; }
+.side-nav button[aria-current="page"] { background: #fff; color: var(--green); font-weight: 700; }
+.side-nav svg { width: 18px; height: 18px; }
+.sidebar-foot { border-top: 1px solid #cbd8c7; margin-top: auto; padding: 22px 11px 0; }
+.sidebar-foot button { padding-left: 0; font-size: 12px; }
+.sidebar-foot p { margin-top: 7px; font-size: 11px; color: var(--muted); }
+.side-content { padding: 30px 36px; }
+.side-content h1 { font-size: 32px; }
+.side-content .title-meta { margin-top: 9px; }
+.side-content .section-heading { margin-top: 35px; }
+.table-frame { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.table-labels { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 13px 0; color: var(--muted); font-size: 11px; border-bottom: 1px solid #e7eee4; }
+.empty-table { text-align: center; min-height: 253px; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 35px 22px; }
+.empty-table .empty-symbol { margin-bottom: 18px; background: transparent; border: 1px solid var(--line); }
+.empty-table h3 { font: 400 25px/1.3 Georgia, serif; }
+.empty-table p { color: var(--muted); font-size: 13px; max-width: 390px; margin-top: 9px; }
+.side-content .cycle-list { border: 0; padding: 0; }
+.side-content .cycle-row { padding: 22px 0; }
+.quiet-review { margin-top: 25px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.quiet-review p { color: var(--muted); font-size: 12px; }
+.quiet-review strong { font-size: 12px; font-weight: 650; display: block; margin-bottom: 5px; }
+.quiet-review button { font-size: 12px; white-space: nowrap; }
+.layout-c h1 { font-size: 36px; }
+.journey { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #cfdbd0; margin: 32px 0 0; }
+.journey button { display: flex; align-items: center; text-align: left; gap: 13px; background: transparent; border: 0; padding: 17px 10px 17px 0; border-radius: 0; position: relative; }
+.journey button[aria-current="page"]::after { content: ""; position: absolute; height: 3px; background: var(--green); inset: auto 14px -1px 0; }
+.step-index { display: grid; place-items: center; width: 31px; height: 31px; flex-shrink: 0; border-radius: 50%; border: 1px solid #a1b5a2; color: var(--muted); font-weight: 400; font-size: 13px; }
+.journey button[aria-current="page"] .step-index { background: var(--green); color: #fff; border-color: var(--green); }
+.journey .step-index.complete { background: #e2ecd8; border-color: #e2ecd8; color: var(--green); }
+.journey strong { display: block; font-size: 13px; font-weight: 650; }
+.journey small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 3px; }
+.guide-utils { display: flex; gap: 16px; justify-content: flex-end; padding: 8px 0 18px; }
+.guide-utils button { font-size: 11px; min-height: 32px; padding: 3px 4px; }
+.guide-utils button[aria-current="page"] { font-weight: 750; text-decoration: underline; }
+.guide-grid { display: grid; grid-template-columns: .9fr 1.3fr; gap: 38px; }
+.guide-callout { background: #194f3c; color: #f6f7e9; padding: 36px; border-radius: 12px; min-height: 365px; display: flex; flex-direction: column; align-items: flex-start; }
+.guide-callout h2 { font: 400 36px/1.15 Georgia, serif; letter-spacing: -.6px; max-width: 340px; text-wrap: balance; }
+.guide-callout p { color: #d4e3d0; margin-top: 16px; font-size: 13px; max-width: 320px; }
+.guide-callout button { margin-top: 27px; }
+.guide-callout .callout-foot { margin-top: auto; padding-top: 27px; font-size: 11px; color: #d4e3d0; display: flex; align-items: center; gap: 8px; }
+.guide-callout .callout-foot svg { width: 15px; height: 15px; }
+.guide-ledger { padding-top: 2px; }
+.guide-ledger .section-heading { margin-bottom: 10px; }
+.guide-ledger .section-heading h2 { font-size: 17px; }
+.ledger-empty { border-top: 1px solid #cfdccf; padding-top: 27px; }
+.ledger-empty > p { margin-top: 7px; font-size: 13px; color: var(--muted); }
+.cycle-outline { margin: 28px 0 0; padding: 0; list-style: none; counter-reset: cycle; }
+.cycle-outline li { counter-increment: cycle; padding: 12px 0; display: grid; grid-template-columns: 20px 1fr; gap: 7px; border-bottom: 1px solid #e1e8dd; font-size: 13px; }
+.cycle-outline li::before { content: counter(cycle); color: #66846b; font-size: 11px; padding-top: 2px; }
+.cycle-outline small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.guide-ledger .cycle-list { border: 0; background: transparent; padding: 0; border-radius: 0; }
+.guide-ledger .cycle-row { gap: 11px; }
+.guide-ledger .cycle-row > button { font-size: 12px; padding: 8px; }
+.guide-bottom { margin-top: 28px; padding-top: 20px; border-top: 1px solid #cfdccf; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.guide-bottom p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.guide-bottom button { font-size: 12px; }
+.generic-section { padding: 31px 35px; min-height: 340px; }
+.generic-section h2 { margin-bottom: 17px; }
+.generic-section p { color: var(--muted); font-size: 14px; margin-bottom: 17px; }
+.generic-section .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
+.generic-section .facts dd { font-size: 15px; }
+.generic-section .facts dt { font-size: 12px; }
+.generic-section .plain-notice { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 25px; }
+.generic-section .mini-link { margin-top: 20px; }
+.prototype-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; align-items: center; gap: 17px; background: #15392f; color: #f6faee; border-radius: 14px; padding: 10px 13px; z-index: 20; box-shadow: 0 8px 28px #0b281f3d; }
+.variant-controls { display: flex; align-items: center; gap: 9px; }
+.prototype-bar .round { display: grid; place-items: center; width: 36px; min-height: 36px; padding: 5px; border: 1px solid #6c8c7e; border-radius: 50%; background: transparent; color: #fff; }
+.prototype-bar .round:hover { background: #325e4d; }
+.variant-choice, .scenario-choice { display: flex; flex-direction: column; gap: 1px; }
+.variant-choice > span, .scenario-choice > span { font-size: 10px; color: #c9dccd; }
+.prototype-bar select { background: transparent; color: #f7faee; border: 0; padding: 0 20px 0 0; min-height: 27px; cursor: pointer; font-size: 13px; font-weight: 600; max-width: 205px; }
+.prototype-bar option { color: var(--ink); background: #fff; }
+.scenario-choice { padding-left: 17px; border-left: 1px solid #537462; }
+.state-inspector > summary { font-size: 10px; max-width: 85px; cursor: pointer; line-height: 1.45; color: #d3e6d6; }
+.state-inspector > div { position: absolute; bottom: calc(100% + 10px); right: 0; width: min(465px, calc(100vw - 24px)); max-height: 55vh; overflow: auto; padding: 19px; border-radius: 10px; background: #fff; color: var(--ink); box-shadow: 0 10px 28px #123e3230; }
+.state-inspector strong { font-size: 12px; }
+.state-inspector p { font-size: 12px; margin: 9px 0; }
+.state-inspector pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.skip-link { position: fixed; top: -60px; left: 20px; z-index: 60; background: #fff; padding: 10px 15px; }
+.skip-link:focus { top: 10px; }
+dialog { border: 0; border-radius: 14px; padding: 30px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; color: var(--ink); }
+dialog::backdrop { background: #103b315e; }
+dialog h2 { font: 400 27px/1.2 Georgia, serif; margin-bottom: 13px; }
+dialog p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+dialog .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
+dialog label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; margin-bottom: 16px; }
+dialog input, dialog select { width: 100%; border: 1px solid #99af9c; min-height: 44px; padding: 9px 12px; background: #fbfcf9; font-size: 15px; font-weight: 400; }
+dialog .date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+dialog ul { padding-left: 18px; color: var(--muted); font-size: 13px; }
+dialog li { margin-block: 9px; }
+@media (max-width: 1080px) {
+  .app-header { padding-inline: 24px; gap: 24px; }
+  .global-nav { gap: 20px; }
+  .workspace-grid { gap: 25px; grid-template-columns: minmax(0, 1fr) 222px; }
+  .side-layout { grid-template-columns: 205px minmax(0, 1fr); }
+  .side-content { padding: 27px; }
+  .guide-grid { gap: 25px; }
+  .guide-callout { padding: 30px; }
+  .guide-callout h2 { font-size: 32px; }
+}
+@media (max-width: 800px) {
+  .app-header { gap: 14px; }
+  .global-nav { gap: 15px; }
+  .global-nav button { font-size: 11px; }
+  .account .avatar { display: none; }
+  .account { gap: 5px; }
+  .account .text-button { padding-inline: 6px; }
+  main { padding: 22px 22px 160px; }
+  .page-heading { align-items: flex-start; }
+  .page-actions > button { font-size: 12px; padding-inline: 10px; }
+  .workspace-grid { grid-template-columns: 1fr; }
+  .context-note { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .context-note h3 { grid-column: 1 / -1; margin-bottom: 5px; }
+  .context-note .revision-note { border-top: 0; margin-top: 0; padding-top: 0; }
+  .tabs { gap: 22px; }
+  .side-layout { display: block; }
+  .inventory-sidebar { border-right: 0; border-bottom: 1px solid #d6e1d2; padding: 14px 18px; }
+  .sidebar-id, .sidebar-foot { display: none; }
+  .side-nav { display: flex; overflow: auto; gap: 6px; }
+  .side-nav button { white-space: nowrap; padding: 10px; min-height: 40px; font-size: 12px; }
+  .side-nav svg { display: none; }
+  .guide-grid { grid-template-columns: .9fr 1.1fr; gap: 22px; }
+  .guide-callout { padding: 25px; }
+  .guide-callout h2 { font-size: 29px; }
+  .guide-ledger .cycle-row { grid-template-columns: 1fr auto; }
+  .guide-ledger .cycle-mark { display: none; }
+}
+@media (max-width: 600px) {
+  .app-header { min-height: 66px; padding: 8px 18px; }
+  .brand img { width: 132px; height: 39px; }
+  .global-nav { display: none; }
+  .account > span:not(.avatar) { display: none; }
+  .account .text-button { padding: 10px; }
+  main { padding: 20px 18px 167px; }
+  h1 { font-size: 31px; }
+  .breadcrumbs { margin-bottom: 21px; gap: 5px; font-size: 11px; }
+  .breadcrumbs button { font-size: 11px; }
+  .breadcrumbs > :last-child, .breadcrumbs > svg:last-of-type { display: none; }
+  .page-heading { gap: 13px; flex-wrap: wrap; }
+  .page-heading > div:first-child { flex: 1; min-width: 180px; }
+  .page-actions { gap: 3px; }
+  .page-actions > button { font-size: 0; width: 42px; padding: 10px; }
+  .page-actions > button svg { width: 19px; height: 19px; }
+  .page-heading .title-meta { gap: 7px; font-size: 11px; margin-top: 10px; }
+  .tabs { margin-top: 22px; margin-bottom: 23px; gap: 21px; }
+  .tabs button { font-size: 12px; }
+  .section-heading { margin-bottom: 19px; gap: 10px; }
+  h2 { font-size: 18px; }
+  .section-heading p { font-size: 12px; }
+  .section-heading > button { padding-inline: 9px; white-space: nowrap; font-size: 12px; }
+  .empty-workspace { min-height: 365px; padding: 28px 25px 24px; }
+  .empty-workspace h3 { font-size: 27px; }
+  .empty-workspace p { font-size: 13px; }
+  .process-hint { font-size: 10px; line-height: 1.8; gap: 5px; margin-top: 28px; }
+  .context-note { grid-template-columns: 1fr; margin-top: 0; }
+  .context-note dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .context-note .revision-note { border-top: 1px solid var(--line); padding-top: 16px; }
+  .cycle-list { padding: 0 18px; }
+  .cycle-row { grid-template-columns: 1fr; gap: 13px; padding-block: 21px; }
+  .cycle-row .cycle-mark { display: none; }
+  .cycle-row button { justify-self: start; }
+  .side-content { padding: 23px 20px; }
+  .side-content h1 { font-size: 28px; }
+  .side-content .page-heading > div:first-child { min-width: 150px; }
+  .side-content .section-heading { margin-top: 28px; align-items: flex-start; }
+  .side-content .section-heading h2 { font-size: 17px; }
+  .side-content .section-heading button { font-size: 11px; padding: 10px 8px; }
+  .table-labels { grid-template-columns: 1fr 1fr; }
+  .table-labels > :last-child { display: none; }
+  .empty-table { padding-inline: 4px; min-height: 265px; }
+  .empty-table h3 { font-size: 24px; }
+  .quiet-review { flex-direction: column; align-items: flex-start; }
+  .layout-c h1 { font-size: 31px; }
+  .journey { margin-top: 26px; }
+  .journey button { align-items: flex-start; gap: 8px; padding-block: 14px; }
+  .step-index { width: 25px; height: 25px; font-size: 11px; }
+  .journey strong { font-size: 11px; padding-top: 4px; }
+  .journey small { display: none; }
+  .guide-utils { padding-bottom: 18px; }
+  .guide-grid { display: flex; flex-direction: column; gap: 30px; }
+  .guide-callout { padding: 30px 28px 25px; min-height: 307px; }
+  .guide-callout h2 { font-size: 33px; max-width: 280px; }
+  .guide-callout p { font-size: 13px; }
+  .guide-callout .callout-foot { margin-top: 7px; padding-top: 20px; }
+  .guide-ledger .cycle-row { grid-template-columns: 1fr auto; }
+  .guide-ledger .cycle-row > button { justify-self: end; }
+  .cycle-outline { margin-top: 18px; }
+  .guide-bottom { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .generic-section { padding: 27px 23px; }
+  .generic-section .facts { grid-template-columns: 1fr; gap: 19px; }
+  .prototype-bar { bottom: 10px; width: calc(100vw - 20px); display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 11px; border-radius: 12px; }
+  .variant-controls { grid-column: 1 / -1; justify-content: space-between; gap: 8px; }
+  .variant-choice { flex: 1; }
+  .prototype-bar .round { width: 32px; min-height: 32px; }
+  .variant-choice > span { font-size: 9px; }
+  .prototype-bar select { min-height: 25px; font-size: 12px; }
+  .scenario-choice { display: flex; flex-direction: row; align-items: center; gap: 8px; border-left: 0; border-top: 1px solid #537462; padding: 7px 0 0; }
+  .scenario-choice > span { font-size: 10px; }
+  .state-inspector { padding-top: 7px; border-top: 1px solid #537462; }
+  .state-inspector > summary { max-width: 110px; font-size: 9px; }
+  .state-inspector > div { right: 0; }
+  dialog { padding: 24px; }
+  dialog .date-pair { grid-template-columns: 1fr; gap: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { #conteudo { animation: appear .28s ease-out; } @keyframes appear { from { opacity: .45; } to { opacity: 1; } } }
+@media print { .prototype-bar, .app-header, .page-actions, dialog { display: none; } main { padding: 0; } }
+
+</style>
+</head>
+<body>
+  <!-- PROTÓTIPO DESCARTÁVEL. Três estruturas da mesma página, via ?variant=A|B|C.
+       Pergunta: qual hierarquia ajuda a começar e retomar os Ciclos sem dispersar as ações?
+       Réplica isolada do ambiente; não importada pela aplicação e sem chamadas à API. -->
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="app-header">
+    <button class="brand" data-action="home" aria-label="AgriCycle, Meu trabalho"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzU5IiBoZWlnaHQ9IjEwNCIgdmlld0JveD0iMCAwIDM1OSAxMDQiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xNTUuMjgzIDY4LjI4NDZIMTQ4LjgxM0wxNDUuMjM5IDU5Ljg0MjZIMTI4LjcyNUwxMjUuMTUxIDY4LjI4NDZIMTE4Ljg2NUwxMzQuMjcxIDMzLjA5OTRIMTM5Ljk0TDE1NS4yODMgNjguMjg0NlpNMTM2Ljk4MiA0MC40MzIyTDEzMS4wMDUgNTQuNDJIMTQzLjAyMUwxMzYuOTgyIDQwLjQzMjJaIiBmaWxsPSIjMzk3RjRCIi8+CjxwYXRoIGQ9Ik0xODEuNTMzIDczLjA5MUMxNzkuMDY5IDc1LjI0NzcgMTc1LjU1NiA3Ni4zNTY5IDE3MS4wNTggNzYuMzU2OUMxNjYuNjgzIDc2LjM1NjkgMTYyLjczOSA3NS4zMDkzIDE1OS4yODggNzMuMjE0MkwxNjEuNTA3IDY4LjY1NDNDMTYyLjkyNCA2OS41MTcgMTY0LjM0MSA3MC4xOTQ4IDE2NS44ODIgNzAuNjg3OEMxNjcuNDIyIDcxLjE4MDcgMTY5LjA4NiA3MS40MjcyIDE3MC44NzMgNzEuNDI3MkMxNzMuNTg0IDcxLjQyNzIgMTc1LjYxOCA3MC43NDk0IDE3Ny4wMzUgNjkuMzkzOEMxNzguNDUyIDY4LjAzODEgMTc5LjE5MiA2Ni4wMDQ2IDE3OS4xOTIgNjMuMjkzM1Y2MS4yNTk5QzE3OC4wODMgNjIuNzM4OCAxNzYuNzg5IDYzLjkwOTUgMTc1LjM3MSA2NC43NzIyQzE3My44OTIgNjUuNjk2NSAxNzIuMTA1IDY2LjEyNzkgMTY5Ljk0OSA2Ni4xMjc5QzE2OC40MDggNjYuMTI3OSAxNjYuODY4IDY1LjgxOTggMTY1LjQ1IDY1LjMyNjhDMTY0LjAzMyA2NC43NzIyIDE2Mi43MzkgNjMuOTcxMiAxNjEuNjMgNjIuOTIzNkMxNjAuNTIxIDYxLjg3NjEgMTU5LjU5NyA2MC41ODIxIDE1OC45OCA1OS4wNDE1QzE1OC4zMDIgNTcuNTAxIDE1Ny45OTQgNTUuNzc1NyAxNTcuOTk0IDUzLjgwMzhDMTU3Ljk5NCA1MS44MzIgMTU4LjMwMiA1MC4xMDY2IDE1OC45OCA0OC41NjYxQzE1OS42NTggNDcuMDI1NiAxNjAuNTIxIDQ1LjczMTUgMTYxLjYzIDQ0LjY4NEMxNjIuNzM5IDQzLjYzNjUgMTY0LjAzMyA0Mi44MzU0IDE2NS40NSA0Mi4yMTkyQzE2Ni45MjkgNDEuNjY0NiAxNjguNDA4IDQxLjM1NjUgMTY5Ljk0OSA0MS4zNTY1QzE3Mi4xNjcgNDEuMzU2NSAxNzQuMDE2IDQxLjc4NzkgMTc1LjQ5NSA0Mi43MTIyQzE3Ni45NzMgNDMuNjM2NSAxNzguMjA2IDQ0LjY4NCAxNzkuMTkyIDQ1LjkxNjRWNDEuOTExMUgxODUuMjMxVjYyLjg2MkMxODUuMjMxIDY3LjU0NTEgMTgzLjk5OCA3MC45MzQzIDE4MS41MzMgNzMuMDkxWk0xNzguNjk5IDUwLjc4NDRDMTc4LjI2NyA0OS44NjAxIDE3Ny43MTMgNDkuMTIwNyAxNzcuMDM1IDQ4LjUwNDVDMTc2LjM1NyA0Ny44ODgzIDE3NS40OTUgNDcuMzk1MyAxNzQuNTcgNDcuMDI1NkMxNzMuNjQ2IDQ2LjY1NTkgMTcyLjY2IDQ2LjQ3MSAxNzEuNjEyIDQ2LjQ3MUMxNzAuNTY1IDQ2LjQ3MSAxNjkuNTc5IDQ2LjY1NTkgMTY4LjY1NSA0Ny4wMjU2QzE2Ny43MyA0Ny4zOTUzIDE2Ni45OTEgNDcuODg4MyAxNjYuMjUyIDQ4LjUwNDVDMTY1LjU3NCA0OS4xMjA3IDE2NS4wMTkgNDkuOTIxNyAxNjQuNjQ5IDUwLjc4NDRDMTY0LjI4IDUxLjY0NzEgMTY0LjA5NSA1Mi42OTQ2IDE2NC4wOTUgNTMuNzQyMkMxNjQuMDk1IDU0Ljc4OTcgMTY0LjI4IDU1LjgzNzMgMTY0LjcxMSA1Ni43QzE2NS4xNDIgNTcuNTYyNiAxNjUuNjM1IDU4LjM2MzcgMTY2LjMxMyA1OC45Nzk5QzE2Ni45OTEgNTkuNTk2MSAxNjcuNzkyIDYwLjE1MDcgMTY4LjcxNiA2MC40NTg4QzE2OS42NDEgNjAuODI4NSAxNzAuNjI3IDYwLjk1MTggMTcxLjYxMiA2MC45NTE4QzE3Mi41OTggNjAuOTUxOCAxNzMuNjQ2IDYwLjc2NjkgMTc0LjU3IDYwLjQ1ODhDMTc1LjQ5NSA2MC4xNTA3IDE3Ni4zNTcgNTkuNTk2MSAxNzcuMDM1IDU4Ljk3OTlDMTc3LjcxMyA1OC4zNjM3IDE3OC4yNjcgNTcuNTYyNiAxNzguNjk5IDU2LjdDMTc5LjEzIDU1LjgzNzMgMTc5LjMxNSA1NC44NTE0IDE3OS4zMTUgNTMuNzQyMkMxNzkuMzE1IDUyLjY5NDYgMTc5LjA2OSA1MS43MDg3IDE3OC42OTkgNTAuNzg0NFoiIGZpbGw9IiMzOTdGNEIiLz4KPHBhdGggZD0iTTE5OC44NDkgNjguMjg0NkgxOTIuNzQ4VjQxLjkxMTFIMTk4Ljg0OVY0Ny44MjY2QzE5OS43MTEgNDUuODU0OCAyMDAuODgyIDQ0LjI1MjcgMjAyLjQyMyA0My4wMjAyQzIwMy45NjMgNDEuODQ5NSAyMDUuODczIDQxLjI5NDkgMjA4LjIxNSA0MS4zNTY1VjQ3Ljc2NUgyMDcuODQ1QzIwNi40OSA0Ny43NjUgMjA1LjMxOSA0OC4wMTE1IDIwNC4yMSA0OC4zODEyQzIwMy4xMDEgNDguODEyNSAyMDIuMTc2IDQ5LjQ5MDQgMjAxLjM3NSA1MC4zNTMxQzIwMC41NzQgNTEuMjE1NyAxOTkuOTU4IDUyLjMyNDkgMTk5LjUyNyA1My42MTg5QzE5OS4wOTUgNTQuOTEzIDE5OC45MSA1Ni40NTM1IDE5OC45MSA1OC4xNzg4VjY4LjI4NDZIMTk4Ljg0OVoiIGZpbGw9IiMzOTdGNEIiLz4KPHBhdGggZD0iTTIxMy41MTQgMzcuODQ0MlYzMi4xMTM1SDIyMC4wNDZWMzcuODQ0MkgyMTMuNTE0Wk0yMTMuNzYxIDY4LjI4NDZWNDEuOTExMUgyMTkuODYxVjY4LjI4NDZIMjEzLjc2MVoiIGZpbGw9IiMzOTdGNEIiLz4KPHBhdGggZD0iTTI1NS45MDkgNjUuMjY1MkMyNTQuOTIzIDY2LjAwNDcgMjUzLjg3NiA2Ni42ODI1IDI1Mi43NjYgNjcuMjM3MUMyNTEuNjU3IDY3Ljc5MTYgMjUwLjM2MyA2OC4yMjMgMjQ5LjA2OSA2OC40Njk1QzI0Ny43MTQgNjguNzc3NiAyNDYuMjM1IDY4LjkwMDggMjQ0LjU3MSA2OC45MDA4QzI0MS45ODMgNjguOTAwOCAyMzkuNjQxIDY4LjQwNzggMjM3LjQ4NSA2Ny40ODM1QzIzNS4zMjggNjYuNTU5MiAyMzMuNDc5IDY1LjI2NTIgMjMxLjg3NyA2My42NjMxQzIzMC4yNzUgNjIuMDYxIDIyOS4wNDMgNjAuMTUwNyAyMjguMTggNTcuOTMyNEMyMjcuMjU2IDU1LjcxNDEgMjI2LjgyNCA1My4zNzI1IDIyNi44MjQgNTAuODQ2QzIyNi44MjQgNDguMzgxMiAyMjcuMjU2IDQ1Ljk3OCAyMjguMTE4IDQzLjgyMTNDMjI4Ljk4MSA0MS42MDMgMjMwLjIxMyAzOS42OTI4IDIzMS44MTUgMzguMDI5QzIzMy40MTggMzYuMzY1MyAyMzUuMzI4IDM1LjA3MTMgMjM3LjQ4NSAzNC4xNDdDMjM5LjY0MSAzMy4yMjI2IDI0Mi4xMDYgMzIuNzI5NyAyNDQuNzU2IDMyLjcyOTdDMjQ2LjM1OCAzMi43Mjk3IDI0Ny44MzcgMzIuODUyOSAyNDkuMTMxIDMzLjA5OTRDMjUwLjQyNSAzMy4zNDU5IDI1MS42NTcgMzMuNzE1NiAyNTIuNzY2IDM0LjIwODZDMjUzLjg3NiAzNC43MDE1IDI1NC44NjEgMzUuMjU2MSAyNTUuNzg2IDM1LjkzMzlDMjU2LjcxIDM2LjYxMTggMjU3LjU3MyAzNy4zNTEyIDI1OC40MzUgMzguMTUyM0wyNTQuNDkyIDQyLjcxMjJDMjUzLjA3NCA0MS40MTgxIDI1MS41OTYgNDAuMzcwNiAyNTAuMDU1IDM5LjU2OTVDMjQ4LjUxNSAzOC43Njg1IDI0Ni43MjggMzguMzk4OCAyNDQuNjk0IDM4LjM5ODhDMjQzLjAzIDM4LjM5ODggMjQxLjQ5IDM4LjcwNjkgMjQwLjA3MyAzOS4zODQ3QzIzOC42NTUgNDAuMDAwOSAyMzcuNDIzIDQwLjkyNTIgMjM2LjM3NSA0Mi4wMzQzQzIzNS4zMjggNDMuMTQzNSAyMzQuNTI3IDQ0LjQzNzUgMjMzLjk3MiA0NS45NzhDMjMzLjQxOCA0Ny41MTg2IDIzMy4xMDkgNDkuMDU5MSAyMzMuMTA5IDUwLjg0NkMyMzMuMTA5IDUyLjYzMyAyMzMuNDE4IDU0LjE3MzYgMjMzLjk3MiA1NS43MTQxQzIzNC41MjcgNTcuMjU0NiAyMzUuMzI4IDU4LjU0ODYgMjM2LjM3NSA1OS42NTc4QzIzNy40MjMgNjAuNzY2OSAyMzguNjU1IDYxLjY5MTIgMjQwLjA3MyA2Mi4zMDc0QzI0MS40OSA2Mi45MjM2IDI0My4wMyA2My4yOTM0IDI0NC42OTQgNjMuMjkzNEMyNDYuODUxIDYzLjI5MzQgMjQ4LjYzOCA2Mi44NjIgMjUwLjE3OCA2Mi4wNjFDMjUxLjcxOSA2MS4yNTk5IDI1My4xOTggNjAuMTUwNyAyNTQuNzM4IDU4LjczMzVMMjU4LjY4MiA2Mi43Mzg4QzI1Ny44ODEgNjMuNjYzMSAyNTYuODk1IDY0LjUyNTggMjU1LjkwOSA2NS4yNjUyWiIgZmlsbD0iIzM5N0Y0QiIvPgo8cGF0aCBkPSJNMjc4LjA5MiA2OS4wMjRDMjc3LjUzOCA3MC4zNzk2IDI3Ni45ODMgNzEuNTUwNCAyNzYuNDI5IDcyLjQ3NDdDMjc1Ljg3NCA3My4zOTkgMjc1LjI1OCA3NC4xMzg1IDI3NC41MTggNzQuNzU0N0MyNzMuODQxIDc1LjMwOTMgMjczLjA0IDc1Ljc0MDYgMjcyLjIzOSA3Ni4wNDg3QzI3MS4zNzYgNzYuMjk1MiAyNzAuNDUyIDc2LjQxODQgMjY5LjQwNCA3Ni40MTg0QzI2OC4xNzIgNzYuNDE4NCAyNjcuMDAxIDc2LjI5NTIgMjY2LjAxNSA3NS45ODcxQzI2NS4wMjkgNzUuNjc5IDI2NC4xMDUgNzUuMzA5MyAyNjMuMTE5IDc0LjgxNjNMMjY1LjE1MiA3MC4zMThDMjY1LjcwNyA3MC42MjYxIDI2Ni4zMjMgNzAuODcyNiAyNjYuODc4IDcxLjA1NzVDMjY3LjQzMiA3MS4yNDIzIDI2OC4wNDggNzEuMzY1NiAyNjguNzI2IDcxLjM2NTZDMjY5LjU4OSA3MS4zNjU2IDI3MC4zMjggNzEuMTE5MSAyNzAuODgzIDcwLjc0OTRDMjcxLjQzNyA3MC4zMTggMjcxLjk5MiA2OS41MTcgMjcyLjQ4NSA2OC4zNDYyTDI2MS41MTcgNDIuMDM0M0gyNjcuOTg3TDI3NS40NDMgNjEuNjI5NkwyODIuMjgzIDQyLjAzNDNIMjg4LjU2OEwyNzguMDkyIDY5LjAyNFoiIGZpbGw9IiMzOTdGNEIiLz4KPHBhdGggZD0iTTMxMC44MTMgNjcuNDgzNUMzMDkuMTQ5IDY4LjQwNzggMzA3LjA1NCA2OC44MzkyIDMwNC40NjYgNjguODM5MkMzMDIuNDk0IDY4LjgzOTIgMzAwLjcwNyA2OC40Njk0IDI5OS4wNDMgNjcuNzkxNkMyOTcuMzc5IDY3LjExMzggMjk1Ljk2MiA2Ni4wNjYzIDI5NC43MyA2NC44MzM5QzI5My40OTcgNjMuNjAxNCAyOTIuNTczIDYyLjEyMjYgMjkxLjgzNCA2MC41MjA0QzI5MS4wOTQgNTguOTE4MyAyOTAuNzg2IDU3LjEzMTMgMjkwLjc4NiA1NS4yMjExQzI5MC43ODYgNTMuMzEwOCAyOTEuMTU2IDUxLjUyMzkgMjkxLjgzNCA0OS44NjAxQzI5Mi41MTEgNDguMTk2NCAyOTMuNDk3IDQ2LjcxNzUgMjk0LjczIDQ1LjQ4NTFDMjk1Ljk2MiA0NC4yNTI3IDI5Ny4zOCA0My4yMDUxIDI5OS4xMDUgNDIuNDY1N0MzMDAuNzY5IDQxLjcyNjIgMzAyLjYxNyA0MS4zNTY1IDMwNC41ODkgNDEuMzU2NUMzMDcuMDU0IDQxLjM1NjUgMzA5LjE0OSA0MS43ODc4IDMxMC44MTMgNDIuNTg4OUMzMTIuNDc2IDQzLjQ1MTYgMzEzLjg5NCA0NC40OTkxIDMxNS4xMjYgNDUuOTE2NEwzMTEuMzY3IDQ5Ljk4MzRDMzEwLjQ0MyA0OC45OTc0IDMwOS40NTcgNDguMTk2NCAzMDguNDEgNDcuNTgwMkMzMDcuMzYyIDQ2Ljk2NCAzMDYuMDY4IDQ2LjY1NTkgMzA0LjUyNyA0Ni42NTU5QzMwMy40MTggNDYuNjU1OSAzMDIuNDMyIDQ2LjkwMjMgMzAxLjUwOCA0Ny4zMzM3QzMwMC41ODQgNDcuNzY1IDI5OS43ODMgNDguMzgxMiAyOTkuMTA1IDQ5LjE4MjNDMjk4LjQyNyA0OS45MjE3IDI5Ny45MzQgNTAuODQ2IDI5Ny41NjQgNTEuODMyQzI5Ny4xOTUgNTIuODE3OSAyOTcuMDEgNTMuOTI3MSAyOTcuMDEgNTUuMDk3OUMyOTcuMDEgNTYuMjY4NiAyOTcuMTk1IDU3LjQzOTQgMjk3LjU2NCA1OC40MjUzQzI5Ny45MzQgNTkuNDcyOSAyOTguNDg5IDYwLjMzNTYgMjk5LjE2NiA2MS4xMzY2QzI5OS44NDQgNjEuOTM3NyAzMDAuNzA3IDYyLjQ5MjMgMzAxLjYzMSA2Mi45ODUyQzMwMi42MTcgNjMuNDE2NiAzMDMuNjY1IDYzLjY2MzEgMzA0LjgzNiA2My42NjMxQzMwNi4yNTMgNjMuNjYzMSAzMDcuNTQ3IDYzLjM1NSAzMDguNTk0IDYyLjczODhDMzA5LjcwNCA2Mi4xMjI2IDMxMC42ODkgNjEuMzIxNSAzMTEuNjc1IDYwLjMzNTZMMzE1LjMxMSA2My45MDk1QzMxMy45NTUgNjUuMzg4NCAzMTIuNDc2IDY2LjU1OTIgMzEwLjgxMyA2Ny40ODM1WiIgZmlsbD0iIzM5N0Y0QiIvPgo8cGF0aCBkPSJNMzIxLjEwNCA2OC4yODQ2VjMxLjg2NjlIMzI3LjIwNFY2OC4yODQ2SDMyMS4xMDRaIiBmaWxsPSIjMzk3RjRCIi8+CjxwYXRoIGQ9Ik0zNDIuMTc4IDYyLjE4NDJDMzQzLjUzMyA2My4zNTUgMzQ1LjE5NyA2My45MDk1IDM0Ny4xNjkgNjMuOTA5NUMzNDguNjQ4IDYzLjkwOTUgMzQ5Ljk0MiA2My42NjMxIDM1MS4wNTEgNjMuMTA4NUMzNTIuMTYgNjIuNTUzOSAzNTMuMjA4IDYxLjgxNDUgMzU0LjMxNyA2MC43NjY5TDM1Ny44OTEgNjMuOTA5NUMzNTYuNjU4IDY1LjM4ODQgMzU1LjExOCA2Ni42MjA4IDM1My4zOTMgNjcuNDgzNUMzNTEuNjY3IDY4LjQwNzggMzQ5LjU3MiA2OC44MzkyIDM0Ny4xMDcgNjguODM5MkMzNDUuMTk3IDY4LjgzOTIgMzQzLjQxIDY4LjUzMTEgMzQxLjgwOCA2Ny44NTMyQzM0MC4xNDQgNjcuMTc1NCAzMzguNzI3IDY2LjI1MTEgMzM3LjQ5NCA2NS4wODAzQzMzNi4yNjIgNjMuOTA5NSAzMzUuMzM4IDYyLjQzMDcgMzM0LjU5OCA2MC43NjY5QzMzMy45MjEgNTkuMTAzMiAzMzMuNTUxIDU3LjE5MjkgMzMzLjU1MSA1NS4xNTk1QzMzMy41NTEgNTMuMjQ5MiAzMzMuODU5IDUxLjQ2MjIgMzM0LjQ3NSA0OS43OTg1QzMzNS4wOTEgNDguMTM0NyAzMzYuMDE2IDQ2LjY1NTkgMzM3LjEyNSA0NS40MjM1QzMzOC4yMzQgNDQuMTkxIDMzOS42NTEgNDMuMjA1MSAzNDEuMTkyIDQyLjQ2NTdDMzQyLjczMiA0MS43MjYyIDM0NC40NTggNDEuMzU2NSAzNDYuMzY4IDQxLjM1NjVDMzQ4LjQ2MyA0MS4zNTY1IDM1MC4zMTIgNDEuNzI2MiAzNTEuOTE0IDQyLjUyNzNDMzUzLjUxNiA0My4yNjY3IDM1NC44MSA0NC4zMTQzIDM1NS44NTcgNDUuNjA4M0MzNTYuOTA1IDQ2LjkwMjMgMzU3LjcwNiA0OC40NDI5IDM1OC4xOTkgNTAuMTY4MkMzNTguNzUzIDUxLjg5MzYgMzU5IDUzLjc0MjIgMzU5IDU1LjU5MDhDMzU5IDU1LjgzNzMgMzU5IDU2LjE0NTQgMzU5IDU2LjM5MTlDMzU5IDU2LjYzODMgMzU4LjkzOCA1Ni45NDY1IDM1OC45MzggNTcuMjU0NkgzMzkuNTlDMzM5Ljk1OSA1OS40MTEzIDM0MC44MjIgNjEuMDc1IDM0Mi4xNzggNjIuMTg0MlpNMzUzLjA4NCA1My4yNDkyQzM1Mi45NjEgNTIuMjYzMyAzNTIuNzc2IDUxLjQwMDYgMzUyLjQ2OCA1MC41Mzc5QzM1Mi4xNiA0OS42NzUyIDM1MS42NjcgNDguOTM1OCAzNTEuMTEzIDQ4LjMxOTZDMzUwLjU1OCA0Ny43MDM0IDM0OS44OCA0Ny4yMTA0IDM0OS4wNzkgNDYuODQwN0MzNDguMjc4IDQ2LjQ3MSAzNDcuNDE1IDQ2LjI4NjEgMzQ2LjQyOSA0Ni4yODYxQzM0NC41ODEgNDYuMjg2MSAzNDMuMDQgNDYuOTAyMyAzNDEuODA4IDQ4LjE5NjRDMzQwLjU3NiA0OS40OTA0IDMzOS44MzYgNTEuMTU0MSAzMzkuNTkgNTMuMTg3NkwzNTMuMDg0IDUzLjI0OTJaIiBmaWxsPSIjMzk3RjRCIi8+CjxwYXRoIGQ9Ik0xMDAuNTAzIDUwLjkwNzZDMTAwLjUwMyAyNi43NTI0IDgxLjA5MjMgNy4xNTcxNiA1Ni45OTg3IDYuODQ5MDZDNTcuMjQ1MiA2Ljg0OTA2IDU3LjQzMDEgNi44NDkwNiA1Ny42NzY2IDYuODQ5MDZDODIuMDE2NiA2Ljg0OTA2IDEwMS43OTcgMjYuNTY3NiAxMDEuNzk3IDUwLjkwNzZDMTAxLjc5NyA3NS4yNDc2IDgyLjA3ODIgOTQuOTY2MSA1Ny42NzY2IDk0Ljk2NjFDNTcuNDMwMSA5NC45NjYxIDU3LjEyMiA5NC45NjYxIDU2Ljg3NTUgOTQuOTY2MUM4MS4wMzA3IDk0LjcxOTYgMTAwLjUwMyA3NS4wNjI4IDEwMC41MDMgNTAuOTA3NloiIGZpbGw9InVybCgjcGFpbnQwX3JhZGlhbF8xOF80MzApIi8+CjxwYXRoIGQ9Ik0yNC45NTYzIDgwLjQyMzdDMjkuNTc3OCA4NC4yNDQyIDM1LjA2MiA4Ny4wMTcxIDQxLjEwMDggODguNTU3NkM0NC40MjgzIDg5LjQyMDMgNTEuOTQ2IDg5Ljg1MTYgNTIuMTMwOSA4OS43OUM3NC41NjA3IDg5LjQyMDMgOTIuNjE1NCA3MS42NzM3IDkyLjYxNTQgNDkuODYwMUM5Mi42MTU0IDI3Ljk4NDggNzQuNDk5IDEwLjE3NjYgNTIuMDA3NiA5LjkzMDA4QzUxLjgyMjggOS45MzAwOCA0Ny41NzEgMTAuMDUzMyA0NS43MjI0IDEwLjI5OThDNDEuNTkzOCAxMC44NTQ0IDM3LjY1MDEgMTIuMDI1MiAzNC4wMTQ1IDEzLjY4ODlDMzIuMTY1OSAxNC41NTE2IDMwLjM3ODkgMTUuNTM3NSAyOC42NTM1IDE2LjY0NjdDMzQuNTA3NSAxMS45MDE5IDQxLjUzMjIgOC42MzYwNSA0OS4yOTYzIDcuNDAzNjRDNTEuNjM3OSA3LjAzMzkyIDU2LjgxNCA2Ljg0OTA2IDU2Ljk5ODkgNi44NDkwNkM4MS4wOTI0IDcuMTU3MTYgMTAwLjUwMyAyNi43NTI0IDEwMC41MDMgNTAuOTA3NkMxMDAuNTAzIDc1LjEyNDQgODEuMDMwOCA5NC43MTk2IDU2LjkzNzIgOTQuOTY2MUM1Ni43NTI0IDk0Ljk2NjEgNDkuNzg5MyA5NC44NDI5IDQ0LjM2NjcgOTMuMzAyNEMzNC4wNzYxIDkwLjQwNjIgMjUuMzg3NiA4My44NzQ1IDE5LjU5NTMgNzUuMTg2QzIxLjI1OTEgNzcuMDk2MiAyMy4wNDYxIDc4LjgyMTYgMjQuOTU2MyA4MC40MjM3WiIgZmlsbD0idXJsKCNwYWludDFfcmFkaWFsXzE4XzQzMCkiLz4KPHBhdGggZD0iTTEyLjg3ODYgNTIuNTA5N0MxMi44Nzg2IDUyLjMyNDkgMTIuODE3IDUyLjIwMTYgMTIuODE3IDUyLjA3ODRWNTIuMDE2OEMxMS44OTI3IDM0Ljc2MzEgMjQuNzA5NyAxOS40MTk2IDQyLjM5NDcgMTYuMTUzN0M0Mi40NTY0IDE2LjE1MzcgNDIuNTE4IDE2LjE1MzcgNDIuNTc5NiAxNi4xNTM3QzQyLjU3OTYgMTYuMTUzNyA0Mi41Nzk2IDE2LjE1MzcgNDIuNjQxMiAxNi4xNTM3QzI0LjAzMTkgMTkuNTQyOSAxMS40NjEzIDM2Ljk4MTQgMTQuNDgwNyA1NS40MDU5QzE2Ljg4MzkgNzAuMDcxNSAyOC40Njg2IDgxLjAzOTkgNDIuNTc5NiA4My41MDQ4QzQzLjEzNDIgODMuNTY2NCA0NC43MzYzIDgzLjgxMjkgNDYuNjQ2NSA4My45MzYxQzQ2LjI3NjggODQuMDU5NCA0NS44NDU1IDg0LjEyMSA0NS40MTQxIDg0LjE4MjZDNDQuODU5NiA4NC4xODI2IDQ0LjI0MzQgODQuMTIxIDQzLjY4ODggODQuMDU5NEM0My4zMTkgODMuOTk3NyA0Mi44ODc3IDgzLjk5NzcgNDIuNTE4IDgzLjkzNjFDNDIuNDU2NCA4My45MzYxIDQyLjMzMzEgODMuOTM2MSA0Mi4yNzE1IDgzLjg3NDVDNDEuOTYzNCA4My44MTI5IDQxLjY1NTMgODMuODEyOSA0MS4zNDcyIDgzLjc1MTNDMjcuMjk3OCA4MS4yODY0IDE1LjY1MTUgNzAuMzc5NiAxMy4yNDgzIDU1LjcxNEMxMy4wNjM1IDU0LjQ4MTYgMTMuMDAxOSA1My40OTU3IDEyLjg3ODYgNTIuNTA5N1oiIGZpbGw9InVybCgjcGFpbnQyX3JhZGlhbF8xOF80MzApIi8+CjxwYXRoIGQ9Ik00NC4zMDUgMTMuMzgwOUM0NC40ODk4IDEzLjM4MDkgNDguNjggMTIuNzAzIDUzLjkxNzcgMTMuMDcyOEM1OC4yOTI4IDEzLjQ0MjUgNjIuNDgzIDE0Ljc5ODEgNjYuMzAzNCAxNi43MDgzQzY4Ljc2ODIgMTcuOTQwOCA3MS4wNDgyIDE5LjQxOTcgNzMuMjA0OSAyMS4xNDVDNjcuOTY3MiAxNy40NDc4IDYxLjc0MzUgMTUuMjI5NSA1NS4wODg1IDE0Ljc5ODFDNTIuODcwMiAxNC42NzQ5IDQ5LjU0MjcgMTQuODU5NyA0Ny45NDA2IDE1LjEwNjJDNDcuODc4OSAxNS4xMDYyIDQ3LjgxNzMgMTUuMTA2MiA0Ny43NTU3IDE1LjEwNjJDMzAuMDcwNyAxOC4zNzIxIDE3LjE5MiAzMy43MTU2IDE4LjE3NzkgNTAuOTY5M1Y1MS4wMzA5QzE4LjE3NzkgNTEuMjE1NyAxOC4xNzc5IDUxLjMzOSAxOC4yMzk2IDUxLjQ2MjJDMTguMzAxMiA1Mi40NDgxIDE4LjQyNDQgNTMuNDk1NyAxOC42MDkzIDU0LjQ4MTZDMjEuMDEyNSA2OS4xNDczIDMyLjU5NzEgODAuMDU0MSA0Ni43MDgyIDgyLjUxODlDNDcuMDE2MyA4Mi41ODA1IDQ3LjMyNDQgODIuNjQyMSA0Ny42MzI1IDgyLjY0MjFDNDcuNjk0MSA4Mi42NDIxIDQ3LjgxNzMgODIuNjQyMSA0Ny44Nzg5IDgyLjcwMzdDNDguMjQ4NyA4Mi43NjUzIDQ4LjY4IDgyLjgyNyA0OS4wNDk3IDgyLjgyN0M0OS42MDQzIDgyLjg4ODYgNTAuMjIwNSA4Mi45NTAyIDUwLjc3NTEgODIuOTUwMkM1MS41NzYyIDgyLjk1MDIgNTIuMzE1NiA4My4wMTE4IDUzLjA1NTEgODIuOTUwMkM1My43MzI5IDgyLjk1MDIgNTQuMzQ5MSA4Mi44ODg2IDU1LjAyNjkgODIuODI3QzU2Ljg3NTUgODIuNzAzNyA1OC42NjI1IDgyLjM5NTYgNjAuNTExMSA4MS45NjQzQzYzLjM0NTYgODEuMzQ4MSA2Ni4xMTg2IDgwLjQyMzggNjguNzY4MiA3OS4zMTQ2QzY5LjQ0NjEgNzkuMDY4MSA3MC4wNjIzIDc4Ljc2IDcwLjY3ODUgNzguNDUxOUM2Ni42NzMxIDgxLjI4NjUgNjAuODgwOCA4My41MDQ4IDU2LjEzNjEgODQuNDkwN0M1My42NzEzIDg0Ljk4MzcgNTEuMjA2NCA4NS4wNDUzIDQ4LjgwMzIgODQuOTIyMUMzMS45ODA5IDg0LjI0NDIgMTcuNDM4NSA3MS44NTg1IDE0LjU0MjMgNTQuNjA0OUMxMS4yNzY1IDM1LjE5NDQgMjQuNTg2NSAxNi41ODUxIDQ0LjMwNSAxMy4zODA5WiIgZmlsbD0idXJsKCNwYWludDNfcmFkaWFsXzE4XzQzMCkiLz4KPHBhdGggZD0iTTEuNDc4ODkgNTEuMzM4OUMxLjQ3ODg5IDIzLjYwOTggMjMuNzg1NCAxLjExODM4IDUxLjM5MTMgMC43NDg2NTdDNTEuMTQ0OSAwLjc0ODY1NyA1MC44MzY4IDAuNzQ4NjU3IDUwLjU5MDMgMC43NDg2NTdDMjIuNjE0NyAwLjc0ODY1NyAwIDIzLjQyNDkgMCA1MS4zMzg5QzAgNzkuMzE0NiAyMi42NzYzIDEwMS45MjkgNTAuNTkwMyAxMDEuOTI5QzUwLjg5ODQgMTAxLjkyOSA1MS4yMDY1IDEwMS45MjkgNTEuNTE0NiAxMDEuOTI5QzIzLjg0NzEgMTAxLjY4MyAxLjQ3ODg5IDc5LjEyOTcgMS40Nzg4OSA1MS4zMzg5WiIgZmlsbD0idXJsKCNwYWludDRfcmFkaWFsXzE4XzQzMCkiLz4KPHBhdGggZD0iTTg4Ljc5NDkgODYuMTU0NEM4My40MzM5IDkwLjUyOTQgNzcuMDI1NCA5My44NTY5IDcwLjA2MjMgOTUuNTgyM0M2Ni4yNDE4IDk2LjU2ODIgNTcuNDkxNyA5Ny4wNjEyIDU3LjI0NTMgOTcuMDYxMkMzMS4yNDE1IDk2LjYyOTggMTAuMjI5IDc2LjA0ODcgMTAuMjI5IDUwLjcyMjdDMTAuMjI5IDI1LjMzNTEgMzEuMzAzMSA0LjY5MjMxIDU3LjM2ODUgNC4zODQyMUM1Ny41NTM0IDQuMzg0MjEgNjIuNDgzIDQuNTA3NDYgNjQuNzAxMyA0LjgxNTU2QzY5LjUwNzcgNS40OTMzOSA3NC4wNjc2IDYuNzg3NDEgNzguMzE5NCA4Ljc1OTI2QzgwLjQ3NjEgOS43NDUxOSA4Mi41NzEyIDEwLjg1NDQgODQuNTQzMSAxMi4xNDg0Qzc3Ljc2NDggNi42NjQxNyA2OS41NjkzIDIuODQzNzEgNjAuNTcyOCAxLjQyNjQ0QzU3Ljg2MTUgMC45OTUxMDMgNTEuODg0MyAwLjgxMDI0MiA1MS42Mzc4IDAuODEwMjQyQzIzLjcyMzggMS4xNzk5NiAxLjE3MDc4IDIzLjkxNzkgMS4xNzA3OCA1MS45NTUxQzEuMTcwNzggNzkuOTkyNCAyMy43ODU0IDEwMi43OTIgNTEuNzYxMSAxMDMuMUM1MS45NDU5IDEwMy4xIDYwLjAxODIgMTAyLjkxNSA2Ni4zMDM1IDEwMS4xOUM3OC4xOTYyIDk3Ljg2MjIgODguMzYzNSA5MC4yMjEzIDk1LjAxODUgODAuMTc3MkM5My4xMDgzIDgyLjI3MjMgOTEuMDEzMiA4NC4zMDU4IDg4Ljc5NDkgODYuMTU0NFoiIGZpbGw9InVybCgjcGFpbnQ1X3JhZGlhbF8xOF80MzApIi8+CjxwYXRoIGQ9Ik02NS43NDg4IDY4LjI4NDVMNjEuOTI4NCA1OC45Nzk5SDQ0LjM2NjZMNDAuNTQ2MSA2OC4yODQ1SDMxLjI0MTVMNDkuMDQ5NyAyNi40NDQzSDU3LjQ5MTdMNzUuMyA2OC4yODQ1SDY1Ljc0ODhaTTUzLjE3ODMgMzcuNDEyN0w0Ny42OTQxIDUwLjkwNzZINTguNzI0MUw1My4xNzgzIDM3LjQxMjdaIiBmaWxsPSJ1cmwoI3BhaW50Nl9saW5lYXJfMThfNDMwKSIvPgo8ZGVmcz4KPHJhZGlhbEdyYWRpZW50IGlkPSJwYWludDBfcmFkaWFsXzE4XzQzMCIgY3g9IjAiIGN5PSIwIiByPSIxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSg5Ni4yMTE0IDI5LjcxNDYpIHJvdGF0ZSgxODApIHNjYWxlKDIxLjk0NSAyMS45NDUpIj4KPHN0b3Agb2Zmc2V0PSIwLjAyNzUiIHN0b3AtY29sb3I9IndoaXRlIi8+CjxzdG9wIG9mZnNldD0iMC4zMzUyIiBzdG9wLWNvbG9yPSIjMTBCMEU2Ii8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzAwNEE4MCIvPgo8L3JhZGlhbEdyYWRpZW50Pgo8cmFkaWFsR3JhZGllbnQgaWQ9InBhaW50MV9yYWRpYWxfMThfNDMwIiBjeD0iMCIgY3k9IjAiIHI9IjEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiBncmFkaWVudFRyYW5zZm9ybT0idHJhbnNsYXRlKDk4LjkzNjggMTEuMjU3Mikgcm90YXRlKDE4MCkgc2NhbGUoNjkuNTA2IDY5LjUwNikiPgo8c3RvcCBvZmZzZXQ9IjAuMDI3NSIgc3RvcC1jb2xvcj0id2hpdGUiLz4KPHN0b3Agb2Zmc2V0PSIwLjMzNTIiIHN0b3AtY29sb3I9IiMwMDk5RDQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTQ0OTY4Ii8+CjwvcmFkaWFsR3JhZGllbnQ+CjxyYWRpYWxHcmFkaWVudCBpZD0icGFpbnQyX3JhZGlhbF8xOF80MzAiIGN4PSIwIiBjeT0iMCIgcj0iMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTQuMTc2IDQyLjE1OCkgcm90YXRlKDE3MC42ODMpIHNjYWxlKDIwLjQ3OTMgMjAuNDc5MykiPgo8c3RvcCBvZmZzZXQ9IjAuMDI3NSIgc3RvcC1jb2xvcj0id2hpdGUiLz4KPHN0b3Agb2Zmc2V0PSIwLjMzNTIiIHN0b3AtY29sb3I9IiNGREMyNDQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRTBBNTRGIi8+CjwvcmFkaWFsR3JhZGllbnQ+CjxyYWRpYWxHcmFkaWVudCBpZD0icGFpbnQzX3JhZGlhbF8xOF80MzAiIGN4PSIwIiBjeT0iMCIgcj0iMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoNi4xOTI3IDM3LjI4MTMpIHJvdGF0ZSgxNzAuNjgzKSBzY2FsZSg0NC4yNTQ3KSI+CjxzdG9wIG9mZnNldD0iMC4wMjc1IiBzdG9wLWNvbG9yPSJ3aGl0ZSIvPgo8c3RvcCBvZmZzZXQ9IjAuMzM1MiIgc3RvcC1jb2xvcj0iI0ZEQzg1NyIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNFMEE1NEYiLz4KPC9yYWRpYWxHcmFkaWVudD4KPHJhZGlhbEdyYWRpZW50IGlkPSJwYWludDRfcmFkaWFsXzE4XzQzMCIgY3g9IjAiIGN5PSIwIiByPSIxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSg2LjQwNDIgMjcuMDgxMikgc2NhbGUoMjUuMTg5MSAyNS4xODkxKSI+CjxzdG9wIG9mZnNldD0iMC4wMjc1IiBzdG9wLWNvbG9yPSJ3aGl0ZSIvPgo8c3RvcCBvZmZzZXQ9IjAuMDM1NiIgc3RvcC1jb2xvcj0iI0ZBRkRGQSIvPgo8c3RvcCBvZmZzZXQ9IjAuMTMzNiIgc3RvcC1jb2xvcj0iI0JDRThCQyIvPgo8c3RvcCBvZmZzZXQ9IjAuMjIzMiIgc3RvcC1jb2xvcj0iIzhCRDY4QiIvPgo8c3RvcCBvZmZzZXQ9IjAuMzAxMyIgc3RvcC1jb2xvcj0iIzY4Q0E2NyIvPgo8c3RvcCBvZmZzZXQ9IjAuMzY1MSIgc3RvcC1jb2xvcj0iIzUzQzM1MiIvPgo8c3RvcCBvZmZzZXQ9IjAuNDA2NiIgc3RvcC1jb2xvcj0iIzRCQzA0QSIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzOTdGNEIiLz4KPC9yYWRpYWxHcmFkaWVudD4KPHJhZGlhbEdyYWRpZW50IGlkPSJwYWludDVfcmFkaWFsXzE4XzQzMCIgY3g9IjAiIGN5PSIwIiByPSIxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSgyLjk4Mzc3IDUuOTMxODIpIHNjYWxlKDgwLjYyODkgODAuNjI4OSkiPgo8c3RvcCBvZmZzZXQ9IjAuMDI3NSIgc3RvcC1jb2xvcj0id2hpdGUiLz4KPHN0b3Agb2Zmc2V0PSIwLjQwNjYiIHN0b3AtY29sb3I9IiM0QkMwNEEiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMzk3RjRCIi8+CjwvcmFkaWFsR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQ2X2xpbmVhcl8xOF80MzAiIHgxPSIzMS4yNTM4IiB5MT0iNDcuMzQ1OSIgeDI9Ijc1LjI2OTIiIHkyPSI0Ny4zNDU5IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiNCRUQ5NTYiLz4KPHN0b3Agb2Zmc2V0PSIwLjYzMTMiIHN0b3AtY29sb3I9IiMyODc1MzAiLz4KPC9saW5lYXJHcmFkaWVudD4KPC9kZWZzPgo8L3N2Zz4K" alt="AgriCycle" width="151" height="44"></button>
+    <nav class="global-nav" aria-label="Navegação principal"><button data-action="home">Meu trabalho</button><button data-action="previous">Cálculos anteriores</button></nav>
+    <div class="account"><span class="avatar" aria-hidden="true">G</span><span><strong>Gabriel</strong><small>Assistente técnico</small></span><button class="text-button" data-action="session">Sair</button></div>
+  </header>
+  <main id="conteudo" tabindex="-1"></main>
+  <aside class="prototype-bar" aria-label="Controles do protótipo">
+    <div class="variant-controls">
+      <button id="previous-variant" class="round" aria-label="Design anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+      <label class="variant-choice"><span>Protótipo · escolha o layout</span><select id="variant" aria-label="Variação de design"><option value="A">A · Área de trabalho</option><option value="B">B · Navegação lateral</option><option value="C">C · Percurso guiado</option></select></label>
+      <button id="next-variant" class="round" aria-label="Próximo design"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+    </div>
+    <label class="scenario-choice"><span>Cenário</span><select id="scenario"><option value="empty">Sem Ciclos</option><option value="filled">Com Ciclos</option></select></label>
+    <details class="state-inspector"><summary>Estado da demonstração</summary><div><strong>Dados de exemplo · sem salvamento</strong><p id="design-rationale"></p><pre id="prototype-state"></pre></div></details>
+  </aside>
+  <dialog id="prototype-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <script>
+/* PROTÓTIPO DESCARTÁVEL. Sem API, sem localStorage, sem integração com a aplicação. */
+const variants = ["A", "B", "C"];
+const variantNames = { A: "Área de trabalho", B: "Navegação lateral", C: "Percurso guiado" };
+const rationales = {
+  A: "Abas horizontais, ação principal junto do estado vazio e contexto da Fazenda na lateral. Conserva a familiaridade da página atual com uma hierarquia mais clara.",
+  B: "Áreas do Inventário em uma navegação lateral e Ciclos em uma lista de trabalho. Favorece a alternância entre seções e a operação com vários Ciclos.",
+  C: "Preparação, preenchimento e revisão aparecem como um percurso. O próximo passo ganha destaque; a lista de Ciclos continua ao lado. Favorece quem está começando."
+};
+const tabs = { overview: "Visão geral", context: "Escopo e contexto", cycles: "Ciclos produtivos", results: "Resultados", exports: "Exportações" };
+const paths = {
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>', back: '<path d="M20 12H5m6-6-6 6 6 6"/>', chevron: '<path d="m9 5 7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  book: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18m3-12h5m-5 4h5"/>',
+  field: '<path d="M4 20V7l8-4 8 4v13H4Z"/><path d="M8 20V9m4 11V7m4 13V9"/>',
+  overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  context: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',
+  cycles: '<path d="M6 5h11l-2-2m3 16H7l2 2M4 8a8 8 0 0 0 0 8m16-8a8 8 0 0 1 0 8"/>',
+  results: '<path d="M4 3v17h17M9 16V9m5 7V5m5 11v-4"/>', exports: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
+  check: '<path d="m5 12 4 4L19 6"/>', history: '<path d="M3 11a9 9 0 1 1 3 8M3 4v7h7m2-4v6l4 2"/>', shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-5"/>'
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.book}</svg>`;
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+const requested = new URLSearchParams(location.search).get("variant")?.toUpperCase();
+const state = { variant: variants.includes(requested) ? requested : "A", tab: "cycles", scenario: "empty", cycles: [], revision: 1, officialResult: false };
+const sampleCycles = () => [
+  { id: 1, name: "Soja · Safra de verão", culture: "Soja", start: "2026-01-01", end: "2026-05-31", resume: "Insumos agrícolas", detail: "Perfil produtivo preenchido; falta detalhar o manejo." },
+  { id: 2, name: "Milho · Segunda safra", culture: "Milho", start: "2026-06-01", end: "2026-12-31", resume: "Parâmetros ambientais", detail: "Confira os parâmetros e as pendências antes de concluir." }
+];
+const date = value => value.split("-").reverse().join("/");
+const newButton = (label = "Iniciar Ciclo", className = "primary") => `<button class="${className}" data-action="new">${icon("plus")}${label}</button>`;
+function breadcrumbs() { return `<nav class="breadcrumbs" aria-label="Localização"><button data-action="home">Meu trabalho</button>${icon("chevron")}<button data-action="project">Frontend teste</button>${icon("chevron")}<button data-action="farm">Casa amarela</button>${icon("chevron")}<span>Frontend teste</span></nav>`; }
+function menu() { return `<details class="actions-menu"><summary aria-label="Ações do Inventário">${icon("more")}</summary><div><button data-action="history">Histórico de Revisões</button><button data-action="archive">Arquivar Inventário</button><button data-action="discard">Descartar rascunho</button></div></details>`; }
+function heading() { return `<header class="page-heading"><div><h1>Frontend teste</h1><div class="title-meta"><span>Fazenda Casa amarela</span><span aria-hidden="true">·</span><span>Revisão 1</span><span class="badge">Rascunho</span></div></div><div class="page-actions"><button data-action="farm" aria-label="Inventários da Fazenda">${icon("back")}Inventários da Fazenda</button>${menu()}</div></header>`; }
+function navigation(className = "tabs") { return `<nav class="${className}" aria-label="Áreas do Inventário">${Object.entries(tabs).map(([key, label]) => `<button data-tab="${key}" ${state.tab === key ? 'aria-current="page"' : ""}>${className === "side-nav" ? icon(key) : ""}${label}</button>`).join("")}</nav>`; }
+function cycleList(compact = false) { return `<div class="cycle-list">${state.cycles.map(cycle => `<article class="cycle-row"><div class="cycle-mark">${icon("field")}</div><div><h3>${escapeHtml(cycle.name)}</h3><p>${date(cycle.start)} a ${date(cycle.end)}</p><p>Retomar em ${escapeHtml(cycle.resume)}</p>${compact ? "" : '<span class="badge">Rascunho</span>'}</div><button data-action="edit" data-id="${cycle.id}" aria-label="Retomar ${escapeHtml(cycle.name)}">Retomar ${icon("arrow")}</button></article>`).join("")}</div>`; }
+function contextNote() { return `<aside class="context-note"><h3>Neste Inventário</h3><dl><div><dt>Fazenda</dt><dd>Casa amarela</dd></div><div><dt>Período de avaliação</dt><dd>01 jan a 31 dez de 2026</dd></div><div><dt>Organização territorial</dt><dd>Sem Talhões</dd></div><div><dt>Responsável</dt><dd>Gabriel · Assistente técnico</dd></div></dl><div class="revision-note"><strong class="small">Sem resultado oficial</strong><p>Conclua os Ciclos e confira as pendências antes de finalizar a Revisão.</p><button class="text-button" data-action="finalize">Conferir finalização ${icon("arrow")}</button></div></aside>`; }
+function emptyWorkspace() { return `<div class="paper empty-workspace"><div class="empty-symbol">${icon("book")}</div><h3>Um Ciclo por cultura.<br>Todo o manejo no mesmo lugar.</h3><p>Comece pela cultura e pelo período. Depois, complete os dados aos poucos e retome de onde parou.</p>${newButton("Iniciar primeiro Ciclo")}<div class="process-hint"><span>Perfil produtivo</span>${icon("chevron")}<span>Insumos</span>${icon("chevron")}<span>Parâmetros</span>${icon("chevron")}<span>Revisão e conclusão</span></div></div>`; }
+function cycleHeading(showPrimary = true) { return `<div class="section-heading"><div><h2>Ciclos produtivos${state.cycles.length ? ` <span class="muted small">(${state.cycles.length})</span>` : ""}</h2><p>Cada cultura tem seu próprio período e preenchimento.</p></div>${state.cycles.length && showPrimary ? newButton() : '<button class="text-button" data-action="preview">Ver prévia ' + icon("arrow") + '</button>'}</div>`; }
+function otherSection() {
+  const sections = {
+    overview: `<h2>O trabalho desta Revisão</h2><p>Organize os Ciclos da Fazenda, confira seus resultados e finalize quando as pendências estiverem resolvidas.</p><dl class="facts"><div><dt>Fazenda</dt><dd>Casa amarela</dd></div><div><dt>Período</dt><dd>01/01/2026 a 31/12/2026</dd></div><div><dt>Ciclos em preenchimento</dt><dd>${state.cycles.length ? `${state.cycles.length} em rascunho` : "Nenhum Ciclo iniciado"}</dd></div><div><dt>Resultado oficial</dt><dd>Ainda não disponível</dd></div></dl><button class="primary" data-tab="cycles">Ir para Ciclos produtivos ${icon("arrow")}</button>`,
+    context: `<h2>Escopo e contexto</h2><p>O contexto da Fazenda e as referências ambientais ficam preservados nesta Revisão.</p><dl class="facts"><div><dt>Período de avaliação</dt><dd>01/01/2026 a 31/12/2026</dd></div><div><dt>Organização territorial</dt><dd>Sem Talhões</dd></div><div><dt>Região de exemplo</dt><dd>Nordeste Mato-grossense</dd></div><div><dt>Condição climática</dt><dd>Quente (Warm)</dd></div></dl><p class="plain-notice">Nesta exploração, os valores são demonstrativos. O fluxo de edição do contexto continua fora deste protótipo.</p>`,
+    results: `<h2>Prévia da Revisão</h2><p>${state.cycles.length ? "Os Ciclos desta demonstração estão em rascunho. Seus resultados ainda não estão disponíveis." : "Comece um Ciclo para preencher os dados que alimentarão os resultados desta Revisão."}</p><p class="plain-notice">Ainda não há resultado oficial. A prévia e o resultado oficial são etapas diferentes.</p><button data-tab="cycles">Voltar aos Ciclos ${icon("arrow")}</button>`,
+    exports: `<h2>Preparação de entrega</h2><p>A geração de arquivos de exportação ainda não está disponível no percurso atual.</p><p>Os metadados e a qualidade da entrega pertencem à Revisão. A navegação desta demonstração não gera arquivos.</p><button data-tab="results">Consultar resultados ${icon("arrow")}</button>`
+  };
+  return `<section class="paper generic-section">${sections[state.tab]}</section>`;
+}
+function VariantA() { return `${breadcrumbs()}${heading()}${navigation()}${state.tab === "cycles" ? `<div class="workspace-grid"><section>${cycleHeading()}${state.cycles.length ? cycleList() + '<p class="list-foot">Preenchimento e conclusão são etapas independentes de cada Ciclo.</p>' : emptyWorkspace()}</section>${contextNote()}</div>` : otherSection()}`; }
+function VariantB() { return `${breadcrumbs()}<div class="side-layout"><aside class="inventory-sidebar"><div class="sidebar-id"><strong>Casa amarela</strong><span>Inventário · Revisão 1</span></div>${navigation("side-nav")}<div class="sidebar-foot"><span class="badge">Rascunho</span><p>Sem resultado oficial</p><button class="text-button" data-action="history">${icon("history")}Histórico de Revisões</button></div></aside><div class="side-content">${heading()}${state.tab === "cycles" ? `<section><div class="section-heading"><div><h2>Ciclos produtivos</h2><p>${state.cycles.length ? `${state.cycles.length} Ciclos em preenchimento` : "Uma cultura, um período, um Ciclo."}</p></div>${newButton()}</div>${state.cycles.length ? cycleList() : `<div class="table-frame"><div class="table-labels"><span>Cultura e Ciclo</span><span>Período</span><span>Situação</span></div><div class="empty-table"><div class="empty-symbol">${icon("field")}</div><h3>A primeira cultura começa aqui.</h3><p>Use “Iniciar Ciclo” para registrar a produção desta Fazenda. Você pode completar os dados em várias sessões.</p></div></div>`}<div class="quiet-review"><div><strong>Revisão em preenchimento</strong><p>Conclua os Ciclos antes de finalizar o Inventário.</p></div><button class="text-button" data-action="preview">Ver prévia ${icon("arrow")}</button></div></section>` : `<div style="margin-top:30px">${otherSection()}</div>`}</div></div>`; }
+function journey() { return `<nav class="journey" aria-label="Percurso do Inventário"><button data-tab="context" ${state.tab === "context" ? 'aria-current="page"' : ""}><span class="step-index complete">${icon("check")}</span><span><strong>Preparar contexto</strong><small>Escopo da Revisão</small></span></button><button data-tab="cycles" ${state.tab === "cycles" ? 'aria-current="page"' : ""}><span class="step-index">2</span><span><strong>Preencher Ciclos</strong><small>Produção e manejo</small></span></button><button data-tab="results" ${state.tab === "results" ? 'aria-current="page"' : ""}><span class="step-index">3</span><span><strong>Revisar resultados</strong><small>Conferir e finalizar</small></span></button></nav><nav class="guide-utils" aria-label="Consultas do Inventário"><button class="text-button" data-tab="overview" ${state.tab === "overview" ? 'aria-current="page"' : ""}>Visão geral</button><button class="text-button" data-tab="exports" ${state.tab === "exports" ? 'aria-current="page"' : ""}>Exportações</button></nav>`; }
+function VariantC() { return `${breadcrumbs()}${heading()}${journey()}${state.tab === "cycles" ? `<div class="guide-grid"><section class="guide-callout"><h2>${state.cycles.length ? "Retome o trabalho de onde parou." : "Comece pela primeira cultura."}</h2><p>${state.cycles.length ? "Cada Ciclo guarda seu próprio preenchimento. Escolha o que deseja continuar e confira o que ainda falta." : "A Revisão já tem seu contexto. Agora, reúna a produção e o manejo em um Ciclo para cada cultura."}</p>${state.cycles.length ? `<button class="inverse" data-action="edit" data-id="${state.cycles[0].id}">Retomar ${escapeHtml(state.cycles[0].culture)} ${icon("arrow")}</button>` : newButton("Iniciar primeiro Ciclo", "inverse")}<div class="callout-foot">${icon("shield")}Você pode preencher em várias sessões.</div></section><section class="guide-ledger"><div class="section-heading"><h2>Ciclos desta Revisão${state.cycles.length ? ` (${state.cycles.length})` : ""}</h2>${state.cycles.length ? newButton("Adicionar", "text-button") : ""}</div>${state.cycles.length ? cycleList(true) : `<div class="ledger-empty"><h3>Ainda não há Ciclos.</h3><p>O preenchimento de cada um reúne quatro partes:</p><ol class="cycle-outline"><li><div>Perfil produtivo<small>Cultura, período, área e produção</small></div></li><li><div>Insumos agrícolas<small>Aplicações e manejo da cultura</small></div></li><li><div>Parâmetros ambientais<small>Dados específicos da produção</small></div></li><li><div>Revisão e conclusão<small>Conferência antes dos cálculos</small></div></li></ol></div>`}</section></div><div class="guide-bottom"><div><strong class="small">Revisão 1 · Rascunho</strong><p>O resultado oficial será preservado após a finalização.</p></div><button class="text-button" data-action="finalize">Conferir finalização ${icon("arrow")}</button></div>` : otherSection()}`; }
+function render() {
+  const main = document.querySelector("main");
+  main.className = `layout-${state.variant.toLowerCase()}`;
+  main.innerHTML = ({ A: VariantA, B: VariantB, C: VariantC })[state.variant]();
+  document.querySelector("#variant").value = state.variant;
+  document.querySelector("#scenario").value = state.scenario === "empty" ? "empty" : "filled";
+  document.querySelector("#design-rationale").textContent = rationales[state.variant];
+  const visibleState = { proposta: `${state.variant} · ${variantNames[state.variant]}`, pergunta: "Como organizar a página do Inventário?", seção: tabs[state.tab], cenário: state.scenario, revisão: state.revision, situação: "RASCUNHO", resultadoOficial: state.officialResult, ciclos: state.cycles, persistência: "Nenhuma; recarregar limpa a demonstração." };
+  document.querySelector("#prototype-state").textContent = JSON.stringify(visibleState, null, 2);
+  console.info("Estado do protótipo AgriCycle", visibleState);
+  document.title = `AgriCycle · ${state.variant} · ${variantNames[state.variant]} (protótipo)`;
+}
+function chooseVariant(variant) {
+  state.variant = variant;
+  const url = new URL(location.href); url.searchParams.set("variant", variant); history.replaceState({}, "", url);
+  render();
+}
+function cycleVariant(direction) { chooseVariant(variants[(variants.indexOf(state.variant) + direction + variants.length) % variants.length]); }
+document.querySelector("#previous-variant").addEventListener("click", () => cycleVariant(-1));
+document.querySelector("#next-variant").addEventListener("click", () => cycleVariant(1));
+document.querySelector("#variant").addEventListener("change", event => chooseVariant(event.target.value));
+document.querySelector("#scenario").addEventListener("change", event => { state.scenario = event.target.value; state.cycles = state.scenario === "empty" ? [] : sampleCycles(); render(); });
+document.addEventListener("keydown", event => {
+  if (document.querySelector("dialog").open || event.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); cycleVariant(event.key === "ArrowLeft" ? -1 : 1); }
+});
+const dialog = document.querySelector("#prototype-dialog");
+function showDialog(title, body) {
+  document.querySelector("#dialog-content").innerHTML = `<h2 id="dialog-title">${title}</h2>${body}`;
+  dialog.showModal();
+}
+function message(title, body) { showDialog(title, `${body}<div class="dialog-actions"><button data-action="close">Voltar à demonstração</button></div>`); }
+function editCycle(id) {
+  const cycle = state.cycles.find(item => item.id === id);
+  showDialog(cycle ? "Retomar preenchimento" : "Iniciar Ciclo", `<p>Exemplo interativo do perfil produtivo. Os dados ficam somente nesta demonstração.</p><form id="cycle-form" data-id="${cycle?.id || ""}"><label>Nome do Ciclo<input name="name" required maxlength="100" value="${escapeHtml(cycle?.name || "")}" placeholder="Ex.: Soja · Safra de verão"></label><label>Cultura<select name="culture"><option ${cycle?.culture === "Soja" ? "selected" : ""}>Soja</option><option ${cycle?.culture === "Milho" ? "selected" : ""}>Milho</option><option ${cycle?.culture === "Algodão" ? "selected" : ""}>Algodão</option></select></label><div class="date-pair"><label>Data inicial<input name="start" type="date" required min="2026-01-01" max="2026-12-31" value="${cycle?.start || "2026-01-01"}"></label><label>Data final<input name="end" type="date" required min="2026-01-01" max="2026-12-31" value="${cycle?.end || "2026-12-31"}"></label></div><div class="dialog-actions"><button type="button" data-action="close">Cancelar</button><button class="primary">${cycle ? "Atualizar exemplo" : "Adicionar à demonstração"}</button></div></form>`);
+}
+document.addEventListener("submit", event => {
+  if (event.target.id !== "cycle-form") return;
+  event.preventDefault();
+  const form = event.target, values = Object.fromEntries(new FormData(form));
+  const id = Number(form.dataset.id) || Date.now();
+  const cycle = { id, name: values.name, culture: values.culture, start: values.start, end: values.end, resume: "Perfil produtivo", detail: "Exemplo criado nesta sessão." };
+  state.cycles = state.cycles.some(item => item.id === id) ? state.cycles.map(item => item.id === id ? cycle : item) : [...state.cycles, cycle];
+  state.scenario = "edited"; state.tab = "cycles"; dialog.close(); render();
+});
+document.addEventListener("click", event => {
+  const target = event.target.closest("[data-tab], [data-action]");
+  if (!target) return;
+  if (target.dataset.tab) { state.tab = target.dataset.tab; render(); document.querySelector(`[data-tab="${state.tab}"]`)?.focus({ preventScroll: true }); return; }
+  const action = target.dataset.action;
+  if (action === "close") return dialog.close();
+  if (action === "new" || action === "edit") return editCycle(Number(target.dataset.id));
+  if (action === "preview") { state.tab = "results"; return render(); }
+  if (action === "history") return message("Histórico de Revisões", '<p>Esta demonstração tem uma única Revisão.</p><ul><li><strong>Revisão 1 · Rascunho atual</strong><br>01/01/2026 a 31/12/2026</li></ul>');
+  if (action === "finalize") return message("Conferir finalização", `<p>Este Inventário ainda não tem resultado oficial.</p><ul><li>${state.cycles.length ? `${state.cycles.length} Ciclos de exemplo ainda em rascunho.` : "Inicie e preencha ao menos um Ciclo."}</li><li>Conclua os Ciclos e confira as pendências da Revisão.</li><li>Na aplicação, a finalização preserva o resultado oficial.</li></ul><p>Nenhuma finalização é executada nesta demonstração.</p>`);
+  if (action === "archive" || action === "discard") return message(action === "archive" ? "Arquivar Inventário" : "Descartar rascunho", '<p>A ação fica agrupada no menu para liberar espaço para o preenchimento dos Ciclos.</p><p>Este protótipo apenas demonstra sua localização. Nenhum Inventário ou rascunho será alterado.</p>');
+  const titles = { home: "Meu trabalho", project: "Projeto Frontend teste", farm: "Inventários da Fazenda", previous: "Cálculos anteriores", session: "Sessão de demonstração" };
+  message(titles[action] || "Demonstração", '<p>Este é o limite da exploração da página do Inventário. Use as áreas e os Ciclos de exemplo para comparar os três layouts.</p>');
+});
+render();
+
+</script>
+</body>
+</html>
