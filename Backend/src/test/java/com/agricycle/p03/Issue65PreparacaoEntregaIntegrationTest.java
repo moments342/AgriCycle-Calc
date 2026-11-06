@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
     @Test
-    void qualidadeSemCitacaoMantemNotasIncertezaEHistoricoSemAlterarCalculos() throws Exception {
+    void qualidadeLegadaPermaneceCompativelSemExigirCompletudeNoMvp() throws Exception {
         var f = preparar(); var ciclo = concluir(f);
         var previa = getOk(f.path + "/previa", f.token);
         var resultados = getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token);
@@ -35,8 +35,7 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
                 Map.of("versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID(), "dados", Map.of("completude", nota))).getStatusCode().value()).isEqualTo(422);
         ((ObjectNode) qualidade).put("incertezaParametros", "");
         var incompleto = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
-        assertThat(incompleto.path("pendencias")).filteredOn(p -> fluxo.equals(p.path("contribuicaoId").asText()))
-                .extracting(p -> p.path("campo").asText()).containsExactly("incertezaParametros");
+        assertThat(incompleto.path("pendencias")).noneMatch(p -> "qualidade".equals(p.path("grupo").asText()));
         assertThat(getOk(f.path + "/previa", f.token).path("subtotalValidado")).isEqualTo(previa.path("subtotalValidado"));
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(resultados);
     }
@@ -114,8 +113,8 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
     void preparaMetadadosSemCitarEConservaOsCamposReaisDeCompletude() throws Exception {
         var f = preparar();
         var inicial = getOk(f.path + "/preparacao-entrega", f.token);
-        assertThat(inicial.path("campos")).hasSize(36).noneMatch(c -> Set.of("fonte", "referencias").contains(c.path("codigo").asText()));
-        assertThat(inicial.path("pendencias")).hasSize(27);
+        assertThat(inicial.path("campos")).hasSize(26).noneMatch(c -> "qualidade".equals(c.path("grupo").asText()) || Set.of("fonte", "referencias", "metodoQualidadeDados").contains(c.path("codigo").asText()));
+        assertThat(inicial.path("pendencias")).hasSize(26);
         assertThat(inicial.path("pendencias")).anyMatch(p -> "produto".equals(p.path("campo").asText()))
                 .anyMatch(p -> "coberturaGeografica".equals(p.path("campo").asText()));
         var salvo = salvar(f, 1, metadadosCompletos());

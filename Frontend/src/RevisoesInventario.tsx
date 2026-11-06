@@ -98,10 +98,10 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       {ocupado && <p role="status">Conferindo a Revisão…</p>}
       {acao === "finalizar" && pronta && <>
         <p>A Revisão {revisao?.numero} será preservada como Resultado oficial, sem recalcular. Correções posteriores serão feitas em outro rascunho.</p>
-        <p>A geração de arquivos de exportação ainda não está disponível.</p>
+        <p>PDF e ICV podem ser gerados em Exportações quando a Revisão estiver finalizada e a preparação completa.</p>
         <ul className="mt-readiness">{pronta.checklist.map(c => <li key={c.codigo}><span className={c.atendido ? "mt-ready" : "mt-pending"}>{c.atendido ? "Conferido" : "Pendente"}</span><span>{c.mensagem}</span></li>)}</ul>
         {!!pronta.motivosPublicacao.length && <details><summary>Detalhar pendências</summary><ul>{pronta.motivosPublicacao.map(m => <li key={m}>{textoBloqueio(m)}</li>)}</ul></details>}
-        {!pronta.preparacaoCompleta && <p className="mt-readonly">Há {pronta.pendenciasEntrega.length} campos de metadados ou qualidade pendentes. A exportação ficará indisponível; esses dados também serão congelados ao finalizar.</p>}
+        {!pronta.preparacaoCompleta && <p className="mt-readonly">Há {pronta.pendenciasEntrega.length} campos de metadados ou fluxo de referência pendentes. A exportação ficará indisponível; esses dados também serão congelados ao finalizar.</p>}
       </>}
       {acao === "descartar" && <p>A Revisão {revisao?.numero} sairá do trabalho corrente. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && <p>A Revisão {revisao?.numero} voltará ao trabalho corrente com o mesmo conteúdo e número.</p>}

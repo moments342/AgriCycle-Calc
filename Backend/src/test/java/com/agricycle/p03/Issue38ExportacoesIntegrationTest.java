@@ -1,0 +1,297 @@
+package com.agricycle.p03;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.zip.*;
+import java.nio.file.*;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
+    @Autowired JdbcTemplate banco;
+
+    @Test void pacoteTemPayloadsReconciliadosHashesEBytesImutaveis() throws Exception {
+        var f = pronta(); var pedido = pedido(f); var exportacao = postOk(exportPath(f), f.token, pedido);
+        assertThat(postOk(exportPath(f), f.token, pedido)).isEqualTo(exportacao);
+        var download = download(f.token, exportacao, "ICV");
+        assertThat(download.getStatusCode().value()).isEqualTo(200);
+        assertThat(download.getHeaders().getContentType().toString()).isEqualTo("application/zip");
+        assertThat(download.getHeaders().getFirst("Content-Disposition")).contains("attachment", ".zip");
+        assertThat(download.getHeaders().getETag()).isEqualTo("\"" + hash(download.getBody()) + "\"");
+        assertThat(download(f.token, exportacao, "ICV").getBody()).isEqualTo(download.getBody());
+        var pdf = download(f.token, exportacao, "PDF");
+        assertThat(pdf.getStatusCode().value()).isEqualTo(200);
+        assertThat(pdf.getHeaders().getContentType().toString()).isEqualTo("application/pdf");
+        assertThat(hash(pdf.getBody())).isEqualTo(exportacao.at("/arquivos/PDF/sha256").asText());
+        assertThat(download(f.token, exportacao, "PDF").getBody()).isEqualTo(pdf.getBody());
+        Files.createDirectories(Path.of("../.scratch/exportacoes-evidencias"));
+        Files.write(Path.of("../.scratch/exportacoes-evidencias/relatorio-extenso.pdf"), pdf.getBody());
+        try (var documento = Loader.loadPDF(pdf.getBody())) {
+            assertThat(documento.getNumberOfPages()).isBetween(3, 8);
+            assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Visão geral da fazenda", "Inventário de fluxos", "Metodologia", "17,82", "8,91", "0,00297", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
+                    .doesNotContain("Qualidade dos dados", "Pedigree", "Guia Qualidata", "Método de qualidade dos dados")
+                    .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), f.inventario.path("id").asText(), f.inventario.at("/revisao/id").asText(), "SHA-256")
+                    .doesNotContain("BR - Calc", "Input Data", "REGIONAL_FATOR", "Origens preservadas", "[U+");
+        }
+        var arquivos = unzip(download.getBody());
+        assertThat(objectMapper.readTree(arquivos.get("snapshot.json")).at("/preparacaoEntrega/qualidades")).isEmpty();
+        var bibliografia = objectMapper.readTree(arquivos.get("snapshot.json")).path("bibliografia");
+        assertThat(bibliografia.path("referencias").findValuesAsText("citacao")).anyMatch(c -> c.contains("Version 3.0.") && c.contains("2015"));
+        assertThat(bibliografia.at("/proveniencia/sha256").asText()).isEqualTo("9a2373172fcb05cd200376a93e013ac790fb89ead97d6dd8e8f96917ede9f6ec");
+        assertThat(arquivos.keySet()).containsExactlyInAnyOrder("manifest.json", "snapshot.json", "fluxos.csv", "declaracoes.csv", "checksums.sha256");
+        var manifesto = objectMapper.readTree(arquivos.get("manifest.json"));
+        assertThat(manifesto.path("snapshotSha256").asText()).isEqualTo(hash(arquivos.get("snapshot.json"))).isEqualTo(exportacao.path("snapshotSha256").asText());
+        for (var arquivo : manifesto.path("arquivos")) assertThat(arquivo.path("sha256").asText()).isEqualTo(hash(arquivos.get(arquivo.path("nome").asText())));
+        var checks = new String(arquivos.get("checksums.sha256"), StandardCharsets.UTF_8);
+        assertThat(checks).doesNotContain("checksums.sha256");
+        for (String linha : checks.lines().toList()) assertThat(linha.substring(0, 64)).isEqualTo(hash(arquivos.get(linha.substring(66))));
+        var csv = new String(arquivos.get("fluxos.csv"), StandardCharsets.UTF_8);
+        assertThat(csv).contains("snapshot_sha256", "17.82", "8.910000000000", "0.002970000000", "REMOCAO_DO_AR", "FLUXO_REFERENCIA");
+        assertThat(csv).doesNotContain("[Select]", "NaN", "Infinity");
+        assertThat(new String(arquivos.get("declaracoes.csv"), StandardCharsets.UTF_8).lines()).hasSize(1);
+        // Mudar cadastro e abrir uma correção não reconstrói exportações anteriores.
+        var path = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
+        var inventario = getOk(path, f.token);
+        postOk(path + "/revisoes", f.token, Map.of("versaoEsperada", inventario.path("versao").asLong(), "origemRevisaoId", f.inventario.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(download(f.token, exportacao, "ICV").getBody()).isEqualTo(download.getBody());
+        var outra = postOk(exportPath(f), f.token, pedido(f));
+        assertThat(outra.path("id")).isNotEqualTo(exportacao.path("id"));
+        assertThat(getOk(exportPath(f), f.token)).hasSize(2);
+    }
+
+    @Test void composicaoMenorFiltraConteudoNosDoisFormatosSemRemoverEnvelopeTecnico() throws Exception {
+        var f = pronta(); var pedido = new HashMap<>(pedido(f)); pedido.put("modulos", List.of("IDENTIFICACAO"));
+        var exportacao = postOk(exportPath(f), f.token, pedido);
+        var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
+        var csv = new String(arquivos.get("fluxos.csv"), StandardCharsets.UTF_8);
+        assertThat(csv).contains("FLUXO_REFERENCIA").doesNotContain("EMISSAO_ELEMENTAR", "ENTRADA_TECNOSFERA");
+        var pdf = download(f.token, exportacao, "PDF");
+        try (var documento = Loader.loadPDF(pdf.getBody())) {
+            assertThat(new PDFTextStripper().getText(documento)).contains("Responsável pela emissão", "Revisão e formato")
+                    .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), "SHA-256", "Inventário de fluxos", "Qualidade dos dados", "Entradas da tecnosfera - insumos");
+        }
+        Files.createDirectories(Path.of("../.scratch/exportacoes-evidencias"));
+        Files.write(Path.of("../.scratch/exportacoes-evidencias/relatorio-curto.pdf"), pdf.getBody());
+        var soResultados = new HashMap<>(pedido(f)); soResultados.put("modulos", List.of("RESULTADOS"));
+        var resultados = postOk(exportPath(f), f.token, soResultados);
+        try (var documento = Loader.loadPDF(download(f.token, resultados, "PDF").getBody())) {
+            assertThat(new PDFTextStripper().getText(documento)).contains("Inventário de fluxos", "Por 1 ha", "Por 1 kg", "8,91", "0,00297")
+                    .doesNotContain("Pedigree", "Qualidade dos dados", "Referências e fontes");
+        }
+    }
+
+    @Test void acessoVersaoIdempotenciaEEscopoSaoVerificados() throws Exception {
+        var f = pronta(); var pedido = pedido(f); var exportacao = postOk(exportPath(f), f.token, pedido);
+        var outro = tokenUsuario("outro-export-" + UUID.randomUUID() + "@agricycle.local");
+        assertThat(postResponse(exportPath(f), tokenAdmin(), pedido).getStatusCode().value()).isEqualTo(403);
+        assertThat(postResponse(exportPath(f), outro, pedido).getStatusCode().value()).isEqualTo(404);
+        assertThat(getResponse(exportPath(f), outro).getStatusCode().value()).isEqualTo(404);
+        assertThat(download(outro, exportacao, "ICV").getStatusCode().value()).isEqualTo(404);
+        assertThat(download(tokenAdmin(), exportacao, "ICV").getStatusCode().value()).isEqualTo(200);
+        var errado = new HashMap<>(pedido(f)); errado.put("versaoEsperada", 1);
+        assertThat(postResponse(exportPath(f), f.token, errado).getStatusCode().value()).isEqualTo(409);
+        var repetido = new HashMap<>(pedido); repetido.put("escopo", "CULTURA"); repetido.put("selecao", "maize");
+        assertThat(postResponse(exportPath(f), f.token, repetido).getStatusCode().value()).isEqualTo(409);
+        var recorte = new HashMap<>(pedido(f)); recorte.put("escopo", "CULTURA"); recorte.put("selecao", "maize");
+        assertThat(postOk(exportPath(f), f.token, recorte).path("escopo").asText()).isEqualTo("CULTURA");
+        recorte.put("chaveIdempotente", UUID.randomUUID()); recorte.put("selecao", "outra-cultura");
+        assertThat(postResponse(exportPath(f), f.token, recorte).getStatusCode().value()).isEqualTo(422);
+    }
+
+    @Test void rascunhoEFinalizacaoComPreparacaoIncompletaNaoGeramArquivos() throws Exception {
+        var f = preparar();
+        var pedido = Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
+        assertThat(postResponse(exportPath(f), f.token, pedido).getStatusCode().value()).isEqualTo(422);
+        concluir(f); var pronta = getOk(f.path + "/prontidao", f.token);
+        var oficial = postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(postResponse(exportPath(f), f.token, Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", oficial.at("/revisao/versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(getOk(exportPath(f), f.token)).isEmpty();
+    }
+
+    @Test void talhaoExclusivoExportaEScopoCompartilhadoNaoInventaRateio() throws Exception {
+        for (int quantidade : List.of(1, 2)) {
+            var f = pronta(prepararTerritorial(quantidade));
+            var pedido = new HashMap<>(pedido(f)); pedido.put("escopo", "TALHAO");
+            pedido.put("selecao", f.inventario.at("/revisao/contexto/talhoes/0/id").asText());
+            var resposta = postResponse(exportPath(f), f.token, pedido);
+            assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(quantidade == 1 ? 200 : 422);
+            if (quantidade == 1) {
+                var arquivos = unzip(download(f.token, body(resposta), "ICV").getBody());
+                assertThat(new String(arquivos.get("fluxos.csv"), StandardCharsets.UTF_8)).contains(pedido.get("selecao").toString());
+            } else assertThat(getOk(exportPath(f), f.token)).isEmpty();
+        }
+    }
+    @Test void falhaDePersistenciaReverteArtefatosReciboEAuditoria() throws Exception {
+        var f = pronta(); var pedido = pedido(f);
+        banco.execute("alter table exportacoes_inventario add constraint exportacao_rollback check (revisao_id <> '" + f.inventario.at("/revisao/id").asText() + "')");
+        try { assertThat(postResponse(exportPath(f), f.token, pedido).getStatusCode().value()).isEqualTo(500); }
+        finally { banco.execute("alter table exportacoes_inventario drop constraint exportacao_rollback"); }
+        assertThat(getOk(exportPath(f), f.token)).isEmpty();
+        assertThat(postOk(exportPath(f), f.token, pedido).path("id").asText()).isNotBlank();
+        assertThat(getOk(exportPath(f), f.token)).hasSize(1);
+    }
+    @Test void recorteDeCicloNaoIncluiContribuicoesOuQualidadesDeOutroCiclo() throws Exception {
+        var f = preparar(); var primeiro = concluir(f); concluir(f); finalizarPreparacao(f);
+        var pedido = new HashMap<>(pedido(f)); pedido.put("escopo", "CICLO"); pedido.put("selecao", primeiro.path("id").asText());
+        var exportacao = postOk(exportPath(f), f.token, pedido);
+        var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
+        var snapshot = objectMapper.readTree(arquivos.get("snapshot.json"));
+        assertThat(snapshot.path("ciclos")).hasSize(1);
+        assertThat(snapshot.path("contribuicoes")).allMatch(c -> c.path("cicloId").equals(primeiro.path("id")));
+        assertThat(snapshot.at("/preparacaoEntrega/qualidades")).allMatch(q -> q.at("/contribuicao/cicloId").equals(primeiro.path("id")));
+        assertThat(snapshot.at("/prontidaoGlobal/ciclosConcluidos").asInt()).isEqualTo(2);
+        for (String escopo : List.of("OUTRO", "TALHAO")) {
+            var invalido = new HashMap<>(pedido(f)); invalido.put("escopo", escopo); invalido.put("selecao", UUID.randomUUID());
+            assertThat(postResponse(exportPath(f), f.token, invalido).getStatusCode().value()).isEqualTo(422);
+        }
+    }
+    @Test void revisaoHistoricaMantemDownloadsSemOferecerNovaGeracao() throws Exception {
+        var f = pronta(); var antiga = postOk(exportPath(f), f.token, pedido(f));
+        String inventarioPath = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
+        var atual = getOk(inventarioPath, f.token);
+        var nova = postOk(inventarioPath + "/revisoes", f.token, Map.of("versaoEsperada", atual.path("versao").asLong(), "origemRevisaoId", f.inventario.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
+        var f2 = new Fixture(f.token, "/api/trabalho/revisoes/" + nova.at("/revisao/id").asText(), nova);
+        var ciclo = getOk(f2.path + "/ciclos", f.token).path("ciclos").get(0);
+        postOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/conclusao", f.token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", getOk(f2.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        finalizarPreparacao(f2);
+        var preparacao = getOk(f.path + "/exportacoes/preparacao", f.token);
+        assertThat(preparacao.path("podeGerar").asBoolean()).isFalse();
+        assertThat(preparacao.path("pendencias").toString()).contains("oficial atual");
+        assertThat(getOk(f2.path + "/exportacoes/preparacao", f.token).path("podeGerar").asBoolean()).isTrue();
+        assertThat(download(f.token, antiga, "PDF").getStatusCode().value()).isEqualTo(200);
+        assertThat(postResponse(exportPath(f), f.token, pedido(f)).getStatusCode().value()).isEqualTo(409);
+    }
+    private Fixture pronta() throws Exception { return pronta(preparar()); }
+    private Fixture pronta(Fixture f) throws Exception {
+        concluir(f);
+        finalizarPreparacao(f); return f;
+    }
+    private void finalizarPreparacao(Fixture f) throws Exception {
+        var preparacao = getOk(f.path + "/preparacao-entrega", f.token);
+        preparacao = salvar(f, preparacao.path("revisaoVersao").asLong(), metadadosCompletos());
+        assertThat(preparacao.path("campos")).noneMatch(c -> "qualidade".equals(c.path("grupo").asText()) || "metodoQualidadeDados".equals(c.path("codigo").asText()));
+        assertThat(preparacao.path("preparacaoCompleta").asBoolean()).isTrue();
+        var pronta = getOk(f.path + "/prontidao", f.token);
+        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+    }
+    private Map<String, Object> pedido(Fixture f) throws Exception {
+        var prep = getOk(f.path + "/exportacoes/preparacao", f.token);
+        return Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", prep.path("versaoEsperada").asLong(), "chaveIdempotente", UUID.randomUUID());
+    }
+    private String exportPath(Fixture f) { return "/api/trabalho/inventarios/" + f.inventario.path("id").asText() + "/exportacoes"; }
+    private ResponseEntity<byte[]> download(String token, JsonNode exportacao, String tipo) {
+        var headers = new HttpHeaders(); headers.setBearerAuth(token);
+        return rest.exchange("/api/trabalho/exportacoes/" + exportacao.path("id").asText() + "/arquivos/" + tipo, HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
+    }
+    private Map<String, byte[]> unzip(byte[] bytes) throws IOException {
+        var arquivos = new LinkedHashMap<String, byte[]>();
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8)) { for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) arquivos.put(e.getName(), zip.readAllBytes()); }
+        return arquivos;
+    }
+    private String hash(byte[] bytes) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
+    private JsonNode salvar(Fixture f, long versao, JsonNode dados) throws Exception {
+        return putOk(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID(), "dados", dados));
+    }
+    private ObjectNode metadadosCompletos() {
+        ObjectNode dados = objectMapper.createObjectNode(), metadados = dados.putObject("metadados");
+        // Valores sintéticos explícitos; não são defaults fornecidos pelo produto.
+        for (String campo : List.of("identificacao", "idioma", "administracao", "primarioOuReferencia", "coberturaTemporal",
+                "coberturaTecnologica", "coberturaGeografica", "representatividade", "validade", "aplicacaoPretendida",
+                "abordagemIcv", "cutoff", "agregacao", "fronteiraSistema", "conexoesIntermediarias", "multifuncionalidadeAlocacao",
+                "tratamentoMudancaUsoTerra", "validacao", "bensCapital", "revisaoCritica")) metadados.put(campo, "Avaliação explícita da fixture");
+        metadados.put("identificacao", "Exemplo de inventário agrícola de milho, com dados sintéticos.")
+                .put("idioma", "Português (Brasil)").put("administracao", "Equipe técnica AgriCycle - demonstração")
+                .put("primarioOuReferencia", "Dados primários simulados.").put("coberturaTemporal", "01/01/2026 a 31/12/2026")
+                .put("coberturaGeografica", "Mato Grosso, Brasil (cenário simulado)").put("coberturaTecnologica", "Cultivo de milho; manejo e insumos simulados.")
+                .put("representatividade", "Exemplo didático de um Ciclo, sem representatividade estatística.").put("validade", "Uso exclusivo para demonstração do sistema.")
+                .put("aplicacaoPretendida", "Exemplificar a leitura e a exportação dos resultados.").put("abordagemIcv", "Inventário de entradas e saídas ambientais por Ciclo produtivo.")
+                .put("cutoff", "Dados e atividades declarados no cenário demonstrativo.").put("agregacao", "Fluxos por substância, ambiente e base temporal.")
+                .put("fronteiraSistema", "Atividades agrícolas incluídas no Ciclo simulado.").put("conexoesIntermediarias", "Não avaliadas neste exemplo.")
+                .put("multifuncionalidadeAlocacao", "Produção integral do Ciclo, sem coprodutos.").put("tratamentoMudancaUsoTerra", "Taxa de mudança de uso da terra declarada como zero.")
+                .put("validacao", "Conferência automatizada do fluxo de exportação.")
+                .put("bensCapital", "Não incluídos no cenário.").put("revisaoCritica", "Não realizada. Dados sintéticos.");
+        var fluxo = dados.putObject("fluxoReferencia");
+        fluxo.put("codigo", "MILHO").put("nome", "Milho da safra").put("produto", "Milho").put("unidadeSi", "kg")
+                .put("regraAlocacao", "Produção da safra").put("quantidade", "1");
+        return dados;
+    }
+    private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
+    private ObjectNode medida(String valor, String unidade) { return objectMapper.createObjectNode().put("valor", valor).put("unidade", unidade).put("escala", 6); }
+    private JsonNode concluir(Fixture f) throws Exception {
+        var ciclo = postOk(f.path + "/ciclos", f.token, comando(getOk(f.path, f.token).path("versao").asLong()));
+        var doc = (ObjectNode) ciclo.path("documento").deepCopy();
+        doc.put("nome", "Milho anual").put("culturaCodigo", "maize").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
+        doc.set("area", medida("2", "ha")); doc.set("producao", medida("6", "t"));
+        var ocupacoes = doc.putArray("ocupacoes");
+        for (var outro : getOk(f.path + "/ciclos", f.token).path("ciclos")) if (!outro.path("id").equals(ciclo.path("id")))
+            ocupacoes.addObject().put("cicloId", outro.path("id").asText()).put("talhaoId", (String) null).put("tipo", "AREAS_SEPARADAS");
+        var talhoes = f.inventario.at("/revisao/contexto/talhoes");
+        if (!talhoes.isEmpty()) {
+            var ids = doc.putArray("talhaoIds"); var areas = doc.putArray("areasTalhoes");
+            for (var t : talhoes) { ids.add(t.path("id").asText()); areas.addObject().put("talhaoId", t.path("id").asText()).set("area", medida(talhoes.size() == 1 ? "2" : "1", "ha")); }
+        }
+        var ambiente = doc.putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA").put("tipoSoloOrganico", "SELECT");
+        var origens = ambiente.putObject("origens").put("baseProducao", "Pesagem da fixture").put("tipoSoloOrganico", "Laudo da fixture");
+        for (String[] dado : List.of(new String[]{"irrigacaoMmAno", "0", "mm/ano"}, new String[]{"profundidadeRaizM", "1", "m"},
+                new String[]{"nitrogenioAbsorvidoCulturaKgNHa", "60", "kg N/ha"}, new String[]{"nitrogenioPastejoCppKgN", "0", "kg N"},
+                new String[]{"nitrogenioPastejoSoKgN", "0", "kg N"}, new String[]{"fracaoResiduosRemovida", "0", "fracao"},
+                new String[]{"fracaoAreaRenovadaAnualmente", "1", "fracao"},
+                new String[]{"perdaCarbonoSoloTC", "0", "t C"}, new String[]{"relacaoCnMateriaOrganicaSolo", "15", "C/N"}, new String[]{"areaSoloOrganicoHa", "0", "ha"})) {
+            ambiente.set(dado[0], medida(dado[1], dado[2])); origens.put(dado[0], "Laudo sintético para teste de ciclo de vida");
+        }
+        doc.putObject("queima").put("modo", "CONSOLIDADA").putArray("recortes");
+        ((ObjectNode) doc.path("queima")).putObject("consolidada").put("id", UUID.randomUUID().toString()).put("declaracao", "NAO_OCORREU").put("fonte", "Registro da fixture");
+        var luc = doc.putObject("contextoCarbono").putObject("lucBrluc");
+        luc.set("taxa", medida("0", "tCO2/ha/ano")); luc.put("fonteLuc", "BRLUC sintético").put("periodoBrluc", "2026").put("produtoAgricola", "Milho").put("geografiaBrluc", "Mato Grosso");
+        var erosao = doc.putObject("erosao").put("modo", "CONSOLIDADA"); erosao.putArray("recortes");
+        var dadosErosao = erosao.putObject("consolidada"); dadosErosao.set("soloErodidoMedidoKgHaAno", medida("1000", "kg solo/ha/ano"));
+        dadosErosao.putObject("origens").put("soloErodidoMedidoKgHaAno", "Medição sintética anual");
+        var metais = doc.putObject("metais").put("anoReferencia", "2026").put("baseAnualConfirmada", true).put("fontePeriodo", "Ano civil completo da fixture");
+        metais.set("teoresColheita", teores("mg/kg MS", "0"));
+        var entrada = objectMapper.createObjectNode().put("id", UUID.randomUUID().toString()).put("produto", "Urea").put("tipo", "FERTILIZANTE_MINERAL").put("declaracao", "INFORMADO");
+        entrada.set("quantidade", medida("100", "kg/ha")); entrada.putObject("mineral").put("grupo", "UREA");
+        entrada.putObject("metais").set("teores", teores("mg/kg produto", "1"));
+        doc.putArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "FERTILIZACAO_BASE", "nome", "Adubação", "declaracao", "INFORMADO",
+                "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()), "entradas", List.of(entrada))));
+        var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
+        assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);
+        var concluido = postResponse(path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(concluido.getStatusCode().value()).as(concluido.getBody()).isEqualTo(200);
+        return body(concluido).path("ciclo");
+    }
+    private JsonNode teores(String unidade, String valor) { return objectMapper.valueToTree(Map.of("unidade", unidade, "fonte", "Valores sintéticos declarados para teste", "valores", Map.of("cd", valor, "cu", valor, "pb", valor, "cr", valor, "hg", valor, "as", valor))); }
+    private Fixture preparar() throws Exception {
+        String email = "entrega65-" + UUID.randomUUID() + "@agricycle.local";
+        tokenUsuario(email);
+        banco.update("update usuarios set nome = ? where email = ?", "Equipe técnica AgriCycle (demonstração)", email);
+        String token = entrar(email, "SenhaFinalP03!").path("token").asText();
+        var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Entrega", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
+        var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
+                Map.of("nome", "Fazenda Modelo (dados sintéticos)", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", List.of(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token,
+                Map.of("nome", "Entrega", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", "SEM_TALHOES", "talhaoIds", List.of(), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
+    }
+    private Fixture prepararTerritorial(int quantidade) throws Exception {
+        var token = tokenUsuario("export-territorial-" + UUID.randomUUID() + "@agricycle.local");
+        var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Exportação territorial", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
+        var talhoes = new ArrayList<Map<String, String>>();
+        for (int i = 0; i < quantidade; i++) talhoes.add(Map.of("nome", "Talhão " + i, "area", "2"));
+        var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
+                Map.of("nome", "Territorial", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", talhoes, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token,
+                Map.of("nome", "Territorial", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
+    }
+    private record Fixture(String token, String path, JsonNode inventario) { }
+}

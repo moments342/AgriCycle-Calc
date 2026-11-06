@@ -34,7 +34,7 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   const f = await preparar(request);
   const revisao = `/api/trabalho/revisoes/${f.inventario.revisao.id}`;
   const historico = await request.put(`${backend}${revisao}/preparacao-entrega`, { headers: { Authorization: `Bearer ${f.token}` }, data: {
-    versaoEsperada: 1, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Caderno antigo", referencias: "Referências antigas" } },
+    versaoEsperada: 1, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Caderno antigo", referencias: "Referências antigas", metodoQualidadeDados: "Método histórico" } },
   } });
   expect(historico.ok(), await historico.text()).toBeTruthy();
   await abrir(page, f.email);
@@ -42,6 +42,7 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   await nav.getByRole("button", { name: "Exportações", exact: true }).click();
   await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Referências", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Método de qualidade dos dados", { exact: true })).toHaveCount(0);
   const ajuda = page.getByRole("button", { name: "Ajuda sobre preparação das entregas", exact: true });
   await conferirAjudasAlinhadas(page);
   await ajuda.focus(); await ajuda.press("Enter");
@@ -51,10 +52,12 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   await page.getByLabel("Cobertura geográfica", { exact: true }).fill("Fazenda Resíduos, Mato Grosso");
   const recebida = page.waitForRequest(r => r.url().endsWith("/preparacao-entrega") && r.method() === "PUT");
   await page.getByRole("button", { name: "Salvar metadados", exact: true }).click();
-  expect((await recebida).postDataJSON().dados.metadados).not.toHaveProperty("fonte");
+  const enviados = (await recebida).postDataJSON().dados.metadados;
+  expect(enviados).not.toHaveProperty("fonte");
+  expect(enviados).not.toHaveProperty("metodoQualidadeDados");
   await expect(page.getByText("Dados salvos.", { exact: true })).toBeVisible();
   await expect(page.getByText(/Último salvamento:/)).toBeVisible();
-  await expect(page.getByText("25 campos pendentes para a entrega", { exact: true })).toBeVisible();
+  await expect(page.getByText("24 campos pendentes para a entrega", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Complete: Produto de referência", exact: true }).click();
   await expect(page.getByLabel("Produto de referência", { exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -70,6 +73,7 @@ test("salva metadados incompletos, retoma autoria e localiza pendências", async
   const preservada = await reaberta.json();
   expect(preservada.dados.metadados.fonte).toBe("Caderno antigo");
   expect(preservada.dados.metadados.referencias).toBe("Referências antigas");
+  expect(preservada.dados.metadados.metodoQualidadeDados).toBe("Método histórico");
   // Navegar também salva uma edição pendente, sem fabricar completude.
   await page.getByLabel("Idioma", { exact: true }).fill("Português");
   await nav.getByRole("button", { name: "Resultados", exact: true }).click();

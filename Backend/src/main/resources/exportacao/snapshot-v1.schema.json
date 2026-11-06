@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "agricycle.export.snapshot/v1",
+  "type": "object",
+  "required": ["schema", "exportacaoId", "estado", "geradoEmUtc", "autorId", "autorNome", "escopo", "perfil", "modulos", "revisao", "preparacaoEntrega", "ciclos", "contribuicoes", "consolidado", "motores", "declaracoes", "prontidaoGlobal"],
+  "properties": {
+    "schema": {"enum": ["agricycle.export.snapshot/v1"]},
+    "estado": {"enum": ["FINAL"]},
+    "escopo": {"enum": ["FAZENDA", "CULTURA", "TALHAO", "CICLO"]},
+    "perfil": {"enum": ["CANONICO", "WORKBOOK"]},
+    "exportacaoId": {"type": "string", "minLength": 36},
+    "geradoEmUtc": {"type": "string", "minLength": 20},
+    "autorId": {"type": "string", "minLength": 36},
+    "autorNome": {"type": "string", "minLength": 1},
+    "modulos": {"type": "array", "minItems": 1, "items": {"enum": ["IDENTIFICACAO", "PRODUCAO", "INSUMOS", "RESULTADOS", "METODOLOGIA", "RASTREABILIDADE"]}},
+    "revisao": {"type": "object", "required": ["id", "inventarioId", "numero", "estado", "contexto", "versao"], "properties": {"estado": {"enum": ["FINALIZADA"]}}},
+    "preparacaoEntrega": {"type": "object", "required": ["dados", "qualidades"]},
+    "ciclos": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "numero", "versao", "estado", "documento"], "properties": {"estado": {"enum": ["CONCLUIDO"]}}}},
+    "contribuicoes": {"type": "array", "items": {"type": "object", "required": ["id", "cicloId", "codigoFluxo", "substancia", "compartimento", "subcompartimento", "direcao", "quantidadeAbsoluta", "unidade", "baseTemporal", "mapeamento"], "properties": {"quantidadeAbsoluta": {"type": "number", "minimum": 0}, "mapeamento": {"enum": ["VALIDADO"]}}}},
+    "consolidado": {"type": "array"},
+    "motores": {"type": "array", "items": {"type": "object", "required": ["cicloId", "motor", "situacao"], "properties": {"situacao": {"enum": ["ATUAL", "NAO_APLICAVEL"]}}}},
+    "declaracoes": {"type": "array"},
+    "bibliografia": {"type": "object", "required": ["versao", "proveniencia", "referencias"], "properties": {
+      "versao": {"enum": ["agricycle.bibliografia/v1"]},
+      "proveniencia": {"type": "object", "required": ["arquivo", "sha256", "aba"]},
+      "referencias": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "citacao", "motores", "celulaOrigem"], "properties": {
+        "id": {"type": "string", "minLength": 1}, "citacao": {"type": "string", "minLength": 1}, "motores": {"type": "array"}, "celulaOrigem": {"type": "string", "minLength": 1}
+      }}}
+    }},
+    "prontidaoGlobal": {"type": "object", "required": ["revisaoFinalizada", "ciclosConcluidos", "preparacaoCompleta"]}
+  }
+}

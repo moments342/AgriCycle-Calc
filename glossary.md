@@ -411,7 +411,7 @@ Registro preservado dos resultados da Revisão oficial no momento de sua finaliz
 _Evitar_: Prévia, resultado refeito com referências atuais ao consultar o histórico.
 
 **Preparação de entrega**:
-Registro dos metadados do conjunto de dados, do fluxo de referência e da qualidade das contribuições para uma entrega. Sua completude é distinta da prontidão dos resultados e da geração de arquivos.
+Registro dos metadados do conjunto de dados e do fluxo de referência para uma entrega. Sua completude é distinta da prontidão dos resultados e da geração de arquivos. A avaliação de qualidade das contribuições está adiada para depois do MVP (#67); seus registros históricos são preservados.
 _Evitar_: Exportação concluída, certificação automática de qualidade.
 
 **Inventário de ciclo de vida (ICV / LCI)**:

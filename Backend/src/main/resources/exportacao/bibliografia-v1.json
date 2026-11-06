@@ -1,0 +1,206 @@
+{
+  "versao": "agricycle.bibliografia/v1",
+  "proveniencia": {
+    "arquivo": "ICVCalc_jun2025_v1.1 (1).xlsx",
+    "sha256": "9a2373172fcb05cd200376a93e013ac790fb89ead97d6dd8e8f96917ede9f6ec",
+    "aba": "Methodologies",
+    "normalizacao": "Espacos e quebras compactados; hifens tipograficos normalizados; hifens opcionais removidos. Sem completar ou atualizar dados bibliograficos."
+  },
+  "referencias": [
+    {
+      "id": "icv-methodologies-c59",
+      "celulaOrigem": "C59",
+      "motores": [
+        "AMONIA"
+      ],
+      "citacao": "AGRAMMON GROUP. Technical process description AGRAMMON - Draft. Agrammon. [Bern, 2009b]. Disponível em: <https://www.agrammon.ch/>. Acesso em 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c60",
+      "celulaOrigem": "C60",
+      "motores": [
+        "AMONIA"
+      ],
+      "citacao": "AGRAMMON GROUP. Technische Parameter Modell Agrammon. Schweizerische Hochschule für Landwirtschaft SHL. Agrammon. [Bern, 2009b]. Disponível em: <https://www.agrammon.ch/>. Acesso em 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c63",
+      "celulaOrigem": "C63",
+      "motores": [
+        "AMONIA",
+        "NITRATE_LEACHING",
+        "N2O_AR",
+        "FOSFORO_AGUA"
+      ],
+      "citacao": "AYER, J.E.B.; GAROFALO, D.F.T.; CARDOSO, F.H; MORANDI, M.A.B.; RAMOS, N.P.; PACKER, A.P.C.; ANDRADE, C.A. de; FOLEGATTI-MATSUURA, M.I.S. Dados pedológicos e climáticos para inventários de ACV disponibilizados por mesorregiões brasileiras. In: VII CONGRESSO BRASILEIRO SOBRE GESTÃO DO CICLO DE VIDA, 7, 2021, Gramado. Anais do VII Congresso Brasileiro sobre Gestão do Ciclo de Vida, Gramado: UFRGS, 2021. p. 62-67."
+    },
+    {
+      "id": "icv-methodologies-c64",
+      "celulaOrigem": "C64",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "BARIZON, R. R. M.; FOLEGATTI-MATSUURA, M.I.S.; SCACHETTI, M. T.; SILVA, G.B.S. da; COSTA, M.P.; GAROFALO, L.V.F. de; LANES, V.F. de; PICOLI, G.; PIGHINELLI, A.L.M.T.; MORANDI, M.A.B. Modelo PestLCI: parametrização para os cenários brasileiros de produção agrícola. Jaguariúna: Embrapa Meio Ambiente, 2021. Disponível em: <https://www.infoteca.cnptia.embrapa.br/infoteca/handle/doc/1134598>. Acesso em: 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c67",
+      "celulaOrigem": "C67",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "BIRKVED, M.; HAUSHILD, M. Z. PestLCI - A model for estimating field emissions of pesticides in agricultural LCA. Ecological Modelling, v. 198, p. 433-451, 2006. DOI: https://doi.org/10.1016/j.ecolmodel.2006.05.035."
+    },
+    {
+      "id": "icv-methodologies-c73",
+      "celulaOrigem": "C73",
+      "motores": [
+        "METAIS_PESADOS"
+      ],
+      "citacao": "CHAVES, A. M. Deliberação Normativa COPAM no 166, de 29 de junho de 2011. Available at: <http://www.siam.mg.gov.br/sla/download.pdf?idNorma=18414>."
+    },
+    {
+      "id": "icv-methodologies-c75",
+      "celulaOrigem": "C75",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "DIJKMAN, T. J.; BIRKVED, M.; HAUSHILD, M. Z. PestLCI 2.0: a second generation model for estimating emissions of pesticides from arable land in LCA. The International Journal of Life Cycle Assessment, v. 17, p. 973-986, 2012. DOI: https://doi.org/10.1007/s11367-012-0439-2."
+    },
+    {
+      "id": "icv-methodologies-c77",
+      "celulaOrigem": "C77",
+      "motores": [
+        "LUC_BRLUC"
+      ],
+      "citacao": "EMBRAPA. Empresa Brasileira de Pesquisa Agropecuária. BRLUC - method for estimating land use change and CO2 emissions associated to agriculture in Brazil. [Jaguariúna, 2021]. Disponível em: <http://www.cnpma.embrapa.br/forms/BRLUC.php>. Acesso em 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c81",
+      "celulaOrigem": "C81",
+      "motores": [
+        "AMONIA",
+        "OPERACOES_AGRICOLAS"
+      ],
+      "citacao": "EEA. European Environment Agency. EMEP/EEA air Pollutant Emission Inventory Guidebook 2019, Technical Guidance to Prepare National Emission Inventories. [Luxembourg, 2013]. Disponível em: <http://www.eea.europa.eu>. Acesso em 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c83",
+      "celulaOrigem": "C83",
+      "motores": [
+        "NITRATE_LEACHING"
+      ],
+      "citacao": "FAIST EMMENEGGER; M.; REINHARD, J.; ZAH, R. Sustainability Quick Check for Biofuels - intermediate background report. With contributions from T. Ziep, R. Weichbrodt, Prof. Dr. V. Wohlgemuth, FHTW Berlin and A. Roches, R. Freiermuth Knuchel, Dr. G. Gaillard, Agroscope Reckenholz-Tänikon. Dübendorf, Switzerland, 2009. DOI: http://dx.doi.org/10.13140/RG.2.1.5000.8167"
+    },
+    {
+      "id": "icv-methodologies-c84",
+      "celulaOrigem": "C84",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "FANTKE, A. A.; GRANT, T.; HAYASHI, K. Pesticide emission quantification for life cycle assessment: A global consensus building process. Journal of the Japan Society for LCA Studies, v. 13, n. 3, p. 245-251, 2017. DOI: https://doi.org/10.3370/lca.13.245."
+    },
+    {
+      "id": "icv-methodologies-c89",
+      "celulaOrigem": "C89",
+      "motores": [
+        "METAIS_PESADOS"
+      ],
+      "citacao": "FREIERMUTH, R. Modell zur Berechnung der Schwermetallflüsse in der Landwirtschaftlichen Ökobilanz. [Zurique, 2006]. Disponível em: <www.agroscope.admin.ch>. Acesso em 06 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c90",
+      "celulaOrigem": "C90",
+      "motores": [
+        "LUC_BRLUC"
+      ],
+      "citacao": "GAROFALO, D.F.T.; NOVAES, R.M.L.; PAZIANOTTO, R.A.A.; MACIEL, V.G.; BRANDÃO, M.; SHIMBO, J.Z.; FOLEGATTI-MATSUURA, M.I.S. Land-use change CO2 emissions associated with agricultural products at municipal level in Brazil. Journal of Cleaner Production, v. 364, 132549, 2022. DOI: https://doi.org/10.1016/j.jclepro.2022.132549."
+    },
+    {
+      "id": "icv-methodologies-c97",
+      "celulaOrigem": "C97",
+      "motores": [
+        "CO2_FOSSIL",
+        "BIOMASSA_QUEIMADA"
+      ],
+      "citacao": "IPCC. Intergovernmental Panel on Climate Change. Guidelines for national greenhouse gas inventories. Prepared by the National Greenhouse Gas Inventories Programme. Eggleston HS, Buendia L, Miwa K, Ngara T, Tanabe K. (ed.). Japan: IGES, 2006."
+    },
+    {
+      "id": "icv-methodologies-c99",
+      "celulaOrigem": "C99",
+      "motores": [
+        "N2O_AR",
+        "BIOMASSA_QUEIMADA"
+      ],
+      "citacao": "IPCC. Intergovernmental Panel on Climate Change. Refinement to the 2006 IPCC Guidelines for National Greenhouse Gas Inventories. Calvo Buendia, E., Tanabe, K., Kranjc, A., Baasansuren, J., Fukuda, M., Ngarize, S., Osako, A., Pyrozhenko, Y., Shermanau, P. and Federici, S. (eds). Switzerland: IPCC, 2019b."
+    },
+    {
+      "id": "icv-methodologies-c107",
+      "celulaOrigem": "C107",
+      "motores": [
+        "AMONIA",
+        "OPERACOES_AGRICOLAS"
+      ],
+      "citacao": "NEMECEK T.; KÄGI, T. Life Cycle Inventories of Swiss and European Agricultural Production Systems - Data v2.0 (2007). Ecoinvent report No. 15a. Zurich and Dübendorf, Switzerland: Swiss Center for Life Cycle Inventories, 2007."
+    },
+    {
+      "id": "icv-methodologies-c108",
+      "celulaOrigem": "C108",
+      "motores": [
+        "AMONIA",
+        "NITRATE_LEACHING",
+        "NO2",
+        "CARBON_UPTAKE",
+        "METAIS_PESADOS",
+        "FOSFORO_AGUA"
+      ],
+      "citacao": "NEMECEK, T.; BENGOA, X.; LANSCHE, J.; ROESCH, A.; FAIST-EMMENEGGER, M.; ROSSI, V.; HUMBERT, S. Methodological Guidelines for the Life Cycle Inventory of Agricultural Products. Version 3.0. Switzerland: WFLDB, Quantis and Agroscope, 2015."
+    },
+    {
+      "id": "icv-methodologies-c109",
+      "celulaOrigem": "C109",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "NEMECEK, T.; ANTÓN, A.; BASSET-MENS, C.; GENTIL-SERGENT, C.; RENAUD-GENTIÉ, C.; MELERO, C.; NAVIAUX, P.; PEÑA, N.; ROUX, P.; FANTKE, P. Operationalising emission and toxicity modelling of pesticides in LCA: the OLCA-Pest project contribution. The International Journal of Life Cycle Assessment, v. 27, p. 527-542, 2022. DOI: https://doi.org/10.1007/s11367-022-02048-7."
+    },
+    {
+      "id": "icv-methodologies-c110",
+      "celulaOrigem": "C110",
+      "motores": [
+        "LUC_BRLUC"
+      ],
+      "citacao": "NOVAES, R. M. L.; PAZIANOTTO, R. A. A.; BRANDÃO, M;, ALVES, B. J. R.; MAY, A.; FOLEGATTI-MATSUURA, M. I. S. Estimating 20-year land-use change and derived CO2 emissions associated with crops, pasture and forestry in Brazil and each of its 27 states. Global Change Biology, v. 23, n. 9, p. 3716-3728, 2017. DOI: https://doi.org/10.1111/gcb.13708."
+    },
+    {
+      "id": "icv-methodologies-c111",
+      "celulaOrigem": "C111",
+      "motores": [
+        "METAIS_PESADOS"
+      ],
+      "citacao": "OKANO, O. et al. DECISÃO DE DIRETORIA No 256/2016/E, DE 22 DE NOVEMBRO DE 2016. Dispõe. Available at: <https://cetesb.sp.gov.br/aguas-subterraneas/wp-content/uploads/sites/13/2013/11/dd256_2016_e_valoresorientadoresdioxinasefuranos2016.pdf>."
+    },
+    {
+      "id": "icv-methodologies-c117",
+      "celulaOrigem": "C117",
+      "motores": [
+        "FOSFORO_AGUA"
+      ],
+      "citacao": "PRASUHN, V. Erfassung der PO4 - Austrage für die Okobilanzierung - SALCA-Phosphor. Zurich: Agroscope FAL Reckenholz, 2006. Disponível em: <www.agroscope.admin.ch>. Acesso em: 27 jun. 2022."
+    },
+    {
+      "id": "icv-methodologies-c119",
+      "celulaOrigem": "C119",
+      "adiadaNoMvp": true,
+      "motores": [],
+      "citacao": "RODRIGUES, T. O.; SUGAWARA, E.T.; SILVA, D. A. L.; FOLEGATTI-MATSUURA, M.I.S.; BRAGA, T.E.N.; UGAYA, C.M.L. Guia Qualidata: requisitos de qualidade de conjuntos de dados para o Banco Nacional de Inventários do Ciclo de Vida. Brasília: Ibict, 2016."
+    },
+    {
+      "id": "icv-methodologies-c120",
+      "celulaOrigem": "C120",
+      "motores": [
+        "PESTICIDAS_PESTLCI"
+      ],
+      "citacao": "ROSENBAUM, R.K.; ANTON, A.; BENGOA, X.; BJØRN, A.; BRAIN, R.; BULLE, C.; COSME, N.; DIJKMAN, T.J.; FANTKE, P.; FELIX, M.; GEOGHEGAN, T.S.; GOTTESBÜREN, B.; HAMMER, C.; HUMBERT, S.; JOLLIET, O.; JURASKE, R.; LEWIS, F.; MAXIME, D.; NEMECEK, T.; PAYET, J.; RÄSÄNEN, K.; ROUX, P.; SCHAU, E.M.; SOURISSEAU, S.; VAN ZELM, R.; VON STREIT, B.; WALLMAN, M. The Glasgow consensus on the delineation between pesticide emission inventory and impact assessment for LCA. The International Journal of Life Cycle Assessment, v. 20, p. 785-776, 2015. DOI: https://doi.org/10.1007/s11367-015-0871-1."
+    }
+  ]
+}

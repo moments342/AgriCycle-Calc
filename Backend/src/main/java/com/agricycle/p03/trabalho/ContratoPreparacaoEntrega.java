@@ -31,8 +31,9 @@ final class ContratoPreparacaoEntrega {
         CAMPOS_ATIVOS = CAMPOS_ACEITOS.stream().filter(c -> !historico(c)).toList();
     }
     private static boolean historico(Campo campo) {
-        return (campo.grupo.equals("metadados") && Set.of("fonte", "referencias").contains(campo.codigo))
-                || (campo.grupo.equals("qualidade") && campo.codigo.equals("fonte"));
+        // Avaliação de qualidade adiada para depois do MVP (#67); registros antigos são preservados.
+        return campo.grupo.equals("qualidade")
+                || (campo.grupo.equals("metadados") && Set.of("fonte", "referencias", "metodoQualidadeDados").contains(campo.codigo));
     }
     private static void campos(String grupo, String tipo, String... pares) {
         for (int i = 0; i < pares.length; i += 2) CAMPOS_ACEITOS.add(new Campo(grupo, pares[i], pares[i + 1], tipo));

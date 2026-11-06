@@ -80,7 +80,7 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await executarAcaoInventario(page, "Conferir finalização");
   await expect(page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toContainText("sem recalcular");
-  await expect(page.getByRole("dialog")).toContainText("A geração de arquivos de exportação ainda não está disponível");
+  await expect(page.getByRole("dialog")).toContainText("PDF e ICV podem ser gerados em Exportações");
   await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled();
   await page.getByRole("dialog").screenshot({ path: info.outputPath("prontidao-completa.png") });
   await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click();

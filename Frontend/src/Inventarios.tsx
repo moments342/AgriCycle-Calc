@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { PreparacaoEntrega } from "./PreparacaoEntrega";
+import { Exportacoes } from "./Exportacoes";
 import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
@@ -128,7 +128,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
         {!item.rascunhoAtivoId && <p className="mt-inventory-notice">Sem rascunho ativo</p>}
         {revisao.id === item.rascunhoAtivoId && item.revisaoOficialId && <p className="mt-inventory-notice">Correção em andamento. O Resultado oficial permanece preservado.</p>}
         {erro}
-    {secao === "Exportações" ? <PreparacaoEntrega key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
+    {secao === "Exportações" ? <Exportacoes key={revisao.id} token={token} item={item} bloqueado={bloqueado} somenteLeitura={somenteLeitura} guardarSaida={guardar} />
       : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
     {retornoCalculos && <div className="mt-actions mt-content-actions"><button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button></div>}
     <div className="mt-inventory-detail">

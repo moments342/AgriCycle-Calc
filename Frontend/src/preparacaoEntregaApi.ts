@@ -4,7 +4,7 @@ import type { ContribuicaoCiclo } from "./ciclosApi";
 export type ValoresEntrega = Record<string, string | number | null>;
 export type DadosEntrega = Record<string, ValoresEntrega>;
 export function campoPreparacaoAtivo(grupo: string, codigo: string) {
-  return !((grupo === "metadados" && (codigo === "fonte" || codigo === "referencias")) || (grupo === "qualidade" && codigo === "fonte"));
+  return grupo !== "qualidade" && !(grupo === "metadados" && ["fonte", "referencias", "metodoQualidadeDados"].includes(codigo));
 }
 export type CampoEntrega = { grupo: string; codigo: string; rotulo: string; tipo: "texto" | "nota" | "decimal" };
 export type PreparacaoEntregaDados = {
