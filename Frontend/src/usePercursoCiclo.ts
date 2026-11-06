@@ -165,7 +165,7 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
   }
 
   return {
-    documento: rascunho.documento, confirmado: rascunho.confirmado, alterar,
+    documento: rascunho.documento, confirmado: rascunho.confirmado, documentoConfirmado: rascunho.documentoConfirmado, alterar,
     rascunho: { estado: rascunho.estado, erro: rascunho.erro, conflito: rascunho.conflito, servidor: rascunho.servidor,
       comparar: rascunho.comparar, reconciliar: rascunho.reconciliar, tentarSalvar: () => rascunho.salvar(true) },
     secao, navegar, avancar, guardarSaida, erroRetomada, confirmarSecao, conclusaoPendente,

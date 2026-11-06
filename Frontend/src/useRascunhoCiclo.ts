@@ -2,11 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ciclosApi, type Ciclo, type DocumentoAgricola, type SalvarCiclo } from "./ciclosApi";
 import { ErroTrabalho } from "./trabalhoApi";
 
+const estadosSalvamento = {
+  CONFIRMADO: "Salvo no servidor",
+  AGUARDANDO: "Alterações aguardando salvamento",
+  SALVANDO: "Salvando…",
+  SEM_CONFIRMACAO: "Alterações sem confirmação",
+};
+
 /** Uma requisição por vez; o recibo incerto é reenviado antes de qualquer edição posterior. */
 export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: boolean) {
   const [documento, setDocumento] = useState(inicial.documento);
   const [confirmado, setConfirmado] = useState(inicial);
-  const [estado, setEstado] = useState("Salvo no servidor");
+  const [situacao, setSituacao] = useState<keyof typeof estadosSalvamento>("CONFIRMADO");
   const [erro, setErro] = useState("");
   const [conflito, setConflito] = useState(false);
   const [servidor, setServidor] = useState<Ciclo | null>(null);
@@ -20,7 +27,7 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
     if (rejeitado.current) { rejeitado.current = false; bloqueado.current = false; setErro(""); }
     // Desfazer uma edição antes do envio recupera o documento já confirmado.
     // Um comando em andamento ou com recibo incerto ainda precisa de confirmação.
-    if (!bloqueado.current) setEstado(!diferente() && !tentativa.current && !executando.current ? "Salvo no servidor" : "Alterações aguardando salvamento");
+    if (!bloqueado.current) setSituacao(!diferente() && !tentativa.current && !executando.current ? "CONFIRMADO" : "AGUARDANDO");
   }
   const salvar = useCallback(async (repetir = false): Promise<boolean> => {
     if (somenteLeitura) return true;
@@ -30,7 +37,7 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
     const trabalho = (async () => {
       while (tentativa.current || diferente()) {
         tentativa.current ??= { documento: atual.current, versaoEsperada: base.current.versao, sessaoEdicao: sessao.current, chaveIdempotente: crypto.randomUUID() };
-        setEstado("Salvando…");
+        setSituacao("SALVANDO");
         try {
           const resposta = await ciclosApi.salvar(token, inicial.id, tentativa.current);
           // Adota a representação confirmada se nenhuma edição ocorreu durante a chamada.
@@ -48,13 +55,13 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
             rejeitado.current = true;
           }
           const versao = error instanceof ErroTrabalho && error.status === 409;
-          bloqueado.current = true; setConflito(versao); setEstado("Alterações sem confirmação");
+          bloqueado.current = true; setConflito(versao); setSituacao("SEM_CONFIRMACAO");
           setErro(versao ? "Outra aba alterou este Ciclo. Seus campos continuam nesta tela; use Comparar com o servidor para escolher quais dados manter."
             : error instanceof ErroTrabalho ? error.message : "Não recebemos a confirmação do salvamento. Seus campos continuam nesta tela; mantenha-a aberta e use Tentar salvar novamente.");
           return false;
         }
       }
-      setEstado("Salvo no servidor"); return true;
+      setSituacao("CONFIRMADO"); return true;
     })();
     executando.current = trabalho;
     try { return await trabalho; } finally { executando.current = null; }
@@ -78,8 +85,11 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
     base.current = servidor; setConfirmado(servidor); tentativa.current = null;
     if (!manterLocal) { atual.current = servidor.documento; setDocumento(servidor.documento); }
     bloqueado.current = false; setErro(""); setConflito(false); setServidor(null);
-    setEstado(manterLocal ? "Salvando…" : "Salvo no servidor");
+    setSituacao(manterLocal ? "SALVANDO" : "CONFIRMADO");
     if (manterLocal) await salvar(true);
   }
-  return { documento, confirmado, confirmadoAtual: () => base.current, estado, erro, conflito, servidor, alterar, salvar, comparar, reconciliar };
+  // Igualdade com uma versão antiga não resolve um envio ou recibo ainda pendente.
+  const documentoConfirmado = somenteLeitura || (situacao === "CONFIRMADO" && !erro && !conflito && !tentativa.current && !diferente());
+  return { documento, confirmado, documentoConfirmado, confirmadoAtual: () => base.current,
+    estado: estadosSalvamento[situacao], erro, conflito, servidor, alterar, salvar, comparar, reconciliar };
 }

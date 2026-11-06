@@ -123,8 +123,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
 }) {
   const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta, onConcluido,
     comTalhoes: inventario.revisao.modoTerritorial === "COM_TALHOES" });
-  const { documento, confirmado, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
-  const dadosSalvos = JSON.stringify(documento) === JSON.stringify(confirmado.documento);
+  const { documento, confirmado, documentoConfirmado, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
   const [criandoEtapa, setCriandoEtapa] = useState(!documento.etapas.length);
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
@@ -133,7 +132,6 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const quantidadeEntradas = etapa ? etapa.entradas.length + (etapa.recortes?.reduce((total, recorte) => total + recorte.entradas.length, 0) ?? 0) : 0;
   const contexto = inventario.revisao.contexto;
   const grupo = grupoSecao(secao);
-  const documentoConfirmado = somenteLeitura || (rascunho.estado === "Salvo no servidor" && !rascunho.conflito && !rascunho.erro && dadosSalvos);
   const passo = Math.max(0, percurso.findIndex(p => p.id === grupo));
   const [consultaAberta, setConsultaAberta] = useState(consultaInicial), [retornoConsulta, setRetornoConsulta] = useState(false);
   const consultaRequisitos = useRequisitosCalculo(token, confirmado, contexto, documentoConfirmado, consultaAberta || grupo === "PARAMETROS" || secao === "CONCLUSAO" || fluxo.conclusao.aberto);
@@ -231,7 +229,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       <div className="mt-actions"><button ref={botaoConsulta} disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>{retornoConsulta && !consultaAberta ? "Voltar a Cálculos deste Ciclo" : "Cálculos deste Ciclo"}</button>
         <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></div></header>
     <div className="mt-cycle-savebar" aria-label="Salvamento e navegação do Ciclo" role="region">
-      <p role="status" aria-atomic="true" data-situacao={somenteLeitura ? "consulta" : rascunho.erro ? "erro" : rascunho.estado === "Salvo no servidor" && dadosSalvos ? "salvo" : "aguardando"}>{somenteLeitura ? "Somente leitura" : rascunho.estado}</p>
+      <p role="status" aria-atomic="true" data-situacao={somenteLeitura ? "consulta" : rascunho.erro ? "erro" : documentoConfirmado ? "salvo" : "aguardando"}>{somenteLeitura ? "Somente leitura" : rascunho.estado}</p>
       <button className="mt-text" onClick={() => mostrarControle(editor.current?.querySelector<HTMLButtonElement>('.mt-cycle-guide button[aria-current]'))}>Ir ao percurso</button>
       {(rascunho.erro || erroRetomada) && <button className="mt-cycle-save-issue" onClick={() => mostrarControle(rascunho.erro ? avisoSalvamento.current : avisoRetomada.current)}>{rascunho.erro ? "Ver falha no salvamento" : "Ver falha na retomada"}</button>}
     </div>
@@ -252,7 +250,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       <details className="mt-cycle-scope"><summary>Contexto do Ciclo</summary><h3>{contexto.fazenda.nome}</h3><p>{inventario.nome} · Revisão {inventario.revisao.numero}</p>
         <p>{inventario.revisao.modoTerritorial === "COM_TALHOES" ? `${documento.talhaoIds.length} Talhões no Ciclo` : "Sem Talhões"}</p>
         <p>{contexto.fazenda.regiao.nome}</p>
-        {confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p className="mt-cycle-territory">Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
+        {documentoConfirmado && confirmado.distribuicaoTerritorial.situacao === "NAO_APLICAVEL" && <p className="mt-cycle-territory">Distribuição por Talhão: Não aplicável. {confirmado.distribuicaoTerritorial.motivo}</p>}
         </details>
     </div><div className="mt-cycle-content">
     <div className="mt-cycle-screen-head"><div><div className="mt-factor-heading"><h2 ref={tituloSecao} tabIndex={-1}>{percurso[passo].titulo}</h2>{grupo === "CULTURA" && <AjudaContextual sobre="Perfil produtivo">O Perfil produtivo identifica o que foi cultivado, quando, em qual área e quanto foi colhido. Cada Ciclo reúne uma cultura e seu período de produção dentro do Inventário. Para registrar outra cultura, crie outro Ciclo.</AjudaContextual>}</div></div><span>{passo + 1} de {percurso.length}</span></div>
@@ -272,16 +270,16 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       </div></section><section className="mt-profile-part" aria-label="Área e produção"><h3>2. Área e produção</h3>
         <div className="mt-form-grid"><CampoMedida positivo campo="area" rotulo="Área do Ciclo" medida={documento.area} onChange={area => alterar({ ...documento, area })} /></div>
         {inventario.revisao.modoTerritorial === "COM_TALHOES" && <AreasTerritoriais documento={documento} contexto={contexto} alterar={alterar} />}
-        <Producao documento={documento} inventario={inventario} alterar={alterar} totalConfirmado={JSON.stringify(documento) === JSON.stringify(confirmado.documento) ? confirmado.producaoTotal : undefined} />
+        <Producao documento={documento} inventario={inventario} alterar={alterar} confirmado={documentoConfirmado} totalConfirmado={documentoConfirmado ? confirmado.producaoTotal : undefined} />
         <OcupacaoCiclo token={token} cicloId={inicial.id} documento={documento} inventario={inventario} alterar={alterar} /></section></>}
       {grupo === "PARAMETROS" && <><legend>Parâmetros ambientais</legend>
         <div className="mt-factor-heading"><strong>Parâmetros deste Ciclo</strong></div>
         <details className="mt-environment-navigation"><summary>Grupos ambientais <span>{indiceAmbiental + 1} de {gruposAmbientais.length} · {gruposAmbientais[indiceAmbiental].nome}</span></summary>
         <nav className="mt-environment-index" aria-label="Grupos ambientais">{gruposAmbientais.map((g, i) => {
-          const pendencias = confirmado.pendencias.filter(p => localizarPendencia(p, confirmado).destino.secao.startsWith("PARAMETROS") && grupoAmbientalDoCampo(p.campo) === g.id).length;
+          const pendencias = documentoConfirmado ? confirmado.pendencias.filter(p => localizarPendencia(p, confirmado).destino.secao.startsWith("PARAMETROS") && grupoAmbientalDoCampo(p.campo) === g.id).length : 0;
           return <button key={g.id} aria-label={g.nome} aria-current={ambiental === g.id ? "step" : undefined} onClick={() => void fluxo.avancar(secaoAmbiental(g.id))}>
             <strong>{i + 1}. {g.nome}</strong><span>{resumoGrupoAmbiental(documento, g.id)}</span>
-            {pendencias > 0 && <small>{pendencias} {pendencias === 1 ? "pendência no último salvamento" : "pendências no último salvamento"}</small>}</button>;
+            {!documentoConfirmado ? <small>Aguardando confirmação das pendências</small> : pendencias > 0 && <small>{pendencias} {pendencias === 1 ? "pendência no último salvamento" : "pendências no último salvamento"}</small>}</button>;
         })}</nav></details>
         <details className="mt-environment-reference"><summary>Referências da Revisão e dos Talhões</summary><p>Chuva, argila e carbono orgânico do solo usam as referências salvas em Escopo e contexto. Os dados destes grupos complementam essa referência para o Ciclo.</p>
           {onContexto && <button onClick={() => void irAoRequisito({ secao: "CONTEXTO", campo: "", etapaId: null, entradaId: null, talhaoId: null }, false)}>Consultar Escopo e contexto</button>}</details>
@@ -330,16 +328,17 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
       <button disabled={conclusaoPendente} onClick={() => void fluxo.avancar(indiceAmbiental < gruposAmbientais.length - 1 ? secaoAmbiental(gruposAmbientais[indiceAmbiental + 1].id) : "CONCLUSAO")}>Deixar para depois</button>
       <button className="mt-primary" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(indiceAmbiental < gruposAmbientais.length - 1 ? secaoAmbiental(gruposAmbientais[indiceAmbiental + 1].id) : "CONCLUSAO")}>{indiceAmbiental < gruposAmbientais.length - 1 ? "Salvar e continuar" : "Salvar e revisar Ciclo"}</button>
     </> : <>{passo > 0 && <button className="mt-text" onClick={() => void navegar(percurso[passo - 1].id)}>Voltar</button>}{passo < percurso.length - 1 && <button className="mt-primary" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(percurso[passo + 1].id)}>Salvar e continuar</button>}</>}</div>
-    <section className="mt-cycle-pending" data-pendente={confirmado.pendencias.length > 0 || !dadosSalvos} aria-label="Verificação do preenchimento">
-      <details><summary>Pendências de preenchimento ({confirmado.pendencias.length})</summary>
+    <section className="mt-cycle-pending" data-pendente={!documentoConfirmado || confirmado.pendencias.length > 0} aria-label="Verificação do preenchimento">
+      <details><summary>Pendências de preenchimento{documentoConfirmado ? ` (${confirmado.pendencias.length})` : " · Aguardando confirmação"}</summary>
+        {documentoConfirmado && <>
         <p>Verificação do documento no último salvamento. Você pode salvar dados incompletos; corrija os itens abaixo antes de concluir o Ciclo.</p>
         {confirmado.pendencias.length ? <ul className="mt-validation-list">{confirmado.pendencias.map((p, i) => {
           const localizada = localizarPendencia(p, confirmado);
           return <li key={`${p.campo}-${i}`}><strong>{localizada.rotulo}</strong><p>{localizada.mensagem}</p>
-            {!somenteLeitura && <button disabled={conclusaoPendente || !dadosSalvos} onClick={() => void irAoRequisito(localizada.destino, false)}>Corrigir {localizada.rotulo}</button>}</li>;
-        })}</ul> : <p>Nenhuma pendência de preenchimento no documento salvo.</p>}
+            {!somenteLeitura && <button disabled={conclusaoPendente} onClick={() => void irAoRequisito(localizada.destino, false)}>Corrigir {localizada.rotulo}</button>}</li>;
+        })}</ul> : <p>Nenhuma pendência de preenchimento no documento salvo.</p>}</>}
       </details>
-      {!dadosSalvos && <p role="status">Há alterações ainda não confirmadas. Aguarde o salvamento para conferir as pendências atualizadas.</p>}
+      {!documentoConfirmado && <p role="status">Aguardando confirmação do salvamento para atualizar as pendências de preenchimento.</p>}
       <p>Esta contagem não inclui todos os requisitos dos cálculos. Mesmo sem pendências de preenchimento, alguns resultados podem continuar pendentes.</p>
       <button disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>Consultar requisitos dos cálculos</button>
     </section>
@@ -460,7 +459,7 @@ export function ContextoCarbonoCicloForm({ contexto, alterar, grupo }: { grupo?:
     </section>}
   </section>;
 }
-function Producao({ documento, inventario, alterar, totalConfirmado }: { documento: DocumentoAgricola; inventario: Inventario; alterar: (d: DocumentoAgricola) => void; totalConfirmado?: Medida }) {
+function Producao({ documento, inventario, alterar, confirmado, totalConfirmado }: { documento: DocumentoAgricola; inventario: Inventario; alterar: (d: DocumentoAgricola) => void; confirmado: boolean; totalConfirmado?: Medida }) {
   const ajudaId = useId();
   const modo = documento.producaoTerritorial?.modo ?? "CONSOLIDADA";
   const [troca, setTroca] = useState<ModoFonte | null>(null);
@@ -488,7 +487,7 @@ function Producao({ documento, inventario, alterar, totalConfirmado }: { documen
             {(parcela.declaracao === "INFORMADO" || parcela.quantidade.valor !== "") && <CampoMedida positivo campo="producao" rotulo={`Produção em ${nome}`} descricaoId={ajudaId} medida={parcela.quantidade} unidadesPermitidas={["t", "kg"]} onChange={quantidade => atualizar({ ...parcela, quantidade })} />}
           </section>;
         })}</div>
-        <p role="status">{totalConfirmado?.valor ? `Produção total: ${totalConfirmado.valor.replace(".", ",")} ${totalConfirmado.unidade}` : "Produção total aguardando preenchimento e salvamento das parcelas."}</p>
+        <p role="status">{!confirmado ? "Aguardando confirmação do salvamento para atualizar a produção total." : totalConfirmado?.valor ? `Produção total: ${totalConfirmado.valor.replace(".", ",")} ${totalConfirmado.unidade}` : "Produção total aguardando preenchimento e salvamento das parcelas."}</p>
       </section>}
     {troca && <DialogoTrocaFonte titulo="Trocar fonte da produção" onFechar={() => setTroca(null)} onConfirmar={confirmarTroca}
       mensagem={troca === "DISTRIBUIDA" ? "O valor consolidado será retirado. Preencha a produção de cada Talhão; os valores não serão distribuídos automaticamente." : "As parcelas de produção serão retiradas. Informe um novo valor consolidado para o Ciclo."} />}

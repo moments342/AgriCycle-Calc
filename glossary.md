@@ -108,6 +108,10 @@ _Evitar_: Resultado, Snapshot de cálculo, formulário de um único motor.
 Estado editável que preserva dados incompletos ou inconsistentes e suas pendências durante o preenchimento. Seu salvamento não representa execução de cálculos.
 _Evitar_: Ciclo inválido descartável, cálculo automático ao salvar.
 
+**Confirmação do Rascunho do Ciclo**:
+Condição em que o salvamento dos dados atualmente apresentados no Rascunho está confirmado, permitindo interpretar seus resumos, produção consolidada e pendências como correspondentes ao preenchimento corrente. Não comprova validade agrícola, Conclusão do Ciclo nem atualidade dos resultados ambientais.
+_Evitar_: Igualdade com uma versão salva anterior, salvamento ainda sem confirmação, Conclusão do Ciclo.
+
 **Etapa agrícola**:
 Categoria de manejo que organiza entradas de um Ciclo, como correção do solo, plantio, fertilização ou colheita. Não constitui um Ciclo separado nem uma etapa global de todos os Inventários.
 _Evitar_: Motor ambiental, formulário obrigatório vazio.
