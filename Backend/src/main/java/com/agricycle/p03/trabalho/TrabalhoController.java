@@ -47,8 +47,9 @@ public class TrabalhoController {
     }
 
     @GetMapping("/projetos/{id}/auditoria")
-    public List<ComandosTrabalho.Evento> auditoria(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
-        return trabalho.auditoria(usuario, id);
+    public List<ComandosTrabalho.Evento> auditoria(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                 @RequestParam(defaultValue = "true") boolean agruparAutosaves) {
+        return trabalho.auditoria(usuario, id, agruparAutosaves);
     }
 
     @PutMapping("/projetos/{id}")

@@ -140,9 +140,14 @@ public class InventariosService {
 
     @Transactional
     public Inventario obter(UsuarioAutenticado usuario, UUID id) {
+        Inventario inventario = autorizarInventario(usuario, id);
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_INVENTARIO", usuario.id(), inventario.versao(), inventario.versao(), Map.of());
+        return inventario;
+    }
+
+    Inventario autorizarInventario(UsuarioAutenticado usuario, UUID id) {
         Inventario inventario = ler(id);
         autorizarFazenda(usuario, inventario.fazendaId());
-        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_INVENTARIO", usuario.id(), inventario.versao(), inventario.versao(), Map.of());
         return inventario;
     }
 
@@ -195,15 +200,20 @@ public class InventariosService {
 
     @Transactional
     public Revisao revisao(UsuarioAutenticado usuario, UUID id) {
-        var revisao = lerRevisao(id);
-        obter(usuario, revisao.inventarioId());
+        var revisao = autorizarRevisao(usuario, id);
         if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_REVISAO", usuario.id(), revisao.versao(), revisao.versao(), Map.of());
+        return revisao;
+    }
+
+    Revisao autorizarRevisao(UsuarioAutenticado usuario, UUID id) {
+        var revisao = lerRevisao(id);
+        autorizarInventario(usuario, revisao.inventarioId());
         return revisao;
     }
 
     @Transactional
     public List<Revisao> revisoes(UsuarioAutenticado usuario, UUID id) {
-        obter(usuario, id);
+        autorizarInventario(usuario, id);
         return jdbc.query("select id from revisoes where inventario_id = ? order by numero desc", (rs, n) -> rs.getObject(1, UUID.class), id)
                 .stream().map(this::lerRevisao).toList();
     }

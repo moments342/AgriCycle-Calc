@@ -67,25 +67,25 @@ public class ComandosTrabalho {
                 """, UUID.randomUUID(), agregado, acao, ator, OffsetDateTime.now(ZoneOffset.UTC), anterior, posterior, escrever(dados));
     }
 
-    List<Evento> eventosDoProjeto(UUID projetoId) {
+    List<Evento> eventosDoProjeto(UUID projetoId, boolean agrupados) {
         List<Evento> eventos = jdbc.query("""
-                select * from auditoria_trabalho
+                select a.*, u.nome as ator_nome from auditoria_trabalho a join usuarios u on u.id = a.ator_id
                 where agregado_id = ? or agregado_id in (select id from fazendas_trabalho where projeto_id = ?)
                     or agregado_id in (select i.id from inventarios i join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
                     or agregado_id in (select r.id from revisoes r join inventarios i on i.id = r.inventario_id join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
                     or agregado_id in (select c.id from ciclos c join revisoes r on r.id = c.revisao_id
                         join inventarios i on i.id = r.inventario_id join fazendas_trabalho f on f.id = i.fazenda_id where f.projeto_id = ?)
-                order by instante, id
+                order by a.instante, a.id
                 """, (rs, linha) -> {
             try {
                 return new Evento(rs.getObject("id", UUID.class), rs.getObject("agregado_id", UUID.class), rs.getString("acao"),
                         rs.getObject("ator_id", UUID.class), rs.getObject("instante", OffsetDateTime.class).toInstant(),
-                        rs.getLong("versao_anterior"), rs.getLong("versao_posterior"), json.readTree(rs.getString("dados")));
+                        rs.getLong("versao_anterior"), rs.getLong("versao_posterior"), json.readTree(rs.getString("dados")), rs.getString("ator_nome"));
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException("Evento de auditoria ilegível", e);
             }
         }, projetoId, projetoId, projetoId, projetoId, projetoId);
-        return agruparAutosaves(eventos);
+        return agrupados ? agruparAutosaves(eventos) : List.copyOf(eventos);
     }
 
     private List<Evento> agruparAutosaves(List<Evento> eventos) {
@@ -104,14 +104,14 @@ public class ComandosTrabalho {
             dados.put("primeiroInstante", consecutivo ? anterior.dados().path("primeiroInstante").asText() : evento.instante().toString());
             dados.put("ultimoInstante", evento.instante().toString());
             Evento grupo = new Evento(consecutivo ? anterior.id() : evento.id(), evento.agregadoId(), evento.acao(), evento.atorId(),
-                    evento.instante(), consecutivo ? anterior.versaoAnterior() : evento.versaoAnterior(), evento.versaoPosterior(), dados);
+                    evento.instante(), consecutivo ? anterior.versaoAnterior() : evento.versaoAnterior(), evento.versaoPosterior(), dados, evento.atorNome());
             if (consecutivo) apresentados.set(apresentados.size() - 1, grupo); else apresentados.add(grupo);
         }
         return List.copyOf(apresentados);
     }
 
     public record Evento(UUID id, UUID agregadoId, String acao, UUID atorId, Instant instante,
-                          long versaoAnterior, long versaoPosterior, JsonNode dados) { }
+                          long versaoAnterior, long versaoPosterior, JsonNode dados, String atorNome) { }
 
     private String escrever(Object objeto) {
         try {

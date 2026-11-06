@@ -141,7 +141,7 @@ public class CiclosService {
     }
 
     InventariosService.Revisao autorizarRevisao(UsuarioAutenticado usuario, UUID id, boolean editar) {
-        var revisao = inventarios.revisao(usuario, id);
+        var revisao = inventarios.autorizarRevisao(usuario, id);
         if (editar) {
             var inventario = inventarios.obter(usuario, revisao.inventarioId());
             if (inventario.bloqueadoParaEdicao() || !id.equals(inventario.rascunhoAtivoId()) || !"RASCUNHO".equals(revisao.estado()))

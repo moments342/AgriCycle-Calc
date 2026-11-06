@@ -6,12 +6,46 @@ import { executarAcaoInventario } from "./percurso";
 
 test.use({ hasTouch: true });
 
+test("Administrador consulta resultados e Revisões, baixa entregas e deixa auditoria", async ({ page, request }, info) => {
+  const nome = `Entrega supervisionada ${randomUUID()}`;
+  const f = await preparar(request, nome);
+  await concluir(request, f.token, f.inventario.revisao.id);
+  const oficial = await prepararEntrega(request, f.token, f.inventario.revisao.id);
+  await post(request, `/api/trabalho/inventarios/${f.inventario.id}/exportacoes`, { revisaoId: oficial.revisao.id, versaoEsperada: oficial.revisao.versao, chaveIdempotente: randomUUID() }, f.token);
+  await page.goto("/");
+  await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
+  await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  await executarAcaoInventario(page, "Histórico de Revisões");
+  await page.getByRole("button", { name: "Consultar Revisão 1", exact: true }).click();
+  await page.getByRole("button", { name: "Resultados", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Recalcular Ciclo 1", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Exportações", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Baixar PDF da Revisão 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gerar exportação", exact: true })).toHaveCount(0);
+  for (const tipo of ["PDF", "ICV"]) {
+    const evento = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Baixar ${tipo} da Revisão 1`, exact: true }).click();
+    const arquivo = await evento;
+    expect(arquivo.suggestedFilename()).toMatch(tipo === "PDF" ? /\.pdf$/ : /\.zip$/);
+    expect(await arquivo.failure()).toBeNull();
+  }
+  await page.screenshot({ path: info.outputPath("entregas-administrador.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.getByRole("button", { name: "Histórico do Projeto", exact: true }).click();
+  await page.getByLabel("Buscar no histórico", { exact: true }).fill("Arquivo baixado");
+  await expect(page.locator(".mt-audit-event")).toHaveCount(2);
+  const eventos = await get(request, `/api/trabalho/projetos/${f.inventario.projetoId}/auditoria`, f.token);
+  expect(eventos.filter((e: { acao: string }) => e.acao === "BAIXAR_EXPORTACAO").map((e: { dados: { tipo: string } }) => e.dados.tipo).sort()).toEqual(["ICV", "PDF"]);
+});
+
 const backend = "http://127.0.0.1:18081";
 async function post(request: APIRequestContext, path: string, data: unknown, token?: string) {
   const r = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   expect(r.ok(), await r.text()).toBeTruthy(); return r.json();
 }
-async function preparar(request: APIRequestContext) {
+async function preparar(request: APIRequestContext, nome = "Safra Revisões") {
   const email = `revisao-${randomUUID()}@agricycle.local`;
   const admin = await post(request, "/api/autenticacao/entrar", { email: "admin@agricycle.local", senha: "AdminP03!" });
   await post(request, "/api/admin/usuarios", { nome: "Assistente Revisões", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" }, admin.token);
@@ -20,7 +54,7 @@ async function preparar(request: APIRequestContext) {
   const { token } = await post(request, "/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
   const projeto = await post(request, "/api/trabalho/projetos", { nome: "Revisões", versaoEsperada: 0, chaveIdempotente: randomUUID() }, token);
   const fazenda = await post(request, `/api/trabalho/projetos/${projeto.id}/fazendas`, { nome: "Fazenda Revisões", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: [], versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
-  const inventario = await post(request, `/api/trabalho/fazendas/${fazenda.id}/inventarios`, { nome: "Safra Revisões", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM", solo: { ph: "7.1", fonte: "Laudo" }, versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
+  const inventario = await post(request, `/api/trabalho/fazendas/${fazenda.id}/inventarios`, { nome, dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM", solo: { ph: "7.1", fonte: "Laudo" }, versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   return { email, token, inventario };
 }
 async function entrar(page: Page, email: string) {

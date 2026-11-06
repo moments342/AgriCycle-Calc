@@ -30,7 +30,8 @@ public class ExportacoesService {
     @Transactional
     public JsonNode preparacao(UsuarioAutenticado usuario, UUID id) {
         var revisao = ciclos.autorizarRevisao(usuario, id, false);
-        var inventario = inventarios.obter(usuario, revisao.inventarioId());
+        var inventario = inventarios.autorizarInventario(usuario, revisao.inventarioId());
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_PREPARACAO_EXPORTACAO", usuario.id(), revisao.versao(), revisao.versao(), Map.of());
         var resposta = json.createObjectNode().put("revisaoId", id.toString()).put("versaoEsperada", revisao.versao());
         resposta.set("modulos", json.valueToTree(MODULOS));
         var lista = resposta.putArray("ciclos");
@@ -171,24 +172,36 @@ public class ExportacoesService {
     }
     @Transactional(readOnly = true)
     public List<JsonNode> listar(UsuarioAutenticado usuario, UUID id) {
-        inventarios.obter(usuario, id);
+        inventarios.autorizarInventario(usuario, id);
         return jdbc.query("select e.registro from exportacoes_inventario e join revisoes r on r.id = e.revisao_id where r.inventario_id = ? order by e.criado_em desc, e.id", (rs, n) -> ler(rs.getString(1)), id);
     }
-    @Transactional(readOnly = true)
+    @Transactional
     public JsonNode obter(UsuarioAutenticado usuario, UUID id) {
+        var registro = autorizarExportacao(usuario, id);
+        auditarAcesso(usuario, registro, "CONSULTAR_EXPORTACAO", Map.of("exportacaoId", id));
+        return registro;
+    }
+    private JsonNode autorizarExportacao(UsuarioAutenticado usuario, UUID id) {
         var linhas = jdbc.query("select revisao_id, registro from exportacoes_inventario where id = ?", (rs, n) -> Map.entry(rs.getObject(1, UUID.class), ler(rs.getString(2))), id);
         if (linhas.isEmpty()) throw erro(HttpStatus.NOT_FOUND, "Não encontramos esta exportação.");
         ciclos.autorizarRevisao(usuario, linhas.get(0).getKey(), false);
         return linhas.get(0).getValue();
     }
-    @Transactional(readOnly = true)
+    @Transactional
     public Arquivo baixar(UsuarioAutenticado usuario, UUID id, String tipo) {
-        var registro = obter(usuario, id);
+        var registro = autorizarExportacao(usuario, id);
         if (!Set.of("ICV", "PDF").contains(tipo) || !registro.path("arquivos").has(tipo)) throw erro(HttpStatus.NOT_FOUND, "Este arquivo não está disponível nesta exportação.");
         String coluna = "PDF".equals(tipo) ? "pdf_bytes" : "icv_bytes";
         var bytes = jdbc.queryForObject("select " + coluna + " from exportacoes_inventario where id = ?", byte[].class, id);
         if (!PacoteIcv.sha256(bytes).equals(registro.at("/arquivos/" + tipo + "/sha256").asText())) throw new IllegalStateException("Integridade do artefato inválida");
+        auditarAcesso(usuario, registro, "BAIXAR_EXPORTACAO", Map.of("exportacaoId", id, "tipo", tipo, "sha256", PacoteIcv.sha256(bytes)));
         return new Arquivo(bytes, "PDF".equals(tipo) ? "application/pdf" : "application/zip", "PDF".equals(tipo) ? "pdf" : "zip", PacoteIcv.sha256(bytes));
+    }
+    private void auditarAcesso(UsuarioAutenticado usuario, JsonNode registro, String acao, Object dados) {
+        if (!usuario.administrador()) return;
+        UUID revisaoId = UUID.fromString(registro.path("revisaoId").asText());
+        long versao = ciclos.autorizarRevisao(usuario, revisaoId, false).versao();
+        comandos.auditar(revisaoId, acao, usuario.id(), versao, versao, dados);
     }
     public record Arquivo(byte[] bytes, String mediaType, String extensao, String sha256) { }
     private JsonNode ler(String s) { try { return json.readTree(s); } catch (java.io.IOException e) { throw new IllegalStateException("Exportação ilegível", e); } }

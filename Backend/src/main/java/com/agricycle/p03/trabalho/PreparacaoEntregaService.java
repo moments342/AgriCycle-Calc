@@ -24,6 +24,7 @@ public class PreparacaoEntregaService {
     @Transactional
     public JsonNode obter(UsuarioAutenticado usuario, UUID id) {
         var revisao = ciclos.autorizarRevisao(usuario, id, false);
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_PREPARACAO_ENTREGA", usuario.id(), revisao.versao(), revisao.versao(), Map.of());
         var previa = resultados.previa(usuario, id);
         var registros = jdbc.query("select p.registro from preparacao_entrega p where p.revisao_id = ? and p.versao = (select max(v.versao) from preparacao_entrega v where v.revisao_id = p.revisao_id and v.chave = p.chave) order by p.chave",
                 (rs, n) -> ler(rs.getString(1)), id);

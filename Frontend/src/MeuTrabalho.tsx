@@ -7,9 +7,10 @@ import { useComando } from "./useComando";
 import { formatarDecimal as area } from "./formatacaoTrabalho";
 import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro } from "./Organizacao";
 import { CalculosAnteriores } from "./CalculosAnteriores";
+import { Auditoria } from "./Auditoria";
 import "./meuTrabalho.css";
 
-type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores"; projetoId?: string; fazendaId?: string; inventarioId?: string };
+type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores" | "auditoria"; projetoId?: string; fazendaId?: string; inventarioId?: string };
 type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; regiaoId: string;
   quantidade: string; talhoes: { nome: string; area: string }[] };
 const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
@@ -70,6 +71,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
     setRota({ pagina: "nova-fazenda", projetoId: projeto.id });
   }
   const nomePagina = rota.pagina === "inicio" ? "Meu trabalho" : rota.pagina === "nova-fazenda" ? "Adicionar Fazenda"
+    : rota.pagina === "auditoria" ? "Histórico do Projeto"
     : rota.pagina === "novo-inventario" ? "Novo inventário" : rota.pagina === "inventario" ? inventario?.nome
     : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : rota.pagina === "anteriores" ? "Cálculos anteriores" : projeto?.nome;
 
@@ -90,6 +92,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
         {projeto && <><span aria-hidden="true">/</span><button onClick={() => abrirProjeto(projeto.id)}>{projeto.nome}</button></>}
         {fazenda && <><span aria-hidden="true">/</span><button onClick={() => abrirFazenda(fazenda)}>{fazenda.nome}</button></>}
         {inventario && <><span aria-hidden="true">/</span><span>{inventario.nome}</span></>}
+        {projeto && rota.pagina !== "auditoria" && <><span aria-hidden="true">/</span><button onClick={() => setRota({ pagina: "auditoria", projetoId: projeto.id })}>Histórico do Projeto</button></>}
       </nav>}
       {(rota.pagina !== "inventario" || carregando || erro) && <div className="mt-page-head"><div><h1 ref={titulo} tabIndex={-1}>{nomePagina || "Seu trabalho"}</h1>
         {rota.pagina === "inicio" && <p>{administrador ? "Consulte os Projetos acompanhados pelos Assistentes técnicos." : "Organize seus Projetos e continue o trabalho em cada Fazenda."}</p>}
@@ -109,6 +112,8 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
       {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setRevisao(value => value + 1)}>Tentar carregar novamente</button></div>}
       {carregando && <p role="status" className="mt-loading">Carregando seu trabalho…</p>}
       {!carregando && !erro && <>
+        {administrador && rota.pagina !== "admin" && rota.pagina !== "anteriores" && <p className="mt-readonly">Supervisão administrativa · somente leitura. O trabalho permanece sob responsabilidade do Assistente técnico.</p>}
+        {rota.pagina === "auditoria" && projeto && <Auditoria token={token} projetoId={projeto.id} />}
         {(inventario?.bloqueadoParaEdicao || fazenda?.bloqueadoParaEdicao || projeto?.bloqueadoParaEdicao) && <p className="mt-readonly" role="status">Somente leitura · este cadastro, o Projeto ou a Fazenda está arquivado, ou a conta responsável está inativa. Confira essa situação para voltar a editar.</p>}
         {rota.pagina === "inicio" && <>
           {Object.entries(rascunhos).map(([id, rascunho]) => <section className="mt-resume" key={id}><div><h2>Continue o cadastro da Fazenda</h2><p>{rascunho.nome || "Fazenda ainda sem nome"} · {projetos.find(p => p.id === id)?.nome}</p><small>Campos mantidos nesta sessão.</small></div><button onClick={() => setRota({ pagina: "nova-fazenda", projetoId: id })}>Retomar cadastro</button></section>)}

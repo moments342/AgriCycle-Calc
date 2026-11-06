@@ -54,12 +54,12 @@ export function Exportacoes({ token, item, bloqueado, somenteLeitura, guardarSai
   return <div className="mt-exports">
     <section className="mt-export-center" aria-labelledby="exportacoes-titulo">
       <h2 id="exportacoes-titulo">Centro de exportações</h2>
-      <p>Gere os arquivos da Revisão finalizada. Cada entrega conserva o recorte escolhido e os resultados usados na geração.</p>
+      <p>{bloqueado ? "Consulte as entregas preservadas e baixe seus arquivos. Cada entrega conserva o recorte e os resultados usados na geração." : "Gere os arquivos da Revisão finalizada. Cada entrega conserva o recorte escolhido e os resultados usados na geração."}</p>
       {!prep && !erro && <p role="status">Carregando exportações…</p>}
       {prep && <>
         {!!prep.pendencias.length && <div className="mt-export-pending"><p>{historica ? "Selecione a Revisão oficial atual do Inventário para gerar outra entrega. Os downloads históricos continuam disponíveis." : item.revisao.estado === "FINALIZADA" ? "Esta Revisão precisa de uma correção para completar os metadados e o fluxo de referência antes da exportação." : "Finalize a Revisão após concluir os Ciclos e preparar a entrega."}</p>
           {item.revisao.estado === "FINALIZADA" && <details><summary>Ver {prep.pendencias.length} pendências da entrega</summary><ul>{prep.pendencias.map(p => <li key={p}>{p}</li>)}</ul></details>}</div>}
-        <form onSubmit={e => { e.preventDefault(); void gerar(); }}>
+        {!bloqueado && <form onSubmit={e => { e.preventDefault(); void gerar(); }}>
           <fieldset disabled={ocupado || bloqueado || historica || !prep.podeGerar}>
             <legend>Composição da entrega</legend>
             <div className="mt-export-scope"><div className="mt-export-field"><label htmlFor="exportacao-escopo">Escopo</label><select id="exportacao-escopo" value={escopo} onChange={e => { setEscopo(e.target.value); setSelecao(""); }}>
@@ -74,7 +74,7 @@ export function Exportacoes({ token, item, bloqueado, somenteLeitura, guardarSai
             <p className="mt-export-detail">O pacote ICV contém os CSVs de fluxos e declarações, metadados e os registros de integridade. O contexto técnico obrigatório acompanha qualquer composição.</p>
             <button className="mt-primary" disabled={!modulos.length || (escopo !== "FAZENDA" && !selecao)}>{ocupado && gerando.current ? "Gerando arquivos…" : "Gerar exportação"}</button>
           </fieldset>
-        </form>
+        </form>}
         {bloqueado && <p>Consulta disponível. Somente o Assistente responsável com acesso de edição pode gerar outra exportação.</p>}
       </>}
       {erro && <div role="alert" className="mt-error"><p>{erro}</p><button disabled={ocupado} onClick={() => void carregar()}>Recarregar exportações</button></div>}

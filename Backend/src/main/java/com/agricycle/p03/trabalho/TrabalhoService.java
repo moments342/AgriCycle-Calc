@@ -53,10 +53,10 @@ public class TrabalhoService {
     }
 
     @Transactional
-    public List<ComandosTrabalho.Evento> auditoria(UsuarioAutenticado usuario, UUID id) {
+    public List<ComandosTrabalho.Evento> auditoria(UsuarioAutenticado usuario, UUID id, boolean agruparAutosaves) {
         Projeto encontrado = projeto(usuario, id);
         if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_AUDITORIA", usuario.id(), encontrado.versao(), encontrado.versao(), java.util.Map.of());
-        return comandos.eventosDoProjeto(id);
+        return comandos.eventosDoProjeto(id, agruparAutosaves);
     }
 
     @Transactional

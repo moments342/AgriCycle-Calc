@@ -30,6 +30,7 @@ public class RevisoesService {
     @Transactional
     public Prontidao prontidao(UsuarioAutenticado usuario, UUID id) {
         var revisao = ciclos.autorizarRevisao(usuario, id, false);
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_PRONTIDAO", usuario.id(), revisao.versao(), revisao.versao(), Map.of());
         var lista = ciclos.listar(usuario, id).ciclos();
         var previa = resultados.previa(usuario, id);
         var ativos = lista.stream().filter(c -> !"DESCARTADO".equals(c.estado())).toList();
@@ -73,7 +74,7 @@ public class RevisoesService {
     }
     @Transactional
     public JsonNode oficial(UsuarioAutenticado usuario, UUID id) {
-        var inventario = inventarios.obter(usuario, id);
+        var inventario = inventarios.autorizarInventario(usuario, id);
         if (inventario.revisaoOficialId() == null) throw new ApiException(HttpStatus.NOT_FOUND, "Este Inventário ainda não tem resultado oficial. Conclua os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.");
         return finalizado(usuario, inventario.revisaoOficialId());
     }
@@ -85,6 +86,7 @@ public class RevisoesService {
             try { return json.readTree(rs.getString(1)); } catch (java.io.IOException e) { throw new IllegalStateException("Resultado oficial ilegível", e); }
         }, id);
         if (registros.isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "Não conseguimos confirmar o registro de finalização desta Revisão. Informe ao responsável pelo sistema qual Inventário você está consultando.");
+        if (usuario.administrador()) comandos.auditar(id, "CONSULTAR_RESULTADO_FINALIZADO", usuario.id(), revisao.versao(), revisao.versao(), Map.of("inventarioId", revisao.inventarioId()));
         return registros.get(0);
     }
     @Transactional

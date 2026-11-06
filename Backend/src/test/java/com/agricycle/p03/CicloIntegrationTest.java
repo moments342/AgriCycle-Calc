@@ -54,6 +54,14 @@ class CicloIntegrationTest extends IntegrationTestSupport {
         assertThat(autosaves.get(0).path("dados").path("quantidadeVersoes").asInt()).isEqualTo(2);
         assertThat(autosaves.get(0).path("dados").path("primeiroInstante").asText()).isNotBlank();
         assertThat(autosaves.get(0).path("dados").path("ultimoInstante").asText()).isNotBlank();
+        JsonNode tecnicos = getOk("/api/trabalho/projetos/" + inv.path("projetoId").asText() + "/auditoria?agruparAutosaves=false", token);
+        var versoes = new java.util.ArrayList<JsonNode>();
+        tecnicos.forEach(e -> { if (e.path("acao").asText().equals("SALVAR_CICLO")) versoes.add(e); });
+        assertThat(versoes).hasSize(2);
+        assertThat(versoes.get(0).path("dados").path("documento").path("nome").asText()).isEqualTo("Primeiro valor");
+        assertThat(versoes.get(1).path("dados").path("documento").path("nome").asText()).isEqualTo("Último valor");
+        assertThat(versoes.get(0).path("atorNome").asText()).isEqualTo("Usuario ciclo-auditoria@agricycle.local");
+        assertThat(versoes.get(0).path("instante").asText()).endsWith("Z");
         putOk(caminho + "/retomada", token, Map.of("subsecao", "ETAPAS", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         documento.put("nome", "Após navegação");
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", sessao, "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));

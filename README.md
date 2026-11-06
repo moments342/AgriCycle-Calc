@@ -30,6 +30,8 @@ Operações e combustíveis e Resíduos sólidos também estão congelados. Não
 
 O pH dos insumos agrícolas é herdado automaticamente do contexto: ajuste do Talhão nas aplicações distribuídas, ajuste da Revisão e referência regional, nessa ordem. Não há personalização de pH na etapa. Ajustes antigos da etapa permanecem guardados, mas não são consumidos nem criam pendências ou desatualização de resultados. Se faltar um pH válido no contexto, a orientação encaminha para Revisão ou Talhão. A adaptação de Amônia usa a versão `documento-amonia-v5-ph-herdado`; novos cálculos e recálculos aplicam a regra atual sem alterar resultados históricos.
 
+O **Histórico do Projeto** permite ao Assistente consultar seu trabalho e ao Administrador supervisionar dados e entregas em somente leitura. A consulta apresenta ator, ação, horários UTC, versões e contexto; autosaves podem ser agrupados ou consultados individualmente. Detalhes e downloads administrativos ficam registrados, enquanto listagens gerais permanecem sem eventos individuais. Evidências e limites: [supervisão #40](docs/implementacao/issue-40.md).
+
 ## Executar localmente
 
 Requisitos: Java 21 ou superior, Maven 3.8.7 ou superior, Node.js 20 ou superior e PostgreSQL. Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_ADMIN_EMAIL`, `APP_ADMIN_SENHA` e `APP_CORS_ORIGENS` no ambiente local; não publique credenciais.

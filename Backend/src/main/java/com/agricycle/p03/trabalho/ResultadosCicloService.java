@@ -17,20 +17,26 @@ public class ResultadosCicloService {
     private final CiclosService ciclos;
     private final ResultadosCicloProjector projector;
     private final LeituraResultadosCiclo leitura;
+    private final ComandosTrabalho comandos;
 
     public ResultadosCicloService(JdbcTemplate jdbc, ObjectMapper json, CiclosService ciclos,
-                                 ResultadosCicloProjector projector, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura) {
+                                 ResultadosCicloProjector projector, AtualidadeResultados atualidade, LeituraResultadosCiclo leitura, ComandosTrabalho comandos) {
         this.jdbc = jdbc;
         this.json = json;
         this.ciclos = ciclos;
         this.projector = projector;
         this.atualidade = atualidade;
         this.leitura = leitura;
+        this.comandos = comandos;
     }
 
     @Transactional
     public List<JsonNode> historico(UsuarioAutenticado usuario, UUID cicloId) {
-        ciclos.revisaoDoCiclo(usuario, cicloId, false);
+        var revisao = ciclos.revisaoDoCiclo(usuario, cicloId, false);
+        if (usuario.administrador()) {
+            long versao = jdbc.queryForObject("select versao from ciclos where id = ?", Long.class, cicloId);
+            comandos.auditar(cicloId, "CONSULTAR_RESULTADOS_CICLO", usuario.id(), versao, versao, Map.of("revisaoId", revisao.id()));
+        }
         return jdbc.query("select dados from lotes_calculo where ciclo_id = ? order by ciclo_versao", (rs, n) -> {
             ObjectNode lote = (ObjectNode) ler(rs.getString(1)); UUID id = UUID.fromString(lote.path("id").asText());
             lote.set("snapshots", json.valueToTree(jdbc.query("select dados from snapshots_motor where lote_id = ? order by motor", (s, i) -> ler(s.getString(1)), id)));
@@ -45,6 +51,13 @@ public class ResultadosCicloService {
     @Transactional
     public Previa previa(UsuarioAutenticado usuario, UUID revisaoId, UUID filtroCiclo, String filtroMotor, String filtroProduto) {
         var revisao = ciclos.autorizarRevisao(usuario, revisaoId, false);
+        if (usuario.administrador()) {
+            var filtros = new LinkedHashMap<String, Object>();
+            if (filtroCiclo != null) filtros.put("cicloId", filtroCiclo);
+            if (filtroMotor != null) filtros.put("motor", filtroMotor);
+            if (filtroProduto != null) filtros.put("produto", filtroProduto);
+            comandos.auditar(revisaoId, "CONSULTAR_PREVIA", usuario.id(), revisao.versao(), revisao.versao(), filtros);
+        }
         List<ResumoCiclo> resumo = jdbc.query("select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero",
                 (rs, n) -> new ResumoCiclo(rs.getObject("id", UUID.class), rs.getInt("numero"), ler(rs.getString("documento")).path("nome").asText(), rs.getString("estado")), revisaoId);
         List<JsonNode> motores = new ArrayList<>(), contribuicoes = new ArrayList<>(), declaracoes = new ArrayList<>(), historicoExcluido = new ArrayList<>();

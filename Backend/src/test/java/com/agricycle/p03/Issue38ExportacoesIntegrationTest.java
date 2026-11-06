@@ -97,6 +97,21 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(getResponse(exportPath(f), outro).getStatusCode().value()).isEqualTo(404);
         assertThat(download(outro, exportacao, "ICV").getStatusCode().value()).isEqualTo(404);
         assertThat(download(tokenAdmin(), exportacao, "ICV").getStatusCode().value()).isEqualTo(200);
+        String auditoriaPath = "/api/trabalho/projetos/" + f.inventario.path("projetoId").asText() + "/auditoria";
+        var admin = tokenAdmin();
+        getOk("/api/trabalho/exportacoes/" + exportacao.path("id").asText(), admin);
+        assertThat(download(admin, exportacao, "PDF").getStatusCode().value()).isEqualTo(200);
+        assertThat(download(admin, exportacao, "INEXISTENTE").getStatusCode().value()).isEqualTo(404);
+        var eventos = getOk(auditoriaPath, f.token);
+        assertThat(eventos).filteredOn(e -> e.path("acao").asText().equals("BAIXAR_EXPORTACAO")).hasSize(2).allSatisfy(e -> {
+            assertThat(e.path("dados").path("exportacaoId")).isEqualTo(exportacao.path("id"));
+            assertThat(e.path("dados").path("sha256").asText()).hasSize(64);
+            assertThat(e.path("versaoAnterior")).isEqualTo(e.path("versaoPosterior"));
+        });
+        assertThat(eventos).filteredOn(e -> e.path("acao").asText().equals("CONSULTAR_EXPORTACAO")).hasSize(1);
+        getOk("/api/trabalho/inventarios/" + f.inventario.path("id").asText() + "/resultado-oficial", admin);
+        getOk("/api/trabalho/revisoes/" + f.inventario.at("/revisao/id").asText() + "/resultado-finalizado", admin);
+        assertThat(getOk(auditoriaPath, f.token)).filteredOn(e -> e.path("acao").asText().equals("CONSULTAR_RESULTADO_FINALIZADO")).hasSize(2);
         var errado = new HashMap<>(pedido(f)); errado.put("versaoEsperada", 1);
         assertThat(postResponse(exportPath(f), f.token, errado).getStatusCode().value()).isEqualTo(409);
         var repetido = new HashMap<>(pedido); repetido.put("escopo", "CULTURA"); repetido.put("selecao", "maize");

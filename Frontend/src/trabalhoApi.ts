@@ -2,6 +2,8 @@ import { API_URL } from "./api";
 import { enviarPedido, mensagemDaResposta, lerResposta } from "./mensagensHttp";
 
 export type Projeto = { id: string; responsavelId: string; nome: string; arquivado: boolean; versao: number; bloqueadoParaEdicao: boolean };
+export type EventoAuditoria = { id: string; agregadoId: string; acao: string; atorId: string; atorNome: string; instante: string;
+  versaoAnterior: number; versaoPosterior: number; dados: Record<string, unknown> };
 export type Regiao = { id: string; nome: string; nivel: string; nomeCanonico: string; versaoCatalogo: string };
 export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area: string; versao: number };
 export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
@@ -47,6 +49,7 @@ export async function solicitar<T>(token: string, path: string, method = "GET", 
 }
 
 export const trabalhoApi = {
+  auditoria: (token: string, projetoId: string, agruparAutosaves = true) => solicitar<EventoAuditoria[]>(token, `/projetos/${projetoId}/auditoria?agruparAutosaves=${agruparAutosaves}`),
   personalizarContexto: (token: string, id: string, comando: Comando & { schemaVersao: number; precipitacao?: DadoAmbiental | null; personalizacaoPrecipitacao?: PersonalizacaoFatores; precipitacaoNecessaria?: DadoAmbiental; solo?: Solo; solosTalhoes?: { talhaoId: string; solo: Solo }[] }) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/personalizacao`, "PUT", comando),
   migrarPersonalizacaoContexto: (token: string, id: string, comando: Comando) => solicitar<Inventario["revisao"]>(token, `/revisoes/${id}/migracao-personalizacao`, "POST", comando),
   compararContexto: (token: string, id: string, condicaoClimatica?: Clima) => solicitar<ComparacaoContexto>(token, `/revisoes/${id}/atualizacoes-contexto${condicaoClimatica ? `?condicaoClimatica=${condicaoClimatica}` : ""}`),
