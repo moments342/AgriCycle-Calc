@@ -3,6 +3,7 @@ import agricycleLogo from "../../agricycle-logo.svg";
 import { api } from "./api";
 import { EmissoesView } from "./emissionsWorkspace";
 import { MeuTrabalho } from "./MeuTrabalho";
+import { ContasAcesso } from "./ContasAcesso";
 import type { CadastroEmissao, Cultura, Fazenda, IndicadorPeriodo, Talhao, Usuario } from "./types";
 import type { ComposicaoFertilizante } from "./fertilizantesCatalog";
 
@@ -57,7 +58,7 @@ function App() {
   }
 
   return <MeuTrabalho key={usuario.id} token={token} usuario={usuario} onLogout={handleLogout}
-    administracao={<AdminView token={token} />} />;
+    administracao={<ContasAcesso token={token} usuarioId={usuario.id} />} />;
 }
 
 function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: string) => void; onLogin: (email: string, senha: string) => Promise<void> }) {
@@ -236,7 +237,7 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
       <section className="content">
         <div className="content-frame">
           {erro && <p role="alert" className="error">{erro}</p>}
-          {view === "admin" && <AdminView token={token} />}
+          {view === "admin" && <ContasAcesso token={token} usuarioId={usuario.id} />}
           {view === "painel" && <Painel fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} />}
           {view === "fazendas" && <FazendasView token={token} fazendas={fazendas} talhoes={talhoes} culturas={culturas} onChange={carregar} />}
           {view === "emissoes" && <EmissoesView token={token} fazendas={fazendas} talhoes={talhoes} cadastros={cadastros} fertilizantes={fertilizantes} onChange={carregar} />}
@@ -386,61 +387,6 @@ function DashboardsView({ semestral, anual }: { semestral: IndicadorPeriodo[]; a
       <div className="two-columns">
         <DashboardList title="Semestre a semestre" data={semestral} />
         <DashboardList title="Ano a ano" data={anual} />
-      </div>
-    </section>
-  );
-}
-
-function AdminView({ token }: { token: string }) {
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [form, setForm] = useState({ nome: "", email: "", senhaTemporaria: "", papel: "USUARIO" });
-  const [erro, setErro] = useState("");
-
-  async function carregar() {
-    setUsuarios(await api.listarUsuarios(token));
-  }
-
-  useEffect(() => {
-    carregar().catch((error) => setErro(error instanceof Error ? error.message : "Não foi possível carregar os usuários. Confira sua conexão e tente novamente."));
-  }, [token]);
-
-  async function criar(event: React.FormEvent) {
-    event.preventDefault();
-    try {
-      await api.criarUsuario(token, form);
-      setForm({ nome: "", email: "", senhaTemporaria: "", papel: "USUARIO" });
-      await carregar();
-    } catch (error) {
-      setErro(error instanceof Error ? error.message : "Não foi possível confirmar o cadastro do usuário. Confira os dados e tente novamente.");
-    }
-  }
-
-  return (
-    <section>
-      <Header title="Administracao" subtitle="Crie e acompanhe usuarios do sistema." />
-      {erro && <p role="alert" className="error">{erro}</p>}
-      <form className="panel form-grid" onSubmit={criar}>
-        <h2>Novo usuario</h2>
-        <Input label="Nome" value={form.nome} onChange={(nome) => setForm({ ...form, nome })} />
-        <Input label="E-mail" value={form.email} onChange={(email) => setForm({ ...form, email })} />
-        <Input label="Senha temporaria" value={form.senhaTemporaria} onChange={(senhaTemporaria) => setForm({ ...form, senhaTemporaria })} />
-        <label>
-          <span>Papel</span>
-          <select value={form.papel} onChange={(event) => setForm({ ...form, papel: event.target.value })}>
-            <option value="USUARIO">Usuario</option>
-            <option value="ADMINISTRADOR">Administrador</option>
-          </select>
-        </label>
-        <button className="primary-button">Criar usuario</button>
-      </form>
-      <div className="panel table-list">
-        {usuarios.map((item) => (
-          <article key={item.id}>
-            <strong>{item.nome}</strong>
-            <span>{item.email}</span>
-            <small>{item.papel} | {item.status} | {item.senhaTemporaria ? "senha temporaria" : "senha definida"}</small>
-          </article>
-        ))}
       </div>
     </section>
   );

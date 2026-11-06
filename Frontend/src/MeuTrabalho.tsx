@@ -81,12 +81,12 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
       <button className="mt-brand" aria-label="Agricycle, Meu trabalho" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
       <nav aria-label="Navegação principal">
         <button aria-current={rota.pagina === "inicio" ? "page" : undefined} onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
-        {administrador && <button onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
+        {administrador && <button aria-current={rota.pagina === "admin" ? "page" : undefined} onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
         <button aria-current={rota.pagina === "anteriores" ? "page" : undefined} onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
       </nav>
       <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={async () => { if (!antesDeSair.current || await antesDeSair.current()) onLogout(); }}>Sair</button></div>
     </div></header>
-    <main className="mt-workspace" id="mt-conteudo">
+    <main className={`mt-workspace${rota.pagina === "admin" ? " mt-access-workspace" : ""}`} id="mt-conteudo">
       {rota.pagina !== "inicio" && <nav className="mt-crumbs" aria-label="Localização">
         <button onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
         {projeto && <><span aria-hidden="true">/</span><button onClick={() => abrirProjeto(projeto.id)}>{projeto.nome}</button></>}
@@ -96,6 +96,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
       </nav>}
       {(rota.pagina !== "inventario" || carregando || erro) && <div className="mt-page-head"><div><h1 ref={titulo} tabIndex={-1}>{nomePagina || "Seu trabalho"}</h1>
         {rota.pagina === "inicio" && <p>{administrador ? "Consulte os Projetos acompanhados pelos Assistentes técnicos." : "Organize seus Projetos e continue o trabalho em cada Fazenda."}</p>}
+        {rota.pagina === "admin" && <p>Gerencie quem pode acessar o Agricycle.</p>}
         {rota.pagina === "projeto" && <p>Fazendas acompanhadas neste Projeto.</p>}
         {rota.pagina === "nova-fazenda" && <p>Cadastre a Fazenda e seus Talhões juntos.</p>}
       </div><div className="mt-actions">
