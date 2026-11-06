@@ -72,9 +72,10 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("suficientes.png") });
-  await expect(consulta.locator("[data-calculo]")).toHaveCount(12);
+  await expect(consulta.locator("[data-calculo]")).toHaveCount(11);
+  await expect(consulta.locator('[data-calculo="OPERACOES_AGRICOLAS"]')).toHaveCount(0);
   await expect(consulta.getByRole("region", { name: "Orientação das declarações de resíduos", exact: true })).toBeVisible();
-  await expect(consulta.getByText("Os 12 cálculos têm orientação para o documento salvo. As declarações de resíduos estão em seção própria.", { exact: true })).toBeVisible();
+  await expect(consulta.getByText("Os 11 cálculos têm orientação para o documento salvo. As declarações de resíduos estão em seção própria.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("diagnostico.png"), fullPage: true });
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
