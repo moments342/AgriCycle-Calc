@@ -686,32 +686,47 @@ function resumoContextoAmbiental(contexto?: ContextoAmbientalCiclo, carbono?: Co
 }
 function RevisaoResumida({ documento, inventario, onEditar }: { documento: DocumentoAgricola; inventario: Inventario; onEditar?: (destino: DestinoRequisito, chave: string) => void }) {
   function editar(chave: string, rotulo: string, secao: string, campo = "", etapaId: string | null = null, entradaId: string | null = null, talhaoId: string | null = null) {
-    return onEditar && <button data-revisao-editar={chave} onClick={() => onEditar({ secao, campo, etapaId, entradaId, talhaoId }, chave)}>{rotulo}</button>;
+    return onEditar && <button type="button" className="mt-review-edit" data-revisao-editar={chave} onClick={() => onEditar({ secao, campo, etapaId, entradaId, talhaoId }, chave)}>{rotulo}<IconeInventario nome="arrow" /></button>;
   }
   const cultura = inventario.revisao.contexto.catalogos.culturas.dados.find(c => c.codigo === documento.culturaCodigo);
+  const nomeTalhao = (id: string) => inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome || "Talhão fora do contexto";
   return <section className="mt-review-summary" aria-label="Dados deste Ciclo">
-    <section><div className="mt-review-row"><div><h3>Perfil produtivo</h3><p>{rotuloCultura(documento.culturaCodigo, cultura?.nome || documento.culturaCodigo) || "Cultura pendente"} · {documento.dataInicial ? dataCivil(documento.dataInicial) : "Início pendente"} a {documento.dataFinal ? dataCivil(documento.dataFinal) : "Fim pendente"}</p>
-      <p>{documento.area.valor || "Área pendente"} {documento.area.unidade} · {documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Produção distribuída nos Talhões" : `Produção total: ${documento.producao.valor || "pendente"} ${documento.producao.unidade}`}</p></div>{editar("producao", "Editar produção", "CULTURA", "producao")}</div></section>
-    <section><div className="mt-review-row"><h3>Etapas e aplicações</h3>{editar("etapas", "Editar etapas", "ETAPAS", "etapas")}</div>
+    <section aria-label="Perfil produtivo na revisão"><div className="mt-review-row mt-review-section-head"><h3>Perfil produtivo</h3>{editar("producao", "Editar produção", "CULTURA", "producao")}</div>
+      <dl className="mt-review-facts mt-review-profile">
+        <div><dt>Cultura</dt><dd>{rotuloCultura(documento.culturaCodigo, cultura?.nome || documento.culturaCodigo) || "Cultura pendente"}</dd></div>
+        <div><dt>Período</dt><dd>{documento.dataInicial ? dataCivil(documento.dataInicial) : "Início pendente"} a {documento.dataFinal ? dataCivil(documento.dataFinal) : "Fim pendente"}</dd></div>
+        <div><dt>Área do Ciclo</dt><dd>{documento.area.valor === "" ? "Área a informar" : `${documento.area.valor.replace(".", ",")} ${unidadeHumana(documento.area.unidade)}`}</dd></div>
+        <div><dt>Produção colhida</dt><dd>{documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Distribuída nos Talhões" : documento.producao.valor === "" ? "Produção a informar" : `${documento.producao.valor.replace(".", ",")} ${unidadeHumana(documento.producao.unidade)}`}</dd></div>
+      </dl>
+    </section>
+    <section aria-label="Etapas e aplicações na revisão"><div className="mt-review-row mt-review-section-head"><h3>Etapas e aplicações</h3>{editar("etapas", "Editar etapas", "ETAPAS", "etapas")}</div>
       {!documento.etapas.length && <p>Nenhuma etapa informada.</p>}
-      {documento.etapas.map(etapa => <section key={etapa.id} className="mt-review-stage"><div className="mt-review-row"><h4>{etapa.nome || etapasAgricolas[etapa.tipo]} · {declaracoes[etapa.declaracao]}</h4>{editar(etapa.id, "Editar esta etapa", `ETAPA:${etapa.id}`, "declaracao", etapa.id)}</div>
-        {etapa.recortes?.map(recorte => <p key={recorte.talhaoId}>{inventario.revisao.contexto.talhoes.find(t => t.id === recorte.talhaoId)?.nome || "Talhão fora do contexto"} · {declaracoes[recorte.declaracao]}</p>)}
-        {[{ talhaoId: null, entradas: etapa.entradas }, ...(etapa.recortes ?? [])].flatMap(recorte => recorte.entradas.map(entrada => <div className="mt-review-application" key={entrada.id}>
-          <div className="mt-review-row"><p><strong>{rotuloProdutoEntrada(entrada) || "Produto pendente"}</strong> · {entrada.quantidade.valor || "Quantidade pendente"} {unidadeHumana(entrada.quantidade.unidade)} · {declaracoes[entrada.declaracao]}{recorte.talhaoId ? ` · ${inventario.revisao.contexto.talhoes.find(t => t.id === recorte.talhaoId)?.nome || "Talhão fora do contexto"}` : ""}</p>
-            {editar(entrada.id, "Editar esta aplicação", `ETAPA:${etapa.id}`, "quantidade.valor", etapa.id, entrada.id, recorte.talhaoId)}</div>
-          <details><summary>Composição e fontes da aplicação</summary><ResumoEntradas entradas={[entrada]} /></details>
-        </div>))}
-      </section>)}
+      <div className="mt-review-stages">{documento.etapas.map(etapa => {
+        const quantidade = contarAplicacoes(etapa);
+        return <section key={etapa.id} className="mt-review-stage" aria-label={`Revisão da etapa ${etapa.nome || etapasAgricolas[etapa.tipo]}`}>
+          <div className="mt-review-row"><div><h4>{etapa.nome || etapasAgricolas[etapa.tipo]}</h4><p className="mt-review-meta">{declaracoes[etapa.declaracao]} · {quantidade} {quantidade === 1 ? "aplicação" : "aplicações"} · {etapa.fonte.modo === "DISTRIBUIDA" ? "Por Talhão" : "Ciclo consolidado"}</p></div>{editar(etapa.id, "Editar esta etapa", `ETAPA:${etapa.id}`, "declaracao", etapa.id)}</div>
+          {!!etapa.recortes?.length && <ul className="mt-review-parcels" aria-label="Declarações por Talhão">{etapa.recortes.map(recorte => <li key={recorte.talhaoId}><strong>{nomeTalhao(recorte.talhaoId)}</strong><span>{declaracoes[recorte.declaracao]}</span></li>)}</ul>}
+          <div className="mt-review-applications">{[{ talhaoId: null, entradas: etapa.entradas }, ...(etapa.recortes ?? [])].flatMap(recorte => recorte.entradas.map(entrada => <article className="mt-review-application" key={entrada.id} aria-label={`Revisão da aplicação ${rotuloProdutoEntrada(entrada) || "Produto pendente"}`}>
+            <div className="mt-review-row"><strong className="mt-review-product">{rotuloProdutoEntrada(entrada) || "Produto pendente"}</strong>{editar(entrada.id, "Editar esta aplicação", `ETAPA:${etapa.id}`, "quantidade.valor", etapa.id, entrada.id, recorte.talhaoId)}</div>
+            <dl className="mt-review-facts mt-review-application-facts">
+              <div><dt>Quantidade</dt><dd className={entrada.quantidade.valor === "" ? "mt-review-missing" : undefined}>{entrada.quantidade.valor === "" ? "Quantidade a informar" : `${entrada.quantidade.valor.replace(".", ",")} ${unidadeHumana(entrada.quantidade.unidade)}`}</dd></div>
+              <div><dt>Situação</dt><dd>{declaracoes[entrada.declaracao]}</dd></div>
+              <div><dt>Origem</dt><dd>{recorte.talhaoId ? nomeTalhao(recorte.talhaoId) : "Ciclo consolidado"}</dd></div>
+            </dl>
+            <details className="mt-review-details"><summary>Composição e fontes da aplicação</summary><ResumoEntradas entradas={[entrada]} /></details>
+          </article>))}</div>
+        </section>;
+      })}</div>
     </section>
     {([
       ["QUEIMA", "Queima de biomassa", "Editar queima", documento.queima?.modo === "DISTRIBUIDA" ? `${documento.queima.recortes.length} declarações por Talhão` : declaracoes[documento.queima?.consolidada?.declaracao ?? "AUSENTE"], !!documento.queima, <ResumoQueima documento={documento} inventario={inventario} />],
-    ] as const).map(([secao, titulo, acao, estado, temDados, resumo]) => <section key={secao}><div className="mt-review-row"><div><h3>{titulo}</h3><p>{estado}</p></div>{editar(secao, acao, secao)}</div>{temDados && <details><summary>Ver declaração e dados</summary>{resumo}</details>}</section>)}
-    {gruposAmbientais.map(g => {
+    ] as const).map(([secao, titulo, acao, estado, temDados, resumo]) => <section key={secao}><div className="mt-review-row"><div><h3>{titulo}</h3><p className="mt-review-meta">{estado}</p></div>{editar(secao, acao, secao)}</div>{temDados && <details className="mt-review-details"><summary>Ver declaração e dados</summary>{resumo}</details>}</section>)}
+    <section aria-label="Parâmetros ambientais na revisão"><h3>Parâmetros ambientais</h3><div className="mt-review-parameters">{gruposAmbientais.map(g => {
       const linhas = resumoContextoAmbiental(contextoDoGrupo(documento, g.id), g.id === "PRODUCAO" ? { fracaoCarbonoMateriaSeca: documento.contextoCarbono?.fracaoCarbonoMateriaSeca, fonteFracaoCarbono: documento.contextoCarbono?.fonteFracaoCarbono } : g.id === "LUC" ? { lucBrluc: documento.contextoCarbono?.lucBrluc } : undefined, g.id === "PRODUCAO" ? inventario.revisao.contexto : undefined, documento.culturaCodigo);
-      return <section key={g.id}><div className="mt-review-row"><div><h3>{g.nome}</h3><p>{resumoGrupoAmbiental(documento, g.id)}</p></div>{editar(g.id, `Editar ${g.id === "EROSAO" ? "erosão" : g.nome.toLocaleLowerCase()}`, secaoAmbiental(g.id))}</div>
-        {(g.id === "EROSAO" ? !!documento.erosao : g.id === "METAIS" ? !!documento.metais : linhas.length > 0) && <details><summary>Ver dados e fontes de {g.nome.toLocaleLowerCase()}</summary>{g.id === "EROSAO" ? <ResumoErosaoCiclo documento={documento} inventario={inventario} /> : g.id === "METAIS" ? <ResumoMetaisCiclo metais={documento.metais} contextoAmbiental={documento.contextoAmbiental} /> : <ul>{linhas.map(linha => <li key={linha}>{linha}</li>)}</ul>}</details>}
+      return <section key={g.id} className="mt-review-parameter"><div className="mt-review-row"><div><h4>{g.nome}</h4><p className="mt-review-meta">{resumoGrupoAmbiental(documento, g.id)}</p></div>{editar(g.id, `Editar ${g.id === "EROSAO" ? "erosão" : g.nome.toLocaleLowerCase()}`, secaoAmbiental(g.id))}</div>
+        {(g.id === "EROSAO" ? !!documento.erosao : g.id === "METAIS" ? !!documento.metais : linhas.length > 0) && <details className="mt-review-details"><summary>Ver dados e fontes de {g.nome.toLocaleLowerCase()}</summary>{g.id === "EROSAO" ? <ResumoErosaoCiclo documento={documento} inventario={inventario} /> : g.id === "METAIS" ? <ResumoMetaisCiclo metais={documento.metais} contextoAmbiental={documento.contextoAmbiental} /> : <ul>{linhas.map(linha => <li key={linha}>{linha}</li>)}</ul>}</details>}
       </section>;
-    })}
+    })}</div></section>
   </section>;
 }
 
