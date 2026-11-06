@@ -57,8 +57,8 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
     else { focoPendente.current = "quantidade"; alterar(proxima); setEscolhendo(false); setManual(false); }
   }
   return <section className="mt-product-choice" aria-label="Produto da entrada">
-    <div className="mt-form-grid"><label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={item.tipo} onChange={e => mudarTipo(e.target.value as EntradaAgricola["tipo"])}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</SelectAgricola></label></div>
-    {item.tipo === "CORRETIVO" ? <>
+    <div className="mt-product-type"><label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={item.tipo} onChange={e => mudarTipo(e.target.value as EntradaAgricola["tipo"])}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</SelectAgricola></label></div>
+    <div className="mt-product-fields">{item.tipo === "CORRETIVO" ? <>
       <div className="mt-form-grid">
         <label>Nome do produto<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
         <label><span id={tipoCorretivoId}>Tipo de corretivo</span><SelectAgricola aria-labelledby={tipoCorretivoId} data-requisito-campo="co2Fossil.tipo" value={item.co2Fossil?.tipo || ""} onChange={e => alterar({ ...item, co2Fossil: { ...item.co2Fossil, tipo: e.target.value } })}>
@@ -66,8 +66,8 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
         </SelectAgricola></label>
       </div>
       {item.co2Fossil?.fonte && <details><summary>Origem registrada</summary><p>{item.co2Fossil.fonte}</p></details>}
-    </> : conhecido && !escolhendo ? <div className="mt-product-selected"><div><strong>{rotuloFertilizante(conhecido.nome)}</strong><p>{tiposEntrada[item.tipo]} · catálogo da Revisão</p></div>
-      <BotaoAgricola ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</BotaoAgricola></div>
+    </> : conhecido && !escolhendo ? <><span className="mt-product-label">Produto</span><div className="mt-product-selected"><div><strong>{rotuloFertilizante(conhecido.nome)}</strong><p>{tiposEntrada[item.tipo]} · catálogo da Revisão</p></div>
+      <BotaoAgricola ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</BotaoAgricola></div></>
       : <>
         {!mostrarManual && <><label>Buscar produto no catálogo<InputAgricola ref={buscaRef} type="search" data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
           <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.nome}><BotaoAgricola onClick={e => escolher(p.nome, e.currentTarget)}>{rotuloFertilizante(p.nome)}</BotaoAgricola></li>)}</ul>
@@ -77,7 +77,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade }: {
         </>}
         {mostrarManual && <><div className="mt-form-grid"><label>Produto ou operação<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label></div>
           {permiteCatalogo && <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "busca"; setManual(false); setEscolhendo(true); }}>Buscar no catálogo de fertilizantes</BotaoAgricola>}</>}
-      </>}
+      </>}</div>
     {troca && <Dialogo titulo="Trocar produto da aplicação" ocupado={false} onFechar={() => setTroca(null)}
       retornarFoco={() => trocaConfirmada.current ? troca.produto ? focoQuantidade() : manualRef.current : origemTroca.current}>
       <p>O produto passará de “{rotuloProdutoEntrada(item) || "Não informado"}” para “{rotuloProdutoEntrada(troca) || "Produto manual"}”.</p>

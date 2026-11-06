@@ -53,6 +53,8 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento: doc, versaoEsperada: 1, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });

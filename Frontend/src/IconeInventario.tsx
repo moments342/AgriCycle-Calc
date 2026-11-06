@@ -9,6 +9,7 @@ const desenhos = {
   plus: <path d="M12 5v14M5 12h14" />,
   up: <path d="M12 20V4m-6 6 6-6 6 6" />,
   down: <path d="M12 4v16m-6-6 6 6 6-6" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
   back: <path d="M20 12H4m6-6-6 6 6 6" />,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,

@@ -18,7 +18,9 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, somenteLeitura: 
   function alterar(proximo: DocumentoAgricola) {
     atual.current = proximo; setDocumento(proximo);
     if (rejeitado.current) { rejeitado.current = false; bloqueado.current = false; setErro(""); }
-    if (!bloqueado.current) setEstado("Alterações aguardando salvamento");
+    // Desfazer uma edição antes do envio recupera o documento já confirmado.
+    // Um comando em andamento ou com recibo incerto ainda precisa de confirmação.
+    if (!bloqueado.current) setEstado(!diferente() && !tentativa.current && !executando.current ? "Salvo no servidor" : "Alterações aguardando salvamento");
   }
   const salvar = useCallback(async (repetir = false): Promise<boolean> => {
     if (somenteLeitura) return true;

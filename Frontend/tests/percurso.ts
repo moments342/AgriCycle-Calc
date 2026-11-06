@@ -1,4 +1,22 @@
-import type { Page } from "@playwright/test";
+import type { Page, Locator } from "@playwright/test";
+
+/** Usa os disclosures reais para revelar os campos sem escrever no documento. */
+export async function abrirDetalheInsumo(escopo: Page | Locator, titulo: string) {
+  const resumo = escopo.locator('.mt-entry-complement > summary, .mt-stage-settings > summary').filter({ hasText: titulo });
+  if (await resumo.locator('..').getAttribute('open') === null) await resumo.click();
+}
+
+export async function abrirAplicacao(item: Locator) {
+  const detalhe = item.locator(':scope > details');
+  if (await detalhe.getAttribute('open') === null) await detalhe.locator(':scope > summary').click();
+}
+
+export async function adicionarEtapa(page: Page, tipo?: string) {
+  const criacao = page.locator('.mt-stage-create');
+  if (await criacao.getAttribute('open') === null) await criacao.locator('summary').click();
+  if (tipo) await page.getByLabel('Etapa a adicionar', { exact: true }).selectOption(tipo);
+  await page.getByRole('button', { name: 'Adicionar etapa', exact: true }).click();
+}
 
 export async function personalizarPh(page: Page, escopo: string) {
   if (escopo !== "da etapa") {

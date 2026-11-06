@@ -1,4 +1,4 @@
-import { selecionarGrupoAmbiental } from "./percurso";
+import { adicionarEtapa, abrirDetalheInsumo, selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -53,7 +53,7 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
   await expect(page.getByText("Produção total colhida no Ciclo", { exact: true })).toBeVisible();
   const ajudaProducao = page.getByRole("button", { name: "Ajuda sobre produção total colhida", exact: true });
   await ajudaProducao.click();
-  await expect(page.getByRole("region", { name: "Ajuda: produção total colhida", exact: true })).toContainText("Se tiver produtividade por hectare, multiplique pela área.");
+  await expect(page.getByRole("region", { name: "Ajuda: produção total colhida", exact: true })).toContainText("3 t/ha em 2 ha correspondem a 6 t de produção total");
   await ajudaProducao.press("Escape");
   await expect(page.getByLabel("Irrigação anual", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cultura e período", exact: true })).toHaveCount(0);
@@ -109,14 +109,14 @@ for (const comTalhoes of [false, true]) {
       } else await page.getByLabel("Produção colhida", { exact: true }).fill("6");
       await evidenciar(page, testInfo, `perfil-${comTalhoes}-${numero}`);
       await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
-      await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-      await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+      await adicionarEtapa(page, "FERTILIZACAO_BASE");
       await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
       await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
       await page.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await page.getByRole("button", { name: "Ureia", exact: true }).click();
       await expect(page.locator(".mt-product-selected")).toContainText("Ureia");
+      await abrirDetalheInsumo(page, "Composição do produto");
       await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
       await page.getByLabel("Quantidade", { exact: true }).fill("100");
       await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
@@ -188,9 +188,9 @@ test("retoma a última etapa adicionada e abre a visão geral sem perder o rascu
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   for (const tipo of ["CORRECAO_SOLO", "FERTILIZACAO_BASE"]) {
-    await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(tipo);
-    await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+    await adicionarEtapa(page, tipo);
   }
+  await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");
   await page.getByLabel("Nome da etapa", { exact: true }).fill("Adubação de plantio");
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();

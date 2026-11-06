@@ -1,47 +1,10 @@
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { abrirDetalheInsumo } from "./percurso";
+import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { TipoEtapa, EtapaAgricola } from "../src/ciclosApi";
+import type { EtapaAgricola } from "../src/ciclosApi";
 
-const backend = "http://127.0.0.1:18081";
-const etapas: [TipoEtapa, string][] = [
-  ["CORRECAO_SOLO", "Correção do solo"], ["PLANTIO", "Plantio / semeadura"], ["FERTILIZACAO_BASE", "Fertilização de base"],
-  ["FERTILIZACAO_COBERTURA", "Fertilização de cobertura"], ["IRRIGACAO", "Irrigação"], ["DEFENSIVOS", "Defensivos agrícolas"],
-  ["COLHEITA", "Colheita"], ["TRANSPORTE_INTERNO", "Transporte interno"],
-];
+import { preparar, abrir, etapas, backend } from "./insumos-fixture";
 const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO", "OPERACAO", "OPERACAO"];
-
-async function preparar(request: APIRequestContext, distribuida: boolean) {
-  async function post(path: string, data: unknown, token?: string) {
-    const resposta = await request.post(backend + path, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    expect(resposta.ok(), await resposta.text()).toBeTruthy(); return resposta.json();
-  }
-  const email = `produtos-${randomUUID()}@agricycle.local`;
-  const admin = await post("/api/autenticacao/entrar", { email: "admin@agricycle.local", senha: "AdminP03!" });
-  await post("/api/admin/usuarios", { nome: "Assistente de insumos", email, senhaTemporaria: "TempP03!!", papel: "USUARIO" }, admin.token);
-  const temporario = await post("/api/autenticacao/entrar", { email, senha: "TempP03!!" });
-  await post("/api/autenticacao/trocar-senha-temporaria", { senhaAtual: "TempP03!!", novaSenha: "Definitiva123!" }, temporario.token);
-  const { token } = await post("/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
-  const cmd = (versaoEsperada: number) => ({ versaoEsperada, chaveIdempotente: randomUUID() });
-  const projeto = await post("/api/trabalho/projetos", { nome: "Produtos por etapa", ...cmd(0) }, token);
-  const fazenda = await post(`/api/trabalho/projetos/${projeto.id}/fazendas`, { nome: "Fazenda dos insumos", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: distribuida ? [{ nome: "Norte", area: "10" }] : [], ...cmd(1) }, token);
-  const ids: string[] = fazenda.talhoes.map((t: { id: string }) => t.id);
-  const inventario = await post(`/api/trabalho/fazendas/${fazenda.id}/inventarios`, { nome: "Safra dos insumos", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: distribuida ? "COM_TALHOES" : "SEM_TALHOES", talhaoIds: ids, condicaoClimatica: "WARM", ...cmd(1) }, token);
-  const ciclo = await post(`/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, cmd(1), token);
-  const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
-  const documento = { ...ciclo.documento, nome: "Ciclo dos insumos", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-12-31", area: medida("2", "ha"), producao: medida("6", "t"), talhaoIds: ids,
-    areasTalhoes: ids.map(talhaoId => ({ talhaoId, area: medida("2", "ha") })),
-    etapas: etapas.map(([tipo, nome]) => ({ id: randomUUID(), tipo, nome, declaracao: "INFORMADO", fonte: { modo: distribuida ? "DISTRIBUIDA" : "CONSOLIDADA", talhaoIds: ids }, entradas: [], recortes: ids.map(talhaoId => ({ talhaoId, declaracao: "INFORMADO", entradas: [] })) })) };
-  const headers = { Authorization: `Bearer ${token}` };
-  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, sessaoEdicao: randomUUID(), ...cmd(1) } });
-  expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  return { token, ciclo, headers, ler: async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json() };
-}
-
-async function abrir(page: Page) {
-  await page.getByRole("button", { name: "Abrir inventário Safra dos insumos", exact: true }).click();
-  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-}
 
 for (const distribuida of [false, true]) test(`metais usam referência e preservam edição manual ${distribuida ? "por Talhão" : "consolidada"}`, async ({ page, request }, info) => {
   const f = await preparar(request, distribuida);
@@ -53,6 +16,7 @@ for (const distribuida of [false, true]) test(`metais usam referência e preserv
   await entrada.getByLabel("Nome do produto", { exact: true }).fill("Calcário do fornecedor");
   await entrada.getByLabel("Tipo de corretivo", { exact: true }).selectOption("CALCARIO_DOLOMITICO");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
+  await abrirDetalheInsumo(entrada, "Teores de metais");
   const metais = entrada.getByRole("region", { name: "Teores de metais da entrada", exact: true });
   await expect(metais).toContainText("Automático: Calcário");
   await expect(metais).toContainText("Sem referência para Cd, Pb, Hg, As");
@@ -76,6 +40,7 @@ for (const distribuida of [false, true]) test(`metais usam referência e preserv
   expect((await lerEntrada()).metais.teores.valores.cu).toBe("12.5");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.reload(); await abrir(page); await page.locator(".mt-entry > details > summary").click();
+  await abrirDetalheInsumo(entrada, "Teores de metais");
   await expect(metais.locator("dl")).toContainText("6,0");
   await metais.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   await expect(teor("Cu")).toHaveValue("12,5"); await expect(teor("Hg")).toHaveValue("0");

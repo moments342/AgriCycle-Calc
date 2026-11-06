@@ -1,3 +1,4 @@
+import { abrirDetalheInsumo } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { conferirAjudasAlinhadas } from "./ajudas-layout";
@@ -79,6 +80,7 @@ test("volume e base seca mantêm dados necessários e guardam medidas fora da ba
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true }); await entrada.locator("summary").first().click();
   await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("L/ha");
+  await abrirDetalheInsumo(entrada, "Teores de metais");
   const analise = entrada.getByRole("region", { name: "Teores de metais da entrada", exact: true });
   const densidade = analise.getByLabel("Densidade usada pelos metais (kg/m³)", { exact: true }); await expect(densidade).toBeVisible(); await expect(densidade).toHaveAttribute("aria-invalid", "true"); await densidade.fill("1000");
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await analise.getByRole("combobox", { name: "Unidade da fração", exact: true }).selectOption("%"); await analise.getByLabel("Fração de matéria seca da entrada", { exact: true }).fill("50");
@@ -87,6 +89,7 @@ test("volume e base seca mantêm dados necessários e guardam medidas fora da ba
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/L"); await expect(densidade).toHaveCount(0); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveCount(0);
   await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/L");
   await page.reload(); await abrir(page); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await entrada.locator("summary").first().click();
+  await abrirDetalheInsumo(entrada, "Teores de metais");
   await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await expect(densidade).toHaveValue("1000"); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveValue("50");
   await conferirAjudasAlinhadas(page);
   const seca = analise.getByRole("button", { name: /Ajuda sobre matéria seca/ });

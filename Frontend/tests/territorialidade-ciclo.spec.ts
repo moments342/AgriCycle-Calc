@@ -1,6 +1,6 @@
+import { adicionarEtapa, abrirDetalheInsumo, abrirAplicacao, personalizarPh } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { personalizarPh } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 
@@ -122,11 +122,15 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   await expect(servidor).toContainText("Material Norte: 111 kg/ha");
   await expect(local).toContainText("Produção total em Sul: 3 t");
   await expect(local).toContainText("Área em Norte: 2 ha");
-  await expect(local).toContainText("pH 8 · Ajuste da etapa");
+  await expect(local).toContainText("Referência regional");
+  await expect(local).not.toContainText("Ajuste da etapa");
   await local.screenshot({ path: testInfo.outputPath("comparacao-territorial.png") });
   expect(await outra.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await outra.getByRole("button", { name: "Usar meus campos após comparação", exact: true }).click();
   await expect(outra.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
+  const reconciliado = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
+  expect(reconciliado.documento.etapas[0].solo).toEqual(documento.etapas[0].solo);
+  expect(reconciliado.documento.etapas[0].recortes[0].entradas[0].quantidade.valor).toBe("222");
   await outra.close();
 });
 
@@ -174,7 +178,7 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
     await page.getByLabel(`Produção em ${nome}`, { exact: true }).fill(nome === "Norte" ? "2" : "3");
   }
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   for (const nome of ["Norte", "Sul"]) {
@@ -195,7 +199,7 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const sul = page.getByRole("region", { name: "Recorte Sul", exact: true });
   await expect(sul).toContainText("Fora dos participantes");
-  await page.getByRole("region", { name: "Recorte Norte", exact: true }).getByRole("region", { name: "Entrada 1", exact: true }).locator("summary").click();
+  await abrirAplicacao(page.getByRole("region", { name: "Recorte Norte", exact: true }).getByRole("region", { name: "Entrada 1", exact: true }));
   await page.getByRole("region", { name: "Recorte Norte", exact: true }).getByLabel("Quantidade", { exact: true }).fill("120");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
@@ -221,8 +225,7 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
 test("distribui aplicações com declaração explícita em cada Talhão", async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
@@ -302,19 +305,18 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
 for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos mistos" : "consolidada com Talhões"} e preserva o contexto`, async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request, true);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await page.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await page.getByRole("button", { name: "Ureia", exact: true }).click();
+  await abrirDetalheInsumo(page, "Composição do produto");
   await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   if (misto) {
     await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
-    await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_COBERTURA");
-    await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+    await adicionarEtapa(page, "FERTILIZACAO_COBERTURA");
     await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");
     await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
     for (const nome of ["Norte", "Sul"]) {
@@ -325,6 +327,7 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
       await recorte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
       await recorte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await recorte.getByRole("button", { name: "Ureia", exact: true }).click();
+      await abrirDetalheInsumo(recorte, "Composição do produto");
       await recorte.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
       await recorte.getByLabel("Quantidade", { exact: true }).fill("100");
     }
@@ -349,8 +352,7 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
 test("conclui Amônia distribuída com fatores distintos e consulta cada recorte", async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request, true);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   for (const nome of ["Norte", "Sul"]) {
@@ -361,6 +363,7 @@ test("conclui Amônia distribuída com fatores distintos e consulta cada recorte
     await recorte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
     await recorte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await recorte.getByRole("button", { name: "Ureia", exact: true }).click();
+    await abrirDetalheInsumo(recorte, "Composição do produto");
     await recorte.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
     await recorte.getByLabel("Quantidade", { exact: true }).fill("100");
   }

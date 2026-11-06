@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { conferirAjudasAlinhadas } from "./ajudas-layout";
-import { abrirContextoInventario, selecionarGrupoAmbiental, selecionarParametroAmbiental, executarAcaoInventario } from "./percurso";
+import { abrirContextoInventario, selecionarGrupoAmbiental, selecionarParametroAmbiental, executarAcaoInventario, abrirDetalheInsumo } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 test.use({ hasTouch: true });
@@ -62,6 +62,7 @@ test("Administrador consulta ajuda específica de erosão e análises sem libera
   await expect(page.getByLabel("Teor de Hg (mg/kg MS)", { exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("region", { name: "Entrada 1", exact: true }).locator("summary").first().click();
+  await abrirDetalheInsumo(page, "Teores de metais");
   await conferirAjuda(page, "matéria seca de Urea · Entrada 1 · Adubação · Ciclo consolidado");
   await expect(page.getByLabel("Fração de matéria seca da entrada", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Adicionar entrada", exact: true })).toBeDisabled();
@@ -69,7 +70,7 @@ test("Administrador consulta ajuda específica de erosão e análises sem libera
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("consulta-ajuda.png"), fullPage: true });
 });
 
-test("consulta desabilita controles e ações agrícolas de operações queima e resíduos", async ({ request, page }, info) => {
+test("consulta preserva módulos congelados fora do percurso e protege a queima", async ({ request, page }, info) => {
   const f = await preparar(request), atual = await f.ler();
   const documento = { ...atual.documento,
     operacoes: { modo: "DETALHADO", modoAlocacao: "AVANCADA", operacoes: [{ id: randomUUID(), nomeOperacao: "Preparo", equipamento: "Trator", tier: "TIER_2", consumo: medida("10", "L/ha"), fracaoBiodiesel: "0", alvoAlocacao: "Milho", anosOperacao: "1" }], alocacao: { anosSistema: "1", culturas: [{ id: randomUUID(), nomeCultura: "Milho", fracaoArea: "1", tratamento: "NEUTRAL", diasInformados: "90", personalizacao: { ativo: true, campos: ["diasInformados"], camposConvertidos: ["diasInformados", "diasPadrao"] } }] } },
@@ -79,23 +80,17 @@ test("consulta desabilita controles e ações agrícolas de operações queima e
   await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
   const antes = await f.ler(), resultados = await f.resultados();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const manejo = page.getByRole("navigation", { name: "Manejo do Ciclo", exact: true });
+  await expect(manejo.getByRole("button", { name: "Operações e combustíveis", exact: true })).toHaveCount(0);
+  await expect(manejo.getByRole("button", { name: "Resíduos sólidos", exact: true })).toHaveCount(0);
   for (const [navegacao, regiao, ajuda, acoes] of [
-    ["Operações e combustíveis", "Registro de operações e combustíveis", "origem e alocação do consumo", ["Adicionar operação", "Remover registro de operações", "Adicionar cultura à alocação", "Voltar ao automático — dias informados"]],
     ["Queima de biomassa", "Registro de queima", "registro de queima", ["Retirar dados da ocorrência"]],
-    ["Resíduos sólidos", "Declarações de resíduos sólidos", "declarações de resíduos sólidos", ["Adicionar resíduo", "Remover resíduo 1"]],
   ] as const) {
     await page.getByRole("navigation", { name: "Manejo do Ciclo", exact: true }).getByRole("button", { name: navegacao, exact: true }).click();
     const grupo = page.getByRole("region", { name: regiao, exact: true });
     for (const campo of await grupo.locator("input,select,textarea").all()) await expect(campo).toBeDisabled();
     for (const acao of acoes) await expect(grupo.getByRole("button", { name: acao, exact: true })).toBeDisabled();
     await conferirAjuda(page, ajuda);
-    if (navegacao === "Resíduos sólidos") {
-      const referencia = grupo.getByText("Ver referência do resíduo 1", { exact: true });
-      await referencia.press("Enter");
-      await expect(referencia.locator("..").getByText("Referência deste registro: workbook-residuos-manual-v1.", { exact: true })).toBeVisible();
-      await referencia.press("Space");
-      await expect(referencia.locator("..").locator("p")).not.toBeVisible();
-    }
     await page.screenshot({ path: info.outputPath(`consulta-${navegacao}.png`), fullPage: true });
   }
   expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(resultados);
