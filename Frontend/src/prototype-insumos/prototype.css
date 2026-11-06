@@ -74,14 +74,19 @@ body { margin: 0; }
 .ip-empty > svg { width: 28px; height: 28px; margin-bottom: 16px; color: var(--mt-muted); }
 .ip-prototype .ip-empty p { color: var(--mt-muted); margin: 0 auto 18px; font-size: 13px; }
 .ip-variant-a { padding: 20px; }
-.ip-prototype .ip-application { padding: 0; border: 0; border-radius: 0; margin: 0; border-top: 1px solid var(--mt-line); }
-.ip-prototype .ip-application > summary { display: flex; align-items: center; gap: 12px; list-style: none; cursor: pointer; padding: 18px 0; }
+.ip-prototype .ip-application { padding: 0; border: 1px solid var(--mt-control-border); border-radius: 10px; margin: 0; background: var(--mt-surface); }
+.ip-prototype .ip-application + .ip-application { margin-top: 16px; }
+.ip-prototype .ip-application[open] { border-color: var(--mt-green); }
+.ip-prototype .ip-application > summary { display: flex; align-items: center; gap: 12px; list-style: none; cursor: pointer; padding: 16px; border-radius: 9px; background: var(--mt-soft); }
+.ip-prototype .ip-application[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--mt-line); border-radius: 9px 9px 0 0; background: var(--mt-selection); }
+.ip-prototype .ip-application > summary:hover { background: var(--mt-selection); }
+.ip-prototype .ip-application[open] > summary > svg { transform: rotate(180deg); }
 .ip-prototype .ip-application > summary::-webkit-details-marker { display: none; }
 .ip-entry-number { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--mt-muted); background: var(--mt-soft); font-size: 12px; }
 .ip-application-title { flex: 1; min-width: 0; }
 .ip-application-title strong { display: block; font-size: 14px; }
 .ip-application-title small { margin-top: 3px; }
-.ip-application-body { padding: 2px 0 22px 38px; }
+.ip-application-body { padding: 20px; }
 .ip-variant-b { display: grid; grid-template-columns: 175px minmax(0, 1fr); }
 .ip-table-stages { min-width: 0; padding: 20px 12px; border-right: 1px solid var(--mt-line); background: var(--mt-cycle-guide); border-radius: 12px 0 0 12px; }
 .ip-prototype .ip-table-stages h3 { font-size: 14px; padding-inline: 8px; }
@@ -176,8 +181,8 @@ body { margin: 0; }
   .ip-variant-a, .ip-variant-c, .ip-table-main { padding: 16px; }
   .ip-stage-heading { flex-wrap: wrap; gap: 8px; }
   .ip-settings-fields { grid-template-columns: 1fr; }
-  .ip-prototype .ip-application > summary { gap: 8px; }
-  .ip-application-body { padding-left: 0; }
+  .ip-prototype .ip-application > summary { gap: 8px; padding: 14px 12px; }
+  .ip-application-body { padding: 16px 12px; }
   .ip-dose-fields { grid-template-columns: minmax(0, 1fr) 90px; }
   .ip-entry-actions { align-items: start; }
   .ip-entry-actions .ip-danger { padding-left: 0; }
