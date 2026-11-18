@@ -34,7 +34,7 @@ Perfil padrão `CANONICO`; a API admite `WORKBOOK`, revalidando cinco identidade
 ## Conteúdo mínimo do PDF
 
 - PDF/A-2b, A4, idioma `pt-BR`, identificação FINAL, Fazenda, período, Revisão, escopo, organização territorial, autoria e data UTC.
-- Fluxo de referência, regra de alocação e cobertura; produção/insumos conforme os módulos.
+- Fluxo de referência, regra de alocação e cobertura. Insumos declarados aparecem quando o módulo INSUMOS é selecionado.
 - Resultados por substância, compartimento, subcompartimento e base temporal; remoções separadas das emissões. Sem total genérico de CO2e.
 - Nitrato técnico separado da quantidade LCI; não são somados. NOx da queima não vira NO2 nem se fundem massas de períodos incompatíveis para reproduzir linhas antigas do workbook.
 - Metadados e capítulo “Referências e fontes” quando METODOLOGIA estiver selecionado. O PDF do MVP não apresenta a seção de qualidade, a coluna/legenda Pedigree ou o método de avaliação. A bibliografia usa as citações completas dos motores atuais do recorte e as fontes complementares declaradas; a referência específica de qualidade está adiada. Não exige nova citação do usuário. Referências a planilhas, abas, células e códigos internos de catálogo não aparecem no texto visível. A proveniência integral continua preservada no snapshot e no ICV.
@@ -46,7 +46,7 @@ Renderer PDFBox **3.0.8**, fontes locais Noto Sans Regular/Bold incorporadas e p
 
 Tabelas repetem cabeçalho ao mudar de página; as de fluxos também identificam Ciclo/ambiente na continuação. Linhas comuns permanecem inteiras; textos maiores que uma página continuam sem truncamento. Substituições tipográficas de glifos ficam desativadas para que o texto continue copiável com caracteres literais, inclusive sequências `ff`. Caracteres sem glifo são identificados por código Unicode. Totais usam seis casas na apresentação, HALF_UP; valores normalizados usam as até doze casas do CSV.
 
-A apresentação é uma ficha de inventário inspirada na organização da aba “LIFE CYCLE INVENTORY”: visão geral da Fazenda (incluindo áreas total e produtiva), período/recorte, fluxo de referência, saídas da tecnosfera (produção) e entradas da tecnosfera (insumos). O PDF conserva o logo, as cores do AgriCycle, tabelas com linhas alternadas e paginação, sem uma capa extensa com indicadores.
+A apresentação é uma ficha de inventário inspirada na organização da aba “LIFE CYCLE INVENTORY”: visão geral da Fazenda (incluindo áreas total e produtiva), período/recorte, fluxo de referência e entradas da tecnosfera (insumos). O PDF conserva o logo, as cores do AgriCycle, tabelas com linhas alternadas e paginação, sem uma capa extensa com indicadores.
 
 As tabelas ambientais são separadas por Ciclo e por ambiente: remoções do ar como entradas ambientais, emissões ao ar, água com seu subcompartimento e solo agrícola/natural. Cada fluxo conserva unidade e base temporal, com total, quantidade por 1 ha e por 1 kg de produto. PDF e CSV compartilham `PacoteIcv.normalizar`: quantidade absoluta dividida pela área de atividade e pela produção real em kg, escala 12 HALF_UP. A normalização não anualiza o Ciclo, não altera fórmulas dos motores e não soma substâncias nem períodos. Os insumos conservam quantidade e unidade declaradas, sem conversão automática para massa total.
 

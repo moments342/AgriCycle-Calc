@@ -38,6 +38,8 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         try (var documento = Loader.loadPDF(pdf.getBody())) {
             assertThat(documento.getNumberOfPages()).isBetween(3, 8);
             assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Visão geral da fazenda", "Inventário de fluxos", "Metodologia", "17,82", "8,91", "0,00297", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
+                    .contains("Fluxo de referência")
+                    .doesNotContain("Saídas para a tecnosfera - produção", "Ciclo / cultura")
                     .doesNotContain("Qualidade dos dados", "Pedigree", "Guia Qualidata", "Método de qualidade dos dados")
                     .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), f.inventario.path("id").asText(), f.inventario.at("/revisao/id").asText(), "SHA-256")
                     .doesNotContain("BR - Calc", "Input Data", "REGIONAL_FATOR", "Origens preservadas", "[U+");
@@ -77,6 +79,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var pdf = download(f.token, exportacao, "PDF");
         try (var documento = Loader.loadPDF(pdf.getBody())) {
             assertThat(new PDFTextStripper().getText(documento)).contains("Responsável pela emissão", "Revisão e formato")
+                    .doesNotContain("Ciclos incluídos", "Ciclo / cultura")
                     .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), "SHA-256", "Inventário de fluxos", "Qualidade dos dados", "Entradas da tecnosfera - insumos");
         }
         Files.createDirectories(Path.of("../.scratch/exportacoes-evidencias"));

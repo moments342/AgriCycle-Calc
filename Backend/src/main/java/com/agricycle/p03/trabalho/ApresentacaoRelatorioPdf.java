@@ -35,7 +35,7 @@ final class ApresentacaoRelatorioPdf {
 
     void render(JsonNode s) throws IOException {
         Set<String> modules = new HashSet<>(); s.path("modulos").forEach(m -> modules.add(m.asText()));
-        cover(s, modules);
+        cover(s);
         if (modules.contains("INSUMOS")) inputs(s);
         if (modules.contains("RESULTADOS")) results(s);
         if (modules.contains("METODOLOGIA")) methodology(s);
@@ -52,7 +52,7 @@ final class ApresentacaoRelatorioPdf {
         }
     }
 
-    private void cover(JsonNode s, Set<String> modules) throws IOException {
+    private void cover(JsonNode s) throws IOException {
         newPage(false);
         brand(page, X, 797, 128);
         title("Inventário do ciclo de vida", 24);
@@ -70,17 +70,6 @@ final class ApresentacaoRelatorioPdf {
         if (!ref.isMissingNode()) {
             inventoryBand("Fluxo de referência");
             highlight(value(ref.path("nome"), ref.path("produto").asText()) + "  |  " + numberText(ref.path("quantidade").asText()) + " " + ref.path("unidadeSi").asText(), "Alocação: " + visible(ref.path("regraAlocacao").asText()));
-        }
-        if (modules.contains("PRODUCAO") || modules.contains("IDENTIFICACAO")) {
-            inventoryBand(modules.contains("PRODUCAO") ? "Saídas para a tecnosfera - produção" : "Ciclos incluídos");
-            List<List<String>> rows = new ArrayList<>();
-            for (var c : s.path("ciclos")) {
-                var d = c.path("documento"); String name = "Ciclo " + c.path("numero").asText() + " - " + value(d.path("nome"), "Produção agrícola") + "\n" + culture(s, d.path("culturaCodigo").asText());
-                if (modules.contains("PRODUCAO")) rows.add(List.of(name, measure(d.path("area")), production(d), period(d.path("dataInicial").asText(), d.path("dataFinal").asText())));
-                else rows.add(List.of(name, period(d.path("dataInicial").asText(), d.path("dataFinal").asText())));
-            }
-            if (modules.contains("PRODUCAO")) table(List.of("Ciclo / cultura", "Área", "Produção", "Período"), new float[]{170, 70, 87, 176}, rows, Set.of(1, 2));
-            else table(List.of("Ciclo / cultura", "Período"), new float[]{270, 233}, rows, Set.of());
         }
     }
 
@@ -300,7 +289,6 @@ final class ApresentacaoRelatorioPdf {
     private static String scope(String v) { return switch (v) { case "FAZENDA" -> "Fazenda consolidada"; case "CULTURA" -> "Cultura"; case "TALHAO" -> "Talhão"; case "CICLO" -> "Ciclo produtivo"; default -> v; }; }
     private static String motorName(String v) { return switch (v) { case "AMONIA" -> "Amônia"; case "NITRATE_LEACHING" -> "Lixiviação de nitrato"; case "NO2" -> "Dióxido de nitrogênio"; case "N2O_AR" -> "Óxido nitroso"; case "CARBON_UPTAKE" -> "Captura de carbono"; case "CO2_FOSSIL" -> "CO2 de calcário e ureia"; case "LUC_BRLUC" -> "Mudança de uso da terra"; case "METAIS_PESADOS" -> "Metais pesados"; case "FOSFORO_AGUA" -> "Fósforo na água"; case "BIOMASSA_QUEIMADA" -> "Queima de biomassa"; case "PESTICIDAS_PESTLCI" -> "Pesticidas"; default -> v.replace('_', ' '); }; }
     private static String cycle(JsonNode s, String id) { for (var c : s.path("ciclos")) if (id.equals(c.path("id").asText())) return c.path("numero").asText(); return "-"; }
-    private static String culture(JsonNode s, String code) { for (var c : s.at("/revisao/contexto/catalogos/culturas/dados")) if (code.equals(c.path("codigo").asText())) { String name = c.path("nome").asText(); return "Maize".equalsIgnoreCase(name) ? "Milho" : "Soybean".equalsIgnoreCase(name) ? "Soja" : name; } return code; }
     private static String value(JsonNode n, String fallback) { return n.isMissingNode() || n.isNull() || n.asText().isBlank() ? fallback : n.asText(); }
     private static String number(JsonNode n) { return n.isNumber() ? number(n.decimalValue()) : numberText(n.asText()); }
     private static String numberText(String v) { try { return number(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
