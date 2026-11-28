@@ -60,7 +60,7 @@ public class ExportacoesService {
                 throw erro(HttpStatus.CONFLICT, "O Resultado oficial mudou. Recarregue as exportações antes de gerar outra entrega.");
             var oficial = congelado(usuario, revisao.id());
             var pendencias = pendencias(oficial);
-            if (!pendencias.isEmpty()) throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Complete os metadados e o fluxo de referência em uma Revisão corretiva antes de gerar: " + String.join("; ", pendencias));
+            if (!pendencias.isEmpty()) throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Confira os resultados oficiais antes de gerar: " + String.join("; ", pendencias));
             String escopo = comando.escopo() == null ? "FAZENDA" : comando.escopo();
             String perfil = comando.perfil() == null ? "CANONICO" : comando.perfil();
             if (!Set.of("CANONICO", "WORKBOOK").contains(perfil)) throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Escolha um perfil de exportação válido.");
@@ -94,6 +94,7 @@ public class ExportacoesService {
             Set<String> contribuicaoIds = new HashSet<>(); contribuicoes.forEach(c -> contribuicaoIds.add(c.path("id").asText()));
             oficial.at("/preparacaoEntrega/qualidades").forEach(q -> { if (contribuicaoIds.contains(q.path("chave").asText())) qualidades.add(q); });
             snapshot.set("preparacaoEntrega", preparacao); snapshot.set("ciclos", json.valueToTree(selecionados));
+            snapshot.set("fluxosReferencia", ReferenciasProducao.gerar(selecionados, revisao.contexto(), json));
             snapshot.set("contribuicoes", contribuicoes);
             snapshot.set("consolidado", json.valueToTree(new ConsolidacaoPrevia(json).consolidar(json.convertValue(contribuicoes, json.getTypeFactory().constructCollectionType(List.class, JsonNode.class)))));
             var motores = snapshot.putArray("motores");
@@ -151,15 +152,6 @@ public class ExportacoesService {
         if (!"FINALIZADA".equals(oficial.at("/revisao/estado").asText()) || oficial.at("/resultados/contribuicoes").isEmpty()
                 || !oficial.at("/resultados/bloqueiosPublicacao").isEmpty()) erros.add("Resultados oficiais válidos");
         for (var c : oficial.at("/resultados/contribuicoes")) if (!ConsolidacaoPrevia.validada(c)) erros.add("Contribuição inválida: " + c.path("codigoFluxo").asText());
-        var preparacao = oficial.path("preparacaoEntrega");
-        for (var campo : ContratoPreparacaoEntrega.CAMPOS_ATIVOS) {
-            if (!"qualidade".equals(campo.grupo())) {
-                if (!ContratoPreparacaoEntrega.completo(campo, preparacao.path("dados").path(campo.grupo()).path(campo.codigo()))) erros.add(campo.rotulo());
-            } else for (var c : oficial.at("/resultados/contribuicoes")) {
-                var qualidade = qualidade(preparacao, c.path("id").asText());
-                if (!ContratoPreparacaoEntrega.completo(campo, qualidade.path(campo.codigo()))) { erros.add(campo.rotulo() + " dos fluxos"); break; }
-            }
-        }
         return erros.stream().distinct().toList();
     }
     static JsonNode qualidade(JsonNode preparacao, String id) {

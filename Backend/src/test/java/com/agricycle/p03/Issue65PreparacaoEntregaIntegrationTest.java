@@ -57,7 +57,7 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
                 "SEM_CONTRIBUICOES_NUMERICAS", "PUBLICACAO_BLOQUEADA", "CAPACIDADES_NAO_INTEGRADAS");
         assertThat(pronta.path("pronta").asBoolean()).isTrue();
         assertThat(pronta.path("bloqueios")).isEmpty();
-        assertThat(pronta.path("preparacaoCompleta").asBoolean()).isFalse();
+        assertThat(pronta.path("preparacaoCompleta").asBoolean()).isTrue();
         assertThat(pronta.path("pendenciasEntrega")).noneMatch(p -> Set.of("fonte", "referencias").contains(p.path("campo").asText()));
         assertThat(previa.path("contribuicoes")).anyMatch(c -> "LUC_BRLUC".equals(c.path("motor").asText()) && c.path("quantidadeAbsoluta").decimalValue().signum() == 0);
         var comando = Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID());
@@ -110,25 +110,37 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void preparaMetadadosSemCitarEConservaOsCamposReaisDeCompletude() throws Exception {
+    void naoSolicitaPreparacaoManualNemBloqueiaPorCamposHistoricosIncompletos() throws Exception {
         var f = preparar();
         var inicial = getOk(f.path + "/preparacao-entrega", f.token);
-        assertThat(inicial.path("campos")).hasSize(26).noneMatch(c -> "qualidade".equals(c.path("grupo").asText()) || Set.of("fonte", "referencias", "metodoQualidadeDados").contains(c.path("codigo").asText()));
-        assertThat(inicial.path("pendencias")).hasSize(26);
-        assertThat(inicial.path("pendencias")).anyMatch(p -> "produto".equals(p.path("campo").asText()))
-                .anyMatch(p -> "coberturaGeografica".equals(p.path("campo").asText()));
-        var salvo = salvar(f, 1, metadadosCompletos());
+        assertThat(inicial.path("campos")).isEmpty();
+        assertThat(inicial.path("pendencias")).isEmpty();
+        assertThat(inicial.path("preparacaoCompleta").asBoolean()).isTrue();
+        var dados = metadadosCompletos(); dados.remove("metadados");
+        var salvo = salvar(f, 1, dados);
         assertThat(salvo.path("metadadosCompletos").asBoolean()).isTrue();
         assertThat(salvo.path("preparacaoCompleta").asBoolean()).isTrue();
         assertThat(salvo.path("pendencias")).isEmpty();
         assertThat(salvo.at("/dados/metadados/fonte").isMissingNode()).isTrue();
         assertThat(getOk(f.path + "/preparacao-entrega", f.token)).isEqualTo(salvo);
-        var incompletos = metadadosCompletos();
-        ((ObjectNode) incompletos.path("metadados")).put("coberturaGeografica", "[Select]");
+        var incompletos = dados.deepCopy();
         ((ObjectNode) incompletos.path("fluxoReferencia")).put("produto", "").put("quantidade", "0");
         var pendente = salvar(f, 2, incompletos);
-        assertThat(pendente.path("pendencias")).hasSize(3).extracting(p -> p.path("campo").asText())
-                .containsExactly("coberturaGeografica", "produto", "quantidade");
+        assertThat(pendente.path("pendencias")).isEmpty();
+        assertThat(pendente.path("preparacaoCompleta").asBoolean()).isTrue();
+    }
+
+    @Test
+    void salvarFluxoDeReferenciaPreservaTodosOsMetadadosJaRegistrados() throws Exception {
+        var f = preparar();
+        var anterior = salvar(f, 1, metadadosCompletos());
+        var dados = objectMapper.createObjectNode();
+        dados.set("fluxoReferencia", anterior.at("/dados/fluxoReferencia").deepCopy());
+        ((ObjectNode) dados.path("fluxoReferencia")).put("nome", "Milho atualizado");
+        var salvo = salvar(f, 2, dados);
+        assertThat(salvo.at("/dados/metadados")).isEqualTo(anterior.at("/dados/metadados"));
+        assertThat(salvo.at("/dados/fluxoReferencia/nome").asText()).isEqualTo("Milho atualizado");
+        assertThat(salvo.path("preparacaoCompleta").asBoolean()).isTrue();
     }
 
     private JsonNode salvar(Fixture f, long versao, JsonNode dados) throws Exception {

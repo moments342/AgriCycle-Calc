@@ -16,11 +16,11 @@ const temDadosMetais = (documento: DocumentoAgricola) => !!documento.metais || d
 
 type OpcoesPercurso = {
   token: string; inicial: Ciclo; somenteLeitura: boolean; comTalhoes: boolean;
-  inicioConsulta?: string; onConcluido: () => void;
+  inicioConsulta?: string; onConcluido: () => void; onSecao?: (secao: string) => void;
 };
 
 /** Coordena o percurso sem misturar o Documento agrícola com o Ponto de retomada. */
-export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido }: OpcoesPercurso) {
+export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido, onSecao }: OpcoesPercurso) {
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
   const [secao, setSecao] = useState(() => {
     const solicitada = inicioConsulta ?? inicial.pontoRetomada.subsecao;
@@ -71,8 +71,9 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     return () => window.removeEventListener("beforeunload", prevenir);
   }, [somenteLeitura]);
 
-  async function navegar(proxima: string) {
+  async function navegar(proxima: string, registrar = true) {
     if (pendente.current) return;
+    if (registrar && secaoAtual.current !== proxima) onSecao?.(proxima);
     secaoAtual.current = proxima;
     setSecao(proxima);
     if (somenteLeitura) return;
@@ -87,6 +88,9 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     pontoExecutando.current = trabalho;
     await trabalho;
   }
+  useEffect(() => {
+    if (inicioConsulta && (inicioConsulta !== secaoAtual.current || retomadaPendente())) void navegar(inicioConsulta, false);
+  }, [inicioConsulta]);
   async function avancar(proxima: string) {
     if (!pendente.current && await rascunho.salvar()) await navegar(proxima);
   }

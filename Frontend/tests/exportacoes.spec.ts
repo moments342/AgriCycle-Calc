@@ -92,19 +92,9 @@ async function concluir(request: APIRequestContext, token: string, revisaoId: st
 
 async function prepararEntrega(request: APIRequestContext, token: string, revisaoId: string) {
   const path = `/api/trabalho/revisoes/${revisaoId}`;
-  let preparacao = await get(request, `${path}/preparacao-entrega`, token);
-  const dados: Record<string, Record<string, string>> = { metadados: {}, fluxoReferencia: {} };
-  for (const c of preparacao.campos) if (c.grupo !== "qualidade") dados[c.grupo][c.codigo] = "Dado sintético explícito da avaliação";
-  Object.assign(dados.fluxoReferencia, { codigo: "MILHO", nome: "Milho anual", produto: "Milho", unidadeSi: "kg", quantidade: "1", regraAlocacao: "Produção integral" });
-  async function put(url: string, dados: unknown) {
-    const resposta = await request.put(`${backend}${url}`, { headers: { Authorization: `Bearer ${token}` }, data: { versaoEsperada: preparacao.revisaoVersao, chaveIdempotente: randomUUID(), dados } });
-    expect(resposta.ok(), await resposta.text()).toBeTruthy(); return resposta.json();
-  }
-  preparacao = await put(`${path}/preparacao-entrega`, dados);
-  expect(preparacao.campos.some((c: { grupo: string; codigo: string }) => c.grupo === "qualidade" || c.codigo === "metodoQualidadeDados")).toBeFalsy();
-  expect(preparacao.qualidades).toHaveLength(0);
-  expect(preparacao.preparacaoCompleta).toBeTruthy();
   const pronta = await get(request, `${path}/prontidao`, token);
+  expect(pronta.preparacaoCompleta).toBeTruthy();
+  expect(pronta.pendenciasEntrega).toHaveLength(0);
   return post(request, `${path}/finalizacao`, { versaoEsperada: pronta.revisaoVersao, versoesCiclos: pronta.versoesCiclos, chaveIdempotente: randomUUID() }, token);
 }
 
@@ -140,17 +130,26 @@ test("gera dupla PDF e ICV, baixa arquivos reais e preserva histórico após rec
   await page.getByRole("button", { name: "Gerar exportação", exact: true }).click();
   await expect(page.getByRole("button", { name: "Baixar PDF da Revisão 1", exact: true })).toHaveCount(2);
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Safra Revisões", exact: true }).click();
-  await page.getByRole("button", { name: "Exportações", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Centro de exportações", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Baixar ICV da Revisão 1", exact: true })).toHaveCount(2);
 });
 
-test("rascunho explica bloqueio e continua permitindo preparar metadados", async ({ page, request }) => {
+test("rascunho dispensa os formulários de preparação manual da exportação", async ({ page, request }, info) => {
   const f = await preparar(request); await entrar(page, f.email);
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
   await expect(page.getByRole("button", { name: "Gerar exportação", exact: true })).toBeDisabled();
-  await expect(page.getByText("Finalize a Revisão após concluir os Ciclos e preparar a entrega.")).toBeVisible();
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toBeEnabled();
+  await expect(page.getByText("Finalize a Revisão após concluir os Ciclos.")).toBeVisible();
+  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Metadados do Inventário", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Fluxo de referência", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Preparação das entregas" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Salvar fluxo de referência", exact: true })).toHaveCount(0);
+  const salvo = await get(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}/preparacao-entrega`, f.token);
+  expect(salvo.preparacaoCompleta).toBeTruthy();
+  expect(salvo.campos).toHaveLength(0);
+  expect(salvo.dados.metadados).toBeUndefined();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("region", { name: "Centro de exportações" }).screenshot({ path: info.outputPath("exportacao-sem-formularios.png") });
 });
 
 test("histórico preserva downloads e orienta gerar somente na Revisão oficial atual", async ({ page, request }, info) => {

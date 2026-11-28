@@ -7,11 +7,12 @@ import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.util.*;
 
-/** Campos ativos de preparação e compatibilidade com citações já registradas. */
+/** Preparação manual retirada; os campos anteriores permanecem compatíveis. */
 final class ContratoPreparacaoEntrega {
     record Campo(String grupo, String codigo, String rotulo, String tipo) { }
     private static final List<Campo> CAMPOS_ACEITOS = new ArrayList<>();
     static final List<Campo> CAMPOS_ATIVOS;
+    static final List<Campo> METADADOS_REGISTRADOS;
     static {
         campos("metadados", "texto", "identificacao", "Identificação do conjunto de dados", "idioma", "Idioma", "administracao", "Administração dos dados",
                 "fonte", "Fonte dos dados", "referencias", "Referências", "primarioOuReferencia", "Dados primários ou de referência",
@@ -29,11 +30,11 @@ final class ContratoPreparacaoEntrega {
         campos("qualidade", "texto", "comentario", "Comentário de qualidade", "fonte", "Fonte do fluxo", "tipoDado", "Tipo de dado",
                 "incertezaTipo", "Tipo de incerteza", "incertezaParametros", "Parâmetros ou justificativa da incerteza");
         CAMPOS_ATIVOS = CAMPOS_ACEITOS.stream().filter(c -> !historico(c)).toList();
+        METADADOS_REGISTRADOS = CAMPOS_ACEITOS.stream().filter(c -> c.grupo.equals("metadados")).toList();
     }
     private static boolean historico(Campo campo) {
-        // Avaliação de qualidade adiada para depois do MVP (#67); registros antigos são preservados.
-        return campo.grupo.equals("qualidade")
-                || (campo.grupo.equals("metadados") && Set.of("fonte", "referencias", "metodoQualidadeDados").contains(campo.codigo));
+        // Referências vêm dos Ciclos; preparação manual e qualidade (#67) são históricas.
+        return Set.of("qualidade", "metadados", "fluxoReferencia").contains(campo.grupo);
     }
     private static void campos(String grupo, String tipo, String... pares) {
         for (int i = 0; i < pares.length; i += 2) CAMPOS_ACEITOS.add(new Campo(grupo, pares[i], pares[i + 1], tipo));

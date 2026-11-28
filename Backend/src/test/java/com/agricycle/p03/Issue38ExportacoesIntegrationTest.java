@@ -19,6 +19,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     @Autowired JdbcTemplate banco;
 
+    @Test void exportaPdfEIcvSemPreparacaoManualUsandoAProducaoDoCiclo() throws Exception {
+        var f = preparar(); concluir(f);
+        var pronta = getOk(f.path + "/prontidao", f.token);
+        assertThat(pronta.path("preparacaoCompleta").asBoolean()).isTrue();
+        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(),
+                "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(f.path + "/exportacoes/preparacao", f.token).path("podeGerar").asBoolean()).isTrue();
+        var exportacao = postOk(exportPath(f), f.token, pedido(f));
+        var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
+        assertThat(objectMapper.readTree(arquivos.get("manifest.json")).path("metadataDataset").isObject()).isTrue();
+        assertThat(objectMapper.readTree(arquivos.get("manifest.json")).path("metadataDataset")).isEmpty();
+        var referencias = objectMapper.readTree(arquivos.get("manifest.json")).path("fluxosReferencia");
+        assertThat(referencias).hasSize(1);
+        assertThat(referencias.get(0).path("codigo").asText()).isEqualTo("maize");
+        assertThat(referencias.get(0).path("produto").asText()).isEqualTo("Milho");
+        assertThat(referencias.get(0).path("quantidade").asText()).isEqualTo("6000");
+        assertThat(referencias.get(0).path("unidadeSi").asText()).isEqualTo("kg");
+        try (var pdf = Loader.loadPDF(download(f.token, exportacao, "PDF").getBody())) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("Inventário de fluxos", "Referências e fontes", "Responsável pela emissão")
+                    .doesNotContain("Informações complementares preservadas");
+        }
+    }
+
     @Test void pacoteTemPayloadsReconciliadosHashesEBytesImutaveis() throws Exception {
         var f = pronta(); var pedido = pedido(f); var exportacao = postOk(exportPath(f), f.token, pedido);
         assertThat(postOk(exportPath(f), f.token, pedido)).isEqualTo(exportacao);
@@ -37,9 +60,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         Files.write(Path.of("../.scratch/exportacoes-evidencias/relatorio-extenso.pdf"), pdf.getBody());
         try (var documento = Loader.loadPDF(pdf.getBody())) {
             assertThat(documento.getNumberOfPages()).isBetween(3, 8);
-            assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Visão geral da fazenda", "Inventário de fluxos", "Metodologia", "17,82", "8,91", "0,00297", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
-                    .contains("Fluxo de referência")
-                    .doesNotContain("Saídas para a tecnosfera - produção", "Ciclo / cultura")
+            assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Propriedade e recorte da avaliação", "Inventário de fluxos", "Metodologia", "17,8", "8,91", "0,00297", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
                     .doesNotContain("Qualidade dos dados", "Pedigree", "Guia Qualidata", "Método de qualidade dos dados")
                     .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), f.inventario.path("id").asText(), f.inventario.at("/revisao/id").asText(), "SHA-256")
                     .doesNotContain("BR - Calc", "Input Data", "REGIONAL_FATOR", "Origens preservadas", "[U+");
@@ -78,9 +99,9 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(csv).contains("FLUXO_REFERENCIA").doesNotContain("EMISSAO_ELEMENTAR", "ENTRADA_TECNOSFERA");
         var pdf = download(f.token, exportacao, "PDF");
         try (var documento = Loader.loadPDF(pdf.getBody())) {
-            assertThat(new PDFTextStripper().getText(documento)).contains("Responsável pela emissão", "Revisão e formato")
-                    .doesNotContain("Ciclos incluídos", "Ciclo / cultura")
-                    .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), "SHA-256", "Inventário de fluxos", "Qualidade dos dados", "Entradas da tecnosfera - insumos");
+            assertThat(new PDFTextStripper().getText(documento)).contains("Responsável pela emissão", "Revisão e formato", "1.2 Produção de referência por Ciclo")
+                    .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), "SHA-256", "Inventário de fluxos",
+                            "Qualidade dos dados", "Insumos declarados - entradas da tecnosfera", "1.3 Ciclos incluídos", "Ciclo / cultura");
         }
         Files.createDirectories(Path.of("../.scratch/exportacoes-evidencias"));
         Files.write(Path.of("../.scratch/exportacoes-evidencias/relatorio-curto.pdf"), pdf.getBody());
@@ -125,14 +146,14 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(postResponse(exportPath(f), f.token, recorte).getStatusCode().value()).isEqualTo(422);
     }
 
-    @Test void rascunhoEFinalizacaoComPreparacaoIncompletaNaoGeramArquivos() throws Exception {
+    @Test void rascunhoNaoGeraArquivosEFinalizacaoDispensaPreparacaoManual() throws Exception {
         var f = preparar();
         var pedido = Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
         assertThat(postResponse(exportPath(f), f.token, pedido).getStatusCode().value()).isEqualTo(422);
         concluir(f); var pronta = getOk(f.path + "/prontidao", f.token);
         var oficial = postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
-        assertThat(postResponse(exportPath(f), f.token, Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", oficial.at("/revisao/versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
-        assertThat(getOk(exportPath(f), f.token)).isEmpty();
+        assertThat(postResponse(exportPath(f), f.token, Map.of("revisaoId", f.inventario.at("/revisao/id").asText(), "versaoEsperada", oficial.at("/revisao/versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(200);
+        assertThat(getOk(exportPath(f), f.token)).hasSize(1);
     }
 
     @Test void talhaoExclusivoExportaEScopoCompartilhadoNaoInventaRateio() throws Exception {
@@ -164,6 +185,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
         var snapshot = objectMapper.readTree(arquivos.get("snapshot.json"));
         assertThat(snapshot.path("ciclos")).hasSize(1);
+        assertThat(snapshot.path("fluxosReferencia")).hasSize(1).allMatch(r -> r.path("cicloId").equals(primeiro.path("id")));
         assertThat(snapshot.path("contribuicoes")).allMatch(c -> c.path("cicloId").equals(primeiro.path("id")));
         assertThat(snapshot.at("/preparacaoEntrega/qualidades")).allMatch(q -> q.at("/contribuicao/cicloId").equals(primeiro.path("id")));
         assertThat(snapshot.at("/prontidaoGlobal/ciclosConcluidos").asInt()).isEqualTo(2);

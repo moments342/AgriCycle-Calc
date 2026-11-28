@@ -58,23 +58,12 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
   const caminhoPreparacao = `/api/trabalho/revisoes/${f.inventario.revisao.id}/preparacao-entrega`;
   const historico = await request.put(`${backend}${caminhoPreparacao}`, { headers: { Authorization: `Bearer ${f.token}` }, data: {
-    versaoEsperada: 4, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Fonte original histórica", referencias: "Referência original histórica" } },
+    versaoEsperada: 4, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Fonte original histórica", referencias: "Referência original histórica" }, fluxoReferencia: { nome: "Produção original preservada" } },
   } });
   expect(historico.ok(), await historico.text()).toBeTruthy();
   await entrar(page, f.email);
-  let liberarLeituraAntiga!: () => void;
-  const leituraAntiga = new Promise<void>(resolve => { liberarLeituraAntiga = resolve; });
-  let leituras = 0;
-  await page.route(`**/revisoes/${f.inventario.revisao.id}/preparacao-entrega`, async route => {
-    if (route.request().method() === "GET" && ++leituras === 1) {
-      const resposta = await route.fetch(); await leituraAntiga; await route.fulfill({ response: resposta });
-    } else await route.continue();
-  });
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await page.getByLabel("Identificação do conjunto de dados", { exact: true }).fill("Caderno original preservado");
-  const antigaRecebida = page.waitForResponse(r => r.url().endsWith("/preparacao-entrega") && r.request().method() === "GET");
-  liberarLeituraAntiga(); await antigaRecebida;
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
+  await expect(page.getByLabel("Nome do fluxo de referência", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await executarAcaoInventario(page, "Conferir finalização");
@@ -95,20 +84,18 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await page.screenshot({ path: info.outputPath("resultado-oficial.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toBeDisabled();
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveCount(0);
-  const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre preparação das entregas", exact: true });
-  await ajudaConsulta.tap();
-  await expect(page.getByRole("region", { name: "Ajuda: preparação das entregas", exact: true })).toBeVisible();
-  await ajudaConsulta.press("Escape"); await expect(ajudaConsulta).toBeFocused();
+  await expect(page.getByRole("region", { name: "Preparação das entregas" })).toHaveCount(0);
+  await expect(page.getByLabel("Nome do fluxo de referência", { exact: true })).toHaveCount(0);
+  expect(oficial.preparacaoEntrega.dados.fluxoReferencia.nome).toBe("Produção original preservada");
   await executarAcaoInventario(page, "Corrigir inventário");
   await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Caderno original preservado");
-  await page.getByLabel("Identificação do conjunto de dados", { exact: true }).fill("Caderno da revisão corretiva");
+  await expect(page.getByLabel("Nome do fluxo de referência", { exact: true })).toHaveCount(0);
+  const corrigido = await get(request, `/api/trabalho/inventarios/${f.inventario.id}`, f.token);
+  const preparacaoCopiada = await get(request, `/api/trabalho/revisoes/${corrigido.revisao.id}/preparacao-entrega`, f.token);
+  expect(preparacaoCopiada.dados).toEqual(oficial.preparacaoEntrega.dados);
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await executarAcaoInventario(page, "Ver Resultado oficial");
@@ -116,6 +103,8 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await executarAcaoInventario(page, "Retomar rascunho");
   await executarAcaoInventario(page, "Descartar rascunho");
   await page.getByRole("button", { name: "Confirmar descarte", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Revisão 1 · Oficial", exact: true })).toBeVisible();
   await executarAcaoInventario(page, "Histórico de Revisões");
   await page.getByRole("button", { name: "Restaurar Revisão 2", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();

@@ -26,6 +26,8 @@ import type { Inventario } from "./trabalhoApi";
 import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { usePercursoCiclo } from "./usePercursoCiclo";
+import { useNavegacaoTrabalho } from "./useNavegacaoTrabalho";
+import { secaoCicloValida } from "./rotasTrabalho";
 import "./ciclos.css";
 import { AplicacaoAgricola, unidadesAplicacao, DecimalAgricola, nomesGruposAnimais, grupos, tiposEsterco } from "./AplicacoesAgricolas";
 import { ConclusaoCiclo, PreviaCiclos } from "./ResultadosCiclo";
@@ -60,15 +62,22 @@ const percurso = [
 ];
 const manejos = [["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa"]];
 const grupoSecao = (secao: string) => secao === "PRODUCAO" ? "CULTURA" : secao.startsWith("PARAMETROS") ? "PARAMETROS" : secao.startsWith("ETAPA") || manejos.some(([id]) => id === secao) ? "ETAPAS" : secao;
-export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, retomarCalculos, onEditorAberto }: {
-  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; retomarCalculos?: string; onEditorAberto?: (aberto: boolean) => void;
+function secaoDisponivel(secao: string, documento: DocumentoAgricola) {
+  if (["OPERACOES", "RESIDUOS"].includes(secao) || secao.startsWith("ETAPA:") && !documento.etapas.some(e => e.id === secao.slice(6))) return "ETAPAS";
+  return secaoCicloValida(secao) ?? "CULTURA";
+}
+export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, onEditorAberto }: {
+  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
   const [ativo, setAtivo] = useState<Ciclo | null>(null), [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false), [carregando, setCarregando] = useState(true);
-  const [previa, setPrevia] = useState(false);
+  const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
+  const previa = !!rota.previa;
+  function setPrevia(valor: boolean) { atualizarRota({ previa: valor || undefined, cicloId: undefined, secao: undefined, consulta: undefined }); }
   const [concluido, setConcluido] = useState<Ciclo | null>(null);
-  const [inicioConsulta, setInicioConsulta] = useState<string>();
+  const [tentativaAbertura, setTentativaAbertura] = useState(0);
+  const [erroAbertura, setErroAbertura] = useState("");
   const comando = useComando();
   const editorAberto = !!ativo && !previa;
   useEffect(() => { onEditorAberto?.(editorAberto); return () => onEditorAberto?.(false); }, [editorAberto, onEditorAberto]);
@@ -78,15 +87,30 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     catch (error) { setErro(mensagem(error)); } finally { setCarregando(false); }
   }
   useEffect(() => { void carregar(); }, [token, inventario.revisao.id]);
-  useEffect(() => { if (retomarCalculos) void ciclosApi.obter(token, retomarCalculos).then(setAtivo).catch(error => setErro(mensagem(error))); }, [token, retomarCalculos]);
+  useEffect(() => {
+    let vigente = true;
+    if (!rota.cicloId) { setAtivo(null); return; }
+    if (ativo?.id === rota.cicloId) return;
+    setAtivo(null); setErroAbertura("");
+    ciclosApi.obter(token, rota.cicloId).then(ciclo => {
+      if (!vigente) return;
+      if (ciclo.revisaoId !== inventario.revisao.id) throw new Error("Este Ciclo pertence a outra Revisão. Volte aos Ciclos e escolha um desta Revisão.");
+      setAtivo(ciclo);
+    }).catch(error => { if (vigente) setErroAbertura(mensagem(error)); });
+    return () => { vigente = false; };
+  }, [token, rota.cicloId, inventario.revisao.id, tentativaAbertura]);
+  function selecionar(ciclo: Ciclo, perfil = false) {
+    setAtivo(ciclo); setErro("");
+    atualizarRota({ cicloId: ciclo.id, secao: secaoDisponivel(perfil ? "CULTURA" : ciclo.pontoRetomada.subsecao, ciclo.documento), previa: undefined, consulta: undefined });
+  }
   async function iniciar() {
     setOcupado(true); setErro("");
-    try { setAtivo(await ciclosApi.criar(token, inventario.revisao.id, comando({ versaoEsperada: versao }))); setInicioConsulta(undefined); setPrevia(false); setConcluido(null); }
+    try { selecionar(await ciclosApi.criar(token, inventario.revisao.id, comando({ versaoEsperada: versao }))); setConcluido(null); }
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
   async function abrir(ciclo: Ciclo, consultarPerfil = false) {
     setOcupado(true);
-    try { setAtivo(await ciclosApi.obter(token, ciclo.id)); setInicioConsulta(consultarPerfil ? "CULTURA" : undefined); setPrevia(false); setErro(""); }
+    try { selecionar(await ciclosApi.obter(token, ciclo.id), consultarPerfil); }
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
   if (previa) return <>{concluido && <section className="mt-cycle-completed" aria-label="Próximo passo"><h2>Ciclo {concluido.numero} concluído</h2><p>Consulte a prévia abaixo ou continue o cadastro de outra cultura.</p>
@@ -95,8 +119,9 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {inventario.revisao.modoTerritorial === "COM_TALHOES" && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
-  if (ativo) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
-    guardarSaida={guardarSaida} inicioConsulta={inicioConsulta} onContexto={onContexto} consultaInicial={retomarCalculos === ativo.id} onVoltar={() => { setAtivo(null); void carregar(); }} onConcluido={() => { setConcluido(ativo); setAtivo(null); setPrevia(true); void carregar(); }} />;
+  if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
+    guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => { setPrevia(false); void carregar(); }} onConcluido={() => { setConcluido(ativo); setPrevia(true); void carregar(); }} />;
+  if (rota.cicloId) return <section className="mt-section">{erroAbertura ? <div role="alert" className="mt-error"><p>{erroAbertura}</p><button onClick={() => setTentativaAbertura(v => v + 1)}>Tentar abrir Ciclo novamente</button></div> : <p role="status">Abrindo Ciclo…</p>}<button onClick={() => setPrevia(false)}>Voltar aos Ciclos</button></section>;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>Uma cultura, um período, um Ciclo.</p></div>
     {!somenteLeitura && <button className="mt-primary mt-inventory-inline-action" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}><IconeInventario nome="plus" />Iniciar Ciclo</button>}</div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
@@ -118,10 +143,12 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   </section>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto, consultaInicial = false }: {
-  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; consultaInicial?: boolean; onVoltar: () => void; onConcluido: () => void;
+function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto }: {
+  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onVoltar: () => void; onConcluido: () => void;
 }) {
-  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta, onConcluido,
+  const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
+  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta: secaoDisponivel(inicioConsulta ?? inicial.pontoRetomada.subsecao, inicial.documento), onConcluido,
+    onSecao: secao => atualizarRota({ secao, consulta: undefined }),
     comTalhoes: inventario.revisao.modoTerritorial === "COM_TALHOES" });
   const { documento, confirmado, documentoConfirmado, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
@@ -133,7 +160,16 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   const contexto = inventario.revisao.contexto;
   const grupo = grupoSecao(secao);
   const passo = Math.max(0, percurso.findIndex(p => p.id === grupo));
-  const [consultaAberta, setConsultaAberta] = useState(consultaInicial), [retornoConsulta, setRetornoConsulta] = useState(false);
+  const consultaAberta = !!rota.consulta;
+  function setConsultaAberta(consulta: boolean) { atualizarRota({ consulta: consulta || undefined }); }
+  const [retornoConsulta, setRetornoConsulta] = useState(false);
+  useEffect(() => { if (rota.secao !== secao) atualizarRota({ secao }, true); }, [secao, atualizarRota]);
+  useEffect(() => { if (secao.startsWith("ETAPA:")) setEtapaId(secao.slice(6)); }, [secao]);
+  useEffect(() => {
+    if (secao.startsWith("ETAPA:") && !documento.etapas.some(e => e.id === secao.slice(6))) {
+      atualizarRota({ secao: "ETAPAS" }, true); void navegar("ETAPAS");
+    }
+  }, [secao, documento.etapas, atualizarRota]);
   const consultaRequisitos = useRequisitosCalculo(token, confirmado, contexto, documentoConfirmado, consultaAberta || grupo === "PARAMETROS" || secao === "CONCLUSAO" || fluxo.conclusao.aberto);
   const [foco, setFoco] = useState<DestinoRequisito | null>(null);
   const [retornoRevisao, setRetornoRevisao] = useState<string | null>(null), [focoRevisao, setFocoRevisao] = useState<string | null>(null);

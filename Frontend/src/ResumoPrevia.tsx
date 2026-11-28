@@ -28,7 +28,9 @@ export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nome
       <details><summary>Rastrear {total.contribuicaoIds.length} contribuições</summary><ul>{total.contribuicaoIds.map(id => {
         const c = dados.contribuicoes.find(item => item.id === id), ciclo = dados.resumoCiclos.find(item => item.id === c?.cicloId);
         return <li key={id}>Ciclo {ciclo?.numero}: {ciclo?.nome} · {numero(c?.quantidadeAbsoluta)} {total.unidade} · {c?.natureza === "DECLARADA" ? "Declarada" : "Calculada"}
-          {c?.snapshotId && <> · <a href={`#resultado-${c.snapshotId}`}>Ver cálculo e recortes</a></>}
+          {c?.snapshotId && <> · <a href={`#resultado-${c.snapshotId}`} onClick={e => {
+            e.preventDefault(); document.getElementById(`resultado-${c.snapshotId}`)?.scrollIntoView({ block: "start" });
+          }}>Ver cálculo e recortes</a></>}
           <p>{c?.dataInicial} a {c?.dataFinal} · Contribuição {id}</p></li>;
       })}</ul></details>
     </article>)}

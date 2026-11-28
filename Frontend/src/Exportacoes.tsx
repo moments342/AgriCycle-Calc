@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { exportacoesApi, type Exportacao, type GerarExportacao, type PreparacaoExportacao } from "./exportacoesApi";
-import { PreparacaoEntrega } from "./PreparacaoEntrega";
-import type { GuardarSaida } from "./Ciclos";
 import type { Inventario } from "./trabalhoApi";
 import "./exportacoes.css";
 
@@ -9,8 +7,8 @@ const nomes: Record<string, string> = { IDENTIFICACAO: "Identificação e perío
   RESULTADOS: "Resultados ambientais", METODOLOGIA: "Metodologia e referências", RASTREABILIDADE: "Rastreabilidade" };
 const escopos: Record<string, string> = { FAZENDA: "Fazenda consolidada", CULTURA: "Cultura", TALHAO: "Talhão", CICLO: "Ciclo produtivo" };
 
-export function Exportacoes({ token, item, bloqueado, somenteLeitura, guardarSaida }: {
-  token: string; item: Inventario; bloqueado: boolean; somenteLeitura: boolean; guardarSaida: GuardarSaida;
+export function Exportacoes({ token, item, bloqueado }: {
+  token: string; item: Inventario; bloqueado: boolean;
 }) {
   const [prep, setPrep] = useState<PreparacaoExportacao | null>(null), [historico, setHistorico] = useState<Exportacao[]>([]);
   const [erro, setErro] = useState(""), [aviso, setAviso] = useState(""), [ocupado, setOcupado] = useState(false);
@@ -57,7 +55,7 @@ export function Exportacoes({ token, item, bloqueado, somenteLeitura, guardarSai
       <p>{bloqueado ? "Consulte as entregas preservadas e baixe seus arquivos. Cada entrega conserva o recorte e os resultados usados na geração." : "Gere os arquivos da Revisão finalizada. Cada entrega conserva o recorte escolhido e os resultados usados na geração."}</p>
       {!prep && !erro && <p role="status">Carregando exportações…</p>}
       {prep && <>
-        {!!prep.pendencias.length && <div className="mt-export-pending"><p>{historica ? "Selecione a Revisão oficial atual do Inventário para gerar outra entrega. Os downloads históricos continuam disponíveis." : item.revisao.estado === "FINALIZADA" ? "Esta Revisão precisa de uma correção para completar os metadados e o fluxo de referência antes da exportação." : "Finalize a Revisão após concluir os Ciclos e preparar a entrega."}</p>
+        {!!prep.pendencias.length && <div className="mt-export-pending"><p>{historica ? "Selecione a Revisão oficial atual do Inventário para gerar outra entrega. Os downloads históricos continuam disponíveis." : item.revisao.estado === "FINALIZADA" ? "Confira as pendências dos resultados oficiais antes da exportação." : "Finalize a Revisão após concluir os Ciclos."}</p>
           {item.revisao.estado === "FINALIZADA" && <details><summary>Ver {prep.pendencias.length} pendências da entrega</summary><ul>{prep.pendencias.map(p => <li key={p}>{p}</li>)}</ul></details>}</div>}
         {!bloqueado && <form onSubmit={e => { e.preventDefault(); void gerar(); }}>
           <fieldset disabled={ocupado || bloqueado || historica || !prep.podeGerar}>
@@ -89,6 +87,5 @@ export function Exportacoes({ token, item, bloqueado, somenteLeitura, guardarSai
             <button disabled={ocupado} onClick={() => void baixar(e, "ICV")} aria-label={`Baixar ICV da Revisão ${e.revisaoNumero}`}>Baixar ICV (ZIP)</button></div></li>)}</ul>
       </div>
     </section>
-    <PreparacaoEntrega token={token} revisaoId={item.revisao.id} finalizada={item.revisao.estado === "FINALIZADA"} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} />
   </div>;
 }

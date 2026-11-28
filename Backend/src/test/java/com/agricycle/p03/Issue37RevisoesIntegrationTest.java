@@ -285,7 +285,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(oficial.at("/revisao/estado").asText()).isEqualTo("FINALIZADA");
         assertThat(postOk(f.path + "/finalizacao", f.token, comando)).isEqualTo(oficial);
         assertThat(getOk("/api/trabalho/inventarios/" + f.inventario.path("id").asText() + "/resultado-oficial", f.token)).isEqualTo(oficial);
-        assertThat(oficial.at("/preparacaoEntrega/preparacaoCompleta").asBoolean()).isFalse();
+        assertThat(oficial.at("/preparacaoEntrega/preparacaoCompleta").asBoolean()).isTrue();
         assertThat(oficial.path("exportacaoDisponivel").asBoolean()).isFalse();
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(historico);
         assertThat(postResponse("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/reabertura", f.token, comando(ciclo.path("versao").asLong())).getStatusCode().value()).isEqualTo(409);

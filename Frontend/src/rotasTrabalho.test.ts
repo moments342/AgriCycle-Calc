@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { enderecoTrabalho, lerRotaTrabalho, type RotaTrabalho } from "./rotasTrabalho";
+
+const id = (numero: number) => `00000000-0000-0000-0000-${String(numero).padStart(12, "0")}`;
+const inventario: RotaTrabalho = { pagina: "inventario", projetoId: id(1), fazendaId: id(2), inventarioId: id(3), revisaoId: id(4), area: "Ciclos produtivos" };
+
+describe("endereços de Meu trabalho", () => {
+  it("preserva Revisão, Ciclo, etapa e consulta ao reabrir um endereço", () => {
+    const rota = { ...inventario, cicloId: id(5), secao: `ETAPA:${id(6)}`, consulta: true };
+    expect(lerRotaTrabalho(enderecoTrabalho(rota))).toEqual({ ...rota, previa: undefined });
+  });
+  it.each(["Visão geral", "Escopo e contexto", "Resultados", "Exportações"] as const)("preserva a área %s sem seleção de Ciclo", area => {
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, area })).area).toBe(area);
+  });
+  it("preserva o grupo ambiental e a prévia interna dos Ciclos", () => {
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, cicloId: id(5), secao: "PARAMETROS:AGUA" })).secao).toBe("PARAMETROS:AGUA");
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, previa: true })).previa).toBe(true);
+  });
+  it("mantém os endereços existentes de Cálculos anteriores", () => {
+    expect(lerRotaTrabalho(`#calculos-anteriores/${id(5)}`)).toEqual({ pagina: "anteriores", calculoAnteriorId: id(5) });
+    expect(enderecoTrabalho({ pagina: "anteriores", calculoAnteriorId: id(5) })).toBe(`#calculos-anteriores/${id(5)}`);
+  });
+  it.each(["#mt-conteudo", "#/projetos/invalido", "#/projetos/%ZZ/fazendas/abc", `#/projetos/${id(1)}/resto`])("trata endereço inválido sem quebrar a aplicação: %s", hash => {
+    expect(lerRotaTrabalho(hash)).toEqual({ pagina: "inicio" });
+  });
+  it("descarta seleções malformadas ou incompatíveis com a área", () => {
+    const url = enderecoTrabalho(inventario);
+    expect(lerRotaTrabalho(url + "&ciclo=invalido&secao=CONCLUSAO").cicloId).toBeUndefined();
+    expect(lerRotaTrabalho(url + `&ciclo=${id(5)}&secao=PARAMETROS:INEXISTENTE`).secao).toBeUndefined();
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, area: "Resultados", cicloId: id(5), consulta: true })).cicloId).toBeUndefined();
+  });
+});

@@ -3,10 +3,13 @@ package com.agricycle.p03.trabalho;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 class PacoteIcvTest {
     private final ObjectMapper json = new ObjectMapper();
@@ -30,6 +33,33 @@ class PacoteIcvTest {
         assertThat(linha.get("status_valor")).isEqualTo("DECLARADO");
         assertThat(linha.get("mapeamento_origem")).isEqualTo("manual-v1");
     }
+    @Test void manifestoECsvIdentificamCadaCulturaPelaProducaoDoSeuCiclo() throws Exception {
+        var s = snapshot();
+        var primeiro = s.path("ciclos").get(0);
+        var segundo = (ObjectNode) primeiro.deepCopy();
+        segundo.put("id", UUID.randomUUID().toString()).put("numero", 2);
+        var documento = (ObjectNode) segundo.path("documento");
+        documento.put("culturaCodigo", "soybean").put("nome", "Soja");
+        documento.putObject("producao").put("valor", "500").put("unidade", "kg");
+        ((com.fasterxml.jackson.databind.node.ArrayNode) s.path("ciclos")).add(segundo);
+        s.set("fluxosReferencia", ReferenciasProducao.gerar(List.of(primeiro, segundo), s.at("/revisao/contexto"), json));
+        var pacote = new PacoteIcv(json);
+        var referencias = pacote.linhas(s, "a".repeat(64)).stream().filter(l -> "FLUXO_REFERENCIA".equals(l.get("fluxo_tipo"))).toList();
+        assertThat(referencias).hasSize(2);
+        assertThat(referencias.get(0)).containsEntry("ciclo_id", primeiro.path("id").asText())
+                .containsEntry("fluxo_referencia_codigo", "maize").containsEntry("quantidade_origem", "2000");
+        assertThat(referencias.get(1)).containsEntry("ciclo_id", segundo.path("id").asText())
+                .containsEntry("fluxo_referencia_codigo", "soybean").containsEntry("quantidade_origem", "500");
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(pacote.gerar(s).zip()))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) if ("manifest.json".equals(entry.getName())) {
+                var manifesto = json.readTree(zip.readAllBytes());
+                assertThat(manifesto.path("fluxosReferencia")).hasSize(2);
+                assertThat(manifesto.path("fluxoReferencia")).isEmpty();
+                return;
+            }
+        }
+        fail("Manifesto não encontrado no pacote");
+    }
     private ObjectNode snapshot() {
         var s = json.createObjectNode().put("schema", "agricycle.export.snapshot/v1").put("exportacaoId", UUID.randomUUID().toString())
                 .put("estado", "FINAL").put("geradoEmUtc", "2026-11-06T04:00:00Z").put("autorId", UUID.randomUUID().toString())
@@ -41,7 +71,9 @@ class PacoteIcvTest {
         var dados = preparacao.putObject("dados"); dados.putObject("metadados");
         dados.putObject("fluxoReferencia").put("codigo", "MILHO").put("nome", "Milho").put("produto", "Milho").put("unidadeSi", "kg").put("quantidade", "1").put("regraAlocacao", "Integral");
         var ciclo = s.putArray("ciclos").addObject().put("id", UUID.randomUUID().toString()).put("numero", 1).put("versao", 1).put("estado", "CONCLUIDO");
-        ciclo.putObject("documento").putObject("producao").put("valor", "2").put("unidade", "t");
+        var documento = ciclo.putObject("documento").put("culturaCodigo", "maize").put("nome", "Milho");
+        documento.putObject("producao").put("valor", "2").put("unidade", "t");
+        s.set("fluxosReferencia", ReferenciasProducao.gerar(List.of(ciclo), revisao.path("contexto"), json));
         s.putArray("contribuicoes").addObject().put("id", UUID.randomUUID().toString()).put("cicloId", ciclo.path("id").asText())
                 .put("codigoFluxo", "NH3_AR").put("versaoSemantica", "1").put("tipo", "EMISSAO").put("substancia", "NH3").put("regiao", "MT")
                 .put("compartimento", "AR").put("subcompartimento", "NAO_ESPECIFICADO").put("direcao", "SAIDA").put("quantidadeAbsoluta", 1)

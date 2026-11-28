@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "agricycle.icv.manifest/v1",
   "type": "object",
-  "required": ["schema", "formato", "exportacaoId", "estado", "snapshotSha256", "geradoEmUtc", "autorId", "autorNome", "escopo", "perfil", "versaoAplicacao", "normalizacao", "modulos", "revisao", "metadataDataset", "fluxoReferencia", "ciclosIncluidos", "consolidado", "motores", "tabelas", "arquivos"],
+  "required": ["schema", "formato", "exportacaoId", "estado", "snapshotSha256", "geradoEmUtc", "autorId", "autorNome", "escopo", "perfil", "versaoAplicacao", "normalizacao", "modulos", "revisao", "metadataDataset", "fluxoReferencia", "fluxosReferencia", "ciclosIncluidos", "consolidado", "motores", "tabelas", "arquivos"],
   "properties": {
     "schema": {"enum": ["agricycle.icv.manifest/v1"]},
     "formato": {"enum": ["Agricycle ICV v1"]},
@@ -10,7 +10,11 @@
     "snapshotSha256": {"type": "string", "minLength": 64},
     "revisao": {"type": "object"},
     "metadataDataset": {"type": "object"},
-    "fluxoReferencia": {"type": "object", "required": ["codigo", "nome", "produto", "unidadeSi", "quantidade", "regraAlocacao"]},
+    "fluxoReferencia": {"type": "object"},
+    "fluxosReferencia": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["cicloId", "codigo", "nome", "produto", "unidadeSi", "quantidade", "regraAlocacao", "origem"], "properties": {
+      "cicloId": {"type": "string", "minLength": 36}, "codigo": {"type": "string", "minLength": 1},
+      "produto": {"type": "string", "minLength": 1}, "unidadeSi": {"enum": ["kg"]}, "quantidade": {"type": "string", "minLength": 1}, "origem": {"enum": ["DOCUMENTO_AGRICOLA"]}
+    }}},
     "ciclosIncluidos": {"type": "array", "minItems": 1},
     "tabelas": {"type": "array", "minItems": 2, "items": {"type": "object", "required": ["nome", "linhas", "encoding", "colunas"]}},
     "arquivos": {"type": "array", "minItems": 3, "items": {"type": "object", "required": ["nome", "sha256", "bytes", "mediaType"], "properties": {"nome": {"enum": ["snapshot.json", "fluxos.csv", "declaracoes.csv"]}, "sha256": {"type": "string", "minLength": 64}, "bytes": {"type": "integer", "minimum": 1}}}}

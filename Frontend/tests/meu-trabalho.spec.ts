@@ -62,10 +62,10 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
   await executarAcaoInventario(page, "Arquivar Inventário");
   await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Desarquivar Inventário", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Desarquivar Inventário", exact: true, includeHidden: true })).toHaveCount(1);
   await expect(page.getByText("A primeira cultura começa aqui.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Desarquivar Inventário", exact: true }).click();
+  await executarAcaoInventario(page, "Desarquivar Inventário");
   await page.getByLabel("Nome ao desarquivar", { exact: true }).fill("Inventário retomado");
   await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventário retomado", exact: true })).toBeVisible();
@@ -146,7 +146,7 @@ test("desativar conta bloqueia organização e reativar recupera o mesmo trabalh
   expect((await request.put(`${backend}/api/admin/usuarios/${projeto.responsavelId}`, { headers: adminHeaders, data: { papel: "USUARIO", status: "ATIVO" } })).ok()).toBeTruthy();
   await page.getByLabel("E-mail", { exact: true }).fill(sessao.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: `Abrir projeto ${nome}`, exact: true }).click();
+  await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Adicionar Fazenda", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Arquivar Projeto", exact: true }).click(); await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
   await expect(page.getByRole("button", { name: "Desarquivar Projeto", exact: true })).toBeVisible();
@@ -348,6 +348,8 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await page.getByLabel("E-mail", { exact: true }).fill(sessao.email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Safra consolidada", exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meu trabalho", exact: true }).click();
   const leitura = page.waitForResponse(response => response.url().endsWith(`/inventarios/${criado.id}`));
   await page.getByRole("button", { name: "Abrir inventário Safra detalhada", exact: true }).click();
   expect((await (await leitura).json()).revisao.id).toBe(criado.revisao.id);
@@ -483,8 +485,7 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir projeto Cerrado vivo", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir Fazenda Horizonte", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Horizonte", exact: true })).toBeVisible();
   await expect(page.getByText("Leste", { exact: true })).toBeVisible();
   await expect(page.getByText("Maria", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();

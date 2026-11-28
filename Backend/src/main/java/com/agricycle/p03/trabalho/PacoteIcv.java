@@ -52,7 +52,11 @@ final class PacoteIcv {
                     .put("escopo", texto(snapshot, "escopo")).put("selecao", texto(snapshot, "selecao")).put("perfil", texto(snapshot, "perfil"))
                     .put("versaoAplicacao", "agricycle-export-v1").put("normalizacao", "massa absoluta / área ha; massa absoluta / produção kg; escala 12 HALF_UP");
             manifesto.set("modulos", snapshot.path("modulos")); manifesto.set("revisao", snapshot.path("revisao"));
-            manifesto.set("metadataDataset", snapshot.at("/preparacaoEntrega/dados/metadados")); manifesto.set("fluxoReferencia", snapshot.at("/preparacaoEntrega/dados/fluxoReferencia"));
+            var metadados = snapshot.at("/preparacaoEntrega/dados/metadados");
+            manifesto.set("metadataDataset", metadados.isObject() ? metadados : json.createObjectNode());
+            var referencias = snapshot.path("fluxosReferencia");
+            manifesto.set("fluxosReferencia", referencias);
+            manifesto.set("fluxoReferencia", referencias.size() == 1 ? referencias.get(0) : json.createObjectNode());
             manifesto.set("ciclosIncluidos", snapshot.path("ciclos")); manifesto.set("consolidado", snapshot.path("consolidado"));
             var motores = manifesto.putArray("motores");
             for (var m : snapshot.path("motores")) {
@@ -98,7 +102,7 @@ final class PacoteIcv {
                     new String[]{"fluxo_codigo", "codigoFluxo"}, new String[]{"fluxo_nome", "substancia"}, new String[]{"substancia", "substancia"},
                     new String[]{"regiao", "regiao"}, new String[]{"compartimento", "compartimento"}, new String[]{"subcompartimento", "subcompartimento"},
                     new String[]{"direcao", "direcao"}, new String[]{"unidade_origem", "unidade"}, new String[]{"base_origem", "baseTemporal"},
-                    new String[]{"produto_referencia", "produtoReferencia"}, new String[]{"regra_alocacao", "alocacao"}, new String[]{"origem_dado", "natureza"},
+                    new String[]{"origem_dado", "natureza"},
                     new String[]{"mapeamento_origem", "versaoSemantica"}, new String[]{"mapeamento_status", "mapeamento"}, new String[]{"origem_agua", "origemAgua"}, new String[]{"destino_agua", "destinoAgua"})) linha.put(par[0], texto(c, par[1]));
             linha.put("quantidade_origem", numero(quantidades.absoluto())); linha.put("quantidade_por_ha", numero(quantidades.porHa()));
             linha.put("quantidade_por_kg_produto", numero(quantidades.porKgProduto()));
@@ -119,9 +123,9 @@ final class PacoteIcv {
         // O fluxo de produção real de cada Ciclo sempre acompanha o envelope técnico.
         for (var ciclo : s.path("ciclos")) {
             var linha = comum(s, hash, texto(ciclo, "id"));
-            linha.put("fluxo_tipo", "FLUXO_REFERENCIA"); linha.put("fluxo_codigo", s.at("/preparacaoEntrega/dados/fluxoReferencia/codigo").asText());
+            linha.put("fluxo_tipo", "FLUXO_REFERENCIA"); linha.put("fluxo_codigo", linha.get("fluxo_referencia_codigo"));
             linha.put("fluxo_nome", ciclo.at("/documento/culturaCodigo").asText()); linha.put("direcao", "SAIDA_TECNOSFERA");
-            linha.put("quantidade_origem", numero(producaoKg(ciclo.path("documento")))); linha.put("unidade_origem", "kg");
+            linha.put("quantidade_origem", linha.get("fluxo_referencia_quantidade")); linha.put("unidade_origem", "kg");
             linha.put("base_origem", "CICLO"); linha.put("status_valor", "DECLARADO"); linha.put("origem_dado", "DOCUMENTO_AGRICOLA");
             linha.put("entrada_sha256", sha256(escrever(ciclo.path("documento")))); linhas.add(linha);
             if (modulos.contains("INSUMOS")) for (var etapa : ciclo.at("/documento/etapas")) for (var entrada : etapa.path("entradas")) {
@@ -137,21 +141,6 @@ final class PacoteIcv {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Um campo exportável contém erro ou placeholder. Corrija a preparação da entrega.");
         return linhas;
     }
-    private BigDecimal producaoKg(JsonNode documento) {
-        if ("DISTRIBUIDA".equals(documento.at("/producaoTerritorial/modo").asText())) {
-            BigDecimal total = BigDecimal.ZERO;
-            for (var parcela : documento.at("/producaoTerritorial/parcelas")) if ("INFORMADO".equals(texto(parcela, "declaracao"))) total = total.add(massaKg(parcela.path("quantidade")));
-            return total;
-        }
-        return massaKg(documento.path("producao"));
-    }
-    private BigDecimal massaKg(JsonNode medida) {
-        try {
-            var valor = new BigDecimal(medida.path("valor").asText());
-            return switch (medida.path("unidade").asText()) { case "t" -> valor.movePointRight(3); case "kg" -> valor;
-                default -> throw new IllegalArgumentException("Unidade de produção sem conversão"); };
-        } catch (IllegalArgumentException e) { throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A produção não possui uma base válida em massa para a exportação."); }
-    }
     private Map<String, String> comum(JsonNode s, String hash, String cicloId) {
         Map<String, String> linha = new LinkedHashMap<>();
         linha.put("schema_version", "1"); linha.put("exportacao_id", texto(s, "exportacaoId")); linha.put("snapshot_sha256", hash); linha.put("estado", "FINAL");
@@ -162,10 +151,14 @@ final class PacoteIcv {
             linha.put("data_inicio", ciclo.at("/documento/dataInicial").asText()); linha.put("data_fim", ciclo.at("/documento/dataFinal").asText());
             if (ciclo.at("/documento/areasTalhoes").size() == 1) linha.put("talhao_id", ciclo.at("/documento/areasTalhoes/0/talhaoId").asText());
         }
-        var ref = s.at("/preparacaoEntrega/dados/fluxoReferencia");
+        var ref = referencia(s, cicloId);
         linha.put("fluxo_referencia_codigo", texto(ref, "codigo")); linha.put("fluxo_referencia_quantidade", texto(ref, "quantidade"));
         linha.put("fluxo_referencia_unidade_si", texto(ref, "unidadeSi")); linha.put("produto_referencia", texto(ref, "produto")); linha.put("regra_alocacao", texto(ref, "regraAlocacao"));
         return linha;
+    }
+    private JsonNode referencia(JsonNode snapshot, String cicloId) {
+        for (var ref : snapshot.path("fluxosReferencia")) if (cicloId.equals(ref.path("cicloId").asText())) return ref;
+        throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A produção de referência deste Ciclo não está disponível para exportação.");
     }
     record QuantidadesNormalizadas(BigDecimal absoluto, BigDecimal porHa, BigDecimal porKgProduto) { }
     static QuantidadesNormalizadas normalizar(JsonNode contribuicao) {

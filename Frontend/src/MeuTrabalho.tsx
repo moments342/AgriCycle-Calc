@@ -8,9 +8,10 @@ import { formatarDecimal as area } from "./formatacaoTrabalho";
 import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro } from "./Organizacao";
 import { CalculosAnteriores } from "./CalculosAnteriores";
 import { Auditoria } from "./Auditoria";
+import { revisoesApi } from "./revisoesApi";
+import { ContextoNavegacaoTrabalho, useHistoricoTrabalho } from "./useNavegacaoTrabalho";
 import "./meuTrabalho.css";
 
-type Rota = { pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores" | "auditoria"; projetoId?: string; fazendaId?: string; inventarioId?: string };
 type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; regiaoId: string;
   quantidade: string; talhoes: { nome: string; area: string }[] };
 const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
@@ -19,14 +20,10 @@ const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não
 export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
   token: string; usuario: Usuario; onLogout: () => void; administracao: ReactNode;
 }) {
-  const [rota, setRotaConfirmada] = useState<Rota>(() => ({ pagina: window.location.hash.startsWith("#calculos-anteriores") ? "anteriores" : "inicio" }));
   const antesDeSair = useRef<(() => Promise<boolean>) | null>(null);
   const guardarSaida = useCallback((guardar: (() => Promise<boolean>) | null) => { antesDeSair.current = guardar; }, []);
-  async function setRota(proxima: Rota) { if (rota.pagina === "anteriores" && proxima.pagina === "anteriores") return;
-    if (!antesDeSair.current || await antesDeSair.current()) {
-    window.history.replaceState(null, "", proxima.pagina === "anteriores" ? "#calculos-anteriores" : window.location.pathname + window.location.search);
-    setRotaConfirmada(proxima);
-  } }
+  const navegacao = useHistoricoTrabalho(async () => !antesDeSair.current || await antesDeSair.current());
+  const { rota, ir: setRota, atualizar: atualizarRota } = navegacao;
   async function salvarAntesDeOrganizar() { return !antesDeSair.current || await antesDeSair.current(); }
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [regioes, setRegioes] = useState<Regiao[]>([]);
@@ -50,21 +47,33 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
     async function carregar() {
       if (rota.pagina === "anteriores") return;
       const [lista, catalogo, avaliacoes] = await Promise.all([trabalhoApi.projetos(token), trabalhoApi.regioes(token), trabalhoApi.inventarios(token)]);
-      const atual = rota.projetoId ? await trabalhoApi.projeto(token, rota.projetoId) : null;
+      let avaliacao = rota.inventarioId ? await trabalhoApi.inventario(token, rota.inventarioId) : null;
+      if (avaliacao && rota.revisaoId && rota.revisaoId !== avaliacao.revisao.id) {
+        const selecionada = await revisoesApi.obter(token, rota.revisaoId);
+        if (selecionada.inventarioId !== avaliacao.id) throw new Error("Esta Revisão pertence a outro Inventário. Abra o Inventário desejado por Meu trabalho.");
+        avaliacao = { ...avaliacao, revisao: selecionada };
+      }
+      const fazendaId = avaliacao?.fazendaId ?? rota.fazendaId;
+      const detalhe = fazendaId ? await trabalhoApi.fazenda(token, fazendaId) : null;
+      const projetoId = detalhe?.projetoId ?? rota.projetoId;
+      const atual = projetoId ? await trabalhoApi.projeto(token, projetoId) : null;
       const propriedades = atual ? await trabalhoApi.fazendas(token, atual.id) : [];
-      const detalhe = rota.fazendaId ? await trabalhoApi.fazenda(token, rota.fazendaId) : null;
-      const avaliacao = rota.inventarioId ? await trabalhoApi.inventario(token, rota.inventarioId) : null;
-      if (ativo) { setProjetos(lista); setRegioes(catalogo); setProjeto(atual); setFazendas(propriedades); setFazenda(detalhe); setInventarios(avaliacoes); setInventario(avaliacao); }
+      if (ativo) {
+        setProjetos(lista); setRegioes(catalogo); setProjeto(atual); setFazendas(propriedades); setFazenda(detalhe); setInventarios(avaliacoes); setInventario(avaliacao);
+        if (projetoId !== rota.projetoId || fazendaId !== rota.fazendaId || avaliacao && avaliacao.revisao.id !== rota.revisaoId)
+          atualizarRota({ projetoId, fazendaId, ...(avaliacao ? { revisaoId: avaliacao.revisao.id } : {}) }, true);
+        if (rota.pagina === "nova-fazenda" && projetoId) setRascunhos(atuais => ({ ...atuais, [projetoId]: atuais[projetoId] ?? novoRascunho() }));
+      }
     }
     carregar().catch(error => { if (ativo) setErro(mensagem(error)); }).finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [token, rota, revisao]);
+  }, [token, rota.pagina, rota.projetoId, rota.fazendaId, rota.inventarioId, rota.revisaoId, revisao, atualizarRota]);
 
-  useEffect(() => { if (!carregando) titulo.current?.focus(); }, [rota, carregando]);
+  useEffect(() => { if (!carregando) titulo.current?.focus(); }, [rota.pagina, rota.inventarioId, carregando]);
 
   function abrirProjeto(id: string) { setRota({ pagina: "projeto", projetoId: id }); }
   function abrirFazenda(item: FazendaTrabalho) { setRota({ pagina: "fazenda", projetoId: item.projetoId, fazendaId: item.id }); }
-  function abrirInventario(item: Inventario) { setRota({ pagina: "inventario", projetoId: item.projetoId, fazendaId: item.fazendaId, inventarioId: item.id }); }
+  function abrirInventario(item: Inventario) { setRota({ pagina: "inventario", projetoId: item.projetoId, fazendaId: item.fazendaId, inventarioId: item.id, revisaoId: item.revisao.id }); }
   function iniciarFazenda() {
     if (!projeto) return;
     setRascunhos(atuais => ({ ...atuais, [projeto.id]: atuais[projeto.id] ?? novoRascunho() }));
@@ -75,7 +84,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
     : rota.pagina === "novo-inventario" ? "Novo inventário" : rota.pagina === "inventario" ? inventario?.nome
     : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : rota.pagina === "anteriores" ? "Cálculos anteriores" : projeto?.nome;
 
-  return <div className="mt-app">
+  return <ContextoNavegacaoTrabalho.Provider value={navegacao}><div className="mt-app">
     <a className="mt-skip" href="#mt-conteudo" onClick={e => { e.preventDefault(); titulo.current?.focus(); }}>Ir para o conteúdo</a>
     <header className="mt-header"><div className="mt-header-inner">
       <button className="mt-brand" aria-label="Agricycle, Meu trabalho" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
@@ -143,8 +152,12 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
         {rota.pagina === "anteriores" && <CalculosAnteriores token={token} guardarSaida={guardarSaida} onVoltar={() => setRota({ pagina: "inicio" })} />}
       </>}
     </main>
-    {modal && <ProjetoForm token={token} projeto={modal === "renomear" ? projeto : null} onFechar={() => setModal(null)} onSalvo={item => { setModal(null); abrirProjeto(item.id); }} />}
-  </div>;
+    {modal && <ProjetoForm token={token} projeto={modal === "renomear" ? projeto : null} onFechar={() => setModal(null)} onSalvo={item => {
+      setModal(null);
+      if (rota.pagina === "projeto" && rota.projetoId === item.id) setRevisao(v => v + 1);
+      else abrirProjeto(item.id);
+    }} />}
+  </div></ContextoNavegacaoTrabalho.Provider>;
 }
 
 function ProjetoForm({ token, projeto, onFechar, onSalvo }: { token: string; projeto: Projeto | null; onFechar: () => void; onSalvo: (projeto: Projeto) => void }) {

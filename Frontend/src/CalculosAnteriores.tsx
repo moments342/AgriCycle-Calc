@@ -3,29 +3,23 @@ import { calculosAnterioresApi, situacoesAnteriores, tiposAnteriores, type Calcu
 import { DadosCalculoAnterior } from "./DadosCalculoAnterior";
 import { EditorCalculoAnterior } from "./EditorCalculoAnterior";
 import { AjudaContextual } from "./AjudaContextual";
+import { useNavegacaoTrabalho } from "./useNavegacaoTrabalho";
 import "./calculosAnteriores.css";
 
 function instante(valor: string) {
   return /(?:Z|[+-]\d{2}:\d{2})$/.test(valor) ? new Date(valor).toLocaleString("pt-BR") : `${valor.replace("T", " ").slice(0, 19)} (horário legado sem fuso)`;
 }
-function idNoEndereco() {
-  if (!window.location.hash.startsWith("#calculos-anteriores")) return null;
-  const valor = window.location.hash.split("/")[1] || "";
-  try { return decodeURIComponent(valor); } catch { return valor; }
-}
-function atualizarEndereco(id: string) {
-  window.history.replaceState(null, "", `#calculos-anteriores${id ? "/" + encodeURIComponent(id) : ""}`);
-}
-
 export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: string; guardarSaida: (fn: (() => Promise<boolean>) | null) => void; onVoltar: () => void }) {
   const [itens, setItens] = useState<RegistroAnterior[]>([]);
-  const [id, setId] = useState(() => idNoEndereco() || "");
+  const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
+  const id = rota.calculoAnteriorId ?? "";
   const [dados, setDados] = useState<CalculoAnterior | null>(null);
   const [busca, setBusca] = useState(""); const [tipo, setTipo] = useState(""); const [situacao, setSituacao] = useState("");
   const [carregando, setCarregando] = useState(true); const [erro, setErro] = useState(""); const [tentativa, setTentativa] = useState(0);
   const [editando, setEditando] = useState(false); const [pendente, setPendente] = useState(false);
   const [emExecucao, setEmExecucao] = useState(false);
   const selecionado = useRef(id);
+  useEffect(() => { selecionado.current = id; setPendente(false); setEditando(false); }, [id]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const campoBusca = useRef<HTMLInputElement>(null);
   const confirmarSaida = useCallback(async () => !emExecucao && (!pendente || window.confirm("Sair sem salvar as alterações desta execução? O que ainda não foi salvo será perdido.")), [pendente, emExecucao]);
@@ -44,18 +38,10 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
   useEffect(() => { if (!carregando && !editando) (id ? titulo.current : campoBusca.current)?.focus(); }, [carregando, id, editando]);
   const selecionar = useCallback(async (proximo: string) => {
     if (!await confirmarSaida()) return false;
-    selecionado.current = proximo; setPendente(false); setEditando(false); setId(proximo);
-    atualizarEndereco(proximo);
+    selecionado.current = proximo; setPendente(false); setEditando(false);
+    atualizarRota({ calculoAnteriorId: proximo || undefined });
     return true;
-  }, [confirmarSaida]);
-  useEffect(() => {
-    const navegar = async () => {
-      const proximo = idNoEndereco();
-      if (proximo !== null && proximo !== selecionado.current && !await selecionar(proximo)) atualizarEndereco(selecionado.current);
-    };
-    window.addEventListener("hashchange", navegar);
-    return () => window.removeEventListener("hashchange", navegar);
-  }, [selecionar]);
+  }, [confirmarSaida, atualizarRota]);
   const filtrados = itens.filter(i => (!tipo || i.tipoCalculo === tipo) && (!situacao || i.estado === situacao) &&
     `${i.fazendaNome} ${i.talhaoNome} ${i.dataReferencia} ${tiposAnteriores[i.tipoCalculo]} ${i.id}`.toLocaleLowerCase().includes(busca.toLocaleLowerCase()));
   return <section className="ca-workspace" aria-label="Consulta de cálculos anteriores">

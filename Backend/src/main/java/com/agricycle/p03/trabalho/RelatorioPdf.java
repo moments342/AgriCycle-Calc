@@ -36,7 +36,7 @@ final class RelatorioPdf implements AutoCloseable {
         try (var r = new RelatorioPdf()) {
             var snapshot = json.copy().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(snapshotBytes);
             r.metadata(snapshot);
-            new ApresentacaoRelatorioPdf(r.pdf, r.regular, r.negrito).render(snapshot);
+            new RelatorioEditorialPdf(r.pdf, r.regular, r.negrito).render(snapshot);
             var output = new ByteArrayOutputStream(); r.pdf.save(output); return output.toByteArray();
         } catch (Exception e) { throw new IllegalStateException("Não foi possível gerar o relatório PDF", e); }
     }

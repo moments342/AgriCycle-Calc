@@ -1,6 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { conferirAjudasAlinhadas } from "./ajudas-layout";
 
 test.use({ hasTouch: true });
 
@@ -30,56 +29,37 @@ async function abrir(page: Page, email: string) {
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra Resíduos", exact: true }).click();
 }
-test("salva metadados incompletos, retoma autoria e localiza pendências", async ({ request, page }, info) => {
+test("exportações dispensam formulários e preservam a preparação histórica", async ({ request, page }, info) => {
   const f = await preparar(request);
   const revisao = `/api/trabalho/revisoes/${f.inventario.revisao.id}`;
+  const dados = {
+    metadados: { identificacao: "Identificação histórica", coberturaGeografica: "Mato Grosso", fonte: "Caderno antigo", referencias: "Referências antigas", metodoQualidadeDados: "Método histórico" },
+    fluxoReferencia: { nome: "Referência histórica", produto: "Milho", quantidade: "1", unidadeSi: "kg" },
+  };
   const historico = await request.put(`${backend}${revisao}/preparacao-entrega`, { headers: { Authorization: `Bearer ${f.token}` }, data: {
-    versaoEsperada: 1, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Caderno antigo", referencias: "Referências antigas", metodoQualidadeDados: "Método histórico" } },
+    versaoEsperada: 1, chaveIdempotente: randomUUID(), dados,
   } });
   expect(historico.ok(), await historico.text()).toBeTruthy();
   await abrir(page, f.email);
   const nav = page.getByRole("navigation", { name: "Áreas do Inventário" });
   await nav.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Fonte dos dados", { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Referências", { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Método de qualidade dos dados", { exact: true })).toHaveCount(0);
-  const ajuda = page.getByRole("button", { name: "Ajuda sobre preparação das entregas", exact: true });
-  await conferirAjudasAlinhadas(page);
-  await ajuda.focus(); await ajuda.press("Enter");
-  await expect(page.getByRole("region", { name: "Ajuda: preparação das entregas", exact: true })).toContainText("produto de referência");
-  await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
-  await page.getByLabel("Identificação do conjunto de dados", { exact: true }).fill("Safra 2026");
-  await page.getByLabel("Cobertura geográfica", { exact: true }).fill("Fazenda Resíduos, Mato Grosso");
-  const recebida = page.waitForRequest(r => r.url().endsWith("/preparacao-entrega") && r.method() === "PUT");
-  await page.getByRole("button", { name: "Salvar metadados", exact: true }).click();
-  const enviados = (await recebida).postDataJSON().dados.metadados;
-  expect(enviados).not.toHaveProperty("fonte");
-  expect(enviados).not.toHaveProperty("metodoQualidadeDados");
-  await expect(page.getByText("Dados salvos.", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Último salvamento:/)).toBeVisible();
-  await expect(page.getByText("24 campos pendentes para a entrega", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Complete: Produto de referência", exact: true }).click();
-  await expect(page.getByLabel("Produto de referência", { exact: true })).toBeInViewport();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.screenshot({ path: info.outputPath("metadados.png"), fullPage: true });
+  await expect(page.getByRole("region", { name: "Preparação das entregas" })).toHaveCount(0);
+  for (const rotulo of ["Identificação do conjunto de dados", "Cobertura geográfica", "Nome do fluxo de referência", "Regra de alocação"])
+    await expect(page.getByLabel(rotulo, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Salvar fluxo de referência", exact: true })).toHaveCount(0);
   await nav.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await nav.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Safra 2026");
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Safra Resíduos", exact: true }).click();
-  await page.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveValue("Safra 2026");
-  const reaberta = await request.get(`${backend}${revisao}/preparacao-entrega`, { headers: { Authorization: `Bearer ${f.token}` } });
-  const preservada = await reaberta.json();
-  expect(preservada.dados.metadados.fonte).toBe("Caderno antigo");
-  expect(preservada.dados.metadados.referencias).toBe("Referências antigas");
-  expect(preservada.dados.metadados.metodoQualidadeDados).toBe("Método histórico");
-  // Navegar também salva uma edição pendente, sem fabricar completude.
-  await page.getByLabel("Idioma", { exact: true }).fill("Português");
-  await nav.getByRole("button", { name: "Resultados", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  await nav.getByRole("button", { name: "Exportações", exact: true }).click();
-  await expect(page.getByLabel("Idioma", { exact: true })).toHaveValue("Português");
+  await expect(page.getByRole("heading", { name: "Centro de exportações", exact: true })).toBeVisible();
+  const resposta = await request.get(`${backend}${revisao}/preparacao-entrega`, { headers: { Authorization: `Bearer ${f.token}` } });
+  expect(resposta.ok(), await resposta.text()).toBeTruthy();
+  const preservada = await resposta.json();
+  expect(preservada.dados).toEqual(dados);
+  expect(preservada.revisaoVersao).toBe(2);
+  expect(preservada.pendencias).toHaveLength(0);
+  expect(preservada.campos).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole("region", { name: "Centro de exportações" }).screenshot({ path: info.outputPath("exportacoes-sem-preparacao.png") });
 });
 
 test("filtra contribuições e rastreia recortes sem alterar totais", async ({ request, page }, info) => {
@@ -101,7 +81,9 @@ test("filtra contribuições e rastreia recortes sem alterar totais", async ({ r
   await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toContainText("0,00297 kg/kg");
   await expect(page.getByRole("article", { name: /^Total / })).toHaveCount(1);
   await page.getByText("Rastrear 1 contribuições", { exact: true }).click();
+  const enderecoResultados = page.url();
   await page.getByRole("link", { name: "Ver cálculo e recortes", exact: true }).click();
+  await expect(page).toHaveURL(enderecoResultados);
   await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toBeInViewport();
   await expect(page.getByRole("button", { name: "Avaliar qualidade dos fluxos", exact: true })).toHaveCount(0);
   await page.getByLabel("Filtrar por Ciclo").selectOption(ciclo.id);

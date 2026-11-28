@@ -64,7 +64,7 @@ for (const naConfirmacao of [false, true]) {
       const erros: string[] = []; page.on("pageerror", error => erros.push(error.message));
       const { ciclo, headers, ler } = await preparar(request, page, "Urea", semAplicacao);
       await revisar(page);
-      await expect(resumo(page).locator("[data-resumo-calculo]")).toHaveCount(4);
+      await expect(resumo(page).locator("[data-resumo-calculo]")).toHaveCount(11);
       const dados: RequisitosCalculo = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/requisitos-calculo`, { headers })).json();
       const dependencia = dados.calculos.find(c => c.motor === "N2O_AR")!.requisitos.find(r => r.id === `DEPENDENCIA:${semAplicacao ? "AMONIA" : "NITRATE_LEACHING"}`)!;
       expect(dependencia.situacao).toBe(semAplicacao ? "FORNECEDOR_SEM_ESCOPO" : "FORNECEDOR_PENDENTE");
@@ -75,7 +75,7 @@ for (const naConfirmacao of [false, true]) {
           await concluir.focus(); await page.keyboard.press("Enter");
         }
         const painel = naConfirmacao ? page.getByRole("region", { name: "Requisitos na confirmação", exact: true }) : resumo(page);
-        await expect(painel.locator("[data-resumo-calculo]")).toHaveCount(4);
+        await expect(painel.locator("[data-resumo-calculo]")).toHaveCount(11);
         for (const detalhes of await painel.locator("[data-resumo-calculo] details").all()) {
           if (await detalhes.getAttribute("open") !== null) continue;
           await detalhes.locator("summary").focus(); await page.keyboard.press("Enter");
@@ -137,8 +137,9 @@ test("revisão compartilha a consulta, distingue cobertura e leva ao dado por te
   await expect(page.getByText("Pendências de preenchimento (0)", { exact: true })).toBeVisible();
   await expect(painel.locator('[data-resumo-calculo="AMONIA"]')).toContainText("Dados: requisitos de dados atendidos. Resultado: ainda não calculado.");
   await expect(painel.locator('[data-resumo-calculo="NITRATE_LEACHING"]')).toContainText("Dados: requisitos pendentes.");
-  await expect(painel.getByText(/Queima de biomassa;.*PestLCI/)).toBeVisible();
-  await expect(painel.getByText(/Esta consulta não calcula nem confirma a prontidão/)).toBeVisible();
+  await expect(painel.locator('[data-resumo-calculo="BIOMASSA_QUEIMADA"]')).toBeVisible();
+  await expect(painel.locator('[data-resumo-calculo="PESTICIDAS_PESTLCI"]')).toBeVisible();
+  await expect(painel.getByText(/confira na Prévia da Revisão os resultados atuais e os bloqueios/)).toBeVisible();
   await painel.getByRole("button", { name: "Ver requisitos e referências dos cálculos", exact: true }).click();
   await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("article", { name: "Amônia", exact: true })).toBeVisible();
   expect(consultas).toBe(1);
@@ -151,7 +152,7 @@ test("revisão compartilha a consulta, distingue cobertura e leva ao dado por te
   await acao.focus(); await acao.press("Enter");
   await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toBeFocused();
   await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
-  await page.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro fictício sem irrigação");
+  await expect(page.getByLabel("Fonte da irrigação", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Salvar e voltar à revisão", exact: true }).click();
   await expect(painel.getByRole("heading", { name: "Requisitos conhecidos dos cálculos", exact: true })).toBeFocused();
   const salvo = await ler();
@@ -279,7 +280,10 @@ test("dados suficientes coexistem com erro de resultado e versões incompatívei
   });
   await revisar(page);
   await expect(resumo(page).locator('[data-resumo-calculo="AMONIA"]')).toContainText("Dados: requisitos de dados atendidos. Resultado: a última tentativa teve erro.");
-  await expect(resumo(page).getByText(/Dados suficientes não garantem sucesso/)).toBeVisible();
+  const ajuda = resumo(page).getByRole("button", { name: "Ajuda sobre requisitos conhecidos dos cálculos", exact: true });
+  await ajuda.click();
+  await expect(page.getByText(/alguns resultados ainda podem ficar pendentes ou apresentar erro/)).toBeVisible();
+  await ajuda.click();
   incorreta = true;
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await revisar(page);
