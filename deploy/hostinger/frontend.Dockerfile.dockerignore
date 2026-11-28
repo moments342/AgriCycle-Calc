@@ -1,0 +1,16 @@
+**
+!agricycle-logo.svg
+!Frontend
+!Frontend/**
+!Backend
+!Backend/src
+!Backend/src/main
+!Backend/src/main/resources
+!Backend/src/main/resources/metais-produtos-icv-v1.json
+Frontend/node_modules
+Frontend/dist
+Frontend/test-results
+Frontend/playwright-report
+Frontend/.env
+Frontend/.env.*
+Frontend/**/*.log

@@ -10,7 +10,11 @@ RUN mvn -B -DskipTests package
 FROM eclipse-temurin:21-jre
 
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /workspace/target/agricycle-p03-0.0.1-SNAPSHOT.jar app.jar
 
-EXPOSE 10000
+USER 10001:10001
+EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

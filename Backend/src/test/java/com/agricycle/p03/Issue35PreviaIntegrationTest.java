@@ -52,20 +52,17 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void validaCompletudeSemAceitarPlaceholderNemInventarNotas() throws Exception {
+    void metadadosHistoricosNaoGeramPendenciasNemInventamNotas() throws Exception {
         var f = preparar();
         var preparacao = getOk(f.path + "/preparacao-entrega", f.token);
         ObjectNode dados = objectMapper.createObjectNode();
-        // Valores de fixture informados explicitamente; o servidor não fornece defaults.
-        for (var campo : preparacao.path("campos")) if (!"qualidade".equals(campo.path("grupo").asText())) {
-            String grupo = campo.path("grupo").asText();
-            if (!dados.has(grupo)) dados.putObject(grupo);
-            ((ObjectNode) dados.path(grupo)).put(campo.path("codigo").asText(), "decimal".equals(campo.path("tipo").asText()) ? "1" : "Fonte documentada na fixture");
-        }
-        ((ObjectNode) dados.path("metadados")).put("coberturaGeografica", "[Select]");
+        assertThat(preparacao.path("campos")).isEmpty();
+        // Registros legados são preservados, mas não exigem preparação manual.
+        dados.putObject("metadados").put("coberturaGeografica", "[Select]");
         var salvo = putOk(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "dados", dados));
-        assertThat(salvo.path("metadadosCompletos").asBoolean()).isFalse();
-        assertThat(salvo.path("pendencias")).hasSize(1);
+        assertThat(salvo.path("metadadosCompletos").asBoolean()).isTrue();
+        assertThat(salvo.path("pendencias")).isEmpty();
+        assertThat(salvo.at("/dados/metadados/coberturaGeografica").asText()).isEqualTo("[Select]");
         ((ObjectNode) dados.path("metadados")).put("coberturaGeografica", "Mato Grosso");
         salvo = putOk(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "dados", dados));
         assertThat(salvo.path("metadadosCompletos").asBoolean()).isTrue();
@@ -137,14 +134,14 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(f.path + "/previa", f.token).path("subtotalValidado")).isEqualTo(previa.path("subtotalValidado"));
     }
     @Test
-    void salvaMetadadosIncompletosComAutoriaEConflitoSemAlterarResultados() throws Exception {
+    void salvaMetadadosHistoricosComAutoriaEConflitoSemAlterarResultados() throws Exception {
         var f = preparar();
         var comando = Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "dados",
                 Map.of("metadados", Map.of("fonte", "Caderno de campo"), "fluxoReferencia", Map.of()));
         var salvo = putOk(f.path + "/preparacao-entrega", f.token, comando);
         assertThat(salvo.at("/dados/metadados/fonte").asText()).isEqualTo("Caderno de campo");
         assertThat(salvo.path("autorId").asText()).isNotBlank();
-        assertThat(salvo.path("pendencias")).isNotEmpty();
+        assertThat(salvo.path("pendencias")).isEmpty();
         assertThat(salvo.path("revisaoVersao").asLong()).isEqualTo(2);
         assertThat(putOk(f.path + "/preparacao-entrega", f.token, comando)).isEqualTo(salvo);
         assertThat(getOk(f.path + "/preparacao-entrega", f.token)).isEqualTo(salvo);

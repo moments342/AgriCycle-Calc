@@ -1,0 +1,27 @@
+{$DOMAIN}, {$PREVIEW_HOST} {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+
+    handle /healthz {
+        rewrite * /actuator/health
+        reverse_proxy backend:8080
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
+
+www.{$DOMAIN} {
+    redir https://{$DOMAIN}{uri} permanent
+}

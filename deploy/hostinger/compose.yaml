@@ -1,0 +1,81 @@
+name: agcalc
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agcalc
+      POSTGRES_USER: agcalc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U agcalc -d agcalc"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging: *logging
+
+  backend:
+    build:
+      context: ../../Backend
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      DB_URL: jdbc:postgresql://db:5432/agcalc
+      DB_USERNAME: agcalc
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:?Defina APP_ADMIN_EMAIL}
+      APP_ADMIN_SENHA: ${APP_ADMIN_SENHA:?Defina APP_ADMIN_SENHA}
+      APP_ADMIN_NOME: Administrador AgCalc
+      APP_CORS_ORIGENS: https://${DOMAIN:?Defina DOMAIN},https://www.${DOMAIN},https://${PREVIEW_HOST:?Defina PREVIEW_HOST}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError
+    mem_limit: 2g
+    ports:
+      - 127.0.0.1:18080:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:8080/actuator/health]
+      interval: 15s
+      timeout: 5s
+      start_period: 90s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging: *logging
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/hostinger/frontend.Dockerfile
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Defina DOMAIN}
+      PREVIEW_HOST: ${PREVIEW_HOST:?Defina PREVIEW_HOST}
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
