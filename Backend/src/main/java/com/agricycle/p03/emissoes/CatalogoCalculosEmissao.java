@@ -74,7 +74,8 @@ public class CatalogoCalculosEmissao {
 
     Object normalizarEntrada(CadastroEmissao cadastro, TipoCalculoEmissao tipo, Object entrada, ObjectMapper objectMapper) {
         Calculo<?> calculo = exigir(tipo);
-        return prepararEntrada(calculo, cadastro, normalizarEntrada(calculo, entrada, objectMapper));
+        Object preparada = prepararEntrada(calculo, cadastro, normalizarEntrada(calculo, entrada, objectMapper));
+        return preparada instanceof EntradaAmoniaRequest amonia ? amonia.comClimaPadrao() : preparada;
     }
 
     Object entradaDoCadastro(CadastroEmissao cadastro, ObjectMapper objectMapper) {
@@ -126,6 +127,7 @@ public class CatalogoCalculosEmissao {
                 EntradasCalculoEmissao::amonia,
                 "Preencha as aplicações e os dados de Amônia antes de calcular.",
                 (contexto, entrada) -> {
+                    entrada = entrada.comClimaPadrao();
                     MotorAmoniaBr executor = contexto.fertilizantes() == null ? motor
                             : new MotorAmoniaBr(new com.agricycle.p03.fertilizantes.NormalizadorNutrientesFertilizante(contexto.fertilizantes()));
                     return contexto.normalizarPorProduto() ? executor.calcular(entrada, contexto.areaHa(), contexto.produtividadeTonHa())

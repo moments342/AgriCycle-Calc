@@ -126,6 +126,10 @@ class EmissaoWorkflow {
             throw new ApiException(HttpStatus.BAD_REQUEST, catalogo.mensagemEntradaAusente(tipoCalculo));
         }
         try {
+            if (entrada instanceof EntradaAmoniaRequest amonia) {
+                entrada = amonia.comClimaPadrao();
+                cadastro.salvarEntradaJson(toJson(entrada), tipoCalculo);
+            }
             Object resultado = catalogo.calcular(cadastro, tipoCalculo, entrada);
             registrarResultado(cadastro, tipoCalculo, resultado);
             cadastro.definirEstado(EstadoCadastroEmissao.CALCULADO);

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -27,7 +28,7 @@ async function abrir(page: Page, email: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Resíduos", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Resíduos");
 }
 test("exportações dispensam formulários e preservam a preparação histórica", async ({ request, page }, info) => {
   const f = await preparar(request);

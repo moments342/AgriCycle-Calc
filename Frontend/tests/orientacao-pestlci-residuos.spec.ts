@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -24,7 +25,7 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra PestLCI", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra PestLCI");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Milho com PestLCI");
   await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
@@ -52,7 +53,7 @@ async function iniciarBase(page: Page, email: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra PestLCI", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra PestLCI");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Milho com resíduos orientados");
   await page.getByLabel("Cultura", { exact: true }).selectOption("maize");

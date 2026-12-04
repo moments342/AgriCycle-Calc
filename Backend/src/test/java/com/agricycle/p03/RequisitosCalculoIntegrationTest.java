@@ -62,7 +62,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         assertThat(amonia.path("aplicabilidade").asText()).isEqualTo("APLICAVEL");
         assertThat(amonia.path("situacaoDados").asText()).isEqualTo("PENDENTES");
         var requisitos = amonia.path("requisitos");
-        for (String codigo : List.of("DOSE", "GRUPO_MINERAL", "DENSIDADE_MINERAL", "N_MANUAL", "P_MANUAL", "K_MANUAL", "CLIMA"))
+        for (String codigo : List.of("DOSE", "GRUPO_MINERAL", "DENSIDADE_MINERAL", "N_MANUAL", "P_MANUAL", "K_MANUAL"))
             assertThat(requisitos).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo(codigo); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
         assertThat(requisitos).anySatisfy(r -> {
             assertThat(r.path("codigo").asText()).isEqualTo("DOSE");
@@ -121,7 +121,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void confirmaClimaNoFluxoExplicitoSemMudarContextoDuranteConsulta() throws Exception {
+    void climaPadraoPermaneceDisponivelSemMudarContextoDuranteConsulta() throws Exception {
         String token = tokenUsuario("requisitos-clima@agricycle.local");
         var inv = inventario(token, false, false);
         String revisao = inv.path("revisao").path("id").asText();
@@ -133,12 +133,9 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         var comparacao = getOk(contexto + "?condicaoClimatica=WARM", token);
         assertThat(comparacao.path("proposto").path("condicaoClimatica").asText()).isEqualTo("WARM");
         assertThat(getOk("/api/trabalho/inventarios/" + inv.path("id").asText(), token).path("revisao").path("contexto")).isEqualTo(inv.path("revisao").path("contexto"));
-        var comando = Map.of("versaoEsperada", 3, "comparacao", comparacao.path("comparacao").asText(), "condicaoClimatica", "WARM", "chaveIdempotente", UUID.randomUUID());
-        var atual = postOk(contexto, token, comando);
-        assertThat(postOk(contexto, token, comando)).isEqualTo(atual);
-        assertThat(atual.path("contexto").path("condicaoClimatica").asText()).isEqualTo("WARM");
+        assertThat(comparacao.path("diferencas")).isEmpty();
         var leitura = getOk(caminho(ciclo) + "/requisitos-calculo", token);
-        assertThat(leitura.path("revisaoVersao").asInt()).isEqualTo(4);
+        assertThat(leitura.path("revisaoVersao").asInt()).isEqualTo(3);
         assertThat(resultadoDoMotor(leitura.path("calculos"), "AMONIA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEmpty();
     }

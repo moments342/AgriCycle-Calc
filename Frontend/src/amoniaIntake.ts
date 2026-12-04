@@ -72,7 +72,7 @@ export type EntradaAmoniaRequest = {
 
 export function toEntradaAmoniaRequest(intake: AmoniaIntake): EntradaAmoniaRequest {
   return {
-    contexto: { ...intake.contexto },
+    contexto: { ...intake.contexto, condicaoClimatica: "WARM" },
     fertilizantesMinerais: intake.fertilizantesMinerais
       .filter((fertilizante) => fertilizante.quantidade > 0)
       .map((fertilizante) => ({ ...fertilizante })),

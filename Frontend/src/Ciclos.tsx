@@ -12,8 +12,8 @@ import { gruposAmbientais, grupoAmbientalDaSecao, grupoAmbientalDoCampo, secaoAm
 import { ProdutoDaEntrada } from "./ProdutoDaEntrada";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
 import { localizarPendencia } from "./pendenciasCiclo";
-import { rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
-import { dataCivil } from "./formatacaoTrabalho";
+import { ordenarCulturas, rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
+import { dataCivil, formatarDecimal } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
 import type { DestinoRequisito } from "./ciclosApi";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
@@ -126,6 +126,7 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     {!somenteLeitura && <button className="mt-primary mt-inventory-inline-action" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}><IconeInventario nome="plus" />Iniciar Ciclo</button>}</div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
     {visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview"><div><dt>Em preenchimento</dt><dd>{lista.filter(c => c.estado === "RASCUNHO").length}</dd></div><div><dt>Concluídos</dt><dd>{lista.filter(c => c.estado === "CONCLUIDO").length}</dd></div><div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div></dl>}
+    {visaoGeral && <section aria-label="Talhões do Inventário"><h3>Talhões do Inventário</h3>{inventario.revisao.contexto.talhoes.length ? <ul className="mt-plot-list">{inventario.revisao.contexto.talhoes.map(t => <li key={t.id}><strong>{t.nome}</strong><span>{formatarDecimal(t.area)} ha</span></li>)}</ul> : <p>Preenchimento para toda a área produtiva, sem divisão por Talhão.</p>}</section>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !lista.length && !erro ? <div className="mt-inventory-empty-table">
       <div className="mt-inventory-table-labels" aria-hidden="true"><span>Cultura e Ciclo</span><span>Período</span><span>Situação</span></div>
       <div className="mt-inventory-empty"><span className="mt-inventory-cycle-mark"><IconeInventario nome="field" /></span><h3>A primeira cultura começa aqui.</h3><p>{somenteLeitura ? "Nenhum Ciclo cadastrado nesta Revisão." : "Use “Iniciar Ciclo” para registrar a produção desta Fazenda. Você pode completar os dados em várias sessões."}</p></div>
@@ -300,7 +301,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     <fieldset className="mt-form-panel mt-cycle-fields" disabled={(somenteLeitura && !["PARAMETROS", "ETAPAS", "CULTURA"].includes(grupo)) || conclusaoPendente}>
       {grupo === "CULTURA" && <><legend>Perfil produtivo</legend><section className="mt-profile-part" aria-label="Cultura e período"><h3>1. Cultura e período</h3><div className="mt-form-grid">
         <label>Nome do Ciclo<InputAgricola maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>
-        <Selecao campo="culturaCodigo" rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(contexto.catalogos.culturas.dados.map(c => [c.codigo, rotuloCultura(c.codigo, c.nome)])) }} />
+        <Selecao campo="culturaCodigo" rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(ordenarCulturas(contexto.catalogos.culturas.dados).map(c => [c.codigo, rotuloCultura(c.codigo, c.nome)])) }} />
         <label>Início do Ciclo<InputAgricola data-requisito-campo="periodo" type="date" value={documento.dataInicial} onChange={e => alterar({ ...documento, dataInicial: e.target.value })} /></label>
         <label>Fim do Ciclo<InputAgricola type="date" value={documento.dataFinal} onChange={e => alterar({ ...documento, dataFinal: e.target.value })} /></label>
       </div></section><section className="mt-profile-part" aria-label="Área e produção"><h3>2. Área e produção</h3>

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
@@ -30,7 +31,7 @@ async function preparar(request: APIRequestContext, territorial = false) {
   return { email, token, inventario, ciclo, headers, ler, resultados };
 }
 async function abrir(page: Page) {
-  await page.getByRole("button", { name: "Abrir inventário Safra Erosão", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Erosão");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Erosão e fósforo");
@@ -69,7 +70,7 @@ test("medição zero, apagar número, retorno ao automático e backups sobrevive
   await solo.fill(""); await expect(solo).toHaveAttribute("aria-invalid", "true");
   await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.soloErodidoMedidoKgHaAno?.valor).toBe("");
   await page.reload(); await abrir(page); await expect(solo).toHaveValue(""); await expect(solo).toHaveAttribute("aria-invalid", "true");
-  await grupo.getByRole("button", { name: "Voltar ao automático", exact: true }).click(); await expect(solo).toHaveCount(0);
+  await grupo.getByRole("button", { name: "Voltar ao valor default", exact: true }).click(); await expect(solo).toHaveCount(0);
   await grupo.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check(); await solo.fill("0");
   await selecionarParametroAmbiental(page, "kErodibilidade"); await grupo.getByRole("checkbox", { name: "Personalizar K de erodibilidade", exact: true }).check();
   await expect(grupo.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveAttribute("aria-invalid", "true");
@@ -151,7 +152,7 @@ test("migração conjunta de erosão e produção no schema11 conserva objeto in
   const documento = { ...atual.documento, contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("50", "%"), origens: { fracaoMateriaSecaManual: "Laudo histórico de produção" } }, erosao: { modo: "CONSOLIDADA", consolidada: {}, recortes: [] } };
   const response = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, versaoEsperada: atual.versao, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } }); expect(response.ok(), await response.text()).toBeTruthy();
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!"); await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Erosão", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Erosão");
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.personalizacao?.campos).toEqual(["soloErodidoMedidoKgHaAno"]);
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");

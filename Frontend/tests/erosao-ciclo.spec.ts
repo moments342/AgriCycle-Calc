@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -41,7 +42,7 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra da Erosão", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra da Erosão");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Erosão da safra");
   await page.getByLabel("Cultura", { exact: true }).selectOption("maize");

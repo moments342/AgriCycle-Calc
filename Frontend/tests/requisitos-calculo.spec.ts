@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirContextoInventario } from "./percurso";
@@ -26,7 +27,7 @@ async function preparar(request: APIRequestContext, page: Page, comTalhoes = fal
     talhaoIds: fazenda.talhoes.map((t: { id: string }) => t.id), condicaoClimatica: clima ? "WARM" : null, solo: { ph: "7.1", fonte: "Laudo do cenário de teste" }, versaoEsperada: 1 });
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: `Abrir inventário ${inv.nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${inv.nome}`);
   await expect(page.getByRole("heading", { name: inv.nome, exact: true })).toBeVisible();
   return { headers, inv, fazenda, email, post };
 }
@@ -44,7 +45,7 @@ async function rascunho(request: APIRequestContext, page: Page, comTalhoes = fal
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: fixture.headers,
     data: { documento: doc, versaoEsperada: 1, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await page.reload();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   return { ...fixture, ciclo: await salvo.json() };
 }
@@ -100,22 +101,13 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual(historico);
 });
 
-test("clima pendente abre o contexto com foco e retorna depois da adoção explícita", async ({ page, request }) => {
+test("clima fixo não cria pendência nem oferece escolha", async ({ page, request }) => {
   const { ciclo, headers, inv } = await rascunho(request, page, false, false, false);
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Preencher Condição climática", exact: true }).click();
-  const clima = page.getByLabel("Condição climática da Revisão", { exact: true });
-  await expect(clima).toBeFocused();
-  await clima.selectOption("WARM");
-  const antes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/requisitos-calculo`, { headers })).json();
-  expect(antes.calculos.find((c: { motor: string }) => c.motor === "AMONIA").requisitos.find((r: { codigo: string }) => r.codigo === "CLIMA").situacao).toBe("AUSENTE");
-  await page.getByRole("button", { name: "Comparar contexto", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirmar atualização", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
-  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
   await expect(consulta.getByRole("button", { name: "Preencher Condição climática", exact: true })).toHaveCount(0);
+  const requisitos = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/requisitos-calculo`, { headers })).json();
+  expect(requisitos.calculos.find((c: { motor: string }) => c.motor === "AMONIA").requisitos.find((r: { codigo: string }) => r.codigo === "CLIMA").situacao).toBe("DISPONIVEL");
   const atual = await (await request.get(`${backend}/api/trabalho/inventarios/${inv.id}`, { headers })).json();
   expect(atual.revisao.contexto.condicaoClimatica).toBe("WARM");
 });
@@ -175,16 +167,19 @@ test("recusa resposta de outro Ciclo e mantém consulta administrativa sem ediç
   await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
   await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: `Abrir inventário ${inv.nome}`, exact: true }).first().click();
-  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
+  if (!await consulta.isVisible()) await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(consulta.getByText(/Somente leitura\./)).toBeVisible();
   await expect(consulta.getByRole("button", { name: /Preencher|Conferir referência/ })).toHaveCount(0);
 });
 
 test("exige reabrir o Inventário quando o contexto é adotado em outra sessão", async ({ page, request }) => {
-  const { headers, inv } = await rascunho(request, page);
+  const { headers, inv, fazenda } = await rascunho(request, page);
+  const atual = await (await request.get(`${backend}/api/trabalho/fazendas/${fazenda.id}`, { headers })).json();
+  expect((await request.put(`${backend}/api/trabalho/fazendas/${fazenda.id}`, { headers, data: {
+    nome: "Horizonte atualizado", areaTotal: atual.areaTotal, areaProdutiva: atual.areaProdutiva,
+    versaoEsperada: atual.versao, chaveIdempotente: randomUUID(),
+  } })).ok()).toBeTruthy();
   const path = `${backend}/api/trabalho/revisoes/${inv.revisao.id}/atualizacoes-contexto`;
   const comparacao = await (await request.get(`${path}?condicaoClimatica=COOL`, { headers })).json();
   const adocao = await request.post(path, { headers, data: { versaoEsperada: comparacao.versaoEsperada, comparacao: comparacao.comparacao,
@@ -222,9 +217,10 @@ test("produção distribuída foca a quantidade e a declaração do Talhão pend
 test("retorno do contexto não reabre a consulta ao navegar para outra seção", async ({ page, request }) => {
   await rascunho(request, page, false, false, false);
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Preencher Condição climática", exact: true }).click();
-  await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
+  await abrirContextoInventario(page);
+  await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: /Condição climática/ })).toHaveCount(0);
   await abrirContextoInventario(page);
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visão geral do Inventário", exact: true })).toBeVisible();

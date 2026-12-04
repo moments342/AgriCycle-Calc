@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -21,7 +22,7 @@ async function preparar(request: APIRequestContext, page: Page) {
   const ciclo = await post(`/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Adaptação de Ciclos", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Adaptação de Ciclos");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   return async () => (await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers: { Authorization: `Bearer ${token}` } })).json()).documento;
 }

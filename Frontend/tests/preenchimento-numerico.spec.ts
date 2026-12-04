@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -50,7 +51,7 @@ async function preparar(request: APIRequestContext, page: Page, territorial = fa
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Teste numérico", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   return { ler, ids };
@@ -59,7 +60,7 @@ async function preparar(request: APIRequestContext, page: Page, territorial = fa
 async function retomar(page: Page, grupo = "Produção e carbono") {
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Teste numérico", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, grupo);
@@ -146,7 +147,7 @@ test("erosão distingue apagar número, desativar e voltar ao automático sem pe
   const solo = form.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }); await solo.fill("1000"); await solo.fill("");
   await expect.poll(async () => (await ler()).erosao?.consolidada).toMatchObject({ soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"] } });
   await modo.uncheck(); await expect(solo).toHaveCount(0); await modo.check(); await expect(solo).toHaveValue("");
-  await form.getByRole("button", { name: "Voltar ao automático", exact: true }).click(); await expect(solo).toHaveCount(0);
+  await form.getByRole("button", { name: "Voltar ao valor default", exact: true }).click(); await expect(solo).toHaveCount(0);
   await expect.poll(async () => (await ler()).erosao?.consolidada).toMatchObject({ soloErodidoMedidoKgHaAno: medida("", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: [] } });
   await retomar(page, "Erosão e fósforo"); await form.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check(); await expect(solo).toHaveValue("");
   await page.screenshot({ path: testInfo.outputPath("erosao-ajuste-preservado.png") });

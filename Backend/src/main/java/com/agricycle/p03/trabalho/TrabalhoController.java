@@ -21,12 +21,14 @@ public class TrabalhoController {
     private final TrabalhoService trabalho;
     private final FazendasTrabalhoService fazendas;
     private final CatalogoRegioes regioes;
+    private final CatalogoMunicipios municipios;
     private final TalhoesTrabalhoService talhoes;
 
-    public TrabalhoController(TrabalhoService trabalho, FazendasTrabalhoService fazendas, CatalogoRegioes regioes, TalhoesTrabalhoService talhoes) {
+    public TrabalhoController(TrabalhoService trabalho, FazendasTrabalhoService fazendas, CatalogoRegioes regioes, CatalogoMunicipios municipios, TalhoesTrabalhoService talhoes) {
         this.trabalho = trabalho;
         this.fazendas = fazendas;
         this.regioes = regioes;
+        this.municipios = municipios;
         this.talhoes = talhoes;
     }
 
@@ -74,6 +76,9 @@ public class TrabalhoController {
     @GetMapping("/regioes")
     public List<CatalogoRegioes.Regiao> regioes() { return regioes.listar(); }
 
+    @GetMapping("/municipios")
+    public List<CatalogoMunicipios.Municipio> municipios() { return municipios.listar(); }
+
     @GetMapping("/projetos/{id}/fazendas")
     public List<FazendasTrabalhoService.Fazenda> fazendas(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
         return fazendas.listar(usuario, id);
@@ -93,6 +98,28 @@ public class TrabalhoController {
     public record NovoTalhao(@NotBlank @Size(max = 160) String nome,
                              @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal area) { }
 
+    @PutMapping("/fazendas/{id}")
+    public FazendasTrabalhoService.Fazenda editarFazenda(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                        @Valid @RequestBody EditarFazenda comando) {
+        return fazendas.editar(usuario, id, comando);
+    }
+
+    public record EditarFazenda(@NotBlank @Size(max = 160) String nome, @Size(max = 160) String produtor,
+                                @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaTotal,
+                                @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaProdutiva,
+                                @Size(max = 7) String municipioId, @NotNull @PositiveOrZero Long versaoEsperada,
+                                @NotNull UUID chaveIdempotente) { }
+
+    @PostMapping("/fazendas/{id}/talhoes")
+    public FazendasTrabalhoService.Fazenda criarTalhao(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
+                                                      @Valid @RequestBody CriarTalhao comando) {
+        return talhoes.criar(usuario, id, comando);
+    }
+
+    public record CriarTalhao(@NotBlank @Size(max = 160) String nome,
+                              @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal area,
+                              @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
+
     @PostMapping("/fazendas/{id}/arquivamento")
     public FazendasTrabalhoService.Fazenda arquivarFazenda(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id,
                                                          @Valid @RequestBody Arquivamento comando) {
@@ -102,7 +129,8 @@ public class TrabalhoController {
     public record NovaFazenda(@NotBlank @Size(max = 160) String nome, @Size(max = 160) String produtor,
                               @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaTotal,
                               @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 13, fraction = 6) BigDecimal areaProdutiva,
-                              @NotBlank String regiaoId, @NotNull List<@NotNull @Valid NovoTalhao> talhoes,
+                              @Size(max = 7) String municipioId, @Size(max = 220) String regiaoId,
+                              @NotNull List<@NotNull @Valid NovoTalhao> talhoes,
                               @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 
     @PostMapping("/fazendas/{id}/movimentacao")

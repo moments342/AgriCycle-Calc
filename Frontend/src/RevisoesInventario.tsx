@@ -60,7 +60,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
 }) {
   const [atual, setAtual] = useState<Inventario | null>(null), [revisao, setRevisao] = useState<Revisao | null>(null);
   const [pronta, setPronta] = useState<Prontidao | null>(null), [contexto, setContexto] = useState<ContextoInventario | null>(null);
-  const [preparacao, setPreparacao] = useState<PreparacaoNovaRevisao>({ dataInicial: "", dataFinal: "", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: null });
+  const [preparacao, setPreparacao] = useState<PreparacaoNovaRevisao>({ dataInicial: "", dataFinal: "", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM" });
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState(""), [conflito, setConflito] = useState(false), [incerta, setIncerta] = useState(false);
   const comando = useComando();
   async function carregar() {
@@ -110,7 +110,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>
           <label>Organização territorial<select value={preparacao.modoTerritorial} onChange={e => setPreparacao(p => ({ ...p, modoTerritorial: e.target.value as PreparacaoNovaRevisao["modoTerritorial"], talhaoIds: [] }))}><option value="SEM_TALHOES">Sem Talhões</option><option value="COM_TALHOES">Com Talhões</option></select></label>
           {preparacao.modoTerritorial === "COM_TALHOES" && <div>{contexto?.talhoes.length ? contexto.talhoes.map(t => <label className="mt-check" key={t.id}><input type="checkbox" checked={preparacao.talhaoIds.includes(t.id)} onChange={e => setPreparacao(p => ({ ...p, talhaoIds: e.target.checked ? [...p.talhaoIds, t.id] : p.talhaoIds.filter(id => id !== t.id) }))} />{t.nome}</label>) : <p>Cadastre Talhões na Fazenda antes de usar este modo.</p>}</div>}
-          <label>Condição climática<select value={preparacao.condicaoClimatica ?? ""} onChange={e => setPreparacao(p => ({ ...p, condicaoClimatica: (e.target.value || null) as PreparacaoNovaRevisao["condicaoClimatica"] }))}><option value="">Confirmar quando necessário</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option></select></label>
+          <p>Condição climática: Quente.</p>
         </fieldset></>}
       {erro && <p role="alert" className="mt-error">{erro}</p>}
       {incerta && <p role="status">Não recebemos a confirmação. Use novamente o botão de confirmar para recuperar o resultado da mesma tentativa.</p>}

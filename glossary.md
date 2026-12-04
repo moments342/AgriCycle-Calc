@@ -21,7 +21,7 @@ Agrupamento organizacional de Fazendas sob a responsabilidade de um único Assis
 _Evitar_: Inventário, safra, Fazenda, Projeto transferível.
 
 **Fazenda**:
-Unidade agrícola autônoma pertencente a um Projeto, com nome, área total, área produtiva e Região fatorial. Seus Inventários permanecem independentes dos de outras Fazendas.
+Unidade agrícola autônoma pertencente a um Projeto, com nome, área total, área produtiva e Município. Seus Inventários permanecem independentes dos de outras Fazendas.
 _Evitar_: Projeto, agrupamento de Inventários de várias Fazendas.
 
 **Inventário**:
@@ -150,8 +150,12 @@ _Evitar_: Etapa vazia, produção isolada, Contribuição de resultado como sin�
 
 ## Contexto e referências
 
+**Município**:
+Localização da Fazenda escolhida por nome e UF, identificada pelo código IBGE. Sua mesorregião determina a referência dos fatores regionais.
+_Evitar_: Nome livre, mesorregião como escolha do usuário, município deduzido de um cadastro regional antigo.
+
 **Região fatorial**:
-Referência territorial da Fazenda escolhida por nível e nome em um catálogo técnico, usada para identificar fatores regionais. Pode representar país, unidade federativa ou mesorregião.
+Referência técnica dos fatores ambientais, derivada da mesorregião do Município da Fazenda. Cadastros anteriores podem conservar referências de país, unidade federativa ou mesorregião.
 _Evitar_: Localização livre, endereço, nome sem nível territorial.
 
 **Contexto cadastral congelado**:

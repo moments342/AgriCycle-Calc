@@ -433,7 +433,7 @@ class AdaptadorNitrogenioCiclo {
         }
         if (entrada.tipo() == DocumentoAgricola.TipoEntrada.VINHACA) {
             var n = FatoresAplicacoes.vinhaca(entrada.vinhaca());
-            if (n.numero() == null) throw bloquear("Informe o teor de N da vinhaça ou use Voltar ao automático.");
+            if (n.numero() == null) throw bloquear("Informe o teor de N da vinhaça ou use Voltar ao valor default.");
             BigDecimal teor = n.numero(); String fonte = n.fonte();
             BigDecimal volume = volumeVinhaca(entrada);
             return new Aplicacao(entrada.id(), etapaId, entrada.produto(), entrada.tipo(),

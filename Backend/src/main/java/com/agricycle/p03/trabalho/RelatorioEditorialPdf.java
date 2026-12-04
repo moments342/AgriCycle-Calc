@@ -69,7 +69,7 @@ final class RelatorioEditorialPdf {
             ensure(36); text(page, l, bold, 28, X + 16, y, FOREST); y -= 34;
         }
         rect(X, y + 13, 4, Math.max(15, top - y - 13), GREEN);
-        var farm = s.at("/revisao/contexto/fazenda"); String location = visible(farm.at("/regiao/nome").asText());
+        var farm = s.at("/revisao/contexto/fazenda"); String location = visible(localizacao(farm));
         block(value(farm.path("nome"), "Fazenda avaliada") + (location.isBlank() ? "" : " | " + location), regular, 11, MUTED, 15, X + 16, W - 18); y -= 14;
         if (demonstration(s)) {
             panel("EXEMPLO COM DADOS SINTÉTICOS. Uso exclusivo para demonstração; não utilizar em declarações ambientais.", new Color(255, 248, 235), new Color(133, 86, 12)); y -= 7;
@@ -153,7 +153,7 @@ final class RelatorioEditorialPdf {
         chapter("Escopo e dados declarados", "Dados agrícolas que identificam o recorte e a produção a que os resultados se referem.");
         if (guidePending && !modules.contains("RESULTADOS")) { readerGuide(false); guidePending = false; y -= 6; }
         section("Propriedade e recorte da avaliação"); var f = s.at("/revisao/contexto/fazenda");
-        fieldGrid(List.of(new Field("FAZENDA", value(f.path("nome"), "Fazenda avaliada")), new Field("REGIÃO", value(f.at("/regiao/nome"), "Não informada")),
+        fieldGrid(List.of(new Field("FAZENDA", value(f.path("nome"), "Fazenda avaliada")), new Field(f.hasNonNull("municipio") ? "MUNICÍPIO" : "REGIÃO (CADASTRO ANTERIOR)", localizacao(f)),
                 new Field("ÁREA TOTAL", f.hasNonNull("areaTotal") ? numberText(f.path("areaTotal").asText()) + " ha" : "Não informada"),
                 new Field("ÁREA PRODUTIVA", f.hasNonNull("areaProdutiva") ? numberText(f.path("areaProdutiva").asText()) + " ha" : "Não informada"),
                 new Field("RECORTE DA AVALIAÇÃO", scope(s.path("escopo").asText()) + " | " + s.path("selecaoNome").asText()),
@@ -472,6 +472,11 @@ final class RelatorioEditorialPdf {
     private static String cycle(JsonNode s, String id) { for (var c : s.path("ciclos")) if (id.equals(c.path("id").asText())) return c.path("numero").asText(); return "-"; }
     private static String culture(JsonNode s, String code) { for (var c : s.at("/revisao/contexto/catalogos/culturas/dados")) if (code.equals(c.path("codigo").asText())) { String name = c.path("nome").asText(); return "Maize".equalsIgnoreCase(name) ? "Milho" : "Soybean".equalsIgnoreCase(name) ? "Soja" : name; } return code; }
     private static String value(JsonNode n, String fallback) { return n.isMissingNode() || n.isNull() || n.asText().isBlank() ? fallback : n.asText(); }
+    private static String localizacao(JsonNode fazenda) {
+        var municipio = fazenda.path("municipio");
+        return municipio.isObject() ? value(municipio.path("nome"), "Não informado") + " / " + value(municipio.path("uf"), "")
+                : value(fazenda.at("/regiao/nome"), "Não informada");
+    }
     private static String numberText(String v) { try { var f = new DecimalFormat("#,##0.######", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))); f.setRoundingMode(RoundingMode.HALF_UP); return f.format(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
     private static String measure(JsonNode n) { return n.isMissingNode() || n.isNull() ? "-" : numberText(n.path("valor").asText()) + " " + n.path("unidade").asText(); }
     private static String production(JsonNode d) {

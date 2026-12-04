@@ -8,4 +8,7 @@ public record EntradaAmoniaRequest(
         List<ManureEntrada> manures,
         List<VinhacaEntrada> vinhacas
 ) {
+    public EntradaAmoniaRequest comClimaPadrao() {
+        return new EntradaAmoniaRequest(new ContextoAmonia(CondicaoClimatica.WARM, contexto == null ? null : contexto.phSolo()), fertilizantesMinerais, manures, vinhacas);
+    }
 }

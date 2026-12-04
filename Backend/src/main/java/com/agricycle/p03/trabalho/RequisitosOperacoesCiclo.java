@@ -119,7 +119,7 @@ class RequisitosOperacoesCiclo {
             adicionar(itens, c.id(), "NOME_CULTURA", "Nome da cultura na alocação", "nomeCultura", "", nome, repetido ? "Cultura repetida no sistema de alocacao: " + nome.trim() : "Nomes devem ser únicos, sem distinguir maiúsculas de minúsculas.", vazio(nome) ? "AUSENTE" : repetido ? "INVALIDO" : "DISPONIVEL", "MANUAL", "Sistema informado no Documento");
             numero(itens, c.id(), "FRACAO_AREA", "Fração da área", "fracaoArea", "0 a 1", c.fracaoArea(), false, BigDecimal.ONE, "Fração da área destinada à cultura. Zero explícito é permitido; não distribui automaticamente os Talhões.");
             var dias = FatoresOperacoes.dias(c);
-            if (dias.manual()) numero(itens, c.id(), "diasInformados".equals(dias.campo()) ? "DIAS_INFORMADOS" : "DIAS_PADRAO", "Dias personalizados", dias.campo(), "dias", dias.valor(), false, null, "Ajuste ativo: informe os dias ou use Voltar ao automático. Zero explícito é permitido.");
+            if (dias.manual()) numero(itens, c.id(), "diasInformados".equals(dias.campo()) ? "DIAS_INFORMADOS" : "DIAS_PADRAO", "Dias personalizados", dias.campo(), "dias", dias.valor(), false, null, "Ajuste ativo: informe os dias ou use Voltar ao valor default. Zero explícito é permitido.");
             if (!dias.manual()) {
                 String nomeNormalizado = vazio(nome) ? "" : java.text.Normalizer.normalize(nome.trim(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
                 boolean pastagem = Set.of("pasture", "pastagem", "fallow", "pousio").contains(nomeNormalizado);

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirContextoInventario, executarAcaoInventario } from "./percurso";
@@ -28,7 +29,7 @@ async function preparar(request: APIRequestContext, comCiclo = false, nome = "Sa
 async function entrar(page: Page, email: string, senha = "Definitiva123!", inventario = "Safra 2026") {
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill(senha);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: `Abrir inventário ${inventario}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${inventario}`);
 }
 
 test("variante B apresenta o Inventário vazio e navega sem alterar o documento", async ({ page, request }, info) => {

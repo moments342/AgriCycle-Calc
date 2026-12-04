@@ -4,7 +4,7 @@ Aplicação Java 21 / Spring Boot e React / TypeScript para inventários agríco
 
 ## Percurso disponível
 
-A entrada autenticada abre **Meu trabalho**. O Assistente cria e renomeia Projetos, cadastra Fazendas com Região do catálogo e Talhões por quantidade e reencontra esses dados em outra sessão. O Administrador consulta esses cadastros e gerencia contas. **Cálculos anteriores** preserva o acesso ao fluxo P0.3.
+A entrada autenticada abre **Meu trabalho**. O Assistente cria e renomeia Projetos, cadastra Fazendas com Município escolhido por UF e nome e Talhões por quantidade e reencontra esses dados em outra sessão. Os 5.571 registros da tabela fornecida identificam o Município pelo código IBGE; a mesorregião correspondente determina automaticamente os fatores regionais. A migração V19 preserva Fazendas anteriores sem inventar Município e mantém os contextos históricos. Fonte, compatibilidade e verificações: [Municípios nas Fazendas](docs/implementacao/municipios-fazendas.md). O Administrador consulta esses cadastros e gerencia contas. **Cálculos anteriores** preserva o acesso ao fluxo P0.3.
 
 Dentro da Fazenda, o Assistente prepara Inventários com período, organização com ou sem Talhões e contexto ambiental. Cada Inventário nasce com sua primeira Revisão em rascunho, preserva seus dados e pode ser reaberto pela Fazenda ou por Meu trabalho. As cópias de cadastros, fatores e catálogos permanecem independentes de alterações posteriores. Evidências e limites: [cadastro #21](docs/implementacao/issue-21.md) e [preparação #22](docs/implementacao/issue-22.md).
 

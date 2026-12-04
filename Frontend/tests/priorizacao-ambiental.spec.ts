@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirGruposAmbientais, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
@@ -48,7 +49,7 @@ async function preparar(request: APIRequestContext, page: Page, territorial = fa
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Teste numérico", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   return { ler, ids, ciclo, headers, inventario };
@@ -85,7 +86,7 @@ test("A2: consultar e navegar não cria dados; edição única conserva metadado
   await page.getByRole('button', { name: 'Voltar aos Ciclos', exact: true }).click();
   expect((await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json()).pontoRetomada.subsecao).toBe('PARAMETROS:AGUA');
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir inventário Teste numérico', exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole('button', { name: 'Retomar preenchimento do Ciclo 1', exact: true }).click();
   await expect(page.locator('.mt-environment-active > h3')).toHaveText('Água, raízes e nitrogênio');
   await selecionarParametroAmbiental(page, 'profundidadeRaizM');
@@ -164,7 +165,7 @@ test("A2: consulta de Ciclo concluído permite navegar sem editar nem confirmar 
   expect(conclusao.ok(), await conclusao.text()).toBeTruthy();
   const antes = await ler();
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir inventário Teste numérico', exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole('button', { name: 'Consultar Ciclo 1', exact: true }).click();
   await page.getByRole('button', { name: 'Parâmetros ambientais', exact: true }).click();
   await selecionarGrupoAmbiental(page, 'Erosão e fósforo');

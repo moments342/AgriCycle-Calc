@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const backend = "http://127.0.0.1:18081";
@@ -36,7 +37,7 @@ async function preparar(request: APIRequestContext, legado = false) {
   return { email, token, ciclo, headers };
 }
 async function abrir(page: Page) {
-  await page.getByRole("button", { name: "Abrir inventário Safra aplicações", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra aplicações");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await abrirEntradas(page);
@@ -77,7 +78,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
   await expect(n).toBeFocused(); await n.fill("0"); await expect(vin).toContainText("0 kg N/m³");
-  await vin.getByRole("button", { name: "Voltar ao automático: teor de N", exact: true }).click(); await expect(n).toHaveCount(0);
+  await vin.getByRole("button", { name: "Voltar ao valor default: teor de N", exact: true }).click(); await expect(n).toHaveCount(0);
   await vin.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check(); await expect(n).toHaveValue("0");
   await modo.uncheck(); await expect(n).toHaveCount(0);
   const esterco = page.getByRole("region", { name: "Entrada 4", exact: true });
@@ -105,7 +106,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
 
 test("rascunho 11 migra vinhaça incompleta sem apagar fonte ou executar motores", async ({ page, request }, info) => {
   const f = await preparar(request, true); await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token); await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra aplicações", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra aplicações");
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await abrirEntradas(page);
   const vin = page.getByRole("region", { name: "Entrada 3", exact: true });

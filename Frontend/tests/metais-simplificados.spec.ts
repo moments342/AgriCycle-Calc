@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { abrirDetalheInsumo } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -41,7 +42,7 @@ async function preparar(request: APIRequestContext, page: Page, incompleta = fal
   return { headers, ciclo, ler, resultados };
 }
 async function abrir(page: Page) {
-  await page.getByRole("button", { name: "Abrir inventário Safra Metais", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Metais");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
 }
 

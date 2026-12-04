@@ -42,8 +42,8 @@ public class ContextosInventario {
         contexto.set("fatoresRegionais", json.valueToTree(regioes.fatores(fazenda.regiao().id())));
         contexto.put("origemFatores", "fatores-regionais-br.csv; planilha BR - Calc!B948:Q1114");
         contexto.put("versaoRegional", fazenda.regiao().versaoCatalogo());
-        if (clima == null) contexto.putNull("condicaoClimatica"); else contexto.put("condicaoClimatica", clima.name());
-        contexto.put("origemClima", clima == null ? "PENDENTE" : "CONFIRMADO_PELO_ASSISTENTE");
+        contexto.put("condicaoClimatica", "WARM");
+        contexto.put("origemClima", "PADRAO_QUENTE");
         var catalogos = contexto.putObject("catalogos");
         List<Map<String, Object>> culturas = jdbc.queryForList("select id, codigo, nome, perfil_fcr, status from culturas order by codigo");
         culturas.forEach(c -> {

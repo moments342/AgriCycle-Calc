@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataCivil } from "./formatacaoTrabalho";
+import { dataCivil, somarAreas } from "./formatacaoTrabalho";
 
 describe("apresentação de datas civis", () => {
   it.each([
@@ -16,4 +16,11 @@ describe("apresentação de datas civis", () => {
   ])("apresenta %s como %s sem deslocar o dia", (canonica, apresentada) => {
     expect(dataCivil(canonica)).toBe(apresentada);
   });
+});
+
+it("soma hectares com seis casas sem erro binário e mantém campos incompletos pendentes", () => {
+  expect(somarAreas(["0.1", "0.2", "0.000001"])).toBe("0.300001");
+  expect(somarAreas(["9999999999999.999999", "0.000001"])).toBe("10000000000000.000000");
+  expect(somarAreas(["10", ""])).toBeNull();
+  expect(somarAreas(["0.0000001"])).toBeNull();
 });

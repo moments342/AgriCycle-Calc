@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -48,7 +49,7 @@ for (const modo of ["sem Talhões", "consolidado com Talhões", "distribuído"] 
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra da Queima", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra da Queima");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const calculo = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("article", { name: "Queima de biomassa", exact: true });

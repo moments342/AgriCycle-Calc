@@ -1,5 +1,27 @@
 import type { Page, Locator } from "@playwright/test";
 
+/** Inventários agora são acessados pelo Projeto e pela Fazenda, sem listagem duplicada no início. */
+export async function abrirInventarioPelaFazenda(page: Page, nome: string) {
+  const inicio = () => page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meus projetos", exact: true }).click();
+  await inicio();
+  await page.locator(".mt-project").first().waitFor();
+  const projetos = await page.locator(".mt-project").count();
+  for (let projeto = 0; projeto < projetos; projeto++) {
+    await page.locator(".mt-project").nth(projeto).click();
+    await page.locator(".mt-loading").waitFor({ state: "hidden" });
+    const fazendas = await page.locator(".mt-farm button[aria-label^='Abrir Fazenda']").count();
+    for (let fazenda = 0; fazenda < fazendas; fazenda++) {
+      await page.locator(".mt-farm button[aria-label^='Abrir Fazenda']").nth(fazenda).click();
+      await page.getByRole("region", { name: "Inventários", exact: true }).waitFor();
+      const abrir = page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true });
+      if (await abrir.count()) { await abrir.click(); return; }
+      await inicio(); await page.locator(".mt-project").nth(projeto).click();
+    }
+    await inicio();
+  }
+  throw new Error(`Inventário não encontrado no teste: ${nome}`);
+}
+
 /** Usa os disclosures reais para revelar os campos sem escrever no documento. */
 export async function abrirDetalheInsumo(escopo: Page | Locator, titulo: string) {
   const resumo = escopo.locator('.mt-entry-complement > summary, .mt-stage-settings > summary').filter({ hasText: titulo });

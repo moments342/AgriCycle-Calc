@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental } from "./percurso";
@@ -31,7 +32,7 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
   const { token, ciclo, headers, nomeInv } = await preparar(request);
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token);
-  await page.goto("/"); await page.getByRole("button", { name: `Abrir inventário ${nomeInv}`, exact: true }).click();
+  await page.goto("/"); await abrirInventarioPelaFazenda(page, `${nomeInv}`);
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const luc = page.getByRole("article", { name: "Mudança de uso da terra", exact: true });
@@ -58,7 +59,7 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await expect(luc.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click(); await page.reload();
-  await page.getByRole("button", { name: `Abrir inventário ${nomeInv}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${nomeInv}`);
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");
@@ -86,7 +87,7 @@ test("zero sem metadados conserva consulta e ajuda em somente leitura", async ({
   expect(historico[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(0);
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), admin);
   await page.goto("/");
-  await page.getByRole("button", { name: `Abrir inventário ${nomeInv}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${nomeInv}`);
   await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toBeDisabled();

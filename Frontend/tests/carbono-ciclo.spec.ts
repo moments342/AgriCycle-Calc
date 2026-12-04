@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -36,7 +37,7 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra do Carbono", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Carbono");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Carbono da safra");
   await page.getByLabel("Cultura", { exact: true }).selectOption(cultura);
@@ -164,7 +165,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await entrada.screenshot({ path: testInfo.outputPath(`corretivo-formulario-${testInfo.project.name}.png`) });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Safra do Carbono", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Carbono");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome do produto", { exact: true })).toHaveValue("Calcário calcítico da regressão");
   await expect(page.getByLabel("Tipo de corretivo", { exact: true })).toHaveValue("CALCARIO_NAO_DOLOMITICO");

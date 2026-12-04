@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { adicionarEtapa, abrirDetalheInsumo, abrirAplicacao, personalizarPh } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -31,7 +32,7 @@ async function preencherCiclo(page: Page, request: APIRequestContext, ajustesSol
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra territorial", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Safra por Talhão");
   await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 1 });
@@ -47,7 +48,7 @@ test("preenche parcelas exatas e retoma a área territorial", async ({ page, req
   await preencherCiclo(page, request);
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(page.getByText("Nenhuma pendência de preenchimento", { exact: true })).toBeVisible();
-  await page.reload(); await page.getByRole("button", { name: "Abrir inventário Safra territorial", exact: true }).click();
+  await page.reload(); await abrirInventarioPelaFazenda(page, "Safra territorial");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Área do Ciclo em Norte", { exact: true })).toHaveValue("2");
@@ -102,7 +103,7 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   async function abrir(p: Page) {
-    await p.getByRole("button", { name: "Abrir inventário Safra territorial", exact: true }).click();
+    await abrirInventarioPelaFazenda(p, "Safra territorial");
     await p.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
     await p.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   }
@@ -273,15 +274,15 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra territorial", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Solos da safra");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByRole("radio", { name: "Com Talhões", exact: true }).check();
+  await page.getByRole("radio", { name: "Por Talhão", exact: true }).check();
   await page.getByRole("checkbox", { name: "Norte · 3 ha", exact: true }).check();
   await page.getByRole("checkbox", { name: "Sul · 7 ha", exact: true }).check();
-  await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
+  await expect(page.getByRole("combobox", { name: "Condição climática", exact: true })).toHaveCount(0);
   await personalizarPh(page, "da Revisão");
   await page.getByLabel("pH do solo", { exact: true }).fill("6,2");
   await personalizarPh(page, "do Talhão Norte");
@@ -296,7 +297,7 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
   await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
   await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Solos da safra", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Solos da safra");
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
   await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");

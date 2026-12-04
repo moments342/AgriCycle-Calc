@@ -115,7 +115,7 @@ describe("amonia intake mapper", () => {
 
     expect(toEntradaAmoniaRequest(intake)).toEqual({
       contexto: {
-        condicaoClimatica: "TEMPERATE",
+        condicaoClimatica: "WARM",
         phSolo: 6.5,
       },
       fertilizantesMinerais: [],

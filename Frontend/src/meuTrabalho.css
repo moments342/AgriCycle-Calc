@@ -80,6 +80,7 @@
 .mt-farm p { color: var(--mt-muted); }
 .mt-metadata { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; font-size: 13px; color: var(--mt-muted); }
 .mt-farm button { margin-top: auto; }
+.mt-farm button + button { margin-top: 10px; }
 .mt-farm-summary { background: #e8f0e8; padding: 22px 26px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 28px; }
 .mt-farm-summary span { display: block; color: var(--mt-muted); font-size: 12px; margin-bottom: 6px; }
 .mt-farm-summary strong { font-size: 15px; overflow-wrap: anywhere; }
@@ -168,4 +169,5 @@
   .mt-resume { align-items: start; flex-direction: column; padding: 22px; }
   .mt-dialog { padding: 24px; }
 }
+.mt-plot-editor .mt-actions { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .mt-app button { transition: none; } }

@@ -5,9 +5,15 @@ export type Projeto = { id: string; responsavelId: string; nome: string; arquiva
 export type EventoAuditoria = { id: string; agregadoId: string; acao: string; atorId: string; atorNome: string; instante: string;
   versaoAnterior: number; versaoPosterior: number; dados: Record<string, unknown> };
 export type Regiao = { id: string; nome: string; nivel: string; nomeCanonico: string; versaoCatalogo: string };
+export type Municipio = { id: string; nome: string; uf: string; estado: string; codigoUf: string;
+  mesorregiao: string; codigoMesorregiao: string; microrregiao: string; codigoMicrorregiao: string;
+  observacao: string; regiaoId: string; versaoCatalogo: string };
 export type TalhaoTrabalho = { id: string; fazendaId: string; nome: string; area: string; versao: number };
 export type FazendaTrabalho = { id: string; projetoId: string; nome: string; produtor: string | null; areaTotal: string;
-  areaProdutiva: string; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[]; bloqueadoParaEdicao: boolean };
+  areaProdutiva: string; municipio?: Municipio | null; regiao: Regiao; arquivado: boolean; versao: number; talhoes: TalhaoTrabalho[]; bloqueadoParaEdicao: boolean };
+export function localizacaoFazenda(fazenda: Pick<FazendaTrabalho, "municipio" | "regiao">) {
+  return fazenda.municipio ? `${fazenda.municipio.nome} / ${fazenda.municipio.uf}` : `Município não informado · ${fazenda.regiao.nome} (região anterior)`;
+}
 export type Comando = { chaveIdempotente: string; versaoEsperada: number };
 export type ComparacaoContexto = { versaoEsperada: number; comparacao: string; anterior: ContextoInventario; proposto: ContextoInventario;
   diferencas: { campo: string; anterior: unknown; proposto: unknown }[]; ciclosReabertura: string[] };
@@ -27,7 +33,7 @@ export type Inventario = { id: string; fazendaId: string; projetoId: string; nom
 export type NovoInventario = Comando & { nome: string; dataInicial: string; dataFinal: string;
   modoTerritorial: "COM_TALHOES" | "SEM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null; solo?: Solo | null; solosTalhoes?: { talhaoId: string; solo: Solo }[]; precipitacao?: DadoAmbiental; personalizacaoPrecipitacao?: PersonalizacaoFatores; precipitacaoNecessaria?: DadoAmbiental };
 export type NovaFazenda = Comando & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string;
-  regiaoId: string; talhoes: { nome: string; area: string }[] };
+  municipioId: string; talhoes: { nome: string; area: string }[] };
 
 export class ErroTrabalho extends Error {
   constructor(public status: number, mensagem: string) { super(mensagem); }
@@ -68,8 +74,10 @@ export const trabalhoApi = {
   projeto: (token: string, id: string) => solicitar<Projeto>(token, `/projetos/${id}`),
   criarProjeto: (token: string, comando: Comando & { nome: string }) => solicitar<Projeto>(token, "/projetos", "POST", comando),
   renomearProjeto: (token: string, id: string, comando: Comando & { nome: string }) => solicitar<Projeto>(token, `/projetos/${id}`, "PUT", comando),
-  regioes: (token: string) => solicitar<Regiao[]>(token, "/regioes"),
+  municipios: (token: string) => solicitar<Municipio[]>(token, "/municipios"),
   fazendas: (token: string, projetoId: string) => solicitar<FazendaTrabalho[]>(token, `/projetos/${projetoId}/fazendas`),
   fazenda: (token: string, id: string) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}`),
   criarFazenda: (token: string, projetoId: string, comando: NovaFazenda) => solicitar<FazendaTrabalho>(token, `/projetos/${projetoId}/fazendas`, "POST", comando),
+  editarFazenda: (token: string, id: string, comando: Comando & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; municipioId?: string }) => solicitar<FazendaTrabalho>(token, `/fazendas/${id}`, "PUT", comando),
+  criarTalhao: (token: string, fazendaId: string, comando: Comando & { nome: string; area: string }) => solicitar<FazendaTrabalho>(token, `/fazendas/${fazendaId}/talhoes`, "POST", comando),
 };

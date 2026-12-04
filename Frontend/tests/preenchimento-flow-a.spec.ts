@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { adicionarEtapa, abrirDetalheInsumo, selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -35,7 +36,7 @@ async function preparar(request: APIRequestContext, page: Page, comTalhoes = fal
     talhaoIds: fazenda.talhoes.map((t: { id: string }) => t.id), condicaoClimatica: "WARM", solo: { ph: "7.1", fonte: "Laudo do cenário de teste" }, versaoEsperada: 1 });
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra 2026");
   await expect(page.getByRole("heading", { name: "Safra 2026", exact: true })).toBeVisible();
   return { headers, inv, fazenda, email, post };
 }
@@ -120,7 +121,7 @@ for (const comTalhoes of [false, true]) {
       await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
       await page.getByLabel("Quantidade", { exact: true }).fill("100");
       await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
-      await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
+      await abrirInventarioPelaFazenda(page, "Safra 2026");
       await page.getByRole("button", { name: new RegExp(`^(Retomar preenchimento do Ciclo|Consultar Ciclo) ${numero}$`), exact: true }).click();
       await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
       await expect(page.getByRole("region", { name: "Resumo derivado da etapa", exact: true })).toContainText("Produtos informados · Ureia");
@@ -170,7 +171,7 @@ test("contexto fica no Inventário e parâmetros específicos retomam na seção
   await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
   await expect(page.getByLabel("Fonte da irrigação", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra 2026");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
   await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0");
@@ -193,7 +194,7 @@ test("retoma a última etapa adicionada e abre a visão geral sem perder o rascu
   await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");
   await page.getByLabel("Nome da etapa", { exact: true }).fill("Adubação de plantio");
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra 2026", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra 2026");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Adubação de plantio");
   await expect(page.getByRole("navigation", { name: "Áreas do Inventário", exact: true })).not.toBeVisible();

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { backend, preparar } from "./insumos-fixture";
@@ -6,7 +7,7 @@ import { abrirContextoInventario, selecionarGrupoAmbiental } from "./percurso";
 async function entrar(page: Page, token: string) {
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra dos insumos", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra dos insumos");
 }
 const percurso = (page: Page, nome: string) => page.getByRole("navigation", { name: "Preenchimento do Ciclo", exact: true }).getByRole("button", { name: nome, exact: true });
 

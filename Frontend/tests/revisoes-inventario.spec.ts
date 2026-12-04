@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { executarAcaoInventario } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -24,7 +25,7 @@ async function preparar(request: APIRequestContext) {
 async function entrar(page: Page, email: string) {
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Revisões", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Revisões");
 }
 async function get(request: APIRequestContext, path: string, token: string) {
   const r = await request.get(`${backend}${path}`, { headers: { Authorization: `Bearer ${token}` } });

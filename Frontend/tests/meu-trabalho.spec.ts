@@ -1,4 +1,5 @@
-import { executarAcaoInventario } from "./percurso";
+import { abrirInventarioPelaFazenda } from "./percurso";
+import { executarAcaoInventario, adicionarEtapa, abrirDetalheInsumo } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -37,7 +38,7 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await expect(page.getByRole("status")).toContainText("Somente leitura");
   await expect(page.getByRole("button", { name: "Novo inventário", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Editar Talhão Histórico", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Inventário organizado");
   await expect(page.getByText("A primeira cultura começa aqui.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Arquivar Inventário", exact: true })).toHaveCount(0);
@@ -59,7 +60,7 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await expect(page.getByRole("button", { name: "Mover Fazenda", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Desarquivar Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar restauração", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Inventário organizado");
   await executarAcaoInventario(page, "Arquivar Inventário");
   await page.getByRole("button", { name: "Confirmar arquivamento", exact: true }).click();
   await expect(page.getByRole("button", { name: "Desarquivar Inventário", exact: true, includeHidden: true })).toHaveCount(1);
@@ -106,10 +107,10 @@ test("concilia edição concorrente de Talhão preservando campos", async ({ pag
   await page.getByLabel("Nome do Talhão", { exact: true }).fill("Histórico atualizado");
   await page.getByLabel("Área do Talhão (ha)", { exact: true }).fill("35.123456");
   await page.getByRole("button", { name: "Salvar Talhão", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("mudou");
+  await expect(page.getByRole("alert")).toContainText("mudou");
   await expect(page.getByRole("button", { name: "Salvar Talhão", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Recarregar cadastro mantendo os campos", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregado");
+  await expect(page.getByRole("alert")).toContainText("recarregado");
   await expect(page.getByLabel("Nome do Talhão", { exact: true })).toHaveValue("Histórico atualizado");
   await page.getByRole("button", { name: "Salvar Talhão", exact: true }).click();
   await expect(page.getByRole("button", { name: "Editar Talhão Histórico atualizado", exact: true })).toBeVisible();
@@ -173,7 +174,7 @@ test("concilia duas abas, reordena e remove entradas e etapas por identidade", a
   const fazenda = await (await request.post(`${backend}/api/trabalho/projetos/${projeto.id}/fazendas`, { headers, data: { nome: "Fazenda", areaTotal: "100", areaProdutiva: "100", talhoes: [], regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const inv = await (await request.post(`${backend}/api/trabalho/fazendas/${fazenda.id}/inventarios`, { headers, data: { nome: "Cópias e conflito", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
   const primeiro = await (await request.post(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers, data: { versaoEsperada: 1, chaveIdempotente: randomUUID() } })).json();
-  async function abrir(p: Page) { await p.goto("/"); await p.getByRole("button", { name: "Abrir inventário Cópias e conflito", exact: true }).click(); await p.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click(); }
+  async function abrir(p: Page) { await p.goto("/"); await abrirInventarioPelaFazenda(p, "Cópias e conflito"); await p.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click(); }
   await abrir(page);
   const outra = await context.newPage(); await abrir(outra);
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Primeira aba");
@@ -187,7 +188,7 @@ test("concilia duas abas, reordena e remove entradas e etapas por identidade", a
   await expect(outra.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   expect((await (await request.get(`${backend}/api/trabalho/ciclos/${primeiro.id}`, { headers })).json()).documento.nome).toBe("Segunda aba");
   await outra.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("PLANTIO"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(outra, "PLANTIO");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await outra.getByLabel("Produto ou operação", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -199,7 +200,8 @@ test("concilia duas abas, reordena e remove entradas e etapas por identidade", a
   await expect.poll(async () => (await ler(primeiro.id)).etapas[0].entradas.map((i: { produto: string }) => i.produto)).toEqual(["Inoculante", "Sementes"]);
   await outra.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await outra.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await outra.getByLabel("Etapa a adicionar", { exact: true }).selectOption("COLHEITA"); await outra.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(outra, "COLHEITA");
+  await abrirDetalheInsumo(outra, "Ajustar nome, situação e ordem da etapa");
   await outra.getByRole("button", { name: "Mover etapa 2 para cima", exact: true }).click();
   await outra.getByRole("button", { name: "2. Plantio / semeadura", exact: true }).click();
   await outra.getByRole("region", { name: "Entrada 1", exact: true }).getByRole("button", { name: "Remover entrada", exact: true }).click();
@@ -222,14 +224,13 @@ test("não oferece cópia nas áreas de insumos agrícolas", async ({ page, requ
   const ciclos = (await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers })).json()).ciclos;
   const destino = ciclos.find((ciclo: { numero: number }) => ciclo.numero === 2);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Inventário organizado", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Inventário organizado");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const copias: string[] = [];
   page.on("request", r => { if (r.url().endsWith("/copiar-etapa")) copias.push(r.url()); });
   for (const tipo of ["CORRECAO_SOLO", "PLANTIO", "FERTILIZACAO_BASE", "FERTILIZACAO_COBERTURA", "IRRIGACAO", "DEFENSIVOS", "COLHEITA", "TRANSPORTE_INTERNO"]) {
-    await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(tipo);
-    await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+    await adicionarEtapa(page, tipo);
     await expect(page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Ciclo de destino", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirmar cópia", exact: true })).toHaveCount(0);
@@ -252,7 +253,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
     nome: "Safra dos Ciclos", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], versaoEsperada: 1, chaveIdempotente: randomUUID(),
   } });
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra dos Ciclos", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra dos Ciclos");
   const criadoPromise = page.waitForResponse(r => r.url().endsWith("/ciclos") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   const criado = await (await criadoPromise).json();
@@ -269,11 +270,11 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByRole("button", { name: "Tentar salvar novamente", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await expect(page.getByText("Distribuição por Talhão: Não aplicável. O Inventário foi preparado sem Talhões.", { exact: true })).toBeVisible();
+  await page.getByLabel("Produto ou operação", { exact: true }).fill("Ureia manual");
+  await expect(page.getByText("Distribuição por Talhão: Não aplicável. O Inventário foi preparado sem Talhões.", { exact: true })).toHaveCount(1);
   await expect(page.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
   await page.getByLabel("Quantidade", { exact: true }).fill("100,000001");
   await expect(page.getByRole("status").filter({ hasText: "Salvo no servidor" })).toBeVisible();
@@ -283,15 +284,15 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByLabel("E-mail", { exact: true }).fill(sessao.email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra dos Ciclos", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra dos Ciclos");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.locator(".mt-product-selected")).toContainText("Ureia");
+  await expect(page.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Ureia manual");
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,000001");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,230000");
 });
 
-test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e Fazenda", async ({ page, request }, testInfo) => {
+test("prepara Inventários independentes e reabre a Revisão por Meus projetos e Fazenda", async ({ page, request }, testInfo) => {
   const token = await sessaoAtiva(request, page);
   const headers = { Authorization: `Bearer ${token}` };
   const sessao = await (await request.get(`${backend}/api/autenticacao/sessao`, { headers })).json();
@@ -309,13 +310,13 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra detalhada");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByRole("radio", { name: "Com Talhões", exact: true }).check();
+  await page.getByRole("radio", { name: "Por Talhão", exact: true }).check();
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Selecione ao menos um Talhão.");
   await page.getByRole("checkbox", { name: "Norte · 60 ha", exact: true }).check();
   await expect(page.getByRole("alert")).not.toBeVisible();
   await expect(page.locator("#mt-contexto").getByText("pH 5,383696842944581 · Referência regional", { exact: true })).toBeVisible();
-  await page.getByLabel("Condição climática", { exact: true }).selectOption("COOL");
+  await expect(page.getByRole("combobox", { name: "Condição climática", exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("preparar-inventario.png"), fullPage: true });
   let perderResposta = true;
   await page.route(`**/fazendas/${fazenda.id}/inventarios`, async route => {
@@ -335,13 +336,13 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
   await expect(page.getByText("Revisão 1 · Rascunho", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(page.getByRole("definition").filter({ hasText: /^Frio \(Cool\)$/ })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^Quente \(Warm\)$/ })).toBeVisible();
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra consolidada");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByRole("radio", { name: "Sem Talhões", exact: true }).check();
+  await page.getByRole("radio", { name: "Toda a área produtiva em uma única entrada", exact: true }).check();
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Safra consolidada", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sair", exact: true }).click();
@@ -349,9 +350,9 @@ test("prepara Inventários independentes e reabre a Revisão por Meu trabalho e 
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Safra consolidada", exact: true })).toBeVisible();
-  await page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meu trabalho", exact: true }).click();
+  await page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meus projetos", exact: true }).click();
   const leitura = page.waitForResponse(response => response.url().endsWith(`/inventarios/${criado.id}`));
-  await page.getByRole("button", { name: "Abrir inventário Safra detalhada", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra detalhada");
   expect((await (await leitura).json()).revisao.id).toBe(criado.revisao.id);
   await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("inventario-reaberto.png"), fullPage: true });
@@ -423,7 +424,7 @@ test("carregamento, falha de resposta, conflito e expiração preservam o trabal
   await expect(page.getByRole("heading", { name: "Nome revisado", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await request.post(`${backend}/api/autenticacao/sair`, { headers: { Authorization: `Bearer ${token}` } });
-  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meu trabalho", exact: true }).click();
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meus projetos", exact: true }).click();
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
   await expect(page.getByText("Sua sessão expirou. Entre novamente para continuar.", { exact: true })).toBeVisible();
 });
@@ -443,7 +444,7 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await page.getByLabel("Senha temporaria", { exact: true }).fill("Temporaria123!");
   await page.getByLabel("Nova senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Salvar senha" }).click();
-  await expect(page.getByRole("heading", { name: "Meu trabalho", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meus projetos", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Novo projeto", exact: true }).click();
   await page.getByLabel("Nome do projeto", { exact: true }).fill("Cerrado vivo");
   await page.getByRole("button", { name: "Criar projeto", exact: true }).click();
@@ -453,7 +454,21 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await page.getByLabel("Produtor (opcional)", { exact: true }).fill("Maria");
   await page.getByLabel("Área total (ha)", { exact: true }).fill("120");
   await page.getByLabel("Área produtiva (ha)", { exact: true }).fill("100");
-  await page.getByLabel("Região", { exact: true }).selectOption("UNIDADE_FEDERATIVA:Mato Grosso");
+  await expect(page.getByLabel("Município", { exact: true })).toBeDisabled();
+  await page.getByLabel("Estado (UF)", { exact: true }).selectOption("MS");
+  await page.getByLabel("Buscar município (opcional)", { exact: true }).fill("nao existe");
+  await expect(page.getByRole("status").filter({ hasText: "Nenhum município encontrado" })).toBeVisible();
+  await page.getByLabel("Buscar município (opcional)", { exact: true }).fill("dourados");
+  await page.getByLabel("Município", { exact: true }).selectOption("5003702");
+  await page.getByLabel("Estado (UF)", { exact: true }).selectOption("SP");
+  await expect(page.getByLabel("Município", { exact: true })).toHaveValue("");
+  await page.getByLabel("Buscar município (opcional)", { exact: true }).fill("sao paulo");
+  await expect(page.getByLabel("Município", { exact: true }).locator("option")).toHaveText(["Selecione o município", "São Paulo / SP"]);
+  await page.getByLabel("Estado (UF)", { exact: true }).selectOption("MS");
+  await page.getByLabel("Buscar município (opcional)", { exact: true }).fill("dourados");
+  await page.getByLabel("Município", { exact: true }).selectOption("5003702");
+  await page.screenshot({ path: testInfo.outputPath("municipio-cadastro.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.getByLabel("Número de Talhões", { exact: true }).fill("3");
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByLabel(`Nome do Talhão ${i}`, { exact: true })).toHaveValue("");
@@ -466,9 +481,11 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await page.getByLabel("Número de Talhões", { exact: true }).fill("3");
   await expect(page.getByLabel("Nome do Talhão 3", { exact: true })).toHaveValue("Leste");
   await expect(page.getByLabel("Área do Talhão 3 (ha)", { exact: true })).toHaveValue("30");
-  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meu trabalho", exact: true }).click();
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meus projetos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar cadastro", exact: true }).click();
   await expect(page.getByLabel("Nome da Fazenda", { exact: true })).toHaveValue("Horizonte");
+  await expect(page.getByLabel("Município", { exact: true })).toHaveValue("5003702");
+  await expect(page.getByLabel("Estado (UF)", { exact: true })).toHaveValue("MS");
   await expect(page.getByLabel("Número de Talhões", { exact: true })).toHaveValue("3");
   await expect(page.getByLabel("Nome do Talhão 3", { exact: true })).toHaveValue("Leste");
   await page.getByLabel("Área do Talhão 3 (ha)", { exact: true }).fill("60");
@@ -488,6 +505,7 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await expect(page.getByRole("heading", { name: "Horizonte", exact: true })).toBeVisible();
   await expect(page.getByText("Leste", { exact: true })).toBeVisible();
   await expect(page.getByText("Maria", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dourados / MS", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("fazenda-reaberta.png"), fullPage: true });
 });

@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import agricycleLogo from "../../agricycle-logo.svg";
 import type { Usuario } from "./types";
-import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Projeto, type Regiao, type Inventario } from "./trabalhoApi";
+import { ErroTrabalho, trabalhoApi, localizacaoFazenda, type FazendaTrabalho, type Projeto, type Municipio, type Inventario } from "./trabalhoApi";
+import { SeletorMunicipio, type EscolhaMunicipio } from "./SeletorMunicipio";
+import { EdicaoFazenda } from "./EdicaoFazenda";
 import { InventarioDetalhe, InventarioForm, ListaInventarios } from "./Inventarios";
 import { useComando } from "./useComando";
-import { formatarDecimal as area } from "./formatacaoTrabalho";
-import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro } from "./Organizacao";
+import { formatarDecimal as area, somarAreas } from "./formatacaoTrabalho";
+import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro, TalhaoForm } from "./Organizacao";
 import { CalculosAnteriores } from "./CalculosAnteriores";
 import { Auditoria } from "./Auditoria";
 import { revisoesApi } from "./revisoesApi";
 import { ContextoNavegacaoTrabalho, useHistoricoTrabalho } from "./useNavegacaoTrabalho";
 import "./meuTrabalho.css";
 
-type RascunhoFazenda = { nome: string; produtor: string; areaTotal: string; areaProdutiva: string; regiaoId: string;
+type RascunhoFazenda = EscolhaMunicipio & { nome: string; produtor: string; areaTotal: string; areaProdutiva: string;
   quantidade: string; talhoes: { nome: string; area: string }[] };
-const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", regiaoId: "", quantidade: "0", talhoes: [] });
+const novoRascunho = (): RascunhoFazenda => ({ nome: "", produtor: "", areaTotal: "", areaProdutiva: "", municipioId: "", uf: "", buscaMunicipio: "", quantidade: "0", talhoes: [] });
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 
 export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
@@ -26,7 +28,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
   const { rota, ir: setRota, atualizar: atualizarRota } = navegacao;
   async function salvarAntesDeOrganizar() { return !antesDeSair.current || await antesDeSair.current(); }
   const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [regioes, setRegioes] = useState<Regiao[]>([]);
+  const [municipios, setMunicipios] = useState<Municipio[]>([]);
   const [projeto, setProjeto] = useState<Projeto | null>(null);
   const [fazendas, setFazendas] = useState<FazendaTrabalho[]>([]);
   const [fazenda, setFazenda] = useState<FazendaTrabalho | null>(null);
@@ -46,11 +48,11 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
     setCarregando(true); setErro(""); setProjeto(null); setFazenda(null); setInventario(null);
     async function carregar() {
       if (rota.pagina === "anteriores") return;
-      const [lista, catalogo, avaliacoes] = await Promise.all([trabalhoApi.projetos(token), trabalhoApi.regioes(token), trabalhoApi.inventarios(token)]);
+      const [lista, catalogo, avaliacoes] = await Promise.all([trabalhoApi.projetos(token), rota.pagina === "nova-fazenda" ? trabalhoApi.municipios(token) : Promise.resolve([]), trabalhoApi.inventarios(token)]);
       let avaliacao = rota.inventarioId ? await trabalhoApi.inventario(token, rota.inventarioId) : null;
       if (avaliacao && rota.revisaoId && rota.revisaoId !== avaliacao.revisao.id) {
         const selecionada = await revisoesApi.obter(token, rota.revisaoId);
-        if (selecionada.inventarioId !== avaliacao.id) throw new Error("Esta Revisão pertence a outro Inventário. Abra o Inventário desejado por Meu trabalho.");
+        if (selecionada.inventarioId !== avaliacao.id) throw new Error("Esta Revisão pertence a outro Inventário. Abra o Inventário desejado por Meus projetos.");
         avaliacao = { ...avaliacao, revisao: selecionada };
       }
       const fazendaId = avaliacao?.fazendaId ?? rota.fazendaId;
@@ -59,7 +61,7 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
       const atual = projetoId ? await trabalhoApi.projeto(token, projetoId) : null;
       const propriedades = atual ? await trabalhoApi.fazendas(token, atual.id) : [];
       if (ativo) {
-        setProjetos(lista); setRegioes(catalogo); setProjeto(atual); setFazendas(propriedades); setFazenda(detalhe); setInventarios(avaliacoes); setInventario(avaliacao);
+        setProjetos(lista); setMunicipios(catalogo); setProjeto(atual); setFazendas(propriedades); setFazenda(detalhe); setInventarios(avaliacoes); setInventario(avaliacao);
         if (projetoId !== rota.projetoId || fazendaId !== rota.fazendaId || avaliacao && avaliacao.revisao.id !== rota.revisaoId)
           atualizarRota({ projetoId, fazendaId, ...(avaliacao ? { revisaoId: avaliacao.revisao.id } : {}) }, true);
         if (rota.pagina === "nova-fazenda" && projetoId) setRascunhos(atuais => ({ ...atuais, [projetoId]: atuais[projetoId] ?? novoRascunho() }));
@@ -79,25 +81,25 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
     setRascunhos(atuais => ({ ...atuais, [projeto.id]: atuais[projeto.id] ?? novoRascunho() }));
     setRota({ pagina: "nova-fazenda", projetoId: projeto.id });
   }
-  const nomePagina = rota.pagina === "inicio" ? "Meu trabalho" : rota.pagina === "nova-fazenda" ? "Adicionar Fazenda"
-    : rota.pagina === "auditoria" ? "Histórico do Projeto"
+  const nomePagina = rota.pagina === "inicio" ? "Meus projetos" : rota.pagina === "nova-fazenda" ? "Adicionar Fazenda"
+    : rota.pagina === "auditoria" ? "Histórico do Projeto" : rota.pagina === "novo-talhao" ? "Novo Talhão" : rota.pagina === "editar-talhao" ? "Editar Talhão"
     : rota.pagina === "novo-inventario" ? "Novo inventário" : rota.pagina === "inventario" ? inventario?.nome
-    : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : rota.pagina === "anteriores" ? "Cálculos anteriores" : projeto?.nome;
+    : rota.pagina === "fazenda" ? fazenda?.nome : rota.pagina === "admin" ? "Contas de acesso" : rota.pagina === "anteriores" ? "Projetos cadastrados" : projeto?.nome;
 
   return <ContextoNavegacaoTrabalho.Provider value={navegacao}><div className="mt-app">
     <a className="mt-skip" href="#mt-conteudo" onClick={e => { e.preventDefault(); titulo.current?.focus(); }}>Ir para o conteúdo</a>
     <header className="mt-header"><div className="mt-header-inner">
-      <button className="mt-brand" aria-label="Agricycle, Meu trabalho" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
+      <button className="mt-brand" aria-label="Agricycle, Meus projetos" onClick={() => setRota({ pagina: "inicio" })}><img src={agricycleLogo} alt="Agricycle" /></button>
       <nav aria-label="Navegação principal">
-        <button aria-current={rota.pagina === "inicio" ? "page" : undefined} onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
+        <button aria-current={rota.pagina === "inicio" ? "page" : undefined} onClick={() => setRota({ pagina: "inicio" })}>Meus projetos</button>
         {administrador && <button aria-current={rota.pagina === "admin" ? "page" : undefined} onClick={() => setRota({ pagina: "admin" })}>Contas de acesso</button>}
-        <button aria-current={rota.pagina === "anteriores" ? "page" : undefined} onClick={() => setRota({ pagina: "anteriores" })}>Cálculos anteriores</button>
+        <button aria-current={rota.pagina === "anteriores" ? "page" : undefined} onClick={() => setRota({ pagina: "anteriores" })}>Projetos cadastrados</button>
       </nav>
       <div className="mt-account"><span><strong>{usuario.nome}</strong><small>{administrador ? "Administrador · consulta" : "Assistente técnico"}</small></span><button onClick={async () => { if (!antesDeSair.current || await antesDeSair.current()) onLogout(); }}>Sair</button></div>
     </div></header>
     <main className={`mt-workspace${rota.pagina === "admin" ? " mt-access-workspace" : ""}`} id="mt-conteudo">
       {rota.pagina !== "inicio" && <nav className="mt-crumbs" aria-label="Localização">
-        <button onClick={() => setRota({ pagina: "inicio" })}>Meu trabalho</button>
+        <button onClick={() => setRota({ pagina: "inicio" })}>Meus projetos</button>
         {projeto && <><span aria-hidden="true">/</span><button onClick={() => abrirProjeto(projeto.id)}>{projeto.nome}</button></>}
         {fazenda && <><span aria-hidden="true">/</span><button onClick={() => abrirFazenda(fazenda)}>{fazenda.nome}</button></>}
         {inventario && <><span aria-hidden="true">/</span><span>{inventario.nome}</span></>}
@@ -131,19 +133,22 @@ export function MeuTrabalho({ token, usuario, onLogout, administracao }: {
           {!projetos.length ? <section className="mt-empty"><h2>{administrador ? "Nenhum Projeto cadastrado" : "Seu primeiro Projeto começa aqui"}</h2><p>{administrador ? "Os Projetos aparecerão quando os Assistentes iniciarem seus cadastros." : "Use Novo projeto para organizar as Fazendas que você acompanha."}</p></section>
             : <div className="mt-project-grid">{projetos.filter(p => p.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase())).map(item => <button className="mt-project" key={item.id} aria-label={`Abrir projeto ${item.nome}`} onClick={() => abrirProjeto(item.id)}><h3>{item.nome}</h3><span>{item.arquivado ? "Arquivado · somente leitura" : "Abrir Fazendas"}</span><span aria-hidden="true">→</span></button>)}</div>}
           {!!projetos.length && !projetos.some(p => p.nome.toLocaleLowerCase().includes(busca.toLocaleLowerCase())) && <p>Nenhum Projeto encontrado para essa busca.</p>}
-          <ListaInventarios itens={inventarios} onAbrir={abrirInventario} />
         </>}
         {rota.pagina === "projeto" && <>{!fazendas.length ? <section className="mt-empty"><h2>Este Projeto ainda não tem Fazendas</h2><p>{administrador ? "O Assistente responsável pode adicionar a primeira Fazenda." : "Adicione a primeira Fazenda para começar a organizar seus dados."}</p></section>
-          : <div className="mt-farm-grid">{fazendas.map(item => <article className="mt-farm" key={item.id}><h2>{item.nome}</h2><p>{item.produtor || "Produtor não informado"}</p><div className="mt-metadata"><span>{area(item.areaProdutiva)} ha produtivos</span><span>{item.talhoes.length} Talhões</span><span>{item.regiao.nome}</span></div><button onClick={() => abrirFazenda(item)} aria-label={`Abrir Fazenda ${item.nome}`}>Abrir Fazenda</button></article>)}</div>}</>}
-        {rota.pagina === "nova-fazenda" && projeto && !projeto.bloqueadoParaEdicao && !administrador && rascunhos[projeto.id] && <FazendaForm token={token} projeto={projeto} regioes={regioes}
+          : <div className="mt-farm-grid">{fazendas.map(item => <article className="mt-farm" key={item.id}><h2>{item.nome}</h2><p>{item.produtor || "Produtor não informado"}</p><div className="mt-metadata"><span>{area(item.areaProdutiva)} ha produtivos</span><span>{item.talhoes.length} Talhões</span><span>{localizacaoFazenda(item)}</span></div><button onClick={() => abrirFazenda(item)} aria-label={`Abrir Fazenda ${item.nome}`}>Abrir Fazenda</button>{!administrador && !item.bloqueadoParaEdicao && <button onClick={() => setRota({ pagina: "novo-inventario", projetoId: item.projetoId, fazendaId: item.id })} aria-label={`Novo inventário em ${item.nome}`}>Novo inventário</button>}</article>)}</div>}</>}
+        {rota.pagina === "nova-fazenda" && projeto && !projeto.bloqueadoParaEdicao && !administrador && rascunhos[projeto.id] && <FazendaForm token={token} projeto={projeto} municipios={municipios}
           rascunho={rascunhos[projeto.id]} onChange={valor => setRascunhos(atuais => ({ ...atuais, [projeto.id]: valor }))}
           onAtualizar={async () => setProjeto(await trabalhoApi.projeto(token, projeto.id))}
           onVoltar={() => abrirProjeto(projeto.id)} onSalvo={item => { setRascunhos(atuais => { const copia = { ...atuais }; delete copia[projeto.id]; return copia; }); abrirFazenda(item); }} />}
         {rota.pagina === "fazenda" && fazenda && <>
-          <section className="mt-farm-summary" aria-label="Dados da Fazenda"><div><span>Produtor</span><strong>{fazenda.produtor || "Não informado"}</strong></div><div><span>Área total</span><strong>{area(fazenda.areaTotal)} ha</strong></div><div><span>Área produtiva</span><strong>{area(fazenda.areaProdutiva)} ha</strong></div><div><span>Região</span><strong>{fazenda.regiao.nome}</strong></div></section>
+          <section className="mt-farm-summary" aria-label="Dados da Fazenda"><div><span>Produtor</span><strong>{fazenda.produtor || "Não informado"}</strong></div><div><span>Área total</span><strong>{area(fazenda.areaTotal)} ha</strong></div><div><span>Área produtiva</span><strong>{area(fazenda.areaProdutiva)} ha</strong></div><div><span>Município</span><strong>{localizacaoFazenda(fazenda)}</strong></div></section>
+          {!administrador && !fazenda.bloqueadoParaEdicao && <EdicaoFazenda key={`${fazenda.id}:${fazenda.versao}`} token={token} fazenda={fazenda} onSalvo={() => setRevisao(v => v + 1)} />}
           <ListaInventarios itens={inventarios.filter(i => i.fazendaId === fazenda.id)} onAbrir={abrirInventario} />
-          <TalhoesCadastro token={token} fazenda={fazenda} somenteLeitura={administrador || fazenda.bloqueadoParaEdicao} onSalvo={() => setRevisao(v => v + 1)} />
+          <TalhoesCadastro token={token} fazenda={fazenda} somenteLeitura={administrador || fazenda.bloqueadoParaEdicao} onSalvo={() => setRevisao(v => v + 1)}
+            onEditar={talhaoId => setRota({ pagina: talhaoId ? "editar-talhao" : "novo-talhao", projetoId: fazenda.projetoId, fazendaId: fazenda.id, talhaoId })} />
         </>}
+        {(rota.pagina === "novo-talhao" || rota.pagina === "editar-talhao") && fazenda && !administrador && !fazenda.bloqueadoParaEdicao && <TalhaoForm key={rota.talhaoId ?? "novo"} token={token} fazenda={fazenda}
+          talhao={fazenda.talhoes.find(t => t.id === rota.talhaoId)} novo={rota.pagina === "novo-talhao"} excluir={false} onFechar={() => abrirFazenda(fazenda)} onSalvo={() => abrirFazenda(fazenda)} />}
         {rota.pagina === "novo-inventario" && fazenda && !fazenda.bloqueadoParaEdicao && !administrador && <InventarioForm token={token} fazenda={fazenda} onVoltar={() => abrirFazenda(fazenda)} onAtualizar={async () => setFazenda(await trabalhoApi.fazenda(token, fazenda.id))} onSalvo={abrirInventario} />}
         {rota.pagina === "inventario" && inventario && <InventarioDetalhe item={inventario} token={token} guardarSaida={guardarSaida}
           somenteLeitura={administrador || inventario.bloqueadoParaEdicao} onAtualizado={setInventario} tituloRef={titulo} onVoltar={() => { if (fazenda) abrirFazenda(fazenda); }}
@@ -193,8 +198,8 @@ function ProjetoForm({ token, projeto, onFechar, onSalvo }: { token: string; pro
   </dialog>;
 }
 
-function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, onAtualizar, onSalvo }: {
-  token: string; projeto: Projeto; regioes: Regiao[]; rascunho: RascunhoFazenda; onChange: (valor: RascunhoFazenda) => void;
+function FazendaForm({ token, projeto, municipios, rascunho, onChange, onVoltar, onAtualizar, onSalvo }: {
+  token: string; projeto: Projeto; municipios: Municipio[]; rascunho: RascunhoFazenda; onChange: (valor: RascunhoFazenda) => void;
   onVoltar: () => void; onAtualizar: () => Promise<void>; onSalvo: (fazenda: FazendaTrabalho) => void;
 }) {
   const [erro, setErro] = useState("");
@@ -202,6 +207,7 @@ function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, on
   const [conflito, setConflito] = useState(false);
   const comando = useComando();
   const quantidade = Number(rascunho.quantidade);
+  const soma = Number.isInteger(quantidade) && quantidade >= 0 && quantidade <= 1000 ? somarAreas(rascunho.talhoes.slice(0, quantidade).map(t => t.area)) : null;
   function quantidadeAlterada(valor: string) {
     const campos = [...rascunho.talhoes];
     const numero = Number(valor);
@@ -214,8 +220,8 @@ function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, on
     if (!Number.isInteger(quantidade) || quantidade < 0 || quantidade > 1000) { setErro("Informe de 0 a 1000 Talhões."); return; }
     setSalvando(true);
     try {
-      const { nome, produtor, areaTotal, areaProdutiva, regiaoId } = rascunho;
-      onSalvo(await trabalhoApi.criarFazenda(token, projeto.id, comando({ nome, produtor, areaTotal, areaProdutiva, regiaoId,
+      const { nome, produtor, areaTotal, areaProdutiva, municipioId } = rascunho;
+      onSalvo(await trabalhoApi.criarFazenda(token, projeto.id, comando({ nome, produtor, areaTotal, areaProdutiva, municipioId,
         talhoes: rascunho.talhoes.slice(0, quantidade), versaoEsperada: projeto.versao })));
     } catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); }
     finally { setSalvando(false); }
@@ -226,7 +232,7 @@ function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, on
       <label>Produtor (opcional)<input value={rascunho.produtor} onChange={e => onChange({ ...rascunho, produtor: e.target.value })} maxLength={160} /></label>
       <label>Área total (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaTotal} onChange={e => onChange({ ...rascunho, areaTotal: e.target.value })} required /></label>
       <label>Área produtiva (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaProdutiva} onChange={e => onChange({ ...rascunho, areaProdutiva: e.target.value })} required /></label>
-      <label className="mt-wide"><span id="mt-regiao-label">Região</span><select aria-labelledby="mt-regiao-label" value={rascunho.regiaoId} onChange={e => onChange({ ...rascunho, regiaoId: e.target.value })} required><option value="">Selecione a Região</option>{[ ["PAIS", "País"], ["UNIDADE_FEDERATIVA", "Unidade Federativa"], ["MESORREGIAO", "Mesorregião"] ].map(([nivel, rotulo]) => <optgroup key={nivel} label={rotulo}>{regioes.filter(r => r.nivel === nivel).map(r => <option key={r.id} value={r.id}>{r.nome}</option>)}</optgroup>)}</select></label>
+      <SeletorMunicipio municipios={municipios} escolha={rascunho} onChange={escolha => onChange({ ...rascunho, ...escolha })} />
     </div></fieldset>
     <fieldset disabled={salvando} className="mt-form-panel"><legend>Talhões</legend><p>Informe a quantidade e preencha nome e área de cada Talhão. Use 0 para cadastrar sem Talhões.</p>
       <label className="mt-count">Número de Talhões<input type="number" min="0" max="1000" step="1" value={rascunho.quantidade} onChange={e => quantidadeAlterada(e.target.value)} required /></label>
@@ -234,6 +240,7 @@ function FazendaForm({ token, projeto, regioes, rascunho, onChange, onVoltar, on
         <label>Nome do Talhão {indice + 1}<input value={item.nome} maxLength={160} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, nome: e.target.value } : t) })} /></label>
         <label>Área do Talhão {indice + 1} (ha)<input type="number" min="0.000001" step="0.000001" value={item.area} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, area: e.target.value } : t) })} /></label>
       </div>)}
+      <p role="status">Soma das áreas dos Talhões: <strong>{soma === null ? "preencha as áreas para conferir" : `${area(soma)} ha`}</strong>{rascunho.areaProdutiva && ` · Área produtiva da Fazenda: ${area(rascunho.areaProdutiva)} ha`}</p>
     </fieldset>
     {erro && <p className="mt-error" role="alert">{erro}</p>}
     {conflito && <button type="button" onClick={async () => { try { await onAtualizar(); setConflito(false); setErro("Versão atualizada. Confira os campos e tente novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar versão preservando os campos</button>}

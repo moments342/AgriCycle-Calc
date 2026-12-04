@@ -87,8 +87,8 @@ class InventarioIntegrationTest extends IntegrationTestSupport {
         assertThat(contexto.path("talhoes")).hasSize(1);
         assertThat(contexto.path("talhoes").get(0).path("nome").asText()).isEqualTo("Norte");
         assertThat(contexto.path("fatoresRegionais")).isEqualTo(conferido.path("fatoresRegionais"));
-        assertThat(contexto.path("condicaoClimatica").asText()).isEqualTo("COOL");
-        assertThat(contexto.path("origemClima").asText()).isEqualTo("CONFIRMADO_PELO_ASSISTENTE");
+        assertThat(contexto.path("condicaoClimatica").asText()).isEqualTo("WARM");
+        assertThat(contexto.path("origemClima").asText()).isEqualTo("PADRAO_QUENTE");
         assertThat(contexto.path("catalogos").path("culturas").path("dados")).isNotEmpty();
         assertThat(contexto.path("catalogos").path("fertilizantes").path("dados")).hasSize(18);
         // Mudança cadastral posterior preparada no banco real; a observação permanece na API pública.
@@ -98,7 +98,7 @@ class InventarioIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk("/api/trabalho/inventarios/" + inventario.path("id").asText(), token).path("revisao").path("contexto")).isEqualTo(contexto);
         var semClima = novoInventario("Clima pendente", 2);
         JsonNode segundo = postOk("/api/trabalho/fazendas/" + fazendaId + "/inventarios", token, semClima);
-        assertThat(segundo.path("revisao").path("contexto").path("condicaoClimatica").isNull()).isTrue();
+        assertThat(segundo.path("revisao").path("contexto").path("condicaoClimatica").asText()).isEqualTo("WARM");
     }
 
     @Test

@@ -181,6 +181,7 @@ public class CalculosAnterioresService {
             if (!ph.isNull() && !ph.isMissingNode() && (decimal(ph).signum() < 0 || decimal(ph).compareTo(new BigDecimal("14")) > 0))
                 throw new IllegalArgumentException("O pH deve ficar entre 0 e 14.");
             var guardada = (ObjectNode) entrada.deepCopy();
+            guardada.withObject("/contexto").put("condicaoClimatica", "WARM");
             var efetiva = guardada.deepCopy();
             if (guardada.has("versaoPersonalizacao")) {
                 if (!"1".equals(guardada.path("versaoPersonalizacao").asText()))
@@ -208,7 +209,7 @@ public class CalculosAnterioresService {
                     if (controle.path("ativo").asBoolean() && selecionado) {
                         var valor = aplicada.path("nitrogenioTotalKgNM3");
                         if (valor.isNull() || valor.isMissingNode() || valor.asText().isBlank())
-                            throw new IllegalArgumentException("Informe o nitrogênio total da vinhaça ou escolha Voltar ao automático.");
+                            throw new IllegalArgumentException("Informe o nitrogênio total da vinhaça ou escolha Voltar ao valor default.");
                         if (decimal(valor).signum() < 0) throw new IllegalArgumentException("O nitrogênio total da vinhaça deve ser zero ou positivo.");
                     } else aplicadaEfetiva.putNull("nitrogenioTotalKgNM3");
                     aplicadaEfetiva.remove("personalizacao");

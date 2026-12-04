@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Exportacoes } from "./Exportacoes";
 import { PreviaCiclos } from "./ResultadosCiclo";
-import { ErroTrabalho, trabalhoApi, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
+import { ErroTrabalho, trabalhoApi, localizacaoFazenda, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
 import { dataCivil, formatarDecimal as decimal } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
@@ -27,11 +27,6 @@ const areasInventario = [
 
 const climas: Record<Clima, string> = { COOL: "Frio (Cool)", TEMPERATE: "Temperado (Temperate)", WARM: "Quente (Warm)" };
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
-const fatorRegional = (fatores: Record<string, string>, ...nomes: string[]) => nomes.map(nome => fatores[nome]).find(valor => valor !== undefined && valor !== "") || null;
-const exibirFator = (fatores: Record<string, string>, unidade: string, ...nomes: string[]) => {
-  const valor = fatorRegional(fatores, ...nomes);
-  return valor === null ? "Não disponível nesta Revisão" : `${decimal(valor)} ${unidade} · Referência regional`;
-};
 function soloComValores(solo?: Solo): Solo | null { return solo && Object.keys(solo).length ? solo : null; }
 
 export function ListaInventarios({ itens, onAbrir }: { itens: Inventario[]; onAbrir: (item: Inventario) => void }) {
@@ -54,17 +49,12 @@ export function ContextoAmbiental({ contexto }: { contexto: ContextoInventario }
   const corg = resolverSolo(contexto, "carbonoOrganicoSolo");
   const precipitacao = resolverChuva(contexto);
   return <dl className="mt-context-values">
-    <div><dt>Região</dt><dd>{contexto.fazenda.regiao.nome}</dd></div>
+    <div><dt>Município</dt><dd>{localizacaoFazenda(contexto.fazenda)}</dd></div>
     <div tabIndex={-1} data-requisito-campo="ph"><dt>pH do solo</dt><dd><PhResumo contexto={contexto} /></dd></div>
     <div tabIndex={-1} data-requisito-campo="teorArgilaPercentual"><dt>Teor de argila (%)</dt><dd>{`${argila.erro ? "pendente" : decimal(argila.valor)} ${argila.unidade} · ${argila.origem}`}</dd></div>
     <div tabIndex={-1} data-requisito-campo="precipitacao"><dt>Precipitação (mm/ano)</dt><dd>{`${precipitacao.erro ? "pendente" : decimal(precipitacao.valor)} ${precipitacao.unidade} · ${precipitacao.origem}`}</dd></div>
     <div tabIndex={-1} data-requisito-campo="carbonoOrganicoSolo"><dt>Carbono orgânico do solo (0–30 cm)</dt><dd>{`${corg.erro ? "pendente" : decimal(corg.valor)} ${corg.unidade} · ${corg.origem}`}</dd></div>
     <div><dt>Condição climática</dt><dd>{contexto.condicaoClimatica ? climas[contexto.condicaoClimatica] : "Não confirmada"}</dd></div>
-    <div tabIndex={-1} data-requisito-campo="fatoresRegionais"><dt>Destinos regionais PestLCI</dt><dd><details className="mt-reference-details"><summary>Ver fatores regionais PestLCI</summary><p>Repartição dos resultados fora do campo. Estas referências ficam preservadas na Revisão.</p><ul>
-      <li>Solo agrícola: {exibirFator(contexto.fatoresRegionais, "", "agriculturalSoilFactor")}.</li>
-      <li>Solo natural: {exibirFator(contexto.fatoresRegionais, "", "naturalVegetationFactor")}.</li>
-      <li>Água superficial: {exibirFator(contexto.fatoresRegionais, "", "waterFactor")}.</li>
-    </ul></details></dd></div>
   </dl>;
 }
 
@@ -75,7 +65,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const somenteLeitura = bloqueado || revisao.estado !== "RASCUNHO" || revisao.id !== item.rascunhoAtivoId;
   const contexto = revisao.contexto;
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
-  const secao = rota.area ?? "Ciclos produtivos";
+  const secao = rota.area ?? "Visão geral";
   function setSecao(area: AreaInventario) {
     if (area !== secao) atualizarRota({ area, cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined });
   }
@@ -146,10 +136,10 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
         <p>{dataCivil(revisao.dataInicial)} a {dataCivil(revisao.dataFinal)}, incluindo as duas datas.</p>
         <p>{revisao.modoTerritorial === "COM_TALHOES" ? "Com Talhões" : "Sem Talhões"} · {decimal(contexto.fazenda.areaProdutiva)} ha produtivos</p>
       </section>
-      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Contexto ambiental preservado</h2><AjudaContextual sobre="contexto ambiental preservado">Reúne os catálogos de culturas e insumos e as referências ambientais usadas nesta Revisão. Esses dados indicam a origem dos valores automáticos dos cálculos. Consultar o contexto não incorpora atualizações; adotar outro contexto exige uma ação explícita.</AjudaContextual></div><ContextoAmbiental contexto={contexto} />
+      <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Contexto ambiental preservado</h2><AjudaContextual sobre="contexto ambiental preservado">Reúne os catálogos de culturas e insumos e as referências ambientais usadas nesta Revisão. Esses dados indicam a origem dos valores automáticos dos cálculos. Consultar o contexto não incorpora atualizações; adotar outro contexto exige uma ação explícita.</AjudaContextual></div><ContextoAmbiental contexto={revisao.estado === "RASCUNHO" ? { ...contexto, condicaoClimatica: "WARM" } : contexto} />
         <PersonalizacaoContexto token={token} revisao={revisao} somenteLeitura={somenteLeitura} onSalvo={nova => { const atualizado = { ...item, revisao: nova }; setItem(atualizado); onAtualizado(atualizado); }} />
-        <small>Referência regional da planilha Agricycle. Condição climática confirmada pelo Assistente quando informada.</small>
-        {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} climaAtual={contexto.condicaoClimatica} antesDeAbrir={async () => !saida.current || await saida.current()}
+        <small>Referência regional da planilha Agricycle. Novos cálculos usam a condição climática Quente.</small>
+        {!somenteLeitura && <AtualizacaoContexto token={token} revisaoId={revisao.id} antesDeAbrir={async () => !saida.current || await saida.current()}
           onAdotado={nova => { guardar(null); setItem(atual => ({ ...atual, revisao: nova })); }} />}
       </section>
     </div>
@@ -172,7 +162,7 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
   const [dataFinal, setDataFinal] = useState("");
   const [modo, setModo] = useState<"COM_TALHOES" | "SEM_TALHOES">("SEM_TALHOES");
   const [selecionados, setSelecionados] = useState<string[]>([]);
-  const [clima, setClima] = useState<Clima | "">("");
+  const clima: Clima = "WARM";
   const [soloPh, setSoloPh] = useState<Solo>({ personalizacao: { ativo: false, campos: [], camposConvertidos: ["ph"] }, personalizacaoNitrogenio: {ativo:false, campos:[],camposConvertidos:["teorArgilaPercentual","carbonoOrganicoSolo"]} });
   const [chuva, setChuva] = useState<Partial<ContextoInventario>>({personalizacaoPrecipitacao:{ativo:false,campos:[],camposConvertidos:["precipitacao"]}});
   const [solosTalhoes, setSolosTalhoes] = useState<Record<string, Solo>>({});
@@ -212,17 +202,14 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
       <label>Data inicial<input type="date" required value={dataInicial} onChange={e => setDataInicial(e.target.value)} /></label>
       <label>Data final<input type="date" required value={dataFinal} onChange={e => setDataFinal(e.target.value)} /></label>
     </div></fieldset>
-    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Organização territorial</span> <AjudaContextual sobre="organização territorial do Inventário">Define como localizar os dados agrícolas. Com Talhões, você seleciona os recortes participantes e pode informar área, produção e aplicações por Talhão. Dados consolidados representam o Ciclo inteiro e usam o contexto geral da Revisão. A distribuição entre Talhões é manual.</AjudaContextual></legend><div className="mt-territory-options">
-      <label><input type="radio" name="modo" checked={modo === "SEM_TALHOES"} onChange={() => setModo("SEM_TALHOES")} />Sem Talhões</label>
-      <label><input type="radio" name="modo" checked={modo === "COM_TALHOES"} onChange={() => setModo("COM_TALHOES")} />Com Talhões</label>
-    </div>{modo === "COM_TALHOES" && <div className="mt-territory-options mt-plot-options">{!fazenda.talhoes.length ? <p>Esta Fazenda ainda não possui Talhões. Use o modo sem Talhões ou volte ao cadastro.</p> : fazenda.talhoes.map(t => <label key={t.id}>
+    <fieldset className="mt-form-panel" disabled={salvando}><legend><span>Organização territorial</span> <AjudaContextual sobre="organização territorial do Inventário">Os dados podem ser informados de uma vez para a área produtiva considerada ou distribuídos entre os Talhões selecionados. Cada cultura e período continua em seu próprio Ciclo. Não há distribuição automática dos valores entre Talhões.</AjudaContextual></legend><p>Como deseja informar os dados da área produtiva?</p><div className="mt-territory-options">
+      <label><input type="radio" name="modo" checked={modo === "SEM_TALHOES"} onChange={() => setModo("SEM_TALHOES")} />Toda a área produtiva em uma única entrada</label>
+      <label><input type="radio" name="modo" checked={modo === "COM_TALHOES"} onChange={() => setModo("COM_TALHOES")} />Por Talhão</label>
+    </div>{modo === "COM_TALHOES" && <><p>Selecione os Talhões que participarão do Inventário.</p><div className="mt-territory-options mt-plot-options">{!fazenda.talhoes.length ? <p>Esta Fazenda ainda não possui Talhões. Use a entrada para toda a área produtiva ou volte ao cadastro.</p> : fazenda.talhoes.map(t => <label key={t.id}>
       <input type="checkbox" checked={selecionados.includes(t.id)} onChange={e => setSelecionados(atuais => e.target.checked ? [...atuais, t.id] : atuais.filter(id => id !== t.id))} />{t.nome} · {decimal(t.area)} ha
-    </label>)}</div>}</fieldset>
+    </label>)}</div></>}</fieldset>
     <fieldset className="mt-form-panel" disabled={salvando}><legend>Contexto ambiental</legend>
       <div id="mt-contexto">{contexto ? <ContextoAmbiental contexto={{ ...contexto, condicaoClimatica: clima || null }} /> : <p role="status">Carregando contexto…</p>}</div>
-      <div className="mt-select-field mt-climate-label"><div className="mt-factor-heading"><label id="mt-clima-label" htmlFor="mt-clima">Condição climática</label><AjudaContextual sobre="Condição climática">É a categoria de clima das aplicações: frio, temperado ou quente. Ela seleciona fatores de emissão de amônia dos fertilizantes minerais quando esse cálculo a exige. Escolha a condição correspondente aos dados avaliados; a ecozona não define essa categoria automaticamente.</AjudaContextual></div><select id="mt-clima" aria-labelledby="mt-clima-label" value={clima} onChange={e => setClima(e.target.value as Clima | "")}>
-        <option value="">Confirmar quando necessário</option>{Object.entries(climas).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
-      </select></div>
       {contexto && <FatoresContexto contexto={{ ...contexto, ...chuva }} solo={soloPh} alterarSolo={setSoloPh} alterarChuva={setChuva}
         talhoes={modo === "COM_TALHOES" ? fazenda.talhoes.filter(t => selecionados.includes(t.id)).map(t => ({ ...t, solo: solosTalhoes[t.id] ?? {} })) : []}
         alterarTalhao={(id, solo) => setSolosTalhoes(atuais => ({ ...atuais, [id]: solo }))} />}
@@ -232,5 +219,5 @@ export function InventarioForm({ token, fazenda, onVoltar, onAtualizar, onSalvo 
     {erro && !contexto && <button type="button" onClick={() => { setErro(""); setTentativaContexto(v => v + 1); }}>Recarregar contexto</button>}
     {conflito && <button type="button" onClick={async () => { try { await onAtualizar(); setConflito(false); setErro("Fazenda atualizada. Confira os dados e envie novamente."); } catch (error) { setErro(mensagem(error)); } }}>Recarregar Fazenda mantendo os campos</button>}
     <div className="mt-form-footer"><button type="button" className="mt-text" onClick={onVoltar} disabled={salvando}>Voltar à Fazenda</button><button className="mt-primary" disabled={salvando || conflito || !contexto}>{salvando ? "Criando…" : "Criar inventário"}</button></div>
-  </form><aside className="mt-form-context"><h2>{fazenda.nome}</h2><p>{fazenda.regiao.nome} · {decimal(fazenda.areaProdutiva)} ha produtivos</p></aside></div>;
+  </form><aside className="mt-form-context"><h2>{fazenda.nome}</h2><p>{localizacaoFazenda(fazenda)} · {decimal(fazenda.areaProdutiva)} ha produtivos</p></aside></div>;
 }

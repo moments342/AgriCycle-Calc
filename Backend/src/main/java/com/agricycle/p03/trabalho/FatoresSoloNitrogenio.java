@@ -42,7 +42,7 @@ final class FatoresSoloNitrogenio {
     }
     static Decisao medida(JsonNode m, String campo, String unidade, String origem) {
         String v=m.path("valor").asText(""), u=m.path("unidade").asText(m.has("valor") ? "" : unidade), f=m.path("fonte").asText("");
-        if (v.isBlank()) return new Decisao(v,u,origem,f,"AUSENTE","Informe " + campo + " com valor e unidade ou escolha Voltar ao automático.");
+        if (v.isBlank()) return new Decisao(v,u,origem,f,"AUSENTE","Informe " + campo + " com valor e unidade ou escolha Voltar ao valor default.");
         try {
             var n=new BigDecimal(v); BigDecimal max="%".equals(unidade)?new BigDecimal("100"):"fracao".equals(unidade)?BigDecimal.ONE:null;
             if (!u.equals(unidade) || !v.matches("\\d{1,18}(\\.\\d{1,6})?") || n.signum()<0 || max!=null&&n.compareTo(max)>0) throw new NumberFormatException();

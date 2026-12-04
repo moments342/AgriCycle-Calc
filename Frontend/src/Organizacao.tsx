@@ -97,7 +97,7 @@ function MoverForm({ token, fazenda, projetos, onFechar, onSalvo }: { token: str
   return <Dialogo titulo="Mover Fazenda" ocupado={ocupado} onFechar={onFechar}>
     <p>{atual.nome} · Projeto atual: {origem?.nome}</p><p>Os Inventários e seu histórico acompanham a Fazenda. O responsável permanece o mesmo.</p>
     <form onSubmit={salvar}><label><span id="mt-destino-label">Projeto de destino</span><select aria-labelledby="mt-destino-label" value={destino} onChange={e => setDestino(e.target.value)} required disabled={ocupado}><option value="">Selecione o Projeto</option>{opcoes.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-      {!opcoes.length && <p>Crie outro Projeto ativo em Meu trabalho para mover esta Fazenda.</p>}
+      {!opcoes.length && <p>Crie outro Projeto ativo em Meus projetos para mover esta Fazenda.</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);
         try { const [f, p] = await Promise.all([trabalhoApi.fazenda(token, atual.id), trabalhoApi.projetos(token)]); setAtual(f); setLista(p); setConflito(false); setErro("Cadastros recarregados. Confira o destino e confirme novamente."); }
@@ -108,44 +108,46 @@ function MoverForm({ token, fazenda, projetos, onFechar, onSalvo }: { token: str
   </Dialogo>;
 }
 
-export function TalhoesCadastro({ token, fazenda, somenteLeitura, onSalvo }: { token: string; fazenda: FazendaTrabalho; somenteLeitura: boolean; onSalvo: () => void }) {
+export function TalhoesCadastro({ token, fazenda, somenteLeitura, onSalvo, onEditar }: { token: string; fazenda: FazendaTrabalho; somenteLeitura: boolean; onSalvo: () => void; onEditar: (id?: string) => void }) {
   const [acao, setAcao] = useState<{ talhao: TalhaoTrabalho; excluir: boolean } | null>(null);
-  return <section className="mt-section"><h2>Talhões <span>({fazenda.talhoes.length})</span></h2>
+  return <section className="mt-section"><div className="mt-section-head"><h2>Talhões <span>({fazenda.talhoes.length})</span></h2>{!somenteLeitura && <button onClick={() => onEditar()}>Adicionar Talhão</button>}</div>
     {!fazenda.talhoes.length ? <p>Esta Fazenda não tem Talhões cadastrados.</p> : <ul className="mt-plot-list mt-plot-management">{fazenda.talhoes.map(item => <li key={item.id}>
       <div><strong>{item.nome}</strong><span>{formatarDecimal(item.area)} ha</span></div>
-      {!somenteLeitura && <div className="mt-actions"><button aria-label={`Editar Talhão ${item.nome}`} onClick={() => setAcao({ talhao: item, excluir: false })}>Editar</button><button aria-label={`Excluir Talhão ${item.nome}`} onClick={() => setAcao({ talhao: item, excluir: true })}>Excluir</button></div>}
+      {!somenteLeitura && <div className="mt-actions"><button aria-label={`Editar Talhão ${item.nome}`} onClick={() => onEditar(item.id)}>Editar</button><button aria-label={`Excluir Talhão ${item.nome}`} onClick={() => setAcao({ talhao: item, excluir: true })}>Excluir</button></div>}
     </li>)}</ul>}
     {acao && <TalhaoForm token={token} fazenda={fazenda} talhao={acao.talhao} excluir={acao.excluir} onFechar={() => setAcao(null)} onSalvo={() => { setAcao(null); onSalvo(); }} />}
   </section>;
 }
 
-function TalhaoForm({ token, fazenda, talhao, excluir, onFechar, onSalvo }: { token: string; fazenda: FazendaTrabalho; talhao: TalhaoTrabalho; excluir: boolean; onFechar: () => void; onSalvo: () => void }) {
-  const [atual, setAtual] = useState(fazenda), [nome, setNome] = useState(talhao.nome), [area, setArea] = useState(talhao.area);
+export function TalhaoForm({ token, fazenda, talhao, novo = false, excluir, onFechar, onSalvo }: { token: string; fazenda: FazendaTrabalho; talhao?: TalhaoTrabalho; novo?: boolean; excluir: boolean; onFechar: () => void; onSalvo: () => void }) {
+  const [atual, setAtual] = useState(fazenda), [nome, setNome] = useState(talhao?.nome ?? ""), [area, setArea] = useState(talhao?.area ?? "");
   const [conflito, setConflito] = useState(false);
   const [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false);
   const comando = useComando();
-  const selecionado = atual.talhoes.find(t => t.id === talhao.id);
+  const selecionado = atual.talhoes.find(t => t.id === talhao?.id);
   async function salvar(e: React.FormEvent) {
-    e.preventDefault(); if (!selecionado || conflito) return;
+    e.preventDefault(); if ((!novo && !selecionado) || conflito) return;
     setOcupado(true); setErro("");
     try {
-      const versoes = { versaoEsperada: selecionado.versao, versaoFazenda: atual.versao };
-      if (excluir) await trabalhoApi.excluirTalhao(token, atual.id, talhao.id, comando(versoes));
-      else await trabalhoApi.editarTalhao(token, atual.id, talhao.id, comando({ ...versoes, nome, area }));
+      const versoes = { versaoEsperada: selecionado?.versao ?? 0, versaoFazenda: atual.versao };
+      if (novo) await trabalhoApi.criarTalhao(token, atual.id, comando({ nome, area, versaoEsperada: atual.versao }));
+      else if (excluir && selecionado) await trabalhoApi.excluirTalhao(token, atual.id, selecionado.id, comando(versoes));
+      else if (selecionado) await trabalhoApi.editarTalhao(token, atual.id, selecionado.id, comando({ ...versoes, nome, area }));
       onSalvo();
     } catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); } finally { setOcupado(false); }
   }
-  return <Dialogo titulo={excluir ? "Excluir Talhão" : "Editar Talhão"} ocupado={ocupado} onFechar={onFechar}>
-    <p>{excluir ? `Excluir ${talhao.nome}? A exclusão é permitida somente se nunca houve referência a este Talhão.` : "A alteração atualiza o cadastro. Os dados já usados em Revisões permanecem preservados."}</p>
+  const conteudo = <>
+    <p>{excluir ? `Excluir ${talhao?.nome}? A exclusão é permitida somente se nunca houve referência a este Talhão.` : `${fazenda.nome}. A alteração atualiza o cadastro. Os dados já usados em Revisões permanecem preservados.`}</p>
     <form onSubmit={salvar}>
       {!excluir && <fieldset disabled={ocupado} className="mt-plain-fields"><label>Nome do Talhão<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} /></label><label>Área do Talhão (ha)<input type="number" min="0.000001" step="0.000001" value={area} onChange={e => setArea(e.target.value)} required /></label></fieldset>}
-      {!selecionado && <p role="alert">Este Talhão já foi excluído. Feche esta janela e recarregue a Fazenda.</p>}
+      {!novo && !selecionado && <p role="alert">Este Talhão não está no cadastro atual. Volte à Fazenda e confira a lista.</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);
         try { setAtual(await trabalhoApi.fazenda(token, atual.id)); setConflito(false); setErro("Cadastro recarregado. Confira os campos e confirme novamente."); }
         catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
       }}>Recarregar cadastro mantendo os campos</button></>}
-      <div className="mt-actions"><button type="button" disabled={ocupado} onClick={onFechar}>Cancelar</button><button className="mt-primary" disabled={ocupado || conflito || !selecionado}>{ocupado ? "Salvando…" : excluir ? "Confirmar exclusão" : "Salvar Talhão"}</button></div>
+      <div className="mt-actions"><button type="button" disabled={ocupado} onClick={onFechar}>{excluir ? "Cancelar" : "Voltar à Fazenda"}</button><button className="mt-primary" disabled={ocupado || conflito || (!novo && !selecionado)}>{ocupado ? "Salvando…" : excluir ? "Confirmar exclusão" : novo ? "Cadastrar Talhão" : "Salvar Talhão"}</button></div>
     </form>
-  </Dialogo>;
+  </>;
+  return excluir ? <Dialogo titulo="Excluir Talhão" ocupado={ocupado} onFechar={onFechar}>{conteudo}</Dialogo> : <section className="mt-form-panel mt-plot-editor" aria-label={novo ? "Cadastro do Talhão" : "Edição do Talhão"}>{conteudo}</section>;
 }

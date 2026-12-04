@@ -27,13 +27,13 @@ async function preparar(request: APIRequestContext, page: Page) {
   const amonia = await criar("Boa Vista", 8, "2024-05-01", "amonia", { fertilizantesMinerais: [], manures: [], vinhacas: [{ volume: 120, unidade: "M3_HA" }] });
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Cálculos anteriores", exact: true }).click();
+  await page.getByRole("button", { name: "Projetos cadastrados", exact: true }).click();
   return { headers, co2, amonia, token, adminToken: admin.token as string };
 }
 
 test("seleciona o registro, preserva histórico e executa com contexto confirmado", async ({ page, request }, info) => {
   const { headers, co2, amonia } = await preparar(request, page);
-  await expect(page.getByRole("heading", { name: "Cálculos anteriores", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projetos cadastrados", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Tipo de registro", exact: true }).selectOption("AMONIA_BR");
   await expect(page.getByRole("button", { name: "Consultar Horizonte", exact: true })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Tipo de registro", exact: true }).selectOption("");
@@ -64,7 +64,7 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await page.screenshot({ path: info.outputPath("edicao.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   page.once("dialog", d => d.dismiss());
-  await page.getByRole("button", { name: "Meu trabalho", exact: true }).first().click();
+  await page.getByRole("button", { name: "Meus projetos", exact: true }).first().click();
   await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20");
   page.once("dialog", d => d.dismiss());
   await page.goto(`/#calculos-anteriores/${amonia}`);
@@ -80,7 +80,7 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await page.getByRole("button", { name: "Salvar nova execução" }).click();
   await expect(page.getByText("Salvando a execução. Aguarde a confirmação antes de sair.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar à lista" }).click();
-  await page.getByRole("button", { name: "Meu trabalho", exact: true }).first().click();
+  await page.getByRole("button", { name: "Meus projetos", exact: true }).first().click();
   await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20");
   liberar();
   await expect(page.getByText("Nova execução avulsa · não integra Inventário", { exact: true })).toBeVisible();
@@ -88,7 +88,7 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await expect(page.getByRole("heading", { name: "Horizonte · Talhão Horizonte" })).toBeVisible();
   await page.getByRole("link", { name: "Ir para o conteúdo" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Cálculos anteriores", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Projetos cadastrados", exact: true })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(co2 + "$"));
   const detalhe = await (await request.get(`${backend}/api/trabalho/calculos-anteriores/${co2}`, { headers })).json();
   expect(detalhe.historico).toHaveLength(2);
@@ -97,8 +97,8 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   expect(Number(detalhe.historico[1].resultado.co2FossilKgHa)).toBe(22);
   await page.screenshot({ path: info.outputPath("execucao.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("button", { name: "Voltar a Meu trabalho", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Meu trabalho", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar a Meus projetos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Meus projetos", exact: true })).toBeVisible();
 });
 
 test("confirma aplicações de amônia e não substitui um registro indisponível", async ({ page, request }, info) => {
@@ -198,9 +198,9 @@ test("personaliza só vinhaça, guarda ajustes desligados e mantém vazio penden
   await expect(teor).toHaveValue("0"); await teor.fill(""); await confirmarContexto(page, true);
   await page.getByRole("button", { name: "Salvar nova execução", exact: true }).click();
   expect(await teor.evaluate((e: HTMLInputElement) => e.validity.valueMissing)).toBeTruthy();
-  await expect(page.getByText("Informe o nitrogênio total da vinhaça ou escolha Voltar ao automático.")).toBeVisible();
+  await expect(page.getByText("Informe o nitrogênio total da vinhaça ou escolha Voltar ao valor default.")).toBeVisible();
   expect((await (await request.get(path, { headers })).json()).historico).toHaveLength(3);
-  await page.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar ao valor default", exact: true }).click();
   await expect(teor).toHaveCount(0);
   await page.getByRole("button", { name: "Salvar nova execução", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Preparar nova execução", exact: true })).toHaveCount(0);

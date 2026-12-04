@@ -5,6 +5,18 @@ const id = (numero: number) => `00000000-0000-0000-0000-${String(numero).padStar
 const inventario: RotaTrabalho = { pagina: "inventario", projetoId: id(1), fazendaId: id(2), inventarioId: id(3), revisaoId: id(4), area: "Ciclos produtivos" };
 
 describe("endereços de Meu trabalho", () => {
+  it("abre inventário sem área explícita na Visão geral e preserva links dos Ciclos", () => {
+    const base = `#/projetos/${id(1)}/fazendas/${id(2)}/inventarios/${id(3)}`;
+    expect(lerRotaTrabalho(base).area).toBe("Visão geral");
+    expect(enderecoTrabalho({ ...inventario, area: undefined })).toContain("area=geral");
+    expect(lerRotaTrabalho(base + `?area=ciclos&ciclo=${id(5)}`).cicloId).toBe(id(5));
+  });
+  it("reabre cadastro e edição de Talhão dentro da Fazenda correta", () => {
+    for (const pagina of ["novo-talhao", "editar-talhao"] as const) {
+      const rota: RotaTrabalho = { pagina, projetoId: id(1), fazendaId: id(2), ...(pagina === "editar-talhao" ? { talhaoId: id(5) } : {}) };
+      expect(lerRotaTrabalho(enderecoTrabalho(rota))).toEqual(rota);
+    }
+  });
   it("preserva Revisão, Ciclo, etapa e consulta ao reabrir um endereço", () => {
     const rota = { ...inventario, cicloId: id(5), secao: `ETAPA:${id(6)}`, consulta: true };
     expect(lerRotaTrabalho(enderecoTrabalho(rota))).toEqual({ ...rota, previa: undefined });

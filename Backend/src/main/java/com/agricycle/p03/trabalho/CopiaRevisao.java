@@ -42,6 +42,8 @@ class CopiaRevisao {
         ObjectNode contexto = origem == null ? contextos.preparar(fazenda, selecionados, clima) : origem.contexto().deepCopy();
         // A correção parte do retrato oficial; adotar cadastros/catálogos continua uma ação posterior explícita.
         ContextosInventario.migrarPersonalizacao(contexto);
+        contexto.put("condicaoClimatica", "WARM");
+        contexto.put("origemClima", "PADRAO_QUENTE");
         UUID id = UUID.randomUUID(); var agora = OffsetDateTime.now(ZoneOffset.UTC);
         int numero = jdbc.queryForObject("select coalesce(max(numero), 0) + 1 from revisoes where inventario_id = ?", Integer.class, inventario.id());
         jdbc.update("""

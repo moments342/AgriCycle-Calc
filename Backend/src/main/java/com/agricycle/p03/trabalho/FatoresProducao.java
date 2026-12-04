@@ -48,7 +48,7 @@ final class FatoresProducao {
         if (!selecionado && necessario) { medida = dadoNecessario; fonte = fonteNecessaria; }
         String valor = medida == null ? "" : Objects.toString(medida.valor(), "");
         String origem = selecionado ? "AJUSTE_CICLO" : "DADO_NECESSARIO";
-        String mensagem = "Informe a fração de " + (SECA.equals(campo) ? "matéria seca" : "carbono") + (necessario ? "; a cultura não tem referência válida." : " ou use Voltar ao automático.");
+        String mensagem = "Informe a fração de " + (SECA.equals(campo) ? "matéria seca" : "carbono") + (necessario ? "; a cultura não tem referência válida." : " ou use Voltar ao valor default.");
         if (valor.isBlank()) return new Decisao("", medida == null ? "fracao" : medida.unidade(), origem, "AUSENTE", Objects.toString(fonte, ""), mensagem, true);
         try {
             BigDecimal numero = new BigDecimal(valor);

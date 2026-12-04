@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { Ciclo, DocumentoAgricola } from "../src/ciclosApi";
@@ -32,7 +33,7 @@ async function preparar(request: APIRequestContext, page: Page, datas: string[])
     area: { valor: "2", unidade: "ha", escala: 6 }, producao: { valor: "6", unidade: "t", escala: 6 } }, inicial.versao);
   async function abrir() {
     await page.goto("/");
-    await page.getByRole("button", { name: "Abrir inventário Inventário fictício", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Inventário fictício");
     await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   }
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);

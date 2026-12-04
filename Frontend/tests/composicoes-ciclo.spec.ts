@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -73,7 +74,7 @@ for (const cenario of ["anual", "curto", "incompleto"] as const) {
     await page.getByLabel("E-mail", { exact: true }).fill(email);
     await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
-    await page.getByRole("button", { name: "Abrir inventário Safra da Conferência", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Safra da Conferência");
     await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
     const nox = page.getByRole("region", { name: "Composição legada de óxidos de nitrogênio", exact: true });
     const n2o = page.getByRole("region", { name: "Composição legada de N₂O", exact: true });

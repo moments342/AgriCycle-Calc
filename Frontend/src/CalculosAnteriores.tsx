@@ -45,7 +45,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
   const filtrados = itens.filter(i => (!tipo || i.tipoCalculo === tipo) && (!situacao || i.estado === situacao) &&
     `${i.fazendaNome} ${i.talhaoNome} ${i.dataReferencia} ${tiposAnteriores[i.tipoCalculo]} ${i.id}`.toLocaleLowerCase().includes(busca.toLocaleLowerCase()));
   return <section className="ca-workspace" aria-label="Consulta de cálculos anteriores">
-    <div className="ca-toolbar">{id && <button className="mt-text" onClick={() => selecionar("")}>Voltar à lista</button>}<button className="mt-text" onClick={onVoltar}>Voltar a Meu trabalho</button></div>
+    <div className="ca-toolbar">{id && <button className="mt-text" onClick={() => selecionar("")}>Voltar à lista</button>}<button className="mt-text" onClick={onVoltar}>Voltar a Meus projetos</button></div>
     <p className="ca-origin">Estes cálculos são registros avulsos. Seus resultados não fazem parte da Revisão oficial de um Inventário.</p>
     {emExecucao && <p role="status">Salvando a execução. Aguarde a confirmação antes de sair.</p>}
     {carregando && <p role="status">Carregando {id ? "registro selecionado" : "cálculos anteriores"}…</p>}
@@ -63,7 +63,7 @@ export function CalculosAnteriores({ token, guardarSaida, onVoltar }: { token: s
       {editando ? <EditorCalculoAnterior key={id} token={token} dados={dados} onPendente={setPendente} onEmExecucao={setEmExecucao} onSalvo={d => { if (selecionado.current === d.registro.id) { setDados(d); setEditando(false); } }} onCancelar={async () => { if (await confirmarSaida()) { setPendente(false); setEditando(false); } }} /> : <>
         <section className="ca-guidance"><div className="mt-factor-heading"><h3>{dados.registro.podeExecutar ? "Correção ou nova execução" : "Consulta do registro"}</h3><AjudaContextual sobre="consulta de cálculos anteriores">Este registro reúne os dados de entrada e os resultados das versões de um cálculo avulso. Consulte cada versão para conferir o que foi informado e calculado. Uma nova execução cria outro resultado neste registro e permanece fora dos Ciclos e dos totais dos Inventários.</AjudaContextual></div><p>{dados.registro.orientacao}</p>
           {dados.registro.podeExecutar && <button onClick={() => setEditando(true)}>Preparar nova execução</button>}
-          {!dados.registro.podeExecutar && <p>Para continuar no fluxo de Inventários, volte a Meu trabalho, selecione ou crie o Projeto e a Fazenda e abra um Inventário e um Ciclo. Use a identificação acima como referência e confirme os dados; nada será convertido automaticamente.</p>}
+          {!dados.registro.podeExecutar && <p>Para continuar no fluxo de Inventários, volte a Meus projetos, selecione ou crie o Projeto e a Fazenda e abra um Inventário e um Ciclo. Use a identificação acima como referência e confirme os dados; nada será convertido automaticamente.</p>}
         </section>
         <section className="ca-saved"><h3>Entrada salva no cadastro P0.3</h3><DadosCalculoAnterior valor={dados.entradaSalva} /></section>
         <h3 className="ca-history-title">Histórico de resultados ({dados.historico.length})</h3>

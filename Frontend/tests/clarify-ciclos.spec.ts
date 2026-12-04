@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { Ciclo, RequisitosCalculo } from "../src/ciclosApi";
@@ -31,7 +32,7 @@ async function preparar(request: APIRequestContext, page: Page, produto = "Urea"
   expect(salvo.ok(), await salvo.text()).toBeTruthy(); const ciclo: Ciclo = await salvo.json();
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Inventário fictício", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Inventário fictício");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   async function ler(): Promise<Ciclo> { return (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json(); }
   return { ciclo, headers, inv, ler };

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirContextoInventario } from "./percurso";
@@ -43,7 +44,7 @@ for (const origem of ["personalizado", "regional"] as const) test(`insumos herda
   await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   async function abrir() {
-    await page.getByRole("button", { name: "Abrir inventário Safra pH", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Safra pH");
     await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
     await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   }
@@ -74,7 +75,7 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   async function contexto() {
-    await page.getByRole("button", { name: "Abrir inventário Safra pH", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Safra pH");
     await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   }
   await contexto();
@@ -91,7 +92,7 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await page.reload(); await contexto();
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click(); await expect(modo).not.toBeChecked();
   await modo.check(); await expect(ph).toHaveValue("");
-  await fatores.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
+  await fatores.getByRole("button", { name: "Voltar ao valor default", exact: true }).click();
   await fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true }).check();
   await ph.fill("7,1");
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
@@ -124,7 +125,7 @@ test("resposta de contexto sem referência mantém entrada necessária visível 
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra pH", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra pH");
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
   await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");

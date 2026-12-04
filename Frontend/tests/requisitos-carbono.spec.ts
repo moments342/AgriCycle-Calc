@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -62,7 +63,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra do Carbono orientado", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Carbono orientado");
   const atualizarDocumento = page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true });
   await atualizarDocumento.click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();

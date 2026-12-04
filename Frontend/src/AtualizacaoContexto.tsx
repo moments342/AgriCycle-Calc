@@ -1,11 +1,11 @@
-import { useId, useState } from "react";
-import { AjudaContextual } from "./AjudaContextual";
+import { useState } from "react";
 import { Dialogo } from "./Organizacao";
 import { trabalhoApi, type ComparacaoContexto, type Inventario, type Clima, ErroTrabalho } from "./trabalhoApi";
 import { useComando } from "./useComando";
 
 const nomes: Record<string, string> = { fazenda: "Fazenda", nome: "Nome", produtor: "Produtor", areaTotal: "Área total (ha)", areaProdutiva: "Área produtiva (ha)",
-  regiao: "Região", talhoes: "Talhões", fatoresRegionais: "Fatores regionais", versaoRegional: "Referência regional", catalogos: "Catálogos", culturas: "Culturas",
+  municipio: "Município", municipioId: "Código IBGE do Município", uf: "UF", estado: "Estado", codigoUf: "Código IBGE da UF", mesorregiao: "Mesorregião", codigoMesorregiao: "Código IBGE da mesorregião", microrregiao: "Microrregião", codigoMicrorregiao: "Código IBGE da microrregião", observacao: "Observação", regiaoId: "Referência regional", versaoCatalogo: "Versão do catálogo",
+  regiao: "Referência regional", talhoes: "Talhões", fatoresRegionais: "Fatores regionais", versaoRegional: "Referência regional", catalogos: "Catálogos", culturas: "Culturas",
   fertilizantes: "Fertilizantes", dados: "Dados", versao: "Versão", fonte: "Fonte", referenciaResiduos: "Referência de resíduos", solo: "Solo", ph: "pH", precipitacao: "Precipitação", condicaoClimatica: "Condição climática", origemClima: "Origem do clima" };
 function valor(dado: unknown): string {
   if (dado == null) return "Não informado";
@@ -14,13 +14,12 @@ function valor(dado: unknown): string {
     .map(([chave, item]) => `${nomes[chave] || chave}: ${valor(item)}`).join(" · ");
   return String(dado);
 }
-export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir, onAdotado }: {
-  token: string; revisaoId: string; climaAtual: Clima | null; antesDeAbrir: () => Promise<boolean>; onAdotado: (revisao: Inventario["revisao"]) => void;
+export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado }: {
+  token: string; revisaoId: string; antesDeAbrir: () => Promise<boolean>; onAdotado: (revisao: Inventario["revisao"]) => void;
 }) {
   const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState("");
   const [comparacao, setComparacao] = useState<ComparacaoContexto | null>(null), [conflito, setConflito] = useState(false);
-  const [clima, setClima] = useState<Clima | "">(climaAtual || "");
-  const climaId = useId();
+  const clima: Clima = "WARM";
   const comando = useComando();
   async function comparar() {
     setOcupado(true); setErro(""); setComparacao(null);
@@ -38,10 +37,7 @@ export function AtualizacaoContexto({ token, revisaoId, climaAtual, antesDeAbrir
     finally { setOcupado(false); }
   }
   return <>
-    <div className="mt-select-field"><div className="mt-factor-heading"><label id={climaId} htmlFor={`${climaId}-select`}>Condição climática da Revisão</label><AjudaContextual sobre="Condição climática da Revisão">É a categoria de clima das aplicações, usada para selecionar os fatores de emissão de amônia dos fertilizantes minerais: frio, temperado ou quente. Escolha a condição correspondente aos dados avaliados. A ecozona descreve o contexto ecológico e não preenche esse campo automaticamente.</AjudaContextual></div><select id={`${climaId}-select`} aria-labelledby={climaId} data-requisito-campo="condicaoClimatica" disabled={aberto} value={clima} onChange={e => { setClima(e.target.value as Clima | ""); setComparacao(null); }}>
-      <option value="">Manter condição preservada</option><option value="COOL">Frio (Cool)</option><option value="TEMPERATE">Temperado (Temperate)</option><option value="WARM">Quente (Warm)</option>
-    </select></div>
-    <p>A seleção será adotada após comparar e confirmar a atualização.</p>
+    <p>Condição climática para novos cálculos: Quente.</p>
     <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
     {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
       <p>Confira os cadastros e as referências disponíveis. A confirmação preserva o histórico e retira da prévia apenas os resultados afetados.</p>

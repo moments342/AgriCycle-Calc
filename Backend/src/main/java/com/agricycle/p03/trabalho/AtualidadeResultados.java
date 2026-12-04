@@ -26,7 +26,7 @@ class AtualidadeResultados {
                 entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
                 assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes"));
                 if ("AMONIA".equals(motor)) {
-                    copiar(contexto, assinatura, "condicaoClimatica");
+                    assinatura.put("condicaoClimatica", "WARM");
                     assinatura.set("phEfetivo", phConsumido(documento, contexto));
                 }
             }

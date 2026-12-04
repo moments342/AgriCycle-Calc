@@ -3,8 +3,8 @@ export const areasDoInventario = {
 } as const;
 export type AreaInventario = typeof areasDoInventario[keyof typeof areasDoInventario];
 export type RotaTrabalho = {
-  pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores" | "auditoria";
-  projetoId?: string; fazendaId?: string; inventarioId?: string; revisaoId?: string;
+  pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores" | "auditoria" | "novo-talhao" | "editar-talhao";
+  projetoId?: string; fazendaId?: string; inventarioId?: string; revisaoId?: string; talhaoId?: string;
   area?: AreaInventario; cicloId?: string; secao?: string; consulta?: boolean; previa?: boolean; calculoAnteriorId?: string;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,9 +32,11 @@ export function lerRotaTrabalho(hash: string): RotaTrabalho {
   if (partes[2] !== "fazendas" || !idValido(partes[3])) return { pagina: "inicio" };
   const fazendaId = partes[3];
   if (partes.length === 4) return { pagina: "fazenda", projetoId, fazendaId };
+  if (partes.length === 5 && partes[4] === "novo-talhao") return { pagina: "novo-talhao", projetoId, fazendaId };
+  if (partes.length === 6 && partes[4] === "talhoes" && idValido(partes[5])) return { pagina: "editar-talhao", projetoId, fazendaId, talhaoId: partes[5] };
   if (partes.length === 5 && partes[4] === "novo-inventario") return { pagina: "novo-inventario", projetoId, fazendaId };
   if (partes.length !== 6 || partes[4] !== "inventarios" || !idValido(partes[5])) return { pagina: "inicio" };
-  const area = Object.entries(areasDoInventario).find(([id]) => id === parametros.get("area"))?.[1] ?? "Ciclos produtivos";
+  const area = Object.entries(areasDoInventario).find(([id]) => id === parametros.get("area"))?.[1] ?? "Visão geral";
   const cicloId = ["Ciclos produtivos", "Visão geral"].includes(area) ? idValido(parametros.get("ciclo")) : undefined;
   return { pagina: "inventario", projetoId, fazendaId, inventarioId: partes[5], revisaoId: idValido(parametros.get("revisao")), area,
     cicloId, secao: cicloId ? secaoCicloValida(parametros.get("secao")) : undefined,
@@ -52,10 +54,12 @@ export function enderecoTrabalho(rota: RotaTrabalho): string {
   if (rota.pagina === "nova-fazenda") return projeto + "/nova-fazenda";
   const fazenda = `${projeto}/fazendas/${rota.fazendaId}`;
   if (rota.pagina === "fazenda") return fazenda;
+  if (rota.pagina === "novo-talhao") return fazenda + "/novo-talhao";
+  if (rota.pagina === "editar-talhao") return fazenda + "/talhoes/" + rota.talhaoId;
   if (rota.pagina === "novo-inventario") return fazenda + "/novo-inventario";
   const parametros = new URLSearchParams();
   if (rota.revisaoId) parametros.set("revisao", rota.revisaoId);
-  parametros.set("area", Object.entries(areasDoInventario).find(([, nome]) => nome === rota.area)?.[0] ?? "ciclos");
+  parametros.set("area", Object.entries(areasDoInventario).find(([, nome]) => nome === rota.area)?.[0] ?? "geral");
   if (rota.cicloId) {
     parametros.set("ciclo", rota.cicloId);
     if (rota.secao) parametros.set("secao", rota.secao);

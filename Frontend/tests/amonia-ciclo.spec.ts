@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { personalizarPh } from "./percurso";
@@ -18,12 +19,13 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Adicionar Fazenda", exact: true }).click();
   await page.getByLabel("Nome da Fazenda", { exact: true }).fill("Fazenda da Amônia");
   await page.getByLabel("Área total (ha)", { exact: true }).fill("10"); await page.getByLabel("Área produtiva (ha)", { exact: true }).fill("10");
-  await page.getByLabel("Região", { exact: true }).selectOption("UNIDADE_FEDERATIVA:Mato Grosso");
+  await page.getByLabel("Estado (UF)", { exact: true }).selectOption("MT");
+  await page.getByLabel("Município", { exact: true }).selectOption({ label: "Cuiabá / MT" });
   await page.getByRole("button", { name: "Cadastrar Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra da Amônia");
   await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31");
-  await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
+  await expect(page.getByRole("combobox", { name: "Condição climática", exact: true })).toHaveCount(0);
   await personalizarPh(page, "da Revisão");
   await page.getByLabel("pH do solo", { exact: true }).fill("7,1");
   await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
@@ -69,12 +71,12 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
   await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toBeFocused();
-  await vinhaca.getByRole("button", { name: "Voltar ao automático: teor de N", exact: true }).click();
+  await vinhaca.getByRole("button", { name: "Voltar ao valor default: teor de N", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("aplicacoes-amonia.png"), fullPage: true });
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra da Amônia", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra da Amônia");
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Amônia · Ciclo 1 · Pendente", exact: true })).toBeVisible();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
@@ -108,7 +110,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await expect(page.getByText("Cálculos ainda não disponíveis", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("previa-amonia.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.reload(); await page.getByRole("button", { name: "Abrir inventário Safra da Amônia", exact: true }).click();
+  await page.reload(); await abrirInventarioPelaFazenda(page, "Safra da Amônia");
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
   await expect(page.getByText("53,490630 kg NH₃", { exact: true })).toBeVisible();
 });

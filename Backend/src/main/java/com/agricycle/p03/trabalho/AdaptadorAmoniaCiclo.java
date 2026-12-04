@@ -15,7 +15,7 @@ import java.util.*;
 /** Adapta dados agrícolas sem executar fórmulas durante o autosave. */
 @Component
 class AdaptadorAmoniaCiclo {
-    static final String VERSAO = "documento-amonia-v5-ph-herdado";
+    static final String VERSAO = "documento-amonia-v6-clima-quente";
     private final RequisitosAmoniaCiclo requisitos;
     AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
@@ -113,9 +113,8 @@ class AdaptadorAmoniaCiclo {
         ContextoAmonia contexto = null;
         String phOrigem = "NAO_UTILIZADO";
         if (!minerais.isEmpty()) {
-            String clima = revisao.contexto().path("condicaoClimatica").asText("");
             var ph = requisitos.ph(soloTalhao, revisao);
-            contexto = new ContextoAmonia(CondicaoClimatica.valueOf(clima), new BigDecimal(ph.valor()));
+            contexto = new ContextoAmonia(CondicaoClimatica.WARM, new BigDecimal(ph.valor()));
             phOrigem = (ph.manual() ? ph.tipo() : "REGIONAL") + ": " + ph.fonte();
         }
         var entrada = new EntradaAmoniaRequest(contexto, minerais, estercos, vinhacas);

@@ -89,24 +89,24 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void calculaNitrateSemClimaENaoFabricaSnapshotsDosDependentes() throws Exception {
+    void climaOmitidoUsaQuenteEPermiteCalcularDependentes() throws Exception {
         String token = tokenUsuario("cadeia-sem-clima-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, false);
         var ciclo = ciclo(token, inventario);
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho + "/resultados", token).get(0);
-        assertThat(lote.path("snapshots")).filteredOn(this::motorNitrogenio).hasSize(1);
+        assertThat(lote.path("snapshots")).filteredOn(this::motorNitrogenio).hasSize(4);
         var nitrate = resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrate.path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
         for (String motor : List.of("NO2", "N2O_AR")) {
             var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), motor);
-            assertThat(avaliacao.path("decisao").asText()).isEqualTo("BLOQUEADO_POR_DEPENDENCIA");
-            assertThat(avaliacao.hasNonNull("snapshotId")).isFalse();
+            assertThat(avaliacao.path("decisao").asText()).isNotEqualTo("BLOQUEADO_POR_DEPENDENCIA");
+            assertThat(avaliacao.hasNonNull("snapshotId")).isTrue();
         }
         var previa = getOk("/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa", token);
-        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(1);
-        assertThat(resultadoDoMotor(previa.path("motores"), "N2O_AR").path("motivo").asText()).isNotBlank();
+        assertThat(previa.path("contribuicoes")).filteredOn(this::motorNitrogenio).hasSize(4);
+        assertThat(resultadoDoMotor(previa.path("motores"), "N2O_AR").hasNonNull("snapshotAtual")).isTrue();
     }
 
     @Test

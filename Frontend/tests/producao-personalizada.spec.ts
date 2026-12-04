@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental } from "./percurso";
@@ -38,7 +39,7 @@ test("ajuda abre com hover demorado, mantém o balão legível e alinha o ícone
   const f = await preparar(request);
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra produção", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra produção");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Produção e carbono");
@@ -99,7 +100,7 @@ test("produção automática recupera ajustes, preserva vazio na recarga e ofere
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   async function abrir() {
-    await page.getByRole("button", { name: "Abrir inventário Safra produção", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Safra produção");
     await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
     await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
     await selecionarGrupoAmbiental(page, "Produção e carbono");
@@ -121,7 +122,7 @@ test("produção automática recupera ajustes, preserva vazio na recarga e ofere
   await seca.fill(""); await expect(seca).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.reload(); await abrir(); await expect(seca).toHaveValue(""); await expect(modo).toBeChecked();
-  await fatores.getByRole("button", { name: "Voltar ao automático: matéria seca", exact: true }).click();
+  await fatores.getByRole("button", { name: "Voltar ao valor default: matéria seca", exact: true }).click();
   await expect(seca).toHaveCount(0); await expect(fatores.getByLabel("Fração de carbono da matéria seca", { exact: true })).toHaveValue("0,4");
   await fatores.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check(); await expect(seca).toHaveValue("");
   await seca.fill("50"); await modo.uncheck(); await expect(seca).toHaveCount(0); await modo.check(); await expect(seca).toHaveValue("50");
@@ -141,7 +142,7 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
   await page.goto("/");
   async function abrir() {
-    await page.getByRole("button", { name: "Abrir inventário Safra produção", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Safra produção");
     await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
     await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Produção e carbono");
   }
@@ -183,7 +184,7 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
 test("documento11 legado atualiza família produção explicitamente preservando pH e fontes", async ({ page, request }) => {
   const f = await preparar(request, "maize", true);
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token); await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra produção", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra produção");
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();

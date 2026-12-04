@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -33,7 +34,7 @@ test("reabre, exclui da prévia, corrige e recupera resultados preservando o his
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Correções", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Correções");
   await page.getByRole("button", { name: "Reabrir Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar reabertura", exact: true }).click();
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
@@ -65,7 +66,7 @@ test("compara contexto, rejeita confirmação concorrente e adota a comparação
   }
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Correções", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Correções");
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(page.getByRole("button", { name: "Comparar contexto", exact: true })).toBeVisible();
   await renomear("Fazenda atualizada");

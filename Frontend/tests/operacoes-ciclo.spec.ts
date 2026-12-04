@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { conferirAjudasAlinhadas } from "./ajudas-layout";
@@ -27,7 +28,7 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra das operações", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra das operações");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Milho com operações");
   await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
@@ -335,12 +336,12 @@ test("dias personalizados mantêm pendência, backup, retorno ao automático e a
   await expect(page.locator('[data-calculo="OPERACOES_AGRICOLAS"]')).toContainText("Requisitos pendentes");
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Abrir inventário Safra das operações", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra das operações");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Operações e combustíveis", exact: true }).click();
   await expect(modo).toBeChecked(); await expect(cultura.getByLabel("Dias informados", { exact: true })).toHaveValue("");
-  await cultura.getByRole("button", { name: "Voltar ao automático — dias informados", exact: true }).click();
+  await cultura.getByRole("button", { name: "Voltar ao valor default — dias informados", exact: true }).click();
   await expect(cultura).toContainText("Dias automáticos: 125 dias");
   await cultura.getByRole("checkbox", { name: "Personalizar dias padrão", exact: true }).check();
   await cultura.getByLabel("Dias padrão", { exact: true }).fill("80");

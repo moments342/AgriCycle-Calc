@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -40,7 +41,7 @@ async function preparar(request: APIRequestContext, territorial = false) {
 }
 async function entrar(page: Page, token: string) { await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token); await page.goto("/"); }
 async function abrir(page: Page, consulta = false, nome = "Safra 66") {
-  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${nome}`);
   await page.getByRole("button", { name: `${consulta ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
 }
 async function conferirAjuda(page: Page, nome: string) {
@@ -131,7 +132,7 @@ test("ajudas úteis e referências expansíveis são consultadas sem mutação",
   await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre consulta dos cálculos do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click(); await conferirAjuda(page, "preparação salva"); await conferirAjuda(page, "contexto ambiental preservado"); const fatoresRegionais = page.getByText("Ver fatores regionais PestLCI", { exact: true }); await fatoresRegionais.press("Enter"); await expect(fatoresRegionais.locator("..").getByText("Solo agrícola:", { exact: false })).toBeVisible(); await fatoresRegionais.press("Space"); await page.getByRole("button", { name: "Resultados", exact: true }).click();
+  await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click(); await conferirAjuda(page, "preparação salva"); await conferirAjuda(page, "contexto ambiental preservado"); await expect(page.getByText("Ver fatores regionais PestLCI", { exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await conferirAjuda(page, "resultados da Revisão"); await conferirAjuda(page, "contribuições consolidadas");
   expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("previa-ajuda.png"), fullPage: true });
@@ -151,13 +152,13 @@ test("pH necessário fica separado do backup e não ativa o modo ao preencher", 
     }
     await route.fulfill({ response, json: body });
   });
-  await entrar(page, f.token); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
+  await entrar(page, f.token); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true }), campo = fatores.getByLabel("pH do solo", { exact: true });
   await expect(campo).toHaveValue(""); await expect(campo).toHaveAttribute("aria-invalid", "true"); await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");
   await campo.fill("7,1"); await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click(); await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
   const saved = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json();
   expect(saved.contexto.solo.ph).toBe("6.7"); expect(saved.contexto.solo.phNecessario).toBe("7.1"); expect(saved.contexto.solo.personalizacao.ativo).toBe(false); expect(saved.contexto.solo.fonte).toBe("Laudo antigo");
-  restaurada = true; await page.reload(); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
+  restaurada = true; await page.reload(); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(campo).toHaveCount(0); await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false"); expect(await f.resultados()).toEqual([]);
 });
 
@@ -169,7 +170,7 @@ test("pH necessário do Talhão permanece visível ao herdar outro necessário d
     for (const item of Array.isArray(body) ? body : [body]) { if (item.id === f.inventario.id && item.revisao) delete item.revisao.contexto.fatoresRegionais.soilPh; if (item.id === f.inventario.revisao.id && item.contexto) delete item.contexto.fatoresRegionais.soilPh; }
     await route.fulfill({ response, json: body });
   });
-  await entrar(page, f.token); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
+  await entrar(page, f.token); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   const talhao = page.getByRole("region", { name: "Fatores do Talhão Norte", exact: true }); await expect(talhao.getByLabel("pH do solo em Norte", { exact: true })).toHaveValue("8");
   await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click();
@@ -181,11 +182,11 @@ test("pH necessário do Talhão permanece visível ao herdar outro necessário d
 for (const territorial of [false, true]) test(`novo Inventário ${territorial ? "com" : "sem"} Talhões retoma conclui finaliza e copia sem citações`, async ({ request, page }, info) => {
   test.setTimeout(120_000);
   const f = await preparar(request, territorial); await entrar(page, f.token);
-  await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click(); await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click(); await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await conferirAjuda(page, "preparação do Inventário"); await conferirAjuda(page, "organização territorial do Inventário");
   await conferirAjudasAlinhadas(page);
-  await page.getByLabel("Nome do inventário", { exact: true }).fill("Novo 66"); await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31"); await page.getByLabel("Condição climática", { exact: true }).selectOption("WARM");
-  if (territorial) { await page.getByRole("radio", { name: "Com Talhões", exact: true }).check(); await page.getByRole("checkbox", { name: "Norte · 5 ha", exact: true }).check(); await page.getByRole("checkbox", { name: "Sul · 5 ha", exact: true }).check(); }
+  await page.getByLabel("Nome do inventário", { exact: true }).fill("Novo 66"); await page.getByLabel("Data inicial", { exact: true }).fill("2026-01-01"); await page.getByLabel("Data final", { exact: true }).fill("2026-12-31"); await expect(page.getByRole("combobox", { name: "Condição climática", exact: true })).toHaveCount(0);
+  if (territorial) { await page.getByRole("radio", { name: "Por Talhão", exact: true }).check(); await page.getByRole("checkbox", { name: "Norte · 5 ha", exact: true }).check(); await page.getByRole("checkbox", { name: "Sul · 5 ha", exact: true }).check(); }
   const criada = page.waitForResponse(r => r.url().endsWith(`/fazendas/${f.fazenda.id}/inventarios`) && r.request().method() === "POST"); await page.getByRole("button", { name: "Criar inventário", exact: true }).click(); const novo = await (await criada).json();
   const iniciado = page.waitForResponse(r => r.url().endsWith(`/revisoes/${novo.revisao.id}/ciclos`) && r.request().method() === "POST"); await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click(); const ciclo = await (await iniciado).json();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Milho anual sem citações"); await page.getByLabel("Cultura", { exact: true }).selectOption("maize"); await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01"); await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-12-31"); await page.getByLabel("Área do Ciclo", { exact: true }).fill("2"); await page.getByLabel("Produção colhida", { exact: true }).fill("6");
@@ -195,7 +196,7 @@ for (const territorial of [false, true]) test(`novo Inventário ${territorial ? 
   // Os demais dados agrícolas são uma fixture pública explícita, sem fontes bibliográficas.
   const documento = { ...atual.documento, ...structuredClone(completo), ...(territorial ? { talhaoIds: f.fazenda.talhoes.map((t: { id: string }) => t.id), areasTalhoes: f.fazenda.talhoes.map((t: { id: string }) => ({ talhaoId: t.id, area: medida("1", "ha") })) } : {}) };
   const salvo = await request.put(`${backend}${path}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(salvo.ok(), await salvo.text()).toBeTruthy(); const documentoPersistido = (await salvo.json()).documento;
-  await page.reload(); await page.getByRole("button", { name: "Abrir inventário Novo 66", exact: true }).click(); await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await conferirAjuda(page, "produção total colhida");
+  await page.reload(); await abrirInventarioPelaFazenda(page, "Novo 66"); await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await conferirAjuda(page, "produção total colhida");
   if (territorial) await conferirAjuda(page, "áreas dos Talhões");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Insumos agrícolas", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Parâmetros ambientais", exact: true })).toHaveCount(0);
@@ -247,23 +248,23 @@ test("rascunho migrado guarda citações antigas e ajustes mistos até finaliza�
   doc.etapas[0].solo.ph = "7.1"; doc.etapas[0].solo.fonte = "Laudo histórico da Etapa";
   const path = `/api/trabalho/ciclos/${ciclo.id}`;
   const save = await request.put(`${backend}${path}/documento`, { headers: f.headers, data: { documento: doc, sessaoEdicao: randomUUID(), versaoEsperada: 1, chaveIdempotente: randomUUID() } }); expect(save.ok(), await save.text()).toBeTruthy();
-  await entrar(page, f.token); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Consultar Ciclo 2", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await entrar(page, f.token); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Consultar Ciclo 2", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Atualizar documento Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click(); await expect(page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true })).toBeVisible();
   const migrado = await (await request.get(`${backend}${path}`, { headers: f.headers })).json(); expect(migrado.documento.etapas[0].solo.ph).toBe("7.1"); expect(migrado.documento.etapas[0].solo.fonte).toBe("Laudo histórico da Etapa"); expect(migrado.documento.contextoAmbiental.personalizacaoNitrogenio.ativo).toBe(true); expect(migrado.documento.contextoAmbiental.fracaoAreaRenovadaAnualmente.valor).toBe("");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Resíduos e solo"); await selecionarParametroAmbiental(page, "fracaoAreaRenovadaAnualmente");
-  const renovacao = page.getByRole("region", { name: "Renovação anual", exact: true }); await expect(renovacao.getByLabel("Fração da área renovada por ano", { exact: true })).toHaveAttribute("aria-invalid", "true"); await renovacao.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
+  const renovacao = page.getByRole("region", { name: "Renovação anual", exact: true }); await expect(renovacao.getByLabel("Fração da área renovada por ano", { exact: true })).toHaveAttribute("aria-invalid", "true"); await renovacao.getByRole("button", { name: "Voltar ao valor default", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await expect(page.getByRole("region", { name: "Fatores da etapa", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "pH utilizado nos insumos", exact: true })).toBeVisible();
-  await page.reload(); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await page.reload(); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true }).click(); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const legadoPh = await (await request.get(`${backend}${path}`, { headers: f.headers })).json();
   expect(legadoPh.documento.etapas[0].solo.ph).toBe("7.1");
   expect(legadoPh.documento.etapas[0].solo.fonte).toBe("Laudo histórico da Etapa");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  await page.reload(); await page.getByRole("button", { name: `Abrir inventário ${f.inventario.nome}`, exact: true }).click(); await executarAcaoInventario(page, "Conferir finalização"); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
+  await page.reload(); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await executarAcaoInventario(page, "Conferir finalização"); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   const oficial = await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`, { headers: f.headers })).json(); await executarAcaoInventario(page, "Corrigir inventário"); await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click(); await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible(); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await page.getByLabel("Condição climática da Revisão", { exact: true }).selectOption("TEMPERATE"); await page.getByRole("button", { name: "Comparar contexto", exact: true }).click(); await expect(page.getByRole("dialog")).toContainText("Disponível para adoção"); await page.getByRole("button", { name: "Confirmar atualização", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
-  const adotado = await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}`, { headers: f.headers })).json(); expect(adotado.revisao.contexto.condicaoClimatica).toBe("TEMPERATE"); expect(adotado.revisao.contexto.catalogos).toEqual(oficial.revisao.contexto.catalogos); expect(await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`, { headers: f.headers })).json()).toEqual(oficial);
+  await expect(page.getByRole("combobox", { name: /Condição climática/ })).toHaveCount(0); await page.getByRole("button", { name: "Comparar contexto", exact: true }).click(); await expect(page.getByRole("dialog")).toContainText("O contexto já está atualizado."); await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  const adotado = await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}`, { headers: f.headers })).json(); expect(adotado.revisao.contexto.condicaoClimatica).toBe("WARM"); expect(adotado.revisao.contexto.catalogos).toEqual(oficial.revisao.contexto.catalogos); expect(await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`, { headers: f.headers })).json()).toEqual(oficial);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("migrado-adocao-explicita.png"), fullPage: true });
 });

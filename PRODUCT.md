@@ -36,7 +36,7 @@ A rastreabilidade liga dados informados, conversões, referências, versões de 
 
 O uso principal confirmado é em **computador, para organizar e revisar dados coletados**. A interface web também possui adaptações para telas menores; isso não estabelece o celular em campo como experiência principal nem comprova funcionamento offline. Persistência e cálculo dependem da comunicação com o backend.
 
-O percurso começa em **Meu trabalho**, passa pelo Projeto e pela Fazenda e chega ao Inventário e à sua Revisão. O Assistente prepara período, modo territorial e contexto, cria Ciclos e preenche progressivamente os dados. Cada Ciclo reúne quatro partes: **Perfil produtivo**, **Insumos agrícolas**, **Parâmetros ambientais** e **Revisão e conclusão**.
+O percurso começa em **Meus projetos**, passa pelo Projeto e pela Fazenda e chega ao Inventário e à sua Revisão. O Assistente prepara período, modo territorial e contexto, cria Ciclos e preenche progressivamente os dados. Cada Ciclo reúne quatro partes: **Perfil produtivo**, **Insumos agrícolas**, **Parâmetros ambientais** e **Revisão e conclusão**.
 
 O rascunho salva automaticamente os dados, inclusive incompletos ou inconsistentes, e preserva o ponto de retomada. O usuário precisa distinguir salvamento em andamento, confirmação do servidor, pendências e falhas de comunicação. Conflitos entre edições exigem reconciliação explícita.
 
@@ -44,7 +44,9 @@ O rascunho salva automaticamente os dados, inclusive incompletos ou inconsistent
 
 Informações técnicas podem vir de catálogos congelados, referências metodológicas ou entradas manuais sem citação bibliográfica. Referências automáticas e fontes textuais antigas permanecem consultáveis em detalhe secundário; a origem manual, o escopo e a autoria seguem os registros existentes. Origem territorial, classificação de CO₂ fóssil, modelo, unidade, base e período continuam escolhas reais quando exigidos. Células e fórmulas da planilha pertencem à pesquisa e à rastreabilidade técnica; não devem se tornar instruções comuns de preenchimento para o usuário final.
 
-Referências válidas são automáticas, inclusive as de erosão, sem confirmação regional adicional. **Usar fatores personalizados** controla cada bloco e escopo; ativar sem selecionar ajustes mantém as referências. Desligar guarda números, unidades e seleção; reativar recupera esse estado. Ajuste ativo vazio permanece pendente até o preenchimento ou **Voltar ao automático** no campo. Dados necessários sem referência ficam acessíveis mesmo com o bloco desligado e não são supridos por backups inativos. Zero mantém a regra específica de cada campo.
+Referências válidas são automáticas, inclusive as de erosão, sem confirmação regional adicional. **Usar fatores personalizados** controla cada bloco e escopo; ativar sem selecionar ajustes mantém as referências. Desligar guarda números, unidades e seleção; reativar recupera esse estado. Ajuste ativo vazio permanece pendente até o preenchimento ou **Voltar ao valor default** no campo. Dados necessários sem referência ficam acessíveis mesmo com o bloco desligado e não são supridos por backups inativos. Zero mantém a regra específica de cada campo.
+
+A condição climática é fixa como **Quente** em novos cadastros e cálculos, sem opção de escolha, conforme decisão do usuário em 01/12/2026. Resultados históricos emitidos permanecem preservados. A criação e a abertura do Inventário mostram primeiro a Visão geral e seus Talhões; a retomada de um Ciclo conserva sua posição de preenchimento.
 
 ## Capabilities and Constraints
 
@@ -53,7 +55,7 @@ Referências válidas são automáticas, inclusive as de erosão, sem confirmaç
 | Termo | Significado a preservar |
 | --- | --- |
 | Projeto | Pasta organizacional de Fazendas de um Assistente técnico. Não consolida dados agrícolas entre Fazendas. |
-| Fazenda | Unidade agrícola autônoma, com áreas e Região fatorial. Seus Inventários permanecem isolados dos de outras Fazendas. |
+| Fazenda | Unidade agrícola autônoma, com áreas e Município escolhido por UF e nome. A mesorregião correspondente fornece os fatores ambientais. Seus Inventários permanecem isolados dos de outras Fazendas. |
 | Inventário | Identidade estável de uma avaliação de uma única Fazenda. Avaliações com períodos sobrepostos podem coexistir independentemente. |
 | Revisão | Versão do Inventário que conserva o contexto cadastral, os catálogos e as referências utilizados. O rascunho ativo e o resultado oficial são distintos. |
 | Ciclo produtivo | Unidade de produção de uma cultura em um período contido no Inventário. Pertence à Revisão e pode ocupar vários Talhões. Outra cultura exige outro Ciclo. |
@@ -71,7 +73,7 @@ Referências válidas são automáticas, inclusive as de erosão, sem confirmaç
 - PestLCI com resultados externos informados manualmente e sua proveniência.
 - Operações e combustíveis e Resíduos sólidos estão congelados por decisão de produto. Seus campos, requisitos, execuções e contribuições ficam fora do percurso e da prévia atuais, inclusive quando existem dados antigos. Os documentos, lotes e resultados históricos são preservados para consulta.
 - Consulta opcional **Cálculos deste Ciclo**, baseada no documento salvo, com orientação das famílias de nitrogênio, carbono, queima, fósforo/metais e PestLCI. Documento legado e histórico preservado continuam identificados conforme sua cobertura. Consultar requisitos não executa motores.
-- **Cálculos anteriores** preserva o percurso P0.3 e seus resultados. Novas execuções avulsas admitidas nesse percurso não criam Ciclos, não entram na prévia do Inventário e não geram resultado oficial.
+- **Projetos cadastrados**, rótulo solicitado para a navegação de Cálculos anteriores, preserva o percurso P0.3 e seus resultados. Novas execuções avulsas admitidas nesse percurso não criam Ciclos, não entram na prévia do Inventário e não geram resultado oficial.
 
 ### Restrições que futuras interfaces devem respeitar
 

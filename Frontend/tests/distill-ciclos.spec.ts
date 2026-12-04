@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirGruposAmbientais, selecionarParametroAmbiental } from "./percurso";
@@ -48,7 +49,7 @@ async function preparar(request: APIRequestContext, page: Page, territorial = fa
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Teste numérico", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Teste numérico");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   return { ler, ids, ciclo, headers, inventario };
@@ -83,7 +84,7 @@ for (const territorial of [false, true]) {
     expect((await response.json()).pontoRetomada.subsecao).toBe("PARAMETROS:SOLO");
     await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
     await page.reload();
-    await page.getByRole("button", { name: "Abrir inventário Teste numérico", exact: true }).click();
+    await abrirInventarioPelaFazenda(page, "Teste numérico");
     await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
     await abrirGruposAmbientais(page);
     await expect(indice.getByRole("button", { name: "Resíduos e solo", exact: true })).toHaveAttribute("aria-current", "step");

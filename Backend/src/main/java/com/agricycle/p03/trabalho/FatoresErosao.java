@@ -61,7 +61,7 @@ final class FatoresErosao {
         String situacao = "DISPONIVEL", motivo = manual ? "Ajuste ativo, inclusive zero." : "Referência congelada adotada automaticamente.";
         if (valor == null || valor.isBlank()) {
             situacao = "AUSENTE"; valor = "";
-            motivo = manual ? "Informe o número de " + c.rotulo() + " ou use Voltar ao automático." : "Referência de " + c.rotulo() + " indisponível. Informe o dado necessário.";
+            motivo = manual ? "Informe o número de " + c.rotulo() + " ou use Voltar ao valor default." : "Referência de " + c.rotulo() + " indisponível. Informe o dado necessário.";
         } else try {
             var numero = manual ? AdaptadorErosaoCiclo.decimal(medida, c.rotulo()) : new BigDecimal(valor);
             if (numero.signum() < 0 || c.fracao() && numero.compareTo(BigDecimal.ONE) > 0 || manual && numero.scale() > medida.escala() || !c.unidade().equals(unidade)) throw new IllegalArgumentException();

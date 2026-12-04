@@ -641,7 +641,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             verificarDecimalFaixa(pendencias, campo + ".fracaoArea", linha.fracaoArea(), BigDecimal.ZERO, BigDecimal.ONE, true);
             var dias = FatoresOperacoes.dias(linha);
             if (dias.manual()) {
-                if (!valorPreenchido(dias.valor())) pendencias.add(new Pendencia(campo + "." + dias.campo(), "Informe os dias do ajuste ativo ou use Voltar ao automático."));
+                if (!valorPreenchido(dias.valor())) pendencias.add(new Pendencia(campo + "." + dias.campo(), "Informe os dias do ajuste ativo ou use Voltar ao valor default."));
                 else verificarNaoNegativo(pendencias, campo + "." + dias.campo(), dias.valor());
             }
             if (linha.tratamento() == null) pendencias.add(new Pendencia(campo + ".tratamento", "Escolha como esta cultura participa da distribuição da carga entre as culturas."));

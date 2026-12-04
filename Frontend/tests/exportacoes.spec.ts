@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir } from "node:fs/promises";
@@ -16,7 +17,7 @@ test("Administrador consulta resultados e Revisões, baixa entregas e deixa audi
   await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
   await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${nome}`);
   await executarAcaoInventario(page, "Histórico de Revisões");
   await page.getByRole("button", { name: "Consultar Revisão 1", exact: true }).click();
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
@@ -60,7 +61,7 @@ async function preparar(request: APIRequestContext, nome = "Safra Revisões") {
 async function entrar(page: Page, email: string) {
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir inventário Safra Revisões", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra Revisões");
 }
 async function get(request: APIRequestContext, path: string, token: string) {
   const r = await request.get(`${backend}${path}`, { headers: { Authorization: `Bearer ${token}` } });

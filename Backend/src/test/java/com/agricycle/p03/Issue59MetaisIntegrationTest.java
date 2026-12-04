@@ -147,10 +147,16 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(revisaoPath + "/resultado-finalizado", caso.token())).isEqualTo(oficial);
         assertThat(getOk(revisaoPath, caso.token()).path("contexto")).isEqualTo(revisao.path("contexto"));
         String copiaPath = "/api/trabalho/revisoes/" + copia.at("/revisao/id").asText();
+        String fazendaPath = "/api/trabalho/fazendas/" + copia.at("/revisao/contexto/fazenda/id").asText();
+        var fazenda = getOk(fazendaPath, caso.token());
+        putOk(fazendaPath, caso.token(), Map.of("nome", fazenda.path("nome").asText() + " atualizada",
+                "areaTotal", fazenda.path("areaTotal").asText(), "areaProdutiva", fazenda.path("areaProdutiva").asText(),
+                "versaoEsperada", fazenda.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var comparacao = getOk(copiaPath + "/atualizacoes-contexto?condicaoClimatica=COOL", caso.token());
         var adotada = postOk(copiaPath + "/atualizacoes-contexto", caso.token(), Map.of("comparacao", comparacao.path("comparacao").asText(),
                 "versaoEsperada", comparacao.path("versaoEsperada").asLong(), "condicaoClimatica", "COOL", "chaveIdempotente", UUID.randomUUID()));
         assertThat(adotada.at("/contexto/catalogos")).isEqualTo(comparacao.at("/proposto/catalogos"));
+        assertThat(adotada.at("/contexto/condicaoClimatica").asText()).isEqualTo("WARM");
         var aposContexto = getOk("/api/trabalho/ciclos/" + copiado.path("id").asText(), caso.token());
         assertThat(aposContexto.path("documento")).isEqualTo(copiado.path("documento"));
         assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();

@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { preparar, backend } from "./insumos-fixture";
@@ -61,7 +62,7 @@ test("Administrador supervisiona dados e auditoria sem comandos agrícolas", asy
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Contas de acesso", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Novo projeto", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${nome}`);
   await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
   await expect(page.getByText("Supervisão administrativa · somente leitura. O trabalho permanece sob responsabilidade do Assistente técnico.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toHaveCount(0);

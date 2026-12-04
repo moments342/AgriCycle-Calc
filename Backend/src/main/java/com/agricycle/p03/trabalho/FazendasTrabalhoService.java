@@ -23,12 +23,14 @@ public class FazendasTrabalhoService {
     private final TrabalhoService projetos;
     private final ComandosTrabalho comandos;
     private final CatalogoRegioes regioes;
+    private final CatalogoMunicipios municipios;
 
-    public FazendasTrabalhoService(JdbcTemplate jdbc, TrabalhoService projetos, ComandosTrabalho comandos, CatalogoRegioes regioes) {
+    public FazendasTrabalhoService(JdbcTemplate jdbc, TrabalhoService projetos, ComandosTrabalho comandos, CatalogoRegioes regioes, CatalogoMunicipios municipios) {
         this.jdbc = jdbc;
         this.projetos = projetos;
         this.comandos = comandos;
         this.regioes = regioes;
+        this.municipios = municipios;
     }
 
     @Transactional(readOnly = true)
@@ -51,7 +53,13 @@ public class FazendasTrabalhoService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_FAZENDA/" + projetoId, comando, Fazenda.class, () -> {
             TrabalhoService.Projeto projeto = projetos.projeto(usuario, projetoId);
             projetos.exigirEditavel(projeto, comando.versaoEsperada());
-            CatalogoRegioes.Regiao regiao = regioes.exigir(comando.regiaoId());
+            // regiaoId mantém compatibilidade com os clientes anteriores. O formulário atual envia municipioId.
+            CatalogoMunicipios.Municipio municipio = comando.municipioId() == null ? null : municipios.exigir(comando.municipioId());
+            if (municipio == null && (comando.regiaoId() == null || comando.regiaoId().isBlank()))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Escolha um Município do catálogo.");
+            CatalogoRegioes.Regiao regiao = regioes.exigir(municipio == null ? comando.regiaoId() : municipio.regiaoId());
+            if (municipio != null && comando.regiaoId() != null && !comando.regiaoId().equals(regiao.id()))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A referência regional deve corresponder ao Município escolhido.");
             validarCadastro(projetoId, comando);
             String nome = comando.nome().strip();
             String produtor = comando.produtor() == null || comando.produtor().isBlank() ? null : comando.produtor().strip();
@@ -59,10 +67,10 @@ public class FazendasTrabalhoService {
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             jdbc.update("""
                     insert into fazendas_trabalho (id, projeto_id, nome, nome_ativo, produtor, area_total, area_produtiva,
-                        regiao_id, arquivado, versao, criado_em, atualizado_em)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, false, 1, ?, ?)
+                        regiao_id, municipio_id, arquivado, versao, criado_em, atualizado_em)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, false, 1, ?, ?)
                     """, id, projetoId, nome, nome.toLowerCase(Locale.ROOT), produtor, comando.areaTotal(), comando.areaProdutiva(),
-                    regiao.id(), agora, agora);
+                    regiao.id(), municipio == null ? null : municipio.id(), agora, agora);
             List<Talhao> talhoes = new ArrayList<>();
             for (var entrada : comando.talhoes()) {
                 UUID talhaoId = UUID.randomUUID();
@@ -74,11 +82,35 @@ public class FazendasTrabalhoService {
                 talhoes.add(new Talhao(talhaoId, id, nomeTalhao, entrada.area().setScale(6).toPlainString(), 1));
             }
             Fazenda criada = new Fazenda(id, projetoId, nome, produtor, comando.areaTotal().setScale(6).toPlainString(),
-                    comando.areaProdutiva().setScale(6).toPlainString(), regiao, false, 1, List.copyOf(talhoes), false);
+                    comando.areaProdutiva().setScale(6).toPlainString(), regiao, false, 1, List.copyOf(talhoes), false, municipio);
             projetos.registrarCriacaoFazenda(projeto);
             comandos.auditar(id, "CRIAR_FAZENDA", usuario.id(), 0, 1, criada);
             comandos.auditar(projetoId, "ADICIONAR_FAZENDA", usuario.id(), projeto.versao(), projeto.versao() + 1, Map.of("fazendaId", id));
             return criada;
+        });
+    }
+
+    @Transactional
+    public Fazenda editar(UsuarioAutenticado usuario, UUID id, TrabalhoController.EditarFazenda comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "EDITAR_FAZENDA/" + id, comando, Fazenda.class, () -> {
+            Fazenda atual = obter(usuario, id);
+            exigirEditavel(atual, comando.versaoEsperada());
+            String nome = comando.nome().strip();
+            exigirNomeDisponivel(atual.projetoId(), nome, id);
+            if (comando.areaProdutiva().compareTo(comando.areaTotal()) > 0)
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A área produtiva não pode superar a área total da Fazenda.");
+            BigDecimal soma = atual.talhoes().stream().map(t -> new BigDecimal(t.area())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (soma.compareTo(comando.areaProdutiva()) > 0)
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A área produtiva não pode ser menor que a soma das áreas dos Talhões cadastrados.");
+            var municipio = comando.municipioId() == null ? atual.municipio() : municipios.exigir(comando.municipioId());
+            String regiao = municipio == null ? atual.regiao().id() : municipio.regiaoId();
+            String produtor = comando.produtor() == null || comando.produtor().isBlank() ? null : comando.produtor().strip();
+            jdbc.update("update fazendas_trabalho set nome = ?, nome_ativo = ?, produtor = ?, area_total = ?, area_produtiva = ?, municipio_id = ?, regiao_id = ?, versao = versao + 1, atualizado_em = ? where id = ?",
+                    nome, nome.toLowerCase(Locale.ROOT), produtor, comando.areaTotal(), comando.areaProdutiva(),
+                    municipio == null ? null : municipio.id(), regiao, OffsetDateTime.now(ZoneOffset.UTC), id);
+            Fazenda resultado = ler(id);
+            comandos.auditar(id, "EDITAR_FAZENDA", usuario.id(), atual.versao(), resultado.versao(), Map.of("antes", atual, "depois", resultado));
+            return resultado;
         });
     }
 
@@ -158,16 +190,19 @@ public class FazendasTrabalhoService {
         var encontrados = jdbc.query("select f.*, (f.arquivado or p.arquivado or u.status <> 'ATIVO' or u.papel <> 'USUARIO' or u.senha_temporaria) as bloqueado_para_edicao from fazendas_trabalho f join projetos p on p.id = f.projeto_id join usuarios u on u.id = p.responsavel_id where f.id = ?", (rs, linha) -> new Fazenda(
                 rs.getObject("id", UUID.class), rs.getObject("projeto_id", UUID.class), rs.getString("nome"), rs.getString("produtor"),
                 rs.getBigDecimal("area_total").toPlainString(), rs.getBigDecimal("area_produtiva").toPlainString(),
-                regioes.exigir(rs.getString("regiao_id")), rs.getBoolean("arquivado"), rs.getLong("versao"), List.of(), rs.getBoolean("bloqueado_para_edicao")), id);
+                regioes.exigir(rs.getString("regiao_id")), rs.getBoolean("arquivado"), rs.getLong("versao"), List.of(), rs.getBoolean("bloqueado_para_edicao"),
+                rs.getString("municipio_id") == null ? null : municipios.exigir(rs.getString("municipio_id"))), id);
         if (encontrados.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Não encontramos esta Fazenda. Volte à lista e confira o cadastro.");
         Fazenda fazenda = encontrados.get(0);
         List<Talhao> talhoes = jdbc.query("select * from talhoes_trabalho where fazenda_id = ? order by ordem", (rs, linha) -> new Talhao(
                 rs.getObject("id", UUID.class), id, rs.getString("nome"), rs.getBigDecimal("area").toPlainString(), rs.getLong("versao")), id);
         return new Fazenda(id, fazenda.projetoId(), fazenda.nome(), fazenda.produtor(), fazenda.areaTotal(), fazenda.areaProdutiva(),
-                fazenda.regiao(), fazenda.arquivado(), fazenda.versao(), talhoes, fazenda.bloqueadoParaEdicao());
+                fazenda.regiao(), fazenda.arquivado(), fazenda.versao(), talhoes, fazenda.bloqueadoParaEdicao(), fazenda.municipio());
     }
 
     public record Talhao(UUID id, UUID fazendaId, String nome, String area, long versao) { }
     public record Fazenda(UUID id, UUID projetoId, String nome, String produtor, String areaTotal, String areaProdutiva,
-                          CatalogoRegioes.Regiao regiao, boolean arquivado, long versao, List<Talhao> talhoes, boolean bloqueadoParaEdicao) { }
+                          CatalogoRegioes.Regiao regiao, boolean arquivado, long versao, List<Talhao> talhoes, boolean bloqueadoParaEdicao,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          CatalogoMunicipios.Municipio municipio) { }
 }

@@ -32,7 +32,6 @@ import {
 } from "./pesticidasPestLciIntake";
 import type {
   AmoniaIntake,
-  CondicaoClimatica,
   GrupoAnimal,
   GrupoFertilizante,
   TipoManure,
@@ -69,11 +68,6 @@ import type { CadastroEmissao, Fazenda, Talhao, TipoCalculoEmissao } from "./typ
 
 type SelectOption<T extends string> = { value: T; label: string };
 
-const CONDICOES_CLIMATICAS: SelectOption<CondicaoClimatica>[] = [
-  { value: "COOL", label: "Frio" },
-  { value: "TEMPERATE", label: "Temperado" },
-  { value: "WARM", label: "Quente" },
-];
 
 const GRUPOS_FERTILIZANTE: SelectOption<GrupoFertilizante>[] = [
   { value: "UREA", label: "Ureia" },
@@ -300,20 +294,7 @@ function renderAmoniaForm(intake: AmoniaIntake, setIntake: React.Dispatch<SetSta
   return (
     <>
           <div className="question-grid">
-            <label>
-              <span>Condicao climatica</span>
-              <select
-                value={intake.contexto.condicaoClimatica}
-                onChange={(event) =>
-                  setIntake((state) => ({
-                    ...state,
-                    contexto: { ...state.contexto, condicaoClimatica: event.target.value as CondicaoClimatica },
-                  }))
-                }
-              >
-                {CONDICOES_CLIMATICAS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
+            <p>Condição climática: Quente.</p>
             <NumberInput
               label="pH do solo"
               value={intake.contexto.phSolo}

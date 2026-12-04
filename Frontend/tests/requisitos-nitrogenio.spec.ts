@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -69,7 +70,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await post(request, `/api/trabalho/ciclos/${ciclo.id}/migracao`, { versaoEsperada: 2, chaveIdempotente: randomUUID() }, token);
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
@@ -149,7 +150,7 @@ test("N total do esterco tem preenchimento próprio sem citação e referência 
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const nitrato = page.getByRole("article", { name: "Lixiviação de nitrato", exact: true });

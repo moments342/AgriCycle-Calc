@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -26,7 +27,7 @@ async function preparar(request: APIRequestContext, page: Page, comTalhoes = fal
     talhaoIds: fazenda.talhoes.map((t: { id: string }) => t.id), condicaoClimatica: clima ? "WARM" : null, solo: { ph: "7.1", fonte: "Laudo do cenário de teste" }, versaoEsperada: 1 });
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
-  await page.getByRole("button", { name: `Abrir inventário ${inv.nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, `${inv.nome}`);
   await expect(page.getByRole("heading", { name: inv.nome, exact: true })).toBeVisible();
   return { headers, inv, fazenda, email, post };
 }

@@ -11,6 +11,23 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RelatorioPdfTest {
+    @Test void exibeMunicipioDoContextoCongeladoEPreservaLocalizacaoLegada() throws Exception {
+        var json = new ObjectMapper();
+        var snapshot = json.createObjectNode().put("exportacaoId", "municipio").put("autorNome", "Assistente")
+                .put("geradoEmUtc", "2026-12-01T12:00:00Z").put("escopo", "FAZENDA").put("selecaoNome", "Dourados");
+        snapshot.putArray("modulos").add("IDENTIFICACAO");
+        var fazenda = snapshot.putObject("revisao").put("numero", 1).putObject("contexto").putObject("fazenda").put("nome", "Exemplo");
+        fazenda.putObject("regiao").put("nome", "SUDOESTE DE MATO GROSSO DO SUL");
+        fazenda.putObject("municipio").put("nome", "Dourados").put("uf", "MS");
+        try (var pdf = Loader.loadPDF(RelatorioPdf.gerar(json.writeValueAsBytes(snapshot), json))) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("MUNICÍPIO", "Dourados / MS").doesNotContain("SUDOESTE DE MATO GROSSO DO SUL");
+        }
+        fazenda.remove("municipio");
+        try (var pdf = Loader.loadPDF(RelatorioPdf.gerar(json.writeValueAsBytes(snapshot), json))) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("REGIÃO (CADASTRO ANTERIOR)", "SUDOESTE DE MATO GROSSO DO SUL");
+        }
+    }
+
     @Test void referenciasDePlanilhaSaemDaApresentacaoSemAlterarSnapshotOuBibliografiaCientifica() throws Exception {
         var json = new ObjectMapper();
         var snapshot = json.createObjectNode().put("exportacaoId", "exemplo").put("autorNome", "Demonstração")

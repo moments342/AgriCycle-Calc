@@ -1,3 +1,4 @@
+import { abrirInventarioPelaFazenda } from "./percurso";
 import { abrirGruposAmbientais, personalizarPh, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -116,7 +117,7 @@ test("retoma o antigo grupo de pastejo sem campos ou perda de dados legados", as
   const retomada = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/retomada`, { headers, data: { subsecao: "PARAMETROS:PASTEJO", ...cmd(ciclo.pontoRetomada.versao) } });
   expect(retomada.ok(), await retomada.text()).toBeTruthy();
   await entrar(page, email);
-  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await expect(page.locator(".mt-environment-active h3")).toHaveText("Produção e carbono");
   await abrirGruposAmbientais(page);
@@ -147,7 +148,7 @@ for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção con
   const retomada = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/retomada`, { headers, data: { subsecao: secao, ...cmd(ciclo.pontoRetomada.versao) } });
   expect(retomada.ok(), await retomada.text()).toBeTruthy();
   await entrar(page, email);
-  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await expect(page.locator(".mt-cycle-fields legend")).toHaveText("Etapas agrícolas");
   for (const nome of ["Operações e combustíveis", "Resíduos sólidos"])
@@ -170,7 +171,7 @@ test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   const inventario = await criarInventario(request, token, fazenda, true);
 
   await entrar(page, email);
-  await page.getByRole("button", { name: "Abrir inventário Safra do Nitrogênio", exact: true }).click();
+  await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Ciclo integrado de nitrogênio");
   await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 1 });
@@ -247,7 +248,7 @@ test("preserva pH selecionado vazio como pendência ao criar a Revisão", async 
   await personalizarPh(page, "da Revisão");
   await page.getByLabel("pH do solo", { exact: true }).fill("6,2");
   await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
-  const soloNitrogenio = page.getByRole("region", { name:"Solo e nitrogênio da Revisão", exact:true });
+  const soloNitrogenio = page.getByRole("region", { name:"Teor de argila da Revisão", exact:true });
   await soloNitrogenio.getByRole("checkbox", {name:"Personalizar carbono orgânico do solo (0–30 cm)",exact:true}).check();
   await soloNitrogenio.getByLabel("Carbono orgânico do solo (0–30 cm)", { exact: true }).fill("40");
   await page.getByLabel("pH do solo", { exact: true }).fill("");

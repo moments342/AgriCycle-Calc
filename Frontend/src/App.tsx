@@ -81,14 +81,10 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
   return (
     <main className="login-page">
       <div className="login-landscape" aria-hidden="true">
-        <span>solo</span>
-        <span>ciclo</span>
-        <span>resultado</span>
       </div>
       <section className="login-panel">
         <div className="login-brand">
           <img src={agricycleLogo} alt="AgriCycle" />
-          <span>Gestão ambiental agrícola</span>
         </div>
         <div className="login-intro">
           <h1>Entre para acompanhar sua operação.</h1>
@@ -141,7 +137,7 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
         </div>
         <div className="login-intro">
           <h1>Proteja seu acesso.</h1>
-          <p>Defina uma senha pessoal para continuar até Meu trabalho.</p>
+          <p>Defina uma senha pessoal para acessar Meus projetos.</p>
         </div>
         <form className="form-grid" onSubmit={submit}>
           <label>

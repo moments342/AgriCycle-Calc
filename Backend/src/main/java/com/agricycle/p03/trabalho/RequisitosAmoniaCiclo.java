@@ -110,8 +110,8 @@ class RequisitosAmoniaCiclo {
         }
         if (minerais) {
             var c = new Coleta(itens, etapa.id(), null, talhao);
-            c.escolha("CLIMA", "Condição climática", "condicaoClimatica", revisao.contexto().path("condicaoClimatica").asText(""), CondicaoClimatica.class,
-                    "Confirmação explícita na Revisão; não é inferida da ecozona.", "CONTEXTO_REVISAO");
+            c.escolha("CLIMA", "Condição climática", "condicaoClimatica", "WARM", CondicaoClimatica.class,
+                    "Condição climática fixa: Quente.", "PADRAO_QUENTE");
             var ph = ph(solo, revisao);
             c.adicionar("PH", "pH do solo", "ph", "pH", "Mineral: Talhão distribuído > Revisão > regional",
                     vazio(ph.valor()) ? "AUSENTE" : numero(ph.valor(), false, new BigDecimal("14"), ph.manual() ? 6 : 18) == null ? "INVALIDO" : "DISPONIVEL",
@@ -158,7 +158,7 @@ class RequisitosAmoniaCiclo {
         c.unidade(entrada.quantidade().unidade(), Set.of("m3/ha", "L/ha", "mm"));
         var n = FatoresAplicacoes.vinhaca(v);
         c.adicionar("N_VINHACA", "Teor de N da vinhaça", "vinhaca.nitrogenioTotalKgNM3", "kg N/m³", "Padrão brasileiro ou ajuste selecionado; zero manual é zero",
-                n.disponibilidade(), n.manual() ? "Informe o teor de N ou use Voltar ao automático." : "Referência brasileira aplicada automaticamente.",
+                n.disponibilidade(), n.manual() ? "Informe o teor de N ou use Voltar ao valor default." : "Referência brasileira aplicada automaticamente.",
                 origem(n.origem(), n.valor(), n.fonte()));
     }
 

@@ -65,6 +65,30 @@ public class TalhoesTrabalhoService {
         });
     }
 
+    @Transactional
+    public FazendasTrabalhoService.Fazenda criar(UsuarioAutenticado usuario, UUID fazendaId, TrabalhoController.CriarTalhao comando) {
+        return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_TALHAO/" + fazendaId, comando, FazendasTrabalhoService.Fazenda.class, () -> {
+            var fazenda = fazendas.obter(usuario, fazendaId);
+            if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Esta Fazenda está disponível somente para consulta.");
+            if (fazenda.versao() != comando.versaoEsperada()) throw new ApiException(HttpStatus.CONFLICT, "O cadastro mudou. Recarregue a Fazenda e confira os campos antes de confirmar novamente.");
+            String nome = comando.nome().strip();
+            if (fazenda.talhoes().stream().anyMatch(t -> t.nome().equalsIgnoreCase(nome)))
+                throw new ApiException(HttpStatus.CONFLICT, "Já existe um Talhão com esse nome nesta Fazenda.");
+            BigDecimal soma = fazenda.talhoes().stream().map(t -> new BigDecimal(t.area())).reduce(comando.area(), BigDecimal::add);
+            if (soma.compareTo(new BigDecimal(fazenda.areaProdutiva())) > 0)
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A soma das áreas dos Talhões não pode superar a área produtiva da Fazenda.");
+            UUID id = UUID.randomUUID();
+            var agora = OffsetDateTime.now(ZoneOffset.UTC);
+            Integer ordem = jdbc.queryForObject("select coalesce(max(ordem), -1) + 1 from talhoes_trabalho where fazenda_id = ?", Integer.class, fazendaId);
+            jdbc.update("insert into talhoes_trabalho (id, fazenda_id, nome, nome_normalizado, area, ordem, versao, criado_em, atualizado_em) values (?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                    id, fazendaId, nome, nome.toLowerCase(Locale.ROOT), comando.area(), ordem, agora, agora);
+            atualizarFazenda(fazendaId, agora);
+            var resultado = fazendas.obter(usuario, fazendaId);
+            comandos.auditar(fazendaId, "CRIAR_TALHAO", usuario.id(), fazenda.versao(), resultado.versao(), Map.of("talhaoId", id, "nome", nome, "area", comando.area()));
+            return resultado;
+        });
+    }
+
     private FazendasTrabalhoService.Talhao exigirEditavel(FazendasTrabalhoService.Fazenda fazenda, UUID id, long versao, long versaoFazenda) {
         if (fazenda.bloqueadoParaEdicao()) throw new ApiException(HttpStatus.CONFLICT, "Esta Fazenda está disponível somente para consulta. Confira se a Fazenda ou o Projeto está arquivado e se a conta responsável está ativa.");
         var talhao = fazenda.talhoes().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos este Talhão na Fazenda selecionada. Confira a lista de Talhões."));
