@@ -82,6 +82,9 @@ class RequisitosNitrogenioCiclo {
             var c = new Coleta(itens, talhao, "ETAPA:" + etapa, etapa, e.id(), FAMILIA);
             if (e.tipo() == TipoEntrada.FERTILIZANTE_MINERAL && "L/ha".equals(e.quantidade().unidade()))
                 c.numero("DENSIDADE_MINERAL", "Densidade do fertilizante", "mineral.densidadeKgM3", e.mineral() == null ? null : e.mineral().densidadeKgM3(), "kg/m³", true, null, "Converte o volume aplicado em massa.");
+            if (e.tipo() == TipoEntrada.TORTA_FILTRO)
+                c.numero("N_TOTAL_TORTA", "Nitrogênio total da torta de filtro", "composicaoResiduo.percentualN", e.composicaoResiduo() == null ? null : e.composicaoResiduo().percentualN(),
+                        "%", false, new BigDecimal("100"), "Converte a dose aplicada em kg de N total por hectare.");
             if (e.tipo() != TipoEntrada.FERTILIZANTE_ORGANICO) continue;
             var dados = e.esterco();
             c.numero("N_TOTAL_ESTERCO", "Nitrogênio total do esterco", "esterco.percentualN", dados == null ? null : dados.percentualN(), "%", false, new BigDecimal("100"),

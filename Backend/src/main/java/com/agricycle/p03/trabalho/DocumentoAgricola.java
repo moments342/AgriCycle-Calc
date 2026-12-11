@@ -66,7 +66,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, null, null, null, null);
     }
     public enum Declaracao { AUSENTE, INFORMADO, NAO_OCORREU }
-    public enum TipoEntrada { MATERIAL, FERTILIZANTE_MINERAL, FERTILIZANTE_ORGANICO, VINHACA, CORRETIVO, SEMENTE, DEFENSIVO, AGUA, COMBUSTIVEL, OPERACAO }
+    public enum TipoEntrada { MATERIAL, FERTILIZANTE_MINERAL, FERTILIZANTE_ORGANICO, FERTILIZANTE_FOLIAR, NUTRIENTE,
+        VINHACA, CINZAS_CANA, TORTA_FILTRO, CORRETIVO, SEMENTE, DEFENSIVO, ADJUVANTE, EMBALAGEM, AGUA, ENERGIA, COMBUSTIVEL, OPERACAO }
+    public enum MaterialPlantio { SEMENTE, MUDA, COLMO, INOCULANTE, OUTRO }
+    public enum ClasseDefensivo { INSETICIDA, HERBICIDA, FUNGICIDA, BACTERICIDA, RODENTICIDA, DESINFETANTE, OLEO_MINERAL,
+        REGULADOR_CRESCIMENTO, ACARICIDA, NEMATICIDA, INSETICIDA_ACARICIDA, OUTRO }
     public enum TipoEtapa { CORRECAO_SOLO, PLANTIO, FERTILIZACAO_BASE, FERTILIZACAO_COBERTURA, IRRIGACAO, DEFENSIVOS, COLHEITA, TRANSPORTE_INTERNO }
     public enum ModoFonte { CONSOLIDADA, DISTRIBUIDA }
     public enum TipoOcupacao { CONSORCIO, AREAS_SEPARADAS }
@@ -118,15 +122,27 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     /** Taxa externa necessária; fonteLuc conserva somente a referência histórica, sem bloquear o cálculo. */
     public record LucBrluc(Medida taxa, String fonteLuc, String periodoBrluc, String produtoAgricola, String geografiaBrluc) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte, PersonalizacaoFatores personalizacao) {
+    public record Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte, PersonalizacaoFatores personalizacao,
+                          String p2o5KgM3, String k2oKgM3) {
+        public Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte, PersonalizacaoFatores personalizacao) {
+            this(origemTeorN, nitrogenioTotalKgNM3, fonte, personalizacao, null, null);
+        }
         public Vinhaca(String origemTeorN, String nitrogenioTotalKgNM3, String fonte) { this(origemTeorN, nitrogenioTotalKgNM3, fonte, null); }
     }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ComposicaoResiduo(String percentualN, String percentualP2o5, String percentualK2o) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Co2Fossil(String tipo, String fonte) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
                           Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
-                          List<PestLciAgricola> pestLci) {
+                          List<PestLciAgricola> pestLci, MaterialPlantio materialPlantio, ClasseDefensivo classeDefensivo, ComposicaoResiduo composicaoResiduo,
+                          String referenciaIcv) {
+        public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
+                       Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
+                       List<PestLciAgricola> pestLci) {
+            this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais, pestLci, null, null, null, null);
+        }
         public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
                        Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais) {
             this(id, produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais, null);
@@ -179,7 +195,8 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         public LinhaAlocacaoOperacao(UUID id, String nomeCultura, String fracaoArea, String diasInformados, String diasPadrao, TratamentoAlocacaoOperacao tratamento) { this(id, nomeCultura, fracaoArea, diasInformados, diasPadrao, tratamento, null); }
     }
     public record Pendencia(String campo, String mensagem) { }
-    private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh");
+    private static final Set<String> UNIDADES = Set.of("kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3",
+            "h", "km", "kWh", "kWh/ha", "MJ", "MJ/ha", "un", "un/ha");
 
     public static DocumentoAgricola vazio() {
         return new DocumentoAgricola(11, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
@@ -291,6 +308,20 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             for (Entrada item : entradas) {
                 exigir(item != null && item.id() != null && ids.add(item.id()) && item.declaracao() != null && item.tipo() != null, "Entrada sem identidade distinta, tipo ou declaração.");
                 texto(item.produto(), 240); medida(item.quantidade(), UNIDADES);
+                if (item.referenciaIcv() != null) {
+                    texto(item.referenciaIcv(), 40);
+                    var referencia = CatalogoInsumosIcv.buscar(item.referenciaIcv());
+                    exigir(referencia != null && referencia.tipo() == item.tipo(), "Selecione uma referência ICVCalc compatível com o tipo da entrada.");
+                }
+                exigir(item.materialPlantio() == null || item.tipo() == TipoEntrada.SEMENTE, "Material de plantio só se aplica a entradas de Plantio.");
+                exigir(item.classeDefensivo() == null || item.tipo() == TipoEntrada.DEFENSIVO, "Classe só se aplica a entradas de defensivo.");
+                if (item.composicaoResiduo() != null) {
+                    exigir(item.tipo() == TipoEntrada.CINZAS_CANA || item.tipo() == TipoEntrada.TORTA_FILTRO,
+                            "A composição de resíduo da cana só se aplica a cinzas e torta de filtro.");
+                    textoOpcional(item.composicaoResiduo().percentualN(), 80);
+                    textoOpcional(item.composicaoResiduo().percentualP2o5(), 80);
+                    textoOpcional(item.composicaoResiduo().percentualK2o(), 80);
+                }
                 if (item.pestLci() != null) {
                     exigir(schemaVersao >= 9 && item.tipo() == TipoEntrada.DEFENSIVO && item.pestLci().size() <= 200,
                             "Use o formulário atual de aplicação de defensivo para informar os resultados PestLCI. O limite é de 200 substâncias por aplicação.");
@@ -320,6 +351,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 if (item.vinhaca() != null) {
                     exigir(schemaVersao >= 2, "Atualize o formulário do Ciclo antes de detalhar as aplicações agrícolas.");
                     textoOpcional(item.vinhaca().origemTeorN(), 80); textoOpcional(item.vinhaca().nitrogenioTotalKgNM3(), 80); textoOpcional(item.vinhaca().fonte(), 240);
+                    textoOpcional(item.vinhaca().p2o5KgM3(), 80); textoOpcional(item.vinhaca().k2oKgM3(), 80);
                     if (item.vinhaca().personalizacao() != null) {
                         exigir(schemaVersao >= 11, "Atualize o Documento para preservar os fatores personalizados da vinhaça.");
                         item.vinhaca().personalizacao().validar(Set.of(FatoresAplicacoes.N_VINHACA));
@@ -789,10 +821,46 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                         if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o produto ou operação."));
                         verificarValor(pendencias, entrada, item.quantidade(), false);
                     }
+                    verificarSubitens(pendencias, entrada, item);
                 } else if (!item.quantidade().valor().isBlank()) pendencias.add(new Pendencia(entrada, "Confira o valor preenchido junto à declaração da entrada."));
                 if (item.declaracao() != Declaracao.INFORMADO && item.pestLci() != null && !item.pestLci().isEmpty())
                     pendencias.add(new Pendencia(entrada, "Há resultados PestLCI em uma aplicação que não está marcada como Informado. Confira a situação e os resultados preenchidos."));
             }
+    }
+
+    private static void verificarSubitens(List<Pendencia> pendencias, String campo, Entrada item) {
+        var referencia = CatalogoInsumosIcv.buscar(item.referenciaIcv());
+        if (referencia != null && !item.quantidade().valor().isBlank() && !referencia.unidades().contains(item.quantidade().unidade()))
+            pendencias.add(new Pendencia(campo + "/quantidade.unidade", "Escolha uma unidade compatível com a referência ICVCalc selecionada."));
+        if (Set.of("un", "un/ha").contains(item.quantidade().unidade())
+                && (item.tipo() != TipoEntrada.SEMENTE || item.materialPlantio() != MaterialPlantio.MUDA))
+            pendencias.add(new Pendencia(campo, "A unidade por peça deve ser usada com o material de plantio Muda."));
+        if (item.tipo() == TipoEntrada.VINHACA && item.vinhaca() != null) {
+            verificarTeor(pendencias, campo, "P₂O₅ da vinhaça", item.vinhaca().p2o5KgM3(), false, null);
+            verificarTeor(pendencias, campo, "K₂O da vinhaça", item.vinhaca().k2oKgM3(), false, null);
+        }
+        if (item.tipo() != TipoEntrada.TORTA_FILTRO && item.tipo() != TipoEntrada.CINZAS_CANA) return;
+        if (!Set.of("kg/ha", "t/ha").contains(item.quantidade().unidade()))
+            pendencias.add(new Pendencia(campo, "Informe a dose de cinzas ou torta de filtro em kg/ha ou t/ha."));
+        var composicao = item.composicaoResiduo();
+        var maximo = BigDecimal.valueOf(100);
+        if (item.tipo() == TipoEntrada.TORTA_FILTRO)
+            verificarTeor(pendencias, campo, "N total da torta de filtro", composicao == null ? null : composicao.percentualN(), true, maximo);
+        if (composicao != null) {
+            verificarTeor(pendencias, campo, "P₂O₅ do resíduo da cana", composicao.percentualP2o5(), false, maximo);
+            verificarTeor(pendencias, campo, "K₂O do resíduo da cana", composicao.percentualK2o(), false, maximo);
+        }
+    }
+
+    private static void verificarTeor(List<Pendencia> pendencias, String campo, String nome, String teor, boolean obrigatorio, BigDecimal maximo) {
+        if (teor == null || teor.isBlank()) {
+            if (obrigatorio) pendencias.add(new Pendencia(campo, "Informe o teor de " + nome + "."));
+            return;
+        }
+        var valor = valorSeguro(new Medida(teor, "", 6));
+        if (valor == null || valor.signum() < 0 || valor.scale() > 6 || valor.precision() - valor.scale() > 18
+                || (maximo != null && valor.compareTo(maximo) > 0))
+            pendencias.add(new Pendencia(campo, "Confira o teor de " + nome + "."));
     }
 
     private void verificarAreas(List<Pendencia> pendencias, InventariosService.Revisao revisao) {

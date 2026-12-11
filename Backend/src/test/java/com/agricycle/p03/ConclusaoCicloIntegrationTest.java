@@ -157,7 +157,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = documento(ciclo, inventario);
-        var item = entrada("Cattle slurry", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco", Map.of("grupoAnimal", "CATTLE", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100"));
+        var item = entrada("Esterco incompatível", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco", Map.of("grupoAnimal", "CATTLE", "tipo", "PULLET_LITTER", "fatorSazonalPercentual", "100"));
         adicionarEtapa(documento, item);
         putOk(caminho + "/documento", token, salvar(documento, 1));
         var comando = conclusao(2, 3);
@@ -169,7 +169,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(historico.get(0).path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
         var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("COM_ERRO");
-        assertThat(snapshot.path("erro").path("mensagem").asText()).contains("Cattle slurry");
+        assertThat(snapshot.path("erro").path("mensagem").asText()).contains("combinação de grupo animal");
         assertThat(snapshot.has("resultado")).isFalse();
         assertThat(historico.get(0).path("avaliacoes").get(0).path("decisao").asText()).isEqualTo("EXECUTADO");
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);

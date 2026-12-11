@@ -1,10 +1,96 @@
-import { abrirDetalheInsumo } from "./percurso";
+import { abrirDetalheInsumo, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { EtapaAgricola } from "../src/ciclosApi";
 
 import { preparar, abrir, etapas, backend } from "./insumos-fixture";
 const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO", "OPERACAO", "OPERACAO"];
+
+test("salva referências da planilha nos grupos complementares de insumos", async ({ page, request }) => {
+  const nome = "Referências de insumos";
+  const f = await preparar(request, false, nome);
+  await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, nome);
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const navegacao = page.getByRole("navigation", { name: "Etapas selecionadas", exact: true });
+  const grupos = [
+    { etapa: "1. Correção do solo", indice: 0, itens: [["CORRETIVO", "ICV25-C128", "kg/ha"]] },
+    { etapa: "3. Fertilização de base", indice: 2, itens: [["FERTILIZANTE_FOLIAR", "ICV25-C602", "kg/ha"], ["NUTRIENTE", "ICV25-C590", "kg/ha"]] },
+    { etapa: "5. Irrigação", indice: 4, itens: [["AGUA", "ICV25-C46", "m3/ha"], ["ENERGIA", "ICV25-C866", "kWh/ha"]] },
+    { etapa: "6. Defensivos agrícolas", indice: 5, itens: [["DEFENSIVO", "ICV25-C701", "kg/ha"], ["ADJUVANTE", "ICV25-C845", "kg/ha"], ["EMBALAGEM", "ICV25-C854", "kg/ha"]] },
+  ];
+  for (const grupo of grupos) {
+    await navegacao.getByRole("button", { name: grupo.etapa, exact: true }).click();
+    for (const [indice, [tipo, codigo, unidade]] of grupo.itens.entries()) {
+      await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+      const entrada = page.getByRole("region", { name: `Entrada ${indice + 1}`, exact: true });
+      await entrada.getByRole("combobox", { name: "Tipo de entrada", exact: true }).selectOption(tipo);
+      await entrada.getByRole("combobox", { name: "Referência da planilha ICVCalc", exact: true }).selectOption(codigo);
+      await expect(entrada.getByRole("combobox", { name: "Unidade de quantidade", exact: true })).toHaveValue(unidade);
+      await entrada.getByRole("textbox", { name: "Quantidade", exact: true }).fill("10");
+    }
+  }
+  await expect.poll(async () => {
+    const etapasSalvas = (await f.ler()).documento.etapas;
+    return grupos.map(({ indice }) => etapasSalvas[indice].entradas.map((e: { tipo: string; referenciaIcv: string; quantidade: { unidade: string } }) =>
+      [e.tipo, e.referenciaIcv, e.quantidade.unidade]));
+  }).toEqual(grupos.map(({ itens }) => itens));
+  const ciclo = await f.ler();
+  expect(ciclo.documento.etapas[0].entradas[0].co2Fossil.tipo).toBe("CALCARIO_NAO_DOLOMITICO");
+  expect(ciclo.documento.etapas[5].entradas[0]).toMatchObject({ classeDefensivo: "FUNGICIDA" });
+  expect(ciclo.documento.etapas[5].entradas[0].pestLci).toBeUndefined();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("salva muda por peça, composição da torta e ingredientes de um defensivo catalogado", async ({ page, request }) => {
+  const nomeInventario = "Safra dos subitens da planilha";
+  const f = await preparar(request, false, nomeInventario);
+  await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, nomeInventario);
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const etapasSelecionadas = page.getByRole("navigation", { name: "Etapas selecionadas", exact: true });
+  const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+  const adicionar = page.getByRole("button", { name: "Adicionar entrada", exact: true });
+
+  await etapasSelecionadas.getByRole("button", { name: "2. Plantio / semeadura", exact: true }).click();
+  await adicionar.click();
+  await entrada.getByRole("combobox", { name: "Material de plantio", exact: true }).selectOption("MUDA");
+  await entrada.getByLabel("Produto ou operação", { exact: true }).fill("Muda de café");
+  await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("un");
+  await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
+
+  await etapasSelecionadas.getByRole("button", { name: "3. Fertilização de base", exact: true }).click();
+  await adicionar.click();
+  await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("TORTA_FILTRO");
+  await abrirDetalheInsumo(entrada, "Composição do produto");
+  await entrada.getByLabel("N total (%)", { exact: true }).fill("1,5");
+  await entrada.getByLabel("P₂O₅ (%)", { exact: true }).fill("2");
+  await entrada.getByLabel("K₂O (%)", { exact: true }).fill("0,5");
+  await entrada.getByLabel("Quantidade", { exact: true }).fill("2000");
+
+  await etapasSelecionadas.getByRole("button", { name: "6. Defensivos agrícolas", exact: true }).click();
+  await adicionar.click();
+  await entrada.getByLabel("Produto ou operação", { exact: true }).fill("Abacus HC");
+  await expect(entrada.getByRole("combobox", { name: "Classe do defensivo", exact: true })).toHaveValue("FUNGICIDA");
+  await abrirDetalheInsumo(entrada, "Resultados externos PestLCI");
+  await entrada.getByRole("button", { name: "Adicionar ingredientes do catálogo", exact: true }).click();
+  await expect(entrada.getByLabel("Substância", { exact: true }).nth(1)).toHaveValue("Pyraclostrobin");
+  await expect(entrada.getByLabel("CAS (opcional)", { exact: true }).nth(1)).toHaveValue("175013-18-0");
+
+  await expect.poll(async () => {
+    const etapasSalvas = (await f.ler()).documento.etapas;
+    return [etapasSalvas[1].entradas[0], etapasSalvas[2].entradas[0], etapasSalvas[5].entradas[0]];
+  }).toMatchObject([
+    { materialPlantio: "MUDA", quantidade: { valor: "100", unidade: "un" } },
+    { tipo: "TORTA_FILTRO", composicaoResiduo: { percentualN: "1.5", percentualP2o5: "2", percentualK2o: "0.5" } },
+    { classeDefensivo: "FUNGICIDA", pestLci: [{ substancia: "Epoxiconazole", inicial: {} }, { substancia: "Pyraclostrobin", inicial: {} }] },
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
 
 for (const distribuida of [false, true]) test(`metais usam referência e preservam edição manual ${distribuida ? "por Talhão" : "consolidada"}`, async ({ page, request }, info) => {
   const f = await preparar(request, distribuida);

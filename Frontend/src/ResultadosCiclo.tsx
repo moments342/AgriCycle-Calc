@@ -686,6 +686,7 @@ function rotuloTipoAplicacao(aplicacao: AplicacaoNormalizada) {
   const tipos: Record<string, string> = {
     MINERAL: "Fertilizante mineral", ESTERCO: "Esterco", VINHACA: "Vinhaça",
     FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",
+    TORTA_FILTRO: "Torta de filtro", N_TOTAL_SEM_FATOR_NH3: "Aplicação de nitrogênio total",
   };
   return tipos["tipo" in aplicacao ? aplicacao.tipo : aplicacao.tipoEntrada] || "Aplicação agrícola";
 }

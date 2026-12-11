@@ -515,9 +515,9 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var documento = documentoDistribuido(ciclo, inventario);
         var sul = (ObjectNode) documento.path("etapas").get(0).path("recortes").get(1).path("entradas").get(0);
-        sul.put("produto", "Cattle slurry").put("tipo", "FERTILIZANTE_ORGANICO").remove("mineral");
+        sul.put("produto", "Esterco incompatível").put("tipo", "FERTILIZANTE_ORGANICO").remove("mineral");
         sul.set("quantidade", objectMapper.valueToTree(medida("1", "t/ha")));
-        sul.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "CATTLE_SLURRY").put("fatorSazonalPercentual", "100");
+        sul.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "PULLET_LITTER").put("fatorSazonalPercentual", "100");
         putOk(caminho + "/documento", token, salvar(documento, 1));
         var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
         var primeira = postOk(caminho + "/conclusao", token, comando);

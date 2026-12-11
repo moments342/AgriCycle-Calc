@@ -16,6 +16,7 @@ import java.util.*;
 @Component
 class AdaptadorAmoniaCiclo {
     static final String VERSAO = "documento-amonia-v6-clima-quente";
+    static final String ORIGEM_N_TOTAL = "N_TOTAL_SEM_FATOR_NH3";
     private final RequisitosAmoniaCiclo requisitos;
     AdaptadorAmoniaCiclo(RequisitosAmoniaCiclo requisitos) { this.requisitos = requisitos; }
 
@@ -50,8 +51,7 @@ class AdaptadorAmoniaCiclo {
     }
 
     private boolean temAplicacao(List<DocumentoAgricola.Entrada> entradas) {
-        return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO && Set.of(DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL,
-                DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO, DocumentoAgricola.TipoEntrada.VINHACA).contains(e.tipo()));
+        return DadosNitrogenioCiclo.temAplicacao(entradas);
     }
     private boolean temMineral(List<DocumentoAgricola.Entrada> entradas) {
         return entradas.stream().anyMatch(e -> e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
@@ -79,6 +79,13 @@ class AdaptadorAmoniaCiclo {
         for (var bloco : blocos) for (var entrada : bloco.entradas()) {
             var etapa = bloco.etapa();
             if (etapa.declaracao() != DocumentoAgricola.Declaracao.INFORMADO || entrada.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
+            if (entrada.tipo() == DocumentoAgricola.TipoEntrada.TORTA_FILTRO
+                    || entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO && "CATTLE_SLURRY".equals(entrada.esterco().tipo())
+                        && "CATTLE".equals(entrada.esterco().grupoAnimal())) {
+                aplicacoes.add(origem(etapa, entrada, ORIGEM_N_TOTAL, "Aplicação usada para N total.",
+                        null, "COMPOSICAO_PERCENTUAL_DOCUMENTO", "ICVCalc, BR - Calc!D52", "% N"));
+                continue;
+            }
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO) {
                 estercos.add(esterco(entrada));
                 boolean liquido = entrada.esterco().tipo().equals("LIQUID_MANURE") || entrada.esterco().tipo().equals("LOW_EXCREMENT_LIQUID_MANURE");

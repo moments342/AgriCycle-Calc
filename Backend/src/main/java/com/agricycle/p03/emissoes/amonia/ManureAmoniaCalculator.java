@@ -108,7 +108,8 @@ final class ManureAmoniaCalculator {
                 default -> null;
             };
             case POULTRY -> switch (tipo) {
-                case BROILER_MANURE -> parametros("10.0", false, "0.65", "0", "0.82");
+                // BR - Calc!I32 soma as camas de frangos e frangas com o mesmo coeficiente de TAN.
+                case BROILER_MANURE, PULLET_LITTER -> parametros("10.0", false, "0.65", "0", "0.82");
                 case LAYING_HEN_MANURE -> parametros("6.3", false, "0.30", "0", "0.82");
                 case LAYING_HEN_LITTER -> parametros("7.0", false, "0.30", "0", "0.82");
                 case DRIED_POULTRY_LITTER -> parametros("9.0", false, "0.30", "0", "0.82");

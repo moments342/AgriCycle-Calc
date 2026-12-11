@@ -103,10 +103,23 @@ export type ParcelaProducao = { talhaoId: string; declaracao: Declaracao; quanti
 export const etapasAgricolas = { CORRECAO_SOLO: "Correção do solo", PLANTIO: "Plantio / semeadura", FERTILIZACAO_BASE: "Fertilização de base",
   FERTILIZACAO_COBERTURA: "Fertilização de cobertura", IRRIGACAO: "Irrigação", DEFENSIVOS: "Defensivos agrícolas", COLHEITA: "Colheita", TRANSPORTE_INTERNO: "Transporte interno" };
 export type TipoEtapa = keyof typeof etapasAgricolas;
-export const tiposEntrada = { MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico", VINHACA: "Vinhaça", CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", AGUA: "Água", COMBUSTIVEL: "Combustível", OPERACAO: "Operação" };
+export const tiposEntrada = {
+  MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",
+  FERTILIZANTE_FOLIAR: "Fertilizante foliar", NUTRIENTE: "Nutriente avulso",
+  VINHACA: "Vinhaça", CINZAS_CANA: "Cinzas da cana", TORTA_FILTRO: "Torta de filtro",
+  CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", ADJUVANTE: "Adjuvante", EMBALAGEM: "Embalagem",
+  AGUA: "Água", ENERGIA: "Energia e eletricidade", COMBUSTIVEL: "Combustível", OPERACAO: "Operação",
+};
+export const materiaisPlantio = { SEMENTE: "Semente", MUDA: "Muda", COLMO: "Colmo", INOCULANTE: "Inoculante", OUTRO: "Outro material de plantio" };
+export const classesDefensivo = {
+  INSETICIDA: "Inseticida", HERBICIDA: "Herbicida", FUNGICIDA: "Fungicida", BACTERICIDA: "Bactericida",
+  RODENTICIDA: "Rodenticida", DESINFETANTE: "Desinfetante", OLEO_MINERAL: "Óleo mineral",
+  REGULADOR_CRESCIMENTO: "Regulador de crescimento", ACARICIDA: "Acaricida", NEMATICIDA: "Nematicida",
+  INSETICIDA_ACARICIDA: "Inseticida e acaricida", OUTRO: "Outro",
+};
 export type Mineral = { grupo?: string; densidadeKgM3?: string; composicaoManual?: { percentualN: string; percentualP2o5: string; percentualK2o: string; fonte: string } };
 export type Esterco = { grupoAnimal?: string; tipo?: string; densidadeKgM3?: string; fatorSazonalPercentual?: string; percentualN?: string; fonte?: string };
-export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string; personalizacao?: PersonalizacaoFatores };
+export type Vinhaca = { origemTeorN?: string; nitrogenioTotalKgNM3?: string; fonte?: string; personalizacao?: PersonalizacaoFatores; p2o5KgM3?: string; k2oKgM3?: string };
 export type TipoCo2FossilCiclo = "CALCARIO_NAO_DOLOMITICO" | "CALCARIO_DOLOMITICO" | "UREIA" | "UAN" | "UAS" | "NAO_FONTE_CO2_FOSSIL";
 export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string };
 export type PestLciCampo = "AIR" | "FIELD_SOIL_SURFACE" | "LEAF_SURFACE" | "OFF_FIELD_SURFACE" | "LEAF_UPTAKE" | "GROUNDWATER" | "DEGRADATION";
@@ -116,7 +129,7 @@ type PestLciDestino = PestLciQuantidade & { destinoPretendido: string; origemVal
 export type PestLciResultadoCiclo = { aviso: string; aplicacoes: { aplicacaoId: string; registroId: string; substancia: string; produto: string; fonte?: string; versao?: string; cas?: string;
   areaHa: number; talhaoId?: string; inicial: PestLciAgricola["inicial"]; secundaria: PestLciAgricola["secundaria"];
   ar: PestLciQuantidade & { origemValor: string }; destinos?: PestLciDestino[]; projecoesLegadas: PestLciDestino[] }[] };
-export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao; pestLci?: PestLciAgricola[] };
+export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof tiposEntrada; quantidade: Medida; declaracao: Declaracao; mineral?: Mineral; esterco?: Esterco; vinhaca?: Vinhaca; co2Fossil?: Co2FossilCiclo; metais?: MetaisComposicao; pestLci?: PestLciAgricola[]; materialPlantio?: keyof typeof materiaisPlantio; classeDefensivo?: keyof typeof classesDefensivo; composicaoResiduo?: { percentualN?: string; percentualP2o5?: string; percentualK2o?: string }; referenciaIcv?: string };
 export type RecorteEtapa = { talhaoId: string; declaracao: Declaracao; entradas: EntradaAgricola[] };
 export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declaracao: Declaracao;
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
@@ -164,7 +177,7 @@ export type AdaptacaoCiclo = { areaHa: number; producaoTon: number | null; versa
   origensQueima?: OrigemBiomassaSnapshot[]; massaQueimadaKg?: number;
   composicoesLegadas?: ComposicoesLegadasSnapshot };
 /** Aplicação normalizada pelo adaptador de Amônia/NO₂. */
-export type AplicacaoAmoniaNormalizada = { entradaId: string; etapaId?: string; talhaoId?: string; areaAtividadeHa?: number; tipo: "MINERAL" | "ESTERCO" | "VINHACA";
+export type AplicacaoAmoniaNormalizada = { entradaId: string; etapaId?: string; talhaoId?: string; areaAtividadeHa?: number; tipo: "MINERAL" | "ESTERCO" | "VINHACA" | "N_TOTAL_SEM_FATOR_NH3";
   quantidadeOriginal?: { valor: number | string; unidade: string }; fonte?: string; origemComposicao?: string; origemTeorN?: string; unidadeTeorN?: string; conversao?: string;
   valores?: Record<string, number>; emissaoKgNh3Ha?: number; baseTerritorial?: string; papel?: string };
 /** Aplicação normalizada pelo adaptador de Nitrate Leaching. */

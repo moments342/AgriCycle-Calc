@@ -97,7 +97,7 @@ class RequisitosAmoniaCiclo {
             InventariosService.Revisao revisao, CatalogoComposicaoFertilizantes catalogo) {
         boolean aplicavel = false, minerais = false;
         for (var entrada : entradas) {
-            if (entrada.declaracao() != Declaracao.INFORMADO || !Set.of(TipoEntrada.FERTILIZANTE_MINERAL, TipoEntrada.FERTILIZANTE_ORGANICO, TipoEntrada.VINHACA).contains(entrada.tipo())) continue;
+            if (entrada.declaracao() != Declaracao.INFORMADO || !Set.of(TipoEntrada.FERTILIZANTE_MINERAL, TipoEntrada.FERTILIZANTE_ORGANICO, TipoEntrada.VINHACA, TipoEntrada.TORTA_FILTRO).contains(entrada.tipo())) continue;
             aplicavel = true;
             var c = new Coleta(itens, etapa.id(), entrada.id(), talhao, entrada.tipo());
             c.texto("PRODUTO", "Produto aplicado", "produto", entrada.produto(), "Identifica a aplicação e sua composição.");
@@ -106,7 +106,8 @@ class RequisitosAmoniaCiclo {
                 minerais = true;
                 mineral(c, entrada, catalogo);
             } else if (entrada.tipo() == TipoEntrada.FERTILIZANTE_ORGANICO) esterco(c, entrada);
-            else vinhaca(c, entrada);
+            else if (entrada.tipo() == TipoEntrada.VINHACA) vinhaca(c, entrada);
+            else c.unidade(entrada.quantidade().unidade(), Set.of("kg/ha", "t/ha"));
         }
         if (minerais) {
             var c = new Coleta(itens, etapa.id(), null, talhao);
@@ -145,6 +146,7 @@ class RequisitosAmoniaCiclo {
         c.unidade(entrada.quantidade().unidade(), Set.of("kg/ha", "t/ha", "L/ha", "m3/ha"));
         c.escolha("GRUPO_ANIMAL", "Grupo animal", "esterco.grupoAnimal", e == null ? null : e.grupoAnimal(), GrupoAnimal.class, "Seleciona a referência de TAN por grupo animal.", "MANUAL");
         c.escolha("TIPO_ESTERCO", "Tipo de esterco", "esterco.tipo", e == null ? null : e.tipo(), TipoManure.class, "Seleciona a referência de TAN e a base massa/volume; combinações são verificadas pelo motor.", "MANUAL");
+        if (e != null && "CATTLE_SLURRY".equals(e.tipo()) && "CATTLE".equals(e.grupoAnimal())) return;
         boolean liquido = e != null && Set.of("LIQUID_MANURE", "LOW_EXCREMENT_LIQUID_MANURE").contains(Objects.toString(e.tipo(), ""));
         c.densidade("DENSIDADE_ESTERCO", "Densidade do esterco", "esterco.densidadeKgM3", e == null ? null : e.densidadeKgM3(),
                 liquido || Set.of("L/ha", "m3/ha").contains(entrada.quantidade().unidade()), "Obrigatória em volume ou para esterco líquido, mesmo informado em massa.");

@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { ProdutoDaEntrada } from "./ProdutoDaEntrada";
+import { unidadesAplicacao } from "./AplicacoesAgricolas";
+import { PestLciEntrada } from "./PestLciCiclo";
 import { tiposEntrada, type EntradaAgricola } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 
@@ -33,6 +35,83 @@ describe("produto conforme o tipo de entrada", () => {
     expect(ureia).toBeDefined();
     act(() => ureia!.props.onClick({ currentTarget: null }));
     expect(item()).toMatchObject({ produto: "Urea", tipo: "FERTILIZANTE_MINERAL" });
+    tela.unmount();
+  });
+
+  it("seleciona mineral da ICVCalc mesmo sem composição congelada na Revisão", () => {
+    const { tela, item } = montar("FERTILIZANTE_MINERAL");
+    const opcao = tela.root.findAllByType("button").find(b => b.children.includes("Termofosfato magnesiano"));
+    expect(opcao).toBeDefined();
+    act(() => opcao!.props.onClick({ currentTarget: null }));
+    expect(item()).toMatchObject({ produto: "Magnesium Thermophosphate", referenciaIcv: "ICV25-C256" });
+    expect(item().mineral?.composicaoManual).toBeUndefined();
+    tela.unmount();
+  });
+
+  it("mapeia o calcário magnesiano para a classe de CO₂ existente", () => {
+    const { tela, item } = montar("CORRETIVO");
+    const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
+    act(() => seletor!.props.onChange({ target: { value: "ICV25-C128" }, currentTarget: null }));
+    expect(item()).toMatchObject({ produto: "Magnesian Limestone", referenciaIcv: "ICV25-C128", co2Fossil: { tipo: "CALCARIO_NAO_DOLOMITICO" } });
+    tela.unmount();
+  });
+
+  it("sugere a unidade de energia somente antes de informar a dose", () => {
+    for (const valor of ["", "100"]) {
+      const { tela, item } = montar("ENERGIA", "", { quantidade: { valor, unidade: "kg/ha", escala: 6 } });
+      const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
+      act(() => seletor!.props.onChange({ target: { value: "ICV25-C866" }, currentTarget: null }));
+      expect(item().quantidade).toMatchObject({ valor, unidade: valor ? "kg/ha" : "kWh/ha" });
+      expect(unidadesAplicacao(item().tipo, undefined, item().referenciaIcv)).toEqual(["kWh/ha", "kWh"]);
+      tela.unmount();
+    }
+  });
+
+  it("classifica uma mistura genérica sem criar uma substância PestLCI fictícia", () => {
+    const { tela, item } = montar("DEFENSIVO");
+    const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
+    act(() => seletor!.props.onChange({ target: { value: "ICV25-C701" }, currentTarget: null }));
+    expect(item()).toMatchObject({ produto: "Fungicide, mix for maize crops", classeDefensivo: "FUNGICIDA", referenciaIcv: "ICV25-C701" });
+    const pestLci = create(createElement(PestLciEntrada, { item: item(), alterar: () => undefined }));
+    expect(pestLci.root.findAllByType("button").some(b => b.children.includes("Adicionar ingredientes do catálogo"))).toBe(false);
+    expect(item().pestLci).toBeUndefined();
+    pestLci.unmount();
+    tela.unmount();
+  });
+
+  it("registra muda como material de plantio e oferece dose por peça sem alterar a quantidade", () => {
+    const { tela, item } = montar("SEMENTE", "Muda de café");
+    const material = tela.root.findAllByType("select")[1];
+    act(() => material.props.onChange({ target: { value: "MUDA" } }));
+    expect(item()).toMatchObject({ tipo: "SEMENTE", materialPlantio: "MUDA", quantidade: { valor: "100", unidade: "kg/ha" } });
+    expect(unidadesAplicacao(item().tipo, item().materialPlantio)).toContain("un");
+    expect(unidadesAplicacao("SEMENTE", "INOCULANTE")).not.toContain("un");
+    tela.unmount();
+  });
+
+  it("classifica um defensivo catalogado e mantém produto manual disponível", () => {
+    const { tela, item } = montar("DEFENSIVO");
+    const produto = tela.root.findByType("input");
+    act(() => produto.props.onChange({ target: { value: "Abacus HC" } }));
+    expect(item()).toMatchObject({ produto: "Abacus HC", classeDefensivo: "FUNGICIDA" });
+    act(() => produto.props.onChange({ target: { value: "Produto do laudo" } }));
+    expect(item().produto).toBe("Produto do laudo");
+    expect(item().classeDefensivo).toBeUndefined();
+    tela.unmount();
+  });
+
+  it("completa ingredientes faltantes sem substituir os resultados externos já digitados", () => {
+    const existente = { id: "registrado", substancia: "Epoxiconazole", cas: "133855-98-8", versao: "externa",
+      inicial: { AIR: { valor: "0.1", unidade: "kg/ha", escala: 12 } }, secundaria: {} };
+    const item: EntradaAgricola = { id: "1", tipo: "DEFENSIVO", produto: "Abacus HC", quantidade: { valor: "", unidade: "kg/ha", escala: 6 },
+      declaracao: "INFORMADO", pestLci: [existente] };
+    let atualizado: EntradaAgricola | undefined;
+    const tela = create(createElement(PestLciEntrada, { item, alterar: proxima => { atualizado = proxima; } }));
+    const adicionar = tela.root.findAllByType("button").find(botao => botao.children.includes("Adicionar ingredientes do catálogo"));
+    act(() => adicionar!.props.onClick());
+    expect(atualizado?.pestLci).toEqual([existente, {
+      id: expect.any(String), substancia: "Pyraclostrobin", cas: "175013-18-0", versao: "", inicial: {}, secundaria: {},
+    }]);
     tela.unmount();
   });
 

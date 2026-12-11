@@ -1,4 +1,5 @@
 import type { EntradaAgricola } from "./ciclosApi";
+import { produtoIcv, rotuloIcv } from "./catalogoInsumosIcv";
 
 // Somente apresentação: códigos, nomes persistidos e referências da Revisão permanecem intactos.
 const culturas: Record<string, string> = {
@@ -31,5 +32,8 @@ export function ordenarCulturas<T extends { codigo: string; nome: string }>(iten
     || rotuloCultura(a.codigo, a.nome).localeCompare(rotuloCultura(b.codigo, b.nome), "pt-BR", { sensitivity: "base" }));
 }
 export const rotuloFertilizante = (nomeOriginal: string) => fertilizantes[nomeOriginal] ?? nomeOriginal;
-export const rotuloProdutoEntrada = (entrada: EntradaAgricola) => entrada.tipo === "FERTILIZANTE_MINERAL"
-  ? rotuloFertilizante(entrada.produto) : entrada.produto;
+export function rotuloProdutoEntrada(entrada: EntradaAgricola) {
+  const referencia = produtoIcv(entrada.referenciaIcv);
+  if (referencia && [referencia.nome, referencia.produto].includes(entrada.produto)) return rotuloIcv(referencia);
+  return entrada.tipo === "FERTILIZANTE_MINERAL" ? rotuloFertilizante(entrada.produto) : entrada.produto;
+}

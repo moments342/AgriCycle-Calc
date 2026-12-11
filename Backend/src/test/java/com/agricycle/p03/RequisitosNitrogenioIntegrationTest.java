@@ -69,7 +69,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void fornecedorComErroNaoApagaLixiviacaoESeuDiagnosticoNaoPedeNh3Manual() throws Exception {
+    void chorumeBovinoAlimentaLixiviacaoENo2ComAmmoniaConformeAPlanilha() throws Exception {
         String token = tokenUsuario("req-fornecedor-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
         var ciclo = ciclo(token, inventario);
@@ -78,22 +78,18 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
         ObjectNode entrada = (ObjectNode) doc.at("/etapas/0/entradas/0");
         entrada.put("tipo", "FERTILIZANTE_ORGANICO").put("produto", "Esterco bovino").remove("mineral");
         entrada.set("quantidade", medida("1", "t/ha"));
-        entrada.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "CATTLE_SLURRY").put("fatorSazonalPercentual", "100").put("percentualN", "2").put("fonte", "Laudo N total");
+        entrada.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "CATTLE_SLURRY").put("percentualN", "2").put("fonte", "Laudo N total");
         putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
         var consulta = getOk(caminho + "/requisitos-calculo", token);
         assertThat(resultadoDoMotor(consulta.path("calculos"), "NITRATE_LEACHING").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho + "/resultados", token);
         assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "NITRATE_LEACHING").hasNonNull("resultado")).isTrue();
-        assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA").hasNonNull("resultado")).isFalse();
-        postOk(caminho + "/reabertura", token, Map.of("versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        consulta = getOk(caminho + "/requisitos-calculo", token);
-        assertThat(resultadoDoMotor(consulta.path("calculos"), "NO2").path("requisitos")).anySatisfy(r -> {
-            assertThat(r.path("codigo").asText()).isEqualTo("RESULTADO_DERIVADO");
-            assertThat(r.path("situacao").asText()).isEqualTo("RESULTADO_INVALIDO");
-            assertThat(r.at("/destino/secao").asText()).isEqualTo("CALCULOS:AMONIA");
-        });
-        assertThat(getOk(caminho + "/resultados", token)).isEqualTo(historico);
+        var nh3 = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA").at("/resultado/componentes/manureKgNh3Ha");
+        assertThat(nh3.isNumber()).isTrue();
+        assertThat(nh3.decimalValue()).isEqualByComparingTo("0");
+        assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "NO2").at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue())
+                .isEqualByComparingTo("65.6"); // 20 do chorume e 45,6 da vinhaça já presente no Ciclo.
     }
 
     @Test

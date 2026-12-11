@@ -440,6 +440,19 @@ class AdaptadorNitrogenioCiclo {
                     valor(entrada.quantidade(), "Volume de vinhaça"), entrada.quantidade().unidade(), null, volume,
                     null, volume.multiply(teor), fonte, null, null, "TEOR_N_VINHACA", "VINHACA_KG_N_HA");
         }
+        if (entrada.tipo() == DocumentoAgricola.TipoEntrada.TORTA_FILTRO) {
+            var composicao = entrada.composicaoResiduo();
+            BigDecimal percentual = percentualObrigatorio(composicao == null ? null : composicao.percentualN(), "N total da torta de filtro");
+            BigDecimal quantidade = valor(entrada.quantidade(), "Dose de torta de filtro");
+            BigDecimal dose = switch (entrada.quantidade().unidade()) {
+                case "kg/ha" -> quantidade;
+                case "t/ha" -> quantidade.multiply(MIL);
+                default -> throw bloquear("Torta de filtro admite apenas kg/ha ou t/ha.");
+            };
+            return new Aplicacao(entrada.id(), etapaId, entrada.produto(), entrada.tipo(), quantidade, entrada.quantidade().unidade(),
+                    dose, null, percentual, dose.multiply(percentual).divide(CEM, 12, RoundingMode.HALF_UP), null,
+                    null, null, "COMPOSICAO_PERCENTUAL_DOCUMENTO", "filterCakeKgNHa");
+        }
         return null;
     }
 
@@ -455,7 +468,7 @@ class AdaptadorNitrogenioCiclo {
     }
 
     private Totais totais(List<Aplicacao> aplicacoes) {
-        BigDecimal mineral = BigDecimal.ZERO, vin = BigDecimal.ZERO, manure = BigDecimal.ZERO;
+        BigDecimal mineral = BigDecimal.ZERO, vin = BigDecimal.ZERO, manure = BigDecimal.ZERO, torta = BigDecimal.ZERO;
         Map<String, BigDecimal> porCampo = new LinkedHashMap<>();
         for (Aplicacao aplicacao : aplicacoes) {
             if (aplicacao == null) continue;
@@ -466,9 +479,12 @@ class AdaptadorNitrogenioCiclo {
             else if (aplicacao.tipoEntrada() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO) {
                 manure = manure.add(nz(aplicacao.nitrogenioTotalKgNHa()));
                 porCampo.merge(aplicacao.mapeamento(), nz(aplicacao.nitrogenioTotalKgNHa()), BigDecimal::add);
+            } else if (aplicacao.tipoEntrada() == DocumentoAgricola.TipoEntrada.TORTA_FILTRO) {
+                torta = torta.add(nz(aplicacao.nitrogenioTotalKgNHa()));
+                porCampo.merge(aplicacao.mapeamento(), nz(aplicacao.nitrogenioTotalKgNHa()), BigDecimal::add);
             }
         }
-        return new Totais(mineral, vin, manure, vin.add(manure), Map.copyOf(porCampo));
+        return new Totais(mineral, vin, manure, vin.add(manure).add(torta), Map.copyOf(porCampo));
     }
 
 

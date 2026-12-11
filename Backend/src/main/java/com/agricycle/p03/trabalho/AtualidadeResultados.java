@@ -23,7 +23,7 @@ class AtualidadeResultados {
         assinatura.set("regiao", contexto.path("fazenda").path("regiao").path("id"));
         switch (motor) {
             case "AMONIA", "NO2" -> {
-                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
+                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA", "TORTA_FILTRO")));
                 assinatura.set("fertilizantes", contexto.path("catalogos").path("fertilizantes"));
                 if ("AMONIA".equals(motor)) {
                     assinatura.put("condicaoClimatica", "WARM");
@@ -31,7 +31,7 @@ class AtualidadeResultados {
                 }
             }
             case "NITRATE_LEACHING", "N2O_AR" -> {
-                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA")));
+                entrada.set("etapas", etapasConsumidas(documento, contexto, motor, Set.of("FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA", "TORTA_FILTRO")));
                 if (documento.hasNonNull("queima")) {
                     entrada.set("queima", queimaConsumida(documento.path("queima"), false));
                 }
@@ -307,6 +307,11 @@ class AtualidadeResultados {
                 mineralConsumido(entrada, copia, contexto, motor);
                 vinhacaConsumida(entrada, copia);
                 if (entrada.hasNonNull("esterco")) copiar(entrada.path("esterco"), copia.putObject("esterco"), "grupoAnimal", "tipo", "densidadeKgM3", "percentualN");
+                if ("TORTA_FILTRO".equals(entrada.path("tipo").asText()) && entrada.hasNonNull("composicaoResiduo")) {
+                    var composicao = copia.putObject("composicaoResiduo");
+                    copiar(entrada.path("composicaoResiduo"), composicao, "percentualN");
+                    canonizarNumeros(composicao, "percentualN");
+                }
             }
             case "CO2_FOSSIL" -> {
                 mineralConsumido(entrada, copia, contexto, motor);

@@ -3,6 +3,7 @@ import { AjudaContextual } from "./AjudaContextual";
 import { VinhacaFatores } from "./VinhacaFatores";
 import { useId, type ReactNode } from "react";
 import type { EntradaAgricola } from "./ciclosApi";
+import { produtoIcv, unidadesIcv } from "./catalogoInsumosIcv";
 import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { CampoDecimal } from "./CampoDecimal";
@@ -28,16 +29,22 @@ const tiposCo2Fossil = {
   NAO_FONTE_CO2_FOSSIL: "Não é fonte de CO₂ fóssil",
 };
 export const tiposEsterco: Record<string, Record<string, string>> = {
-  CATTLE: { LIQUID_MANURE: "Esterco líquido", LOW_EXCREMENT_LIQUID_MANURE: "Líquido com baixo excremento", STAPLE_MANURE: "Esterco sólido", SOLID_MANURE_FORM_LOOSE_HOUSING: "Sólido de alojamento solto" },
+  CATTLE: { LIQUID_MANURE: "Esterco líquido", LOW_EXCREMENT_LIQUID_MANURE: "Líquido com baixo excremento", CATTLE_SLURRY: "Chorume bovino", STAPLE_MANURE: "Esterco sólido", SOLID_MANURE_FORM_LOOSE_HOUSING: "Sólido de alojamento solto" },
   PIGS: { LIQUID_MANURE: "Esterco líquido", SOLID_MANURE: "Esterco sólido" },
-  POULTRY: { BROILER_MANURE: "Cama de frangos", LAYING_HEN_MANURE: "Esterco de poedeiras", LAYING_HEN_LITTER: "Cama de poedeiras", DRIED_POULTRY_LITTER: "Cama seca de aves" },
+  POULTRY: { BROILER_MANURE: "Cama de frangos", PULLET_LITTER: "Cama de frangas", LAYING_HEN_MANURE: "Esterco de poedeiras", LAYING_HEN_LITTER: "Cama de poedeiras", DRIED_POULTRY_LITTER: "Cama seca de aves" },
 };
 export const nomesGruposAnimais: Record<string, string> = { CATTLE: "Bovinos", PIGS: "Suínos", POULTRY: "Aves" };
-export function unidadesAplicacao(tipo: EntradaAgricola["tipo"]) {
+export function unidadesAplicacao(tipo: EntradaAgricola["tipo"], materialPlantio?: EntradaAgricola["materialPlantio"], referenciaIcv?: string) {
+  const referencia = produtoIcv(referenciaIcv);
+  if (referencia?.tipo === tipo) return unidadesIcv(referencia);
   if (tipo === "FERTILIZANTE_MINERAL") return ["kg/ha", "L/ha"];
   if (tipo === "FERTILIZANTE_ORGANICO") return ["kg/ha", "t/ha", "L/ha", "m3/ha"];
   if (tipo === "VINHACA") return ["m3/ha", "L/ha", "mm"];
   if (tipo === "CORRETIVO") return ["kg/ha", "t/ha", "kg", "t"];
+  if (tipo === "TORTA_FILTRO" || tipo === "CINZAS_CANA") return ["kg/ha", "t/ha"];
+  if (["FERTILIZANTE_FOLIAR", "NUTRIENTE", "ADJUVANTE", "EMBALAGEM"].includes(tipo)) return ["kg/ha", "t/ha", "kg", "t"];
+  if (tipo === "ENERGIA") return ["kWh/ha", "kWh", "MJ/ha", "MJ"];
+  if (tipo === "SEMENTE" && materialPlantio === "MUDA") return ["kg/ha", "t/ha", "kg", "t", "un/ha", "un"];
   return ["kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh"];
 }
 
@@ -84,13 +91,25 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
       <EscolhaAgricola campo="esterco.grupoAnimal" nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
       <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tiposEsterco[esterco.grupoAnimal || ""] || {}} alterar={tipo => alterar({ ...item, esterco: { ...esterco, tipo } })} />
       {(item.quantidade.unidade === "L/ha" || item.quantidade.unidade === "m3/ha" || ["LIQUID_MANURE", "LOW_EXCREMENT_LIQUID_MANURE"].includes(esterco.tipo || "") || !!esterco.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />}
-      <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />
+      {esterco.tipo !== "CATTLE_SLURRY" && <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />}
       <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
-    </div>{esterco.fonte && <details><summary>Origem registrada do N total</summary><p>{esterco.fonte}</p></details>}</div>;
+    </div>{esterco.tipo === "CATTLE_SLURRY" && <p>A planilha inclui o chorume bovino nos cálculos de nitrogênio total. A fórmula de amônia da planilha não inclui essa aplicação.</p>}
+    {esterco.fonte && <details><summary>Origem registrada do N total</summary><p>{esterco.fonte}</p></details>}</div>;
 
   }
   if (item.tipo === "VINHACA") {
     return <div className="mt-application"><VinhacaFatores vinhaca={item.vinhaca} alterar={vinhaca => alterar({ ...item, vinhaca })} /></div>;
+  }
+  if (item.tipo === "CINZAS_CANA" || item.tipo === "TORTA_FILTRO") {
+    const composicao = item.composicaoResiduo ?? {};
+    return <div className="mt-application mt-form-grid">
+      {item.tipo === "TORTA_FILTRO" && <DecimalAgricola maximo={100} campo="composicaoResiduo.percentualN" nome="N total (%)" valor={composicao.percentualN}
+        alterar={percentualN => alterar({ ...item, composicaoResiduo: { ...composicao, percentualN } })} />}
+      <DecimalAgricola maximo={100} campo="composicaoResiduo.percentualP2o5" nome="P₂O₅ (%)" valor={composicao.percentualP2o5}
+        alterar={percentualP2o5 => alterar({ ...item, composicaoResiduo: { ...composicao, percentualP2o5 } })} />
+      <DecimalAgricola maximo={100} campo="composicaoResiduo.percentualK2o" nome="K₂O (%)" valor={composicao.percentualK2o}
+        alterar={percentualK2o => alterar({ ...item, composicaoResiduo: { ...composicao, percentualK2o } })} />
+    </div>;
   }
   return null;
 }

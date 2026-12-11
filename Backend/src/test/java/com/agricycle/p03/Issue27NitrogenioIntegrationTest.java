@@ -71,6 +71,47 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void calculaNitrogenioDaTortaDoChorumeEDaCamaDeFrangas() throws Exception {
+        String token = tokenUsuario("subitens-cana-" + UUID.randomUUID() + "@agricycle.local");
+        JsonNode inventario = inventario(token);
+        String revisao = inventario.at("/revisao/id").asText();
+        JsonNode ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, comando(1));
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        ObjectNode documento = ciclo.path("documento").deepCopy();
+        documento.put("nome", "Subitens da cana")
+                .put("culturaCodigo", inventario.at("/revisao/contexto/catalogos/culturas/dados/0/codigo").asText())
+                .put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
+        documento.set("area", objectMapper.valueToTree(medida("2", "ha")));
+        documento.set("producao", objectMapper.valueToTree(medida("6", "t")));
+        ObjectNode etapa = documento.putArray("etapas").addObject()
+                .put("id", UUID.randomUUID().toString()).put("tipo", "FERTILIZACAO_BASE")
+                .put("nome", "Adubação").put("declaracao", "INFORMADO");
+        etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
+        var entradas = etapa.putArray("entradas");
+        entradas.add(entrada("Torta de filtro", "TORTA_FILTRO", "2", "t/ha", "composicaoResiduo",
+                Map.of("percentualN", "1.5", "percentualP2o5", "2", "percentualK2o", "0.5")));
+        entradas.add(entrada("Chorume bovino", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco",
+                Map.of("grupoAnimal", "CATTLE", "tipo", "CATTLE_SLURRY", "percentualN", "2")));
+        entradas.add(entrada("Cama de frangas", "FERTILIZANTE_ORGANICO", "200", "kg/ha", "esterco",
+                Map.of("grupoAnimal", "POULTRY", "tipo", "PULLET_LITTER", "percentualN", "4", "fatorSazonalPercentual", "100")));
+        var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
+        assertThat(salvo.at("/documento/etapas/0/entradas/0/composicaoResiduo/percentualP2o5").asText()).isEqualTo("2");
+        postOk(caminho + "/conclusao", token, conclusao(2, 3));
+
+        JsonNode snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
+        assertThat(snapshots).anySatisfy(snapshot -> {
+            assertThat(snapshot.path("motor").asText()).isEqualTo("AMONIA");
+            // BR - Calc!I32:I40: 200/1000 × 10 × 0,65 × 0,82 × 17/14.
+            assertThat(snapshot.at("/resultado/componentes/manureKgNh3Ha").decimalValue()).isEqualByComparingTo("1.294429");
+        });
+        assertThat(snapshots).anySatisfy(snapshot -> {
+            assertThat(snapshot.path("motor").asText()).isEqualTo("NO2");
+            // 2.000 × 1,5% + 1.000 × 2% + 200 × 4%.
+            assertThat(snapshot.at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue()).isEqualByComparingTo("58");
+        });
+    }
+
+    @Test
     void bloqueiaNo2QuandoAmmoniaFalhaSemCriarSnapshotOuContribuicaoFicticia() throws Exception {
         String token = tokenUsuario("issue27-no2-bloqueado-" + UUID.randomUUID() + "@agricycle.local");
         JsonNode inventario = inventario(token);
@@ -87,8 +128,8 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
                 .put("id", UUID.randomUUID().toString()).put("tipo", "FERTILIZACAO_BASE")
                 .put("nome", "Aplicação incompatível").put("declaracao", "INFORMADO");
         etapa.set("fonte", objectMapper.valueToTree(Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of())));
-        etapa.putArray("entradas").add(entrada("Cattle slurry", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco",
-                Map.of("grupoAnimal", "CATTLE", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100")));
+        etapa.putArray("entradas").add(entrada("Esterco incompatível", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco",
+                Map.of("grupoAnimal", "PIGS", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
         postOk(caminho + "/conclusao", token, conclusao(2, 3));
 

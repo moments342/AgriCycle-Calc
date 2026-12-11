@@ -10,5 +10,6 @@ public enum TipoManure {
     LAYING_HEN_MANURE,
     LAYING_HEN_LITTER,
     DRIED_POULTRY_LITTER,
+    PULLET_LITTER,
     CATTLE_SLURRY
 }

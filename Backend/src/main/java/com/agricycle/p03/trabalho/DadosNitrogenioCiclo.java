@@ -178,7 +178,7 @@ final class DadosNitrogenioCiclo {
         return entradas.stream().anyMatch(e -> e != null && e.declaracao() == DocumentoAgricola.Declaracao.INFORMADO
                 && Set.of(DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL,
                 DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO,
-                DocumentoAgricola.TipoEntrada.VINHACA).contains(e.tipo()));
+                DocumentoAgricola.TipoEntrada.VINHACA, DocumentoAgricola.TipoEntrada.TORTA_FILTRO).contains(e.tipo()));
     }
     static String campoManure(GrupoAnimal grupo, TipoManure tipo) {
         return switch (grupo) {
@@ -197,6 +197,7 @@ final class DadosNitrogenioCiclo {
             case POULTRY -> switch (tipo) {
                 case LAYING_HEN_LITTER -> "layingHenLitterKgNHa";
                 case BROILER_MANURE, DRIED_POULTRY_LITTER -> "broilerLitterKgNHa";
+                case PULLET_LITTER -> "pulletLitterKgNHa";
                 case LAYING_HEN_MANURE -> "layingHenManureKgNHa";
                 default -> throw bloquear("Esta combinação de grupo animal e tipo de esterco não tem referência de nitrogênio total disponível. Confira as opções selecionadas.");
             };

@@ -16,7 +16,10 @@ export function nVinhacaEfetivo(v: Vinhaca = {}) {
 }
 export function ResumoVinhaca({ vinhaca = {} }: { vinhaca?: Vinhaca }) {
   const n = nVinhacaEfetivo(vinhaca);
-  return <p>Teor de N efetivo: {n.erro ? "pendente" : n.valor.replace(".", ",")} kg N/m³ · {n.manual ? "Ajuste da aplicação" : "Padrão brasileiro"}</p>;
+  return <p>Teor de N efetivo: {n.erro ? "pendente" : n.valor.replace(".", ",")} kg N/m³ · {n.manual ? "Ajuste da aplicação" : "Padrão brasileiro"}
+    {vinhaca.p2o5KgM3 && ` · P₂O₅ ${vinhaca.p2o5KgM3.replace(".", ",")} kg/m³`}
+    {vinhaca.k2oKgM3 && ` · K₂O ${vinhaca.k2oKgM3.replace(".", ",")} kg/m³`}
+  </p>;
 }
 export function VinhacaFatores({ vinhaca = {}, alterar }: { vinhaca?: Vinhaca; alterar: (v: Vinhaca) => void }) {
   const modo = modoVinhaca(vinhaca), selecao = useRef<HTMLInputElement>(null), selecionado = modo.campos.includes(campoN);
@@ -28,6 +31,12 @@ export function VinhacaFatores({ vinhaca = {}, alterar }: { vinhaca?: Vinhaca; a
     {modo.ativo && selecionado && <><CampoDecimal campo="vinhaca.nitrogenioTotalKgNM3" nome="Teor de N da vinhaça (kg N/m³)" unidade="kg N/m³" valor={vinhaca.nitrogenioTotalKgNM3} pendente recolherInstrucao mensagemAusente="Informe o teor de N ou use Voltar ao valor default." alterar={nitrogenioTotalKgNM3 => alterar({ ...vinhaca, nitrogenioTotalKgNM3, personalizacao: { ...modo, camposConvertidos: [campoN] } })} />
       <BotaoAgricola type="button" aria-label="Voltar ao valor default: teor de N" onClick={() => { mudar({ campos: [] }); selecao.current?.focus(); }}>Voltar ao valor default</BotaoAgricola></>}
     <ResumoVinhaca vinhaca={vinhaca} />
+    <div className="mt-form-grid">
+      <CampoDecimal campo="vinhaca.p2o5KgM3" nome="Teor de P₂O₅ (kg/m³)" valor={vinhaca.p2o5KgM3}
+        alterar={p2o5KgM3 => alterar({ ...vinhaca, p2o5KgM3 })} />
+      <CampoDecimal campo="vinhaca.k2oKgM3" nome="Teor de K₂O (kg/m³)" valor={vinhaca.k2oKgM3}
+        alterar={k2oKgM3 => alterar({ ...vinhaca, k2oKgM3 })} />
+    </div>
     {(vinhaca.nitrogenioTotalKgNM3 !== undefined || vinhaca.fonte) && <details><summary>Ajuste guardado e origem</summary><p>Teor guardado: {vinhaca.nitrogenioTotalKgNM3?.replace(".", ",") || "não informado"} kg N/m³.</p>{vinhaca.fonte && <p>Registro histórico: {vinhaca.fonte}</p>}</details>}
   </section>;
 }

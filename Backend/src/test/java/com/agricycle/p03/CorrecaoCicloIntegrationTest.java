@@ -45,9 +45,9 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var documento = caso.documento().deepCopy();
         ObjectNode entrada = (ObjectNode) documento.at("/etapas/0/entradas/0");
         entrada.remove("mineral");
-        entrada.put("produto", "Cattle slurry").put("tipo", "FERTILIZANTE_ORGANICO");
+        entrada.put("produto", "Esterco incompatível").put("tipo", "FERTILIZANTE_ORGANICO");
         entrada.set("quantidade", objectMapper.valueToTree(medida("1", "t/ha")));
-        entrada.set("esterco", objectMapper.valueToTree(Map.of("grupoAnimal", "CATTLE", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100")));
+        entrada.set("esterco", objectMapper.valueToTree(Map.of("grupoAnimal", "CATTLE", "tipo", "PULLET_LITTER", "fatorSazonalPercentual", "100")));
         putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
         postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
 
@@ -73,7 +73,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var reaberto = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         assertThat(resultadoDoMotor(reaberto.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("COM_ERRO");
         assertThat(resultadoDoMotor(reaberto.path("calculos"), "N2O_AR").path("requisitos"))
-                .anySatisfy(r -> assertThat(r.path("motivo").asText()).contains("Última tentativa:").contains("Cattle slurry"));
+                .anySatisfy(r -> assertThat(r.path("motivo").asText()).contains("Última tentativa:").contains("combinação de grupo animal"));
         assertThat(motor(getOk(caso.previa(), caso.token()), "AMONIA").path("ultimoSucessoConhecido")).isEqualTo(sucesso);
     }
 

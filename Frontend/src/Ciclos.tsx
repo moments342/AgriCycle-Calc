@@ -10,6 +10,8 @@ import { useRequisitosCalculo } from "./useRequisitosCalculo";
 import { ResumoRequisitosCiclo } from "./ResumoRequisitosCiclo";
 import { gruposAmbientais, grupoAmbientalDaSecao, grupoAmbientalDoCampo, secaoAmbiental, contextoDoGrupo, resumoGrupoAmbiental, type GrupoAmbiental } from "./gruposAmbientais";
 import { ProdutoDaEntrada } from "./ProdutoDaEntrada";
+import { fonteIcv, produtoIcv, rotuloIcv } from "./catalogoInsumosIcv";
+import { classesDefensivo, materiaisPlantio } from "./ciclosApi";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { ordenarCulturas, rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
@@ -394,7 +396,7 @@ function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel, campo, ajuda 
   return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><SelectAgricola data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</SelectAgricola></label>;
 }
 function unidadeHumana(unidade: string) {
-  return (({ fracao: "fração", razao: "razão" } as Record<string, string>)[unidade] || unidade)
+  return (({ fracao: "fração", razao: "razão", un: "peças", "un/ha": "peças/ha" } as Record<string, string>)[unidade] || unidade)
     .replace(/CO2/g, "CO₂").replace(/NO3/g, "NO₃").replace(/N2O/g, "N₂O");
 }
 function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta, campo, positivo = false, maximo, pendente, descricaoId }: { campo?: string; rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean; positivo?: boolean; maximo?: number; pendente?: boolean; descricaoId?: string }) {
@@ -646,16 +648,28 @@ function ResumoEtapa({ resumo, contexto, etapa }: { resumo?: OverviewEtapa; cont
 function ResumoComposicaoAplicacao({ item, contexto }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"] }) {
   if (item.tipo === "VINHACA") return <ResumoVinhaca vinhaca={item.vinhaca} />;
   if (item.tipo === "FERTILIZANTE_ORGANICO") return <>{nomesGruposAnimais[item.esterco?.grupoAnimal ?? ""] || "Grupo animal a informar"} · {tiposEsterco[item.esterco?.grupoAnimal ?? ""]?.[item.esterco?.tipo ?? ""] || "Tipo de esterco a informar"}</>;
+  if (item.tipo === "CINZAS_CANA" || item.tipo === "TORTA_FILTRO") return <>{teoresResiduo(item.composicaoResiduo) || "Teores a informar"}</>;
   const conhecida = encontrarComposicaoCatalogada(contexto.catalogos.fertilizantes?.dados ?? [], item.produto);
   const manual = item.mineral?.composicaoManual;
   return <>{conhecida ? `N ${(conhecida.fracaoNitrogenio * 100).toLocaleString("pt-BR")}% · P₂O₅ ${(conhecida.fracaoP2o5 * 100).toLocaleString("pt-BR")}% · K₂O ${(conhecida.fracaoK2o * 100).toLocaleString("pt-BR")}% · catálogo da Revisão`
     : `Composição manual · N ${manual?.percentualN?.replace(".", ",") || "a informar"} · P₂O₅ ${manual?.percentualP2o5?.replace(".", ",") || "a informar"} · K₂O ${manual?.percentualK2o?.replace(".", ",") || "a informar"}`}</>;
+}
+function teoresResiduo(composicao: EntradaAgricola["composicaoResiduo"]) {
+  const teores = [["N", composicao?.percentualN], ["P₂O₅", composicao?.percentualP2o5], ["K₂O", composicao?.percentualK2o]];
+  return teores.flatMap(([nome, valor]) => valor ? [`${nome} ${valor.replace(".", ",")}%`] : []).join(" · ");
+}
+function tipoEntradaVisivel(item: EntradaAgricola) {
+  if (item.tipo === "SEMENTE") return materiaisPlantio[item.materialPlantio ?? "SEMENTE"];
+  if (item.tipo === "DEFENSIVO" && item.classeDefensivo) return classesDefensivo[item.classeDefensivo];
+  return tiposEntrada[item.tipo];
 }
 function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover, focoAposRemover, escopo }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void; focoAposRemover: React.RefObject<HTMLElement>; escopo: string }) {
   const { abertas, alternar } = useContext(ExpansaoInsumos);
   const aberta = abertas[item.id] ?? (!item.produto || item.quantidade.valor === "" || item.declaracao === "AUSENTE");
   const quantidadeAusente = item.quantidade.valor === "";
   const quantidadeInvalida = !quantidadeAusente && !!erroDecimal(item.quantidade.valor, { escala: item.quantidade.escala });
+  const unidades = unidadesAplicacao(item.tipo, item.materialPlantio, item.referenciaIcv);
+  const unidadeForaDaReferencia = !!item.referenciaIcv && !unidades.includes(item.quantidade.unidade);
   const campos = useRef<HTMLDivElement>(null);
   const resumoRef = useRef<HTMLElement>(null), movendo = useRef(false);
   useLayoutEffect(() => {
@@ -664,13 +678,15 @@ function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover,
   function atualizar(proxima: EntradaAgricola) { onChange({ ...proxima, declaracao: "INFORMADO" }); }
   function moverEntrada(direcao: number) { movendo.current = true; onMover(direcao); }
   return <section data-entrada-id={item.id} className="mt-entry" aria-label={`Entrada ${posicao + 1}`}><details open={aberta} onToggle={e => alternar(item.id, e.currentTarget.open)}>
-    <summary ref={resumoRef}><span className="mt-entry-number" aria-hidden="true">{posicao + 1}</span><div className="mt-entry-title"><strong>{rotuloProdutoEntrada(item) || "Escolher produto"}</strong><small>{tiposEntrada[item.tipo]} · {quantidadeAusente ? "Quantidade a informar" : `${item.quantidade.valor.replace(".", ",")} ${unidadeHumana(item.quantidade.unidade)}${quantidadeInvalida ? " · Quantidade inválida" : ""}`} · {declaracoes[item.declaracao]}</small></div>
+    <summary ref={resumoRef}><span className="mt-entry-number" aria-hidden="true">{posicao + 1}</span><div className="mt-entry-title"><strong>{rotuloProdutoEntrada(item) || "Escolher produto"}</strong><small>{tipoEntradaVisivel(item)} · {quantidadeAusente ? "Quantidade a informar" : `${item.quantidade.valor.replace(".", ",")} ${unidadeHumana(item.quantidade.unidade)}${quantidadeInvalida ? " · Quantidade inválida" : ""}`} · {declaracoes[item.declaracao]}</small></div>
       <span className="mt-entry-status">{quantidadeAusente ? "Sem quantidade" : quantidadeInvalida ? "Conferir quantidade" : "Dose informada"}</span><IconeInventario nome="chevron" /></summary>
     <div className="mt-entry-fields" ref={campos}><ProdutoDaEntrada item={item} contexto={contexto} alterar={atualizar}
       focoQuantidade={() => campos.current?.querySelector<HTMLInputElement>('[data-requisito-campo="quantidade.valor"]') ?? null} />
     <div className="mt-form-grid mt-entry-quantity">
-      <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadeCompacta unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidadesAplicacao(item.tipo)])]} onChange={quantidade => atualizar({ ...item, quantidade })} /></div>
-    {["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA"].includes(item.tipo) && <DetalheInsumo id={`${item.id}:composicao`} titulo="Composição do produto" resumo={<ResumoComposicaoAplicacao item={item} contexto={contexto} />}>
+      <CampoMedida campo="quantidade.valor" rotulo="Quantidade" medida={item.quantidade} unidadeCompacta unidadesPermitidas={[...new Set([item.quantidade.unidade, ...unidades])]} onChange={quantidade => atualizar({ ...item, quantidade })} />
+      {unidadeForaDaReferencia && <small className="mt-field-error">Escolha uma unidade compatível com a referência ICVCalc.</small>}
+    </div>
+    {["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "VINHACA", "CINZAS_CANA", "TORTA_FILTRO"].includes(item.tipo) && <DetalheInsumo id={`${item.id}:composicao`} titulo="Composição do produto" resumo={<ResumoComposicaoAplicacao item={item} contexto={contexto} />}>
       <AplicacaoAgricola produtoSelecionado item={item} contexto={contexto} alterar={atualizar} />
     </DetalheInsumo>}
     {["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "CORRETIVO"].includes(item.tipo) && <DetalheInsumo id={`${item.id}:metais`} titulo="Teores de metais" resumo={<ResumoTeoresMetaisAplicacao item={item} />}>
@@ -792,12 +808,16 @@ function ResumoDocumento({ titulo, documento, inventario, nivel = 3 }: { titulo:
 }
 function ResumoEntradas({ entradas }: { entradas: EntradaAgricola[] }) {
   if (!entradas.length) return null;
-  return <ul>{entradas.map(i => <li key={i.id}><p>{rotuloProdutoEntrada(i) || "Produto pendente"}: {i.quantidade.valor || "ausente"} {i.quantidade.unidade} · {tiposEntrada[i.tipo]} · {declaracoes[i.declaracao]}</p>
+  return <ul>{entradas.map(i => {
+    const referencia = produtoIcv(i.referenciaIcv);
+    return <li key={i.id}><p>{rotuloProdutoEntrada(i) || "Produto pendente"}: {i.quantidade.valor || "ausente"} {unidadeHumana(i.quantidade.unidade)} · {tipoEntradaVisivel(i)} · {declaracoes[i.declaracao]}</p>
+    {referencia && <p>{rotuloIcv(referencia)} · {fonteIcv(referencia)}</p>}
     {i.mineral && <><p>Grupo mineral: {grupos[i.mineral.grupo as keyof typeof grupos] || i.mineral.grupo || "ausente"}{i.mineral.densidadeKgM3 ? ` · Densidade: ${i.mineral.densidadeKgM3} kg/m³` : ""}</p>
       {i.mineral.composicaoManual && <p>Composição manual guardada: N {i.mineral.composicaoManual.percentualN || "ausente"}%, P₂O₅ {i.mineral.composicaoManual.percentualP2o5 || "ausente"}%, K₂O {i.mineral.composicaoManual.percentualK2o || "ausente"}% · {i.mineral.composicaoManual.fonte && `Registro histórico: ${i.mineral.composicaoManual.fonte}`}</p>}</>}
     {i.esterco && <p>Esterco: {nomesGruposAnimais[i.esterco.grupoAnimal || ""] || i.esterco.grupoAnimal || "Grupo pendente"} · {tiposEsterco[i.esterco.grupoAnimal || ""]?.[i.esterco.tipo || ""] || i.esterco.tipo || "Tipo pendente"} · Fator sazonal: {i.esterco.fatorSazonalPercentual || "ausente"}%{i.esterco.densidadeKgM3 ? ` · Densidade: ${i.esterco.densidadeKgM3} kg/m³` : ""}{i.esterco.percentualN ? ` · N total: ${i.esterco.percentualN}% · ${i.esterco.fonte ? `Registro histórico: ${i.esterco.fonte}` : "Dado manual"}` : " · N total não informado"}</p>}
     {i.tipo === "VINHACA" && <ResumoVinhaca vinhaca={i.vinhaca} />}
+    {i.composicaoResiduo && <p>{teoresResiduo(i.composicaoResiduo) || "Teores a informar"}</p>}
     <ResumoTeoresMetaisAplicacao item={i} />
     <ResumoPestLci registros={i.pestLci} />
-  </li>)}</ul>;
+  </li>; })}</ul>;
 }

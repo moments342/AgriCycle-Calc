@@ -190,7 +190,8 @@ public class CiclosService {
 
     private static DocumentoAgricola.Entrada copiarEntrada(DocumentoAgricola.Entrada entrada) {
         return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca(), entrada.co2Fossil(), entrada.metais(),
-                entrada.pestLci() == null ? null : entrada.pestLci().stream().map(PestLciAgricola::copiar).toList());
+                entrada.pestLci() == null ? null : entrada.pestLci().stream().map(PestLciAgricola::copiar).toList(),
+                entrada.materialPlantio(), entrada.classeDefensivo(), entrada.composicaoResiduo(), entrada.referenciaIcv());
     }
 
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {

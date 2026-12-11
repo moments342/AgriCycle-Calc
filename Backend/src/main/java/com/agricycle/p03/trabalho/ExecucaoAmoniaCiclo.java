@@ -28,8 +28,11 @@ class ExecucaoAmoniaCiclo {
             try {
                 resultado = (AmoniaResultado) catalogo.calcular(TipoCalculoEmissao.AMONIA_BR, adaptacao.entrada(),
                         new CatalogoCalculosEmissao.ContextoCalculo(adaptacao.areaHa(), null, adaptacao.catalogo(), false));
+                var alertas = new ArrayList<>(resultado.alertas());
+                if (adaptacao.aplicacoes().stream().anyMatch(a -> AdaptadorAmoniaCiclo.ORIGEM_N_TOTAL.equals(a.tipo())))
+                    alertas.add("O total de amônia segue as fontes da ICVCalc. A fórmula da planilha não inclui torta de filtro nem chorume bovino neste cálculo.");
                 resultado = new AmoniaResultado(resultado.versaoMotor(), resultado.componentes(), resultado.totalKgNh3Ha(), resultado.totalKgNh3Talhao(),
-                        adaptacao.producaoTon() == null ? null : dividir(resultado.totalKgNh3Talhao(), adaptacao.producaoTon()), resultado.detalhes(), resultado.alertas());
+                        adaptacao.producaoTon() == null ? null : dividir(resultado.totalKgNh3Talhao(), adaptacao.producaoTon()), resultado.detalhes(), List.copyOf(alertas));
             } catch (IllegalArgumentException | ArithmeticException e) { erro = MensagemCalculo.de(e); }
             execucoes.add(new Subexecucao(recorte.etapaId(), recorte.talhaoId(), adaptacao, resultado == null ? "COM_ERRO" : "ATUAL", resultado, erro));
         }

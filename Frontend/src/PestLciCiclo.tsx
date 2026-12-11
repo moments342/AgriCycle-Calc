@@ -4,6 +4,8 @@ import { useRef } from "react";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
 import { CampoDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
+import { casValido, defensivoPorNome } from "./defensivosCatalogo";
+import { produtoIcv, rotuloIcv } from "./catalogoInsumosIcv";
 
 const campos: Record<PestLciCampo, string> = { AIR: "Ar", FIELD_SOIL_SURFACE: "Solo do campo", LEAF_SURFACE: "Superfície foliar",
   OFF_FIELD_SURFACE: "Fora do campo", LEAF_UPTAKE: "Absorção foliar", GROUNDWATER: "Água subterrânea", DEGRADATION: "Degradação" };
@@ -24,9 +26,27 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
   const adicionarRef = useRef<HTMLButtonElement>(null);
   if (item.tipo !== "DEFENSIVO" && !item.pestLci?.length) return null;
   const registros = item.pestLci ?? [];
+  const referencia = produtoIcv(item.referenciaIcv);
+  const produto = referencia ? undefined : defensivoPorNome(item.produto);
+  const ativos = produto?.principiosAtivos ?? (referencia?.substancia ? [{ substancia: referencia.nome, cas: referencia.cas ?? "" }] : []);
+  const faltantes = ativos.filter(ativo => !registros.some(registro =>
+    registro.substancia.trim().toLocaleLowerCase("pt-BR") === ativo.substancia.toLocaleLowerCase("pt-BR")
+    && (!registro.cas?.trim() || !casValido(ativo.cas) || registro.cas.trim() === ativo.cas)));
   const salvar = (registro: PestLciAgricola) => alterar({ ...item, pestLci: registros.map(r => r.id === registro.id ? registro : r) });
+  function adicionarDoCatalogo() {
+    const novos = faltantes.slice(0, 200 - registros.length).map(({ substancia, cas }) => ({
+      id: crypto.randomUUID(), substancia, cas: casValido(cas) ? cas : "", versao: "", inicial: {}, secundaria: {},
+    }));
+    alterar({ ...item, pestLci: [...registros, ...novos] });
+  }
   return <section aria-label="Resultados externos PestLCI" className="mt-pestlci">
     <h4>Resultados PestLCI <AjudaContextual sobre="resultados externos PestLCI">Registre a substância do defensivo e sua versão de resultado externo; CAS é o identificador químico opcional. Os valores, em kg de substância por hectare, descrevem os destinos iniciais e os processos posteriores, como absorção foliar, água subterrânea e degradação. Deixe vazio o que não souber e use zero apenas quando confirmado. O par inicial inteiro, Solo do campo e Fora do campo, tem prioridade, inclusive com zero; os dois valores devem vir do mesmo grupo. Dose e produto não recalculam os resultados.</AjudaContextual></h4>
+    {ativos.length > 0 && <div className="mt-reference-details">
+      <p>Substâncias de referência da ICVCalc · {ativos.map(a => a.substancia).join(", ")}.</p>
+      {ativos.some(ativo => ativo.cas && !casValido(ativo.cas)) && <p>Confira os números CAS no rótulo do produto. Alguns identificadores da planilha precisam de revisão.</p>}
+      {faltantes.length > 0 && registros.length < 200 && <BotaoAgricola type="button" onClick={adicionarDoCatalogo}>Adicionar ingredientes do catálogo</BotaoAgricola>}
+    </div>}
+    {referencia && !referencia.substancia && <p>{rotuloIcv(referencia)} é uma categoria de inventário. Informe as substâncias identificadas no resultado externo.</p>}
     {registros.map((r, i) => {
       const inicialCampo = temValor(r.inicial.FIELD_SOIL_SURFACE) || temValor(r.inicial.OFF_FIELD_SURFACE);
       const par = inicialCampo ? r.inicial : r.secundaria;

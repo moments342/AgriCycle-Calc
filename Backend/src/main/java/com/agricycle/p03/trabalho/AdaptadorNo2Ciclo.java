@@ -2,7 +2,6 @@ package com.agricycle.p03.trabalho;
 
 import com.agricycle.p03.emissoes.amonia.AmoniaResultado;
 import com.agricycle.p03.emissoes.amonia.FertilizanteMineralEntrada;
-import com.agricycle.p03.emissoes.amonia.ManureEntrada;
 import com.agricycle.p03.emissoes.amonia.VinhacaEntrada;
 import com.agricycle.p03.emissoes.no2.EntradaNo2Request;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -119,7 +118,6 @@ class AdaptadorNo2Ciclo {
         for (var adaptacao : escopo.adaptacoes()) {
             int mineralIndex = 0;
             int vinIndex = 0;
-            int manureIndex = 0;
             for (FertilizanteMineralEntrada entrada : adaptacao.entrada().fertilizantesMinerais()) {
                 var origem = origemAplicacao(adaptacao.aplicacoes(), "MINERAL", mineralIndex++);
                 var canonica = normalizar(adaptacao, origem, escopo);
@@ -142,19 +140,22 @@ class AdaptadorNo2Ciclo {
                 else if (teor == null || vinTeor == null || vinTeor.compareTo(teor) != 0) vinTeor = null;
                 origens.add(origemVinhaca(canonica, volume, teor, origem));
             }
-            for (ManureEntrada entrada : adaptacao.entrada().manures()) {
-                var origem = origemAplicacao(adaptacao.aplicacoes(), "ESTERCO", manureIndex++);
-                var canonica = normalizar(adaptacao, origem, escopo);
-                BigDecimal n = canonica.nitrogenioTotalKgNHa();
-                manure = manure.add(n);
-                String campo = canonica.mapeamento();
-                organicos.merge(campo, n, BigDecimal::add);
-                origens.add(origemManure(canonica, n, origem));
-            }
             if (adaptacao.aplicacoes() != null) {
                 for (var origem : adaptacao.aplicacoes()) {
-                    if ("VINHACA".equals(origem.tipo()) || "MINERAL".equals(origem.tipo()) || "ESTERCO".equals(origem.tipo())) continue;
-                    origens.add(json.valueToTree(origem));
+                    if ("VINHACA".equals(origem.tipo()) || "MINERAL".equals(origem.tipo())) continue;
+                    if (!"ESTERCO".equals(origem.tipo()) && !AdaptadorAmoniaCiclo.ORIGEM_N_TOTAL.equals(origem.tipo())) {
+                        origens.add(json.valueToTree(origem));
+                        continue;
+                    }
+                    var canonica = normalizar(adaptacao, origem, escopo);
+                    BigDecimal n = canonica.nitrogenioTotalKgNHa();
+                    organicos.merge(canonica.mapeamento(), n, BigDecimal::add);
+                    if (canonica.tipoEntrada() == DocumentoAgricola.TipoEntrada.TORTA_FILTRO)
+                        origens.add(json.valueToTree(canonica));
+                    else {
+                        manure = manure.add(n);
+                        origens.add(origemManure(canonica, n, origem));
+                    }
                 }
             }
         }
