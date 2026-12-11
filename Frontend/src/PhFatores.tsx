@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import type { ContextoInventario, Solo } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
-import { formatarDecimal } from "./formatacaoTrabalho";
+import { formatarDecimal, useDecimalDoInventario } from "./formatacaoTrabalho";
 
 export function modoPh(solo?: Solo | null, iniciado = false) {
   const selecionado = solo?.ph !== undefined || iniciado && solo?.fonte === undefined && solo?.phNecessario === undefined;
@@ -20,13 +20,15 @@ export function resolverPh(contexto: Pick<ContextoInventario, "solo" | "fatoresR
   return regional;
 }
 export function PhResumo({ contexto, soloTalhao }: { contexto: ContextoInventario; soloTalhao?: Solo | null }) {
+  const decimalContexto = useDecimalDoInventario(valor => formatarDecimal(String(valor ?? "")));
   const ph = resolverPh(contexto, soloTalhao);
   const erro = erroDecimal(ph.valor, { escala: ph.origem === "Referência regional" ? 18 : 6, maximo: 14, pendente: true });
-  return <span data-requisito-campo="ph" tabIndex={-1}>pH {erro ? ph.valor || "pendente" : formatarDecimal(ph.valor)} · {ph.origem}{erro && " · Confira o pH"}</span>;
+  return <span data-requisito-campo="ph" tabIndex={-1}>pH {erro ? ph.valor || "pendente" : decimalContexto(ph.valor)} · {ph.origem}{erro && " · Confira o pH"}</span>;
 }
 export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, escopo, iniciado = false, somenteLeitura = false, personalizacaoAberta }: {
   solo?: Solo | null; alterar: (solo: Solo) => void; referencia: ReturnType<typeof resolverPh>; referencias?: (ReturnType<typeof resolverPh> & { nome: string })[]; nome: string; escopo: string; iniciado?: boolean; somenteLeitura?: boolean; personalizacaoAberta?: boolean;
 }) {
+  const decimalContexto = useDecimalDoInventario(valor => formatarDecimal(String(valor ?? "")));
   const id = useId(), selecao = useRef<HTMLInputElement>(null);
   const modo = modoPh(solo, iniciado), selecionado = modo.campos.includes("ph");
   const herdadas = referencias?.length ? referencias : [{ ...referencia, nome: "" }];
@@ -47,7 +49,7 @@ export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, 
       <CampoDecimal nome={nome} campo="ph" valor={necessario ? solo?.phNecessario ?? "" : solo?.ph ?? ""} unidade="pH (adimensional)" maximo={14} pendente recolherInstrucao somenteLeitura={somenteLeitura} mensagemAusente={necessario ? "Informe o pH necessário; não há referência regional válida." : "Informe o pH ou use Voltar ao valor default."} alterar={ph => alterar({ ...solo, ...(necessario ? { phNecessario: ph } : { ph }), personalizacao: { ...modo, camposConvertidos: modo.camposConvertidos ?? ["ph"] } })} />
       {ajuste && !somenteLeitura && <button type="button" onClick={() => { selecionar(false); selecao.current?.focus(); }}>Voltar ao valor default</button>}
     </>}
-    {!(modo.ativo && selecionado) && herdadas.map(ph => <p key={ph.nome}>pH herdado{ph.nome && ` em ${ph.nome}`}: {indisponivel(ph) ? "não disponível" : formatarDecimal(ph.valor)} · {ph.origem}</p>)}
+    {!(modo.ativo && selecionado) && herdadas.map(ph => <p key={ph.nome}>pH herdado{ph.nome && ` em ${ph.nome}`}: {indisponivel(ph) ? "não disponível" : decimalContexto(ph.valor)} · {ph.origem}</p>)}
     {solo && <details><summary>Ajustes guardados e origem</summary><p>pH guardado: {solo.ph || "não informado"}. {modo.ativo && selecionado ? "Ajuste em uso." : "Ajuste sem prioridade local."}</p>{solo.fonte && <p>Registro histórico: {solo.fonte}</p>}</details>}
     <span id={id} className="mt-factor-unit">Unidade do pH: adimensional.</span>
   </section>;

@@ -1,3 +1,4 @@
+import type { useDecimalDoInventario } from "./formatacaoTrabalho";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { DestinoRequisito, Medida } from "./ciclosApi";
 import { erroDecimal } from "./CampoDecimal";
@@ -15,7 +16,8 @@ export function erroMedidaParametro(medida?: Medida | null, fonte = "", fonteObr
   return erroDecimal(medida?.valor ?? "", { escala: medida?.escala ?? 6, pendente: true, maximo })
     || (fonteObrigatoria && !fonte.trim() ? "Informe a fonte deste parâmetro." : "");
 }
-export const valorParametro = (medida?: Medida | null, unidade = "") => `${medida?.valor?.replace(".", ",") || "Não informado"} ${medida?.unidade || unidade}`.trim();
+export const valorParametro = (medida: Medida | null | undefined, unidade: string, formatar: ReturnType<typeof useDecimalDoInventario>) =>
+  `${formatar(medida?.valor) || "Não informado"} ${medida?.unidade || unidade}`.trim();
 export function correspondeParametro(campo: string, id: string) {
   campo = campo.replace(/^metais\./, "").replace(/^contextoCarbono\./, "");
   if (campo === "fonteFracaoCarbono") campo = "fracaoCarbonoMateriaSeca";

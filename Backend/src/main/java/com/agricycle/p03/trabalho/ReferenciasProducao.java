@@ -31,7 +31,13 @@ final class ReferenciasProducao {
 
     static BigDecimal producaoKg(JsonNode documento) {
         BigDecimal total;
-        if ("DISTRIBUIDA".equals(documento.at("/producaoTerritorial/modo").asText())) {
+        if (documento.hasNonNull("safra")) {
+            var produtividade = documento.at("/safra/produtividade");
+            try {
+                total = DocumentoAgricola.massaSafraTon(documento.at("/area/valor").asText(),
+                        produtividade.path("valor").asText(), produtividade.path("unidade").asText()).movePointRight(3);
+            } catch (IllegalArgumentException e) { throw invalido(); }
+        } else if ("DISTRIBUIDA".equals(documento.at("/producaoTerritorial/modo").asText())) {
             total = BigDecimal.ZERO;
             for (var parcela : documento.at("/producaoTerritorial/parcelas"))
                 if ("INFORMADO".equals(parcela.path("declaracao").asText())) total = total.add(massaKg(parcela.path("quantidade")));

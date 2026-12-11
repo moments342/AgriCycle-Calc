@@ -199,9 +199,9 @@ class AdaptadorMetaisCiclo {
     }
     private BigDecimal producao(DocumentoAgricola documento, UUID id) {
         if (id == null) return AdaptadorCarbonoComum.positivoToneladas(documento.producaoTotal());
-        if (documento.producaoTerritorial() == null || documento.producaoTerritorial().modo() != ModoFonte.DISTRIBUIDA)
+        if (documento.producaoTerritorialEfetiva() == null || documento.producaoTerritorialEfetiva().modo() != ModoFonte.DISTRIBUIDA)
             throw bloquear("Como a erosão foi informada por Talhão, informe também a produção de cada Talhão para calcular os metais retirados pela colheita. O total não será repartido automaticamente.");
-        var parcela = documento.producaoTerritorial().parcelas().stream().filter(p -> id.equals(p.talhaoId())).findFirst()
+        var parcela = documento.producaoTerritorialEfetiva().parcelas().stream().filter(p -> id.equals(p.talhaoId())).findFirst()
                 .orElseThrow(() -> bloquear("Informe a produção de cada Talhão para a retirada de metais."));
         return parcela.declaracao() == Declaracao.NAO_OCORREU ? BigDecimal.ZERO : AdaptadorCarbonoComum.positivoToneladas(parcela.quantidade());
     }

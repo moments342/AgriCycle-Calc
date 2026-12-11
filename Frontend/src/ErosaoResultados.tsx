@@ -1,13 +1,13 @@
+import { useNumeroDoInventario } from "./formatacaoTrabalho";
 import type { FosforoAguaResultado, MetaisPesadosResultado } from "./types";
 
-const numero = (valor: number | null | undefined) => typeof valor === "number" && Number.isFinite(valor)
-  ? valor.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 }) : "não disponível";
 const textoOrigem = (valor?: string | null) => valor && valor !== "MANUAL" ? valor : valor === "MANUAL" ? "Valor manual registrado em Origem do resultado" : "Origem não informada";
 const nomesMetal = { cd: "Cd", cu: "Cu", pb: "Pb", cr: "Cr", hg: "Hg", as: "As" } as const;
 type Metal = keyof typeof nomesMetal;
 const metais: Metal[] = ["cd", "cu", "pb", "cr", "hg", "as"];
 
 export function ResultadoFosforoAgua({ resultado }: { resultado: FosforoAguaResultado }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <section className="mt-result-body" aria-label="Resultado de Fósforo para água superficial">
     <p>Emissão anual de fósforo para água superficial pela erosão.</p>
     <dl className="mt-result-components">
@@ -24,6 +24,7 @@ export function ResultadoFosforoAgua({ resultado }: { resultado: FosforoAguaResu
 }
 
 export function ResultadoMetaisPesados({ resultado }: { resultado: MetaisPesadosResultado }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <section className="mt-result-body" aria-label="Resultado de Metais pesados">
     <p>Emissões e saldo anual dos seis metais registrados. Os valores por Talhão e por tonelada seguem a produção e a área do escopo.</p>
     <div className="mt-metais-results"><TabelaMetais titulo="Erosão para água superficial" valores={resultado.erosaoAguaSuperficialKgTalhaoAno} unidade="kg/ano" />
@@ -39,13 +40,16 @@ export function ResultadoMetaisPesados({ resultado }: { resultado: MetaisPesados
 }
 
 function TabelaMetais({ titulo, valores, unidade }: { titulo: string; valores?: Record<string, number | null> | null; unidade: string }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <section className="mt-metais-result-table" aria-label={titulo}><h4>{titulo}</h4><dl>{metais.map(metal => <div key={metal}><dt>{nomesMetal[metal]}</dt><dd>{numero(valores?.[metal])} {unidade}</dd></div>)}</dl></section>;
 }
 
 function DetalhesErosao({ detalhes, alertas }: { detalhes?: FosforoAguaResultado["detalhes"]; alertas?: string[] }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <>{!!detalhes?.length && <details className="mt-result-details"><summary>Detalhes diagnósticos da erosão</summary><dl>{detalhes.map((detalhe, index) => <div key={`${detalhe.item}-${index}`}><dt>{detalhe.item}</dt><dd>{numero(detalhe.resultadoKgPHaAno)} kg P/ha/ano<details><summary>Valores considerados</summary><ul>{Object.entries(detalhe.valores ?? {}).map(([campo, valor]) => <li key={campo}>{campo}: {numero(valor)}</li>)}</ul></details></dd></div>)}</dl></details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{alerta}</p>)}</>;
 }
 
 function DetalhesMetais({ detalhes, alertas }: { detalhes?: MetaisPesadosResultado["detalhes"]; alertas?: string[] }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <>{!!detalhes?.length && <details className="mt-result-details"><summary>Detalhes diagnósticos dos metais</summary><dl>{detalhes.map((detalhe, index) => <div key={`${detalhe.nome}-${index}`}><dt>{detalhe.nome}</dt><dd><TabelaMetais titulo="Valores por área" valores={detalhe.resultadoKgHaAno as unknown as Record<string, number | null>} unidade="kg/ha/ano" /><details><summary>Parâmetros considerados</summary><ul>{Object.entries(detalhe.parametros ?? {}).map(([campo, valor]) => <li key={campo}>{campo}: {typeof valor === "number" ? numero(valor) : String(valor)}</li>)}</ul></details></dd></div>)}</dl></details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{alerta}</p>)}</>;
 }

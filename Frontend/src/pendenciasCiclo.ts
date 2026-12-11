@@ -5,9 +5,11 @@ import { rotuloProdutoEntrada } from "./rotulosCatalogos";
 /** Usa as pendências do documento salvo; não executa nem antecipa os motores. */
 export function localizarPendencia(pendencia: Ciclo["pendencias"][number], ciclo: Ciclo) {
   const destino: DestinoRequisito = { secao: "CULTURA", campo: pendencia.campo, etapaId: null, entradaId: null, talhaoId: null };
-  const rotulos: Record<string, string> = { area: "Área do Ciclo", producao: "Produção total colhida", culturaCodigo: "Cultura", periodo: "Período do Ciclo",
-    areasTalhoes: "Áreas nos Talhões", talhaoIds: "Talhões participantes", ocupacoes: "Ocupação simultânea da área" };
+  const rotulos: Record<string, string> = { area: ciclo.documento.safra ? "Área cultivada" : "Área do Ciclo",
+    producao: ciclo.documento.safra ? "Produtividade do Talhão" : "Produção total colhida", culturaCodigo: "Cultura", periodo: "Período do Ciclo",
+    areasTalhoes: "Áreas nos Talhões", talhaoIds: "Talhões participantes", ocupacao: "Ocupação simultânea da área", ocupacoes: "Ocupação simultânea da área" };
   let rotulo = rotulos[pendencia.campo];
+  if (ciclo.documento.safra && ["area", "areasTalhoes", "ocupacao", "ocupacoes"].includes(pendencia.campo)) destino.secao = "CONCLUSAO";
   if (!rotulo) {
     destino.etapaId = pendencia.campo.match(/^etapa:([^/]+)/)?.[1] ?? null;
     destino.entradaId = pendencia.campo.match(/(?:^|\/)entrada:([^/]+)/)?.[1] ?? null;

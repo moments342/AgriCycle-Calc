@@ -38,13 +38,13 @@ class RequisitosAmoniaCiclo {
         var perfil = new Coleta(itens, null, null, null);
         perfil.numero("AREA", "Área do Ciclo", "area", documento.area().valor(), "ha", true, null, "Integra a emissão por hectare uma única vez.");
         var producao = documento.producaoTotal();
-        boolean distribuida = documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA;
+        boolean distribuida = documento.producaoTerritorialEfetiva() != null && documento.producaoTerritorialEfetiva().modo() == ModoFonte.DISTRIBUIDA;
         if (distribuida) {
             perfil.adicionar("PRODUCAO", "Produção colhida", "producao", producao.unidade(), "Soma das parcelas; cada parcela mantém seus limites de entrada",
                     vazio(producao.valor()) ? "AUSENTE" : "DISPONIVEL", "Produção derivada dos Talhões; a soma não recebe o limite de uma única entrada.", origem("DERIVADA", producao.valor(), "Parcelas de produção do Ciclo"));
             for (var talhao : documento.talhaoIds()) {
                 var c = new Coleta(itens, null, null, talhao);
-                var parcela = documento.producaoTerritorial().parcelas().stream().filter(p -> talhao.equals(p.talhaoId())).findFirst().orElse(null);
+                var parcela = documento.producaoTerritorialEfetiva().parcelas().stream().filter(p -> talhao.equals(p.talhaoId())).findFirst().orElse(null);
                 if (parcela == null || parcela.declaracao() == Declaracao.AUSENTE)
                     c.adicionar("DECLARACAO_PRODUCAO", "Situação da produção no Talhão", "declaracaoProducao", "", "Cada Talhão participante precisa de uma declaração",
                             "AUSENTE", "Informe a produção ou declare que não ocorreu colheita neste Talhão.", origem("MANUAL", "", "Documento do Ciclo"));

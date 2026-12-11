@@ -1,3 +1,4 @@
+import { useDecimalDoInventario } from "./formatacaoTrabalho";
 import { useContext, useEffect, useState } from "react";
 import { ContextoEditorParametros, EditorParametros, valorParametro } from "./EditorParametros";
 import { Dialogo } from "./Organizacao";
@@ -105,6 +106,7 @@ export function ErosaoCiclo({ documento, inventario, alterar }: { documento: Doc
 }
 export const ErosaoCicloForm = ErosaoCiclo;
 function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: ErosaoDados | null; onChange: (dados: ErosaoDados) => void; prefixo: string; inventario: Inventario }) {
+  const formatarDecimal = useDecimalDoInventario();
   const { somenteLeitura } = useContext(ContextoEditorParametros), modo = modoErosao(dados);
   const medido = selecionado(dados, "soloErodidoMedidoKgHaAno");
   function mudar(patch: Partial<ReturnType<typeof modoErosao>>) { onChange({ ...dados, dadosNecessarios: necessariosGuardados(dados), personalizacao: { ...modo, ...patch, camposConvertidos: definicoes.map(d => d.campo) } }); }
@@ -129,7 +131,7 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
         <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={guardado?.valor} escala={guardado?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao valor default."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
         {ajuste && !somenteLeitura && <button type="button" onClick={() => selecionar(d.campo, false)}>Voltar ao valor default</button>}
         {medido && d.grupo === "fatores" && <p>Este fator não é consumido enquanto a medição de solo erodido estiver ativa.</p>}
-      </> : <p>{valor.origem}: {valor.valor ? `${valor.valor.replace(".", ",")} ${textoUnidade(d.unidade)}` : "sem medição ativa"}.</p>}
+      </> : <p>{valor.origem}: {valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : "sem medição ativa"}.</p>}
     </div>;
   }
   return <>
@@ -137,17 +139,18 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
     {!somenteLeitura && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {modo.ativo ? <EditorParametros nome="Parâmetros de erosão" recolherOrientacao parametros={definicoes.map(d => {
       const valor = efetivo(dados, d.campo, inventario);
-      return { id: d.campo, rotulo: d.rotulo, bloco: nomesGrupo[d.grupo], valor: valor.valor ? `${valor.valor.replace(".", ",")} ${textoUnidade(d.unidade)}` : d.grupo === "solo" && !medido ? "Sem medição ativa" : "Não informado", fonte: valor.origem, erro: medido && d.grupo === "fatores" ? "" : valor.erro, editor: editor(d) };
+      return { id: d.campo, rotulo: d.rotulo, bloco: nomesGrupo[d.grupo], valor: valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : d.grupo === "solo" && !medido ? "Sem medição ativa" : "Não informado", fonte: valor.origem, erro: medido && d.grupo === "fatores" ? "" : valor.erro, editor: editor(d) };
     })} /> : <>
       {obrigatorios.map(d => <section key={d.campo} aria-label={`Dado necessário: ${d.rotulo}`}><strong>{d.rotulo}</strong>{editor(d)}</section>)}
-      <details className="mt-erosao-references"><summary>Consultar fatores efetivos</summary><ul>{definicoes.filter(d => d.grupo !== "solo").map(d => { const v = efetivo(dados, d.campo, inventario); return <li key={d.campo}><strong>{d.rotulo}</strong>: {v.erro || `${v.valor.replace(".", ",")} ${textoUnidade(d.unidade)} · ${v.origem}`}</li>; })}</ul></details>
+      <details className="mt-erosao-references"><summary>Consultar fatores efetivos</summary><ul>{definicoes.filter(d => d.grupo !== "solo").map(d => { const v = efetivo(dados, d.campo, inventario); return <li key={d.campo}><strong>{d.rotulo}</strong>: {v.erro || `${formatarDecimal(v.valor)} ${textoUnidade(d.unidade)} · ${v.origem}`}</li>; })}</ul></details>
     </>}
-    {dados && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{definicoes.filter(d => dados[d.campo] || dados.origens?.[d.campo]).map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
+    {dados && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{definicoes.filter(d => dados[d.campo] || dados.origens?.[d.campo]).map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade), formatarDecimal)} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
   </>;
 }
 export function ResumoErosaoCiclo({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {
+  const formatarDecimal = useDecimalDoInventario();
   const erosao = documento.erosao;
   const recortes = !erosao || erosao.modo === "CONSOLIDADA" ? [{ nome: "Ciclo consolidado", dados: erosao?.consolidada }] : erosao.recortes.map(r => ({ nome: nomeTalhao(inventario, r.talhaoId), dados: r.dados }));
-  return <ul>{recortes.map(r => <li key={r.nome}><strong>{r.nome}</strong>: {estadoFonteErosao(r.dados)}<ul>{definicoes.filter(d => d.grupo !== "fatores" || !selecionado(r.dados, "soloErodidoMedidoKgHaAno")).map(d => { const v = efetivo(r.dados, d.campo, inventario); if (!v.valor && !v.erro) return null; return <li key={d.campo}>{d.rotulo}: {v.erro || `${v.valor.replace(".", ",")} ${textoUnidade(d.unidade)}`} · {v.origem}</li>; })}</ul></li>)}</ul>;
+  return <ul>{recortes.map(r => <li key={r.nome}><strong>{r.nome}</strong>: {estadoFonteErosao(r.dados)}<ul>{definicoes.filter(d => d.grupo !== "fatores" || !selecionado(r.dados, "soloErodidoMedidoKgHaAno")).map(d => { const v = efetivo(r.dados, d.campo, inventario); if (!v.valor && !v.erro) return null; return <li key={d.campo}>{d.rotulo}: {v.erro || `${formatarDecimal(v.valor)} ${textoUnidade(d.unidade)}`} · {v.origem}</li>; })}</ul></li>)}</ul>;
 }
 export function dadosErosaoVazios(): ErosaoDados { return { dadosNecessarios: {}, personalizacao: { ativo: false, campos: [], camposConvertidos: definicoes.map(d => d.campo) } }; }

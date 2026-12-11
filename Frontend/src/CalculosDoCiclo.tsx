@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useDecimalDoInventario } from "./formatacaoTrabalho";
 import { type Ciclo, type RequisitoCalculo, type DestinoRequisito } from "./ciclosApi";
 import type { ConsultaRequisitosCalculo } from "./useRequisitosCalculo";
 import type { ContextoInventario } from "./trabalhoApi";
@@ -41,6 +42,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
   ciclo: Ciclo; consulta: ConsultaRequisitosCalculo; confirmado: boolean; contexto: ContextoInventario; aberto: boolean; somenteLeitura: boolean;
   onDestino: (destino: DestinoRequisito) => Promise<void>; onFechar: () => void;
 }) {
+  const formatarDecimal = useDecimalDoInventario();
   const { dados, erro, carregando, atualizar } = consulta;
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (aberto) titulo.current?.focus(); }, [aberto]);
@@ -65,14 +67,18 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
       : r.codigo === "BASE_ANUAL_METAIS" ? r.origem.valor === "true" ? "Confirmada" : "Não confirmada"
       : camposCategoricos.has(r.codigo) ? valoresOrigem[r.origem.valor] || r.origem.valor : r.origem.valor;
     const acao = r.codigo === "RESULTADO_DERIVADO" ? (r.destino.secao.startsWith("CALCULOS:") ? "Conferir cálculo de origem" : "Corrigir dados de origem") : pendente(r) ? "Preencher" : "Conferir referência";
-    const rotulo = r.codigo === "PRODUCAO" ? "Produção total colhida" : r.rotulo;
+    const produtividade = ciclo.documento.safra?.produtividade;
+    const producao = r.codigo === "PRODUCAO";
+    const rotulo = producao ? produtividade ? "Produtividade do Talhão" : "Produção total colhida" : r.rotulo;
+    const unidade = producao && produtividade ? produtividade.unidade : r.unidade;
+    const valorExibido = producao && produtividade ? formatarDecimal(produtividade.valor) : formatarDecimal(valor);
     const fonte = fonteLegivel(r.origem.fonte);
     const externo = r.codigo.startsWith("PEST_") || r.codigo.startsWith("RESIDUO_");
     return <li key={r.id} data-requisito-id={r.id}>
-      <div><div className="mt-factor-heading"><strong>{rotulo}{r.unidade ? ` (${r.unidade})` : ""}</strong></div>
+      <div><div className="mt-factor-heading"><strong>{rotulo}{unidade ? ` (${unidade})` : ""}</strong></div>
         {(etapa || entrada || talhao) && <p className="mt-requirement-location">{[etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(Boolean).join(" · ")}</p>}
         {(!externo || pendente(r)) && <p>{r.motivo}</p>}{!externo && <p>Condição: {r.condicao}</p>}
-        {!pendente(r) && valor && <p>{rotuloOrigem(r.origem.tipo)}: <b>{valor}</b>{!externo && fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
+        {!pendente(r) && valorExibido && <p>{rotuloOrigem(r.origem.tipo)}: <b>{valorExibido}</b>{!externo && fonte && r.destino.secao !== "QUEIMA" && ` · ${fonte}`}</p>}
         <details><summary>Finalidade e referência</summary><p>{r.finalidade}</p>{externo && <p>Condição: {r.condicao}</p>}<p>Base: {r.baseTerritorial}; período: {r.baseTemporal.toLocaleLowerCase()}.</p>
           <p>Origem: {rotuloOrigem(r.origem.tipo)}{fonte && ` · ${fonte}`}.</p>
           <p>Consumidores: {r.consumidores.length ? r.consumidores.map(c => nomes[c] || c).join(", ") : "Registro declarativo e prévia da Revisão"}.</p></details>

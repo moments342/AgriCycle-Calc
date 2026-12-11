@@ -1,13 +1,14 @@
+import { useNumeroDoInventario } from "./formatacaoTrabalho";
 import type { PreviaRevisao } from "./ciclosApi";
 import { AjudaContextual } from "./AjudaContextual";
 import "./preparacaoEntrega.css";
-const numero = (v?: number) => v === undefined ? "Indisponível" : v.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
 const rotulos: Record<string, string> = { AR: "Ar", AGUA: "Água", SOLO: "Solo", AGRICOLA: "Agrícola", SUPERFICIAL: "Superficial",
   NAO_ESPECIFICADO: "Não especificado", CICLO: "Ciclo", ANUAL: "Anual", EVENTO: "Evento", SAIDA: "Saída", ENTRADA: "Entrada", REMOCAO_DO_AR: "Remoção do ar" };
 export function nomeProduto(dados: PreviaRevisao, codigo: string) {
   return dados.revisao?.contexto?.catalogos.culturas.dados.find(c => c.codigo === codigo)?.nome || "Produto não identificado";
 }
 export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nomesMotor: Record<string, string> }) {
+  const numero = useNumeroDoInventario(0, 12, "Indisponível");
   return <section aria-label={dados.revisao?.estado === "FINALIZADA" ? "Consolidação finalizada" : "Consolidação da prévia"}>
     <div className="mt-factor-heading"><h3>Contribuições consolidadas</h3><AjudaContextual sobre="contribuições consolidadas">Cada contribuição é uma quantidade de substância declarada ou calculada para um Ciclo. Os totais reúnem contribuições compatíveis em substância, destino, unidade, período e direção. Quantidade absoluta é o total; por hectare relaciona o resultado à área de atividade e por kg de produto relaciona à produção colhida de cada cultura.</AjudaContextual></div>
     {dados.revisao && <p>{dados.revisao.nome} · Revisão {dados.revisao.numero} · Versão {dados.revisaoVersao}</p>}

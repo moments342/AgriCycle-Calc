@@ -518,6 +518,13 @@
 .mt-reference-details > :not(summary) { font-size: 14px; }
 
 .mt-entry .mt-product-choice { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px 24px; align-items: start; }
+.mt-app .mt-product-types fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.mt-app .mt-product-types legend { padding: 0; margin-bottom: 4px; font-weight: 650; }
+.mt-product-type-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); gap: 2px 12px; }
+.mt-app .mt-product-type-options .mt-check { min-height: 40px; font-weight: 500; }
+.mt-app .mt-product-type-options input[type="radio"] { width: 18px; height: 18px; min-height: 18px; padding: 0; flex: 0 0 18px; accent-color: var(--mt-green); }
+.mt-product-types > details { margin-top: 6px; }
+.mt-product-types > details > summary { color: var(--mt-muted); cursor: pointer; padding-block: 8px; }
 .mt-entry .mt-product-fields { min-width: 0; }
 .mt-entry .mt-product-fields > .mt-form-grid { grid-template-columns: minmax(0, 1fr); }
 .mt-product-label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }

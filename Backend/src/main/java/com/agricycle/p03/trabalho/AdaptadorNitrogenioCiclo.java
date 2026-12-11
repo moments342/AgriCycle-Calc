@@ -533,8 +533,8 @@ class AdaptadorNitrogenioCiclo {
 
     private Map<UUID, BigDecimal> producoesPorTalhao(DocumentoAgricola documento) {
         Map<UUID, BigDecimal> result = new LinkedHashMap<>();
-        if (documento.producaoTerritorial() == null || documento.producaoTerritorial().parcelas() == null) return result;
-        documento.producaoTerritorial().parcelas().stream()
+        if (documento.producaoTerritorialEfetiva() == null || documento.producaoTerritorialEfetiva().parcelas() == null) return result;
+        documento.producaoTerritorialEfetiva().parcelas().stream()
                 .filter(p -> p.declaracao() == DocumentoAgricola.Declaracao.INFORMADO)
                 .forEach(p -> result.put(p.talhaoId(), toneladas(p.quantidade())));
         return result;

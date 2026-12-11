@@ -1,5 +1,5 @@
 import { abrirInventarioPelaFazenda } from "./percurso";
-import { adicionarEtapa, abrirDetalheInsumo, abrirAplicacao, personalizarPh } from "./percurso";
+import { adicionarEtapa, abrirDetalheInsumo, abrirAplicacao, personalizarPh, selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -27,13 +27,23 @@ async function preparar(request: APIRequestContext, ajustesSolo = false) {
   return { email, token, inventario };
 }
 
+async function criarCicloLegado(request: APIRequestContext, token: string, revisaoId: string) {
+  const url = `${backend}/api/trabalho/revisoes/${revisaoId}/ciclos`;
+  const headers = { Authorization: `Bearer ${token}` };
+  const listagem = await request.get(url, { headers });
+  const { revisaoVersao } = await listagem.json();
+  const criado = await request.post(url, { headers, data: { versaoEsperada: revisaoVersao, chaveIdempotente: randomUUID() } });
+  expect(criado.ok(), await criado.text()).toBeTruthy();
+}
+
 async function preencherCiclo(page: Page, request: APIRequestContext, ajustesSolo = false) {
-  const { email } = await preparar(request, ajustesSolo);
+  const { email, token, inventario } = await preparar(request, ajustesSolo);
+  await criarCicloLegado(request, token, inventario.revisao.id);
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra territorial");
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Safra por Talhão");
   await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 1 });
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("5");
@@ -42,7 +52,128 @@ async function preencherCiclo(page: Page, request: APIRequestContext, ajustesSol
   await page.getByLabel("Área do Ciclo em Norte", { exact: true }).fill("2");
   await page.getByLabel("Área do Ciclo em Sul", { exact: true }).fill("3");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await page.getByLabel("Produção colhida", { exact: true }).fill("10");
+  return { token, inventario };
 }
+
+test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, info) => {
+  const { token, inventario } = await preparar(request);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  const norte = page.getByRole("article", { name: "Norte", exact: true });
+  const sul = page.getByRole("article", { name: "Sul", exact: true });
+  await expect(norte.getByText("3,00 ha")).toBeVisible();
+  await expect(sul.getByText("7,00 ha")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("cartoes-talhoes.png"), fullPage: true });
+
+  await norte.getByRole("button", { name: "Iniciar ciclo de verão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ciclo de verão Norte", exact: true })).toBeVisible();
+  for (const rotulo of ["Área cultivada", "Área do Ciclo", "Produção colhida", "Nome do Ciclo", "Talhão"]) {
+    await expect(page.getByLabel(rotulo, { exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByRole("region", { name: "Ocupação simultânea", exact: true })).toHaveCount(0);
+  await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
+  await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-04-30");
+  await page.getByLabel("Produtividade do Talhão", { exact: true }).fill("4,2");
+  await page.getByLabel("Produtividade do Talhão", { exact: true }).blur();
+  await expect(page.getByLabel("Produtividade do Talhão", { exact: true })).toHaveValue("4,20");
+  await page.screenshot({ path: info.outputPath("produtividade-talhao.png"), fullPage: true });
+
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await expect(page.getByText(/Carbono efetivo: 0,48 fração/)).toBeVisible();
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await expect(norte.getByText("Rascunho · 4,20 t/ha")).toBeVisible();
+  await expect(sul.getByRole("button", { name: "Iniciar ciclo de verão", exact: true })).toBeVisible();
+  await norte.getByRole("button", { name: "Iniciar ciclo de inverno", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ciclo de inverno Norte", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Produtividade do Talhão", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await norte.getByRole("button", { name: "Retomar Ciclo de verão Norte", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
+  await expect(page.getByLabel("Produtividade do Talhão", { exact: true })).toHaveValue("4,20");
+
+  const resposta = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(resposta.ok()).toBeTruthy();
+  const { ciclos } = await resposta.json();
+  expect(ciclos.map((c: { producaoTotal: { valor: string } }) => c.producaoTotal.valor)).toEqual(["12.6", ""]);
+});
+
+test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão", async ({ page, request }, info) => {
+  const { token, inventario } = await preparar(request);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  await page.getByRole("article", { name: "Norte", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão" }).click();
+  await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
+  await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-04-30");
+  await page.getByLabel("Produtividade do Talhão", { exact: true }).fill("5,25");
+  await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Queima de biomassa", exact: true })).toHaveCount(0);
+  async function escolherEtapa(tipo: string) {
+    await page.locator(".mt-stage-create > summary").click();
+    const escolha = page.getByLabel("Etapa a adicionar", { exact: true });
+    const titulo = (await escolha.locator(`option[value="${tipo}"]`).innerText()).trim();
+    await escolha.selectOption(tipo);
+    await expect(page.locator(".mt-stage-detail h3").first()).toHaveText(titulo);
+    const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+    await expect(entrada.getByLabel("Quantidade", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Adicionar entrada", exact: true })).toHaveCount(0);
+    return entrada;
+  }
+
+  const corretivo = await escolherEtapa("CORRECAO_SOLO");
+  await corretivo.getByLabel("Produto do catálogo", { exact: true }).selectOption({ label: "Calcário dolomítico" });
+  await expect(corretivo.getByLabel("Tipo de corretivo", { exact: true })).toHaveValue("CALCARIO_DOLOMITICO");
+  await corretivo.getByLabel("Quantidade", { exact: true }).fill("100");
+
+  const plantio = await escolherEtapa("PLANTIO");
+  await plantio.getByLabel("Material de plantio", { exact: true }).selectOption("MUDA");
+  await plantio.getByLabel("Produto ou operação", { exact: true }).fill("Muda");
+  await plantio.getByLabel("Unidade de quantidade", { exact: true }).selectOption("un/ha");
+  await plantio.getByLabel("Quantidade", { exact: true }).fill("250");
+
+  const adubo = await escolherEtapa("FERTILIZACAO_BASE");
+  for (const tipo of ["Fertilizante orgânico", "Fertilizante foliar", "Vinhaça", "Cinzas da cana", "Torta de filtro"]) {
+    await expect(adubo.getByRole("radio", { name: tipo, exact: true })).toBeVisible();
+  }
+  await adubo.getByLabel("Buscar produto no catálogo", { exact: true }).fill("sulfato de amônio");
+  await adubo.getByRole("button", { name: "Sulfato de amônio (AS)", exact: true }).click();
+  await adubo.getByLabel("Quantidade", { exact: true }).fill("75,5");
+  await page.getByRole("button", { name: "Adicionar outro insumo", exact: true }).click();
+  const outroAdubo = page.getByRole("region", { name: "Entrada 2", exact: true });
+  await outroAdubo.getByRole("radio", { name: "Fertilizante orgânico", exact: true }).check();
+  await outroAdubo.getByLabel("Grupo animal", { exact: true }).selectOption("POULTRY");
+  await outroAdubo.getByLabel("Tipo de esterco", { exact: true }).selectOption("PULLET_LITTER");
+  await expect(outroAdubo.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Cama de frangas");
+  await outroAdubo.getByLabel("Quantidade", { exact: true }).fill("50");
+  await page.screenshot({ path: info.outputPath("insumos-subitens.png"), fullPage: true });
+
+  const defensivo = await escolherEtapa("DEFENSIVOS");
+  await defensivo.getByLabel("Buscar produto no catálogo", { exact: true }).fill("Roundup Transorb");
+  await defensivo.getByRole("button", { name: "Roundup Transorb", exact: true }).click();
+  await expect(defensivo.getByLabel("Classe do defensivo", { exact: true })).toHaveValue("HERBICIDA");
+  await defensivo.getByLabel("Quantidade", { exact: true }).fill("2");
+
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Queima de biomassa");
+  await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
+  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  const parametros = page.getByRole("region", { name: "Parâmetros ambientais na revisão", exact: true });
+  await expect(parametros.getByText("Não ocorreu", { exact: true })).toBeVisible();
+  await parametros.getByRole("button", { name: "Editar queima", exact: true }).click();
+  await expect(page.getByLabel("Situação da queima", { exact: true })).toHaveValue("NAO_OCORREU");
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retomar Ciclo de verão Norte", exact: true })).toBeVisible();
+
+  const resposta = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
+  const { ciclos } = await resposta.json();
+  expect(ciclos[0].pontoRetomada.subsecao).toBe("QUEIMA");
+  expect(ciclos[0].documento.etapas[2].recortes[0].entradas).toHaveLength(2);
+  expect(ciclos[0].documento.queima.consolidada.declaracao).toBe("NAO_OCORREU");
+});
 
 test("preenche parcelas exatas e retoma a área territorial", async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request);
@@ -51,8 +182,8 @@ test("preenche parcelas exatas e retoma a área territorial", async ({ page, req
   await page.reload(); await abrirInventarioPelaFazenda(page, "Safra territorial");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
-  await expect(page.getByLabel("Área do Ciclo em Norte", { exact: true })).toHaveValue("2");
-  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Área do Ciclo em Norte", { exact: true })).toHaveValue("2,00");
+  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3,00");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("areas-territoriais.png"), fullPage: true });
 });
@@ -62,7 +193,8 @@ test("troca a fonte da produção com confirmação e consulta o total derivado"
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("DISTRIBUIDA");
   await expect(page.getByRole("dialog")).toContainText("O valor consolidado será retirado");
   await page.getByRole("button", { name: "Manter fonte atual", exact: true }).click();
-  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("10");
+  await page.getByLabel("Produção colhida", { exact: true }).blur();
+  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("10,00");
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveCount(0);
@@ -71,14 +203,14 @@ test("troca a fonte da produção com confirmação e consulta o total derivado"
   await page.getByLabel("Situação da produção em Sul", { exact: true }).selectOption("INFORMADO");
   await page.getByLabel("Unidade de produção em sul", { exact: true }).selectOption("kg");
   await page.getByLabel("Produção em Sul", { exact: true }).fill("3000");
-  await expect(page.getByText("Produção total: 5 t", { exact: true })).toBeVisible();
+  await expect(page.getByText("Produção total: 5,00 t", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("producao-distribuida.png"), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(page.getByText("Nenhuma pendência de preenchimento", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
-  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3000");
+  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3000,00");
   await page.getByLabel("Fonte da produção", { exact: true }).selectOption("CONSOLIDADA");
   await expect(page.getByRole("dialog")).toContainText("As parcelas de produção serão retiradas");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
@@ -119,10 +251,10 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
   const local = outra.getByRole("region", { name: "Nesta tela", exact: true });
   const servidor = outra.getByRole("region", { name: "No servidor", exact: true });
   await expect(local).toBeVisible();
-  await expect(local).toContainText("Material Norte: 222 kg/ha");
-  await expect(servidor).toContainText("Material Norte: 111 kg/ha");
-  await expect(local).toContainText("Produção total em Sul: 3 t");
-  await expect(local).toContainText("Área em Norte: 2 ha");
+  await expect(local).toContainText("Material Norte: 222,00 kg/ha");
+  await expect(servidor).toContainText("Material Norte: 111,00 kg/ha");
+  await expect(local).toContainText("Produção total em Sul: 3,00 t");
+  await expect(local).toContainText("Área em Norte: 2,00 ha");
   await expect(local).toContainText("Referência regional");
   await expect(local).not.toContainText("Ajuste da etapa");
   await local.screenshot({ path: testInfo.outputPath("comparacao-territorial.png") });
@@ -136,9 +268,12 @@ test("compara áreas produção e entradas territoriais entre duas abas", async 
 });
 
 test("classifica ocupação simultânea por Talhão e retoma o consórcio", async ({ page, request }, testInfo) => {
-  await preencherCiclo(page, request);
+  const { token, inventario } = await preencherCiclo(page, request);
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true })).toBeVisible();
+  await criarCicloLegado(request, token, inventario.revisao.id);
+  await page.reload();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 2", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Segundo cultivo");
   await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 2 });
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("5");
@@ -192,10 +327,10 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
   }
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByRole("checkbox", { name: "Sul", exact: true }).uncheck();
-  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3,00");
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
-  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3,00");
   await page.getByLabel("Produção em Norte", { exact: true }).fill("4");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const sul = page.getByRole("region", { name: "Recorte Sul", exact: true });
@@ -205,20 +340,20 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await expect(sul.getByLabel("Quantidade", { exact: true })).toHaveValue("200");
+  await expect(sul.getByLabel("Quantidade", { exact: true })).toHaveValue("200,00");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
-  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveValue("3,00");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await page.getByRole("button", { name: "Remover dados de Sul", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("produção e entradas");
   await page.getByRole("button", { name: "Manter dados", exact: true }).click();
-  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveValue("3,00");
   await page.getByRole("button", { name: "Remover dados de Sul", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar remoção dos dados", exact: true }).click();
   await expect(page.getByLabel("Área do Ciclo em Sul", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Produção em Sul", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Produção total: 4 t", { exact: true })).toBeVisible();
+  await expect(page.getByText("Produção total: 4,00 t", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("participante-removido.png"), fullPage: true });
 });
@@ -248,17 +383,17 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await expect(page.getByText("Nenhuma pendência de preenchimento", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+  await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
   await expect(sul.getByLabel("Situação do recorte", { exact: true })).toHaveValue("NAO_OCORREU");
   await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "pH utilizado nos insumos", exact: true })).toContainText("Referência regional");
   await expect(page.getByLabel("Fonte do pH da etapa", { exact: true })).toHaveCount(0);
   const resumo = page.getByRole("region", { name: "Resumo derivado da etapa", exact: true });
   await expect(resumo).toContainText("Varia por Talhão");
-  await expect(resumo).toContainText("40 kg/ha");
+  await expect(resumo).toContainText("40,00 kg/ha");
   await expect(resumo).toContainText("Ponderação pela área do Ciclo");
   await expect(resumo).toContainText("Composição média das aplicações minerais: N");
-  await expect(resumo).toContainText("45 %");
+  await expect(resumo).toContainText("45,00 %");
   await expect(resumo).toContainText("Ponderação pela massa aplicada");
   await resumo.screenshot({ path: testInfo.outputPath("resumo-territorial.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -266,7 +401,7 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await page.getByLabel("Fonte territorial", { exact: true }).selectOption("CONSOLIDADA");
   await expect(page.getByRole("dialog")).toContainText("As entradas dos Talhões serão retiradas");
   await page.getByRole("button", { name: "Manter fonte atual", exact: true }).click();
-  await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+  await expect(norte.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
 });
 
 test("prepara ajustes de solo distintos e consulta suas fontes preservadas", async ({ page, request }, testInfo) => {
@@ -294,13 +429,13 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   const talhoes = page.getByRole("region", { name: "Talhões selecionados", exact: true });
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
-  await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 5,50 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 7,10 · Ajuste do Talhão");
   await page.reload();
   await abrirInventarioPelaFazenda(page, "Solos da safra");
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(talhoes).toContainText("pH 5,5 · Ajuste do Talhão");
-  await expect(talhoes).toContainText("pH 7,1 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 5,50 · Ajuste do Talhão");
+  await expect(talhoes).toContainText("pH 7,10 · Ajuste do Talhão");
 });
 
 for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos mistos" : "consolidada com Talhões"} e preserva o contexto`, async ({ page, request }, testInfo) => {
@@ -335,16 +470,16 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   }
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByText(`${misto ? "90,720000" : "44,550000"} kg NH₃`, { exact: true })).toBeVisible();
-  await expect(page.getByText(misto ? "18,144000 kg NH₃/ha · 9,072000 kg NH₃/t de produto" : "8,910000 kg NH₃/ha · 4,455000 kg NH₃/t de produto", { exact: true })).toBeVisible();
+  await expect(page.getByText(`${misto ? "90,72" : "44,55"} kg NH₃`, { exact: true })).toBeVisible();
+  await expect(page.getByText(misto ? "18,14 kg NH₃/ha · 9,07 kg NH₃/t de produto" : "8,91 kg NH₃/ha · 4,46 kg NH₃/t de produto", { exact: true })).toBeVisible();
   if (misto) {
     await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
-    await expect(page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true })).toContainText("17,820000 kg NH₃");
-    await expect(page.getByRole("region", { name: "Resultado do Talhão Sul", exact: true })).toContainText("28,350000 kg NH₃");
+    await expect(page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true })).toContainText("17,82 kg NH₃");
+    await expect(page.getByRole("region", { name: "Resultado do Talhão Sul", exact: true })).toContainText("28,35 kg NH₃");
   } else {
     await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Origem e aplicações do resultado", { exact: true }).click();
     await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })
-      .getByText("pH utilizado: 6,200000 · condição climática: Quente · fonte do pH: Ajuste da Revisão: Laudo geral.", { exact: true })).toBeVisible();
+      .getByText("pH utilizado: 6,20 · condição climática: Quente · fonte do pH: Ajuste da Revisão: Laudo geral.", { exact: true })).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Prévia da Revisão", exact: true }).screenshot({ path: testInfo.outputPath("amonia-contexto.png") });
@@ -371,20 +506,20 @@ test("conclui Amônia distribuída com fatores distintos e consulta cada recorte
   await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByText("46,170000 kg NH₃", { exact: true })).toBeVisible();
+  await expect(page.getByText("46,17 kg NH₃", { exact: true })).toBeVisible();
   await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
   const norte = page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true });
   const sul = page.getByRole("region", { name: "Resultado do Talhão Sul", exact: true });
-  await expect(norte).toContainText("17,820000 kg NH₃");
+  await expect(norte).toContainText("17,82 kg NH₃");
   await expect(norte).toContainText("Ajuste do Talhão: Laudo Norte");
-  await expect(sul).toContainText("28,350000 kg NH₃");
+  await expect(sul).toContainText("28,35 kg NH₃");
   await expect(sul).toContainText("Ajuste do Talhão: Laudo Sul");
   await expect(sul).toContainText("Produção sem distribuição territorial");
   await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Origem e aplicações do resultado", { exact: true }).click();
   const aplicacao = page.getByRole("region", { name: "Aplicação normalizada em Norte", exact: true });
-  await expect(aplicacao).toContainText("Área da aplicação: 2 ha");
+  await expect(aplicacao).toContainText("Área da aplicação: 2,00 ha");
   await expect(aplicacao).toContainText("Nitrogênio (kg N/ha)");
-  await expect(aplicacao).toContainText("45,000000");
+  await expect(aplicacao).toContainText("45,00");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("amonia-territorial.png"), fullPage: true });
 });

@@ -1,3 +1,4 @@
+import { useNumeroDoInventario } from "./formatacaoTrabalho";
 import { InputAgricola, SelectAgricola, TextareaAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { DocumentoAgricola, PreviaRevisao, ResiduoSolido } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
@@ -7,7 +8,6 @@ import { ConfirmarRemocao } from "./ConfirmarRemocao";
 import { AjudaContextual } from "./AjudaContextual";
 
 const naturezas = { APLICADO_AO_SOLO: "Aplicado ao solo", GERADO_PARA_DESTINO: "Gerado para outro destino" };
-const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 12 });
 
 export function AjudaConsultaResiduos({ residuos }: { residuos?: ResiduoSolido[] }) {
   return <><span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="consulta das declarações de resíduos sólidos">As declarações identificam o material residual, sua quantidade e o destino. A natureza Aplicado ao solo inclui a quantidade diretamente nos totais de solo agrícola. Gerado para outro destino mantém o resíduo registrado fora desses totais. O texto do nome ou destino não altera a natureza selecionada.</AjudaContextual></span>
@@ -57,6 +57,7 @@ export function ResumoResiduos({ residuos, nivel = 4 }: { residuos?: ResiduoSoli
 }
 
 export function PreviaResiduos({ dados }: { dados: PreviaRevisao }) {
+  const numero = useNumeroDoInventario(0, 12);
   const contrib = dados.contribuicoes.filter(c => c.tipo === "RESIDUO_SOLIDO");
   const semProjecao = dados.declaracoesSemProjecao ?? [];
   const legado = dados.projecaoLegadaResiduos;

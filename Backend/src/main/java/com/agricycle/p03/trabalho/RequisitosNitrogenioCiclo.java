@@ -178,7 +178,7 @@ class RequisitosNitrogenioCiclo {
         var result = new ArrayList<AdaptadorNitrogenioCiclo.Escopo>();
         for (UUID id : doc.talhaoIds()) {
             var area = doc.areasTalhoes() == null ? null : doc.areasTalhoes().stream().filter(a -> id.equals(a.talhaoId())).findFirst().map(a -> decimalOuNulo(a.area())).orElse(null);
-            BigDecimal producao = doc.producaoTerritorial() == null ? null : doc.producaoTerritorial().parcelas().stream()
+            BigDecimal producao = doc.producaoTerritorialEfetiva() == null ? null : doc.producaoTerritorialEfetiva().parcelas().stream()
                     .filter(p -> id.equals(p.talhaoId()) && p.declaracao() == Declaracao.INFORMADO).findFirst().map(p -> toneladas(p.quantidade())).orElse(null);
             JsonNode solo = null;
             for (var t : revisao.contexto().path("talhoes")) if (id.toString().equals(t.path("id").asText())) solo = t.path("solo");

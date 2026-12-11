@@ -25,8 +25,8 @@ public final class RecortesCiclo {
         Map<UUID, JsonNode> solos = new HashMap<>();
         revisao.contexto().path("talhoes").forEach(t -> solos.put(UUID.fromString(t.path("id").asText()), t.path("solo")));
         Map<UUID, BigDecimal> producoes = new HashMap<>();
-        if (documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA)
-            documento.producaoTerritorial().parcelas().stream().filter(p -> p.declaracao() == DocumentoAgricola.Declaracao.INFORMADO)
+        if (documento.producaoTerritorialEfetiva() != null && documento.producaoTerritorialEfetiva().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA)
+            documento.producaoTerritorialEfetiva().parcelas().stream().filter(p -> p.declaracao() == DocumentoAgricola.Declaracao.INFORMADO)
                     .forEach(p -> producoes.put(p.talhaoId(), toneladas(p.quantidade())));
         return etapa.recortes().stream().map(r -> {
             BigDecimal area = areas.get(r.talhaoId());

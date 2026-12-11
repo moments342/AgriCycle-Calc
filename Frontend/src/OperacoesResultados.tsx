@@ -1,8 +1,8 @@
+import { useNumeroDoInventario } from "./formatacaoTrabalho";
 import type { ContribuicaoCiclo, SnapshotCiclo } from "./ciclosApi";
 import type { OperacoesAgricolasResultado } from "./types";
 import { nomesTier, ResumoOperacoes } from "./OperacoesCiclo";
 
-const numero = (v?: number | null) => typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 }) : "não disponível";
 export const nomesPoluentesOperacoes: Record<string, string> = {
   CARBON_DIOXIDE_FOSSIL: "CO₂ fóssil", CARBON_DIOXIDE_BIOGENIC: "CO₂ biogênico", METHANE_FOSSIL: "CH₄ fóssil", METHANE_BIOGENIC: "CH₄ biogênico",
   DINITROGEN_MONOXIDE: "N₂O", AMMONIA: "NH₃", SULFUR_DIOXIDE: "SO₂", BENZENE: "Benzeno", CADMIUM: "Cádmio", CHROMIUM: "Cromo", COPPER: "Cobre", NICKEL: "Níquel", SELENIUM: "Selênio", ZINC: "Zinco",
@@ -11,6 +11,7 @@ export const nomesPoluentesOperacoes: Record<string, string> = {
 const combustivel = (tipo: string) => tipo === "BIODIESEL" ? "Biodiesel" : "Diesel";
 
 export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: OperacoesAgricolasResultado; contribuicoes: ContribuicaoCiclo[] }) {
+  const numero = useNumeroDoInventario(6, 6);
   return <section aria-label="Consumos e emissões das operações">
     <p>As massas de combustível já incluem a alocação. Emissões são apresentadas por combustível e modelagem, separadas dos demais cálculos do Ciclo.</p>
     <h4>Consumos alocados por operação</h4>
@@ -38,6 +39,7 @@ export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: Op
 }
 
 export function OrigemOperacoes({ snapshot }: { snapshot: SnapshotCiclo }) {
+  const numero = useNumeroDoInventario(6, 6);
   const bloco = snapshot.documento.operacoes;
   const alocacao = snapshot.adaptacao?.alocacaoCalculada;
   const bx = snapshot.adaptacao?.mapeamentoDieselBx;

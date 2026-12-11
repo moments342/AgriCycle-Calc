@@ -23,20 +23,43 @@ public class CiclosService {
     }
 
     @Transactional
-    public Ciclo criar(UsuarioAutenticado usuario, UUID revisaoId, CiclosController.Comando comando) {
+    public Ciclo criar(UsuarioAutenticado usuario, UUID revisaoId, CiclosController.Criar comando) {
         return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_CICLO/" + revisaoId, comando, Ciclo.class, () -> {
             var revisao = autorizarRevisao(usuario, revisaoId, true);
             conferirVersao(revisao.versao(), comando.versaoEsperada());
+            var documento = prepararNovoDocumento(revisao, comando);
             UUID id = UUID.randomUUID();
             Integer numero = jdbc.queryForObject("select coalesce(max(numero), 0) + 1 from ciclos where revisao_id = ?", Integer.class, revisaoId);
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
             jdbc.update("insert into ciclos (id, revisao_id, numero, estado, versao, criado_em, atualizado_em) values (?, ?, ?, 'RASCUNHO', 1, ?, ?)", id, revisaoId, numero, agora, agora);
-            registrarDocumento(usuario, id, 1, DocumentoAgricola.vazio(), comando.chaveIdempotente());
+            registrarDocumento(usuario, id, 1, documento, comando.chaveIdempotente());
             atualizarRevisao(revisaoId);
             Ciclo ciclo = ler(usuario, id, revisao);
             comandos.auditar(id, "CRIAR_CICLO", usuario.id(), 0, 1, ciclo);
             return ciclo;
         });
+    }
+
+    private DocumentoAgricola prepararNovoDocumento(InventariosService.Revisao revisao, CiclosController.Criar comando) {
+        UUID talhaoId = comando.talhaoId();
+        var estacao = comando.estacao();
+        // Mantém o comando original para consumidores legados e para inventários sem talhões.
+        if (talhaoId == null && estacao == null) return DocumentoAgricola.vazio();
+        if (talhaoId == null || estacao == null || !"COM_TALHOES".equals(revisao.modoTerritorial()))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Escolha um Talhão desta Revisão e uma estação para iniciar o Ciclo.");
+        for (var talhao : revisao.contexto().path("talhoes")) {
+            if (!talhaoId.toString().equals(talhao.path("id").asText())) continue;
+            var documentos = jdbc.queryForList("""
+                    select d.documento from ciclos c
+                    join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao
+                    where c.revisao_id = ?
+                    """, String.class, revisao.id());
+            if (documentos.stream().map(this::lerDocumentoOriginal).anyMatch(d ->
+                    estacao.name().equals(d.at("/safra/estacao").asText()) && talhaoId.toString().equals(d.at("/talhaoIds/0").asText())))
+                throw conflito("Este Talhão já tem um Ciclo nesta estação. Volte ao card do Talhão para consultá-lo.");
+            return DocumentoAgricola.iniciarSafra(estacao, talhaoId, talhao.path("nome").asText(), talhao.path("area").asText());
+        }
+        throw new ApiException(HttpStatus.BAD_REQUEST, "O Talhão escolhido não faz parte desta Revisão.");
     }
 
     @Transactional
@@ -70,6 +93,12 @@ public class CiclosService {
                 for (var nova : comando.documento().path("etapas")) if (etapa.id().toString().equals(nova.path("id").asText()) && !nova.path("solo").has("phNecessario"))
                     throw conflito("Este Ciclo preserva o pH necessário separado dos ajustes. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            var safraAnterior = anterior.documento().safra();
+            if (safraAnterior == null ? documento.safra() != null : documento.safra() == null
+                    || safraAnterior.estacao() != documento.safra().estacao()
+                    || !anterior.documento().talhaoIds().equals(documento.talhaoIds())
+                    || !anterior.documento().nome().equals(documento.nome()))
+                throw conflito("O Talhão, a estação e o nome automático são definidos ao iniciar o Ciclo.");
             if (FatoresAplicacoes.perdeControle(anterior.documento(), documento))
                 throw conflito("Este Ciclo já preserva os fatores personalizados da vinhaça. Recarregue o preenchimento atual antes de salvar.");
 
@@ -99,13 +128,21 @@ public class CiclosService {
             conferirEditavel(destino, comando.versaoEsperada());
             var etapa = migrarDocumento(documentoOriginal(origem.id())).etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
+            var atual = destino.documento();
+            var fonte = etapa.fonte();
             var entradas = etapa.entradas().stream().map(CiclosService::copiarEntrada).toList();
             var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
                     r.entradas().stream().map(CiclosService::copiarEntrada).toList())).toList();
+            if (origem.documento().safra() != null && atual.safra() != null && fonte.modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA
+                    && fonte.talhaoIds().equals(origem.documento().talhaoIds()) && recortes != null && recortes.size() == 1
+                    && origem.documento().talhaoIds().contains(recortes.getFirst().talhaoId())) {
+                var recorte = recortes.getFirst();
+                fonte = new DocumentoAgricola.Fonte(fonte.modo(), atual.talhaoIds());
+                recortes = List.of(new DocumentoAgricola.RecorteEtapa(atual.talhaoIds().getFirst(), recorte.declaracao(), recorte.entradas()));
+            }
             List<DocumentoAgricola.Etapa> etapas = new ArrayList<>(destino.documento().etapas());
-            etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), etapa.fonte(), entradas, recortes, etapa.solo()));
-            var atual = destino.documento();
-            var documento = new DocumentoAgricola(Math.max(11, atual.schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes(), atual.residuosSolidos());
+            etapas.add(new DocumentoAgricola.Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), fonte, entradas, recortes, etapa.solo()));
+            var documento = new DocumentoAgricola(Math.max(11, atual.schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes(), atual.residuosSolidos(), atual.safra());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
             return ler(usuario, destinoId, destinoRevisao);
@@ -265,6 +302,9 @@ public class CiclosService {
     }
     private com.fasterxml.jackson.databind.JsonNode documentoOriginal(UUID id) {
         String documento = jdbc.queryForObject("select d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", String.class, id);
+        return lerDocumentoOriginal(documento);
+    }
+    private com.fasterxml.jackson.databind.JsonNode lerDocumentoOriginal(String documento) {
         try { return json.readTree(documento); }
         catch (java.io.IOException e) { throw new IllegalStateException("Documento de origem ilegível", e); }
     }

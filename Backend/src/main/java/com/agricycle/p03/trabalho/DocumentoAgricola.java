@@ -19,7 +19,16 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
         List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
         ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao,
-        MetaisAgricolas metais, OperacoesCiclo operacoes, List<ResiduoSolido> residuosSolidos) {
+        MetaisAgricolas metais, OperacoesCiclo operacoes, List<ResiduoSolido> residuosSolidos, Safra safra) {
+    public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
+            String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
+            List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
+            ContextoAmbiental contextoAmbiental, ContextoCarbono contextoCarbono, QueimaAgricola queima, ErosaoAgricola erosao,
+            MetaisAgricolas metais, OperacoesCiclo operacoes, List<ResiduoSolido> residuosSolidos) {
+        this(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao, talhaoIds, etapas,
+                areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono, queima, erosao,
+                metais, operacoes, residuosSolidos, null);
+    }
     public DocumentoAgricola(int schemaVersao, String nome, String culturaCodigo, String dataInicial,
             String dataFinal, Medida area, Medida producao, List<UUID> talhaoIds, List<Etapa> etapas,
             List<AreaTalhao> areasTalhoes, ProducaoTerritorial producaoTerritorial, List<Ocupacao> ocupacoes,
@@ -80,6 +89,14 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     public enum TratamentoAlocacaoOperacao { DONATE_LOADS, NEUTRAL, RECEIVE_LOADS }
     public record Ocupacao(UUID cicloId, UUID talhaoId, TipoOcupacao tipo) { }
     public record Medida(String valor, String unidade, int escala) { }
+    public enum Estacao {
+        VERAO("verão"), INVERNO("inverno");
+
+        private final String rotulo;
+        Estacao(String rotulo) { this.rotulo = rotulo; }
+        String nomeDoCiclo(String talhao) { return "Ciclo de " + rotulo + " " + talhao; }
+    }
+    public record Safra(Estacao estacao, Medida produtividade) { }
     public record Fonte(ModoFonte modo, List<UUID> talhaoIds) { }
     public record AreaTalhao(UUID talhaoId, Medida area) { }
     public record ProducaoTerritorial(ModoFonte modo, List<ParcelaProducao> parcelas) { }
@@ -202,6 +219,13 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return new DocumentoAgricola(11, "", "", "", "", new Medida("", "ha", 6), new Medida("", "t", 6), List.of(), List.of(), null, null, null, null, null, null);
     }
 
+    static DocumentoAgricola iniciarSafra(Estacao estacao, UUID talhao, String nome, String hectares) {
+        var area = new Medida(hectares, "ha", 6);
+        return new DocumentoAgricola(11, estacao.nomeDoCiclo(nome), "", "", "", area, new Medida("", "t", 6),
+                List.of(talhao), List.of(), List.of(new AreaTalhao(talhao, area)), null, null, null, null,
+                null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
+    }
+
     public boolean referenciaTalhao(UUID id) {
         return talhaoIds.contains(id) || (areasTalhoes != null && areasTalhoes.stream().anyMatch(a -> a.talhaoId().equals(id)))
                 || (ocupacoes != null && ocupacoes.stream().anyMatch(o -> id.equals(o.talhaoId())))
@@ -238,7 +262,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os teores de metais.");
             metais.validarEstrutura();
         }
-        texto(nome, 160); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
+        texto(nome, safra == null ? 160 : 160 + "Ciclo de inverno ".length()); texto(culturaCodigo, 160); texto(dataInicial, 40); texto(dataFinal, 40);
         medida(area, Set.of("ha")); medida(producao, Set.of("t", "kg"));
         if (contextoAmbiental != null) {
             exigir(schemaVersao >= 4, "Atualize o formulário do Ciclo antes de informar os parâmetros ambientais.");
@@ -268,6 +292,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 exigir(parcela != null && parcela.talhaoId() != null, "Parcela sem Talhão.");
                 medida(parcela.area(), Set.of("ha"));
             }
+        }
+        if (safra != null) {
+            exigir(schemaVersao == 11 && safra.estacao() != null && talhaoIds.size() == 1,
+                    "O ciclo de safra deve pertencer a um único Talhão e ter uma estação definida.");
+            exigir(areasTalhoes != null && areasTalhoes.equals(List.of(new AreaTalhao(talhaoIds.getFirst(), area))),
+                    "Informe a área cultivada para o Talhão deste Ciclo.");
+            medida(safra.produtividade(), Set.of("t/ha", "kg/ha"));
+            exigir(safra.produtividade().escala() == 2 && producao.valor().isBlank() && producaoTerritorial == null,
+                    "Informe somente a produtividade do Talhão, com até duas casas decimais.");
         }
         if (producaoTerritorial != null) {
             exigir(schemaVersao >= 3 && producaoTerritorial.modo() != null && producaoTerritorial.parcelas() != null
@@ -892,10 +925,30 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     public Medida producaoTotal() { return resolverProducao().total(); }
 
+    public ProducaoTerritorial producaoTerritorialEfetiva() {
+        if (safra == null) return producaoTerritorial;
+        Medida total = producaoTotal();
+        var declaracao = total.valor().isBlank() ? Declaracao.AUSENTE : Declaracao.INFORMADO;
+        return new ProducaoTerritorial(ModoFonte.DISTRIBUIDA, List.of(new ParcelaProducao(talhaoIds.getFirst(), declaracao, total)));
+    }
+
     private record ProducaoResolvida(Medida total, List<Pendencia> pendencias) { }
 
     private ProducaoResolvida resolverProducao() {
         List<Pendencia> pendencias = new ArrayList<>();
+        if (safra != null) {
+            var produtividade = safra.produtividade();
+            verificarValor(pendencias, "producao", produtividade, true);
+            if (!pendencias.isEmpty()) {
+                pendencias.set(0, new Pendencia("producao", "Informe a produtividade do Talhão em t/ha ou kg/ha, maior que zero e com até duas casas decimais."));
+                return new ProducaoResolvida(new Medida("", "t", 11), pendencias);
+            }
+            var problemasArea = new ArrayList<Pendencia>();
+            verificarValor(problemasArea, "area", area, true);
+            if (!problemasArea.isEmpty()) return new ProducaoResolvida(new Medida("", "t", 11), pendencias);
+            BigDecimal total = massaSafraTon(area.valor(), produtividade.valor(), produtividade.unidade());
+            return new ProducaoResolvida(new Medida(total.stripTrailingZeros().toPlainString(), "t", 11), pendencias);
+        }
         if (producaoTerritorial == null || producaoTerritorial.modo() == ModoFonte.CONSOLIDADA) {
             if (producaoTerritorial != null && !producaoTerritorial.parcelas().isEmpty())
                 pendencias.add(new Pendencia("producao", "A produção está informada para o Ciclo inteiro. Retire as quantidades por Talhão ou mude a forma de preenchimento."));
@@ -923,6 +976,15 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         }
         if (total.signum() <= 0) pendencias.add(new Pendencia("producao", "A soma da produção dos Talhões deve ser maior que zero. Confira as quantidades e as situações informadas."));
         return new ProducaoResolvida(new Medida(pendencias.isEmpty() ? total.stripTrailingZeros().toPlainString() : "", "t", 9), pendencias);
+    }
+
+    static BigDecimal massaSafraTon(String hectares, String produtividade, String unidade) {
+        BigDecimal total = new BigDecimal(hectares).multiply(new BigDecimal(produtividade));
+        return switch (unidade) {
+            case "t/ha" -> total;
+            case "kg/ha" -> total.movePointLeft(3);
+            default -> throw new IllegalArgumentException("Unidade de produtividade inválida.");
+        };
     }
 
     private static void verificarValor(List<Pendencia> pendencias, String campo, Medida medida, boolean positivo) {

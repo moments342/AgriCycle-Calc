@@ -1,4 +1,5 @@
 import { BotaoAgricola } from "./ControlesAgricolas";
+import { formatarDuasCasas } from "./formatacaoTrabalho";
 import { useState } from "react";
 import { DecimalAgricola, EscolhaAgricola } from "./AplicacoesAgricolas";
 import { Dialogo } from "./Organizacao";
@@ -96,14 +97,15 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
 }
 
 export function ResumoQueima({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {
+  const decimal = inventario.revisao.modoTerritorial === "COM_TALHOES" ? formatarDuasCasas : (valor?: string) => valor;
   if (!documento.queima) {
     const legado = documento.contextoAmbiental;
-    return legado?.areaQueimadaHa || legado?.tipoResiduoQueimado ? <p>Registro anterior: {legado.areaQueimadaHa?.valor || "Área pendente"} ha · {tiposResiduoQueima[legado.tipoResiduoQueimado ?? ""] || "Resíduo pendente"}</p> : <p>Queima ainda não informada.</p>;
+    return legado?.areaQueimadaHa || legado?.tipoResiduoQueimado ? <p>Registro anterior: {decimal(legado.areaQueimadaHa?.valor) || "Área pendente"} ha · {tiposResiduoQueima[legado.tipoResiduoQueimado ?? ""] || "Resíduo pendente"}</p> : <p>Queima ainda não informada.</p>;
   }
   const registros = documento.queima.modo === "CONSOLIDADA" ? [{ ...documento.queima.consolidada, talhaoId: undefined }] : documento.queima.recortes;
   return <><span className="mt-factor-heading"><span>Dados da queima</span><AjudaContextual sobre="consulta da queima">Este resumo mostra a situação da queima, a área atingida e a massa seca por hectare disponível antes de queimar. O mesmo registro fornece dados aos cálculos de biomassa queimada, nitrato e óxido nitroso (N₂O). Não ocorreu confirma a ausência de queima; um registro vazio continua sem informação. Os fatores usados ficam no resultado.</AjudaContextual></span><ul>{registros.map((r, i) => <li key={r.id ?? i}>
     {r.talhaoId ? inventario.revisao.contexto.talhoes.find(t => t.id === r.talhaoId)?.nome ?? "Talhão fora do contexto" : "Ciclo consolidado"}: {declaracoes[r.declaracao ?? "AUSENTE"]}
-    {r.declaracao === "INFORMADO" && <> · {r.areaQueimadaHa?.valor || "Área pendente"} ha · {r.massaCombustivelKgHa?.valor || "Massa pendente"} kg/ha · {tiposResiduoQueima[r.tipoResiduo ?? ""] || "Resíduo pendente"} · {categoriasQueima[r.categoriaFatorEmissao ?? ""] || "Categoria pendente"}</>}
+    {r.declaracao === "INFORMADO" && <> · {decimal(r.areaQueimadaHa?.valor) || "Área pendente"} ha · {decimal(r.massaCombustivelKgHa?.valor) || "Massa pendente"} kg/ha · {tiposResiduoQueima[r.tipoResiduo ?? ""] || "Resíduo pendente"} · {categoriasQueima[r.categoriaFatorEmissao ?? ""] || "Categoria pendente"}</>}
     {r.fonte && <details className="mt-reference-details"><summary>Ver referência da queima {i + 1}</summary><p>{r.fonte}</p></details>}
   </li>)}</ul></>;
 }

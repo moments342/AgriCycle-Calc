@@ -76,7 +76,7 @@ class RequisitosFosforoMetaisCiclo {
         if (doc.erosao() != null && doc.erosao().modo() == ModoFonte.DISTRIBUIDA) {
             for (var id : doc.talhaoIds()) {
                 var p = new Coleta(itens, "CULTURA", "", null, null, id, List.of("METAIS_PESADOS"));
-                var parcela = doc.producaoTerritorial() == null || doc.producaoTerritorial().modo() != ModoFonte.DISTRIBUIDA ? null : doc.producaoTerritorial().parcelas().stream().filter(r -> id.equals(r.talhaoId())).findFirst().orElse(null);
+                var parcela = doc.producaoTerritorialEfetiva() == null || doc.producaoTerritorialEfetiva().modo() != ModoFonte.DISTRIBUIDA ? null : doc.producaoTerritorialEfetiva().parcelas().stream().filter(r -> id.equals(r.talhaoId())).findFirst().orElse(null);
                 if (parcela == null || parcela.declaracao() == Declaracao.AUSENTE) p.dado("PRODUCAO_TALHAO_METAIS", "Produção do Talhão para metais", "declaracaoProducao", "t", "Erosão distribuída exige retirada por Talhão", "AUSENTE", "Informe a produção ou declare a não ocorrência por Talhão; o total do Ciclo não será repartido.", "MANUAL", "", "Documento do Ciclo");
                 else if (parcela.declaracao() == Declaracao.INFORMADO) p.numero("PRODUCAO_TALHAO_METAIS", "Produção do Talhão para metais", "producao", parcela.quantidade().valor(), parcela.quantidade().unidade(), true, null, "Retirada da colheita no mesmo recorte.");
                 else p.dado("PRODUCAO_TALHAO_METAIS", "Produção do Talhão para metais", "declaracaoProducao", "t", "Não ocorreu colheita declarada", "NAO_OCORREU", "A declaração explícita preserva retirada zero neste recorte.", "MANUAL", "Não ocorreu", "Documento do Ciclo");
@@ -158,7 +158,7 @@ class RequisitosFosforoMetaisCiclo {
         perfil.numero("AREA", "Área do Ciclo", "area", doc.area().valor(), "ha", true, null, "Área usada uma única vez para integrar a taxa anual.");
         try {
             AdaptadorCarbonoComum.positivoToneladas(doc.producaoTotal());
-            perfil.dado("PRODUCAO", "Produção colhida", "producao", doc.producaoTotal().unidade(), "Normalização pela produção do Ciclo", "DISPONIVEL", "Produção original reutilizada, sem nova entrada de dados.", doc.producaoTerritorial() != null && doc.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA ? "DERIVADA" : "MANUAL", doc.producaoTotal().valor(), "Documento do Ciclo");
+            perfil.dado("PRODUCAO", "Produção colhida", "producao", doc.producaoTotal().unidade(), "Normalização pela produção do Ciclo", "DISPONIVEL", "Produção original reutilizada, sem nova entrada de dados.", doc.producaoTerritorialEfetiva() != null && doc.producaoTerritorialEfetiva().modo() == ModoFonte.DISTRIBUIDA ? "DERIVADA" : "MANUAL", doc.producaoTotal().valor(), "Documento do Ciclo");
         }
         catch (ApiException | IllegalArgumentException e) { perfil.dado("PRODUCAO", "Produção colhida", "producao", "t", "Normalização pela produção do Ciclo", vazio(doc.producaoTotal().valor()) ? "AUSENTE" : "INVALIDO", MensagemCalculo.de(e), "MANUAL", doc.producaoTotal().valor(), "Documento do Ciclo"); }
         if (doc.erosao() != null && doc.erosao().modo() == ModoFonte.DISTRIBUIDA) for (var id : doc.talhaoIds()) {

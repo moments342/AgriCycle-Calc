@@ -81,7 +81,7 @@ class RequisitosQueimaCiclo {
         var producao = documento.producaoTotal();
         var problemasProducao = pendencias.stream().filter(p -> p.campo().equals("producao")).map(Pendencia::mensagem).distinct().toList();
         if (!problemasProducao.isEmpty()) adicionar(itens, null, null, "PRODUCAO_QUEIMA", "Produção colhida", "producao", "kg ou t", producao == null || vazio(producao.valor()) ? "AUSENTE" : "INVALIDO",
-                String.join(" ", problemasProducao), producao == null ? "" : producao.valor(), documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA ? "DERIVADA" : "MANUAL", "Perfil produtivo", BIOMASSA, "PRODUCAO");
+                String.join(" ", problemasProducao), producao == null ? "" : producao.valor(), documento.producaoTerritorialEfetiva() != null && documento.producaoTerritorialEfetiva().modo() == ModoFonte.DISTRIBUIDA ? "DERIVADA" : "MANUAL", "Perfil produtivo", BIOMASSA, "PRODUCAO");
         for (var p : pendencias) if (Set.of("area", "areasTalhoes", "talhaoIds").contains(p.campo())) {
             String campo = p.campo().equals("talhaoIds") ? "areasTalhoes" : p.campo();
             if (itens.stream().noneMatch(r -> r.pendente() && r.destino().campo().equals(campo)))

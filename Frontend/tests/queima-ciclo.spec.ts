@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirDetalheInsumo, abrirInventarioPelaFazenda, selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -32,13 +32,13 @@ async function preparar(request: APIRequestContext, territorial = false) {
   return { email, token, inventario };
 }
 
-async function iniciar(page: Page, email: string) {
+async function iniciar(page: Page, email: string, retomarLegado = false) {
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra da Queima");
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: retomarLegado ? "Retomar preenchimento do Ciclo 1" : "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Queima da safra");
   await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
@@ -48,6 +48,7 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("Produção colhida", { exact: true }).fill("6");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");
   await page.getByLabel("Situação da etapa", { exact: true }).selectOption("NAO_OCORREU");
 }
 
@@ -124,15 +125,16 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
 });
 
 test("valida a área ocupada e combina queima em um Talhão com ausência em outro", async ({ page, request }, testInfo) => {
-  const { email } = await preparar(request, true);
-  await iniciar(page, email);
+  const { email, token, inventario } = await preparar(request, true);
+  await post(request, `/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
+  await iniciar(page, email, true);
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   for (const nome of ["Norte", "Sul"]) {
     await page.getByRole("checkbox", { name: nome, exact: true }).check();
     await page.getByLabel(`Área do Ciclo em ${nome}`, { exact: true }).fill("1");
   }
-  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Queima de biomassa");
   await page.getByLabel("Fonte territorial da queima", { exact: true }).selectOption("DISTRIBUIDA");
   await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
   const norte = page.getByRole("region", { name: "Queima em Norte", exact: true });
@@ -162,12 +164,12 @@ test("valida a área ocupada e combina queima em um Talhão com ausência em out
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
-  await expect(resultado).toContainText("36,800000 kg CO");
-  await expect(resultado).toContainText("1,000000 kg NOx");
+  await expect(resultado).toContainText("36,80 kg CO");
+  await expect(resultado).toContainText("1,00 kg NOx");
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(resultado).toContainText("Norte");
   await expect(resultado).toContainText("Não ocorreu");
-  await expect(resultado).toContainText("produção: 6 t");
+  await expect(resultado).toContainText("produção: 6,00 t");
   await resultado.screenshot({ path: testInfo.outputPath(`queima-territorial-resultado-${testInfo.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

@@ -1,4 +1,5 @@
 import { estadoFonteErosao } from "./ErosaoCiclo";
+import type { useDecimalDoInventario } from "./formatacaoTrabalho";
 import type { ContextoAmbientalCiclo, DocumentoAgricola } from "./ciclosApi";
 
 export const gruposAmbientais = [
@@ -8,9 +9,10 @@ export const gruposAmbientais = [
   { id: "EROSAO", nome: "Erosão e fósforo", campos: ["erosao"] },
   { id: "METAIS", nome: "Metais", campos: ["metais"] },
   { id: "LUC", nome: "Mudança de uso da terra", campos: ["lucBrluc"] },
+  { id: "QUEIMA", nome: "Queima de biomassa", campos: ["queima", "areaQueimadaHa", "tipoResiduoQueimado"] },
 ] as const;
 export type GrupoAmbiental = typeof gruposAmbientais[number]["id"];
-export const secaoAmbiental = (id: GrupoAmbiental) => `PARAMETROS:${id}`;
+export const secaoAmbiental = (id: GrupoAmbiental) => id === "QUEIMA" ? "QUEIMA" : `PARAMETROS:${id}`;
 export function grupoAmbientalDaSecao(secao: string): GrupoAmbiental {
   return gruposAmbientais.find(g => secao === secaoAmbiental(g.id))?.id ?? "PRODUCAO";
 }
@@ -25,7 +27,13 @@ export function contextoDoGrupo(documento: DocumentoAgricola, id: GrupoAmbiental
     origens: Object.fromEntries(Object.entries(contexto.origens ?? {}).filter(([campo]) => campos.includes(campo))) };
 }
 /** Descreve registros, nunca suficiência para cálculo ou confirmação implícita. */
-export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbiental) {
+export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbiental, formatarDecimal: ReturnType<typeof useDecimalDoInventario>) {
+  if (id === "QUEIMA") {
+    const registro = documento.queima;
+    if (registro?.modo === "DISTRIBUIDA") return "Declarações por Talhão";
+    if (registro?.consolidada?.declaracao === "NAO_OCORREU") return "Não ocorreu";
+    return registro?.consolidada?.declaracao === "INFORMADO" ? "Ocorrência informada" : "Aguardando declaração";
+  }
   if (id === "EROSAO") {
     const erosao = documento.erosao;
     if (!erosao) return "Referências automáticas da Revisão";
@@ -35,7 +43,7 @@ export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbi
   if (id === "METAIS") return documento.metais ? `Ano ${documento.metais.anoReferencia || "pendente"} · base anual ${documento.metais.baseAnualConfirmada ? "confirmada" : "pendente"}` : "Nenhum dado informado";
   if (id === "LUC") {
     const luc = documento.contextoCarbono?.lucBrluc;
-    return luc?.taxa?.valor ? `${luc.taxa.valor.replace(".", ",")} tCO₂/ha/ano` : luc ? "Taxa pendente · referência em preenchimento" : "Taxa ainda não informada";
+    return luc?.taxa?.valor ? `${formatarDecimal(luc.taxa.valor)} tCO₂/ha/ano` : luc ? "Taxa pendente · referência em preenchimento" : "Taxa ainda não informada";
   }
   const contexto = contextoDoGrupo(documento, id);
   const medidas = Object.entries(contexto).filter(([campo]) => campo !== "origens");

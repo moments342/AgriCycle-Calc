@@ -14,7 +14,7 @@ public class CiclosController {
     private final CiclosService ciclos;
     public CiclosController(CiclosService ciclos) { this.ciclos = ciclos; }
     @PostMapping("/revisoes/{id}/ciclos")
-    public CiclosService.Ciclo criar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Comando comando) {
+    public CiclosService.Ciclo criar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Criar comando) {
         return ciclos.criar(usuario, id, comando);
     }
     @GetMapping("/revisoes/{id}/ciclos")
@@ -52,6 +52,9 @@ public class CiclosController {
     public record Copiar(@NotNull UUID origemCicloId, @NotNull @Positive Long origemVersaoEsperada, @NotNull UUID etapaId,
                          @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
     public record Comando(@NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Criar(@NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente,
+                       UUID talhaoId, DocumentoAgricola.Estacao estacao) { }
     public record Salvar(@NotNull JsonNode documento, @NotNull UUID sessaoEdicao, @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
     public record Retomar(@NotBlank @Size(max = 80) String subsecao, @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 }

@@ -27,18 +27,18 @@ final class AdaptadorCarbonoComum {
 
     record Escopo(UUID talhaoId, BigDecimal areaHa, BigDecimal producaoTon) { }
     static List<Escopo> escopos(DocumentoAgricola documento) {
-        boolean distribuido = documento.producaoTerritorial() != null
-                && documento.producaoTerritorial().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA;
+        boolean distribuido = documento.producaoTerritorialEfetiva() != null
+                && documento.producaoTerritorialEfetiva().modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA;
         if (!distribuido) {
             return List.of(new Escopo(null, positivo(documento.area(), "Área do Ciclo"), positivoToneladas(documento.producaoTotal())));
         }
-        if (documento.areasTalhoes() == null || documento.producaoTerritorial().parcelas() == null)
+        if (documento.areasTalhoes() == null || documento.producaoTerritorialEfetiva().parcelas() == null)
             throw bloquear("Para calcular carbono, informe a área e a produção de cada Talhão participante.");
         Map<UUID, BigDecimal> areas = new LinkedHashMap<>();
         documento.areasTalhoes().forEach(item -> areas.put(item.talhaoId(), positivo(item.area(), "Área do Talhão")));
         Map<UUID, BigDecimal> producoes = new HashMap<>();
         java.util.Set<UUID> semColheita = new java.util.HashSet<>();
-        documento.producaoTerritorial().parcelas().forEach(item -> {
+        documento.producaoTerritorialEfetiva().parcelas().forEach(item -> {
             if (item.declaracao() == DocumentoAgricola.Declaracao.INFORMADO)
                 producoes.put(item.talhaoId(), positivoToneladas(item.quantidade()));
             else if (item.declaracao() == DocumentoAgricola.Declaracao.NAO_OCORREU)

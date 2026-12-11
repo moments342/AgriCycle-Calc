@@ -133,8 +133,11 @@ export type EntradaAgricola = { id: string; produto: string; tipo: keyof typeof 
 export type RecorteEtapa = { talhaoId: string; declaracao: Declaracao; entradas: EntradaAgricola[] };
 export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declaracao: Declaracao;
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
+export const estacoesCiclo = { VERAO: "verão", INVERNO: "inverno" } as const;
+export type EstacaoCiclo = keyof typeof estacoesCiclo;
 export type DocumentoAgricola = { schemaVersao: number; nome: string; culturaCodigo: string; dataInicial: string; dataFinal: string;
   area: Medida; producao: Medida; talhaoIds: string[]; etapas: EtapaAgricola[]; areasTalhoes?: { talhaoId: string; area: Medida }[];
+  safra?: { estacao: EstacaoCiclo; produtividade: Medida };
   producaoTerritorial?: { modo: ModoFonte; parcelas: ParcelaProducao[] }; ocupacoes?: Ocupacao[]; contextoAmbiental?: ContextoAmbientalCiclo; contextoCarbono?: ContextoCarbonoCiclo; queima?: QueimaAgricola; erosao?: ErosaoAgricola; metais?: MetaisCiclo; operacoes?: OperacoesCiclo; residuosSolidos?: ResiduoSolido[] };
 export type PontoRetomada = { subsecao: string; versao: number };
 export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENTE"; produtos: { situacao: "VARIA_POR_TALHAO" | "INFORMADO" | "NAO_OCORREU" | "NAO_INFORMADO" | "PENDENTE"; valores: string[] };
@@ -273,7 +276,8 @@ export const ciclosApi = {
   previa: (token: string, revisaoId: string, filtros: Record<string, string> = {}) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa?${new URLSearchParams(Object.entries(filtros).filter(([, v]) => !!v))}`),
   concluir: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/conclusao`, "POST", comando),
   listar: (token: string, revisaoId: string) => solicitar<{ revisaoVersao: number; ciclos: Ciclo[] }>(token, `/revisoes/${revisaoId}/ciclos`),
-  criar: (token: string, revisaoId: string, comando: Comando) => solicitar<Ciclo>(token, `/revisoes/${revisaoId}/ciclos`, "POST", comando),
+  criar: (token: string, revisaoId: string, comando: Comando & ({ talhaoId: string; estacao: EstacaoCiclo } | { talhaoId?: never; estacao?: never })) =>
+    solicitar<Ciclo>(token, `/revisoes/${revisaoId}/ciclos`, "POST", comando),
   obter: (token: string, id: string) => solicitar<Ciclo>(token, `/ciclos/${id}`),
   salvar: (token: string, id: string, comando: SalvarCiclo) => solicitar<Ciclo>(token, `/ciclos/${id}/documento`, "PUT", comando),
   retomar: (token: string, id: string, comando: Comando & { subsecao: string }) => solicitar<PontoRetomada>(token, `/ciclos/${id}/retomada`, "PUT", comando),

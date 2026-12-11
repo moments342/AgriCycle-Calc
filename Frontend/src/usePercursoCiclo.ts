@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ciclosApi, type Ciclo, type DocumentoAgricola } from "./ciclosApi";
 import { ErroTrabalho } from "./trabalhoApi";
 import { useRascunhoCiclo } from "./useRascunhoCiclo";
+import { secaoCicloValida } from "./rotasTrabalho";
 
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não recebemos a confirmação. Mantenha esta tela aberta e confirme novamente para conferir o resultado da mesma tentativa.";
 
@@ -19,13 +20,15 @@ type OpcoesPercurso = {
   inicioConsulta?: string; onConcluido: () => void; onSecao?: (secao: string) => void;
 };
 
+export function secaoDisponivel(secao: string, documento: DocumentoAgricola) {
+  if (["OPERACOES", "RESIDUOS"].includes(secao) || secao.startsWith("ETAPA:") && !documento.etapas.some(e => e.id === secao.slice(6))) return "ETAPAS";
+  return secaoCicloValida(secao) ?? "CULTURA";
+}
+
 /** Coordena o percurso sem misturar o Documento agrícola com o Ponto de retomada. */
 export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido, onSecao }: OpcoesPercurso) {
   const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
-  const [secao, setSecao] = useState(() => {
-    const solicitada = inicioConsulta ?? inicial.pontoRetomada.subsecao;
-    return ["OPERACOES", "RESIDUOS"].includes(solicitada) ? "ETAPAS" : solicitada;
-  });
+  const [secao, setSecao] = useState(() => secaoDisponivel(inicioConsulta ?? inicial.pontoRetomada.subsecao, rascunho.documento));
   const secaoAtual = useRef(secao);
   const ponto = useRef(inicial.pontoRetomada), pontoExecutando = useRef<Promise<void> | null>(null);
   const [erroRetomada, setErroRetomada] = useState("");
@@ -89,7 +92,9 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     await trabalho;
   }
   useEffect(() => {
-    if (inicioConsulta && (inicioConsulta !== secaoAtual.current || retomadaPendente())) void navegar(inicioConsulta, false);
+    if (!inicioConsulta) return;
+    const destino = secaoDisponivel(inicioConsulta, rascunho.documento);
+    if (destino !== secaoAtual.current || retomadaPendente()) void navegar(destino, false);
   }, [inicioConsulta]);
   async function avancar(proxima: string) {
     if (!pendente.current && await rascunho.salvar()) await navegar(proxima);

@@ -23,7 +23,7 @@ class RequisitosOperacoesCiclo {
             return new Avaliacao("INDETERMINADA", List.copyOf(itens));
         }
         medida(itens, null, "AREA", "Área do Ciclo", "area", documento.area(), Set.of("ha"), "Área usada para totais e produtividade.");
-        boolean producaoDistribuida = documento.producaoTerritorial() != null && documento.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA;
+        boolean producaoDistribuida = documento.producaoTerritorialEfetiva() != null && documento.producaoTerritorialEfetiva().modo() == ModoFonte.DISTRIBUIDA;
         // A produção distribuída já valida a precisão por parcela; a soma não é um novo valor digitado.
         medida(itens, null, "PRODUCAO", "Produção do Ciclo", "producao", documento.producaoTotal(), Set.of("t", "kg"), "Produção total usada na normalização por produto; reaproveita a produção territorial quando declarada.", !producaoDistribuida);
         if (producaoDistribuida) {

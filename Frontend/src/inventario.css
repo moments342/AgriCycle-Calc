@@ -70,6 +70,25 @@
 .mt-inventory-review { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 25px; }
 .mt-inventory-review strong { font-size: 12px; }
 .mt-app .mt-inventory-review p { margin: 4px 0 0; color: var(--mt-muted); font-size: 12px; }
+.mt-plot-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.mt-plot-card { min-width: 0; container-type: inline-size; border: 1px solid var(--mt-line); border-radius: 12px; padding: 16px; background: var(--mt-surface); }
+.mt-plot-card-content > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 12px; }
+.mt-app .mt-plot-card h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.mt-plot-card-content > header span { color: var(--mt-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.mt-plot-season { border-top: 1px solid var(--mt-line); padding: 8px 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.mt-plot-season:last-child { padding-bottom: 0; }
+.mt-plot-season-info { display: grid; gap: 3px; padding: 4px 0; overflow-wrap: anywhere; }
+.mt-plot-season-info small, .mt-plot-season p { margin: 0; color: var(--mt-muted); }
+.mt-plot-season-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.mt-app .mt-plot-season-actions button, .mt-app .mt-plot-season-start { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.mt-app .mt-plot-season-start { width: 100%; text-align: left; background: var(--mt-selection); color: var(--mt-green); border-color: transparent; }
+.mt-app .mt-plot-season-start:hover:not(:disabled) { border-color: var(--mt-control-border); }
+.mt-app .mt-previous-cycles { margin-top: 28px; }
+@container (min-width: 360px) {
+  .mt-plot-card-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 16px; }
+  .mt-plot-card-content > header { flex-direction: column; justify-content: start; padding: 4px 0 0; }
+  .mt-plot-seasons .mt-plot-season:first-child { border-top: 0; padding-top: 0; }
+}
 .mt-inventory-content .mt-inventory-detail { grid-template-columns: minmax(0, 1fr); }
 .mt-inventory-content > .mt-inventory-detail > .mt-form-panel { border-radius: 8px; }
 .mt-inventory-editing { display: block; }

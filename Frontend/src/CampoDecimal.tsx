@@ -1,5 +1,7 @@
 import { InputAgricola } from "./ControlesAgricolas";
-import { useId, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { ContextoDuasCasas, formatarDuasCasas } from "./formatacaoTrabalho";
 
 export type RegrasDecimal = { escala?: number; positivo?: boolean; maximo?: number; pendente?: boolean };
 
@@ -21,13 +23,23 @@ export function CampoDecimal({ nome, valor: informado, alterar, campo, escala = 
   nome: string; valor?: string | null; alterar: (valor: string) => void; campo?: string; obrigatorio?: boolean; unidade?: string; descricaoId?: string; recolherInstrucao?: boolean; mensagemAusente?: string; somenteLeitura?: boolean; ajuda?: ReactNode;
 }) {
   const id = useId();
+  const [editando, setEditando] = useState(false);
+  const duasCasas = useContext(ContextoDuasCasas);
   const valor = informado ?? "";
+  const textoOriginal = valor.replace(".", ",");
+  const textoFormatado = duasCasas ? formatarDuasCasas(valor) : textoOriginal;
   const erro = valor === "" && pendente && mensagemAusente ? mensagemAusente : erroDecimal(valor, { escala, positivo, maximo, pendente });
   return <div className="mt-decimal">
     {ajuda ? <div className="mt-factor-heading"><label htmlFor={id}>{nome}</label>{ajuda}</div> : <label htmlFor={id}>{nome}</label>}
     <InputAgricola id={id} data-requisito-campo={campo} inputMode="decimal" maxLength={80} required={obrigatorio} disabled={somenteLeitura}
-      value={valor.replace(".", ",")} aria-invalid={!!erro || undefined}
+      value={editando || erro ? textoOriginal : textoFormatado} aria-invalid={!!erro || undefined}
       aria-describedby={`${descricaoId ? `${descricaoId} ` : ""}${id}-ajuda${erro ? ` ${id}-erro` : ""}`}
+      onFocus={event => {
+        if (!erro && textoOriginal !== textoFormatado) {
+          flushSync(() => setEditando(true));
+          event.currentTarget.select();
+        } else setEditando(true);
+      }} onBlur={() => setEditando(false)}
       onChange={event => alterar(event.target.value.replace(",", "."))} />
     <div className="mt-field-messages">
       <small id={`${id}-ajuda`}>{unidade && `Unidade: ${unidade}. `}{!recolherInstrucao && <>Use vírgula ou ponto, sem separador de milhares. Até {escala} casas decimais.</>}</small>

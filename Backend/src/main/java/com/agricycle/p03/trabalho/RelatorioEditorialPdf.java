@@ -79,7 +79,7 @@ final class RelatorioEditorialPdf {
         if (s.path("ciclos").size() == 1) {
             var d = s.path("ciclos").get(0).path("documento");
             metrics.add(new Field("ÁREA DO CICLO", measure(d.path("area"))));
-            metrics.add(new Field("PRODUÇÃO DO CICLO", production(d)));
+            metrics.add(new Field(d.hasNonNull("safra") ? "PRODUTIVIDADE DO TALHÃO" : "PRODUÇÃO DO CICLO", production(d)));
             metrics.add(new Field("NORMALIZAÇÃO", "Por ha e por kg de " + culture(s, d.path("culturaCodigo").asText())));
         } else {
             metrics.add(new Field("REFERÊNCIA", "Por Ciclo")); metrics.add(new Field("CICLOS INCLUÍDOS", Integer.toString(s.path("ciclos").size())));
@@ -217,7 +217,8 @@ final class RelatorioEditorialPdf {
     private void cycleBand(JsonNode cycle) throws IOException {
         String title = "Ciclo " + cycle.path("numero").asText() + " | " + value(cycle.at("/documento/nome"), "Produção agrícola");
         var lines = wrap(title, bold, 10, W - 20);
-        var details = wrap("Área: " + measure(cycle.at("/documento/area")) + " | Produção: " + production(cycle.path("documento")) + " | "
+        var details = wrap("Área: " + measure(cycle.at("/documento/area"))
+                + (cycle.path("documento").hasNonNull("safra") ? " | Produtividade: " : " | Produção: ") + production(cycle.path("documento")) + " | "
                 + period(cycle.at("/documento/dataInicial").asText(), cycle.at("/documento/dataFinal").asText()), regular, 8, W - 20);
         ensure(Math.min(640, lines.size() * 13 + details.size() * 11 + 85));
         for (String l : lines) { ensure(16); text(page, l, bold, 10, X + 8, y - 12, FOREST); y -= 13; }
@@ -449,13 +450,18 @@ final class RelatorioEditorialPdf {
         } return out.toString();
     }
 
-    private static String resultNumber(BigDecimal value) {
-        if (value.signum() == 0) return "0"; var rounded = value.round(new MathContext(3, RoundingMode.HALF_UP)); int exponent = rounded.precision() - rounded.scale() - 1;
-        if (exponent < -3 || exponent >= 6) return rounded.movePointLeft(exponent).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " x 10^" + exponent;
+    private boolean duasCasas() { return "COM_TALHOES".equals(snapshot.at("/revisao/modoTerritorial").asText()); }
+    private String resultNumber(BigDecimal value) {
+        if (value.signum() == 0) return duasCasas() ? "0,00" : "0";
+        var rounded = value.round(new MathContext(3, RoundingMode.HALF_UP));
+        int exponent = rounded.precision() - rounded.scale() - 1;
+        if (exponent < -3 || exponent >= 6)
+            return rounded.movePointLeft(exponent).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " x 10^" + exponent;
+        if (duasCasas()) return numberText(value.toPlainString());
         int decimals = Math.max(0, 2 - exponent);
         return new DecimalFormat("#,##0" + (decimals == 0 ? "" : "." + "#".repeat(decimals)), DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))).format(rounded);
     }
-    private static String normalizedResultNumber(BigDecimal value, BigDecimal absolute) {
+    private String normalizedResultNumber(BigDecimal value, BigDecimal absolute) {
         return value.signum() == 0 && absolute.signum() > 0 ? "< 1,00 x 10^-12" : resultNumber(value);
     }
     private static String flowName(JsonNode c) {
@@ -477,9 +483,10 @@ final class RelatorioEditorialPdf {
         return municipio.isObject() ? value(municipio.path("nome"), "Não informado") + " / " + value(municipio.path("uf"), "")
                 : value(fazenda.at("/regiao/nome"), "Não informada");
     }
-    private static String numberText(String v) { try { var f = new DecimalFormat("#,##0.######", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))); f.setRoundingMode(RoundingMode.HALF_UP); return f.format(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
-    private static String measure(JsonNode n) { return n.isMissingNode() || n.isNull() ? "-" : numberText(n.path("valor").asText()) + " " + n.path("unidade").asText(); }
-    private static String production(JsonNode d) {
+    private String numberText(String v) { try { var f = new DecimalFormat(duasCasas() ? "#,##0.00" : "#,##0.######", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))); f.setRoundingMode(RoundingMode.HALF_UP); return f.format(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
+    private String measure(JsonNode n) { return n.isMissingNode() || n.isNull() ? "-" : numberText(n.path("valor").asText()) + " " + n.path("unidade").asText(); }
+    private String production(JsonNode d) {
+        if (d.hasNonNull("safra")) return measure(d.at("/safra/produtividade"));
         if (!"DISTRIBUIDA".equals(d.at("/producaoTerritorial/modo").asText())) return measure(d.path("producao")); BigDecimal kg = BigDecimal.ZERO;
         for (var p : d.at("/producaoTerritorial/parcelas")) if ("INFORMADO".equals(p.path("declaracao").asText())) { var v = new BigDecimal(p.at("/quantidade/valor").asText()); kg = kg.add("t".equals(p.at("/quantidade/unidade").asText()) ? v.movePointRight(3) : v); }
         return numberText(kg.movePointLeft(3).toPlainString()) + " t";

@@ -10,6 +10,71 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     @Test
+    void copiaAplicacaoDeSafraParaOTalhaoDaSafraDeDestino() throws Exception {
+        String token = tokenUsuario("copia-safra-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token);
+        var talhoes = inventario.at("/revisao/contexto/talhoes");
+        String talhaoOrigem = talhoes.get(0).path("id").asText(), talhaoDestino = talhoes.get(1).path("id").asText();
+        String ciclos = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/ciclos";
+        var origem = postOk(ciclos, token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "talhaoId", talhaoOrigem, "estacao", "VERAO"));
+        var destino = postOk(ciclos, token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "talhaoId", talhaoDestino, "estacao", "INVERNO"));
+        var documento = (ObjectNode) origem.path("documento").deepCopy();
+        var etapa = (ObjectNode) documentoDistribuido(origem, inventario).at("/etapas/0").deepCopy();
+        ((ObjectNode) etapa.path("fonte")).putArray("talhaoIds").add(talhaoOrigem);
+        ((com.fasterxml.jackson.databind.node.ArrayNode) etapa.path("recortes")).remove(1);
+        documento.putArray("etapas").add(etapa);
+        putOk("/api/trabalho/ciclos/" + origem.path("id").asText() + "/documento", token, salvar(documento, 1));
+
+        var comando = Map.of("origemCicloId", origem.path("id").asText(), "origemVersaoEsperada", 2, "etapaId", etapa.path("id").asText(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
+        var copiado = postOk("/api/trabalho/ciclos/" + destino.path("id").asText() + "/copiar-etapa", token, comando);
+        assertThat(copiado.at("/documento/etapas/0/fonte/talhaoIds/0").asText()).isEqualTo(talhaoDestino);
+        assertThat(copiado.at("/documento/etapas/0/recortes/0/talhaoId").asText()).isEqualTo(talhaoDestino);
+        assertThat(copiado.at("/documento/etapas/0/recortes/0/entradas/0/quantidade")).isEqualTo(etapa.at("/recortes/0/entradas/0/quantidade"));
+        assertThat(copiado.at("/documento/etapas/0/recortes/0/entradas/0/id")).isNotEqualTo(etapa.at("/recortes/0/entradas/0/id"));
+    }
+
+    @Test
+    void fixaTalhaoEEstacaoECalculaMassaAPartirDaProdutividade() throws Exception {
+        String token = tokenUsuario("safra-talhao-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token);
+        var talhoes = inventario.at("/revisao/contexto/talhoes");
+        var talhao = talhoes.get(0);
+        String id = talhao.path("id").asText();
+        String ciclos = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/ciclos";
+        var comando = Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "talhaoId", id, "estacao", "VERAO");
+        var ciclo = postOk(ciclos, token, comando);
+        assertThat(postOk(ciclos, token, comando)).isEqualTo(ciclo);
+        assertThat(ciclo.at("/documento/nome").asText()).isEqualTo("Ciclo de verão " + talhao.path("nome").asText());
+        assertThat(ciclo.at("/documento/talhaoIds")).containsExactly(talhao.path("id"));
+        assertThat(ciclo.at("/documento/area/valor")).isEqualTo(talhao.path("area"));
+        assertThat(postResponse(ciclos, token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "talhaoId", id, "estacao", "VERAO"))
+                .getStatusCode().value()).isEqualTo(409);
+        assertThat(postResponse(ciclos, token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "talhaoId", UUID.randomUUID(), "estacao", "INVERNO"))
+                .getStatusCode().value()).isEqualTo(400);
+        var inverno = postOk(ciclos, token, Map.of("versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID(), "talhaoId", id, "estacao", "INVERNO"));
+        assertThat(inverno.at("/documento/nome").asText()).isEqualTo("Ciclo de inverno " + talhao.path("nome").asText());
+
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        var documento = (ObjectNode) ciclo.path("documento").deepCopy();
+        ((ObjectNode) documento.path("area")).put("valor", "2.125");
+        ((ObjectNode) documento.at("/areasTalhoes/0/area")).put("valor", "2.125");
+        ((ObjectNode) documento.at("/safra/produtividade")).put("valor", "3800.25").put("unidade", "kg/ha");
+        var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
+        assertThat(salvo.at("/producaoTotal/valor").asText()).isEqualTo("8.07553125");
+        assertThat(salvo.at("/producaoTotal/unidade").asText()).isEqualTo("t");
+        assertThat(salvo.at("/documento/producao/valor").asText()).isEmpty();
+        documento.put("nome", "Outro nome");
+        assertThat(putResponse(caminho + "/documento", token, salvar(documento, 2)).getStatusCode().value()).isEqualTo(409);
+
+        var inventarioSemTalhoes = inventario(token, false, false);
+        String semTalhoes = "/api/trabalho/revisoes/" + inventarioSemTalhoes.at("/revisao/id").asText() + "/ciclos";
+        assertThat(postResponse(semTalhoes, token, comando).getStatusCode().value()).isEqualTo(409);
+        assertThat(postResponse(semTalhoes, token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "talhaoId", id, "estacao", "VERAO"))
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(postOk(semTalhoes, token, comando(1)).at("/documento/safra").isMissingNode()).isTrue();
+    }
+
+    @Test
     void consideraAreasConhecidasMesmoQuandoOutroRecorteEstaIncompleto() throws Exception {
         String token = tokenUsuario("terr-parcial-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token);

@@ -1,3 +1,4 @@
+import { useDecimalDoInventario } from "./formatacaoTrabalho";
 import { useContext, useRef } from "react";
 import type { ContextoAmbientalCiclo, ContextoCarbonoCiclo, DocumentoAgricola, Medida } from "./ciclosApi";
 import type { ContextoInventario, PersonalizacaoFatores } from "./trabalhoApi";
@@ -38,11 +39,13 @@ export function fracaoEfetivaProducao(campo: Campo, ambiente: ContextoAmbientalC
   return { valor: fracaoDecimal(medida?.valor ?? "", medida?.unidade === "%"), origem: selecionado ? "Ajuste do Ciclo" : "Dado necessário", erro: "" };
 }
 export function ResumoFracoesProducao({ ambiente = {}, carbono = {}, contexto, culturaCodigo, somenteMateriaSeca = false }: { somenteMateriaSeca?: boolean; ambiente?: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string }) {
+  const formatarDecimal = useDecimalDoInventario();
   const seca = fracaoEfetivaProducao("fracaoMateriaSecaManual", ambiente, carbono, referenciaMateriaSeca(contexto, culturaCodigo));
   const c = fracaoEfetivaProducao("fracaoCarbonoMateriaSeca", ambiente, carbono, "0.475");
-  return <><p>Matéria seca efetiva: {seca.erro ? "pendente" : seca.valor.replace(".", ",")} fração · {seca.origem}{seca.erro && ` · ${seca.erro}`}</p>{!somenteMateriaSeca && <p>Carbono efetivo: {c.erro ? "pendente" : c.valor.replace(".", ",")} fração · {c.origem}{c.erro && ` · ${c.erro}`}</p>}</>;
+  return <><p>Matéria seca efetiva: {seca.erro ? "pendente" : formatarDecimal(seca.valor)} fração · {seca.origem}{seca.erro && ` · ${seca.erro}`}</p>{!somenteMateriaSeca && <p>Carbono efetivo: {c.erro ? "pendente" : formatarDecimal(c.valor)} fração · {c.origem}{c.erro && ` · ${c.erro}`}</p>}</>;
 }
 export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodigo, alterar, alterarCarbono }: { ambiente: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string; alterar: (a: ContextoAmbientalCiclo) => void; alterarCarbono?: (c: ContextoCarbonoCiclo) => void }) {
+  const formatarDecimal = useDecimalDoInventario();
   const { somenteLeitura, orientacao } = useContext(ContextoEditorParametros);
   const modo = modoProducao(ambiente, carbono), selecoes = useRef<Record<string, HTMLInputElement | null>>({});
   const secaCatalogo = referenciaMateriaSeca(contexto, culturaCodigo);
@@ -72,6 +75,6 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
       })}
     </fieldset>
     <ResumoFracoesProducao ambiente={ambiente} carbono={carbono} contexto={contexto} culturaCodigo={culturaCodigo} />
-    {(ambiente.fracaoMateriaSecaManual || carbono.fracaoCarbonoMateriaSeca || ambiente.origens?.baseProducao) && <details><summary>Ajustes guardados e origem</summary><p>Matéria seca guardada: {ambiente.fracaoMateriaSecaManual?.valor?.replace(".", ",") || "não informada"} {ambiente.fracaoMateriaSecaManual?.unidade}. Carbono guardado: {carbono.fracaoCarbonoMateriaSeca?.valor?.replace(".", ",") || "não informado"} {carbono.fracaoCarbonoMateriaSeca?.unidade}.</p>{[ambiente.origens?.baseProducao, ambiente.origens?.fracaoMateriaSecaManual, carbono.fonteFracaoCarbono].filter(Boolean).map((fonte, i) => <p key={i}>Registro histórico: {fonte}</p>)}</details>}
+    {(ambiente.fracaoMateriaSecaManual || carbono.fracaoCarbonoMateriaSeca || ambiente.origens?.baseProducao) && <details><summary>Ajustes guardados e origem</summary><p>Matéria seca guardada: {formatarDecimal(ambiente.fracaoMateriaSecaManual?.valor) || "não informada"} {ambiente.fracaoMateriaSecaManual?.unidade}. Carbono guardado: {formatarDecimal(carbono.fracaoCarbonoMateriaSeca?.valor) || "não informado"} {carbono.fracaoCarbonoMateriaSeca?.unidade}.</p>{[ambiente.origens?.baseProducao, ambiente.origens?.fracaoMateriaSecaManual, carbono.fonteFracaoCarbono].filter(Boolean).map((fonte, i) => <p key={i}>Registro histórico: {fonte}</p>)}</details>}
   </section>;
 }

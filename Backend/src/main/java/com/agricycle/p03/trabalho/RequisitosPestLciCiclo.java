@@ -109,8 +109,8 @@ class RequisitosPestLciCiclo {
             Medida area = talhao == null ? doc.area() : doc.areasTalhoes() == null ? null : doc.areasTalhoes().stream().filter(a -> a.talhaoId().equals(talhao)).map(AreaTalhao::area).findFirst().orElse(null);
             adicionar(itens, null, entrada.id(), talhao, "PEST_AREA", "Área ocupada da aplicação", talhao == null ? "area" : "areaTalhao", "ha", positivo(area) ? "DISPONIVEL" : area == null || vazio(area.valor()) ? "AUSENTE" : "INVALIDO", area == null ? "" : area.valor(), "Área do Ciclo ou do Talhão da aplicação, compartilhada com os demais cálculos.", "MANUAL", "Perfil produtivo", "CULTURA", "Para converter kg/ha em massa no recorte");
             // Produção própria só normaliza; não criar rateio da produção consolidada para Talhões.
-            var producao = talhao == null ? doc.producaoTotal() : doc.producaoTerritorial() != null && doc.producaoTerritorial().modo() == ModoFonte.DISTRIBUIDA
-                    ? doc.producaoTerritorial().parcelas().stream().filter(p -> p.talhaoId().equals(talhao) && p.declaracao() == Declaracao.INFORMADO).map(ParcelaProducao::quantidade).findFirst().orElse(null) : null;
+            var producao = talhao == null ? doc.producaoTotal() : doc.producaoTerritorialEfetiva() != null && doc.producaoTerritorialEfetiva().modo() == ModoFonte.DISTRIBUIDA
+                    ? doc.producaoTerritorialEfetiva().parcelas().stream().filter(p -> p.talhaoId().equals(talhao) && p.declaracao() == Declaracao.INFORMADO).map(ParcelaProducao::quantidade).findFirst().orElse(null) : null;
             adicionar(itens, null, null, talhao, "PEST_PRODUCAO", "Produção própria do recorte", "producao", "kg ou t", positivo(producao) ? "DISPONIVEL" : "DISPENSADO", producao == null ? "" : producao.valor(), "A normalização por kg de produto exige produção própria; sem ela o valor por hectare permanece, sem rateio nem zero inventado.", "MANUAL", "Produção colhida", "PRODUCAO", "Somente para normalizar por kg de produto");
         }
     }

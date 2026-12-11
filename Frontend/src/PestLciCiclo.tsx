@@ -1,3 +1,4 @@
+import { useNumeroDoInventario } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { EntradaAgricola, Medida, PestLciAgricola, PestLciCampo, PestLciResultadoCiclo } from "./ciclosApi";
 import { useRef } from "react";
@@ -12,7 +13,6 @@ const campos: Record<PestLciCampo, string> = { AIR: "Ar", FIELD_SOIL_SURFACE: "S
 const iniciais: PestLciCampo[] = ["AIR", "FIELD_SOIL_SURFACE", "LEAF_SURFACE", "OFF_FIELD_SURFACE"];
 const secundarios: PestLciCampo[] = [...iniciais.slice(0, 3), "LEAF_UPTAKE", "GROUNDWATER", "OFF_FIELD_SURFACE", "DEGRADATION"];
 const temValor = (m?: Medida) => !!m?.valor.trim();
-const numero = (n?: number | null) => n == null ? "não disponível" : n.toLocaleString("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 12 });
 const origem = (valor: string) => valor.startsWith("INICIAL") ? "distribuição inicial" : "emissão secundária";
 
 export function AjudaConsultaPestLci({ entradas }: { entradas: EntradaAgricola[] }) {
@@ -83,6 +83,7 @@ export function ResumoPestLci({ registros }: { registros?: PestLciAgricola[] }) 
 }
 
 export function ResultadoPestLci({ resultado }: { resultado: PestLciResultadoCiclo }) {
+  const numero = useNumeroDoInventario(6, 12);
   const destinos: Record<string, string> = { FIELD_SOIL_SURFACE: "Solo agrícola", NATURAL_SOIL: "Solo natural", SURFACE_WATER: "Água superficial" };
   const fatores: Record<string, string> = { soilPh: "pH do solo", corg: "Carbono orgânico", agriculturalSoilFactor: "Fator de solo agropecuário" };
   const aplicacoes = [...new Set(resultado.aplicacoes.map(a => a.aplicacaoId))];
