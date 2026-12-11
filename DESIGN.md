@@ -193,7 +193,7 @@ Orientação de ajuda e personalização atualizada por leitura dos contratos e 
 | [Cálculos anteriores](Frontend/src/calculosAnteriores.css) | Listas, filtros, consulta e nova execução dentro do mesmo ambiente claro. |
 | [Orientação](Frontend/src/calculosDoCiclo.css), [Revisões](Frontend/src/revisoes.css) e [Entrega](Frontend/src/preparacaoEntrega.css) | Variações locais de leitura, estados e formulários. |
 | [Estilos globais](Frontend/src/styles.css), [App](Frontend/src/App.tsx) e [entrada](Frontend/src/main.tsx) | Login, primeiro acesso, heranças e estilos legados. |
-| [Marca SVG](agricycle-logo.svg) | Marca existente; manter proporções. O login a apresenta em branco por filtro CSS. |
+| [Logotipo](Frontend/src/assets/agricycle-logo.png) e [ícone da aba](Frontend/public/favicon.png) | Marca colorida. O login exibe o logotipo sobre fundo claro. |
 
 `App` encaminha a sessão autenticada para `MeuTrabalho`. O antigo `Shell`, com sidebar escura, continua definido, mas não é montado por esse caminho. Não tratá-lo como navegação atual. Administração ainda reutiliza painéis globais dentro de `mt-app`; a cascata combina essas famílias. Os protótipos `prototype-front-*` não são a fonte normativa deste documento.
 
@@ -355,7 +355,7 @@ Login e troca inicial de senha compartilham a composição escura e o painel lim
 - **Do** conservar rótulos visíveis, unidades explícitas, foco de teclado e mensagens escritas de estado.
 - **Do** distinguir seleção de seção, salvamento, suficiência de dados e conclusão.
 - **Do** permitir quebra de nomes longos e empilhar conteúdo nos breakpoints da superfície existente.
-- **Do** reutilizar a marca SVG existente com suas proporções e tratamentos por contexto.
+- **Do** reutilizar o logotipo e o símbolo da AgriCycle mantendo as proporções originais.
 
 ### Don't:
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import agricycleLogo from "../../agricycle-logo.svg";
+import agricycleLogo from "./assets/agricycle-logo.png";
 import { api } from "./api";
 import { EmissoesView } from "./emissionsWorkspace";
 import { MeuTrabalho } from "./MeuTrabalho";

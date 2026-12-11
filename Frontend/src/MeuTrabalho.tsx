@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import agricycleLogo from "../../agricycle-logo.svg";
+import agricycleLogo from "./assets/agricycle-logo.png";
 import type { Usuario } from "./types";
 import { ErroTrabalho, trabalhoApi, localizacaoFazenda, type FazendaTrabalho, type Projeto, type Municipio, type Inventario } from "./trabalhoApi";
 import { SeletorMunicipio, type EscolhaMunicipio } from "./SeletorMunicipio";
