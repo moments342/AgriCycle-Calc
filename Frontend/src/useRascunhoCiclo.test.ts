@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ciclosApi, type Ciclo, type DocumentoAgricola } from "./ciclosApi";
 import { ErroTrabalho } from "./trabalhoApi";
 import { useRascunhoCiclo } from "./useRascunhoCiclo";
+import { usePercursoCiclo } from "./usePercursoCiclo";
 
 function ciclo(nome = "Milho", versao = 1): Ciclo {
   return {
@@ -44,6 +45,22 @@ beforeEach(() => {
 afterEach(() => {
   act(() => { telas.splice(0).forEach(tela => tela.unmount()); });
   vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
+});
+
+it.each(["dataInicial", "dataFinal"] as const)("ao editar %s, o percurso exige reconfirmar o período de metais", campo => {
+  const inicial = ciclo();
+  inicial.documento.metais = { anoReferencia: "2026", baseAnualConfirmada: true };
+  let fluxo!: ReturnType<typeof usePercursoCiclo>;
+  function Observador() {
+    fluxo = usePercursoCiclo({ token: "token", inicial, comTalhoes: false, somenteLeitura: false, onConcluido: vi.fn() });
+    return null;
+  }
+  act(() => { telas.push(create(createElement(Observador))); });
+  act(() => fluxo.alterar({ ...fluxo.documento, nome: "Milho revisado" }));
+  expect(fluxo.documento.metais?.baseAnualConfirmada).toBe(true);
+  act(() => fluxo.alterar({ ...fluxo.documento, [campo]: "2026-02-15" }));
+  expect(fluxo.documento.metais).toEqual({ anoReferencia: "2026", baseAnualConfirmada: false });
+  expect(inicial.documento.metais.baseAnualConfirmada).toBe(true);
 });
 
 describe("confirmação do Rascunho do Ciclo", () => {

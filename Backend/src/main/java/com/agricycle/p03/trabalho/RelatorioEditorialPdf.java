@@ -194,7 +194,13 @@ final class RelatorioEditorialPdf {
         if (guidePending) { readerGuide(false); guidePending = false; y -= 6; }
         note("Total mantém a base indicada. Por 1 ha: unidade/ha; Por 1 kg: unidade/kg de produto. Normalizar não anualiza o Ciclo.");
         for (var cycle : s.path("ciclos")) {
-            var groups = groups(s, cycle.path("id").asText()); if (groups.isEmpty()) continue; ensure(138); cycleBand(cycle);
+            var groups = groups(s, cycle.path("id").asText());
+            if (groups.isEmpty()) continue;
+            String anoMetais = groups.values().stream().flatMap(List::stream)
+                    .filter(c -> "METAIS_PESADOS".equals(c.path("motor").asText()) && c.hasNonNull("anoReferencia"))
+                    .map(c -> c.path("anoReferencia").asText()).findFirst().orElse("");
+            ensure(138);
+            cycleBand(cycle, anoMetais);
             var t = new Table(List.of("Fluxo elementar", "Base", "Un.", "Total na base indicada", "Por 1 ha", "Por 1 kg"), new float[]{160, 41, 33, 85, 88, 96}, Set.of(3, 4, 5),
                     "Ciclo " + cycle.path("numero").asText() + " | " + culture(s, cycle.at("/documento/culturaCodigo").asText()));
             for (var group : groups.entrySet()) {
@@ -227,12 +233,13 @@ final class RelatorioEditorialPdf {
             if (found.containsKey(key)) ordered.put(key, found.remove(key));
         ordered.putAll(found); return ordered;
     }
-    private void cycleBand(JsonNode cycle) throws IOException {
+    private void cycleBand(JsonNode cycle, String anoMetais) throws IOException {
         String title = "Ciclo " + cycle.path("numero").asText() + " | " + value(cycle.at("/documento/nome"), "Produção agrícola");
         var lines = wrap(title, bold, 10, W - 20);
         var details = wrap("Área: " + measure(cycle.at("/documento/area"))
                 + (cycle.path("documento").hasNonNull("safra") ? " | Produtividade: " : " | Produção: ") + production(cycle.path("documento")) + " | "
-                + period(cycle.at("/documento/dataInicial").asText(), cycle.at("/documento/dataFinal").asText()), regular, 8, W - 20);
+                + period(cycle.at("/documento/dataInicial").asText(), cycle.at("/documento/dataFinal").asText())
+                + (anoMetais.isEmpty() ? "" : " | Metais no ano agrícola " + anoMetais), regular, 8, W - 20);
         ensure(Math.min(640, lines.size() * 13 + details.size() * 11 + 85));
         for (String l : lines) { ensure(16); text(page, l, bold, 10, X + 8, y - 12, FOREST); y -= 13; }
         for (String l : details) { ensure(14); text(page, l, regular, 8, X + 8, y - 12, MUTED); y -= 11; } y -= 10;

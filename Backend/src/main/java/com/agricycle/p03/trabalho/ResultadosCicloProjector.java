@@ -87,7 +87,7 @@ class ResultadosCicloProjector {
                                   List<ObjectNode> subexecucoes) {
         return switch (MotorCiclo.valueOf(motor)) {
             case PESTICIDAS_PESTLCI -> contribuicoesPestLci(id, ciclo, revisao, (JsonNode) resultado);
-            case METAIS_PESADOS -> contribuicoesMetais(id, ciclo, revisao, versao, (JsonNode) resultado);
+            case METAIS_PESADOS -> contribuicoesMetais(id, ciclo, revisao, versao, adaptacao.path("anoReferencia").asText(), (JsonNode) resultado);
             case BIOMASSA_QUEIMADA -> contribuicoesBiomassa(id, ciclo, revisao, motor, versao, (BiomassaQueimadaResultado) resultado);
             case OPERACOES_AGRICOLAS -> contribuicoesOperacoes(id, ciclo, revisao, versao, (OperacoesAgricolasResultado) resultado, adaptacao);
             default -> List.of(contribuicaoMotor(id, ciclo, revisao, motor, versao, resultado, subexecucoes));
@@ -156,8 +156,8 @@ class ResultadosCicloProjector {
                 AdaptadorBiomassaQueimadaCiclo.VERSAO_MAPEAMENTO)).toList();
     }
 
-    List<ObjectNode> contribuicoesMetais(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
-                                        String versao, JsonNode resultado) {
+    private List<ObjectNode> contribuicoesMetais(UUID snapshotId, CiclosService.Ciclo ciclo, InventariosService.Revisao revisao,
+                                                 String versao, String anoReferencia, JsonNode resultado) {
         List<ObjectNode> fluxos = new ArrayList<>();
         for (String metal : ExecucaoMetaisCiclo.METAIS) {
             String substancia = metal.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + metal.substring(1);
@@ -166,9 +166,12 @@ class ResultadosCicloProjector {
                 String sub = "AGUA".equals(compartimento) ? "SUPERFICIAL" : "AGRICOLA";
                 BigDecimal quantidade = resultado.path(campo).path(metal).decimalValue();
                 if (quantidade.signum() < 0) throw new IllegalStateException("Este saldo ficou negativo e não entra nos totais. Confira os dados e o motivo apresentado no cálculo.");
-                fluxos.add(contribuicaoMotor(snapshotId, ciclo, revisao, "METAIS_PESADOS", versao, AdaptadorMetaisCiclo.VERSAO,
+                var fluxo = contribuicaoMotor(snapshotId, ciclo, revisao, "METAIS_PESADOS", versao, AdaptadorMetaisCiclo.VERSAO,
                         metal.toUpperCase(java.util.Locale.ROOT) + "_" + compartimento + "_" + sub, substancia, quantidade, "kg", "ANUAL",
-                        area(ciclo), producao(ciclo), compartimento, sub, "EMISSAO", "SAIDA", "ciclo-metais-fluxo-v1"));
+                        area(ciclo), producao(ciclo), compartimento, sub, "EMISSAO", "SAIDA", "ciclo-metais-fluxo-v1");
+                // O ano civil já é dado pelas datas, inclusive nas contribuições históricas.
+                if (anoReferencia.contains("/")) fluxo.put("anoReferencia", anoReferencia);
+                fluxos.add(fluxo);
             }
         }
         return fluxos;

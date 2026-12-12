@@ -182,6 +182,65 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         }
     }
 
+    @Test void exportaSojaEMilhoEmSucessaoNoMesmoAnoAgricola() throws Exception {
+        var f = prepararTerritorial(1, "2023-07-01", "2024-06-30");
+        var talhao = f.inventario.at("/revisao/contexto/talhoes/0/id").asText();
+        // Datas de soja da Casa Amarela. Milho e medições por Ciclo são sintéticos.
+        concluir(f, talhao, "VERAO", doc -> {
+            doc.put("culturaCodigo", "soybeans").put("dataInicial", "2023-10-01").put("dataFinal", "2024-01-20");
+            doc.withObject("/contextoCarbono/lucBrluc").put("produtoAgricola", "Soja").put("periodoBrluc", "2024");
+            doc.withObject("/erosao/consolidada/soloErodidoMedidoKgHaAno").put("valor", "600");
+            doc.withObject("/metais").put("anoReferencia", "2023/2024").put("fontePeriodo", "Registro da soja");
+        });
+        concluir(f, talhao, "INVERNO", doc -> {
+            doc.put("dataInicial", "2024-01-21").put("dataFinal", "2024-06-05");
+            doc.withObject("/contextoCarbono/lucBrluc").put("periodoBrluc", "2024");
+            doc.withObject("/erosao/consolidada/soloErodidoMedidoKgHaAno").put("valor", "400");
+            doc.withObject("/metais").put("anoReferencia", "2023/2024").put("fontePeriodo", "Registro do milho");
+        });
+        var pronta = getOk(f.path + "/prontidao", f.token);
+        assertThat(pronta.path("pronta").asBoolean()).as(pronta.path("bloqueios").toString()).isTrue();
+        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(),
+                "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        var exportacao = postOk(exportPath(f), f.token, pedido(f));
+        var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
+        var snapshot = objectMapper.readTree(arquivos.get("snapshot.json"));
+        assertThat(snapshot.path("motores")).filteredOn(m -> "METAIS_PESADOS".equals(m.path("motor").asText()))
+                .hasSize(2).allSatisfy(m -> {
+                    var adaptacao = m.at("/snapshotAtual/adaptacao");
+                    assertThat(adaptacao.path("anoReferencia").asText()).isEqualTo("2023/2024");
+                    assertThat(adaptacao.path("baseTemporal").asText()).isEqualTo("ANUAL");
+                });
+        // Cd por Ciclo em kg = solo erodido × 0,435 × 1,86 × 0,2 × 2 ha / 10^6, arredondado no fim.
+        assertThat(snapshot.path("consolidado")).filteredOn(c -> "CD_AGUA_SUPERFICIAL".equals(c.path("codigoFluxo").asText()))
+                .allSatisfy(c -> assertThat(c.path("anoReferencia").asText()).isEqualTo("2023/2024"))
+                .extracting(c -> c.path("dataInicial").asText(), c -> c.path("dataFinal").asText(),
+                        c -> c.path("quantidadeAbsoluta").decimalValue().toPlainString())
+                .containsExactlyInAnyOrder(org.assertj.core.api.Assertions.tuple("2023-10-01", "2024-01-20", "0.000194"),
+                        org.assertj.core.api.Assertions.tuple("2024-01-21", "2024-06-05", "0.000129"));
+        try (var pdf = Loader.loadPDF(download(f.token, exportacao, "PDF").getBody())) {
+            var texto = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(texto).containsOnlyOnce("01/10/2023 a 20/01/2024 | Metais no ano agrícola 2023/2024")
+                    .containsOnlyOnce("21/01/2024 a 05/06/2024 | Metais no ano agrícola 2023/2024");
+        }
+    }
+
+    @Test void previaSeparaReferenciasAgricolasDistintasMesmoComDatasIguais() throws Exception {
+        var f = prepararTerritorial(2);
+        var talhoes = f.inventario.at("/revisao/contexto/talhoes");
+        var referencias = List.of("2025/2026", "2026/2027");
+        for (int i = 0; i < referencias.size(); i++) {
+            String referencia = referencias.get(i);
+            concluir(f, talhoes.path(i).path("id").asText(), "VERAO", doc -> {
+                doc.put("dataInicial", "2026-04-01").put("dataFinal", "2026-06-30");
+                doc.withObject("/metais").put("anoReferencia", referencia).put("fontePeriodo", "Safra " + referencia);
+            });
+        }
+        var previa = getOk(f.path + "/previa", f.token);
+        assertThat(previa.path("subtotalValidado")).filteredOn(c -> "CD_AGUA_SUPERFICIAL".equals(c.path("codigoFluxo").asText()))
+                .extracting(c -> c.path("anoReferencia").asText()).containsExactlyInAnyOrderElementsOf(referencias);
+    }
+
     @Test void talhaoExclusivoExportaEScopoCompartilhadoNaoInventaRateio() throws Exception {
         for (int quantidade : List.of(1, 2)) {
             var f = pronta(prepararTerritorial(quantidade));
@@ -294,10 +353,13 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     private ObjectNode medida(String valor, String unidade) { return objectMapper.createObjectNode().put("valor", valor).put("unidade", unidade).put("escala", 6); }
     private JsonNode concluir(Fixture f) throws Exception { return concluir(f, null); }
     private JsonNode concluir(Fixture f, String talhaoSafra) throws Exception {
+        return concluir(f, talhaoSafra, "VERAO", doc -> {});
+    }
+    private JsonNode concluir(Fixture f, String talhaoSafra, String estacao, java.util.function.Consumer<ObjectNode> ajustar) throws Exception {
         var criacao = new HashMap<>(comando(getOk(f.path, f.token).path("versao").asLong()));
         if (talhaoSafra != null) {
             criacao.put("talhaoId", talhaoSafra);
-            criacao.put("estacao", "VERAO");
+            criacao.put("estacao", estacao);
         }
         var ciclo = postOk(f.path + "/ciclos", f.token, criacao);
         var doc = (ObjectNode) ciclo.path("documento").deepCopy();
@@ -309,7 +371,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
             ((ObjectNode) doc.at("/safra/produtividade")).put("valor", "3000.00").put("unidade", "kg/ha");
         }
         var ocupacoes = doc.putArray("ocupacoes");
-        for (var outro : getOk(f.path + "/ciclos", f.token).path("ciclos")) if (!outro.path("id").equals(ciclo.path("id")))
+        for (var outro : getOk(f.path + "/ciclos", f.token).path("ciclos")) if (talhaoSafra == null && !outro.path("id").equals(ciclo.path("id")))
             ocupacoes.addObject().put("cicloId", outro.path("id").asText()).put("talhaoId", (String) null).put("tipo", "AREAS_SEPARADAS");
         var talhoes = f.inventario.at("/revisao/contexto/talhoes");
         if (talhaoSafra == null && !talhoes.isEmpty()) {
@@ -348,6 +410,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
             etapa.putArray("recortes").addObject().put("talhaoId", talhaoSafra).put("declaracao", "INFORMADO")
                     .putArray("entradas").add(entrada);
         }
+        ajustar.accept(doc);
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
         assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);
@@ -369,6 +432,9 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
     }
     private Fixture prepararTerritorial(int quantidade) throws Exception {
+        return prepararTerritorial(quantidade, "2026-01-01", "2026-12-31");
+    }
+    private Fixture prepararTerritorial(int quantidade, String inicio, String fim) throws Exception {
         var token = tokenUsuario("export-territorial-" + UUID.randomUUID() + "@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Exportação territorial", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var talhoes = new ArrayList<Map<String, String>>();
@@ -376,7 +442,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
                 Map.of("nome", "Territorial", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", talhoes, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token,
-                Map.of("nome", "Territorial", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+                Map.of("nome", "Territorial", "dataInicial", inicio, "dataFinal", fim, "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
     }
     private record Fixture(String token, String path, JsonNode inventario) { }

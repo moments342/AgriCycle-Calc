@@ -250,13 +250,13 @@ export type ContribuicaoCiclo = { id: string; cicloId: string; snapshotId?: stri
   quantidadePorHa?: number; quantidadePorKgProduto?: number; declaracaoId?: string; mapeamento: string; baseTemporal: string; motor?: MotorCiclo; substancia?: string; versaoMotor?: string; versaoAdaptador?: string;
   areaAtividadeHa?: number; producaoRealTon?: number | null; direcao?: string; natureza?: string; papel?: string;
   tipo?: string; compartimento?: string; subcompartimento?: string; regiao?: string; versaoMapeamento?: string;
-  versaoSemantica?: string; produtoReferencia?: string; alocacao?: string; dataInicial?: string; dataFinal?: string;
+  versaoSemantica?: string; produtoReferencia?: string; alocacao?: string; dataInicial?: string; dataFinal?: string; anoReferencia?: string;
   origem?: string; origemContribuicao?: string; tierOrigem?: string; operacaoId?: string; operacao?: string; tipoCombustivel?: string;
   fonteOperacao?: string; fontesOperacao?: { id: string; fonte: string; nomeOperacao?: string; tier?: string }[] };
 export type MotorPrevia = { cicloId: string; cicloNumero: number; cicloNome: string; motor: MotorCiclo; situacao: string; motivo?: string;
   orientacao?: string; dependencias?: DependenciaMotor[]; snapshotAtual?: SnapshotCiclo; composicoesLegadas?: ComposicoesLegadasSnapshot };
 export type DependenciaMotor = { motor: MotorCiclo; situacao: string; snapshotId?: string; versaoMotor?: string; motivo?: string };
-export type TotalPrevia = Pick<ContribuicaoCiclo, "codigoFluxo" | "substancia" | "compartimento" | "subcompartimento" | "direcao" | "unidade" | "baseTemporal" | "regiao" | "quantidadeAbsoluta"> & {
+export type TotalPrevia = Pick<ContribuicaoCiclo, "codigoFluxo" | "substancia" | "compartimento" | "subcompartimento" | "direcao" | "unidade" | "baseTemporal" | "anoReferencia" | "regiao" | "quantidadeAbsoluta"> & {
   dataInicial?: string; dataFinal?: string; versaoReferencia?: string; versaoMapeamento?: string;
   contribuicaoIds: string[]; normalizacoes: { produtoReferencia: string; alocacao: string; areaAtividadeHa?: number; producaoRealTon?: number; quantidadePorHa?: number; quantidadePorKgProduto?: number; pendencia?: string }[];
 };

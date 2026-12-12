@@ -71,7 +71,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     const producao = r.codigo === "PRODUCAO";
     const rotulo = producao ? produtividade ? "Produtividade do Talhão" : "Produção total colhida" : r.rotulo;
     const unidade = producao && produtividade ? produtividade.unidade : r.unidade;
-    const valorExibido = producao && produtividade ? formatarDecimal(produtividade.valor) : formatarDecimal(valor);
+    const valorExibido = r.codigo === "ANO_METAIS" ? valor : formatarDecimal(producao && produtividade ? produtividade.valor : valor);
     const fonte = fonteLegivel(r.origem.fonte);
     const externo = r.codigo.startsWith("PEST_") || r.codigo.startsWith("RESIDUO_");
     return <li key={r.id} data-requisito-id={r.id}>

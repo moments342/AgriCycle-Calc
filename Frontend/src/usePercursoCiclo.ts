@@ -48,6 +48,10 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
 
   function alterar(documento: DocumentoAgricola) {
     if (somenteLeitura || pendente.current) return;
+    const anterior = rascunho.documento;
+    if (documento.metais?.baseAnualConfirmada && (documento.dataInicial !== anterior.dataInicial || documento.dataFinal !== anterior.dataFinal)) {
+      documento = { ...documento, metais: { ...documento.metais, baseAnualConfirmada: false } };
+    }
     const versao = documento.etapas.some(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])].some(i => i.pestLci)) ? 9
       : temDadosMetais(documento) || documento.erosao ? 7 : temDadosCarbono(documento) ? 5
         : documento.contextoAmbiental || temNitrogenioTotalEsterco(documento) ? 4

@@ -2,10 +2,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { CalculosDoCiclo } from "./CalculosDoCiclo";
+import { ContextoDuasCasas } from "./formatacaoTrabalho";
 import type { Ciclo, RequisitosCalculo } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 
-it("apresenta declarações de carbono e confirmação regional com rótulos naturais", () => {
+function dadosDaConsulta() {
   const ciclo: Ciclo = {
     id: "c", revisaoId: "r", numero: 1, versao: 2, estado: "RASCUNHO", pendencias: [],
     documento: { schemaVersao: 10, nome: "Milho", culturaCodigo: "maize", dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: { valor: "1", unidade: "ha", escala: 6 }, producao: { valor: "1", unidade: "t", escala: 6 }, talhaoIds: [], etapas: [] },
@@ -24,9 +25,23 @@ it("apresenta declarações de carbono e confirmação regional com rótulos nat
       })),
     }],
   };
-  const html = renderToStaticMarkup(createElement(CalculosDoCiclo, { ciclo, contexto, consulta: { dados, erro: "", carregando: false, atualizar: () => undefined }, confirmado: true, aberto: true, somenteLeitura: false, onDestino: async () => undefined, onFechar: () => undefined }));
+  return { ciclo, contexto, consulta: { dados, erro: "", carregando: false, atualizar: () => undefined }, confirmado: true, aberto: true, somenteLeitura: false, onDestino: async () => undefined, onFechar: () => undefined };
+}
+
+it("apresenta declarações de carbono e confirmação regional com rótulos naturais", () => {
+  const html = renderToStaticMarkup(createElement(CalculosDoCiclo, dadosDaConsulta()));
   expect(html.match(/<b>Não ocorreu<\/b>/g)).toHaveLength(3);
   expect(html).toContain("<b>Confirmado</b>");
   expect(html).not.toContain("<b>NAO_OCORREU</b>");
   expect(html).not.toContain("<b>true</b>");
+});
+
+it.each(["2026", "2025/2026"])("preserva a referência %s dos metais com a exibição de duas casas decimais", ano => {
+  const props = dadosDaConsulta();
+  const motor = props.consulta.dados.calculos[0], base = motor.requisitos[0];
+  motor.motor = "METAIS_PESADOS";
+  motor.nome = "Metais pesados";
+  motor.requisitos = [{ ...base, codigo: "ANO_METAIS", rotulo: "Ano de referência dos metais", origem: { ...base.origem, valor: ano } }];
+  const html = renderToStaticMarkup(createElement(ContextoDuasCasas.Provider, { value: true }, createElement(CalculosDoCiclo, props)));
+  expect(html).toContain("<b>" + ano + "</b>");
 });

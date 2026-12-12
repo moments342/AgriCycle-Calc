@@ -10,7 +10,7 @@ import java.util.*;
 /** Soma massas compatíveis; denominadores são contados uma vez por Ciclo e produto. */
 final class ConsolidacaoPrevia {
     private static final List<String> DIMENSOES = List.of("codigoFluxo", "versaoSemantica", "tipo", "substancia", "regiao",
-            "compartimento", "subcompartimento", "direcao", "unidade", "baseTemporal", "catalogoId", "catalogoVersao", "versaoReferencia");
+            "compartimento", "subcompartimento", "direcao", "unidade", "baseTemporal", "anoReferencia", "catalogoId", "catalogoVersao", "versaoReferencia");
     private static final List<String> OBRIGATORIAS = List.of("codigoFluxo", "tipo", "substancia", "regiao", "compartimento",
             "subcompartimento", "direcao", "unidade", "baseTemporal", "dataInicial", "dataFinal");
     private final ObjectMapper json;

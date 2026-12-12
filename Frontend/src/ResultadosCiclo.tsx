@@ -4,6 +4,7 @@ import { AjudaContextual } from "./AjudaContextual";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
+import { periodoContribuicao, rotuloPeriodoMetais } from "./periodoMetais";
 import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
@@ -196,7 +197,7 @@ function ContribuicoesResultado({ motor, contribuicoes }: { motor: MotorCiclo; c
   if (umaContribuicao) {
     return <><p className="mt-result-number">{numero(umaContribuicao.quantidadeAbsoluta)} {unidadeContribuicao(motor, umaContribuicao.unidade)}</p>
       <p>{rotuloContribuicao(motor)} A massa acima é a contribuição canônica atual.</p>
-      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}.</p></>;
+      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}{periodoContribuicao(umaContribuicao.anoReferencia)}.</p></>;
   }
   return <>
     <section aria-label="Contribuições por substância e compartimento">
@@ -214,7 +215,7 @@ function LinhaContribuicao({ contribuicao }: { contribuicao: ContribuicaoCiclo }
   const base = rotuloBaseTemporal(contribuicao.baseTemporal);
   return <div>
     <dt>{substanciaRotulo} · {compartimentoRotulo}</dt>
-    <dd>{numero(contribuicao.quantidadeAbsoluta)} {unidadeContribuicaoFluxo(contribuicao)} · {base}
+    <dd>{numero(contribuicao.quantidadeAbsoluta)} {unidadeContribuicaoFluxo(contribuicao)} · {base}{periodoContribuicao(contribuicao.anoReferencia)}
     </dd>
   </div>;
 }
@@ -563,7 +564,7 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
     <p>Snapshot: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
     {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Análises dos metais e período anual">
       <h4>Análises dos metais e período anual</h4>
-      <p>Ano de referência: {adaptacao.anoReferencia || "não informado"} · base anual confirmada.</p>
+      <p>{adaptacao.anoReferencia ? rotuloPeriodoMetais(adaptacao.anoReferencia) + " · base anual confirmada." : "Ano de referência não informado."}</p>
       {adaptacao.fontePeriodo && <p>Registro histórico do período: {adaptacao.fontePeriodo}.</p>}
       {adaptacao.fonteTeorColheita && <p>Registro histórico dos teores da colheita: {adaptacao.fonteTeorColheita}.</p>}
       <p>Referência dos teores do solo: {adaptacao.fonteTeorSolo || "não informada"}.</p>

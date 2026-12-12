@@ -65,9 +65,14 @@ class RequisitosFosforoMetaisCiclo {
         var c = new Coleta(itens, "PARAMETROS", "metais.", null, null, null, List.of("METAIS_PESADOS"));
         var dados = doc.metais();
         String ano = dados == null ? null : dados.anoReferencia();
-        boolean anoValido = ano != null && ano.matches("[1-9][0-9]{3}") && doc.dataInicial().startsWith(ano) && doc.dataFinal().startsWith(ano);
-        c.dado("ANO_METAIS", "Ano de referência dos metais", "anoReferencia", "ano", "Aplicações e colheita do mesmo ano do Ciclo", vazio(ano) ? "AUSENTE" : anoValido ? "DISPONIVEL" : "INVALIDO", "O ano deve corresponder às datas do Ciclo; a confirmação anual não faz rateio por dias.", "MANUAL", ano, dados == null ? "" : dados.fontePeriodo());
-        c.dado("BASE_ANUAL_METAIS", "Confirmação da base anual de metais", "baseAnualConfirmada", "", "Totais anuais das aplicações e da colheita", dados != null && Boolean.TRUE.equals(dados.baseAnualConfirmada()) ? "DISPONIVEL" : "AUSENTE", "Confirme que os totais informados representam o ano de referência.", "MANUAL", dados == null ? "" : Objects.toString(dados.baseAnualConfirmada(), ""), "Documento do Ciclo");
+        String pendencia = MetaisAgricolas.pendenciaPeriodo(doc);
+        c.dado("ANO_METAIS", "Ano de referência dos metais", "anoReferencia", "ano", "Ano civil ou agrícola do Ciclo",
+                vazio(ano) ? "AUSENTE" : pendencia == null ? "DISPONIVEL" : "INVALIDO",
+                pendencia == null ? "Período compatível com o Ciclo, sem rateio por dias." : pendencia,
+                "MANUAL", ano, dados == null ? "" : dados.fontePeriodo());
+        c.dado("BASE_ANUAL_METAIS", "Confirmação da base anual de metais", "baseAnualConfirmada", "", "Dados do Ciclo no período anual",
+                dados != null && Boolean.TRUE.equals(dados.baseAnualConfirmada()) ? "DISPONIVEL" : "AUSENTE",
+                MetaisAgricolas.CONFIRMACAO_ANUAL, "MANUAL", dados == null ? "" : Objects.toString(dados.baseAnualConfirmada(), ""), "Documento do Ciclo");
         c.dado("SOLO_METAIS", "Referência dos teores do solo", "anoReferencia", "mg/kg solo", "Parâmetros herdados do motor", "REFERENCIA", "Média fixa SP 35% / MG 65%, sem regionalização. Não representa uma análise do solo da fazenda nem certifica equivalência entre bases analíticas.", "REFERENCIA_MODELO", "Cd 0.435; Cu 44.1; Pb 18.625; Cr 62.75; Hg 0.05; As 6.425", "BR - Calc!E1261:E1266; limites e proveniência documentados na issue 30");
         var a = new Coleta(itens, "PARAMETROS", "contextoAmbiental.", null, null, null, List.of("METAIS_PESADOS", "CARBON_UPTAKE", "NITRATE_LEACHING"));
         a.dado("BASE_PRODUCAO_METAIS", "Base da produção colhida", "baseProducao", "massa fresca", "Retirada pela colheita calculada em matéria seca", "DISPONIVEL", FatoresProducao.FONTE_BASE_PRODUCAO, "REGRA_SISTEMA", FatoresProducao.BASE_PRODUCAO, "Regra do sistema");

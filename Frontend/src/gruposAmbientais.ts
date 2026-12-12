@@ -1,4 +1,5 @@
 import { estadoFonteErosao } from "./ErosaoCiclo";
+import { rotuloPeriodoMetais } from "./periodoMetais";
 import type { useDecimalDoInventario } from "./formatacaoTrabalho";
 import type { ContextoAmbientalCiclo, DocumentoAgricola } from "./ciclosApi";
 
@@ -40,7 +41,7 @@ export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbi
     if (erosao.modo === "DISTRIBUIDA") return `${erosao.recortes.length} recortes · conferir cada Talhão`;
     return estadoFonteErosao(erosao.consolidada);
   }
-  if (id === "METAIS") return documento.metais ? `Ano ${documento.metais.anoReferencia || "pendente"} · base anual ${documento.metais.baseAnualConfirmada ? "confirmada" : "pendente"}` : "Nenhum dado informado";
+  if (id === "METAIS") return documento.metais ? `${rotuloPeriodoMetais(documento.metais.anoReferencia, true)} · base anual ${documento.metais.baseAnualConfirmada ? "confirmada" : "pendente"}` : "Nenhum dado informado";
   if (id === "LUC") {
     const luc = documento.contextoCarbono?.lucBrluc;
     return luc?.taxa?.valor ? `${formatarDecimal(luc.taxa.valor)} tCO₂/ha/ano` : luc ? "Taxa pendente · referência em preenchimento" : "Taxa ainda não informada";

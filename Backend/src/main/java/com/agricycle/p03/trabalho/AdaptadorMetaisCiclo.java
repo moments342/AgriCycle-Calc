@@ -34,10 +34,9 @@ class AdaptadorMetaisCiclo {
         if (contextoErosao == null) throw bloquear("Complete os dados de erosão antes de calcular metais pesados.");
         MetaisAgricolas dados = documento.metais();
         if (dados == null) throw bloquear("Informe os teores da colheita e a referência anual das aplicações e produção.");
-        if (!Boolean.TRUE.equals(dados.baseAnualConfirmada()) || dados.anoReferencia() == null
-                || !dados.anoReferencia().matches("[1-9][0-9]{3}") || !documento.dataInicial().startsWith(dados.anoReferencia())
-                || !documento.dataFinal().startsWith(dados.anoReferencia()))
-            throw bloquear("Confirme que aplicações e colheita representam os totais do ano de referência do Ciclo; não há rateio por dias.");
+        String pendencia = MetaisAgricolas.pendenciaPeriodo(documento);
+        if (pendencia != null) throw bloquear(pendencia);
+        if (!Boolean.TRUE.equals(dados.baseAnualConfirmada())) throw bloquear(MetaisAgricolas.CONFIRMACAO_ANUAL);
         MetaisPesadosValores crop = teores(dados.teoresColheita(), "colheita");
         ArrayNode ambientais = json.createArrayNode();
         BigDecimal fracaoSeca = materiaSecaColheita(documento, revisao, ambientais);

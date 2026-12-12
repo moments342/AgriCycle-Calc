@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useDecimalDoInventario } from "./formatacaoTrabalho";
 import { InputAgricola, SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { ResumoFracoesProducao } from "./ProducaoFatores";
@@ -6,6 +7,7 @@ import { EditorParametros } from "./EditorParametros";
 import type { EntradaAgricola, Medida, MetaisCiclo as MetaisCicloDocumento, TeoresMetais, UnidadeTeoresMetais, ContextoAmbientalCiclo } from "./ciclosApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
+import { formatarAnoMetais, periodoMetais, rotuloPeriodoMetais } from "./periodoMetais";
 import { referenciasMetais, referenciaMetaisProduto, teoresDaReferencia, usaTeoresManuais } from "./metaisReferencia";
 
 const METAIS = [["cd", "Cd"], ["cu", "Cu"], ["pb", "Pb"], ["cr", "Cr"], ["hg", "Hg"], ["as", "As"]] as const;
@@ -28,20 +30,26 @@ function AjudaTeor({ nome, material, fonte, unidade = "mg/kg MS" }: { nome: stri
 }
 
 export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, culturaCodigo, alterar }: {
-  documento: { metais?: MetaisCicloDocumento; schemaVersao: number }; contextoAmbiental?: ContextoAmbientalCiclo; contextoReferencia?: ContextoInventario; culturaCodigo?: string; alterar: (proximo: MetaisCicloDocumento | undefined) => void;
+  documento: { metais?: MetaisCicloDocumento; schemaVersao: number; dataInicial?: string; dataFinal?: string }; contextoAmbiental?: ContextoAmbientalCiclo; contextoReferencia?: ContextoInventario; culturaCodigo?: string; alterar: (proximo: MetaisCicloDocumento | undefined) => void;
 }) {
   const formatarDecimal = useDecimalDoInventario();
   const metais = documento.metais ?? {}, teores = metais.teoresColheita;
-  const erroAno = !metais.anoReferencia ? "Informe o ano de referência." : !/^[1-9][0-9]{3}$/.test(metais.anoReferencia) ? "Informe um ano válido com quatro dígitos." : !metais.baseAnualConfirmada ? "Confirme a base anual das aplicações e da colheita." : "";
+  const id = useId();
+  const { sugestao, erro } = periodoMetais(documento.dataInicial, documento.dataFinal, metais.anoReferencia);
+  const alterarAno = (anoReferencia: string) => alterar({ ...metais, anoReferencia, baseAnualConfirmada: false });
+  const erroAno = erro || (metais.baseAnualConfirmada ? "" : "Confirme a base anual deste Ciclo.");
   return <section className="mt-cycle-metais" aria-label="Metais pesados do Ciclo">
     <div className="mt-factor-heading"><h3>Metais pesados do Ciclo</h3></div>
     <EditorParametros nome="Parâmetros de metais" recolherOrientacao parametros={[
-      { id: "anoReferencia", rotulo: "Período anual", valor: metais.anoReferencia || "Ano não informado", fonte: metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente", erro: erroAno,
-        editor: <><div className="mt-factor-heading"><span>Base anual</span><AjudaContextual sobre="período anual dos metais"><span>É o ano ao qual pertencem as quantidades de insumos aplicados e de produto colhido usadas no balanço de metais. Informe os quatro dígitos e confirme que as quantidades representam os totais desse ano. O cálculo não ajusta essas quantidades aos dias do Ciclo.</span>{metais.fontePeriodo && <span>Referência: {metais.fontePeriodo}</span>}</AjudaContextual></div>
+      { id: "anoReferencia", rotulo: "Período anual", valor: metais.anoReferencia || "Ano não informado", fonte: erroAno ? "Base anual pendente" : "Base anual confirmada", erro: erroAno,
+        editor: <><div className="mt-factor-heading"><span>Base anual</span><AjudaContextual sobre="período anual dos metais"><span>Se o Ciclo atravessa a virada do ano, use os dois anos da safra. Uma safrinha que começa e termina no mesmo ano também pode fazer parte dessa safra. O cálculo não ajusta as quantidades aos dias do Ciclo.</span>{metais.fontePeriodo && <span>Referência: {metais.fontePeriodo}</span>}</AjudaContextual></div>
           <div className="mt-form-grid">
-            <label>Ano de referência dos metais<InputAgricola data-requisito-campo="anoReferencia" inputMode="numeric" maxLength={4} pattern="[1-9][0-9]{3}" required value={metais.anoReferencia ?? ""} aria-invalid={!/^[1-9][0-9]{3}$/.test(metais.anoReferencia ?? "") || undefined} onChange={e => alterar({ ...metais, anoReferencia: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
-            <label className="mt-check"><InputAgricola data-requisito-campo="baseAnualConfirmada" type="checkbox" checked={metais.baseAnualConfirmada === true} onChange={e => alterar({ ...metais, baseAnualConfirmada: e.target.checked })} />Confirmo que os totais informados representam o ano de referência</label>
-          </div>{erroAno && <p role="status">{erroAno}</p>}</> },
+            <label>Ano de referência dos metais<InputAgricola data-requisito-campo="anoReferencia" inputMode="numeric" maxLength={9} pattern="[1-9][0-9]{3}(/[1-9][0-9]{3})?" required value={metais.anoReferencia ?? ""} aria-invalid={!!erro || undefined} aria-describedby={id + "-formato " + id + "-estado"} onChange={e => alterarAno(formatarAnoMetais(e.target.value))} /></label>
+            <small id={id + "-formato"}>Digite 4 dígitos para o ano civil (AAAA) ou 8 para a safra (AAAA/AAAA). A barra aparece automaticamente.</small>
+            {sugestao && erro && <BotaoAgricola type="button" className="mt-text" onClick={() => alterarAno(sugestao)}>Usar {sugestao.includes("/") ? "safra" : "ano"} {sugestao}</BotaoAgricola>}
+            <p id={id + "-escopo"}>Informe apenas as aplicações, a colheita e a parcela de erosão deste Ciclo. Se houver outra cultura na mesma área, não repita os totais dela.</p>
+            <label className="mt-check"><InputAgricola data-requisito-campo="baseAnualConfirmada" type="checkbox" disabled={!!erro} checked={!erro && metais.baseAnualConfirmada === true} aria-describedby={id + "-escopo"} onChange={e => alterar({ ...metais, baseAnualConfirmada: e.target.checked })} />Confirmo que os totais informados representam o ano de referência</label>
+          </div><p id={id + "-estado"} role="status">{erroAno}</p></> },
       ...METAIS.map(([campo, nome]) => ({ id: `teoresColheita.valores.${campo}`, rotulo: `Teor de ${nome}`, valor: `${formatarDecimal(teores?.valores?.[campo]) || "Não informado"} mg/kg MS`, fonte: "Análise da colheita · entrada necessária", erro: erroDecimal(teores?.valores?.[campo] ?? "", { pendente: true }),
         editor: <CampoDecimal campo={`teoresColheita.valores.${campo}`} nome={`Teor de ${nome} (mg/kg MS)`} ajuda={<AjudaTeor nome={nome} material="na colheita" fonte={teores?.fonte} />} obrigatorio pendente recolherInstrucao mensagemAusente={`Informe o teor de ${nome}; ausência não equivale a zero.`} valor={teores?.valores?.[campo]}
           alterar={valor => { const valores = { ...(teores?.valores ?? {}) }; if (valor.trim()) valores[campo] = valor; else delete valores[campo]; alterar({ ...metais, teoresColheita: { ...teores, unidade: "mg/kg MS", valores } }); }} /> })),
@@ -56,7 +64,7 @@ export function ResumoMetaisCiclo({ metais }: { metais?: MetaisCicloDocumento; c
   const formatarDecimal = useDecimalDoInventario();
   if (!metais) return <p>Metais pesados ainda não informados.</p>;
   const teores = metais.teoresColheita;
-  return <section aria-label="Resumo dos metais pesados"><p>Ano de referência: {metais.anoReferencia || "pendente"} · {metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente"}</p>
+  return <section aria-label="Resumo dos metais pesados"><p>{rotuloPeriodoMetais(metais.anoReferencia)} · {metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente"}</p>
     <p>Matéria seca: reutilizada do contexto da produção fresca.</p>
     <ul>{METAIS.map(([chave, nome]) => <li key={chave}>{nome}: {formatarDecimal(teores?.valores?.[chave]) || "pendente"} mg/kg MS</li>)}</ul>
     {(metais.fontePeriodo || teores?.fonte) && <details><summary>Registros históricos das análises</summary>{metais.fontePeriodo && <p>Período: {metais.fontePeriodo}</p>}{teores?.fonte && <p>Colheita: {teores.fonte}</p>}</details>}

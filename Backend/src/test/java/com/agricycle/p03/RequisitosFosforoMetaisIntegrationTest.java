@@ -3,6 +3,8 @@ package com.agricycle.p03;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -10,6 +12,61 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Seam HTTP do Documento salvo; os oráculos numéricos permanecem em Issue30ErosaoIntegrationTest. */
 class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
+    @ParameterizedTest
+    @CsvSource({"2024-10-01, 2025-01-25", "2024-02-29, 2025-02-28", "2024-07-01, 2025-06-30"})
+    void safraQueAtravessaDezembroUsaUmUnicoBalancoAnualSemRateioPorDias(String inicio, String fim) throws Exception {
+        var caso = preparar(false, inicio, fim);
+        configurarMetais(caso);
+        caso.documento().put("dataInicial", inicio).put("dataFinal", fim);
+        caso.documento().withObject("metais").put("anoReferencia", "2024/2025").put("fontePeriodo", "Safra de verão");
+        salvar(caso);
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        var metais = resultadoDoMotor(calculos, "METAIS_PESADOS");
+        assertThat(metais.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(metais.path("requisitos")).anySatisfy(r -> {
+            assertThat(r.path("codigo").asText()).isEqualTo("ANO_METAIS");
+            assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
+            assertThat(r.at("/origem/valor").asText()).isEqualTo("2024/2025");
+        });
+        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        var snapshot = resultadoDoMotor(lote.path("snapshots"), "METAIS_PESADOS");
+        assertThat(snapshot.at("/adaptacao/anoReferencia").asText()).isEqualTo("2024/2025");
+        assertThat(snapshot.at("/adaptacao/baseTemporal").asText()).isEqualTo("ANUAL");
+        assertThat(snapshot.at("/resultado/soloAgricolaKgTalhaoAno/cd").decimalValue()).isEqualByComparingTo("0.001700");
+        assertThat(snapshot.at("/resultado/erosaoAguaSuperficialKgTalhaoAno/cd").decimalValue()).isEqualByComparingTo("0.000324");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2024-10-01, 2025-01-25, 2024,      2024/2025",
+            "2024-10-01, 2025-01-25, 2024/2026, consecutivos",
+            "2024-10-01, 2025-01-25, 2024/20,   AAAA/AAAA",
+            "2024-10-01, 2024-12-25, 2022/2023, 2024",
+            "2024-10-01, 2025-10-01, 2024/2025, ultrapassa um ano"
+    })
+    void periodoIncompativelFicaPendenteNosRequisitosENoCalculo(String inicio, String fim, String ano, String orientacao) throws Exception {
+        var caso = preparar(false, inicio, fim);
+        configurarMetais(caso);
+        caso.documento().put("dataInicial", inicio).put("dataFinal", fim);
+        caso.documento().withObject("metais").put("anoReferencia", ano);
+        salvar(caso);
+        var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        var metais = resultadoDoMotor(calculos, "METAIS_PESADOS");
+        assertThat(metais.path("situacaoDados").asText()).isEqualTo("PENDENTES");
+        assertThat(metais.path("requisitos")).anySatisfy(r -> {
+            assertThat(r.path("codigo").asText()).isEqualTo("ANO_METAIS");
+            assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO");
+            assertThat(r.path("motivo").asText()).contains(orientacao);
+        });
+        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS");
+        assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(avaliacao.path("motivo").asText()).contains(orientacao);
+        assertThat(lote.path("snapshots")).noneMatch(s -> "METAIS_PESADOS".equals(s.path("motor").asText()));
+    }
+
     @Test
     void orientaErosaoAutomaticaESeisTeoresSemExecutarCalculos() throws Exception {
         var caso = preparar(false);
@@ -217,6 +274,9 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
     }
 
     private Caso preparar(boolean territorial) throws Exception {
+        return preparar(territorial, "2026-01-01", "2026-12-31");
+    }
+    private Caso preparar(boolean territorial, String inicio, String fim) throws Exception {
         String token = tokenUsuario("requisitos50-" + UUID.randomUUID() + "@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Orientação P e metais", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
@@ -224,7 +284,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
                         "regiaoId", "MESORREGIAO:AGRESTE ALAGOANO", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         var ids = new java.util.ArrayList<String>(); fazenda.path("talhoes").forEach(t -> ids.add(t.path("id").asText()));
         var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token,
-                Map.of("nome", "Anual", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", territorial ? "COM_TALHOES" : "SEM_TALHOES",
+                Map.of("nome", "Anual", "dataInicial", inicio, "dataFinal", fim, "modoTerritorial", territorial ? "COM_TALHOES" : "SEM_TALHOES",
                         "talhaoIds", ids, "condicaoClimatica", "WARM", "solo", Map.of("ph", "6.5", "fonte", "Laudo sintético"), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         String revisao = inventario.path("revisao").path("id").asText();
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));

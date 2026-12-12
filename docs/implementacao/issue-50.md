@@ -33,8 +33,8 @@ Todas as medidas mantêm valor, unidade e escala do Documento; a precisão aceit
 | `fracaoSoloErodidoChegaRio` e fonte | Fração 0–1 | Manual com fonte > padrão existente 0,2; zero não vira padrão | Somente P / E | R zero/manual |
 | `fatorAcumulacaoMetais` e fonte | Fração não negativa | Manual com fonte > padrão existente 1,86 | Somente metais / E | H4, R independência |
 | `fatorErosaoMetais` e fonte | Fração 0–1 | Manual com fonte > padrão existente 0,2 | Somente metais / E | H4, R independência |
-| `metais.anoReferencia` | Ano de quatro dígitos igual ao ano inicial e final do Ciclo | Manual; sem conversão dos dias em fator anual | Metais / M | H3, H4, R anualidade |
-| `metais.baseAnualConfirmada`, `fontePeriodo` | Confirmação dos totais anuais e fonte obrigatória | Manual explícita | Metais / M | H3, R confirmação/fonte |
+| `metais.anoReferencia` | Ano civil `AAAA` ou agrícola `AAAA/AAAA` com anos consecutivos que incluam as datas do Ciclo de até um ano | Sugestão pelas datas ou preenchimento manual, sem rateio por dias | Metais / M | H3, H4, R anualidade |
+| `metais.baseAnualConfirmada`, `fontePeriodo` | Confirmação dos totais atribuídos ao Ciclo na base anual, com preservação da fonte quando informada | Confirmação manual explícita | Metais / M | H3, R confirmação/fonte |
 | `contextoAmbiental.baseProducao`, `origens.baseProducao` | Produção confirmada como massa fresca, com fonte | Contexto original do Ciclo | Metais, carbono e lixiviação / P | H3, H4, R |
 | `fracaoMateriaSecaManual`, unidade, escala e fonte | Fração >0 até1 ou >0 até100%; manual positiva | Manual positiva com fonte > perfil FCR congelado compatível. O fallback quando a fração é zero/vazia já existia; preservado, identificado e não ampliado | Metais / P | H4, R MS101%, referência |
 | `culturaCodigo`, perfil FCR e versão congelada | Necessários quando não há fração manual positiva | Cultura congelada; ausência de perfil exige manual/fonte; não infere perfil por nome | Metais / P ou contexto | H4, R |

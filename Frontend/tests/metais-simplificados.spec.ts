@@ -1,17 +1,15 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
-import { abrirDetalheInsumo } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { conferirAjudasAlinhadas } from "./ajudas-layout";
 import { readFileSync } from "node:fs";
-import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { abrirDetalheInsumo, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 const ficha = JSON.parse(readFileSync(new URL("../../Backend/src/test/resources/metais-cenario-bibliografico.json", import.meta.url), "utf8"));
 const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
 test.use({ hasTouch: true });
 
-async function preparar(request: APIRequestContext, page: Page, incompleta = false) {
+async function preparar(request: APIRequestContext, page: Page, { incompleta = false, safra = false } = {}) {
   const email = `metais59-${randomUUID()}@agricycle.local`;
   const admin = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: "admin@agricycle.local", senha: "AdminP03!" } })).json();
   const criado = await request.post(`${backend}/api/admin/usuarios`, { headers: { Authorization: `Bearer ${admin.token}` }, data: { nome: "Assistente das análises", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" } }); expect(criado.ok()).toBeTruthy();
@@ -22,14 +20,15 @@ async function preparar(request: APIRequestContext, page: Page, incompleta = fal
   async function post(path: string, data: unknown) { const r = await request.post(`${backend}/api/trabalho${path}`, { headers, data }); expect(r.ok(), await r.text()).toBeTruthy(); return r.json(); }
   const projeto = await post("/projetos", { nome: "Análises", versaoEsperada: 0, chaveIdempotente: randomUUID() });
   const fazenda = await post(`/projetos/${projeto.id}/fazendas`, { nome: "Fazenda", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: [], versaoEsperada: 1, chaveIdempotente: randomUUID() });
-  const inventario = await post(`/fazendas/${fazenda.id}/inventarios`, { nome: "Safra Metais", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM", versaoEsperada: 1, chaveIdempotente: randomUUID() });
+  const dataInicial = safra ? "2023-10-01" : "2026-01-01";
+  const inventario = await post(`/fazendas/${fazenda.id}/inventarios`, { nome: "Safra Metais", dataInicial, dataFinal: safra ? "2024-09-30" : "2026-12-31", modoTerritorial: "SEM_TALHOES", talhaoIds: [], condicaoClimatica: "WARM", versaoEsperada: 1, chaveIdempotente: randomUUID() });
   const ciclo = await post(`/revisoes/${inventario.revisao.id}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() });
   const teores = (unidade: string, valores: Record<string, string>) => ({ unidade, valores: { ...valores } });
   const colheita = teores("mg/kg MS", ficha.entradas.colheita); if (incompleta) delete colheita.valores.hg;
-  const documento = { ...ciclo.documento, nome: "CONTASOL/IPE556 sem citações", culturaCodigo: "spring-wheat", dataInicial: "2026-01-01", dataFinal: "2026-06-30", area: medida("2", "ha"), producao: medida("6", "t"),
+  const documento = { ...ciclo.documento, nome: "CONTASOL/IPE556 sem citações", culturaCodigo: safra ? "soybeans" : "spring-wheat", dataInicial, dataFinal: safra ? "2024-01-20" : "2026-06-30", area: medida("2", "ha"), producao: medida("6", "t"),
     contextoAmbiental: { baseProducao: "MASSA_FRESCA", fracaoMateriaSecaManual: medida("85", "%"), personalizacaoProducao: { ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] } },
     erosao: { modo: "CONSOLIDADA", recortes: [], consolidada: { soloErodidoMedidoKgHaAno: medida("1000", "kg solo/ha/ano"), personalizacao: { ativo: true, campos: ["soloErodidoMedidoKgHaAno"], camposConvertidos: ["soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "fatorPraticaConservacionista", "rErosividade", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais"] } } },
-    metais: { anoReferencia: "2026", baseAnualConfirmada: true, teoresColheita: colheita },
+    metais: { anoReferencia: safra ? "2023" : "2026", baseAnualConfirmada: !safra, teoresColheita: colheita },
     etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] }, entradas: [
       { id: randomUUID(), produto: "Nitrato CONTASOL 27% N", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("300", "kg/ha"), mineral: { grupo: "AMMONIUM_NITRATE_AN", composicaoManual: { percentualN: "27", percentualP2o5: "0", percentualK2o: "0", fonte: "NPK legado, família57" } }, metais: { teores: teores("mg/kg produto", ficha.entradas.mineral) } },
       { id: randomUUID(), produto: "Esterco CONTASOL", tipo: "FERTILIZANTE_ORGANICO", declaracao: "INFORMADO", quantidade: medida("25", "t/ha"), esterco: { grupoAnimal: "CATTLE", tipo: "STAPLE_MANURE" }, metais: { teores: teores("mg/kg MS", ficha.entradas.organico), fracaoMateriaSeca: medida("20", "%") } },
@@ -42,13 +41,56 @@ async function preparar(request: APIRequestContext, page: Page, incompleta = fal
   return { headers, ciclo, ler, resultados };
 }
 async function abrir(page: Page) {
-  await abrirInventarioPelaFazenda(page, "Safra Metais");
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meus projetos", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir projeto Análises", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir Fazenda Fazenda", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir inventário Safra Metais", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
 }
 
+test("soja entre dois anos exige confirmação e preserva a safra no cálculo dos metais", async ({ page, request }) => {
+  const f = await preparar(request, page, { safra: true });
+  async function abrirMetais() {
+    await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+    await selecionarGrupoAmbiental(page, "Metais");
+    await selecionarParametroAmbiental(page, "anoReferencia");
+  }
+  await abrirMetais();
+  const ano = page.getByLabel("Ano de referência dos metais", { exact: true });
+  const confirmar = page.getByRole("checkbox", { name: "Confirmo que os totais informados representam o ano de referência", exact: true });
+  await expect(ano).toHaveValue("2023");
+  await expect(confirmar).toBeDisabled();
+  await page.getByRole("button", { name: "Usar safra 2023/2024", exact: true }).click();
+  await expect(ano).toHaveValue("2023/2024");
+  await expect(confirmar).not.toBeChecked();
+  await confirmar.check();
+  await ano.fill("20232025");
+  await expect(ano).toHaveAttribute("aria-invalid", "true");
+  await expect(confirmar).toBeDisabled();
+  await ano.fill("20232024");
+  await expect(ano).toHaveValue("2023/2024");
+  await expect(confirmar).not.toBeChecked();
+  await expect.poll(async () => (await f.ler()).documento.metais).toMatchObject({ anoReferencia: "2023/2024", baseAnualConfirmada: false });
+  await confirmar.check();
+  await expect.poll(async () => (await f.ler()).documento.metais).toMatchObject({ anoReferencia: "2023/2024", baseAnualConfirmada: true });
+  await page.reload();
+  await abrir(page);
+  await abrirMetais();
+  await expect(ano).toHaveValue("2023/2024");
+  await expect(confirmar).toBeChecked();
+  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
+  expect(snapshot.adaptacao).toMatchObject({ anoReferencia: "2023/2024", baseTemporal: "ANUAL" });
+  const resultado = page.getByRole("article", { name: "Metais pesados · Ciclo 1 · Atual", exact: true });
+  await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(resultado.getByRole("region", { name: "Análises dos metais e período anual" })).toContainText("Ano agrícola 2023/2024");
+});
+
 test("pendência revela teor, ajuda não altera dados e seis metais sem citações sobrevivem à recarga", async ({ page, request }, info) => {
   const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
-  const f = await preparar(request, page, true);
+  const f = await preparar(request, page, { incompleta: true });
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const m = page.getByRole("article", { name: "Metais pesados", exact: true });
   await m.getByRole("button", { name: "Preencher Teor de Hg da colheita", exact: true }).click();
@@ -69,6 +111,7 @@ test("pendência revela teor, ajuda não altera dados e seis metais sem citaçõ
   await page.getByRole("region", { name: "Metais pesados do Ciclo", exact: true }).screenshot({ path: info.outputPath("metais-formulario.png") });
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
+  expect(snapshot.adaptacao).toMatchObject({ anoReferencia: "2026", baseTemporal: "ANUAL" });
   for (const grupo of ["entradaMineralMgHaAno", "entradaManureMgHaAno", "retiradaColheitaMgHaAno", "soloAgricolaKgTalhaoAno", "erosaoAguaSuperficialKgTalhaoAno"])
     for (const metal of ["cd", "cu", "pb", "cr", "hg", "as"]) expect(snapshot.resultado[grupo][metal]).toBe(Number(ficha.esperado[grupo][metal]));
   const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ }); await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);

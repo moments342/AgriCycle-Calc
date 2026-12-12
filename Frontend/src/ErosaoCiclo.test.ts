@@ -6,6 +6,8 @@ import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao } from "./MetaisC
 import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
 import { ResultadoMotor } from "./ResultadosCiclo";
 import { MotorPreviaCard, OrigemResultado } from "./ResultadosCiclo";
+import { ResumoPrevia } from "./ResumoPrevia";
+import { resumoGrupoAmbiental } from "./gruposAmbientais";
 import type { DocumentoAgricola, EntradaAgricola, MetaisCiclo as MetaisCicloDocumento } from "./ciclosApi";
 import type { Inventario } from "./trabalhoApi";
 import type { FosforoAguaResultado, MetaisPesadosResultado } from "./types";
@@ -151,6 +153,64 @@ describe("resultado técnico de metais", () => {
 });
 
 describe("origens publicadas dos metais", () => {
+  it("orienta a conferir a parcela anual só quando dois Ciclos atuais compartilham ano e Talhão", () => {
+    function previa(talhao: string, ano: string, situacao = "ATUAL") {
+      const motores = ["2025/2026", ano].map((anoReferencia, i) => ({
+        cicloId: "ciclo-" + i, cicloNumero: i + 1, cicloNome: i ? "Milho" : "Soja",
+        motor: "METAIS_PESADOS" as const, situacao: i ? situacao : "ATUAL",
+        snapshotAtual: {
+          id: "snapshot-" + i, loteId: "lote-" + i, motor: "METAIS_PESADOS" as const, versaoMotor: "v1", situacao: "ATUAL",
+          instante: "2026-09-18T12:00:00Z", contextoRevisao: inventario.revisao.contexto,
+          documento: { ...documento, talhaoIds: [i ? talhao : "talhao-1"] },
+          adaptacao: { areaHa: 2, producaoTon: 6, anoReferencia },
+        },
+      }));
+      return renderToStaticMarkup(createElement(ResumoPrevia, { nomesMotor: {}, dados: {
+        revisaoId: "revisao-1", revisaoVersao: 1, revisao: inventario.revisao, resumoCiclos: [],
+        motores, contribuicoes: [], capacidadesNaoIntegradas: [], bloqueiosPublicacao: [],
+      } }));
+    }
+    const mesmoPeriodo = previa("talhao-1", "2025/2026");
+    expect(mesmoPeriodo).toContain("Talhão Norte · Ano agrícola 2025/2026");
+    expect(mesmoPeriodo).toContain("Ciclos 1 e 2");
+    expect(mesmoPeriodo).toContain("erosão");
+    expect(previa("talhao-2", "2025/2026")).not.toContain("Ciclos 1 e 2");
+    expect(previa("talhao-1", "2026/2027")).not.toContain("Ciclos 1 e 2");
+    expect(previa("talhao-1", "2025/2026", "DESATUALIZADO")).not.toContain("Ciclos 1 e 2");
+  });
+
+  it("preserva o ano agrícola nos resumos e no detalhe do cálculo", () => {
+    const metais = { anoReferencia: "2025/2026", baseAnualConfirmada: true };
+    const ciclo = { ...documento, dataInicial: "2026-01-01", dataFinal: "2026-06-30", metais };
+    const resumo = renderToStaticMarkup(createElement(ResumoMetaisCiclo, { metais }));
+    const origem = renderToStaticMarkup(createElement(OrigemResultado, { snapshot: {
+      id: "snapshot-metais", loteId: "lote-1", motor: "METAIS_PESADOS", versaoMotor: "metais-v1", situacao: "ATUAL", instante: "2026-09-18T12:00:00Z",
+      contextoRevisao: inventario.revisao.contexto, documento: ciclo, adaptacao: { areaHa: 2, producaoTon: 6, anoReferencia: metais.anoReferencia },
+    } }));
+    expect(resumoGrupoAmbiental(ciclo, "METAIS", String)).toContain("Ano agrícola 2025/2026");
+    expect(resumo).toContain("Ano agrícola 2025/2026");
+    expect(origem).toContain("Ano agrícola 2025/2026");
+  });
+
+  it("distingue anos agrícolas com datas idênticas nos subtotais e nas contribuições", () => {
+    const contribuicoes = ["2025/2026", "2026/2027"].map((anoReferencia, i) => ({
+      id: "fluxo-" + i, cicloId: "ciclo-" + i, codigoFluxo: "CD_AGUA", substancia: "Cd", quantidadeAbsoluta: 0.01,
+      unidade: "kg", mapeamento: "metais", baseTemporal: "ANUAL", direcao: "SAIDA", compartimento: "AGUA",
+      dataInicial: "2026-02-01", dataFinal: "2026-06-30", anoReferencia,
+    }));
+    const previa = renderToStaticMarkup(createElement(ResumoPrevia, { nomesMotor: {}, dados: {
+      revisaoId: "revisao-1", revisaoVersao: 1, resumoCiclos: [], motores: [], contribuicoes, capacidadesNaoIntegradas: [], bloqueiosPublicacao: [],
+      subtotalValidado: contribuicoes.map(c => ({ ...c, contribuicaoIds: [c.id], normalizacoes: [] })),
+    } }));
+    const resultado = renderToStaticMarkup(createElement(ResultadoMotor, { motor: "METAIS_PESADOS", resultado: metaisResultado, contribuicoes }));
+    for (const c of contribuicoes) {
+      const ano = "Ano agrícola " + c.anoReferencia;
+      expect(previa).toContain("Total Cd · " + ano);
+      expect(previa).toContain(ano + " · Contribuição " + c.id);
+      expect(resultado).toContain(ano);
+    }
+  });
+
   it("expõe base do teor, massa anual e composição NPK na prévia", () => {
     const html = renderToStaticMarkup(createElement(OrigemResultado, { snapshot: {
       id: "snapshot-metais", loteId: "lote-1", motor: "METAIS_PESADOS", versaoMotor: "metais-v1", situacao: "ATUAL", instante: "2026-09-18T12:00:00Z",
