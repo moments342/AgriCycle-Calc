@@ -129,9 +129,7 @@ button:disabled {
 .sidebar-brand img {
   display: block;
   height: auto;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--paper);
+  filter: brightness(1.45);
 }
 
 .login-brand img {

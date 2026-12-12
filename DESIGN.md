@@ -193,7 +193,7 @@ Orientação de ajuda e personalização atualizada por leitura dos contratos e 
 | [Cálculos anteriores](Frontend/src/calculosAnteriores.css) | Listas, filtros, consulta e nova execução dentro do mesmo ambiente claro. |
 | [Orientação](Frontend/src/calculosDoCiclo.css), [Revisões](Frontend/src/revisoes.css) e [Entrega](Frontend/src/preparacaoEntrega.css) | Variações locais de leitura, estados e formulários. |
 | [Estilos globais](Frontend/src/styles.css), [App](Frontend/src/App.tsx) e [entrada](Frontend/src/main.tsx) | Login, primeiro acesso, heranças e estilos legados. |
-| [Logotipo](Frontend/src/assets/agricycle-logo.png) e [ícone da aba](Frontend/public/favicon.png) | Marca colorida. O login exibe o logotipo sobre fundo claro. |
+| [Logotipo](Frontend/src/assets/agricycle-logo.png) e [ícone da aba](Frontend/public/favicon.png) | Marca colorida. O login exibe o PNG transparente sobre o painel verde escuro, com brilho ajustado para a leitura. |
 
 `App` encaminha a sessão autenticada para `MeuTrabalho`. O antigo `Shell`, com sidebar escura, continua definido, mas não é montado por esse caminho. Não tratá-lo como navegação atual. Administração ainda reutiliza painéis globais dentro de `mt-app`; a cascata combina essas famílias. Os protótipos `prototype-front-*` não são a fonte normativa deste documento.
 
