@@ -15,11 +15,7 @@ final class ReferenciasProducao {
             var documento = ciclo.path("documento");
             String codigo = documento.path("culturaCodigo").asText();
             if (codigo.isBlank()) throw invalido();
-            String produto = codigo;
-            for (var cultura : contexto.at("/catalogos/culturas/dados")) if (codigo.equals(cultura.path("codigo").asText())) {
-                produto = cultura.path("nome").asText(codigo); break;
-            }
-            produto = switch (produto) { case "Maize" -> "Milho"; case "Soybean" -> "Soja"; default -> produto; };
+            String produto = nomeProduto(contexto, codigo);
             referencias.addObject().put("cicloId", ciclo.path("id").asText()).put("codigo", codigo)
                     .put("nome", documento.path("nome").asText(produto)).put("produto", produto)
                     .put("quantidade", producaoKg(documento).toPlainString()).put("unidadeSi", "kg")
@@ -27,6 +23,17 @@ final class ReferenciasProducao {
                     .put("regraAlocacao", "Contribuições do próprio Ciclo; normalização pela produção real.");
         }
         return referencias;
+    }
+
+    static String nomeProduto(JsonNode contexto, String codigo) {
+        for (var cultura : contexto.at("/catalogos/culturas/dados")) {
+            if (!codigo.equals(cultura.path("codigo").asText())) continue;
+            String nome = cultura.path("nome").asText(codigo);
+            if ("Maize".equalsIgnoreCase(nome)) return "Milho";
+            if ("Soybean".equalsIgnoreCase(nome) || "Soybeans".equalsIgnoreCase(nome)) return "Soja";
+            return nome;
+        }
+        return codigo;
     }
 
     static BigDecimal producaoKg(JsonNode documento) {

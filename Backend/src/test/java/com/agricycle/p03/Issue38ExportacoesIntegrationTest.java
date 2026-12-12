@@ -3,6 +3,8 @@ package com.agricycle.p03;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.*;
@@ -19,6 +21,58 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 
 class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     @Autowired JdbcTemplate banco;
+
+    @ParameterizedTest(name = "ICVCalc do cadastro aos arquivos — {0}")
+    @ValueSource(strings = {"soja", "sucessao", "talhoes"})
+    void reconciliaInventarioComIcvCalc(String nome) throws Exception {
+        var casos = IcvCalcInventario.cenarios(nome);
+        var talhoes = casos.stream().map(c -> Map.of("nome", c.talhao(), "area", c.areaHa().toPlainString()))
+                .distinct().toList();
+        var titulo = switch (nome) {
+            case "soja" -> "Soja no talhão Norte";
+            case "sucessao" -> "Soja e milho em sucessão";
+            case "talhoes" -> "Soja em dois talhões";
+            default -> throw new IllegalArgumentException(nome);
+        };
+        var f = prepararTerritorial(talhoes, "2023-07-01", "2024-06-30", titulo);
+        var ciclos = new LinkedHashMap<String, IcvCalcInventario>();
+        for (var caso : casos) {
+            var talhao = f.inventario.at("/revisao/contexto/talhoes").valueStream()
+                    .filter(t -> caso.talhao().equals(t.path("nome").asText())).findFirst().orElseThrow();
+            var ciclo = concluir(f, talhao.required("id").asText(), caso.estacao(), caso::preencher);
+            assertThat(ciclos.put(ciclo.required("id").asText(), caso)).isNull();
+        }
+        var leitor = objectMapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        var resposta = getResponse(f.path + "/previa", f.token);
+        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode previa = leitor.readTree(resposta.getBody());
+        var pronta = getOk(f.path + "/prontidao", f.token);
+        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.required("revisaoVersao").asLong(),
+                "versoesCiclos", pronta.required("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        var exportacao = postOk(exportPath(f), f.token, pedido(f));
+        var icv = download(f.token, exportacao, "ICV").getBody();
+        var pdf = download(f.token, exportacao, "PDF").getBody();
+        assertThat(hash(icv)).isEqualTo(exportacao.at("/arquivos/ICV/sha256").asText());
+        assertThat(hash(pdf)).isEqualTo(exportacao.at("/arquivos/PDF/sha256").asText());
+        var arquivos = unzip(icv);
+        JsonNode snapshot = leitor.readTree(arquivos.get("snapshot.json"));
+        JsonNode manifesto = leitor.readTree(arquivos.get("manifest.json"));
+        assertThat(hash(arquivos.get("snapshot.json"))).isEqualTo(manifesto.required("snapshotSha256").asText());
+        if (Boolean.getBoolean("icv.evidencias")) {
+            var pasta = Files.createDirectories(Path.of("../.scratch/icv-integrado", nome));
+            Files.write(pasta.resolve("relatorio.pdf"), pdf);
+            Files.write(pasta.resolve("inventario.zip"), icv);
+            for (var arquivo : List.of("fluxos.csv", "manifest.json", "snapshot.json", "declaracoes.csv"))
+                Files.write(pasta.resolve(arquivo), arquivos.get(arquivo));
+            Files.write(pasta.resolve("previa.json"), objectMapper.writeValueAsBytes(previa));
+            try (var documento = Loader.loadPDF(pdf)) {
+                Files.writeString(pasta.resolve("relatorio.txt"), new PDFTextStripper().getText(documento));
+            }
+        }
+        assertAll(
+                () -> IcvCalcInventario.conferir(ciclos, previa, snapshot),
+                () -> ConferenciaEntregasIcv.conferir(snapshot, manifesto, arquivos.get("fluxos.csv"), pdf));
+    }
 
     @Test void exportaPdfEIcvSemPreparacaoManualUsandoAProducaoDoCiclo() throws Exception {
         var f = preparar(); concluir(f);
@@ -435,14 +489,18 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         return prepararTerritorial(quantidade, "2026-01-01", "2026-12-31");
     }
     private Fixture prepararTerritorial(int quantidade, String inicio, String fim) throws Exception {
-        var token = tokenUsuario("export-territorial-" + UUID.randomUUID() + "@agricycle.local");
-        var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Exportação territorial", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var talhoes = new ArrayList<Map<String, String>>();
         for (int i = 0; i < quantidade; i++) talhoes.add(Map.of("nome", "Talhão " + i, "area", "2"));
+        return prepararTerritorial(talhoes, inicio, fim, "Territorial");
+    }
+    private Fixture prepararTerritorial(List<Map<String, String>> talhoes, String inicio, String fim, String nome) throws Exception {
+        var token = tokenUsuario("export-territorial-" + UUID.randomUUID() + "@agricycle.local",
+                "TempP03!!", "SenhaFinalP03!", "Equipe de validação AgriCycle");
+        var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Exportação territorial", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
-                Map.of("nome", "Territorial", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", talhoes, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+                Map.of("nome", "Fazenda Modelo (dados sintéticos)", "areaTotal", "10", "areaProdutiva", "10", "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "talhoes", talhoes, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         var inventario = postOk("/api/trabalho/fazendas/" + fazenda.path("id").asText() + "/inventarios", token,
-                Map.of("nome", "Territorial", "dataInicial", inicio, "dataFinal", fim, "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+                Map.of("nome", nome, "dataInicial", inicio, "dataFinal", fim, "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
     }
     private record Fixture(String token, String path, JsonNode inventario) { }

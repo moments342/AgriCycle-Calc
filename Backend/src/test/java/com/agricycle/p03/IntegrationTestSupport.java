@@ -38,9 +38,13 @@ abstract class IntegrationTestSupport {
     }
 
     String tokenUsuario(String email, String senhaTemporaria, String senhaFinal) throws Exception {
+        return tokenUsuario(email, senhaTemporaria, senhaFinal, "Usuario " + email);
+    }
+
+    String tokenUsuario(String email, String senhaTemporaria, String senhaFinal, String nome) throws Exception {
         String tokenAdmin = tokenAdmin();
         postOk("/api/admin/usuarios", tokenAdmin, Map.of(
-                "nome", "Usuario " + email,
+                "nome", nome,
                 "email", email,
                 "senhaTemporaria", senhaTemporaria,
                 "papel", "USUARIO"

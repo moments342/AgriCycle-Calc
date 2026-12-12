@@ -128,7 +128,9 @@ final class RelatorioEditorialPdf {
     }
 
     private void readerGuide(boolean deferIfNeeded) throws IOException {
-        List<Field> left = List.of(new Field("Unidades e precisão", "Até 3 algarismos significativos; notação científica abaixo de 0,001 ou a partir de 1.000.000. O CSV conserva a precisão dos dados."),
+        String precisao = duasCasas() ? "Duas casas decimais, com notação científica abaixo de 0,01"
+                : "Até 3 algarismos significativos, com notação científica abaixo de 0,001";
+        List<Field> left = List.of(new Field("Unidades e precisão", precisao + " ou a partir de 1.000.000. O CSV conserva a precisão dos dados."),
                 new Field("Remoções e emissões", "Entradas do ambiente e emissões são separadas. Não há soma automática em CO2 equivalente."));
         List<Field> right = List.of(new Field("Base temporal", "Ciclo, anual e evento permanecem distintos. A normalização não converte uma base na outra."),
                 new Field("Zero e ausência", "Zero é um resultado calculado; a ausência de um fluxo não significa emissão nula."));
@@ -475,7 +477,8 @@ final class RelatorioEditorialPdf {
         if (value.signum() == 0) return duasCasas() ? "0,00" : "0";
         var rounded = value.round(new MathContext(3, RoundingMode.HALF_UP));
         int exponent = rounded.precision() - rounded.scale() - 1;
-        if (exponent < -3 || exponent >= 6)
+        // Com duas casas fixas, valores como 0,00219 apareceriam como 0,00.
+        if (exponent < (duasCasas() ? -2 : -3) || exponent >= 6)
             return rounded.movePointLeft(exponent).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " x 10^" + exponent;
         if (duasCasas()) return numberText(value.toPlainString());
         int decimals = Math.max(0, 2 - exponent);
@@ -496,7 +499,9 @@ final class RelatorioEditorialPdf {
     private static String temporal(String v) { return switch (v) { case "ANUAL" -> "Anual"; case "CICLO" -> "Ciclo"; case "EVENTO" -> "Evento"; default -> v; }; }
     private static String scope(String v) { return switch (v) { case "FAZENDA" -> "Fazenda consolidada"; case "CULTURA" -> "Cultura"; case "TALHAO" -> "Talhão"; case "CICLO" -> "Ciclo produtivo"; default -> v; }; }
     private static String cycle(JsonNode s, String id) { for (var c : s.path("ciclos")) if (id.equals(c.path("id").asText())) return c.path("numero").asText(); return "-"; }
-    private static String culture(JsonNode s, String code) { for (var c : s.at("/revisao/contexto/catalogos/culturas/dados")) if (code.equals(c.path("codigo").asText())) { String name = c.path("nome").asText(); return "Maize".equalsIgnoreCase(name) ? "Milho" : "Soybean".equalsIgnoreCase(name) ? "Soja" : name; } return code; }
+    private static String culture(JsonNode s, String code) {
+        return ReferenciasProducao.nomeProduto(s.at("/revisao/contexto"), code);
+    }
     private static String value(JsonNode n, String fallback) { return n.isMissingNode() || n.isNull() || n.asText().isBlank() ? fallback : n.asText(); }
     private static String localizacao(JsonNode fazenda) {
         var municipio = fazenda.path("municipio");

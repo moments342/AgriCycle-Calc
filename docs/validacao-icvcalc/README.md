@@ -1,5 +1,7 @@
 # Validação dos motores contra a ICVCalc
 
+A [validação de três inventários completos](inventarios.md) acompanha as entradas do talhão até a prévia, o inventário oficial, o PDF e o pacote ICV. Ela acrescenta 116 leituras da planilha aos ensaios por motor apresentados a seguir.
+
 Em 12/12/2026, os testes cobriram **12 motores, 21 cenários e 182 leituras de fórmulas** da ICVCalc de junho de 2025, versão 1.1. O [registro do Ciclo](../../Backend/src/main/java/com/agricycle/p03/trabalho/MotorCiclo.java) tem 11 motores ativos. Operações agrícolas foi testado separadamente.
 
 **Principal pendência metodológica.** Para 120 m³ de vinhaça em 1 ha, a ICVCalc usa o teor padrão de 0,38 kg N/m³ no NO₂ e deixa de aplicá-lo ao N₂O direto quando o campo está vazio. O AgriCycle considera o mesmo teor nas duas contas. A diferença de **0,716571 kg de N₂O direto** desaparece ao informar 0,38 na planilha. Falta confirmar a intenção dessa assimetria. O [ensaio com e sem teor](nitrogenio.md#vinhaça-sem-teor-informado) isola a questão da mudança já aprovada na deposição atmosférica.

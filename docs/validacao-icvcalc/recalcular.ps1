@@ -4,6 +4,7 @@ param(
     [string] $Planilha,
     [string] $Cenario = '*',
     [switch] $Detalhes,
+    [switch] $Integrado,
     [switch] $ReinterpretarIfna
 )
 Set-StrictMode -Version Latest
@@ -15,6 +16,7 @@ if ((Get-FileHash -LiteralPath $origem).Hash -ne $hash) {
     throw 'Versao da ICVCalc diferente da referencia de junho de 2025. Confira a planilha antes de comparar.'
 }
 $dir = "$PSScriptRoot/../../Backend/src/test/resources/icvcalc"
+if ($Integrado) { $dir += '-integrado' }
 $ids = @{}
 $casos = @(foreach ($arquivo in Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | Sort-Object Name) {
     $itens = Get-Content -Raw -Encoding UTF8 -LiteralPath $arquivo.FullName | ConvertFrom-Json
@@ -83,6 +85,7 @@ try {
                 if ($caso.saidas.PSObject.Properties[$par.Name]) { throw "Entrada sobrepoe saida $($par.Name)" }
                 $celula = Obter-CelulaIcv $livro $par.Name
                 if ($celula.HasFormula) { $substituidas += $par.Name }
+                if ($Integrado -and $celula.HasFormula) { throw "O ensaio integrado nao pode substituir a formula $($par.Name)" }
                 if ($null -eq $par.Value) { $null = $celula.ClearContents() }
                 elseif ($par.Value -is [string]) {
                     if ($par.Value.StartsWith('=')) { throw 'Entradas nao devem fornecer formulas.' }
