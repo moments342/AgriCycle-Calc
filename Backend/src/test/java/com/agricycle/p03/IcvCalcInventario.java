@@ -27,6 +27,7 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
             case "soja" -> List.of("soja-verao");
             case "sucessao" -> List.of("soja-verao", "milho-inverno");
             case "talhoes" -> List.of("soja-leste", "soja-oeste");
+            case "fazenda" -> List.of("soja-verao", "milho-inverno", "soja-leste", "soja-oeste");
             default -> throw new IllegalArgumentException(nome);
         };
         var json = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
@@ -185,7 +186,7 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
     private record Parcela(String id, IcvCalcInventario caso, BigDecimal kg) {}
 
     // A API pode representar 2 ha como 2.000000 e o ZIP como 2. Compare números sem perder precisão.
-    private static void mesmoConteudo(String nome, JsonNode previa, JsonNode oficial) {
+    static void mesmoConteudo(String nome, JsonNode previa, JsonNode oficial) {
         boolean iguais = previa.equals((a, b) -> {
             if (a.isNumber() && b.isNumber()) return a.decimalValue().compareTo(b.decimalValue());
             return a.equals(b) ? 0 : 1;
@@ -195,6 +196,12 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
 
     static void conferir(Map<String, IcvCalcInventario> ciclos, JsonNode previa, JsonNode snapshot) {
         assertThat(previa.required("bloqueiosPublicacao")).isEmpty();
+        mesmoConteudo("Contribuições", previa.required("contribuicoes"), snapshot.required("contribuicoes"));
+        mesmoConteudo("Totais", previa.required("subtotalValidado"), snapshot.required("consolidado"));
+        conferirRecorte(ciclos, snapshot);
+    }
+
+    static void conferirRecorte(Map<String, IcvCalcInventario> ciclos, JsonNode snapshot) {
         assertThat(snapshot.requiredAt("/revisao/estado").asText()).isEqualTo("FINALIZADA");
         assertThat(snapshot.required("ciclos")).hasSize(ciclos.size());
         var parcelas = new HashMap<Grupo, List<Parcela>>();
@@ -208,7 +215,7 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
             assertThat(referencia.required("produto").asText()).isEqualTo(caso.produto());
             assertThat(new BigDecimal(referencia.required("quantidade").asText())).isEqualByComparingTo(caso.producaoKg());
             var esperadas = caso.massasEsperadas();
-            for (var c : previa.required("contribuicoes")) {
+            for (var c : snapshot.required("contribuicoes")) {
                 if (!ciclo.equals(c.required("cicloId").asText())) continue;
                 var fluxo = new Fluxo(c.required("motor").asText(), c.required("codigoFluxo").asText(), c.required("baseTemporal").asText());
                 var massa = esperadas.remove(fluxo);
@@ -225,9 +232,7 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
             }
             assertThat(esperadas).as("Fluxos ausentes em %s", caso.id).isEmpty();
         }
-        assertThat(previa.required("contribuicoes")).hasSize(20 * ciclos.size());
-        mesmoConteudo("Contribuições", previa.required("contribuicoes"), snapshot.required("contribuicoes"));
-        mesmoConteudo("Totais", previa.required("subtotalValidado"), snapshot.required("consolidado"));
+        assertThat(snapshot.required("contribuicoes")).hasSize(20 * ciclos.size());
         for (var total : snapshot.required("consolidado")) {
             var grupo = Grupo.de(total);
             var partes = parcelas.remove(grupo);

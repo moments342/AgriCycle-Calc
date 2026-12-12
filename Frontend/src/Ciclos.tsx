@@ -1,4 +1,5 @@
 import { ResumoVinhaca } from "./VinhacaFatores";
+import { useMenuHorizontal } from "./useMenuHorizontal";
 import { ProducaoFatores, fracaoEfetivaProducao, referenciaMateriaSeca } from "./ProducaoFatores";
 import { RenovacaoFatores, renovacaoEfetiva } from "./RenovacaoFatores";
 import { AjudaContextual } from "./AjudaContextual";
@@ -219,19 +220,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   const gruposVisiveis = gruposAmbientais.filter(g => comTalhoes || g.id !== "QUEIMA");
   const indiceAmbiental = Math.max(0, gruposVisiveis.findIndex(g => g.id === ambiental));
   const editor = useRef<HTMLElement>(null), botaoConsulta = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const nav = editor.current?.querySelector<HTMLElement>('.mt-stages-layout > nav');
-    if (!nav) return;
-    function revelarEtapa() {
-      const botao = nav!.querySelector<HTMLElement>('button[aria-current]');
-      if (!botao) return;
-      const faixa = nav!.getBoundingClientRect(), atual = botao.getBoundingClientRect();
-      if (atual.left < faixa.left || atual.right > faixa.right) nav!.scrollLeft += atual.left - faixa.left - 4;
-    }
-    revelarEtapa();
-    const observer = new ResizeObserver(revelarEtapa); observer.observe(nav);
-    return () => observer.disconnect();
-  }, [secao, etapa?.id]);
+  const menuEtapas = useMenuHorizontal(secao, etapa?.id);
   const tituloSecao = useRef<HTMLHeadingElement>(null);
   const avisoSalvamento = useRef<HTMLDivElement>(null), avisoRetomada = useRef<HTMLDivElement>(null);
   const adicionarEtapaRef = useRef<HTMLElement>(null), focoEtapa = useRef<"titulo" | "ordem" | "produto" | null>(null);
@@ -402,7 +391,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
         <div className="mt-actions mt-stage-add">{safra
           ? <Selecao campo="etapas" rotulo="Etapa a adicionar" valor="" opcoes={{ "": "Selecione a etapa", ...etapasAgricolas }} onChange={v => { if (v) adicionarEtapa(v as TipoEtapa); }} />
           : <><Selecao campo="etapas" rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><BotaoAgricola onClick={() => adicionarEtapa(tipoEtapa)}>Adicionar etapa</BotaoAgricola></>}</div></details>}
-        {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => {
+        {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav ref={menuEtapas} aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => {
           const quantidade = contarAplicacoes(e);
           return <div className="mt-stage-nav" key={e.id}>
           <button aria-label={`${posicao + 1}. ${e.nome || etapasAgricolas[e.tipo]}`} aria-current={etapa?.id === e.id ? "step" : undefined} onClick={() => { setEtapaId(e.id); void navegar("ETAPA:" + e.id); }}><span className="mt-stage-number" aria-hidden="true">{posicao + 1}</span><span><strong>{e.nome || etapasAgricolas[e.tipo]}</strong><small>{quantidade} {quantidade === 1 ? "aplicação" : "aplicações"}</small></span></button>

@@ -91,10 +91,16 @@ final class RelatorioEditorialPdf {
             note("Destaques por Ciclo. Substâncias, compartimentos e bases temporais permanecem separados; os fluxos completos estão nas tabelas do inventário.");
             for (var cycle : s.path("ciclos")) {
                 var selected = highlights(cycle.path("id").asText()); if (selected.isEmpty()) continue;
-                ensure(150);
-                heading("Ciclo " + cycle.path("numero").asText() + " | " + value(cycle.at("/documento/nome"), culture(s, cycle.at("/documento/culturaCodigo").asText())), 9);
+                String title = "Ciclo " + cycle.path("numero").asText() + " | "
+                        + value(cycle.at("/documento/nome"), culture(s, cycle.at("/documento/culturaCodigo").asText()));
+                // A identificação precisa acompanhar a primeira fileira, inclusive em uma continuação.
+                ensure(113 + 16 * wrap(title, bold, 9, W).size());
+                heading(title, 9);
                 for (int offset = 0; offset < selected.size(); offset += 3) {
-                    ensure(113);
+                    if (y - 113 < BASE) {
+                        newPage(true);
+                        heading(title + " (continuação)", 9);
+                    }
                     for (int i = 0; i < Math.min(3, selected.size() - offset); i++) card(selected.get(offset + i), X + i * 171, y, 161, 102);
                     y -= 112;
                 }

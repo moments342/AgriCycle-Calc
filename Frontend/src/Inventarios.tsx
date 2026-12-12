@@ -3,6 +3,7 @@ import { Exportacoes } from "./Exportacoes";
 import { PreviaCiclos } from "./ResultadosCiclo";
 import { ErroTrabalho, trabalhoApi, localizacaoFazenda, type Clima, type ContextoInventario, type FazendaTrabalho, type Inventario, type Solo } from "./trabalhoApi";
 import { useComando } from "./useComando";
+import { useMenuHorizontal } from "./useMenuHorizontal";
 import { ContextoDuasCasas, dataCivil, formatarDecimal as decimal, formatarDuasCasas, useDecimalDoInventario } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
@@ -73,6 +74,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const [editorAberto, setEditorAberto] = useState(false);
   const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
   const painelContexto = useRef<HTMLDivElement>(null);
+  const menuAreas = useMenuHorizontal(secao);
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function fecharFora(evento: MouseEvent) { if (!document.querySelector("dialog:modal") && evento.target instanceof Node && !menu.current?.contains(evento.target)) menu.current?.removeAttribute("open"); }
@@ -114,7 +116,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
         <summary>Contexto e ações do Inventário <span>Revisão {revisao.numero}</span></summary>
         <div className="mt-inventory-sidebar-inner">
           <div className="mt-inventory-identity"><strong>{contexto.fazenda.nome}</strong><span>Inventário · Revisão {revisao.numero}</span></div>
-          <nav className="mt-inventory-side-nav" aria-label="Áreas do Inventário">{areasInventario.map(s => <button key={s.nome} aria-current={secao === s.nome ? "page" : undefined} onClick={() => void navegar(s.nome)}><IconeInventario nome={s.icone} />{s.nome}</button>)}</nav>
+          <nav ref={menuAreas} className="mt-inventory-side-nav" aria-label="Áreas do Inventário">{areasInventario.map(s => <button key={s.nome} aria-current={secao === s.nome ? "page" : undefined} onClick={() => void navegar(s.nome)}><IconeInventario nome={s.icone} />{s.nome}</button>)}</nav>
           <div className="mt-inventory-sidebar-foot"><span className={`mt-inventory-badge${revisao.estado === "FINALIZADA" ? " mt-inventory-badge-final" : ""}`}>{estado}</span><p>{item.revisaoOficialId ? "Resultado oficial preservado" : "Sem resultado oficial"}</p>{historico}</div>
         </div>
       </details>

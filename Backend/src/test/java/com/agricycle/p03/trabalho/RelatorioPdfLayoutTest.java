@@ -66,6 +66,40 @@ class RelatorioPdfLayoutTest {
         escrever("output/pdf/agricycle-relatorio-multiculturas.pdf", pdf);
     }
 
+    @Test void identificaOCicloAntesDosDestaquesMesmoQuandoMudamDePagina() throws Exception {
+        var s = exemplo();
+        s.remove("demonstracao");
+        var ciclos = s.withArray("ciclos");
+        var originais = s.withArray("contribuicoes").deepCopy();
+        for (int i = 2; i <= 4; i++) {
+            var id = "milho-" + i;
+            var copia = (ObjectNode) ciclos.get(0).deepCopy();
+            copia.put("id", id).put("numero", i).withObject("/documento").put("nome", "Talhão " + i);
+            ciclos.add(copia);
+            for (var fluxo : originais) s.withArray("contribuicoes").add(((ObjectNode) fluxo.deepCopy()).put("cicloId", id));
+        }
+        s.set("fluxosReferencia", ReferenciasProducao.gerar(ciclos.valueStream().toList(), s.at("/revisao/contexto"), json));
+        var pdf = RelatorioPdf.gerar(json.writeValueAsBytes(s), json);
+        ValidacaoPdfA.conferir(pdf);
+        try (var doc = Loader.loadPDF(pdf)) {
+            int destaques = 0;
+            for (int i = 1; i <= doc.getNumberOfPages(); i++) {
+                var leitor = new PDFTextStripper();
+                leitor.setStartPage(i);
+                leitor.setEndPage(i);
+                int identificado = 0;
+                for (var linha : leitor.getText(doc).lines().toList()) {
+                    if (linha.matches("Ciclo [1-4] [|] .*")) identificado = Integer.parseInt(linha.substring(6, 7));
+                    if (!linha.startsWith("BASE ")) continue;
+                    assertThat(identificado).as("Ciclo do destaque %d, página %d", destaques + 1, i).isEqualTo(1 + destaques / 6);
+                    destaques++;
+                }
+            }
+            assertThat(destaques).isEqualTo(24);
+            conferirMargens(doc);
+        }
+    }
+
     @Test void identificaOTalhaoDeCadaDoseEOsInsumosDoCicloInteiro() throws Exception {
         var s = exemplo();
         s.withObject("/revisao").put("modoTerritorial", "COM_TALHOES");

@@ -1,7 +1,8 @@
 param(
     [string]$PgBin = (Split-Path -Parent (Get-Command initdb -ErrorAction Stop).Source),
     [ValidateSet('desktop', 'tablet', 'celular', 'todos')]
-    [string]$Projeto = 'todos'
+    [string]$Projeto = 'todos',
+    [switch]$Homologacao
 )
 $ErrorActionPreference = 'Stop'
 $PgBin = (Resolve-Path -LiteralPath $PgBin).Path
@@ -39,7 +40,9 @@ try {
     & "$PgBin/psql" @conexao -X -d postgres -v ON_ERROR_STOP=1 -c 'create database agricycle_e2e;'
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar a base isolada.' }
 
-    $opcoes = @('test', '--grep', '@integridade', '--forbid-only', '--reporter=list', '--output=test-results/integridade')
+    $filtro = if ($Homologacao) { '@integridade|@homologacao' } else { '@integridade' }
+    $saida = if ($Homologacao) { 'homologacao' } else { 'integridade' }
+    $opcoes = @('test', '--grep', $filtro, '--forbid-only', '--reporter=list', "--output=test-results/$saida")
     if ($Projeto -ne 'todos') { $opcoes += "--project=$Projeto" }
     & node node_modules/@playwright/test/cli.js @opcoes
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de integridade do Playwright.' }
@@ -52,7 +55,9 @@ try {
     Write-Output $resultado
     $totais = $resultado.Split('|')
     $projetos = if ($Projeto -eq 'todos') { 3 } else { 1 }
-    if ([int]$totais[1] -lt 1 -or [int]$totais[2] -lt (3 * $projetos) -or [int]$totais[4] -lt (2 * $projetos)) {
+    $inventarios, $ciclos, $exportacoes = if ($Homologacao) { 9, 15, 6 } else { 3, 3, 2 }
+    if ([int]$totais[1] -lt 1 -or [int]$totais[2] -lt ($inventarios * $projetos) -or
+        [int]$totais[3] -lt ($ciclos * $projetos) -or [int]$totais[4] -lt ($exportacoes * $projetos)) {
         throw 'Os inventarios e entregas esperados nao foram gravados na base de teste.'
     }
 } finally {

@@ -4,6 +4,8 @@ Em 12/12/2026, três inventários sintéticos passaram pelo cadastro, cálculo, 
 
 A conferência revelou uma falha na apresentação. Antes da correção, **14 valores positivos apareciam como zero nas tabelas do PDF**. Um deles se repetia nos destaques. O CSV conservava as quantidades corretas. Os novos testes cobrem as duas formas de exibição.
 
+A [homologação integrada](../implementacao/homologacao-integrada.md) reúne os quatro perfis abaixo em uma única fazenda com três talhões. Ela acrescenta as exportações por cultura, talhão e ciclo no Chrome e um caso de milho com queima e PestLCI via API. As contagens desta página descrevem os três ensaios originais.
+
 ## Cenários e entradas
 
 O período de referência é o ano agrícola 2023/2024 em Mato Grosso. Os valores foram escolhidos para tornar detectáveis uma troca de talhão, uma média simples de produtividades ou uma dupla contagem. São dados de teste, sem finalidade de recomendação agronômica.
@@ -83,4 +85,4 @@ mvn "-Dtest=IcvCalc*Test,Issue38ExportacoesIntegrationTest,Issue33PestLciIntegra
 
 ## Limites
 
-Os cenários usam nove motores com contribuições positivas. Queima e PestLCI permaneceram não aplicáveis, e operações agrícolas está fora do Ciclo ativo. A [validação por motor](README.md) cobre esses cálculos separadamente. Os ensaios usam a API HTTP do backend e dados sintéticos. A aceitação completa da [issue 41](https://github.com/moments342/AgriCycle-Calc/issues/41) ainda inclui navegador, permissões, concorrência, revisão corretiva e conformidade PDF/A, entre outros critérios.
+Os três cenários usam nove motores com contribuições positivas. Queima e PestLCI permaneceram não aplicáveis, e operações agrícolas está fora do Ciclo ativo. A [validação por motor](README.md) cobre esses cálculos separadamente. Os ensaios usam a API HTTP do backend e dados sintéticos. A [homologação integrada](../implementacao/homologacao-integrada.md) detalha a verificação posterior dos critérios da [issue 41](https://github.com/moments342/AgriCycle-Calc/issues/41).

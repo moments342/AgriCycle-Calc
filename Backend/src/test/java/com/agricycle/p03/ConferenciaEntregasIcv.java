@@ -41,6 +41,9 @@ final class ConferenciaEntregasIcv {
             textoPdf = new PDFTextStripper().getText(documento);
         }
         String textoCorrido = textoPdf.replaceAll("\\s+", " ");
+        if ("CULTURA".equals(snapshot.path("escopo").asText()))
+            assertThat(textoCorrido).contains("Cultura | " + snapshot.required("selecaoNome").asText());
+        var blocos = textoCorrido.split("(?=Ciclo \\d+ [|] )");
         var esperadas = new ArrayList<String>();
         for (var ciclo : ciclos) {
             String id = ciclo.required("id").asText();
@@ -104,15 +107,18 @@ final class ConferenciaEntregasIcv {
                 var massa = decimal(fluxo, "/quantidadeAbsoluta");
                 var porHa = massa.divide(area, 12, HALF_UP);
                 var porKg = massa.divide(kg, 12, HALF_UP);
-                assertThat(massa).as("Fluxo positivo do ensaio %s", chave).isPositive();
+                if ("CO2_BIOMASSA_AR".equals(chave.codigo())) assertThat(massa).isZero();
+                else assertThat(massa).as("Fluxo positivo do ensaio %s", chave).isPositive();
                 assertThat(decimal(fluxo, "/areaAtividadeHa")).isEqualByComparingTo(area);
                 assertThat(decimal(fluxo, "/producaoRealTon").movePointRight(3)).isEqualByComparingTo(kg);
                 assertThat(new BigDecimal(linha.get("quantidade_origem"))).as("%s", chave).isEqualByComparingTo(massa);
                 assertThat(linha).as("%s", chave).containsEntry("quantidade_por_ha", porHa.toPlainString())
                         .containsEntry("quantidade_por_kg_produto", porKg.toPlainString());
-                if ("AMONIA".equals(chave.motor()))
-                    assertThat(textoCorrido).as("Destaque de NH3 do Ciclo %s", numero).containsOnlyOnce(
+                if ("AMONIA".equals(chave.motor())) {
+                    var textoCiclo = Arrays.stream(blocos).filter(b -> b.startsWith("Ciclo " + numero + " | ")).toList();
+                    assertThat(String.join(" ", textoCiclo)).as("Destaque de NH3 do Ciclo %s", numero).containsOnlyOnce(
                             "Amônia (NH3) BASE CICLO " + valor(porHa, massa) + " kg/ha " + valor(porKg, massa) + " kg/kg de produto");
+                }
                 esperadas.add(String.join(" ", numero, grupo(fluxo), rotulo(fluxo),
                         base.charAt(0) + base.substring(1).toLowerCase(Locale.ROOT), unidade,
                         valor(massa, massa), valor(porHa, massa), valor(porKg, massa)));
@@ -178,8 +184,9 @@ final class ConferenciaEntregasIcv {
             else if (linha.startsWith("Emissões para ") || linha.startsWith("Remoções do ar"))
                 grupo = linha.replace(" (continuação)", "");
             else if (linha.matches(".+ (Anual|Ciclo|Evento) kg .+")) {
-                assertThat(linha).as("O PDF não pode mostrar zero para massa positiva no Ciclo %s", ciclo)
-                        .doesNotContainPattern(" 0,00(?: |$)");
+                if (!linha.startsWith("CO2 de queima de biomassa "))
+                    assertThat(linha).as("O PDF não pode mostrar zero para massa positiva no Ciclo %s", ciclo)
+                            .doesNotContainPattern(" 0,00(?: |$)");
                 linhas.add(ciclo + " " + grupo + " " + linha);
             } else if (linha.matches("Ciclo \\d+ .+ kg|\\d+ .+ kg/ha")) linhas.add(linha);
         }
@@ -207,7 +214,8 @@ final class ConferenciaEntregasIcv {
             case "AR" -> "Emissões para o ar";
             case "AGUA" -> "SUPERFICIAL".equals(fluxo.path("subcompartimento").asText())
                     ? "Emissões para a água superficial" : "Emissões para a água - sem subcompartimento especificado";
-            case "SOLO" -> "Emissões para o solo agrícola";
+            case "SOLO" -> "NATURAL".equals(fluxo.path("subcompartimento").asText())
+                    ? "Emissões para o solo natural" : "Emissões para o solo agrícola";
             default -> throw new AssertionError(fluxo.path("compartimento"));
         };
     }
@@ -222,6 +230,15 @@ final class ConferenciaEntregasIcv {
             case "N2O_AR" -> "Óxido nitroso (N2O)";
             case "NITRATE_LEACHING" -> "Nitrato (NO3)";
             case "FOSFORO_AGUA" -> "Fósforo (P)";
+            case "PESTICIDAS_PESTLCI" -> fluxo.required("substancia").asText();
+            case "BIOMASSA_QUEIMADA" -> switch (fluxo.required("substancia").asText()) {
+                case "CO2" -> "CO2 de queima de biomassa";
+                case "CO" -> "Monóxido de carbono (CO)";
+                case "CH4" -> "Metano (CH4)";
+                case "N2O" -> "Óxido nitroso (N2O)";
+                case "NOx" -> "Óxidos de nitrogênio (NOx)";
+                default -> throw new AssertionError(fluxo.path("substancia"));
+            };
             case "METAIS_PESADOS" -> switch (fluxo.required("substancia").asText()) {
                 case "As" -> "Arsênio (As)";
                 case "Cd" -> "Cádmio (Cd)";

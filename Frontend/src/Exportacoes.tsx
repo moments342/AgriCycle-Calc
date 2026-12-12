@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exportacoesApi, type Exportacao, type GerarExportacao, type PreparacaoExportacao } from "./exportacoesApi";
 import type { Inventario } from "./trabalhoApi";
+import { rotuloCultura } from "./rotulosCatalogos";
 import "./exportacoes.css";
 
 const nomes: Record<string, string> = { IDENTIFICACAO: "Identificação e período", PRODUCAO: "Produção", INSUMOS: "Insumos agrícolas",
@@ -26,7 +27,9 @@ export function Exportacoes({ token, item, bloqueado }: {
   useEffect(() => { setPrep(null); setHistorico([]); tentativa.current = null; void carregar(); return () => { sequencia.current++; }; }, [token, item.id, item.revisao.id]);
   const culturas = [...new Set(prep?.ciclos.map(c => c.documento.culturaCodigo) ?? [])];
   const historica = item.revisao.estado === "FINALIZADA" && item.revisao.id !== item.revisaoOficialId;
-  const opcoes = escopo === "CULTURA" ? culturas.map(c => ({ id: c, nome: item.revisao.contexto.catalogos.culturas.dados.find(d => d.codigo === c)?.nome ?? c }))
+  const opcoes = escopo === "CULTURA" ? culturas.map(c => ({
+    id: c, nome: rotuloCultura(c, item.revisao.contexto.catalogos.culturas.dados.find(d => d.codigo === c)?.nome ?? c),
+  }))
     : escopo === "CICLO" ? (prep?.ciclos ?? []).map(c => ({ id: c.id, nome: c.documento.nome || `Ciclo ${c.numero}` }))
       : item.revisao.contexto.talhoes.map(t => ({ id: t.id, nome: t.nome }));
   async function gerar() {

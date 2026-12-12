@@ -9,7 +9,7 @@ export const etapas: [TipoEtapa, string][] = [
   ["COLHEITA", "Colheita"], ["TRANSPORTE_INTERNO", "Transporte interno"],
 ];
 
-export async function preparar(request: APIRequestContext, distribuida: boolean, nome = "Safra dos insumos") {
+export async function preparar(request: APIRequestContext, distribuida: boolean, nome = "Safra dos insumos", nomeProjeto = "Produtos por etapa") {
   async function post(path: string, data: unknown, token?: string) {
     const resposta = await request.post(backend + path, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
     expect(resposta.ok(), await resposta.text()).toBeTruthy(); return resposta.json();
@@ -21,7 +21,7 @@ export async function preparar(request: APIRequestContext, distribuida: boolean,
   await post("/api/autenticacao/trocar-senha-temporaria", { senhaAtual: "TempP03!!", novaSenha: "Definitiva123!" }, temporario.token);
   const { token } = await post("/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
   const cmd = (versaoEsperada: number) => ({ versaoEsperada, chaveIdempotente: randomUUID() });
-  const projeto = await post("/api/trabalho/projetos", { nome: "Produtos por etapa", ...cmd(0) }, token);
+  const projeto = await post("/api/trabalho/projetos", { nome: nomeProjeto, ...cmd(0) }, token);
   const fazenda = await post(`/api/trabalho/projetos/${projeto.id}/fazendas`, { nome: "Fazenda dos insumos", areaTotal: "10", areaProdutiva: "10", regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: distribuida ? [{ nome: "Norte", area: "10" }] : [], ...cmd(1) }, token);
   const ids: string[] = fazenda.talhoes.map((t: { id: string }) => t.id);
   const inventario = await post(`/api/trabalho/fazendas/${fazenda.id}/inventarios`, { nome, dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: distribuida ? "COM_TALHOES" : "SEM_TALHOES", talhaoIds: ids, condicaoClimatica: "WARM", ...cmd(1) }, token);
@@ -33,7 +33,7 @@ export async function preparar(request: APIRequestContext, distribuida: boolean,
   const headers = { Authorization: `Bearer ${token}` };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, sessaoEdicao: randomUUID(), ...cmd(1) } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  return { token, admin: admin.token, inventario, ciclo, headers, ler: async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json() };
+  return { email, nomeProjeto, token, admin: admin.token, inventario, ciclo, headers, ler: async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json() };
 }
 
 export async function abrir(page: Page, nome = "Safra dos insumos", consulta = false) {

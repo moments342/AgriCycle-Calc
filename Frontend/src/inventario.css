@@ -113,7 +113,7 @@
   .mt-inventory-sidebar { border-right: 0; border-bottom: 1px solid #d6e1d2; border-radius: 12px 12px 0 0; }
   .mt-inventory-sidebar-inner { padding: 14px 18px; }
   .mt-inventory-identity, .mt-inventory-sidebar-foot { display: none; }
-  .mt-inventory-side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #9aae9f transparent; padding-block: 3px; }
+  .mt-inventory-side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #9aae9f transparent; padding: 6px; }
   .mt-app .mt-inventory-side-nav button { width: auto; flex-shrink: 0; padding: 10px; white-space: nowrap; font-size: 12px; }
   .mt-inventory-side-nav svg { display: none; }
   .mt-inventory-history-mobile, .mt-inventory-actions-consulta { display: block; }

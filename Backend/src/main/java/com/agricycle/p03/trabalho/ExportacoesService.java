@@ -143,8 +143,8 @@ public class ExportacoesService {
     private String nomeSelecao(String escopo, String selecao, List<JsonNode> documentos, JsonNode contexto) {
         if ("FAZENDA".equals(escopo)) return contexto.at("/fazenda/nome").asText();
         if ("CICLO".equals(escopo)) return documentos.get(0).at("/documento/nome").asText();
-        var catalogo = "CULTURA".equals(escopo) ? contexto.at("/catalogos/culturas/dados") : contexto.path("talhoes");
-        for (var item : catalogo) if (selecao.equals(item.path("CULTURA".equals(escopo) ? "codigo" : "id").asText())) return item.path("nome").asText();
+        if ("CULTURA".equals(escopo)) return ReferenciasProducao.nomeProduto(contexto, selecao);
+        for (var item : contexto.path("talhoes")) if (selecao.equals(item.path("id").asText())) return item.path("nome").asText();
         return selecao;
     }
     private List<String> pendencias(JsonNode oficial) {

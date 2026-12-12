@@ -23,7 +23,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     @Autowired JdbcTemplate banco;
 
     @ParameterizedTest(name = "ICVCalc do cadastro aos arquivos — {0}")
-    @ValueSource(strings = {"soja", "sucessao", "talhoes"})
+    @ValueSource(strings = {"soja", "sucessao", "talhoes", "fazenda"})
     void reconciliaInventarioComIcvCalc(String nome) throws Exception {
         var casos = IcvCalcInventario.cenarios(nome);
         var talhoes = casos.stream().map(c -> Map.of("nome", c.talhao(), "area", c.areaHa().toPlainString()))
@@ -32,6 +32,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
             case "soja" -> "Soja no talhão Norte";
             case "sucessao" -> "Soja e milho em sucessão";
             case "talhoes" -> "Soja em dois talhões";
+            case "fazenda" -> "Soja e milho em três talhões";
             default -> throw new IllegalArgumentException(nome);
         };
         var f = prepararTerritorial(talhoes, "2023-07-01", "2024-06-30", titulo);
@@ -194,7 +195,10 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var repetido = new HashMap<>(pedido); repetido.put("escopo", "CULTURA"); repetido.put("selecao", "maize");
         assertThat(postResponse(exportPath(f), f.token, repetido).getStatusCode().value()).isEqualTo(409);
         var recorte = new HashMap<>(pedido(f)); recorte.put("escopo", "CULTURA"); recorte.put("selecao", "maize");
-        assertThat(postOk(exportPath(f), f.token, recorte).path("escopo").asText()).isEqualTo("CULTURA");
+        var porCultura = postOk(exportPath(f), f.token, recorte);
+        assertThat(porCultura.path("escopo").asText()).isEqualTo("CULTURA");
+        assertThat(porCultura.path("selecao").asText()).isEqualTo("maize");
+        assertThat(porCultura.path("selecaoNome").asText()).isEqualTo("Milho");
         recorte.put("chaveIdempotente", UUID.randomUUID()); recorte.put("selecao", "outra-cultura");
         assertThat(postResponse(exportPath(f), f.token, recorte).getStatusCode().value()).isEqualTo(422);
     }
@@ -574,5 +578,37 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
                 Map.of("nome", nome, "dataInicial", inicio, "dataFinal", fim, "modoTerritorial", "COM_TALHOES", "talhaoIds", fazenda.path("talhoes").findValuesAsText("id"), "condicaoClimatica", "WARM", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
     }
+    @Test void homologaQueimaEDefensivosAtePdfEIcv() throws Exception {
+        var f = prepararTerritorial(List.of(Map.of("nome", "Norte", "area", "2")),
+                "2026-01-01", "2026-12-31", "Milho com defensivo e queima");
+        String talhao = f.inventario.requiredAt("/revisao/contexto/talhoes/0/id").asText();
+        var ciclo = concluir(f, talhao, "VERAO", doc -> IcvCalcQueimaDefensivos.preencher(doc, talhao));
+        var leitor = objectMapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        JsonNode previa = leitor.readTree(getResponse(f.path + "/previa", f.token).getBody());
+        assertThat(previa.required("bloqueiosPublicacao")).isEmpty();
+        finalizarRevisao(f);
+        JsonNode oficial = leitor.readTree(getResponse(f.path + "/resultado-finalizado", f.token).getBody());
+        var registro = postOk(exportPath(f), f.token, pedido(f));
+        var pdf = download(f.token, registro, "PDF").getBody();
+        var icv = download(f.token, registro, "ICV").getBody();
+        assertThat(hash(pdf)).isEqualTo(registro.requiredAt("/arquivos/PDF/sha256").asText());
+        assertThat(hash(icv)).isEqualTo(registro.requiredAt("/arquivos/ICV/sha256").asText());
+        var arquivos = unzip(icv);
+        JsonNode snapshot = leitor.readTree(arquivos.get("snapshot.json"));
+        JsonNode manifesto = leitor.readTree(arquivos.get("manifest.json"));
+        assertThat(hash(arquivos.get("snapshot.json"))).isEqualTo(manifesto.required("snapshotSha256").asText());
+        assertThat(snapshot.requiredAt("/ciclos/0/id")).isEqualTo(ciclo.required("id"));
+        IcvCalcInventario.mesmoConteudo("Contribuições", previa.required("contribuicoes"), oficial.requiredAt("/resultados/contribuicoes"));
+        IcvCalcInventario.mesmoConteudo("Contribuições", previa.required("contribuicoes"), snapshot.required("contribuicoes"));
+        IcvCalcInventario.mesmoConteudo("Totais", previa.required("subtotalValidado"), snapshot.required("consolidado"));
+        if (Boolean.getBoolean("icv.evidencias")) {
+            var pasta = Files.createDirectories(Path.of("../.scratch/icv-integrado/queima-defensivos"));
+            Files.write(pasta.resolve("relatorio.pdf"), pdf);
+            Files.write(pasta.resolve("inventario.zip"), icv);
+        }
+        assertAll(() -> IcvCalcQueimaDefensivos.conferir(snapshot),
+                () -> ConferenciaEntregasIcv.conferir(snapshot, manifesto, arquivos.get("fluxos.csv"), pdf));
+    }
+
     private record Fixture(String token, String path, JsonNode inventario) { }
 }

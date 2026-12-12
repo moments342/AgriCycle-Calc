@@ -65,6 +65,8 @@ O schema 5 acrescenta `contextoCarbono` para fração de carbono com fonte e tax
 
 ## Verificar
 
+A [homologação integrada](docs/implementacao/homologacao-integrada.md) percorre o cadastro, os cálculos e as exportações com Chrome e PostgreSQL temporário. Inclui o confronto dos arquivos baixados com a prévia e os perfis da ICVCalc. Para repetir a jornada completa, use `-Homologacao` no script de integridade e execute `EntregasNavegadorIT` em seguida.
+
 A [validação dos motores contra a ICVCalc](docs/validacao-icvcalc/README.md) reúne os resultados por motor, as diferenças metodológicas e as instruções para repetir os testes em Java e o recálculo no Excel.
 
 A [verificação de integridade dos inventários](docs/implementacao/integridade-inventarios.md) cobre a correção de doses, a preservação da revisão oficial e dos arquivos históricos e a recuperação do salvamento entre duas abas. Para executar esses percursos no Chrome com um PostgreSQL temporário no Windows, rode `./scripts/test-integridade-postgres.ps1` em `Frontend`.
