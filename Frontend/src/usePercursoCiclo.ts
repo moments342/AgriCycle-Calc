@@ -26,8 +26,9 @@ export function secaoDisponivel(secao: string, documento: DocumentoAgricola) {
 }
 
 /** Coordena o percurso sem misturar o Documento agrícola com o Ponto de retomada. */
-export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, inicioConsulta, onConcluido, onSecao }: OpcoesPercurso) {
-  const rascunho = useRascunhoCiclo(token, inicial, somenteLeitura);
+export function usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, comTalhoes, inicioConsulta, onConcluido, onSecao }: OpcoesPercurso) {
+  const rascunho = useRascunhoCiclo(token, inicial, leituraInicial);
+  const { somenteLeitura } = rascunho;
   const [secao, setSecao] = useState(() => secaoDisponivel(inicioConsulta ?? inicial.pontoRetomada.subsecao, rascunho.documento));
   const secaoAtual = useRef(secao);
   const ponto = useRef(inicial.pontoRetomada), pontoExecutando = useRef<Promise<void> | null>(null);
@@ -61,9 +62,10 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
   const retomadaPendente = () => !somenteLeitura && ponto.current.subsecao !== secaoAtual.current;
 
   async function guardarSaida() {
+    await pontoExecutando.current;
+    // Os campos continuam editáveis enquanto o servidor confirma a seção.
     if (pendente.current) return false;
     const salvo = await rascunho.salvar();
-    await pontoExecutando.current;
     if (retomadaPendente()) {
       setErroRetomada("Ainda não confirmamos onde você parou. Use Confirmar seção atual antes de sair para conseguir retomar daqui.");
       return false;
@@ -153,6 +155,8 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
     try {
       if (!await rascunho.salvar()) return;
       const ciclo = rascunho.confirmadoAtual(), revisao = await ciclosApi.listar(token, ciclo.revisaoId);
+      if (!rascunho.aindaConfirmado(ciclo))
+        throw new Error("Você alterou os dados durante a consulta. Confira os campos e use Concluir Ciclo novamente.");
       const servidor = revisao.ciclos.find(c => c.id === ciclo.id);
       if (!servidor || servidor.versao !== ciclo.versao || servidor.estado !== "RASCUNHO")
         throw new Error("O Ciclo mudou desde que você abriu esta tela. Volte à lista, reabra o preenchimento e confira os dados antes de concluir.");
@@ -178,10 +182,10 @@ export function usePercursoCiclo({ token, inicial, somenteLeitura, comTalhoes, i
   }
 
   return {
-    documento: rascunho.documento, confirmado: rascunho.confirmado, documentoConfirmado: rascunho.documentoConfirmado, alterar,
+    documento: rascunho.documento, confirmado: rascunho.confirmado, documentoConfirmado: rascunho.documentoConfirmado, somenteLeitura, alterar,
     rascunho: { estado: rascunho.estado, erro: rascunho.erro, conflito: rascunho.conflito, servidor: rascunho.servidor,
       comparar: rascunho.comparar, reconciliar: rascunho.reconciliar, tentarSalvar: () => rascunho.salvar(true) },
-    secao, navegar, avancar, guardarSaida, erroRetomada, confirmarSecao, conclusaoPendente,
+    secao, navegar, avancar, guardarSaida, erroRetomada: somenteLeitura ? "" : erroRetomada, confirmarSecao, conclusaoPendente,
     copia: { destinos, destinoId, selecionarDestino: setDestinoId, mensagem: mensagemCopia, ocupada: copiando, preparar: prepararCopia, confirmar: copiar },
     conclusao: { aberto, ocupado, erro: erroConclusao, erroValidacao, conflito: conflitoConclusao, ciclo: preparado?.ciclo,
       revisaoVersao: preparado?.comando.revisaoVersaoEsperada, acionador: acionadorConclusao,

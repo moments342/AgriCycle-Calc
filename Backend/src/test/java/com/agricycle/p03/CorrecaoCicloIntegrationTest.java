@@ -113,6 +113,45 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void amoniaDesatualizadaRetiraTambemNo2EN2oAteORecalculo() throws Exception {
+        var caso = preparar();
+        var antes = getOk(caso.previa(), caso.token());
+        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        // Apenas a avaliação fornecedora está obsoleta. Os consumidores ainda têm assinaturas válidas.
+        ObjectNode amonia = resultadoDoMotor(lote.path("avaliacoes"), "AMONIA").deepCopy();
+        ((ObjectNode) amonia.path("assinatura")).put("versaoAdaptador", "ciclo-amonia-anterior");
+        banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'AMONIA'",
+                amonia.toString(), UUID.fromString(lote.path("id").asText()));
+
+        var previa = getOk(caso.previa(), caso.token());
+        var requisitos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        var afetados = Set.of("AMONIA", "NO2", "N2O_AR");
+        for (String nome : afetados) {
+            assertThat(motor(previa, nome).path("situacao").asText()).as(nome).isEqualTo("DESATUALIZADO");
+            assertThat(motor(previa, nome).hasNonNull("snapshotAtual")).as(nome).isFalse();
+            assertThat(motor(previa, nome).path("ultimoSucessoConhecido")).as(nome).isEqualTo(motor(antes, nome).path("snapshotAtual"));
+            assertThat(resultadoDoMotor(requisitos, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("DESATUALIZADO");
+        }
+        assertThat(previa.path("contribuicoes")).noneMatch(c -> afetados.contains(c.path("motor").asText()));
+        assertThat(previa.path("bloqueiosPublicacao")).anyMatch(b -> "MOTORES_DESATUALIZADOS".equals(b.asText()));
+        assertThat(motor(previa, "NITRATE_LEACHING")).isEqualTo(motor(antes, "NITRATE_LEACHING"));
+        String revisao = caso.previa().replace("/previa", "");
+        var prontidao = getOk(revisao + "/prontidao", caso.token());
+        assertThat(prontidao.path("motivosPublicacao")).anyMatch(b -> "MOTORES_DESATUALIZADOS".equals(b.asText()));
+        assertThat(postResponse(revisao + "/finalizacao", caso.token(), Map.of("versaoEsperada", prontidao.required("revisaoVersao").asLong(),
+                "versoesCiclos", prontidao.required("versoesCiclos"), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+
+        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
+        var depois = getOk(caso.previa(), caso.token());
+        for (String nome : afetados) {
+            assertThat(motor(depois, nome).path("situacao").asText()).as(nome).isEqualTo("ATUAL");
+            assertThat(motor(depois, nome).at("/snapshotAtual/id")).as(nome).isNotEqualTo(motor(antes, nome).at("/snapshotAtual/id"));
+        }
+        assertThat(motor(depois, "NITRATE_LEACHING").path("snapshotAtual")).isEqualTo(motor(antes, "NITRATE_LEACHING").path("snapshotAtual"));
+        conferirDependenciasAtuais(depois);
+    }
+
+    @Test
     void rejeitaRecalculoSemMotorElegivel() throws Exception {
         var caso = preparar();
         // Avaliações de não aplicabilidade sem invocação são parte do estado persistente da revisão.
@@ -230,19 +269,51 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     void correcaoDaDoseReexecutaConsumidoresEPreservaCarbonoIndependente() throws Exception {
         var caso = preparar();
         var antes = getOk(caso.previa(), caso.token());
+        var loteOriginal = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         var carbono = motor(antes, "CARBON_UPTAKE").path("snapshotAtual");
         postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         ((ObjectNode) documento.path("etapas").get(0).path("entradas").get(0).path("quantidade")).put("valor", "200");
         putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
+
+        var afetados = List.of("AMONIA", "NO2", "NITRATE_LEACHING", "N2O_AR", "CO2_FOSSIL");
+        var requisitos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String nome : afetados)
+            assertThat(resultadoDoMotor(requisitos, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("DESATUALIZADO");
+        // A dose também afeta a avaliação de metais, ainda pendente por falta dos dados de erosão.
+        assertThat(resultadoDoMotor(requisitos, "METAIS_PESADOS").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(resultadoDoMotor(requisitos, "CARBON_UPTAKE").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        var emEdicao = getOk(caso.previa(), caso.token());
+        assertThat(emEdicao.path("contribuicoes")).isEmpty();
+        assertThat(emEdicao.path("subtotalValidado")).isEmpty();
+        assertThat(emEdicao.path("bloqueiosPublicacao")).anyMatch(b -> "MOTORES_DESATUALIZADOS".equals(b.asText()));
+
         postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "CARBON_UPTAKE").path("snapshotAtual")).isEqualTo(carbono);
-        assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "AMONIA").path("snapshotAtual").path("id"));
+        for (String nome : afetados) {
+            var idAtual = motor(depois, nome).at("/snapshotAtual/id");
+            assertThat(motor(depois, nome).path("situacao").asText()).as(nome).isEqualTo("ATUAL");
+            assertThat(idAtual).as(nome).isNotEqualTo(motor(antes, nome).at("/snapshotAtual/id"));
+            assertThat(resultadoDoMotor(depois.path("contribuicoes"), nome).path("snapshotId")).as(nome).isEqualTo(idAtual);
+        }
+        assertThat(resultadoDoMotor(antes.path("contribuicoes"), "AMONIA").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("18.9");
+        assertThat(resultadoDoMotor(depois.path("contribuicoes"), "AMONIA").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("37.8");
+        assertThat(resultadoDoMotor(depois.path("contribuicoes"), "CO2_FOSSIL").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("293.333333");
         assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.900000");
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(historico.get(0)).isEqualTo(loteOriginal);
         assertThat(historico.get(1).path("snapshots")).noneSatisfy(s -> assertThat(s.path("motor").asText()).isEqualTo("OPERACOES_AGRICOLAS"));
-        assertThat(motor(depois, "NO2").path("dependencias").get(0).path("snapshotId")).isEqualTo(motor(depois, "AMONIA").path("snapshotAtual").path("id"));
+        conferirDependenciasAtuais(depois);
+    }
+
+    private void conferirDependenciasAtuais(JsonNode previa) {
+        for (String consumidor : List.of("NO2", "N2O_AR")) {
+            assertThat(resultadoDoMotor(motor(previa, consumidor).path("dependencias"), "AMONIA").path("snapshotId"))
+                    .as(consumidor).isEqualTo(motor(previa, "AMONIA").at("/snapshotAtual/id"));
+        }
+        assertThat(resultadoDoMotor(motor(previa, "N2O_AR").path("dependencias"), "NITRATE_LEACHING").path("snapshotId"))
+                .isEqualTo(motor(previa, "NITRATE_LEACHING").at("/snapshotAtual/id"));
     }
 
     @Test

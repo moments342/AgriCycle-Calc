@@ -179,16 +179,16 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   </section>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto }: {
+function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto }: {
   token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onVoltar: () => void; onConcluido: () => void;
 }) {
   const formatarDecimal = useDecimalDoInventario();
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const comTalhoes = inventario.revisao.modoTerritorial === "COM_TALHOES";
-  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura, inicioConsulta: inicioConsulta ?? inicial.pontoRetomada.subsecao, onConcluido,
+  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, inicioConsulta: inicioConsulta ?? inicial.pontoRetomada.subsecao, onConcluido,
     onSecao: secao => atualizarRota({ secao, consulta: undefined }),
     comTalhoes });
-  const { documento, confirmado, documentoConfirmado, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
+  const { documento, confirmado, documentoConfirmado, somenteLeitura, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
   const [criandoEtapa, setCriandoEtapa] = useState(!documento.safra && !documento.etapas.length);
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
@@ -308,7 +308,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
   }
   function alternarInsumo(id: string, aberta: boolean) { setAbertas(atuais => atuais[id] === aberta ? atuais : { ...atuais, [id]: aberta }); }
   return <ContextoLeituraAgricola.Provider value={somenteLeitura}><ExpansaoInsumos.Provider value={{ abertas, alternar: alternarInsumo }}><section ref={editor} className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
-    <header className="mt-cycle-head"><div className="mt-cycle-identity"><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><div className="mt-cycle-meta"><small>Ciclo {inicial.numero} · {estadosCiclo[inicial.estado]}</small></div></div>
+    <header className="mt-cycle-head"><div className="mt-cycle-identity"><h2>{documento.nome || "Novo Ciclo produtivo"}</h2><div className="mt-cycle-meta"><small>Ciclo {inicial.numero} · {estadosCiclo[confirmado.estado]}</small></div></div>
       <div className="mt-actions"><button ref={botaoConsulta} disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>{retornoConsulta && !consultaAberta ? "Voltar a Cálculos deste Ciclo" : "Cálculos deste Ciclo"}</button>
         <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></div></header>
     <div className="mt-cycle-savebar" aria-label="Salvamento e navegação do Ciclo" role="region">
@@ -320,9 +320,13 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura, guardarSaida,
     {rascunho.erro && <div ref={avisoSalvamento} tabIndex={-1} className="mt-error" role="alert"><p>{rascunho.erro}</p>{rascunho.conflito
       ? <button onClick={() => void rascunho.comparar()}>Comparar com o servidor</button>
       : <button onClick={() => void rascunho.tentarSalvar()}>Tentar salvar novamente</button>}</div>}
-    {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3><p>Confira as duas versões. Se você escolher os campos desta tela, eles substituirão os dados salvos mostrados abaixo.</p>
+    {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3>
+      {rascunho.servidor.estado === "RASCUNHO"
+        ? <p>Confira as duas versões. Se você escolher os campos desta tela, eles substituirão os dados salvos mostrados abaixo.</p>
+        : <p>O Ciclo foi {rascunho.servidor.estado === "CONCLUIDO" ? "concluído" : "descartado"} e agora só permite consulta. Seus campos continuam nesta tela. Copie o que quiser preservar antes de descartá-los.</p>}
       <div className="mt-cycle-comparison"><ResumoDocumento nivel={4} titulo="Nesta tela" documento={documento} inventario={inventario} /><ResumoDocumento nivel={4} titulo="No servidor" documento={rascunho.servidor.documento} inventario={inventario} /></div>
-      <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>Usar dados do servidor</button><button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button></div></section>}
+      <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>{rascunho.servidor.estado === "RASCUNHO" ? "Usar dados do servidor" : "Descartar meus campos e consultar os dados do servidor"}</button>
+        {rascunho.servidor.estado === "RASCUNHO" && <button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button>}</div></section>}
     {erroRetomada && <div ref={avisoRetomada} tabIndex={-1} role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={() => void fluxo.confirmarSecao()}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} inventario={inventario} /></section>}
     <CalculosDoCiclo ciclo={confirmado} consulta={consultaRequisitos} contexto={contexto} aberto={consultaAberta} somenteLeitura={somenteLeitura}

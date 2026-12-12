@@ -46,9 +46,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var resposta = getResponse(f.path + "/previa", f.token);
         assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode previa = leitor.readTree(resposta.getBody());
-        var pronta = getOk(f.path + "/prontidao", f.token);
-        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.required("revisaoVersao").asLong(),
-                "versoesCiclos", pronta.required("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        finalizarRevisao(f);
         var exportacao = postOk(exportPath(f), f.token, pedido(f));
         var icv = download(f.token, exportacao, "ICV").getBody();
         var pdf = download(f.token, exportacao, "PDF").getBody();
@@ -136,7 +134,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(csv).contains("snapshot_sha256", "17.82", "8.910000000000", "0.002970000000", "REMOCAO_DO_AR", "FLUXO_REFERENCIA");
         assertThat(csv).doesNotContain("[Select]", "NaN", "Infinity");
         assertThat(new String(arquivos.get("declaracoes.csv"), StandardCharsets.UTF_8).lines()).hasSize(1);
-        // Mudar cadastro e abrir uma correção não reconstrói exportações anteriores.
+        // Abrir uma correção permite novas entregas da oficial enquanto a cópia estiver em rascunho.
         var path = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
         var inventario = getOk(path, f.token);
         postOk(path + "/revisoes", f.token, Map.of("versaoEsperada", inventario.path("versao").asLong(), "origemRevisaoId", f.inventario.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
@@ -333,6 +331,75 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
             assertThat(postResponse(exportPath(f), f.token, invalido).getStatusCode().value()).isEqualTo(422);
         }
     }
+    @Test void correcaoDeDoseAposEdicaoDoTalhaoPreservaOficialPdfEIcv() throws Exception {
+        var soja = IcvCalcInventario.cenarios("soja").getFirst();
+        var f = prepararTerritorial(List.of(Map.of("nome", soja.talhao(), "area", soja.areaHa().toPlainString())),
+                "2023-07-01", "2024-06-30", "Soja no talhão Norte");
+        String inventario = "/api/trabalho/inventarios/" + f.inventario.required("id").asText();
+        String fazenda = "/api/trabalho/fazendas/" + f.inventario.required("fazendaId").asText();
+        String talhao = f.inventario.requiredAt("/revisao/contexto/talhoes/0/id").asText();
+        var original = concluir(f, talhao, soja.estacao(), soja::preencher);
+        var oficial = finalizarRevisao(f);
+        var primeira = exportarSoja(f, "30", "5.346");
+
+        // O cadastro passa a 4 ha. As duas revisões devem conservar os 2 ha originais.
+        var cadastro = getOk(fazenda, f.token);
+        var alterado = putOk(fazenda + "/talhoes/" + talhao, f.token, Map.of("nome", "Norte ampliado", "area", "4",
+                "versaoFazenda", cadastro.required("versao").asLong(), "versaoEsperada", cadastro.requiredAt("/talhoes/0/versao").asLong(),
+                "chaveIdempotente", UUID.randomUUID()));
+        assertThat(alterado.requiredAt("/talhoes/0/nome").asText()).isEqualTo("Norte ampliado");
+        assertThat(new java.math.BigDecimal(alterado.requiredAt("/talhoes/0/area").asText())).isEqualByComparingTo("4");
+        assertThat(getOk(inventario + "/resultado-oficial", f.token)).isEqualTo(oficial);
+        conferirDownloads(f.token, primeira);
+
+        var nova = postOk(inventario + "/revisoes", f.token, Map.of(
+                "versaoEsperada", getOk(inventario, f.token).required("versao").asLong(),
+                "origemRevisaoId", oficial.requiredAt("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(nova.requiredAt("/revisao/contexto")).isEqualTo(oficial.requiredAt("/revisao/contexto"));
+        var f2 = new Fixture(f.token, "/api/trabalho/revisoes/" + nova.requiredAt("/revisao/id").asText(), nova);
+        var copia = getOk(f2.path + "/ciclos", f.token).requiredAt("/ciclos/0");
+        assertThat(copia.required("origemId")).isEqualTo(original.required("id"));
+        String caminho = "/api/trabalho/ciclos/" + copia.required("id").asText();
+        ObjectNode documento = copia.required("documento").deepCopy();
+        documento.withObject("/etapas/0/recortes/0/entradas/0/quantidade").put("valor", "60");
+        var salvo = putOk(caminho + "/documento", f.token, Map.of("documento", documento,
+                "versaoEsperada", copia.required("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
+        postOk(caminho + "/conclusao", f.token, Map.of("versaoEsperada", salvo.required("versao").asLong(),
+                "revisaoVersaoEsperada", getOk(f2.path, f.token).required("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(inventario + "/resultado-oficial", f.token)).isEqualTo(oficial);
+
+        var corrigida = finalizarRevisao(f2);
+        var segunda = exportarSoja(f2, "60", "10.692");
+        assertThat(segunda.registro.required("snapshotSha256")).isNotEqualTo(primeira.registro.required("snapshotSha256"));
+        assertThat(getOk(inventario + "/resultado-oficial", f.token)).isEqualTo(corrigida);
+        assertThat(getOk(f.path + "/resultado-finalizado", f.token)).isEqualTo(oficial);
+        conferirDownloads(f.token, primeira);
+    }
+
+    private record Entrega(JsonNode registro, byte[] pdf, byte[] icv) {}
+
+    private void conferirDownloads(String token, Entrega entrega) {
+        assertThat(download(token, entrega.registro, "PDF").getBody()).isEqualTo(entrega.pdf);
+        assertThat(download(token, entrega.registro, "ICV").getBody()).isEqualTo(entrega.icv);
+    }
+
+    private Entrega exportarSoja(Fixture f, String dose, String massaNh3) throws Exception {
+        var registro = postOk(exportPath(f), f.token, pedido(f));
+        var icv = download(f.token, registro, "ICV").getBody();
+        var pdf = download(f.token, registro, "PDF").getBody();
+        var arquivos = unzip(icv);
+        var leitor = objectMapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        JsonNode snapshot = leitor.readTree(arquivos.get("snapshot.json"));
+        assertThat(snapshot.requiredAt("/revisao/id")).isEqualTo(f.inventario.requiredAt("/revisao/id"));
+        assertThat(snapshot.requiredAt("/revisao/contexto/talhoes/0/nome").asText()).isEqualTo("Norte");
+        assertThat(snapshot.requiredAt("/ciclos/0/documento/etapas/0/recortes/0/entradas/0/quantidade/valor").asText()).isEqualTo(dose);
+        var amonia = resultadoDoMotor(snapshot.required("contribuicoes"), "AMONIA");
+        assertThat(amonia.required("areaAtividadeHa").decimalValue()).isEqualByComparingTo("2");
+        assertThat(amonia.required("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo(massaNh3);
+        ConferenciaEntregasIcv.conferir(snapshot, leitor.readTree(arquivos.get("manifest.json")), arquivos.get("fluxos.csv"), pdf);
+        return new Entrega(registro, pdf, icv);
+    }
+
     @Test void revisaoHistoricaMantemDownloadsSemOferecerNovaGeracao() throws Exception {
         var f = pronta(); var antiga = postOk(exportPath(f), f.token, pedido(f));
         String inventarioPath = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
@@ -359,8 +426,12 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         preparacao = salvar(f, preparacao.path("revisaoVersao").asLong(), metadadosCompletos());
         assertThat(preparacao.path("campos")).noneMatch(c -> "qualidade".equals(c.path("grupo").asText()) || "metodoQualidadeDados".equals(c.path("codigo").asText()));
         assertThat(preparacao.path("preparacaoCompleta").asBoolean()).isTrue();
+        finalizarRevisao(f);
+    }
+    private JsonNode finalizarRevisao(Fixture f) throws Exception {
         var pronta = getOk(f.path + "/prontidao", f.token);
-        postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
+        return postOk(f.path + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.required("revisaoVersao").asLong(),
+                "versoesCiclos", pronta.required("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
     }
     private Map<String, Object> pedido(Fixture f) throws Exception {
         var prep = getOk(f.path + "/exportacoes/preparacao", f.token);

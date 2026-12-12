@@ -67,6 +67,8 @@ O schema 5 acrescenta `contextoCarbono` para fração de carbono com fonte e tax
 
 A [validação dos motores contra a ICVCalc](docs/validacao-icvcalc/README.md) reúne os resultados por motor, as diferenças metodológicas e as instruções para repetir os testes em Java e o recálculo no Excel.
 
+A [verificação de integridade dos inventários](docs/implementacao/integridade-inventarios.md) cobre a correção de doses, a preservação da revisão oficial e dos arquivos históricos e a recuperação do salvamento entre duas abas. Para executar esses percursos no Chrome com um PostgreSQL temporário no Windows, rode `./scripts/test-integridade-postgres.ps1` em `Frontend`.
+
 ```powershell
 cd Backend
 mvn test
@@ -79,4 +81,4 @@ npm run build
 npm run test:e2e
 ```
 
-O E2E usa Chrome instalado, inicia Vite na porta 15173 e backend na porta 18081, com H2 em memória e contas descartáveis. Não usa a base PostgreSQL de desenvolvimento. `AGRICYCLE_MAVEN` permite indicar o executável Maven; o iniciador também procura distribuições no cache de Maven Wrapper. As portas devem estar livres. Screenshots e traces de falha ficam em `Frontend/test-results/` e não são versionados.
+Por padrão, `npm run test:e2e` usa Chrome instalado, inicia Vite na porta 15173 e backend na porta 18081, com H2 em memória e contas descartáveis. Não usa a base PostgreSQL de desenvolvimento. `AGRICYCLE_MAVEN` permite indicar o executável Maven e o iniciador também procura distribuições no cache de Maven Wrapper. As portas devem estar livres. Screenshots e traces de falha ficam em `Frontend/test-results/` e não são versionados.

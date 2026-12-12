@@ -23,17 +23,33 @@ class LeituraResultadosCiclo {
 
     Orientacao paraOrientacao(UUID cicloId, String estadoCiclo, JsonNode documento, InventariosService.Revisao revisao) {
         var avaliacoes = ultimasAvaliacoes(cicloId);
+        var desatualizados = desatualizados(avaliacoes, documento, revisao, Map.of());
         Map<String, String> situacoes = new HashMap<>();
         for (String motor : MotorCiclo.codigos()) {
             var avaliacao = avaliacoes.get(motor);
             String situacao = avaliacao == null ? "NAO_CALCULADO" : avaliacao.path("situacao").asText();
-            if (avaliacao != null && "RASCUNHO".equals(revisao.estado())
-                    && !atualidade.corresponde(avaliacao, motor, documento, revisao.contexto()))
-                situacao = "DESATUALIZADO";
+            if (avaliacao != null && desatualizados.contains(motor)) situacao = "DESATUALIZADO";
             situacoes.put(motor, situacao);
         }
         // A orientação das dependências ainda precisa do erro original, mesmo quando a situação exibida mudou.
         return new Orientacao(situacoes, avaliacoes);
+    }
+
+    private Set<String> desatualizados(Map<String, JsonNode> avaliacoes, JsonNode documento,
+                                      InventariosService.Revisao revisao, Map<String, JsonNode> snapshotsPrevia) {
+        if (!"RASCUNHO".equals(revisao.estado())) return Set.of();
+        Set<String> afetados = new HashSet<>();
+        for (String motor : MotorCiclo.codigos()) {
+            var avaliacao = avaliacoes.get(motor);
+            var snapshot = snapshotsPrevia.get(motor);
+            // Compatibilidade exclusiva da prévia. Orientação e reúso continuam exigindo assinatura.
+            if (snapshot != null && !avaliacao.has("assinatura")
+                    && documentoAtivo(documento).equals(documentoAtivo(snapshot.path("documento")))
+                    && revisao.contexto().equals(snapshot.path("contextoRevisao"))) continue;
+            if (!atualidade.corresponde(avaliacao, motor, documento, revisao.contexto())) afetados.add(motor);
+        }
+        // Uma assinatura própria válida não substitui a avaliação ausente ou obsoleta de um fornecedor.
+        return atualidade.fecharDependentes(afetados);
     }
 
     Reuso paraReuso(UUID cicloId, JsonNode documento, JsonNode contexto) {
@@ -67,25 +83,21 @@ class LeituraResultadosCiclo {
                 var avaliacao = ler(rs.getString(1));
                 avaliacoes.put(avaliacao.path("motor").asText(), avaliacao);
             }, UUID.fromString(lote.path("id").asText()));
-            for (var entry : avaliacoes.entrySet()) {
-                if (!MotorCiclo.codigos().contains(entry.getKey())) continue;
-                var avaliacao = entry.getValue();
-                var id = snapshotId(avaliacao);
-                var snapshot = snapshot(id);
-                boolean atual = !"RASCUNHO".equals(revisao.estado()) || atualidade.corresponde(avaliacao, entry.getKey(), documento, revisao.contexto());
-                // Compatibilidade exclusiva da prévia: orientação e reúso continuam exigindo assinatura.
-                if ("RASCUNHO".equals(revisao.estado()) && !avaliacao.has("assinatura") && snapshot != null)
-                    atual = documentoAtivo(documento).equals(documentoAtivo(snapshot.path("documento"))) && revisao.contexto().equals(snapshot.path("contextoRevisao"));
-                if (!atual) {
+            for (String motor : MotorCiclo.codigos()) {
+                var snapshot = snapshot(snapshotId(avaliacoes.get(motor)));
+                if (snapshot != null) snapshots.put(motor, snapshot);
+            }
+            var desatualizados = desatualizados(avaliacoes, documento, revisao, snapshots);
+            for (String motor : MotorCiclo.codigos()) {
+                var avaliacao = avaliacoes.get(motor);
+                if (avaliacao == null) continue;
+                if (desatualizados.contains(motor)) {
+                    snapshots.remove(motor);
                     ObjectNode exibida = avaliacao.deepCopy();
-                    exibida.put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto ou versão obrigatória mudaram. Recalcule o Ciclo.");
-                    entry.setValue(exibida);
-                    continue;
-                }
-                if (snapshot != null) {
-                    snapshots.put(entry.getKey(), snapshot);
-                    if ("ATUAL".equals(avaliacao.path("situacao").asText()))
-                        contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (rs, n) -> ler(rs.getString(1)), id));
+                    exibida.put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto, dependências ou versão obrigatória mudaram. Recalcule o Ciclo.");
+                    avaliacoes.put(motor, exibida);
+                } else if (snapshots.containsKey(motor) && "ATUAL".equals(avaliacao.path("situacao").asText())) {
+                    contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (rs, n) -> ler(rs.getString(1)), snapshotId(avaliacao)));
                 }
             }
         }

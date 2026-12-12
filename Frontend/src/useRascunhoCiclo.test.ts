@@ -17,10 +17,10 @@ function ciclo(nome = "Milho", versao = 1): Ciclo {
   };
 }
 
-function respostaPendente() {
-  let resolver: (resposta: Ciclo) => void = () => { throw new Error("Resposta não preparada"); };
+function respostaPendente<T = Ciclo>() {
+  let resolver: (resposta: T) => void = () => { throw new Error("Resposta não preparada"); };
   let rejeitar: (erro: Error) => void = () => { throw new Error("Resposta não preparada"); };
-  const promessa = new Promise<Ciclo>((resolve, reject) => { resolver = resolve; rejeitar = reject; });
+  const promessa = new Promise<T>((resolve, reject) => { resolver = resolve; rejeitar = reject; });
   return { promessa, resolver, rejeitar };
 }
 
@@ -47,20 +47,79 @@ afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
 });
 
-it.each(["dataInicial", "dataFinal"] as const)("ao editar %s, o percurso exige reconfirmar o período de metais", campo => {
-  const inicial = ciclo();
-  inicial.documento.metais = { anoReferencia: "2026", baseAnualConfirmada: true };
+function montarPercurso(inicial: Ciclo) {
   let fluxo!: ReturnType<typeof usePercursoCiclo>;
   function Observador() {
     fluxo = usePercursoCiclo({ token: "token", inicial, comTalhoes: false, somenteLeitura: false, onConcluido: vi.fn() });
     return null;
   }
   act(() => { telas.push(create(createElement(Observador))); });
-  act(() => fluxo.alterar({ ...fluxo.documento, nome: "Milho revisado" }));
-  expect(fluxo.documento.metais?.baseAnualConfirmada).toBe(true);
-  act(() => fluxo.alterar({ ...fluxo.documento, [campo]: "2026-02-15" }));
-  expect(fluxo.documento.metais).toEqual({ anoReferencia: "2026", baseAnualConfirmada: false });
+  return () => fluxo;
+}
+
+it.each(["dataInicial", "dataFinal"] as const)("ao editar %s, o percurso exige reconfirmar o período de metais", campo => {
+  const inicial = ciclo();
+  inicial.documento.metais = { anoReferencia: "2026", baseAnualConfirmada: true };
+  const fluxo = montarPercurso(inicial);
+  act(() => fluxo().alterar({ ...fluxo().documento, nome: "Milho revisado" }));
+  expect(fluxo().documento.metais?.baseAnualConfirmada).toBe(true);
+  act(() => fluxo().alterar({ ...fluxo().documento, [campo]: "2026-02-15" }));
+  expect(fluxo().documento.metais).toEqual({ anoReferencia: "2026", baseAnualConfirmada: false });
   expect(inicial.documento.metais.baseAnualConfirmada).toBe(true);
+});
+
+it("não sai do editor se perder a resposta de uma edição feita enquanto a retomada era gravada", async () => {
+  const inicial = ciclo(), fluxo = montarPercurso(inicial), ponto = respostaPendente<Ciclo["pontoRetomada"]>();
+  vi.spyOn(ciclosApi, "retomar").mockReturnValue(ponto.promessa);
+  const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new Error("Sem resposta"));
+  await act(async () => { void fluxo().navegar("ETAPAS"); });
+  let saida!: Promise<boolean>;
+  await act(async () => { saida = fluxo().guardarSaida(); });
+  act(() => fluxo().alterar({ ...inicial.documento, dataFinal: "2026-07-01" }));
+  await act(async () => {
+    ponto.resolver({ subsecao: "ETAPAS", versao: 2 });
+    expect(await saida).toBe(false);
+  });
+  expect(salvar).toHaveBeenCalledTimes(1);
+  expect(fluxo().documentoConfirmado).toBe(false);
+  expect(fluxo().rascunho.erro).not.toBe("");
+});
+
+it("não oferece conclusão da versão anterior se o usuário editar durante a consulta da revisão", async () => {
+  const inicial = ciclo(), fluxo = montarPercurso(inicial);
+  const revisao = respostaPendente<Awaited<ReturnType<typeof ciclosApi.listar>>>();
+  vi.spyOn(ciclosApi, "listar").mockReturnValue(revisao.promessa);
+  await act(async () => { void fluxo().conclusao.preparar({} as HTMLElement); });
+  act(() => fluxo().alterar({ ...inicial.documento, dataFinal: "2026-07-01" }));
+  await act(async () => { revisao.resolver({ revisaoVersao: 1, ciclos: [inicial] }); });
+  expect(fluxo().conclusao.aberto).toBe(false);
+  expect(fluxo().conclusao.erro).not.toBe("");
+  expect(fluxo().documentoConfirmado).toBe(false);
+});
+
+it.each(["CONCLUIDO", "DESCARTADO"] as const)("preserva os campos quando outra aba deixa o Ciclo %s", async estado => {
+  const inicial = ciclo(), fluxo = montarPercurso(inicial);
+  const local = { ...inicial.documento, dataFinal: "2026-07-01" };
+  const servidor = { ...inicial, estado, versao: 2 };
+  const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValue(new ErroTrabalho(409, "Ciclo somente para consulta"));
+  vi.spyOn(ciclosApi, "obter").mockResolvedValue(servidor);
+  const retomar = vi.spyOn(ciclosApi, "retomar");
+  act(() => fluxo().alterar(local));
+  await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+  await act(async () => { await fluxo().rascunho.comparar(); });
+  await act(async () => { await fluxo().rascunho.reconciliar(true); });
+  expect(salvar).toHaveBeenCalledTimes(1);
+  expect(fluxo().documento).toEqual(local);
+  expect(fluxo().documentoConfirmado).toBe(false);
+  expect(fluxo().rascunho.servidor).toEqual(servidor);
+  await act(async () => { expect(await fluxo().guardarSaida()).toBe(false); });
+  await act(async () => { await fluxo().rascunho.reconciliar(false); });
+  expect(fluxo().somenteLeitura).toBe(true);
+  act(() => fluxo().alterar(local));
+  await act(async () => { await fluxo().navegar("ETAPAS"); expect(await fluxo().guardarSaida()).toBe(true); });
+  expect(fluxo().documento).toEqual(servidor.documento);
+  expect(retomar).not.toHaveBeenCalled();
+  expect(salvar).toHaveBeenCalledTimes(1);
 });
 
 describe("confirmação do Rascunho do Ciclo", () => {
@@ -135,6 +194,7 @@ describe("confirmação do Rascunho do Ciclo", () => {
     const inicial = ciclo(), r = montar(inicial), documento = { ...inicial.documento, nome: "Recibo perdido" };
     const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new Error("Resposta perdida"))
       .mockResolvedValueOnce({ ...inicial, documento, versao: 2 }).mockResolvedValueOnce({ ...inicial, versao: 3 });
+    vi.spyOn(ciclosApi, "obter").mockResolvedValue({ ...inicial, documento, versao: 2 });
     r.alterar(documento);
     await act(async () => { expect(await r.atual().salvar()).toBe(false); });
     r.alterar({ ...inicial.documento });
@@ -147,6 +207,78 @@ describe("confirmação do Rascunho do Ciclo", () => {
     expect(salvar.mock.calls[1][2]).toEqual(salvar.mock.calls[0][2]);
     expect(salvar.mock.calls[2][2]).toMatchObject({ documento: inicial.documento, versaoEsperada: 2 });
     expect(salvar.mock.calls[2][2].chaveIdempotente).not.toBe(salvar.mock.calls[0][2].chaveIdempotente);
+    expect(r.atual().documentoConfirmado).toBe(true);
+  });
+
+  it("uma falha ao consultar a versão após o reenvio mantém a chave e a edição posterior", async () => {
+    const inicial = ciclo(), r = montar(inicial);
+    const recibo = { ...inicial, versao: 2, documento: { ...inicial.documento, dataFinal: "2026-07-01" } };
+    const local = { ...recibo.documento, dataFinal: "2026-07-02" };
+    const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new Error("Sem resposta"))
+      .mockResolvedValueOnce(recibo).mockResolvedValueOnce(recibo).mockResolvedValueOnce({ ...inicial, versao: 3, documento: local });
+    vi.spyOn(ciclosApi, "obter").mockRejectedValueOnce(new ErroTrabalho(400, "Falha na consulta")).mockResolvedValueOnce(recibo);
+    r.alterar(recibo.documento);
+    await act(async () => { expect(await r.atual().salvar()).toBe(false); });
+    r.alterar(local);
+    await act(async () => { expect(await r.atual().salvar(true)).toBe(false); });
+    expect(r.atual().documento).toEqual(local);
+    expect(r.atual().documentoConfirmado).toBe(false);
+    await act(async () => { expect(await r.atual().salvar(true)).toBe(true); });
+    const comandos = salvar.mock.calls.map(([, , comando]) => comando);
+    expect(comandos.slice(1, 3)).toEqual([comandos[0], comandos[0]]);
+    expect(comandos[3]).toMatchObject({ documento: local, versaoEsperada: 2 });
+    expect(comandos[3].chaveIdempotente).not.toBe(comandos[0].chaveIdempotente);
+  });
+
+  it.each([false, true])("um recibo recuperado não substitui a alteração de outra aba, edição posterior=%s", async editarDepois => {
+    const inicial = ciclo(), abaA = montar(inicial);
+    const recibo = { ...inicial, versao: 2, documento: { ...inicial.documento, dataFinal: "2026-07-01" } };
+    const abaB = montar(recibo);
+    const outra = { ...inicial, versao: 3, documento: { ...recibo.documento, dataFinal: "2026-07-02" } };
+    const local = editarDepois ? { ...recibo.documento, dataFinal: "2026-07-03" } : recibo.documento;
+    const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new Error("Resposta perdida"))
+      .mockResolvedValueOnce(outra).mockResolvedValueOnce(recibo).mockImplementation(async (_token, _id, comando) => {
+        if (comando.versaoEsperada !== outra.versao) throw new ErroTrabalho(409, "Versão mudou");
+        return { ...outra, versao: 4, documento: comando.documento };
+      });
+    vi.spyOn(ciclosApi, "obter").mockResolvedValue(outra);
+    abaA.alterar(recibo.documento);
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    abaB.alterar(outra.documento);
+    if (editarDepois) abaA.alterar(local);
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(abaB.atual().documentoConfirmado).toBe(true);
+    expect(salvar).toHaveBeenCalledTimes(2);
+    await act(async () => { expect(await abaA.atual().salvar(true)).toBe(false); });
+    expect(salvar.mock.calls[2][2]).toEqual(salvar.mock.calls[0][2]);
+    expect(salvar.mock.calls[1][2].sessaoEdicao).not.toBe(salvar.mock.calls[0][2].sessaoEdicao);
+    expect(abaA.atual().documento).toEqual(local);
+    expect(abaA.atual().conflito).toBe(true);
+    expect(abaA.atual().documentoConfirmado).toBe(false);
+    await act(async () => { expect(await abaA.atual().salvar(true)).toBe(false); });
+    expect(salvar).toHaveBeenCalledTimes(3);
+    await act(async () => { await abaA.atual().comparar(); });
+    expect(abaA.atual().servidor).toEqual(outra);
+    await act(async () => { await abaA.atual().reconciliar(editarDepois); });
+    if (editarDepois) {
+      expect(salvar.mock.calls[3][2]).toMatchObject({ documento: local, versaoEsperada: 3 });
+      expect(salvar.mock.calls[3][2].chaveIdempotente).not.toBe(salvar.mock.calls[0][2].chaveIdempotente);
+    } else expect(salvar).toHaveBeenCalledTimes(3);
+    expect(abaA.atual().documento).toEqual(editarDepois ? local : outra.documento);
+    expect(abaA.atual().documentoConfirmado).toBe(true);
+  });
+
+  it("ignora uma comparação antiga que chega depois de resolver o conflito", async () => {
+    const r = montar(), antiga = respostaPendente(), atual = ciclo("Outra aba", 3);
+    vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new ErroTrabalho(409, "Versão mudou"));
+    vi.spyOn(ciclosApi, "obter").mockReturnValueOnce(antiga.promessa).mockResolvedValueOnce(atual);
+    r.alterar({ ...r.atual().documento, dataFinal: "2026-07-01" });
+    await act(async () => { await r.atual().salvar(); });
+    await act(async () => { void r.atual().comparar(); await r.atual().comparar(); });
+    await act(async () => { await r.atual().reconciliar(false); });
+    await act(async () => { antiga.resolver(ciclo("Versão obsoleta", 2)); });
+    expect(r.atual().servidor).toBeNull();
+    expect(r.atual().documento).toEqual(atual.documento);
     expect(r.atual().documentoConfirmado).toBe(true);
   });
 
