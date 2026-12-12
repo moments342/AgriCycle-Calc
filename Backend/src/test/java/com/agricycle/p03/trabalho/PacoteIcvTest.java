@@ -10,6 +10,7 @@ import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.tuple;
 
 class PacoteIcvTest {
     private final ObjectMapper json = new ObjectMapper();
@@ -23,6 +24,36 @@ class PacoteIcvTest {
         var csv = PacoteIcv.csv(List.of("descricao"), List.of(Map.of("descricao", "São João, \"Milho\"\nSafra 2026")));
         assertThat(new String(csv, StandardCharsets.UTF_8)).isEqualTo("descricao\r\n\"São João, \"\"Milho\"\"\nSafra 2026\"\r\n");
     }
+    @Test void preservaAplicacoesDoMesmoProdutoPorTalhaoSemRatearAEntradaConsolidada() throws Exception {
+        var s = snapshot();
+        var documento = (ObjectNode) s.at("/ciclos/0/documento");
+        documento.set("areasTalhoes", json.readTree("""
+                [{"talhaoId":"norte"},{"talhaoId":"sul"},{"talhaoId":"leste"}]
+                """));
+        documento.set("etapas", json.readTree("""
+                [
+                  {"nome":"Plantio","fonte":{"modo":"CONSOLIDADA"},"declaracao":"INFORMADO","entradas":[
+                    {"id":"a","declaracao":"INFORMADO","produto":"Semente","quantidade":{"valor":"32","unidade":"kg"}}]},
+                  {"nome":"Adubação","fonte":{"modo":"DISTRIBUIDA"},"declaracao":"INFORMADO","entradas":[],"recortes":[
+                    {"talhaoId":"norte","declaracao":"INFORMADO","entradas":[
+                      {"id":"b","declaracao":"INFORMADO","produto":"Urea","quantidade":{"valor":"60.123456","unidade":"kg/ha"}},
+                      {"id":"c","declaracao":"NAO_OCORREU","produto":"Calcário"}]},
+                    {"talhaoId":"sul","declaracao":"INFORMADO","entradas":[
+                      {"id":"d","declaracao":"INFORMADO","produto":"Urea","quantidade":{"valor":"80","unidade":"kg/ha"}}]},
+                    {"talhaoId":"leste","declaracao":"NAO_OCORREU","entradas":[]}]}
+                ]
+                """));
+        var pacote = new PacoteIcv(json);
+        assertThat(pacote.linhas(s, "a".repeat(64))).noneMatch(l -> "ENTRADA_TECNOSFERA".equals(l.get("fluxo_tipo")));
+        s.withArray("modulos").add("INSUMOS");
+        var insumos = pacote.linhas(s, "a".repeat(64)).stream().filter(l -> "ENTRADA_TECNOSFERA".equals(l.get("fluxo_tipo"))).toList();
+        assertThat(insumos).extracting(l -> l.get("fluxo_codigo"), l -> l.get("talhao_id"), l -> l.get("fluxo_nome"),
+                l -> l.get("quantidade_origem"), l -> l.get("unidade_origem")).containsExactly(
+                tuple("a", null, "Semente", "32", "kg"),
+                tuple("b", "norte", "Urea", "60.123456", "kg/ha"),
+                tuple("d", "sul", "Urea", "80", "kg/ha"));
+    }
+
     @Test void residuoHistoricoDeclaradoNaoSeTransformaEmEmissaoCalculada() {
         var snapshot = snapshot();
         var fluxo = (ObjectNode) snapshot.path("contribuicoes").get(0);

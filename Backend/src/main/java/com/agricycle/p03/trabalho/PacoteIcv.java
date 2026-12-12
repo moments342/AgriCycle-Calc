@@ -122,19 +122,23 @@ final class PacoteIcv {
         }
         // O fluxo de produção real de cada Ciclo sempre acompanha o envelope técnico.
         for (var ciclo : s.path("ciclos")) {
-            var linha = comum(s, hash, texto(ciclo, "id"));
+            var base = comum(s, hash, texto(ciclo, "id"));
+            base.put("entrada_sha256", sha256(escrever(ciclo.path("documento"))));
+            var linha = new LinkedHashMap<>(base);
             linha.put("fluxo_tipo", "FLUXO_REFERENCIA"); linha.put("fluxo_codigo", linha.get("fluxo_referencia_codigo"));
             linha.put("fluxo_nome", ciclo.at("/documento/culturaCodigo").asText()); linha.put("direcao", "SAIDA_TECNOSFERA");
             linha.put("quantidade_origem", linha.get("fluxo_referencia_quantidade")); linha.put("unidade_origem", "kg");
             linha.put("base_origem", "CICLO"); linha.put("status_valor", "DECLARADO"); linha.put("origem_dado", "DOCUMENTO_AGRICOLA");
-            linha.put("entrada_sha256", sha256(escrever(ciclo.path("documento")))); linhas.add(linha);
-            if (modulos.contains("INSUMOS")) for (var etapa : ciclo.at("/documento/etapas")) for (var entrada : etapa.path("entradas")) {
-                if (!"INFORMADO".equals(texto(entrada, "declaracao"))) continue;
-                var insumo = comum(s, hash, texto(ciclo, "id"));
+            linhas.add(linha);
+            if (!modulos.contains("INSUMOS")) continue;
+            for (var aplicacao : InsumoDeclarado.doCiclo(ciclo)) {
+                var entrada = aplicacao.entrada();
+                var insumo = new LinkedHashMap<>(base);
+                if (aplicacao.talhaoId() != null) insumo.put("talhao_id", aplicacao.talhaoId());
                 insumo.put("fluxo_tipo", "ENTRADA_TECNOSFERA"); insumo.put("fluxo_codigo", texto(entrada, "id")); insumo.put("fluxo_nome", texto(entrada, "produto"));
                 insumo.put("quantidade_origem", entrada.at("/quantidade/valor").asText()); insumo.put("unidade_origem", entrada.at("/quantidade/unidade").asText());
                 insumo.put("base_origem", "DECLARADA_NO_DOCUMENTO"); insumo.put("direcao", "ENTRADA"); insumo.put("status_valor", "DECLARADO");
-                insumo.put("origem_dado", "DOCUMENTO_AGRICOLA"); insumo.put("entrada_sha256", sha256(escrever(ciclo.path("documento")))); linhas.add(insumo);
+                insumo.put("origem_dado", "DOCUMENTO_AGRICOLA"); linhas.add(insumo);
             }
         }
         for (var linha : linhas) for (var valor : linha.values()) if (valor.matches("(?is).*(#DIV/0!|#N/A|#REF!|#VALUE!|#NUM!|#NAME\\?|#NULL!|\\[Select[^]]*]|\\bNaN\\b|\\bInfinity\\b|∞).*"))

@@ -15,6 +15,7 @@ import java.nio.file.*;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     @Autowired JdbcTemplate banco;
@@ -156,6 +157,31 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(exportPath(f), f.token)).hasSize(1);
     }
 
+    @Test void exportaAplicacaoDaSafraDoTalhaoNoPdfENoIcv() throws Exception {
+        var f = prepararTerritorial(1);
+        var talhao = f.inventario.at("/revisao/contexto/talhoes/0");
+        var talhaoId = talhao.path("id").asText();
+        concluir(f, talhaoId);
+        finalizarPreparacao(f);
+        var pedido = new HashMap<>(pedido(f));
+        pedido.put("escopo", "TALHAO");
+        pedido.put("selecao", talhaoId);
+        var exportacao = postOk(exportPath(f), f.token, pedido);
+        var arquivos = unzip(download(f.token, exportacao, "ICV").getBody());
+        var csv = new String(arquivos.get("fluxos.csv"), StandardCharsets.UTF_8);
+        var aplicacao = objectMapper.readTree(arquivos.get("snapshot.json"))
+                .at("/ciclos/0/documento/etapas/0/recortes/0/entradas/0");
+        assertThat(aplicacao.path("produto").asText()).isEqualTo("Urea");
+        try (var pdf = Loader.loadPDF(download(f.token, exportacao, "PDF").getBody())) {
+            var texto = new PDFTextStripper().getText(pdf);
+            assertAll(
+                    () -> assertThat(csv.lines().filter(l -> l.contains("\"ENTRADA_TECNOSFERA\"")))
+                            .singleElement().asString().contains(talhaoId, aplicacao.path("id").asText(), "\"Urea\"", "\"100\",\"kg/ha\""),
+                    () -> assertThat(texto.replaceAll("\\s+", " ")).containsOnlyOnce(talhao.path("nome").asText() + " Adubação Ureia 100,00 kg/ha")
+                            .doesNotContain("Não há insumos declarados", talhaoId));
+        }
+    }
+
     @Test void talhaoExclusivoExportaEScopoCompartilhadoNaoInventaRateio() throws Exception {
         for (int quantidade : List.of(1, 2)) {
             var f = pronta(prepararTerritorial(quantidade));
@@ -266,16 +292,27 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
     }
     private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private ObjectNode medida(String valor, String unidade) { return objectMapper.createObjectNode().put("valor", valor).put("unidade", unidade).put("escala", 6); }
-    private JsonNode concluir(Fixture f) throws Exception {
-        var ciclo = postOk(f.path + "/ciclos", f.token, comando(getOk(f.path, f.token).path("versao").asLong()));
+    private JsonNode concluir(Fixture f) throws Exception { return concluir(f, null); }
+    private JsonNode concluir(Fixture f, String talhaoSafra) throws Exception {
+        var criacao = new HashMap<>(comando(getOk(f.path, f.token).path("versao").asLong()));
+        if (talhaoSafra != null) {
+            criacao.put("talhaoId", talhaoSafra);
+            criacao.put("estacao", "VERAO");
+        }
+        var ciclo = postOk(f.path + "/ciclos", f.token, criacao);
         var doc = (ObjectNode) ciclo.path("documento").deepCopy();
-        doc.put("nome", "Milho anual").put("culturaCodigo", "maize").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
-        doc.set("area", medida("2", "ha")); doc.set("producao", medida("6", "t"));
+        doc.put("culturaCodigo", "maize").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
+        if (talhaoSafra == null) {
+            doc.put("nome", "Milho anual");
+            doc.set("area", medida("2", "ha")); doc.set("producao", medida("6", "t"));
+        } else {
+            ((ObjectNode) doc.at("/safra/produtividade")).put("valor", "3000.00").put("unidade", "kg/ha");
+        }
         var ocupacoes = doc.putArray("ocupacoes");
         for (var outro : getOk(f.path + "/ciclos", f.token).path("ciclos")) if (!outro.path("id").equals(ciclo.path("id")))
             ocupacoes.addObject().put("cicloId", outro.path("id").asText()).put("talhaoId", (String) null).put("tipo", "AREAS_SEPARADAS");
         var talhoes = f.inventario.at("/revisao/contexto/talhoes");
-        if (!talhoes.isEmpty()) {
+        if (talhaoSafra == null && !talhoes.isEmpty()) {
             var ids = doc.putArray("talhaoIds"); var areas = doc.putArray("areasTalhoes");
             for (var t : talhoes) { ids.add(t.path("id").asText()); areas.addObject().put("talhaoId", t.path("id").asText()).set("area", medida(talhoes.size() == 1 ? "2" : "1", "ha")); }
         }
@@ -300,8 +337,17 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var entrada = objectMapper.createObjectNode().put("id", UUID.randomUUID().toString()).put("produto", "Urea").put("tipo", "FERTILIZANTE_MINERAL").put("declaracao", "INFORMADO");
         entrada.set("quantidade", medida("100", "kg/ha")); entrada.putObject("mineral").put("grupo", "UREA");
         entrada.putObject("metais").set("teores", teores("mg/kg produto", "1"));
-        doc.putArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "FERTILIZACAO_BASE", "nome", "Adubação", "declaracao", "INFORMADO",
-                "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()), "entradas", List.of(entrada))));
+        var etapa = doc.putArray("etapas").addObject().put("id", UUID.randomUUID().toString())
+                .put("tipo", "FERTILIZACAO_BASE").put("nome", "Adubação").put("declaracao", "INFORMADO");
+        etapa.putArray("entradas");
+        if (talhaoSafra == null) {
+            etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
+            etapa.withArray("entradas").add(entrada);
+        } else {
+            etapa.putObject("fonte").put("modo", "DISTRIBUIDA").putArray("talhaoIds").add(talhaoSafra);
+            etapa.putArray("recortes").addObject().put("talhaoId", talhaoSafra).put("declaracao", "INFORMADO")
+                    .putArray("entradas").add(entrada);
+        }
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
         assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);

@@ -66,6 +66,35 @@ class RelatorioPdfLayoutTest {
         escrever("output/pdf/agricycle-relatorio-multiculturas.pdf", pdf);
     }
 
+    @Test void identificaOTalhaoDeCadaDoseEOsInsumosDoCicloInteiro() throws Exception {
+        var s = exemplo();
+        s.withObject("/revisao").put("modoTerritorial", "COM_TALHOES");
+        var talhoes = s.withObject("/revisao/contexto").putArray("talhoes");
+        talhoes.addObject().put("id", "t1").put("nome", "Baixada");
+        talhoes.addObject().put("id", "t2").put("nome", "Sede");
+        var etapas = (ArrayNode) s.at("/ciclos/0/documento/etapas");
+        var etapa = etapas.addObject().put("nome", "Cobertura").put("declaracao", "INFORMADO");
+        etapa.putObject("fonte").put("modo", "DISTRIBUIDA");
+        etapa.putArray("entradas");
+        var recortes = etapa.putArray("recortes");
+        for (var talhao : talhoes) {
+            var id = talhao.path("id").asText();
+            recortes.addObject().put("talhaoId", id).put("declaracao", "INFORMADO").putArray("entradas")
+                    .addObject().put("declaracao", "INFORMADO").put("produto", "Urea").putObject("quantidade")
+                    .put("valor", "t1".equals(id) ? "60.123456" : "80").put("unidade", "kg/ha");
+        }
+        var pdf = RelatorioPdf.gerar(json.writeValueAsBytes(s), json);
+        ValidacaoPdfA.conferir(pdf);
+        try (var doc = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(doc).replaceAll("\\s+", " "))
+                    .containsOnlyOnce("Ciclo inteiro Adubação Ureia 100,00 kg/ha")
+                    .containsOnlyOnce("Baixada Cobertura Ureia 60,12 kg/ha")
+                    .containsOnlyOnce("Sede Cobertura Ureia 80,00 kg/ha");
+            conferirMargens(doc);
+        }
+        escrever("tmp/pdfs/relatorio-layout/insumos-por-talhao.pdf", pdf);
+    }
+
     @Test void continuaTabelasENomesExtensosSemPerderTextoOuContexto() throws Exception {
         var s = exemplo();
         ((ObjectNode) s.at("/ciclos/0/documento")).put("nome", "Milho com identificação extensa " + "parcela de avaliação ".repeat(10) + "FIM_DO_CICLO");

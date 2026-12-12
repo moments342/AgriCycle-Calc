@@ -167,11 +167,24 @@ final class RelatorioEditorialPdf {
     }
     private void inputs(JsonNode s) throws IOException {
         section("Insumos declarados - entradas da tecnosfera"); List<List<String>> rows = new ArrayList<>();
-        for (var c : s.path("ciclos")) for (var stage : c.at("/documento/etapas")) for (var entry : stage.path("entradas")) {
-            if (!"INFORMADO".equals(entry.path("declaracao").asText())) continue; String product = entry.path("produto").asText();
-            rows.add(List.of(c.path("numero").asText(), visible(stage.path("nome").asText()), "Urea".equalsIgnoreCase(product) ? "Ureia" : visible(product), measure(entry.path("quantidade"))));
+        boolean comTalhoes = "COM_TALHOES".equals(s.at("/revisao/modoTerritorial").asText());
+        Map<String, String> talhoes = new HashMap<>();
+        for (var t : s.at("/revisao/contexto/talhoes")) talhoes.put(t.path("id").asText(), visible(t.path("nome").asText()));
+        for (var c : s.path("ciclos")) for (var insumo : InsumoDeclarado.doCiclo(c)) {
+            var entry = insumo.entrada();
+            String product = entry.path("produto").asText();
+            List<String> row = new ArrayList<>();
+            row.add(c.path("numero").asText());
+            if (comTalhoes) row.add(insumo.talhaoId() == null ? "Ciclo inteiro" : talhoes.getOrDefault(insumo.talhaoId(), "Não identificado"));
+            row.add(visible(insumo.etapa()));
+            row.add("Urea".equalsIgnoreCase(product) ? "Ureia" : visible(product));
+            row.add(measure(entry.path("quantidade")));
+            rows.add(row);
         }
-        table(List.of("Ciclo", "Etapa", "Produto", "Quantidade declarada"), new float[]{38, 124, 174, 167}, rows, Set.of(3), "Insumos declarados");
+        if (comTalhoes)
+            table(List.of("Ciclo", "Talhão", "Etapa", "Produto", "Quantidade declarada"), new float[]{38, 98, 100, 150, 117}, rows, Set.of(4), "Insumos declarados");
+        else
+            table(List.of("Ciclo", "Etapa", "Produto", "Quantidade declarada"), new float[]{38, 124, 174, 167}, rows, Set.of(3), "Insumos declarados");
         if (rows.isEmpty()) note("Não há insumos declarados no recorte desta entrega.");
         note("As quantidades mantêm a unidade informada. A presença de um insumo não constitui, por si só, uma emissão ambiental.");
     }

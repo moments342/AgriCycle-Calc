@@ -1,6 +1,6 @@
 # Contrato de exportação PDF e Agricycle ICV v1
 
-Contrato corrente das issues [#38](https://github.com/moments342/AgriCycle-Calc/issues/38) e [#39](https://github.com/moments342/AgriCycle-Calc/issues/39), atualizado em 09/11/2026. Substitui o inventário de lacunas do levantamento #18, anterior à implementação de Inventários, Revisões, Ciclos e contribuições canônicas. Evidências e limites ficam em [issues-38-39](implementacao/issues-38-39.md).
+Contrato corrente das issues [#38](https://github.com/moments342/AgriCycle-Calc/issues/38) e [#39](https://github.com/moments342/AgriCycle-Calc/issues/39), atualizado em 12/12/2026. Substitui o inventário de lacunas do levantamento #18, anterior à implementação de Inventários, Revisões, Ciclos e contribuições canônicas. Evidências e limites ficam em [issues-38-39](implementacao/issues-38-39.md).
 
 ## Modelo e fonte dos dados
 
@@ -31,6 +31,13 @@ Os resultados canônicos atuais são do Ciclo. Talhão pode ser exportado quando
 Módulos: `IDENTIFICACAO`, `PRODUCAO`, `INSUMOS`, `RESULTADOS`, `METODOLOGIA`, `RASTREABILIDADE`. INSUMOS, RESULTADOS, METODOLOGIA e RASTREABILIDADE controlam seções do PDF. INSUMOS e RESULTADOS também filtram linhas do CSV. METODOLOGIA corresponde a metodologia e referências, sem avaliação de qualidade no MVP. Identificação técnica, fluxo de referência, contexto, Snapshots, registros históricos de qualidade e evidência de auditoria permanecem no envelope técnico do ICV. Omitir módulo não é mecanismo de confidencialidade nem dispensa completude global dos campos ativos.
 
 Perfil padrão `CANONICO`; a API admite `WORKBOOK`, revalidando cinco identidades distintas de resíduos no recorte, sem truncamento. Operações e Resíduos sólidos continuam congelados no percurso atual. A exportação não reativa resultados históricos nem promete reproduzir uma planilha Excel.
+
+### Insumos por Talhão
+
+Com o módulo INSUMOS, o PDF e o `fluxos.csv` apresentam uma linha por aplicação informada, mantendo a quantidade e a unidade declaradas. Aplicações do mesmo produto permanecem separadas. Registros marcados como “Não ocorreu” ficam fora da lista.
+
+- Na etapa consolidada, as entradas pertencem ao Ciclo inteiro e aparecem uma única vez. Em Inventários com Talhões, o PDF identifica esse escopo como “Ciclo inteiro”. No CSV, a linha só recebe `talhao_id` quando o Ciclo pertence a um único Talhão.
+- Na etapa distribuída, cada entrada vem do recorte do respectivo Talhão, inclusive em safras de um único Talhão. O PDF mostra o nome preservado na Revisão e o CSV registra o `talhao_id` do recorte. A identificação não implica rateio de resultados.
 
 ## Conteúdo mínimo do PDF
 
