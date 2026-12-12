@@ -67,6 +67,8 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(no2.path("resultado").path("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("5.487066");
         assertThat(nitrate.path("resultado").path("nitratoLciKgNo3HaAno").decimalValue()).isEqualByComparingTo("130.192422");
         assertThat(nitrate.path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
+        // 120 m³/ha × 0,38 kg N/m³ × 2 ha. A ICVCalc omite o padrão em E105 (IcvCalcVinhacaTest).
+        assertThat(n2o.at("/resultado/nitrogenioFontesOrganicasKgN").decimalValue()).isEqualByComparingTo("91.2");
         assertThat(n2o.path("resultado").path("n2oDiretoKg").decimalValue()).isEqualByComparingTo("3.493814");
         assertThat(n2o.path("resultado").path("n2oIndiretoKg").decimalValue()).isEqualByComparingTo("1.873784");
         assertThat(n2o.path("resultado").path("n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367597");

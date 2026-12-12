@@ -1,0 +1,134 @@
+[
+  {
+    "id": "p-medido",
+    "motor": "FOSFORO_AGUA",
+    "entradas": {
+      "BR - Calc!D173": 1000,
+      " Input Data!G14": 3000
+    },
+    "saidas": {
+      "BR - Calc!E173": 1000,
+      "BR - Calc!E177": 0.2046,
+      "BR - LCI!D1147": 0.2046,
+      "BR - LCI!E1147": 0.0000682
+    }
+  },
+  {
+    "id": "p-regional",
+    "motor": "FOSFORO_AGUA",
+    "entradas": {
+      "BR - Calc!C5": "Mato Grosso",
+      "BR - Calc!D174": 0.0007,
+      "BR - Calc!D175": 2,
+      "BR - Calc!D176": 0.25
+    },
+    "saidas": {
+      "BR - Calc!E186": 108.45806751948269,
+      "BR - Calc!E173": 108.45806751948269,
+      "BR - Calc!E177": 0.03796032363181894,
+      "BR - LCI!D1147": 0.03796032363181894
+    }
+  },
+  {
+    "id": "metais-medido",
+    "motor": "METAIS_PESADOS",
+    "entradas": {
+      "BR - Calc!D173": 1000,
+      "BR - Calc!C233": 2550,
+      "BR - Calc!C236": 0.295,
+      "BR - Calc!C237": 5,
+      "BR - Calc!C238": 0.2,
+      "BR - Calc!C239": 0.3,
+      "BR - Calc!C240": 0.006,
+      "BR - Calc!C241": 0.366,
+      "BR - Calc!C287": 55.2,
+      "BR - Calc!C288": 53.7,
+      "BR - Calc!C289": 89.7,
+      "BR - Calc!C290": 157.2,
+      "BR - Calc!C291": 4.2,
+      "BR - Calc!C292": 29.7,
+      "BR - Calc!D287": 1100,
+      "BR - Calc!D288": 173150,
+      "BR - Calc!D289": 600,
+      "BR - Calc!D290": 41200,
+      "BR - Calc!D291": 300,
+      "BR - Calc!D292": 1700
+    },
+    "saidas": {
+      "BR - Calc!D247": 1000,
+      "BR - Calc!D250": 161.82,
+      "BR - Calc!D251": 16405.2,
+      "BR - Calc!D252": 6928.5,
+      "BR - Calc!D253": 23343,
+      "BR - Calc!D254": 18.6,
+      "BR - Calc!D255": 2390.1,
+      "BR - Calc!F287": 402.95,
+      "BR - Calc!F288": 160453.7,
+      "BR - Calc!F289": 179.7,
+      "BR - Calc!F290": 40592.2,
+      "BR - Calc!F291": 288.9,
+      "BR - Calc!F292": 796.4,
+      "BR - LCI!D1148": 0.00016182,
+      "BR - LCI!D1149": 0.0164052,
+      "BR - LCI!D1150": 0.0069285,
+      "BR - LCI!D1151": 0.023343,
+      "BR - LCI!D1152": 0.0000186,
+      "BR - LCI!D1153": 0.0023901,
+      "BR - LCI!D1326": 0.00040295,
+      "BR - LCI!D1327": 0.1604537,
+      "BR - LCI!D1328": 0.0001797,
+      "BR - LCI!D1329": 0.0405922,
+      "BR - LCI!D1330": 0.0002889,
+      "BR - LCI!D1331": 0.0007964
+    }
+  },
+  {
+    "id": "metais-regional",
+    "motor": "METAIS_PESADOS",
+    "entradas": {
+      "BR - Calc!C5": "Mato Grosso",
+      "BR - Calc!C245": 2,
+      "BR - Calc!C246": 0.25
+    },
+    "saidas": {
+      "BR - Calc!E186": 108.45806751948269,
+      "BR - Calc!D247": 108.45806751948269,
+      "BR - Calc!D250": 23.589629685487484,
+      "BR - Calc!D251": 2391.500388804593,
+      "BR - Calc!D252": 1010.0157537751826,
+      "BR - Calc!D253": 3402.8718684237692,
+      "BR - Calc!D254": 2.7114516879870674,
+      "BR - Calc!D255": 348.4215419063381,
+      "BR - LCI!D1148": 0.000023589629685487484,
+      "BR - LCI!D1149": 0.002391500388804593,
+      "BR - LCI!D1150": 0.0010100157537751826,
+      "BR - LCI!D1151": 0.0034028718684237695,
+      "BR - LCI!D1152": 0.0000027114516879870674,
+      "BR - LCI!D1153": 0.0003484215419063381
+    }
+  },
+  {
+    "id": "metais-saldo-negativo",
+    "motor": "METAIS_PESADOS",
+    "entradas": {
+      " Input Data!G14": 3000,
+      "BR - Calc!D173": 0,
+      "BR - Calc!C233": 3000,
+      "BR - Calc!C236": 0.1,
+      "BR - Calc!C237": 0,
+      "BR - Calc!C238": 0,
+      "BR - Calc!C239": 0,
+      "BR - Calc!C240": 0,
+      "BR - Calc!C241": 0
+    },
+    "saidas": {
+      "BR - Calc!D247": 0,
+      "BR - Calc!D250": 0,
+      "BR - Calc!C287": 0,
+      "BR - Calc!D287": 0,
+      "BR - Calc!F287": -300,
+      "BR - LCI!D1326": -0.0003,
+      "BR - LCI!E1326": -0.0000001
+    }
+  }
+]

@@ -1,5 +1,6 @@
 package com.agricycle.p03;
 
+import com.agricycle.p03.emissoes.IcvCalc;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -23,14 +24,21 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         registro.put("substancia", "Cenário genérico SC42").put("cas", "")
                 .put("fonte", "DTU OLCA-Pest DefaultEmissions V1.0, NoBufferRes!43; fatores MT O1098:Q1098");
         var inicial = (ObjectNode) registro.path("inicial");
-        inicial.set("AIR", medida("0.1", "kg/ha"));
-        inicial.set("FIELD_SOIL_SURFACE", medida("0.888763865", "kg/ha").put("escala", 12));
-        inicial.set("OFF_FIELD_SURFACE", medida("0.011236135", "kg/ha").put("escala", 12));
-        inicial.set("LEAF_SURFACE", medida("0", "kg/ha"));
+        inicial.set("AIR", medidaSc42("C325"));
+        inicial.set("FIELD_SOIL_SURFACE", medidaSc42("D325").put("escala", 12));
+        inicial.set("LEAF_SURFACE", medidaSc42("E325"));
+        inicial.set("OFF_FIELD_SURFACE", medidaSc42("F325").put("escala", 12));
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var snapshot = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual");
+        var aplicacao = snapshot.at("/resultado/aplicacoes/0");
+        // A linha de ar é idêntica. As outras fórmulas da ICVCalc são diagnósticos na ADR 0028.
+        conferirLinhaIcvCalc(aplicacao.path("ar"), 806);
+        var legado = aplicacao.path("projecoesLegadas");
+        conferirLinhaIcvCalc(legado.required(0), 1339);
+        conferirLinhaIcvCalc(legado.required(1), 1510);
+        conferirLinhaIcvCalc(legado.required(2), 1157);
         var destinos = snapshot.at("/resultado/aplicacoes/0/destinos");
         assertThat(destinos).hasSize(3);
         // Oráculos do recálculo Excel e Python/Decimal independentes, registrados na auditoria da issue 33.
@@ -209,6 +217,15 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
             assertThat(a.at("/destinos/0/quantidadeKg").decimalValue()).isCloseTo(new BigDecimal("0.9460203576683159"), within(new BigDecimal("1e-12")));
         });
         assertThat(previa.path("contribuicoes")).filteredOn(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).hasSize(8);
+    }
+
+    private ObjectNode medidaSc42(String celula) {
+        return medida(IcvCalc.entrada("pest-sc42-mt", "BR - Calc!" + celula).toPlainString(), "kg/ha");
+    }
+
+    private void conferirLinhaIcvCalc(JsonNode destino, int linha) {
+        IcvCalc.conferir("pest-sc42-mt", "BR - LCI!D" + linha, destino.required("quantidadeKgHa").decimalValue(), "1e-12");
+        IcvCalc.conferir("pest-sc42-mt", "BR - LCI!E" + linha, destino.required("quantidadeKgPorKgProduto").decimalValue(), "1e-12");
     }
 
     private Fixture preparar() throws Exception {

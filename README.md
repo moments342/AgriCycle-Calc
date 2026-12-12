@@ -65,6 +65,8 @@ O schema 5 acrescenta `contextoCarbono` para fração de carbono com fonte e tax
 
 ## Verificar
 
+A [validação dos motores contra a ICVCalc](docs/validacao-icvcalc/README.md) reúne os resultados por motor, as diferenças metodológicas e as instruções para repetir os testes em Java e o recálculo no Excel.
+
 ```powershell
 cd Backend
 mvn test

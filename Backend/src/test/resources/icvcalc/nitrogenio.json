@@ -1,0 +1,150 @@
+[
+  {
+    "id": "nh3-tres-fontes",
+    "motor": "AMONIA",
+    "entradas": {
+      "BR - Calc!C5": "AGRESTE ALAGOANO",
+      "BR - Calc!D10": 7.1,
+      " Input Data!G415": 100,
+      " Input Data!G416": 45,
+      " Input Data!G498": 1000,
+      " Input Data!G667": 120,
+      "BR - Calc!E30": "Staple Manure",
+      "BR - Calc!G30": "[Select]",
+      "BR - Calc!I30": "[Select]",
+      "BR - Calc!E37": 1
+    },
+    "saidas": {
+      "BR - Calc!E24": 9.45,
+      "BR - Calc!I40": 0.683885714285714,
+      "BR - Calc!D46": 16.61142857142857,
+      "BR - LCI!D796": 26.74531428571429
+    }
+  },
+  {
+    "id": "nh3-nitrato-potassio",
+    "motor": "AMONIA",
+    "entradas": {
+      "BR - Calc!C5": "AGRESTE ALAGOANO",
+      "BR - Calc!D10": 7,
+      " Input Data!G352": 100,
+      " Input Data!G353": 12
+    },
+    "saidas": {
+      "BR - Calc!E18": 1512,
+      "BR - Calc!E19": 240,
+      "BR - Calc!E24": 1.752
+    }
+  },
+  {
+    "id": "no2-vinhaca",
+    "motor": "NO2",
+    "entradas": {
+      " Input Data!I149": 100,
+      " Input Data!I477": 10,
+      " Input Data!I488": 5,
+      " Input Data!I656": 20,
+      " Input Data!G667": 100,
+      " Input Data!I668": 0,
+      "BR - Calc!E24": 10,
+      "BR - Calc!I40": 5,
+      "BR - Calc!D46": 3,
+      "BR - Calc!E208": "[Select](Vegetation type)"
+    },
+    "saidas": {
+      "BR - Calc!D51": 100,
+      "BR - Calc!D52": 73,
+      "BR - Calc!D54": 6.236672268907563,
+      "BR - LCI!D798": 6.236672268907563
+    }
+  },
+  {
+    "id": "no3-sqcb",
+    "motor": "NITRATE_LEACHING",
+    "entradas": {
+      "BR - Calc!D65": 100,
+      "BR - Calc!E65": 900,
+      "BR - Calc!E66": 20,
+      "BR - Calc!F67": 1.5,
+      "BR - Calc!D82": 39,
+      "BR - Calc!F70": 80,
+      " Input Data!I149": 100,
+      " Input Data!I477": 10,
+      " Input Data!I499": 5,
+      " Input Data!I656": 20,
+      " Input Data!I668": 30,
+      "BR - Calc!D106": 50,
+      "BR - Calc!E111": 1.5,
+      "BR - Calc!E112": 10
+    },
+    "saidas": {
+      "BR - Calc!F65": 1000,
+      "BR - Calc!F68": 157,
+      "BR - Calc!E79": 4116.666666666667,
+      "BR - Calc!F71": 174.1626746031746,
+      "BR - Calc!E87": 212.5714285714286,
+      "BR - Calc!E61": 386.7341031746032,
+      "BR - LCI!D975": 174.1626746031746
+    }
+  },
+  {
+    "id": "n2o-vinhaca-padrao",
+    "motor": "N2O_AR",
+    "entradas": {
+      " Input Data!G667": 120,
+      "BR - Calc!D106": 0,
+      "BR - Calc!E111": 0,
+      "BR - Calc!E112": 15
+    },
+    "saidas": {
+      "BR - Calc!D45": 0.38,
+      "BR - Calc!D52": 45.6,
+      "BR - Calc!E105": 0,
+      "BR - Calc!E109": 0,
+      "BR - Calc!E96": 0
+    }
+  },
+  {
+    "id": "n2o-vinhaca-explicita",
+    "motor": "N2O_AR",
+    "entradas": {
+      " Input Data!G667": 120,
+      " Input Data!D668": 0.38,
+      "BR - Calc!D106": 0,
+      "BR - Calc!E111": 0,
+      "BR - Calc!E112": 15
+    },
+    "saidas": {
+      "BR - Calc!D45": 0.38,
+      "BR - Calc!D52": 45.6,
+      "BR - Calc!E105": 45.6,
+      "BR - Calc!E109": 0.456,
+      "BR - Calc!E96": 0.7165714285714286
+    }
+  },
+  {
+    "id": "n2o-deposicao",
+    "motor": "N2O_AR",
+    "entradas": {
+      " Input Data!I149": 100,
+      " Input Data!I477": 50,
+      "BR - Calc!D106": 25,
+      "BR - Calc!E111": 0.15,
+      "BR - Calc!E112": 15,
+      "BR - Calc!E24": 17,
+      "BR - Calc!I40": 8.5,
+      "BR - Calc!E61": 62,
+      "BR - Calc!E208": "[Select](Vegetation type)"
+    },
+    "saidas": {
+      "BR - Calc!E109": 1.85,
+      "BR - Calc!E96": 2.907142857142857,
+      "BR - Calc!E167": 0.154,
+      "BR - Calc!E158": 1.14,
+      "BR - Calc!E159": 1.14,
+      "BR - Calc!E162": 1.71,
+      "BR - Calc!E153": 2.929142857142857,
+      "BR - LCI!D797": 5.836285714285714
+    }
+  }
+]

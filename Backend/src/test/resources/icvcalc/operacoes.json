@@ -1,0 +1,81 @@
+[
+  {
+    "id": "bx-resumo",
+    "motor": "OPERACOES_AGRICOLAS",
+    "entradas": {
+      " Input Data!G14": 10000,
+      " Input Data!G926": 100,
+      " Input Data!D926": 0.2
+    },
+    "saidas": {
+      "Vehicle_Fuel_emissions!B2": 68,
+      "Vehicle_Fuel_emissions!B3": 0.0068,
+      "Vehicle_Fuel_emissions!B4": 17.6,
+      "Vehicle_Fuel_emissions!B5": 0.00176,
+      "BR - LCI!D787": 100,
+      "Vehicle_Fuel_emissions!C9": 212.16,
+      "Vehicle_Fuel_emissions!H9": 0.021216,
+      "Vehicle_Fuel_emissions!C10": 48.62,
+      "Vehicle_Fuel_emissions!H10": 0.004862,
+      "Vehicle_Fuel_emissions!C11": 0.008772,
+      "Vehicle_Fuel_emissions!H11": 8.772e-7,
+      "Vehicle_Fuel_emissions!C12": 0.0066318912,
+      "Vehicle_Fuel_emissions!H12": 6.6318912e-7,
+      "Vehicle_Fuel_emissions!C13": 0.008557913472,
+      "Vehicle_Fuel_emissions!H13": 8.557913472e-7,
+      "Vehicle_Fuel_emissions!C14": 0.00136,
+      "Vehicle_Fuel_emissions!H14": 1.36e-7,
+      "Vehicle_Fuel_emissions!C15": 0.06868,
+      "Vehicle_Fuel_emissions!H15": 0.000006868,
+      "Vehicle_Fuel_emissions!C16": 0.0004964,
+      "Vehicle_Fuel_emissions!H16": 4.964e-8,
+      "Vehicle_Fuel_emissions!C17": 6.8e-7,
+      "Vehicle_Fuel_emissions!H17": 6.8e-11,
+      "Vehicle_Fuel_emissions!C18": 0.0000034,
+      "Vehicle_Fuel_emissions!H18": 3.4e-10,
+      "Vehicle_Fuel_emissions!C19": 0.0001156,
+      "Vehicle_Fuel_emissions!H19": 1.156e-8,
+      "Vehicle_Fuel_emissions!C20": 0.00000476,
+      "Vehicle_Fuel_emissions!H20": 4.76e-10,
+      "Vehicle_Fuel_emissions!C21": 6.8e-7,
+      "Vehicle_Fuel_emissions!H21": 6.8e-11,
+      "Vehicle_Fuel_emissions!C22": 0.000068,
+      "Vehicle_Fuel_emissions!H22": 6.8e-9,
+      "Vehicle_Fuel_emissions!C23": 0.00000204,
+      "Vehicle_Fuel_emissions!H23": 2.04e-10,
+      "Vehicle_Fuel_emissions!C24": 0.00022372,
+      "Vehicle_Fuel_emissions!H24": 2.2372e-8,
+      "Vehicle_Fuel_emissions!C25": 0.204,
+      "Vehicle_Fuel_emissions!H25": 0.0000204,
+      "Vehicle_Fuel_emissions!C26": 0.36312,
+      "Vehicle_Fuel_emissions!H26": 0.000036312,
+      "Vehicle_Fuel_emissions!C27": 3.06,
+      "Vehicle_Fuel_emissions!H27": 0.000306,
+      "Vehicle_Fuel_emissions!C28": 0.0038012,
+      "Vehicle_Fuel_emissions!H28": 3.8012e-7
+    }
+  },
+  {
+    "id": "bx-detalhado",
+    "motor": "OPERACOES_AGRICOLAS",
+    "entradas": {
+      " Input Data!G14": 5000,
+      "Primary Data!P9": "Tier 2",
+      "Primary Data!S9": "Plantio",
+      "Primary Data!Y9": 20,
+      "Primary Data!Z9": "L/h",
+      "Primary Data!AA9": 2,
+      "Primary Data!AB9": "ha/h",
+      "Primary Data!AC9": 0.15
+    },
+    "saidas": {
+      "Data processing!AF6": 7.225,
+      "Data processing!AG6": 1.32,
+      "Vehicle_Fuel_emissions!B2": 7.225,
+      "Vehicle_Fuel_emissions!B4": 1.32,
+      "Vehicle_Fuel_emissions!C9": 22.542,
+      "Vehicle_Fuel_emissions!C10": 3.6465,
+      "BR - LCI!D787": 10
+    }
+  }
+]

@@ -1,0 +1,105 @@
+[
+  {
+    "id": "captura-milho-fcr",
+    "motor": "CARBON_UPTAKE",
+    "entradas": {
+      " Input Data!G14": 6000,
+      "BR - Calc!E116": "Maize"
+    },
+    "saidas": {
+      "BR - Calc!E128": 0.87,
+      "BR - Calc!E129": 5220,
+      "BR - Calc!E221": 2479.5,
+      "BR - Calc!E222": 9091.5,
+      "BR - LCI!D30": 9091.5
+    }
+  },
+  {
+    "id": "captura-soja-manual",
+    "motor": "CARBON_UPTAKE",
+    "entradas": {
+      " Input Data!G14": 3000,
+      "BR - Calc!E116": "Soybeans",
+      "BR - Calc!D128": 0.8,
+      "BR - Calc!D221": 0.45
+    },
+    "saidas": {
+      "BR - Calc!E128": 0.8,
+      "BR - Calc!E129": 2400,
+      "BR - Calc!E221": 1080,
+      "BR - Calc!E222": 3960,
+      "BR - LCI!D30": 3960
+    }
+  },
+  {
+    "id": "captura-sem-perfil-manual",
+    "motor": "CARBON_UPTAKE",
+    "entradas": {
+      " Input Data!G14": 3000,
+      "BR - Calc!E116": "[Select]",
+      "BR - Calc!D128": 0.3,
+      "BR - Calc!D221": 0.4
+    },
+    "saidas": {
+      "BR - Calc!E129": 0,
+      "BR - Calc!E222": 0,
+      "BR - LCI!D30": 0
+    }
+  },
+  {
+    "id": "co2-cinco-fontes",
+    "motor": "CO2_FOSSIL",
+    "entradas": {
+      " Input Data!G14": 5000,
+      " Input Data!G109": 1000,
+      " Input Data!G118": 500,
+      " Input Data!G415": 100,
+      " Input Data!G425": 50,
+      " Input Data!G435": 25
+    },
+    "saidas": {
+      "BR - Calc!E191": 1000,
+      "BR - Calc!E192": 500,
+      "BR - Calc!E193": 100,
+      "BR - Calc!E194": 50,
+      "BR - Calc!E195": 25,
+      "BR - Calc!E201": 773.322664245473,
+      "BR - LCI!D800": 773.322664245473,
+      "BR - LCI!E800": 0.1546645328490946
+    }
+  },
+  {
+    "id": "luc-taxa-externa",
+    "motor": "LUC_BRLUC",
+    "entradas": {
+      " Input Data!G14": 5000,
+      "BR - Calc!D227": 1.25
+    },
+    "saidas": {
+      "BR - LCI!D801": 1250,
+      "BR - LCI!E801": 0.25
+    }
+  },
+  {
+    "id": "queima-residuos-milho",
+    "motor": "BIOMASSA_QUEIMADA",
+    "entradas": {
+      "BR - Calc!G206": 0.5,
+      "BR - Calc!G207": 1000,
+      "BR - Calc!E208": "Agricultural residues (Post-harvest field burning)",
+      "BR - Calc!F208": "Maize residues",
+      "BR - Calc!F211": "Agricultural residues"
+    },
+    "saidas": {
+      "BR - Calc!G208": 0.8,
+      "BR - Calc!G212": 0,
+      "BR - Calc!G213": 36.8,
+      "BR - Calc!G214": 1.08,
+      "BR - Calc!G215": 0.028,
+      "BR - Calc!G216": 1,
+      "BR - LCI!D799": 0,
+      "BR - LCI!D802": 36.8,
+      "BR - LCI!D803": 1.08
+    }
+  }
+]
