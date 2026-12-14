@@ -120,9 +120,6 @@ export const EMISSION_CALCULATION_MODULES = [
       const entrada = toEntradaLucBrlucRequest(intake);
       const taxaLuc = entrada.emissaoLucTco2HaAno ?? 0;
       if (taxaLuc < 0) return "Informe uma taxa de LUC maior ou igual a zero.";
-      if (taxaLuc > 0 && (!entrada.periodoBrluc || !entrada.produtoAgricola || !entrada.geografiaBrluc)) {
-        return "Informe o período, o produto e a região usados para interpretar a taxa de mudança de uso da terra (LUC).";
-      }
       return null;
     },
   },

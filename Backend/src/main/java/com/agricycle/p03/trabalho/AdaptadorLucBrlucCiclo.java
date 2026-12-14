@@ -1,7 +1,5 @@
 package com.agricycle.p03.trabalho;
 
-import com.agricycle.p03.comum.RotulosCampos;
-
 import com.agricycle.p03.emissoes.lucbrluc.EntradaLucBrlucRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -23,11 +21,6 @@ class AdaptadorLucBrlucCiclo {
         var decisao = DadosLucBrlucCiclo.taxa(luc == null ? null : luc.taxa());
         if (decisao.valor() == null) throw AdaptadorCarbonoComum.bloquear(decisao.motivo());
         BigDecimal taxa = decisao.valor();
-        if (taxa.signum() > 0) {
-            exigir(luc.periodoBrluc(), "o período de referência BRLUC");
-            exigir(luc.produtoAgricola(), "o produto agrícola da referência BRLUC");
-            exigir(luc.geografiaBrluc(), "a geografia da referência BRLUC");
-        }
         BigDecimal area = AdaptadorCarbonoComum.positivo(documento.area(), "Área do Ciclo");
         // A produção total já foi conciliada pelo Documento; não é distribuída entre Talhões.
         BigDecimal toneladas = AdaptadorCarbonoComum.positivoToneladas(documento.producaoTotal());
@@ -46,8 +39,5 @@ class AdaptadorLucBrlucCiclo {
                 .put("campo", "emissaoLucTco2HaAno").put("valor", taxa)
                 .put("unidade", "tCO2/ha/ano").put("origem", "MANUAL").put("fonte", luc.fonteLuc());
         return new Plano(adaptacao, entrada, area, toneladas);
-    }
-    private static void exigir(String valor, String campo) {
-        if (valor == null || valor.isBlank()) throw AdaptadorCarbonoComum.bloquear("Informe " + RotulosCampos.nome(campo) + " para uma taxa positiva.");
     }
 }

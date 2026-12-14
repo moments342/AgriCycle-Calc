@@ -811,33 +811,12 @@ function renderLucBrlucForm(lucBrlucIntake: LucBrlucIntake, setLucBrlucIntake: R
     <>
               <div className="question-grid">
                 <OptionalNumberInput
-                  label="Taxa LUC (tCO2/ha*ano)"
+                  label="Taxa anual de LUC (tCO₂/ha/ano)"
                   value={lucBrlucIntake.emissaoLucTco2HaAno}
                   onChange={(emissaoLucTco2HaAno) =>
                     setLucBrlucIntake((state) => ({ ...state, emissaoLucTco2HaAno }))
                   }
                 />
-                <label>
-                  <span>Periodo BRLUC</span>
-                  <input
-                    value={lucBrlucIntake.periodoBrluc}
-                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, periodoBrluc: event.target.value }))}
-                  />
-                </label>
-                <label>
-                  <span>Produto agricola</span>
-                  <input
-                    value={lucBrlucIntake.produtoAgricola}
-                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, produtoAgricola: event.target.value }))}
-                  />
-                </label>
-                <label>
-                  <span>Geografia BRLUC</span>
-                  <input
-                    value={lucBrlucIntake.geografiaBrluc}
-                    onChange={(event) => setLucBrlucIntake((state) => ({ ...state, geografiaBrluc: event.target.value }))}
-                  />
-                </label>
               </div>
     </>
   );
@@ -2207,9 +2186,6 @@ function renderLucBrlucResult(resultado: EmissionResult) {
     <>
                     <small>
                       LUC: {formatNumber(resultado.lucBrlucCo2KgHaAno)} kg CO2/ha*ano | talhao: {formatNumber(resultado.lucBrlucCo2KgTalhaoAno)} kg CO2/ano | t: {formatNumber(resultado.lucBrlucCo2PorToneladaKg)} kg CO2/t
-                    </small>
-                    <small>
-                      Fonte: {resultado.lucBrluc?.fonteLuc ?? "-"} | geografia: {resultado.lucBrluc?.geografiaBrluc ?? "-"}
                     </small>
     </>
   );

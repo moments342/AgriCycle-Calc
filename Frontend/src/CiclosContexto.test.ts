@@ -47,8 +47,7 @@ describe("contexto de Carbono do Ciclo", () => {
     expect(html).toContain('value="0"');
     expect(html).not.toContain("Fonte da taxa anual de LUC");
     expect(html).toContain("Ajuda sobre Taxa externa de mudança de uso da terra");
-    expect(html).toContain("Período de referência BRLUC");
-    expect(html).toContain("Mato Grosso");
+    expect(html).not.toMatch(/Período de referência BRLUC|Produto agrícola da referência LUC|Geografia da referência BRLUC|BRLUC 2025|Mato Grosso/);
   });
 
   it("não cria a seção de BRLUC quando o contexto está ausente", () => {

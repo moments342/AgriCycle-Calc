@@ -173,10 +173,6 @@ describe("api de emissoes", () => {
   it("calcula luc brluc com entrada estruturada em uma unica chamada de workflow", async () => {
     const entrada: EntradaLucBrlucRequest = {
       emissaoLucTco2HaAno: 1.23,
-      fonteLuc: "BRLUC",
-      periodoBrluc: "2020-2040",
-      produtoAgricola: "Cana-de-acucar",
-      geografiaBrluc: "Ribeirao Preto/SP",
     };
 
     await api.salvarECalcularLucBrluc("token-123", "cadastro-1", entrada);

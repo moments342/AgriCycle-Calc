@@ -10,9 +10,7 @@ import java.util.Set;
 /** Taxa externa necessária: mesma decisão para diagnóstico, preparação e atualidade. */
 final class DadosLucBrlucCiclo {
     private DadosLucBrlucCiclo() { }
-    record Taxa(BigDecimal valor, String disponibilidade, String motivo) {
-        boolean positiva() { return valor != null && valor.signum() > 0; }
-    }
+    record Taxa(BigDecimal valor, String disponibilidade, String motivo) { }
     static Taxa taxa(DocumentoAgricola.Medida medida) {
         if (medida == null || medida.valor() == null || medida.valor().isBlank())
             return new Taxa(null, "AUSENTE", "Informe a taxa externa anual. Ausência não equivale a zero.");
@@ -33,7 +31,6 @@ final class DadosLucBrlucCiclo {
         var efetiva = json.createObjectNode().put("disponibilidade", taxa.disponibilidade()).put("origem", "MANUAL").put("baseTemporal", "ANUAL");
         if (taxa.valor() == null) efetiva.set("taxaInvalida", luc.path("taxa"));
         else efetiva.put("taxa", taxa.valor().stripTrailingZeros().toPlainString()).put("unidade", "tCO2/ha/ano");
-        if (taxa.positiva()) for (String campo : Set.of("periodoBrluc", "produtoAgricola", "geografiaBrluc")) efetiva.put(campo, luc.path(campo).asText("").trim());
         return efetiva;
     }
     static void normalizarMedidas(JsonNode valor) {

@@ -249,7 +249,7 @@ Emissão atribuída aos corretivos e fertilizantes abrangidos pelo cálculo, a p
 _Evitar_: Todo CO₂ do Inventário, soma automática com Operações agrícolas.
 
 **Mudança de uso da terra (LUC/BRLUC)**:
-Resultado associado a uma taxa externa anual de mudança de uso da terra, sem referência automática ou citação obrigatória. Taxa positiva exige produto, geografia e período; zero explícito dispensa esses metadados.
+Resultado associado a uma taxa externa anual de mudança de uso da terra, sem referência automática ou citação obrigatória. O Ciclo pede apenas a taxa em t CO₂/ha/ano. Zero é válido e o campo vazio mantém o cálculo pendente.
 _Evitar_: Taxa inventada pelo sistema, rateio automático pelos dias do Ciclo.
 
 **Erosão**:

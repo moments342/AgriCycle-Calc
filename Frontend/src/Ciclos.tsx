@@ -26,7 +26,7 @@ import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, estacoesCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo, type LucBrlucCiclo } from "./ciclosApi";
+import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, estacoesCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { secaoDisponivel, usePercursoCiclo } from "./usePercursoCiclo";
 import { useNavegacaoTrabalho } from "./useNavegacaoTrabalho";
@@ -516,44 +516,18 @@ export function ContextoAmbientalCicloForm({ contexto, alterar, contextoCarbono,
   </section>;
 }
 
-function CampoTextoCarbono({ campo, rotulo, valor, obrigatorio, maxLength = 400, onChange }: { campo?: string; rotulo: string; valor?: string; obrigatorio?: boolean; maxLength?: number; onChange: (valor: string) => void }) {
-  const id = useId(), ausente = obrigatorio && !valor?.trim();
-  return <div className="mt-text-field"><label htmlFor={id}>{rotulo}<InputAgricola id={id} data-requisito-campo={campo} maxLength={maxLength} required={obrigatorio} value={valor ?? ""} aria-invalid={ausente || undefined} aria-describedby={ausente ? `${id}-erro` : undefined} onChange={e => onChange(e.target.value)} /></label>{ausente && <small id={`${id}-erro`} className="mt-field-error">Informe {rotulo.toLowerCase()} para uma taxa positiva.</small>}</div>;
-}
-
-function medidaPositiva(medida: Medida) {
-  const valor = Number(medida.valor.replace(",", "."));
-  return Number.isFinite(valor) && valor > 0;
-}
-
-function atualizarLucBrluc(contexto: ContextoCarbonoCiclo, alterar: (proximo: ContextoCarbonoCiclo) => void, campo: keyof LucBrlucCiclo, valor: string | Medida | undefined) {
-  const luc = { ...(contexto.lucBrluc ?? {}), [campo]: valor };
-  if (!luc.taxa && !luc.fonteLuc && !luc.periodoBrluc && !luc.produtoAgricola && !luc.geografiaBrluc) {
-    const semLuc = { ...contexto }; delete semLuc.lucBrluc; alterar(semLuc); return;
-  }
-  alterar({ ...contexto, lucBrluc: luc });
-}
-
 /** Dados de Carbono que pertencem ao Ciclo e não ao contexto congelado da Revisão/Talhão. */
 export function ContextoCarbonoCicloForm({ contexto, alterar, grupo }: { grupo?: GrupoAmbiental; contexto: ContextoCarbonoCiclo; alterar: (proximo: ContextoCarbonoCiclo) => void }) {
   const { somenteLeitura } = useContext(ContextoEditorParametros);
   const taxa = contexto.lucBrluc?.taxa ?? medidaVazia("tCO2/ha/ano");
-  const lucPositivo = medidaPositiva(taxa);
   return <section className="mt-cycle-carbon" aria-label="Dados de Carbono do Ciclo">
     {grupo !== "LUC" && <><div className="mt-factor-heading"><h3>Carbono da matéria seca</h3><AjudaContextual sobre="Fração de carbono da matéria seca">É a proporção de carbono presente na massa da cultura após retirar a água. Por exemplo, 0,475 corresponde a 47,5% de carbono na matéria seca. Zero usa o padrão de 0,475. A produção colhida e sua fração de matéria seca são informadas em Produção e carbono.</AjudaContextual></div><CampoDecimal nome="Fração de carbono da matéria seca" campo="fracaoCarbonoMateriaSeca" valor={contexto.fracaoCarbonoMateriaSeca?.valor} unidade={contexto.fracaoCarbonoMateriaSeca?.unidade || "fracao"} maximo={contexto.fracaoCarbonoMateriaSeca?.unidade === "%" ? 100 : 1} pendente={!!contexto.fracaoCarbonoMateriaSeca} alterar={valor => alterar({ ...contexto, fracaoCarbonoMateriaSeca: { ...(contexto.fracaoCarbonoMateriaSeca ?? medidaVazia("fracao")), valor } })} /></>}
-    {grupo !== "PRODUCAO" && <section aria-label="Mudança de uso da terra"><div className="mt-factor-heading"><h4>Mudança de uso da terra · BRLUC</h4><AjudaContextual sobre="Taxa externa de mudança de uso da terra">É a emissão anual de CO₂ por hectare atribuída à mudança de uso da terra, obtida em uma referência externa, como BRLUC. Informe em tCO₂/ha/ano; zero declara taxa nula e vazio mantém a pendência. Para taxa positiva, identifique o período da referência, o produto agrícola e a localização. O sistema usa a taxa anual integral, sem dividir pelos dias do Ciclo.</AjudaContextual></div>
+    {grupo !== "PRODUCAO" && <section aria-label="Mudança de uso da terra"><div className="mt-factor-heading"><h4>Mudança de uso da terra · BRLUC</h4><AjudaContextual sobre="Taxa externa de mudança de uso da terra">É a emissão anual de CO₂ por hectare atribuída à mudança de uso da terra, obtida em uma referência externa, como BRLUC. Informe a taxa em tCO₂/ha/ano. Use zero para declarar uma taxa nula. Se deixar em branco, o cálculo ficará pendente. O sistema usa a taxa anual integral, sem dividir pelos dias do Ciclo.</AjudaContextual></div>
       <p>Base anual integral · sem rateio pela duração do Ciclo.</p>
       <fieldset disabled={somenteLeitura}><legend className="mt-sr-only">Dados da taxa externa de mudança de uso da terra</legend>
       <div className="mt-form-grid">
-        <CampoDecimal campo="lucBrluc.taxa" nome="Taxa anual de LUC (tCO₂/ha/ano)" valor={taxa.valor} escala={taxa.escala} unidade="tCO₂/ha/ano" pendente obrigatorio recolherInstrucao mensagemAusente="Informe a taxa externa anual; ausência não equivale a zero." alterar={valor => atualizarLucBrluc(contexto, alterar, "taxa", { ...taxa, valor })} />
-        <CampoTextoCarbono campo="lucBrluc.periodoBrluc" rotulo="Período de referência BRLUC" maxLength={120} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.periodoBrluc}
-          onChange={periodoBrluc => atualizarLucBrluc(contexto, alterar, "periodoBrluc", periodoBrluc)} />
-        <CampoTextoCarbono campo="lucBrluc.produtoAgricola" rotulo="Produto agrícola da referência LUC" maxLength={160} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.produtoAgricola}
-          onChange={produtoAgricola => atualizarLucBrluc(contexto, alterar, "produtoAgricola", produtoAgricola)} />
-        <CampoTextoCarbono campo="lucBrluc.geografiaBrluc" rotulo="Geografia da referência BRLUC" maxLength={240} obrigatorio={lucPositivo} valor={contexto.lucBrluc?.geografiaBrluc}
-          onChange={geografiaBrluc => atualizarLucBrluc(contexto, alterar, "geografiaBrluc", geografiaBrluc)} />
+        <CampoDecimal campo="lucBrluc.taxa" nome="Taxa anual de LUC (tCO₂/ha/ano)" valor={taxa.valor} escala={taxa.escala} unidade="tCO₂/ha/ano" pendente obrigatorio recolherInstrucao mensagemAusente="Informe a taxa externa anual; ausência não equivale a zero." alterar={valor => alterar({ ...contexto, lucBrluc: { ...contexto.lucBrluc, taxa: { ...taxa, valor } } })} />
       </div></fieldset>
-      {!!contexto.lucBrluc?.fonteLuc && <details><summary>Referência histórica da taxa</summary><p>{contexto.lucBrluc.fonteLuc}</p></details>}
     </section>}
   </section>;
 }
@@ -823,7 +797,7 @@ function resumoContextoAmbiental(formatarDecimal: ReturnType<typeof useDecimalDo
   ] : [];
   const luc = carbono?.lucBrluc;
   const lucResumo = luc
-    ? [`Taxa anual de LUC: ${formatarDecimal(luc.taxa?.valor) || "Número pendente"} ${unidadeHumana(luc.taxa?.unidade || "tCO2/ha/ano")} · ${luc.taxa?.valor && Number(luc.taxa.valor) === 0 ? "Zero informado explicitamente; metadados opcionais" : [luc.periodoBrluc || "Período pendente", luc.produtoAgricola || "Produto pendente", luc.geografiaBrluc || "Geografia pendente"].join(" · ")}`] : [];
+    ? [`Taxa anual de LUC: ${formatarDecimal(luc.taxa?.valor) || "Número pendente"} ${unidadeHumana(luc.taxa?.unidade || "tCO2/ha/ano")}`] : [];
   return [...baseProducao, ...medidas, ...textos, ...carbonoResumo, ...lucResumo];
 }
 function RevisaoResumida({ documento, inventario, onEditar }: { documento: DocumentoAgricola; inventario: Inventario; onEditar?: (destino: DestinoRequisito, chave: string) => void }) {

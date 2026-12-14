@@ -26,11 +26,7 @@ function preencher(perfil: Perfil, talhaoId: string) {
   })) ambiente[campo].valor = calc(celula);
   modelo.queima.consolidada.id = randomUUID();
   const luc = modelo.contextoCarbono.lucBrluc;
-  luc.taxa.valor = calc("D227");
-  luc.geografiaBrluc = calc("C5");
-  luc.produtoAgricola = calc("E116") === "Soybeans" ? "Soja" : "Milho";
-  // Sem o período da referência externa a taxa positiva não pode entrar no inventário oficial.
-  if (perfil.id !== "soja-verao") luc.periodoBrluc = "2024";
+  luc.taxa.valor = perfil.id === "soja-verao" ? "" : calc("D227");
   modelo.erosao.consolidada.soloErodidoMedidoKgHaAno.valor = calc("D173");
   modelo.metais.anoReferencia = "2023/2024";
   const etapa = modelo.etapas[0], entrada = etapa.entradas[0];
@@ -124,7 +120,7 @@ test("fazenda com três talhões e quatro ciclos", { tag: "@homologacao" }, asyn
     await concluir(ciclo.numero);
     if (ciclo.perfil.id === "soja-verao") {
       const pendente = page.getByRole("article", { name: `Mudança de uso da terra · Ciclo ${ciclo.numero} · Pendente` });
-      await expect(pendente).toContainText("Período de referência BRLUC");
+      await expect(pendente).toContainText("Informe a taxa externa anual");
       expect((await (await f.previa()).json()).bloqueiosPublicacao).toContain("MOTORES_PENDENTES");
       await botao(page, "Voltar aos Talhões").click();
       await botao(page, "Reabrir Ciclo " + ciclo.numero).click();
@@ -132,7 +128,7 @@ test("fazenda com três talhões e quatro ciclos", { tag: "@homologacao" }, asyn
       await botao(page, "Retomar " + ciclo.nome).click();
       await botao(page, "Parâmetros ambientais").click();
       await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
-      await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2024");
+      await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill(String(ciclo.perfil.entradas["BR - Calc!D227"]).replace(".", ","));
       await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
       await concluir(ciclo.numero);
       await expect(page.getByRole("article", { name: `Mudança de uso da terra · Ciclo ${ciclo.numero} · Atual` })).toBeVisible();

@@ -99,6 +99,11 @@ class AtualidadeResultados {
     boolean corresponde(JsonNode avaliacao, String motor, JsonNode documento, JsonNode contexto) {
         if (avaliacao == null) return false;
         JsonNode anterior = avaliacao.path("assinatura");
+        // Desconsidera os campos descritivos de assinaturas antigas sem alterar a avaliação salva.
+        if ("LUC_BRLUC".equals(motor) && anterior.at("/entrada/lucBrluc").isObject()) {
+            anterior = anterior.deepCopy();
+            ((ObjectNode) anterior.at("/entrada/lucBrluc")).remove(List.of("periodoBrluc", "produtoAgricola", "geografiaBrluc"));
+        }
         if ("PESTICIDAS_PESTLCI".equals(motor) && anterior.isObject()) {
             ObjectNode compativel = anterior.deepCopy();
             for (var etapa : compativel.at("/entrada/etapas")) {

@@ -65,17 +65,17 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         verificarLucPendente(caso, concluir(caso));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"periodoBrluc", "produtoAgricola", "geografiaBrluc"})
-    void taxaPositivaSemCadaMetadadoObrigatorioNaoProduzSnapshotNemSubtotal(String campo) throws Exception {
+    @Test
+    void taxaPositivaSozinhaProduzResultadoESubtotalAnual() throws Exception {
         var caso = preparar();
         var luc = caso.documento().putObject("contextoCarbono").putObject("lucBrluc");
         luc.set("taxa", objectMapper.valueToTree(medida("1.25", "tCO2/ha/ano")));
-        luc.put("fonteLuc", "Cenário sintético BRLUC").put("periodoBrluc", "2000-2020")
-                .put("produtoAgricola", "Milho").put("geografiaBrluc", "Mato Grosso");
-        luc.remove(campo);
         salvar(caso);
-        verificarLucPendente(caso, concluir(caso));
+        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "LUC_BRLUC");
+        assertThat(snapshot.at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500");
+        var previa = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
+        var contribuicao = resultadoDoMotor(previa.path("contribuicoes"), "LUC_BRLUC");
+        assertThat(contribuicao.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("2500");
     }
 
     @ParameterizedTest

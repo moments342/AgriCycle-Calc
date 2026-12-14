@@ -57,7 +57,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
     etapas: [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: distribuido ? "DISTRIBUIDA" : "CONSOLIDADA", talhaoIds: distribuido ? ids : [] },
       entradas: distribuido ? [] : [entrada], recortes: distribuido ? ids.map((id: string) => ({ talhaoId: id, declaracao: "INFORMADO", entradas: [entrada] })) : [] }],
     contextoAmbiental: { baseProducao: "MASSA_FRESCA", origens: {}, fracaoMateriaSecaManual: medida("0", "fracao") },
-    contextoCarbono: { fracaoCarbonoMateriaSeca: medida("0", "fracao"), lucBrluc: { taxa: medida("1.25", "tCO2/ha/ano") } },
+    contextoCarbono: { fracaoCarbonoMateriaSeca: medida("0", "fracao"), lucBrluc: { taxa: medida("", "tCO2/ha/ano") } },
   };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, versaoEsperada: 1, sessaoEdicao: randomUUID(), chaveIdempotente: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
@@ -77,16 +77,15 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(captura.getByRole("button", { name: "Preencher Fonte da base de produção", exact: true })).toHaveCount(0);
   await expect(fossil.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(luc.getByRole("button", { name: "Preencher Fonte da taxa anual de LUC", exact: true })).toHaveCount(0);
-  await luc.getByRole("button", { name: "Preencher Período de referência BRLUC", exact: true }).click();
-  await expect(page.getByLabel("Período de referência BRLUC", { exact: true })).toBeFocused();
-  await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2000–2020");
-  await page.getByLabel("Produto agrícola da referência LUC", { exact: true }).fill("Milho");
-  await page.getByLabel("Geografia da referência BRLUC", { exact: true }).fill("Mato Grosso");
+  await luc.getByRole("button", { name: "Preencher Taxa anual de LUC", exact: true }).click();
+  const taxa = page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true });
+  await expect(taxa).toBeFocused();
+  await taxa.fill("1,25");
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(luc.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await captura.getByText(/Dados disponíveis e condições/).click();
-  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:MATERIA_SECA_EFETIVA:"]')).toContainText("0.87");
-  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:CARBONO_EFETIVO:"]')).toContainText("0.475");
+  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:MATERIA_SECA_EFETIVA:"]')).toContainText("0,87");
+  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:CARBONO_EFETIVO:"]')).toContainText(territorial ? "0,48" : "0,475");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await consulta.screenshot({ path: info.outputPath(`carbono-${modo}.png`) });
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);

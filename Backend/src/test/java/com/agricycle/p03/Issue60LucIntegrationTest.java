@@ -38,6 +38,7 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         var atual = getOk(caso.caminho(), caso.token());
         postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var luc = caso.documento().withObject("/contextoCarbono/lucBrluc");
+        luc.remove(List.of("periodoBrluc", "produtoAgricola", "geografiaBrluc"));
         luc.put("fonteLuc", "Descrição revisada").withObject("taxa").put("valor", "1.250000");
         caso.documento().withObject("area").put("valor", "2.000000");
         caso.documento().withObject("producao").put("valor", "6.000000");
@@ -130,7 +131,7 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         var fazenda = criarFazenda(token, "Legado", new java.math.BigDecimal("10"), new java.math.BigDecimal("10"), new java.math.BigDecimal("3"));
         var talhao = criarTalhao(token, fazenda.path("id").asText(), "Área", new java.math.BigDecimal("2"), primeiraCultura(token).path("id").asText());
         String id = criarCadastro(token, talhao.path("id").asText(), java.time.LocalDate.of(2026, 1, 1)).path("id").asText();
-        postOk("/api/emissoes/cadastros/" + id + "/calcular-luc-brluc", token, Map.of("emissaoLucTco2HaAno", "1.25", "periodoBrluc", "2000-2020", "produtoAgricola", "Milho", "geografiaBrluc", "Mato Grosso"));
+        postOk("/api/emissoes/cadastros/" + id + "/calcular-luc-brluc", token, Map.of("emissaoLucTco2HaAno", "1.25"));
         String caminho = "/api/trabalho/calculos-anteriores/" + id;
         var antes = getOk(caminho, token);
         assertThat(antes.at("/registro/podeExecutar").asBoolean()).isFalse();

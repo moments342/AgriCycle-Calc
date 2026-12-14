@@ -1,7 +1,5 @@
 package com.agricycle.p03.emissoes.lucbrluc;
 
-import com.agricycle.p03.comum.RotulosCampos;
-
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -20,19 +18,13 @@ public class MotorLucBrluc {
             BigDecimal produtividadeTonHa
     ) {
         if (entrada == null) {
-            throw new IllegalArgumentException("Preencha a taxa e os dados de mudança de uso da terra antes de calcular.");
+            throw new IllegalArgumentException("Informe a taxa anual de mudança de uso da terra antes de calcular.");
         }
         BigDecimal hectares = LucBrlucMath.exigirPositivo(hectaresTalhao, "hectaresTalhao");
         BigDecimal produtividade = LucBrlucMath.exigirPositivo(produtividadeTonHa, "produtividadeTonHa");
         BigDecimal emissaoLucTco2HaAno = LucBrlucMath.zeroSeNulo(
                 LucBrlucMath.exigirNaoNegativo(entrada.emissaoLucTco2HaAno(), "emissaoLucTco2HaAno")
         );
-
-        if (emissaoLucTco2HaAno.compareTo(LucBrlucMath.ZERO) > 0) {
-            exigirTexto(entrada.periodoBrluc(), "periodoBrluc");
-            exigirTexto(entrada.produtoAgricola(), "produtoAgricola");
-            exigirTexto(entrada.geografiaBrluc(), "geografiaBrluc");
-        }
 
         BigDecimal co2LucKgHaAno = emissaoLucTco2HaAno.multiply(LucBrlucMath.TONELADA_PARA_KG);
         BigDecimal co2LucKgTalhaoAno = co2LucKgHaAno.multiply(hectares);
@@ -63,12 +55,6 @@ public class MotorLucBrluc {
                         ? List.of("Sem taxa informada, o cálculo anterior de mudança de uso da terra usa zero conforme a metodologia legada. Isso não confirma ausência de emissão.")
                         : List.of()
         );
-    }
-
-    private void exigirTexto(String valor, String campo) {
-        if (valor == null || valor.isBlank()) {
-            throw new IllegalArgumentException(RotulosCampos.nome(campo) + ": preencha este dado para identificar a origem da taxa de mudança de uso da terra.");
-        }
     }
 
     private String textoOuNulo(String valor) {

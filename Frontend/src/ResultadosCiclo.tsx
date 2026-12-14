@@ -302,10 +302,7 @@ function ResumoLucBrluc({ resultado }: { resultado: LucBrlucResultado }) {
     <div><dt>Emissão por área e ano</dt><dd>{numero(resultado.co2LucKgHaAno)} kg CO₂/ha/ano</dd></div>
     <div><dt>Emissão anual do Ciclo</dt><dd>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano</dd></div>
     <div><dt>Emissão anual por tonelada</dt><dd>{numero(resultado.porToneladaKgCo2)} kg CO₂/t/ano</dd></div>
-    <div><dt>Período BRLUC</dt><dd>{resultado.periodoBrluc || (taxaZero ? "Não exigido para taxa zero" : "Período pendente")}</dd></div>
-    <div><dt>Produto agrícola</dt><dd>{resultado.produtoAgricola || (taxaZero ? "Não exigido para taxa zero" : "Produto pendente")}</dd></div>
-    <div><dt>Geografia</dt><dd>{resultado.geografiaBrluc || (taxaZero ? "Não exigida para taxa zero" : "Geografia pendente")}</dd></div>
-  </dl>{!!resultado.fonteLuc && <details><summary>Referência histórica da taxa</summary><p>{resultado.fonteLuc}</p></details>}<DetalhesLucBrluc detalhes={resultado.detalhes} alertas={resultado.alertas} taxaZero={taxaZero} /></>;
+  </dl><DetalhesLucBrluc detalhes={resultado.detalhes} alertas={resultado.alertas} taxaZero={taxaZero} /></>;
 }
 
 function DetalhesCarbono({ detalhes, alertas }: { detalhes?: CarbonUptakeResultado["detalhes"]; alertas?: string[] }) {
@@ -623,8 +620,7 @@ function fontesCarbonoDocumento(documento: SnapshotCiclo["documento"], motor: Mo
   }
   const luc = carbono?.lucBrluc;
   if (motor === "LUC_BRLUC" && luc?.taxa?.valor) {
-    const taxaZero = Number(luc.taxa.valor) === 0;
-    fontes.push(`Taxa anual de LUC: ${formatarDecimal(luc.taxa.valor)} ${normalizarUnidade(luc.taxa.unidade)} · ${taxaZero ? "Zero informado explicitamente; metadados opcionais" : [luc.fonteLuc, luc.periodoBrluc, luc.produtoAgricola, luc.geografiaBrluc].filter(Boolean).join(" · ")}`);
+    fontes.push(`Taxa anual de LUC: ${formatarDecimal(luc.taxa.valor)} ${normalizarUnidade(luc.taxa.unidade)}`);
   }
   const entradas = documento.etapas.flatMap(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]);
   entradas.forEach(entrada => {

@@ -39,7 +39,7 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(snapshots, "LUC_BRLUC").at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500.000000");
     }
     @Test
-    void capturaSemCitacaoNaoMisturaPendenciasDaTaxaExternaLuc() throws Exception {
+    void capturaSemCitacaoELucSomenteComTaxaAnual() throws Exception {
         var caso = preparar();
         var ambiente = caso.documento().putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA");
         ambiente.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("50", "%")));
@@ -52,12 +52,12 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(captura.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
         assertThat(captura.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         var luc = resultadoDoMotor(consulta.path("calculos"), "LUC_BRLUC");
-        for (var codigo : List.of("PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC"))
-            assertThat(requisito(luc, codigo).path("situacao").asText()).isEqualTo("AUSENTE");
+        assertThat(luc.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        assertThat(luc.path("requisitos")).noneMatch(r -> Set.of("PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC", "METADADOS_LUC").contains(r.path("codigo").asText()));
         assertThat(resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
-        assertThat(snapshots).noneMatch(n -> "LUC_BRLUC".equals(n.path("motor").asText()));
+        assertThat(resultadoDoMotor(snapshots, "LUC_BRLUC").at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500");
         assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("4400.000000");
         assertThat(resultadoDoMotor(snapshots, "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
     }

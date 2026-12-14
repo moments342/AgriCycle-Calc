@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirDetalheInsumo, abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -29,6 +29,9 @@ async function preparar(request: APIRequestContext, territorial = false) {
     condicaoClimatica: "WARM", solo: { ph: "6.2", fonte: "Laudo de solo da regressão" },
     versaoEsperada: 1, chaveIdempotente: randomUUID(),
   }, token);
+  // O cenário de distribuição manual usa um Ciclo avulso já existente.
+  if (territorial) await post(request, '/api/trabalho/revisoes/' + inventario.revisao.id + '/ciclos',
+    { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   return { email, token, inventario };
 }
 
@@ -38,7 +41,7 @@ async function iniciar(page: Page, email: string, cultura = "maize") {
   await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra do Carbono");
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: /^(Iniciar Ciclo|Retomar preenchimento do Ciclo 1)$/ }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Carbono da safra");
   await page.getByLabel("Cultura", { exact: true }).selectOption(cultura);
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
@@ -64,14 +67,16 @@ async function ureia(page: Page) {
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await entrada.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await entrada.getByRole("button", { name: "Ureia", exact: true }).click();
+  await abrirDetalheInsumo(entrada, "Composição do produto");
   await entrada.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
 }
 
 async function concluir(page: Page) {
+  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
 }
 
 test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhão", async ({ page, request }, testInfo) => {
@@ -117,15 +122,15 @@ test("calcula pela área ocupada do Talhão e admite LUC zero sem metadados", as
   await ureia(page);
   await concluir(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });
-  await expect(remocao.locator(".mt-result-number")).toHaveText("9.091,500000 kg CO₂");
+  await expect(remocao.locator(".mt-result-number")).toHaveText("9.091,50 kg CO₂");
   await remocao.getByText("Resultados por recorte", { exact: true }).click();
   const recorte = remocao.getByRole("region", { name: "Resultado do Talhão Norte", exact: true });
-  await expect(recorte).toContainText("Área de atividade: 2 ha");
-  await expect(recorte).toContainText("9.091,500000 kg CO₂");
+  await expect(recorte).toContainText("Área de atividade: 2,00 ha");
+  await expect(recorte).toContainText("9.091,50 kg CO₂");
   const luc = page.getByRole("article", { name: /^Mudança de uso da terra · Ciclo 1 · Atual$/ });
-  await expect(luc.locator(".mt-result-number")).toHaveText("0,000000 kg CO₂/ano");
+  await expect(luc.locator(".mt-result-number")).toHaveText("0,00 kg CO₂/ano");
   await expect(luc).toContainText("Taxa zero informada explicitamente");
-  await expect(luc).toContainText("Não exigida para taxa zero");
+  await expect(luc).not.toContainText("Não exigida para taxa zero");
   await recorte.screenshot({ path: testInfo.outputPath(`carbono-territorial-${testInfo.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
@@ -143,9 +148,9 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
   await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill("1,25");
   await expect(page.getByLabel("Fonte da taxa anual de LUC", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Período de referência BRLUC", { exact: true }).fill("2000–2020 (cenário de teste)");
-  await page.getByLabel("Produto agrícola da referência LUC", { exact: true }).fill("Cana-de-açúcar");
-  await page.getByLabel("Geografia da referência BRLUC", { exact: true }).fill("Mato Grosso (cenário de teste)");
+  for (const campo of ["Período de referência BRLUC", "Produto agrícola da referência LUC", "Geografia da referência BRLUC"]) {
+    await expect(page.getByLabel(campo, { exact: true })).toHaveCount(0);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Dados de Carbono do Ciclo", exact: true }).screenshot({ path: testInfo.outputPath(`carbono-formulario-${testInfo.project.name}.png`) });
   await producao(page);
@@ -183,7 +188,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await expect(fossil.locator(".mt-result-number")).toHaveText("44,000000 kg CO₂");
   await expect(luc.locator(".mt-result-number")).toHaveText("2.500,000000 kg CO₂/ano");
   await expect(luc).not.toContainText("Fonte pendente");
-  await expect(luc).toContainText("2000–2020 (cenário de teste)");
+  await expect(luc).not.toContainText(/Período BRLUC|Produto pendente|Geografia/);
   await expect(luc).toContainText("416,666667");
   await expect(remocao).toContainText("Direção: remoção do ar");
   await luc.screenshot({ path: testInfo.outputPath(`luc-previa-${testInfo.project.name}.png`) });

@@ -2,7 +2,7 @@ package com.agricycle.p03.emissoes.lucbrluc;
 
 import java.math.BigDecimal;
 
-/** fonteLuc é metadado histórico opcional; taxa positiva exige somente os dados de interpretação. */
+/** A taxa basta para o cálculo. Os textos são preservados para leitura de registros anteriores. */
 public record EntradaLucBrlucRequest(
         BigDecimal emissaoLucTco2HaAno,
         String fonteLuc,

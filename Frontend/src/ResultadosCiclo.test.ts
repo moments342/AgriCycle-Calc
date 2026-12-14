@@ -68,7 +68,7 @@ describe("resultados de Carbono do Ciclo", () => {
     expect(html).not.toContain("saldo");
   });
 
-  it("expõe componentes fósseis e a base anual/metadados de BRLUC", () => {
+  it("expõe componentes fósseis e a base anual de BRLUC sem os campos históricos", () => {
     const fossil: Co2FossilResultado = {
       versaoMotor: "fossil-v1", calcarioNaoDolomiticoKg: 0, calcarioDolomiticoKg: 0, ureiaKg: 200, uanKg: 0, uasKg: 0,
       componentes: { calcarioNaoDolomiticoKgCo2: 0, calcarioDolomiticoKgCo2: 0, ureiaKgCo2: 146.666667, uanKgCo2: 0, uasKgCo2: 0 },
@@ -90,9 +90,9 @@ describe("resultados de Carbono do Ciclo", () => {
     expect(fossilHtml).toContain("146,666667 kg CO₂");
     expect(lucHtml).toContain("0,000000 kg CO₂/ano");
     expect(lucHtml).toContain("Base anual explícita");
-    expect(lucHtml).toContain("BRLUC 2025");
+    expect(lucHtml).not.toMatch(/BRLUC 2025|Período BRLUC|Produto agrícola|Geografia/);
     expect(lucHtml).toContain("tCO₂/ha/ano");
-    expect(lucZeroHtml).toContain("Não exigida para taxa zero");
+    expect(lucZeroHtml).not.toContain("Não exigida para taxa zero");
     expect(lucZeroHtml).toContain("Taxa zero informada explicitamente.");
     expect(lucZeroHtml).not.toContain("D227");
   });

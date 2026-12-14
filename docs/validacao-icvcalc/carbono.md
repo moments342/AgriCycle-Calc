@@ -35,7 +35,7 @@ O [adaptador do Ciclo](../../Backend/src/main/java/com/agricycle/p03/trabalho/Ad
 
 A célula `BR - Calc!D227` recebe uma taxa externa. O caso usa 1,25 t CO₂/ha/ano e produtividade de 5 t/ha. O teste confere a multiplicação por 1.000 em `D801`, a divisão pela produção em `E801` e, separadamente, o total de 2.500 kg CO₂/ano em 2 ha no software. A estimativa original do BRLUC fica fora deste ensaio.
 
-**Diferença intencional.** A multiplicação de `D227` vazia por 1.000 pode resultar em zero no Excel. O [Ciclo](../../Backend/src/main/java/com/agricycle/p03/trabalho/DadosLucBrlucCiclo.java) exige taxa explícita, aceita zero e preserva a taxa anual integral. Uma taxa positiva exige período, produto e geografia. O [motor legado isolado](../../Backend/src/main/java/com/agricycle/p03/emissoes/lucbrluc/MotorLucBrluc.java) ainda converte taxa ausente em zero com alerta. A comparação usa taxa preenchida.
+**Diferença intencional.** A multiplicação de `D227` vazia por 1.000 pode resultar em zero no Excel. O [Ciclo](../../Backend/src/main/java/com/agricycle/p03/trabalho/DadosLucBrlucCiclo.java) exige taxa explícita, aceita zero e preserva a taxa anual integral. A taxa é o único campo de LUC exigido no Ciclo. O [motor legado isolado](../../Backend/src/main/java/com/agricycle/p03/emissoes/lucbrluc/MotorLucBrluc.java) ainda converte taxa ausente em zero com alerta. A comparação usa taxa preenchida.
 
 ## Queima de biomassa
 
