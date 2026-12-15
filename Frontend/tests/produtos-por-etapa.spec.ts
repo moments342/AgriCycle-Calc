@@ -148,7 +148,7 @@ for (const distribuida of [false, true]) {
       const tipoEntrada = entrada.getByLabel("Tipo de entrada", { exact: true });
       const busca = entrada.getByLabel("Buscar produto no catálogo", { exact: true });
       await expect(tipoEntrada).toHaveValue(tiposEsperados[indice]);
-      await expect(tipoEntrada.locator('option[value="OPERACAO"]')).toHaveCount(0);
+      await expect(tipoEntrada.locator('option[value="OPERACAO"], option[value="COMBUSTIVEL"]')).toHaveCount(0);
       await expect(entrada.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
       if (tipo.startsWith("FERTILIZACAO")) {

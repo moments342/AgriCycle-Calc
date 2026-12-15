@@ -108,11 +108,11 @@ export const tiposInsumo = {
   FERTILIZANTE_FOLIAR: "Fertilizante foliar", NUTRIENTE: "Nutriente avulso",
   VINHACA: "Vinhaça", CINZAS_CANA: "Cinzas da cana", TORTA_FILTRO: "Torta de filtro",
   CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", ADJUVANTE: "Adjuvante", EMBALAGEM: "Embalagem",
-  AGUA: "Água", ENERGIA: "Energia e eletricidade", COMBUSTIVEL: "Combustível",
+  AGUA: "Água", ENERGIA: "Energia e eletricidade",
 };
 export type TipoInsumo = keyof typeof tiposInsumo;
-// O histórico e a auditoria ainda podem conter entradas anteriores à retirada deste tipo.
-export const tiposEntrada = { ...tiposInsumo, OPERACAO: "Operação" };
+// O histórico e a auditoria ainda podem conter entradas anteriores à retirada desses tipos.
+export const tiposEntrada = { ...tiposInsumo, COMBUSTIVEL: "Combustível", OPERACAO: "Operação" };
 export const materiaisPlantio = { SEMENTE: "Semente", MUDA: "Muda", COLMO: "Colmo", INOCULANTE: "Inoculante", OUTRO: "Outro material de plantio" };
 export const classesDefensivo = {
   INSETICIDA: "Inseticida", HERBICIDA: "Herbicida", FUNGICIDA: "Fungicida", BACTERICIDA: "Bactericida",

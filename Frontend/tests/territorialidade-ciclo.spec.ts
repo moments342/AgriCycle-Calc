@@ -161,7 +161,7 @@ test("reutiliza dados por estação uma vez e preserva as edições de cada Talh
   expect(ciclos.map((c: { producaoTotal: { valor: string } }) => c.producaoTotal.valor)).toEqual(["12.6", "30", "8.4", "14", "", ""]);
 });
 
-test("Colheita e Transporte interno começam com Material e não oferecem Operação", async ({ page, request }) => {
+test("Colheita e Transporte interno começam com Material e não oferecem Operação nem Combustível", async ({ page, request }) => {
   const { token, inventario } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
   await page.goto("/");
@@ -173,8 +173,8 @@ test("Colheita e Transporte interno começam com Material e não oferecem Opera�
     await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(etapa);
     const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
     await expect(entrada.getByRole("radio", { name: "Material", exact: true })).toBeChecked();
-    await expect(entrada.getByRole("radio", { name: "Operação", exact: true })).toHaveCount(0);
-    await expect(entrada.locator('option[value="OPERACAO"]')).toHaveCount(0);
+    await expect(entrada.getByRole("radio", { name: /^(Operação|Combustível)$/ })).toHaveCount(0);
+    await expect(entrada.locator('option[value="OPERACAO"], option[value="COMBUSTIVEL"]')).toHaveCount(0);
     await entrada.getByLabel("Nome do produto", { exact: true }).fill("Caixa");
     await page.getByRole("button", { name: "Adicionar outro insumo", exact: true }).click();
     await expect(page.getByRole("region", { name: "Entrada 2" }).getByRole("radio", { name: "Material" })).toBeChecked();

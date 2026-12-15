@@ -35,13 +35,20 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var salvo = putOk(urlOrigem + "/documento", token, salvar(documento, 1));
         ObjectNode legado = salvo.path("documento").deepCopy();
         var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) legado.at("/etapas/0/recortes/0/entradas");
-        entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Aplicação antiga")
-                .put("tipo", "OPERACAO").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("1", "h")));
+        entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Diesel antigo")
+                .put("tipo", "COMBUSTIVEL").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("10", "L")));
         var rejeitada = putResponse(urlOrigem + "/documento", token, salvar(legado, 2));
         assertThat(rejeitada.getStatusCode().value()).isEqualTo(400);
-        assertThat(rejeitada.getBody()).contains("operações como insumos");
+        assertThat(rejeitada.getBody()).contains("combustíveis ou operações como insumos");
+        entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Aplicação antiga")
+                .put("tipo", "OPERACAO").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("1", "h")));
         banco.update("update documentos_ciclo set documento = ? where ciclo_id = ? and versao = 2",
                 legado.toString(), UUID.fromString(origem.path("id").asText()));
+        var troca = legado.deepCopy();
+        ((ObjectNode) troca.at("/etapas/0/recortes/0/entradas/1")).put("tipo", "OPERACAO");
+        var trocaRejeitada = putResponse(urlOrigem + "/documento", token, salvar(troca, 2));
+        assertThat(trocaRejeitada.getStatusCode().value()).isEqualTo(400);
+        assertThat(trocaRejeitada.getBody()).contains("combustíveis ou operações como insumos");
         var modelo = getOk(ciclos, token).at("/modelosSafra/VERAO");
         assertThat(modelo.path("cicloId")).isEqualTo(origem.path("id"));
         assertThat(modelo.path("automatico").asBoolean(true)).isFalse();

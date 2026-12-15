@@ -123,7 +123,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       })}
     </SelectAgricola>
   </div>;
-  const legado = item.tipo === "OPERACAO";
+  const legado = !(item.tipo in tiposInsumo);
   const tipoSelecionado = tiposSugeridos?.some(tipo => tipo === item.tipo);
   const seletorTipo = <label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={legado || tipoSelecionado ? "" : item.tipo}
     onChange={e => { if (e.target.value) mudarTipo(e.target.value as TipoInsumo, e.currentTarget); }}>

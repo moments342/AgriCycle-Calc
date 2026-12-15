@@ -155,8 +155,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                           Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
                           List<PestLciAgricola> pestLci, MaterialPlantio materialPlantio, ClasseDefensivo classeDefensivo, ComposicaoResiduo composicaoResiduo,
                           String referenciaIcv) {
+        boolean tipoRetirado() {
+            return tipo == TipoEntrada.COMBUSTIVEL || tipo == TipoEntrada.OPERACAO;
+        }
         static List<Entrada> copiarInsumos(List<Entrada> entradas) {
-            return entradas.stream().filter(e -> e.tipo() != TipoEntrada.OPERACAO).map(Entrada::copiar).toList();
+            return entradas.stream().filter(e -> !e.tipoRetirado()).map(Entrada::copiar).toList();
         }
         private Entrada copiar() {
             return new Entrada(UUID.randomUUID(), produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais,
@@ -234,14 +237,14 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
     }
 
-    Set<UUID> operacoesEmInsumos() {
-        Set<UUID> ids = new HashSet<>();
+    Map<UUID, TipoEntrada> insumosLegados() {
+        Map<UUID, TipoEntrada> tipos = new HashMap<>();
         for (var etapa : etapas) {
-            for (var entrada : etapa.entradas()) if (entrada.tipo() == TipoEntrada.OPERACAO) ids.add(entrada.id());
+            for (var entrada : etapa.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada.tipo());
             if (etapa.recortes() != null) for (var recorte : etapa.recortes())
-                for (var entrada : recorte.entradas()) if (entrada.tipo() == TipoEntrada.OPERACAO) ids.add(entrada.id());
+                for (var entrada : recorte.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada.tipo());
         }
-        return ids;
+        return tipos;
     }
 
     boolean temDadosDeSafra() {
@@ -779,7 +782,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
             List<Entrada> entradas = new ArrayList<>(etapa.entradas() == null ? List.of() : etapa.entradas());
             if (etapa.recortes() != null) for (RecorteEtapa recorte : etapa.recortes()) if (recorte != null && recorte.entradas() != null) entradas.addAll(recorte.entradas());
             if (entradas.stream().anyMatch(e -> e != null && e.declaracao() == Declaracao.INFORMADO
-                    && (e.tipo() == TipoEntrada.COMBUSTIVEL || e.tipo() == TipoEntrada.OPERACAO))) return true;
+                    && e.tipoRetirado())) return true;
         }
         return false;
     }

@@ -144,9 +144,9 @@ public class CiclosService {
                 for (var nova : comando.documento().path("etapas")) if (etapa.id().toString().equals(nova.path("id").asText()) && !nova.path("solo").has("phNecessario"))
                     throw conflito("Este Ciclo preserva o pH necessário separado dos ajustes. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
-            var operacoes = documento.operacoesEmInsumos();
-            if (!operacoes.isEmpty() && !anterior.documento().operacoesEmInsumos().containsAll(operacoes))
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar operações como insumos. Selecione outro tipo de entrada.");
+            var legados = documento.insumosLegados();
+            if (!legados.isEmpty() && !anterior.documento().insumosLegados().entrySet().containsAll(legados.entrySet()))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar combustíveis ou operações como insumos. Selecione outro tipo de entrada.");
             var safraAnterior = anterior.documento().safra();
             if (safraAnterior == null ? documento.safra() != null : documento.safra() == null
                     || safraAnterior.estacao() != documento.safra().estacao()
