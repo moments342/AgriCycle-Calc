@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { preparar, abrir } from "./insumos-fixture";
+import { preparar, abrir, etapas } from "./insumos-fixture";
 import { adicionarEtapa, abrirDetalheInsumo } from "./percurso";
 
 const entrada = (page: Page, posicao: number) => page.getByRole("region", { name: `Entrada ${posicao}`, exact: true });
@@ -20,7 +20,7 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await primeira.getByRole("button", { name: "Ureia", exact: true }).click();
   const quantidade = primeira.getByLabel("Quantidade", { exact: true });
   await expect(quantidade).toBeFocused();
-  await quantidade.fill("0"); await expect(cabecalho(primeira)).toContainText("0 kg/ha");
+  await quantidade.fill("0"); await expect(cabecalho(primeira)).toContainText("0,00 kg/ha");
   await expect(cabecalho(primeira)).toContainText("Dose informada");
   await quantidade.fill("-1"); await expect(cabecalho(primeira)).toContainText("Conferir quantidade");
   await quantidade.fill(""); await expect(cabecalho(primeira)).toContainText("Quantidade a informar");
@@ -32,7 +32,7 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await segunda.getByRole("button", { name: "Superfosfato triplo (TSP)", exact: true }).click();
   await segunda.getByLabel("Quantidade", { exact: true }).fill("80");
   await segunda.getByLabel("Unidade de quantidade", { exact: true }).selectOption("L/ha");
-  await expect(cabecalho(segunda)).toContainText("80 L/ha");
+  await expect(cabecalho(segunda)).toContainText("80,00 L/ha");
   await segunda.getByLabel("Unidade de quantidade", { exact: true }).selectOption("kg/ha");
   await expect(etapa).toContainText("2 aplicações");
   const ids = await page.locator(".mt-entry").evaluateAll(itens => itens.map(i => i.getAttribute("data-entrada-id")));
@@ -81,7 +81,7 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await page.getByRole('button', { name: 'Remover etapa', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar remoção da etapa', exact: true }).click();
   await expect(page.locator('.mt-stage-create > summary')).toBeFocused();
-  await salvo(page); expect((await f.ler()).documento.etapas).toHaveLength(8);
+  await salvo(page); expect((await f.ler()).documento.etapas).toHaveLength(etapas.length);
 });
 
 test("complementos reais de mineral manual, orgânico, vinhaça e defensivo persistem", async ({ page, request }) => {

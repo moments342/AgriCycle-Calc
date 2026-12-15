@@ -100,8 +100,11 @@ export type MetaisCiclo = { anoReferencia?: string; baseAnualConfirmada?: boolea
 export type TipoOcupacao = "CONSORCIO" | "AREAS_SEPARADAS";
 export type Ocupacao = { cicloId: string; talhaoId: string | null; tipo: TipoOcupacao };
 export type ParcelaProducao = { talhaoId: string; declaracao: Declaracao; quantidade: Medida };
-export const etapasAgricolas = { CORRECAO_SOLO: "Correção do solo", PLANTIO: "Plantio / semeadura", FERTILIZACAO_BASE: "Fertilização de base",
-  FERTILIZACAO_COBERTURA: "Fertilização de cobertura", IRRIGACAO: "Irrigação", DEFENSIVOS: "Defensivos agrícolas", COLHEITA: "Colheita", TRANSPORTE_INTERNO: "Transporte interno" };
+export const etapasDisponiveis = { CORRECAO_SOLO: "Correção do solo", PLANTIO: "Plantio / semeadura", FERTILIZACAO_BASE: "Fertilização de base",
+  FERTILIZACAO_COBERTURA: "Fertilização de cobertura", IRRIGACAO: "Irrigação", DEFENSIVOS: "Defensivos agrícolas" };
+export type TipoEtapaDisponivel = keyof typeof etapasDisponiveis;
+// Mantém os rótulos das etapas já salvas nos ciclos e na auditoria.
+export const etapasAgricolas = { ...etapasDisponiveis, COLHEITA: "Colheita", TRANSPORTE_INTERNO: "Transporte interno" };
 export type TipoEtapa = keyof typeof etapasAgricolas;
 export const tiposInsumo = {
   MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",

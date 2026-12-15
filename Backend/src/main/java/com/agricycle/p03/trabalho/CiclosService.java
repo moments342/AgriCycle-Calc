@@ -144,6 +144,9 @@ public class CiclosService {
                 for (var nova : comando.documento().path("etapas")) if (etapa.id().toString().equals(nova.path("id").asText()) && !nova.path("solo").has("phNecessario"))
                     throw conflito("Este Ciclo preserva o pH necessário separado dos ajustes. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            var etapasLegadas = documento.etapasLegadas();
+            if (!etapasLegadas.isEmpty() && !anterior.documento().etapasLegadas().entrySet().containsAll(etapasLegadas.entrySet()))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível adicionar as etapas Colheita ou Transporte interno. Selecione outra etapa.");
             var legados = documento.insumosLegados();
             if (!legados.isEmpty() && !anterior.documento().insumosLegados().entrySet().containsAll(legados.entrySet()))
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar combustíveis ou operações como insumos. Selecione outro tipo de entrada.");
@@ -182,6 +185,8 @@ public class CiclosService {
             conferirEditavel(destino, comando.versaoEsperada());
             var etapa = migrarDocumento(documentoOriginal(origem.id())).etapas().stream().filter(e -> e.id().equals(comando.etapaId())).findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
+            if (etapa.tipoRetirado())
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível copiar as etapas Colheita ou Transporte interno. Selecione outra etapa.");
             var atual = destino.documento();
             var fonte = etapa.fonte();
             var entradas = DocumentoAgricola.Entrada.copiarInsumos(etapa.entradas());

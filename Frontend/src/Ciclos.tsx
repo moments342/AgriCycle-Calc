@@ -26,7 +26,7 @@ import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, estacoesCiclo, etapasAgricolas, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo } from "./ciclosApi";
+import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, estacoesCiclo, etapasAgricolas, etapasDisponiveis, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type TipoEtapaDisponivel, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { secaoDisponivel, usePercursoCiclo } from "./usePercursoCiclo";
 import { useNavegacaoTrabalho } from "./useNavegacaoTrabalho";
@@ -228,7 +228,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
     onSecao: secao => atualizarRota({ secao, consulta: undefined }),
     comTalhoes });
   const { documento, confirmado, documentoConfirmado, somenteLeitura, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
-  const [tipoEtapa, setTipoEtapa] = useState<TipoEtapa>("CORRECAO_SOLO");
+  const [tipoEtapa, setTipoEtapa] = useState<TipoEtapaDisponivel>("CORRECAO_SOLO");
   const [criandoEtapa, setCriandoEtapa] = useState(!documento.safra && !documento.etapas.length);
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
   const [etapaId, setEtapaId] = useState(inicial.pontoRetomada.subsecao.startsWith("ETAPA:") ? inicial.pontoRetomada.subsecao.slice(6) : documento.etapas[0]?.id);
@@ -324,10 +324,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   }, [secao]);
   useEffect(() => { guardarSaida(fluxo.guardarSaida); return () => guardarSaida(null); }, [guardarSaida, fluxo.guardarSaida]);
   function atualizarEtapa(proxima: EtapaAgricola) { alterar({ ...documento, etapas: documento.etapas.map(e => e.id === proxima.id ? proxima : e) }); }
-  function adicionarEtapa(tipo: TipoEtapa) {
+  function adicionarEtapa(tipo: TipoEtapaDisponivel) {
     const entradas = safra ? [novaAplicacao(tipo)] : [];
     const talhaoId = safra ? documento.talhaoIds[0] : undefined;
-    const nova: EtapaAgricola = { id: crypto.randomUUID(), tipo, nome: etapasAgricolas[tipo], declaracao: "INFORMADO",
+    const nova: EtapaAgricola = { id: crypto.randomUUID(), tipo, nome: etapasDisponiveis[tipo], declaracao: "INFORMADO",
       fonte: talhaoId ? { modo: "DISTRIBUIDA", talhaoIds: [talhaoId] } : { modo: "CONSOLIDADA", talhaoIds: [] },
       entradas: talhaoId ? [] : entradas, recortes: talhaoId ? [{ talhaoId, declaracao: "INFORMADO", entradas }] : undefined };
     focoEtapa.current = safra ? "produto" : "titulo"; setCriandoEtapa(false);
@@ -427,8 +427,8 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
       {secao.startsWith("ETAPA") && <><legend>Etapas agrícolas</legend>{(!safra || !somenteLeitura) && <details className="mt-stage-create" open={criandoEtapa} onToggle={e => setCriandoEtapa(e.currentTarget.open)}>
         <summary ref={adicionarEtapaRef}><IconeInventario nome="plus" />Adicionar etapa<IconeInventario nome="chevron" /></summary>
         <div className="mt-actions mt-stage-add">{safra
-          ? <Selecao campo="etapas" rotulo="Etapa a adicionar" valor="" opcoes={{ "": "Selecione a etapa", ...etapasAgricolas }} onChange={v => { if (v) adicionarEtapa(v as TipoEtapa); }} />
-          : <><Selecao campo="etapas" rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasAgricolas} onChange={v => setTipoEtapa(v as TipoEtapa)} /><BotaoAgricola onClick={() => adicionarEtapa(tipoEtapa)}>Adicionar etapa</BotaoAgricola></>}</div></details>}
+          ? <Selecao campo="etapas" rotulo="Etapa a adicionar" valor="" opcoes={{ "": "Selecione a etapa", ...etapasDisponiveis }} onChange={v => { if (v) adicionarEtapa(v as TipoEtapaDisponivel); }} />
+          : <><Selecao campo="etapas" rotulo="Etapa a adicionar" valor={tipoEtapa} opcoes={etapasDisponiveis} onChange={v => setTipoEtapa(v as TipoEtapaDisponivel)} /><BotaoAgricola onClick={() => adicionarEtapa(tipoEtapa)}>Adicionar etapa</BotaoAgricola></>}</div></details>}
         {!documento.etapas.length ? <p>Adicione apenas as etapas que deseja preencher neste Ciclo.</p> : <div className="mt-stages-layout"><nav ref={menuEtapas} aria-label="Etapas selecionadas">{documento.etapas.map((e, posicao) => {
           const quantidade = contarAplicacoes(e);
           return <div className="mt-stage-nav" key={e.id}>

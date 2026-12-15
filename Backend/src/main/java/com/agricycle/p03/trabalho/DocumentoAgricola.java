@@ -204,7 +204,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         boolean usaPh() { return personalizacao == null ? phPresente : personalizacao.ativo() && personalizacao.campos().contains("ph"); }
     }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    public record Etapa(UUID id, TipoEtapa tipo, String nome, Declaracao declaracao, Fonte fonte, List<Entrada> entradas, List<RecorteEtapa> recortes, AjusteSolo solo) { }
+    public record Etapa(UUID id, TipoEtapa tipo, String nome, Declaracao declaracao, Fonte fonte, List<Entrada> entradas, List<RecorteEtapa> recortes, AjusteSolo solo) {
+        boolean tipoRetirado() {
+            return tipo == TipoEtapa.COLHEITA || tipo == TipoEtapa.TRANSPORTE_INTERNO;
+        }
+    }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record OperacoesCiclo(ModoOperacoes modo, ModoAlocacaoOperacoes modoAlocacao, ResumoOperacoes resumo,
                                  List<Operacao> operacoes, SistemaAlocacaoOperacoes alocacao) { }
@@ -237,6 +241,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
     }
 
+    Map<UUID, TipoEtapa> etapasLegadas() {
+        Map<UUID, TipoEtapa> tipos = new HashMap<>();
+        for (var etapa : etapas) if (etapa.tipoRetirado()) tipos.put(etapa.id(), etapa.tipo());
+        return tipos;
+    }
+
     Map<UUID, TipoEntrada> insumosLegados() {
         Map<UUID, TipoEntrada> tipos = new HashMap<>();
         for (var etapa : etapas) {
@@ -249,7 +259,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
 
     boolean temDadosDeSafra() {
         return safra != null && (!culturaCodigo.isBlank() || !dataInicial.isBlank() || !dataFinal.isBlank()
-                || !safra.produtividade().valor().isBlank() || !etapas.isEmpty() || contextoAmbiental != null
+                || !safra.produtividade().valor().isBlank() || etapas.stream().anyMatch(e -> !e.tipoRetirado()) || contextoAmbiental != null
                 || contextoCarbono != null || queima != null || erosao != null || metais != null);
     }
 

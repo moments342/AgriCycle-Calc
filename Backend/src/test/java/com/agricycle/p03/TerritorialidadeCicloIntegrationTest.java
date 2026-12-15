@@ -74,6 +74,52 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void preservaColheitaETransporteAntigosSemPermitirCadastroOuCopia(@Autowired JdbcTemplate banco) throws Exception {
+        String token = tokenUsuario("etapas-antigas-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token);
+        var talhoes = inventario.at("/revisao/contexto/talhoes");
+        String ciclos = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/ciclos";
+        var origem = postOk(ciclos, token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(),
+                "talhaoId", talhoes.at("/0/id").asText(), "estacao", "VERAO"));
+        String id = origem.path("id").asText();
+        String url = "/api/trabalho/ciclos/" + id + "/documento";
+        ObjectNode legado = origem.path("documento").deepCopy();
+        for (String tipo : List.of("COLHEITA", "TRANSPORTE_INTERNO")) {
+            var etapa = objectMapper.createObjectNode().put("id", UUID.randomUUID().toString()).put("tipo", tipo)
+                    .put("nome", tipo).put("declaracao", "INFORMADO");
+            etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
+            etapa.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("produto", "Caixa")
+                    .put("tipo", "MATERIAL").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("1", "un")));
+            ObjectNode novo = origem.path("documento").deepCopy();
+            novo.withArray("etapas").add(etapa);
+            var rejeitada = putResponse(url, token, salvar(novo, 1));
+            assertThat(rejeitada.getStatusCode().value()).isEqualTo(400);
+            assertThat(rejeitada.getBody()).contains("Colheita ou Transporte interno");
+            legado.withArray("etapas").add(etapa);
+        }
+        banco.update("update documentos_ciclo set documento = ? where ciclo_id = ? and versao = 1", legado.toString(), UUID.fromString(id));
+        assertThat(getOk(ciclos, token).path("modelosSafra")).isEmpty();
+        var troca = legado.deepCopy();
+        ((ObjectNode) troca.at("/etapas/0")).put("tipo", "TRANSPORTE_INTERNO");
+        assertThat(putResponse(url, token, salvar(troca, 1)).getStatusCode().value()).isEqualTo(400);
+        legado.put("culturaCodigo", "maize");
+        var salvo = putOk(url, token, salvar(legado, 1));
+        assertThat(salvo.at("/documento/etapas")).isEqualTo(legado.path("etapas"));
+
+        var destino = postOk(ciclos, token, Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(),
+                "talhaoId", talhoes.at("/1/id").asText(), "estacao", "VERAO", "escolhaSafra", Map.of("cicloId", id, "reutilizar", true)));
+        assertThat(destino.at("/documento/culturaCodigo").asText()).isEqualTo("maize");
+        assertThat(destino.at("/documento/etapas")).isEmpty();
+        for (var etapa : legado.path("etapas")) {
+            var comando = Map.of("origemCicloId", id, "origemVersaoEsperada", 2, "etapaId", etapa.path("id").asText(),
+                    "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
+            var rejeitada = postResponse("/api/trabalho/ciclos/" + destino.path("id").asText() + "/copiar-etapa", token, comando);
+            assertThat(rejeitada.getStatusCode().value()).isEqualTo(400);
+            assertThat(rejeitada.getBody()).contains("Colheita ou Transporte interno");
+        }
+    }
+
+    @Test
     void copiaAplicacaoDeSafraParaOTalhaoDaSafraDeDestino() throws Exception {
         String token = tokenUsuario("copia-safra-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token);

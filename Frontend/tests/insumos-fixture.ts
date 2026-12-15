@@ -1,13 +1,12 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { TipoEtapa } from "../src/ciclosApi";
+import type { TipoEtapaDisponivel } from "../src/ciclosApi";
 import { abrirInventarioPelaFazenda } from "./percurso";
 
 export const backend = "http://127.0.0.1:18081";
-export const etapas: [TipoEtapa, string][] = [
+export const etapas: [TipoEtapaDisponivel, string][] = [
   ["CORRECAO_SOLO", "Correção do solo"], ["PLANTIO", "Plantio / semeadura"], ["FERTILIZACAO_BASE", "Fertilização de base"],
   ["FERTILIZACAO_COBERTURA", "Fertilização de cobertura"], ["IRRIGACAO", "Irrigação"], ["DEFENSIVOS", "Defensivos agrícolas"],
-  ["COLHEITA", "Colheita"], ["TRANSPORTE_INTERNO", "Transporte interno"],
 ];
 
 export async function preparar(request: APIRequestContext, distribuida: boolean, nome = "Safra dos insumos", nomeProjeto = "Produtos por etapa") {

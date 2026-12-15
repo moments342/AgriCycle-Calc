@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { EtapaAgricola } from "../src/ciclosApi";
 
 import { preparar, abrir, etapas, backend } from "./insumos-fixture";
-const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO", "MATERIAL", "MATERIAL"];
+const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO"];
 
 test("salva referências da planilha nos grupos complementares de insumos", async ({ page, request }) => {
   const nome = "Referências de insumos";

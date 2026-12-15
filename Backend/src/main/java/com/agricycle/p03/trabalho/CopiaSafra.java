@@ -9,7 +9,8 @@ import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 final class CopiaSafra {
     static DocumentoAgricola copiar(ObjectMapper json, DocumentoAgricola origem, DocumentoAgricola novo) {
         UUID anterior = origem.talhaoIds().getFirst(), destino = novo.talhaoIds().getFirst();
-        var etapas = origem.etapas().stream().map(e -> copiarEtapa(e, anterior, destino)).toList();
+        var etapas = origem.etapas().stream().filter(e -> !e.tipoRetirado())
+                .map(e -> copiarEtapa(e, anterior, destino)).toList();
         var erosao = origem.erosao();
         if (erosao != null && erosao.recortes() != null)
             erosao = new ErosaoAgricola(erosao.modo(), erosao.consolidada(), erosao.recortes().stream()
