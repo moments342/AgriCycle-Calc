@@ -83,6 +83,8 @@
 .mt-app .mt-plot-season-actions button, .mt-app .mt-plot-season-start { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .mt-app .mt-plot-season-start { width: 100%; text-align: left; background: var(--mt-selection); color: var(--mt-green); border-color: transparent; }
 .mt-app .mt-plot-season-start:hover:not(:disabled) { border-color: var(--mt-control-border); }
+.mt-season-source { display: grid; gap: 4px; margin-bottom: 16px; padding: 12px 16px; border-radius: 8px; background: var(--mt-selection); color: var(--mt-dark); }
+.mt-season-source span { color: var(--mt-muted); font-size: 14px; }
 .mt-app .mt-previous-cycles { margin-top: 28px; }
 @container (min-width: 360px) {
   .mt-plot-card-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 16px; }

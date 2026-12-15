@@ -54,7 +54,8 @@ public class CiclosController {
     public record Comando(@NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Criar(@NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente,
-                       UUID talhaoId, DocumentoAgricola.Estacao estacao) { }
+                       UUID talhaoId, DocumentoAgricola.Estacao estacao, @Valid EscolhaSafra escolhaSafra) { }
+    public record EscolhaSafra(@NotNull UUID cicloId, @NotNull Boolean reutilizar) { }
     public record Salvar(@NotNull JsonNode documento, @NotNull UUID sessaoEdicao, @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
     public record Retomar(@NotBlank @Size(max = 80) String subsecao, @NotNull @PositiveOrZero Long versaoEsperada, @NotNull UUID chaveIdempotente) { }
 }

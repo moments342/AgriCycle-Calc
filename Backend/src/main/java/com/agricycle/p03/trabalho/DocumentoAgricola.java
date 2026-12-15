@@ -155,6 +155,11 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                           Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
                           List<PestLciAgricola> pestLci, MaterialPlantio materialPlantio, ClasseDefensivo classeDefensivo, ComposicaoResiduo composicaoResiduo,
                           String referenciaIcv) {
+        Entrada copiar() {
+            return new Entrada(UUID.randomUUID(), produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais,
+                    pestLci == null ? null : pestLci.stream().map(PestLciAgricola::copiar).toList(),
+                    materialPlantio, classeDefensivo, composicaoResiduo, referenciaIcv);
+        }
         public Entrada(UUID id, String produto, TipoEntrada tipo, Medida quantidade, Declaracao declaracao,
                        Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
                        List<PestLciAgricola> pestLci) {
@@ -224,6 +229,12 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return new DocumentoAgricola(11, estacao.nomeDoCiclo(nome), "", "", "", area, new Medida("", "t", 6),
                 List.of(talhao), List.of(), List.of(new AreaTalhao(talhao, area)), null, null, null, null,
                 null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
+    }
+
+    boolean temDadosDeSafra() {
+        return safra != null && (!culturaCodigo.isBlank() || !dataInicial.isBlank() || !dataFinal.isBlank()
+                || !safra.produtividade().valor().isBlank() || !etapas.isEmpty() || contextoAmbiental != null
+                || contextoCarbono != null || queima != null || erosao != null || metais != null);
     }
 
     public boolean referenciaTalhao(UUID id) {

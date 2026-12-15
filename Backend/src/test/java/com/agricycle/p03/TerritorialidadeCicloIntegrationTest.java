@@ -10,6 +10,51 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     @Test
+    void reutilizaApenasDadosDaMesmaSafraComNovasIdentidadesEAreaDoDestino() throws Exception {
+        String token = tokenUsuario("modelo-safra-" + UUID.randomUUID() + "@agricycle.local");
+        var inventario = inventario(token);
+        var talhoes = inventario.at("/revisao/contexto/talhoes");
+        String norte = talhoes.at("/0/id").asText(), sul = talhoes.at("/1/id").asText();
+        String ciclos = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/ciclos";
+        var origem = postOk(ciclos, token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "talhaoId", norte, "estacao", "VERAO"));
+        assertThat(getOk(ciclos, token).path("modelosSafra")).isEmpty();
+        var documento = (ObjectNode) origem.path("documento").deepCopy();
+        documento.put("culturaCodigo", "maize").put("dataInicial", "2026-01-01").put("dataFinal", "2026-04-30");
+        ((ObjectNode) documento.at("/safra/produtividade")).put("valor", "4.2");
+        var etapa = (ObjectNode) documentoDistribuido(origem, inventario).at("/etapas/0").deepCopy();
+        ((ObjectNode) etapa.path("fonte")).putArray("talhaoIds").add(norte);
+        etapa.withArray("recortes").remove(1);
+        documento.putArray("etapas").add(etapa);
+        documento.putObject("queima").put("modo", "DISTRIBUIDA").putArray("recortes").addObject()
+                .put("id", UUID.randomUUID().toString()).put("talhaoId", norte).put("declaracao", "NAO_OCORREU");
+        documento.putObject("erosao").put("modo", "DISTRIBUIDA").putArray("recortes").addObject()
+                .put("talhaoId", norte).putObject("dados").put("fatoresRegionaisConfirmados", true);
+        String urlOrigem = "/api/trabalho/ciclos/" + origem.path("id").asText();
+        var salvo = putOk(urlOrigem + "/documento", token, salvar(documento, 1));
+        var modelo = getOk(ciclos, token).at("/modelosSafra/VERAO");
+        assertThat(modelo.path("cicloId")).isEqualTo(origem.path("id"));
+        assertThat(modelo.path("automatico").asBoolean(true)).isFalse();
+        var escolha = Map.of("cicloId", origem.path("id").asText(), "reutilizar", true);
+        assertThat(postResponse(ciclos, token, Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(),
+                "talhaoId", sul, "estacao", "INVERNO", "escolhaSafra", escolha)).getStatusCode().value()).isEqualTo(409);
+        var comando = Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(), "talhaoId", sul, "estacao", "VERAO", "escolhaSafra", escolha);
+        var copia = postOk(ciclos, token, comando);
+        assertThat(postOk(ciclos, token, comando)).isEqualTo(copia);
+        assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copia.at("/producaoTotal/valor").asText()).isEqualTo("29.4");
+        var doc = copia.path("documento");
+        assertThat(doc.toString()).doesNotContain(norte);
+        for (String caminho : List.of("/etapas/0/fonte/talhaoIds/0", "/etapas/0/recortes/0/talhaoId", "/queima/recortes/0/talhaoId", "/erosao/recortes/0/talhaoId"))
+            assertThat(doc.at(caminho).asText()).isEqualTo(sul);
+        for (String caminho : List.of("/etapas/0/id", "/etapas/0/recortes/0/entradas/0/id", "/queima/recortes/0/id"))
+            assertThat(doc.at(caminho).asText()).isNotBlank().isNotEqualTo(documento.at(caminho).asText());
+        assertThat(doc.at("/etapas/0/recortes/0/entradas/0/quantidade")).isEqualTo(etapa.at("/recortes/0/entradas/0/quantidade"));
+        assertThat(doc.at("/erosao/recortes/0/dados/fatoresRegionaisConfirmados").asBoolean()).isTrue();
+        assertThat(getOk(urlOrigem, token).path("documento")).isEqualTo(salvo.path("documento"));
+        assertThat(getOk(ciclos, token).at("/modelosSafra/VERAO/automatico").asBoolean()).isTrue();
+    }
+
+    @Test
     void copiaAplicacaoDeSafraParaOTalhaoDaSafraDeDestino() throws Exception {
         String token = tokenUsuario("copia-safra-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token);

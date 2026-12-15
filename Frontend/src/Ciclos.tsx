@@ -18,7 +18,7 @@ import { localizarPendencia } from "./pendenciasCiclo";
 import { ordenarCulturas, rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { dataCivil, formatarDuasCasas, useDecimalDoInventario } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
-import type { DestinoRequisito } from "./ciclosApi";
+import type { DestinoRequisito, ModelosSafra, NovaSafra } from "./ciclosApi";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { PhResumo } from "./PhFatores";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -70,6 +70,8 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
+  const [modelos, setModelos] = useState<ModelosSafra>({});
+  const [oferta, setOferta] = useState<{ safra: NovaSafra; origem: Ciclo; destino: string } | null>(null);
   const [ativo, setAtivo] = useState<Ciclo | null>(null), [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false), [carregando, setCarregando] = useState(true);
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
@@ -91,10 +93,16 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   useEffect(() => { onEditorAberto?.(editorAberto); return () => onEditorAberto?.(false); }, [editorAberto, onEditorAberto]);
   async function carregar() {
     setCarregando(true);
-    try { const dados = await ciclosApi.listar(token, inventario.revisao.id); setLista(dados.ciclos); setVersao(dados.revisaoVersao); setErro(""); }
+    try {
+      const dados = await ciclosApi.listar(token, inventario.revisao.id);
+      setLista(dados.ciclos); setVersao(dados.revisaoVersao); setModelos(dados.modelosSafra ?? {}); setErro("");
+    }
     catch (error) { setErro(mensagem(error)); } finally { setCarregando(false); }
   }
-  useEffect(() => { void carregar(); }, [token, inventario.revisao.id]);
+  // Também atualiza os modelos ao voltar pelo histórico do navegador.
+  useLayoutEffect(() => {
+    if (!rota.cicloId) void carregar();
+  }, [token, inventario.revisao.id, rota.cicloId, previa]);
   useEffect(() => {
     let vigente = true;
     if (!rota.cicloId) { setAtivo(null); return; }
@@ -111,14 +119,22 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     setAtivo(ciclo); setErro("");
     atualizarRota({ cicloId: ciclo.id, secao: secaoDisponivel(perfil ? "CULTURA" : ciclo.pontoRetomada.subsecao, ciclo.documento), previa: undefined, consulta: undefined });
   }
-  async function iniciar(safra?: { talhaoId: string; estacao: EstacaoCiclo }) {
+  function iniciarSafra(talhao: { id: string; nome: string }, estacao: EstacaoCiclo) {
+    const safra = { talhaoId: talhao.id, estacao };
+    const modelo = modelos[estacao];
+    const origem = modelo && !modelo.automatico && lista.find(c => c.id === modelo.cicloId);
+    if (origem) setOferta({ safra, origem, destino: talhao.nome });
+    else void iniciar(safra);
+  }
+  async function iniciar(safra?: NovaSafra) {
     setOcupado(true); setErro("");
     try {
       const versaoEsperada = versao;
-      selecionar(await ciclosApi.criar(token, inventario.revisao.id, comando(safra ? { versaoEsperada, ...safra } : { versaoEsperada })));
+      const ciclo = await ciclosApi.criar(token, inventario.revisao.id, comando(safra ? { versaoEsperada, ...safra } : { versaoEsperada }));
+      selecionar(ciclo, !!safra);
       setConcluido(null);
     }
-    catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
+    catch (error) { setErro(mensagem(error)); } finally { setOferta(null); setOcupado(false); }
   }
   async function abrir(ciclo: Ciclo, consultarPerfil = false) {
     setOcupado(true);
@@ -128,13 +144,13 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   if (previa) return <>{concluido && <section className="mt-cycle-completed" aria-label="Próximo passo"><h2>Ciclo {concluido.numero} concluído</h2><p>Consulte a prévia abaixo ou continue o cadastro de outra cultura.</p>
     {erro && <p role="alert">{erro}</p>}<div className="mt-actions">
       {!somenteLeitura && (comTalhoes
-        ? <button className="mt-primary" onClick={() => { setPrevia(false); void carregar(); }}>Voltar aos Talhões</button>
+        ? <button className="mt-primary" onClick={() => setPrevia(false)}>Voltar aos Talhões</button>
         : <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Adicionar outro Ciclo</button>)}
       {comTalhoes && !concluido.documento.safra && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
-    <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => { setPrevia(false); void carregar(); }} /></>;
+    <PreviaCiclos token={token} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => setPrevia(false)} /></>;
   if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
-    guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => { setPrevia(false); void carregar(); }} onConcluido={() => { setConcluido(ativo); setPrevia(true); void carregar(); }} />;
+    guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => setPrevia(false)} onConcluido={() => { setConcluido(ativo); setPrevia(true); }} />;
   if (rota.cicloId) return <section className="mt-section">{erroAbertura ? <div role="alert" className="mt-error"><p>{erroAbertura}</p><button onClick={() => setTentativaAbertura(v => v + 1)}>Tentar abrir Ciclo novamente</button></div> : <p role="status">Abrindo Ciclo…</p>}<button onClick={() => setPrevia(false)}>Voltar aos Ciclos</button></section>;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>{comTalhoes ? "Acompanhe os ciclos de verão e inverno de cada Talhão." : "Uma cultura, um período, um Ciclo."}</p></div>
     {!comTalhoes && !somenteLeitura && <button className="mt-primary mt-inventory-inline-action" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}><IconeInventario nome="plus" />Iniciar Ciclo</button>}</div>
@@ -156,11 +172,14 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
                 {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}
               </div>
             </> : somenteLeitura ? <p>{`Ciclo de ${estacoesCiclo[estacao]} ainda não iniciado`}</p>
-              : <button className="mt-plot-season-start" disabled={ocupado} onClick={() => void iniciar({ talhaoId: talhao.id, estacao })}><IconeInventario nome="plus" />Iniciar {nome}</button>}
+              : <button className="mt-plot-season-start" disabled={ocupado} onClick={() => iniciarSafra(talhao, estacao)}><IconeInventario nome="plus" />Iniciar {nome}</button>}
           </div>;
         })}</div>
       </div></article>)}</div> : <p>Nenhum Talhão cadastrado nesta Revisão.</p>}
     </section>}
+    {oferta && !somenteLeitura && <DialogoReutilizarSafra origem={oferta.origem.documento} destino={oferta.destino}
+      estacao={oferta.safra.estacao} ocupado={ocupado} onFechar={() => setOferta(null)}
+      onEscolher={reutilizar => void iniciar({ ...oferta.safra, escolhaSafra: { cicloId: oferta.origem.id, reutilizar } })} />}
     {comTalhoes && indicadores}
     {comTalhoes && ciclosAvulsos.length > 0 && !carregando && !erro && <h3 className="mt-previous-cycles">Ciclos anteriores</h3>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !comTalhoes && !lista.length && !erro ? <div className="mt-inventory-empty-table">
@@ -178,6 +197,26 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
     {!carregando && !erro && <div className="mt-inventory-review"><div><strong>{inventario.revisao.estado === "RASCUNHO" ? "Revisão em preenchimento" : `Revisão ${inventario.revisao.numero} · ${inventario.revisao.estado === "FINALIZADA" ? "Finalizada" : "Descartada"}`}</strong><p>{inventario.revisao.estado === "RASCUNHO" ? "Conclua os Ciclos antes de finalizar o Inventário." : "Os dados e o histórico desta Revisão estão preservados."}</p></div><button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button></div>}
   </section>;
+}
+
+function DialogoReutilizarSafra({ origem, destino, estacao, ocupado, onFechar, onEscolher }: {
+  origem: DocumentoAgricola; destino: string; estacao: EstacaoCiclo; ocupado: boolean; onFechar: () => void; onEscolher: (reutilizar: boolean) => void;
+}) {
+  const produtividade = origem.safra?.produtividade;
+  const resumo = [
+    origem.culturaCodigo && rotuloCultura(origem.culturaCodigo, origem.culturaCodigo),
+    produtividade?.valor && `${formatarDuasCasas(produtividade.valor)} ${produtividade.unidade}`,
+    origem.dataInicial && origem.dataFinal && `${dataCivil(origem.dataInicial)} a ${dataCivil(origem.dataFinal)}`,
+  ].filter(Boolean).join(" · ");
+  return <Dialogo titulo={`Reutilizar dados do ciclo de ${estacoesCiclo[estacao]}?`} ocupado={ocupado} onFechar={onFechar}>
+    <div className="mt-season-source"><strong>{origem.nome}</strong>{resumo && <span>{resumo}</span>}</div>
+    <p>Quer copiar o perfil produtivo, os insumos e os parâmetros desse ciclo para o talhão <strong>{destino}</strong>?</p>
+    <p>A escolha vale também para os próximos ciclos de {estacoesCiclo[estacao]} desta revisão. Cada talhão mantém sua área e pode ser editado separadamente.</p>
+    <div className="mt-actions">
+      <button disabled={ocupado} onClick={() => onEscolher(false)}>Começar em branco</button>
+      <button className="mt-primary" disabled={ocupado} onClick={() => onEscolher(true)}>Reutilizar dados</button>
+    </div>
+  </Dialogo>;
 }
 
 function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto }: {

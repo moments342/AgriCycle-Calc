@@ -27,7 +27,7 @@ public class CiclosService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "CRIAR_CICLO/" + revisaoId, comando, Ciclo.class, () -> {
             var revisao = autorizarRevisao(usuario, revisaoId, true);
             conferirVersao(revisao.versao(), comando.versaoEsperada());
-            var documento = prepararNovoDocumento(revisao, comando);
+            var documento = prepararNovoDocumento(usuario, revisao, comando);
             UUID id = UUID.randomUUID();
             Integer numero = jdbc.queryForObject("select coalesce(max(numero), 0) + 1 from ciclos where revisao_id = ?", Integer.class, revisaoId);
             OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
@@ -40,33 +40,84 @@ public class CiclosService {
         });
     }
 
-    private DocumentoAgricola prepararNovoDocumento(InventariosService.Revisao revisao, CiclosController.Criar comando) {
+    private DocumentoAgricola prepararNovoDocumento(UsuarioAutenticado usuario, InventariosService.Revisao revisao, CiclosController.Criar comando) {
         UUID talhaoId = comando.talhaoId();
         var estacao = comando.estacao();
         // Mantém o comando original para consumidores legados e para inventários sem talhões.
-        if (talhaoId == null && estacao == null) return DocumentoAgricola.vazio();
+        if (talhaoId == null && estacao == null && comando.escolhaSafra() == null) return DocumentoAgricola.vazio();
         if (talhaoId == null || estacao == null || !"COM_TALHOES".equals(revisao.modoTerritorial()))
             throw new ApiException(HttpStatus.BAD_REQUEST, "Escolha um Talhão desta Revisão e uma estação para iniciar o Ciclo.");
         for (var talhao : revisao.contexto().path("talhoes")) {
             if (!talhaoId.toString().equals(talhao.path("id").asText())) continue;
-            var documentos = jdbc.queryForList("""
-                    select d.documento from ciclos c
-                    join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao
-                    where c.revisao_id = ?
-                    """, String.class, revisao.id());
-            if (documentos.stream().map(this::lerDocumentoOriginal).anyMatch(d ->
-                    estacao.name().equals(d.at("/safra/estacao").asText()) && talhaoId.toString().equals(d.at("/talhaoIds/0").asText())))
-                throw conflito("Este Talhão já tem um Ciclo nesta estação. Volte ao card do Talhão para consultá-lo.");
-            return DocumentoAgricola.iniciarSafra(estacao, talhaoId, talhao.path("nome").asText(), talhao.path("area").asText());
+            var novo = DocumentoAgricola.iniciarSafra(estacao, talhaoId, talhao.path("nome").asText(), talhao.path("area").asText());
+            var preferencia = preferenciasSafra(revisao.id(), usuario.id()).get(estacao);
+            var escolha = comando.escolhaSafra() != null ? comando.escolhaSafra() : preferencia;
+            var origem = conferirSafra(revisao.id(), talhaoId, estacao, escolha);
+            if (origem == null) {
+                if (comando.escolhaSafra() == null) return novo;
+                throw conflito("O Ciclo de origem não está disponível nesta estação. Recarregue os Ciclos.");
+            }
+            if (comando.escolhaSafra() != null) {
+                if (preferencia == null)
+                    jdbc.update("insert into preferencias_safra (revisao_id, assistente_id, estacao, ciclo_id, reutilizar) values (?, ?, ?, ?, ?)",
+                            revisao.id(), usuario.id(), estacao.name(), escolha.cicloId(), escolha.reutilizar());
+                else
+                    jdbc.update("update preferencias_safra set ciclo_id = ?, reutilizar = ? where revisao_id = ? and assistente_id = ? and estacao = ?",
+                            escolha.cicloId(), escolha.reutilizar(), revisao.id(), usuario.id(), estacao.name());
+            }
+            return escolha.reutilizar() ? CopiaSafra.copiar(json, origem, novo) : novo;
         }
         throw new ApiException(HttpStatus.BAD_REQUEST, "O Talhão escolhido não faz parte desta Revisão.");
+    }
+
+    // A mesma consulta confere a vaga do destino e restringe a origem à Revisão e à estação atuais.
+    private DocumentoAgricola conferirSafra(UUID revisao, UUID talhao, DocumentoAgricola.Estacao estacao,
+                                           CiclosController.EscolhaSafra escolha) {
+        return jdbc.query("""
+                select c.id, c.estado, d.documento from ciclos c
+                join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao
+                where c.revisao_id = ?
+                """, rs -> {
+            DocumentoAgricola origem = null;
+            while (rs.next()) {
+                var documento = lerDocumentoOriginal(rs.getString("documento"));
+                if (!estacao.name().equals(documento.at("/safra/estacao").asText())) continue;
+                if (talhao.toString().equals(documento.at("/talhaoIds/0").asText()))
+                    throw conflito("Este Talhão já tem um Ciclo nesta estação. Volte ao card do Talhão para consultá-lo.");
+                if (escolha != null && escolha.cicloId().equals(rs.getObject("id", UUID.class)) && !"DESCARTADO".equals(rs.getString("estado")))
+                    origem = DocumentoAgricola.ler(json, documento);
+            }
+            return origem != null && origem.temDadosDeSafra() ? origem : null;
+        }, revisao);
     }
 
     @Transactional
     public Listagem listar(UsuarioAutenticado usuario, UUID revisaoId) {
         var revisao = autorizarRevisao(usuario, revisaoId, false);
         var ids = jdbc.query("select id from ciclos where revisao_id = ? order by numero", (rs, linha) -> rs.getObject(1, UUID.class), revisaoId);
-        return new Listagem(revisao.versao(), ids.stream().map(id -> ler(usuario, id, revisao)).toList());
+        var ciclos = ids.stream().map(id -> ler(usuario, id, revisao)).toList();
+        var modelos = new EnumMap<DocumentoAgricola.Estacao, ModeloSafra>(DocumentoAgricola.Estacao.class);
+        if ("COM_TALHOES".equals(revisao.modoTerritorial())) {
+            var preferencias = preferenciasSafra(revisaoId, usuario.id());
+            for (var ciclo : ciclos) {
+                if ("DESCARTADO".equals(ciclo.estado()) || !ciclo.documento().temDadosDeSafra()) continue;
+                var estacao = ciclo.documento().safra().estacao();
+                var escolha = preferencias.get(estacao);
+                if (escolha != null && !escolha.reutilizar()) continue;
+                if (escolha != null && escolha.cicloId().equals(ciclo.id()))
+                    modelos.put(estacao, new ModeloSafra(ciclo.id(), true));
+                else modelos.putIfAbsent(estacao, new ModeloSafra(ciclo.id(), false));
+            }
+        }
+        return new Listagem(revisao.versao(), ciclos, modelos);
+    }
+
+    private Map<DocumentoAgricola.Estacao, CiclosController.EscolhaSafra> preferenciasSafra(UUID revisao, UUID assistente) {
+        var preferencias = new EnumMap<DocumentoAgricola.Estacao, CiclosController.EscolhaSafra>(DocumentoAgricola.Estacao.class);
+        jdbc.query("select estacao, ciclo_id, reutilizar from preferencias_safra where revisao_id = ? and assistente_id = ?",
+                rs -> { preferencias.put(DocumentoAgricola.Estacao.valueOf(rs.getString(1)),
+                        new CiclosController.EscolhaSafra(rs.getObject(2, UUID.class), rs.getBoolean(3))); }, revisao, assistente);
+        return preferencias;
     }
 
     @Transactional
@@ -130,9 +181,9 @@ public class CiclosService {
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
             var atual = destino.documento();
             var fonte = etapa.fonte();
-            var entradas = etapa.entradas().stream().map(CiclosService::copiarEntrada).toList();
+            var entradas = etapa.entradas().stream().map(DocumentoAgricola.Entrada::copiar).toList();
             var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
-                    r.entradas().stream().map(CiclosService::copiarEntrada).toList())).toList();
+                    r.entradas().stream().map(DocumentoAgricola.Entrada::copiar).toList())).toList();
             if (origem.documento().safra() != null && atual.safra() != null && fonte.modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA
                     && fonte.talhaoIds().equals(origem.documento().talhaoIds()) && recortes != null && recortes.size() == 1
                     && origem.documento().talhaoIds().contains(recortes.getFirst().talhaoId())) {
@@ -223,12 +274,6 @@ public class CiclosService {
         if (ponto.subsecao().startsWith("ETAPA:") && documento.etapas().stream().noneMatch(e -> ("ETAPA:" + e.id()).equals(ponto.subsecao())))
             return new PontoRetomada("ETAPAS", ponto.versao());
         return ponto;
-    }
-
-    private static DocumentoAgricola.Entrada copiarEntrada(DocumentoAgricola.Entrada entrada) {
-        return new DocumentoAgricola.Entrada(UUID.randomUUID(), entrada.produto(), entrada.tipo(), entrada.quantidade(), entrada.declaracao(), entrada.mineral(), entrada.esterco(), entrada.vinhaca(), entrada.co2Fossil(), entrada.metais(),
-                entrada.pestLci() == null ? null : entrada.pestLci().stream().map(PestLciAgricola::copiar).toList(),
-                entrada.materialPlantio(), entrada.classeDefensivo(), entrada.composicaoResiduo(), entrada.referenciaIcv());
     }
 
     private void persistir(UsuarioAutenticado usuario, Ciclo anterior, DocumentoAgricola documento, UUID sessao, String acao) {
@@ -344,5 +389,6 @@ public class CiclosService {
     public record Ciclo(UUID id, UUID revisaoId, int numero, String estado, long versao, DocumentoAgricola documento,
                          List<DocumentoAgricola.Pendencia> pendencias, PontoRetomada pontoRetomada, Aplicabilidade distribuicaoTerritorial,
                          DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas, UUID origemId) { }
-    public record Listagem(long revisaoVersao, List<Ciclo> ciclos) { }
+    public record ModeloSafra(UUID cicloId, boolean automatico) { }
+    public record Listagem(long revisaoVersao, List<Ciclo> ciclos, Map<DocumentoAgricola.Estacao, ModeloSafra> modelosSafra) { }
 }

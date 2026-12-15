@@ -135,6 +135,8 @@ export type EtapaAgricola = { id: string; tipo: TipoEtapa; nome: string; declara
   fonte: { modo: "CONSOLIDADA" | "DISTRIBUIDA"; talhaoIds: string[] }; entradas: EntradaAgricola[]; recortes?: RecorteEtapa[]; solo?: Solo };
 export const estacoesCiclo = { VERAO: "verão", INVERNO: "inverno" } as const;
 export type EstacaoCiclo = keyof typeof estacoesCiclo;
+export type ModelosSafra = Partial<Record<EstacaoCiclo, { cicloId: string; automatico: boolean }>>;
+export type NovaSafra = { talhaoId: string; estacao: EstacaoCiclo; escolhaSafra?: { cicloId: string; reutilizar: boolean } };
 export type DocumentoAgricola = { schemaVersao: number; nome: string; culturaCodigo: string; dataInicial: string; dataFinal: string;
   area: Medida; producao: Medida; talhaoIds: string[]; etapas: EtapaAgricola[]; areasTalhoes?: { talhaoId: string; area: Medida }[];
   safra?: { estacao: EstacaoCiclo; produtividade: Medida };
@@ -275,8 +277,8 @@ export const ciclosApi = {
   recalcular: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/recalculos`, "POST", comando),
   previa: (token: string, revisaoId: string, filtros: Record<string, string> = {}) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa?${new URLSearchParams(Object.entries(filtros).filter(([, v]) => !!v))}`),
   concluir: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/conclusao`, "POST", comando),
-  listar: (token: string, revisaoId: string) => solicitar<{ revisaoVersao: number; ciclos: Ciclo[] }>(token, `/revisoes/${revisaoId}/ciclos`),
-  criar: (token: string, revisaoId: string, comando: Comando & ({ talhaoId: string; estacao: EstacaoCiclo } | { talhaoId?: never; estacao?: never })) =>
+  listar: (token: string, revisaoId: string) => solicitar<{ revisaoVersao: number; ciclos: Ciclo[]; modelosSafra: ModelosSafra }>(token, `/revisoes/${revisaoId}/ciclos`),
+  criar: (token: string, revisaoId: string, comando: Comando & (NovaSafra | { talhaoId?: never; estacao?: never })) =>
     solicitar<Ciclo>(token, `/revisoes/${revisaoId}/ciclos`, "POST", comando),
   obter: (token: string, id: string) => solicitar<Ciclo>(token, `/ciclos/${id}`),
   salvar: (token: string, id: string, comando: SalvarCiclo) => solicitar<Ciclo>(token, `/ciclos/${id}/documento`, "PUT", comando),

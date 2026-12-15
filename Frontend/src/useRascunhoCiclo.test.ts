@@ -91,7 +91,7 @@ it("não oferece conclusão da versão anterior se o usuário editar durante a c
   vi.spyOn(ciclosApi, "listar").mockReturnValue(revisao.promessa);
   await act(async () => { void fluxo().conclusao.preparar({} as HTMLElement); });
   act(() => fluxo().alterar({ ...inicial.documento, dataFinal: "2026-07-01" }));
-  await act(async () => { revisao.resolver({ revisaoVersao: 1, ciclos: [inicial] }); });
+  await act(async () => { revisao.resolver({ revisaoVersao: 1, ciclos: [inicial], modelosSafra: {} }); });
   expect(fluxo().conclusao.aberto).toBe(false);
   expect(fluxo().conclusao.erro).not.toBe("");
   expect(fluxo().documentoConfirmado).toBe(false);

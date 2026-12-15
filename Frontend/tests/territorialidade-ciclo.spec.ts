@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 
 const backend = "http://127.0.0.1:18081";
 
-async function preparar(request: APIRequestContext, ajustesSolo = false) {
+async function preparar(request: APIRequestContext, ajustesSolo = false, tresTalhoes = false) {
   async function post(path: string, data: unknown, token?: string) {
     const resposta = await request.post(`${backend}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
     expect(resposta.ok()).toBeTruthy(); return resposta.json();
@@ -18,7 +18,8 @@ async function preparar(request: APIRequestContext, ajustesSolo = false) {
   const { token } = await post("/api/autenticacao/entrar", { email, senha: "Definitiva123!" });
   const projeto = await post("/api/trabalho/projetos", { nome: "Território agrícola", versaoEsperada: 0, chaveIdempotente: randomUUID() }, token);
   const fazenda = await post(`/api/trabalho/projetos/${projeto.id}/fazendas`, { nome: "Fazenda territorial", areaTotal: "10", areaProdutiva: "10",
-    regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: [{ nome: "Norte", area: "3" }, { nome: "Sul", area: "7" }], versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
+    regiaoId: "UNIDADE_FEDERATIVA:Mato Grosso", talhoes: [{ nome: "Norte", area: "3" },
+      ...(tresTalhoes ? [{ nome: "Sul", area: "5" }, { nome: "Leste", area: "2" }] : [{ nome: "Sul", area: "7" }])], versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   const inventario = await post(`/api/trabalho/fazendas/${fazenda.id}/inventarios`, { nome: "Safra territorial", dataInicial: "2026-01-01", dataFinal: "2026-12-31",
     modoTerritorial: "COM_TALHOES", talhaoIds: fazenda.talhoes.map((t: { id: string }) => t.id), condicaoClimatica: "WARM",
     solo: ajustesSolo ? { ph: "6.2", fonte: "Laudo geral" } : null,
@@ -100,6 +101,66 @@ test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, 
   expect(ciclos.map((c: { producaoTotal: { valor: string } }) => c.producaoTotal.valor)).toEqual(["12.6", ""]);
 });
 
+test("reutiliza dados por estação uma vez e preserva as edições de cada Talhão", async ({ page, request }, info) => {
+  const { token, inventario } = await preparar(request, false, true);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  const iniciar = (nome: string, estacao: string) => page.getByRole("article", { name: nome, exact: true })
+    .getByRole("button", { name: `Iniciar ciclo de ${estacao}`, exact: true }).click();
+  const voltar = () => page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  const cultura = page.getByLabel("Cultura", { exact: true });
+  const produtividade = page.getByLabel("Produtividade do Talhão", { exact: true });
+  const inicio = page.getByLabel("Início do Ciclo", { exact: true });
+  const fim = page.getByLabel("Fim do Ciclo", { exact: true });
+  await iniciar("Norte", "verão");
+  await cultura.selectOption("maize");
+  await inicio.fill("2026-01-01");
+  await fim.fill("2026-04-30");
+  await produtividade.fill("4,2");
+  await voltar();
+  await iniciar("Sul", "verão");
+  const verao = page.getByRole("dialog", { name: "Reutilizar dados do ciclo de verão?" });
+  await expect(verao).toContainText("Ciclo de verão Norte");
+  await expect(verao).toContainText("Milho · 4,20 t/ha");
+  await page.screenshot({ path: info.outputPath("reutilizar-safra.png") });
+  await page.keyboard.press("Escape");
+  await expect(verao).toHaveCount(0);
+  await iniciar("Sul", "verão");
+  await verao.getByRole("button", { name: "Reutilizar dados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ciclo de verão Sul", exact: true })).toBeVisible();
+  await expect(cultura).toHaveValue("maize");
+  await expect(produtividade).toHaveValue("4,20");
+  await expect(inicio).toHaveValue("2026-01-01");
+  await expect(fim).toHaveValue("2026-04-30");
+  await produtividade.fill("6");
+  await voltar();
+  await expect(page.getByRole("button", { name: "Retomar Ciclo de verão Sul" })).toBeVisible();
+  await page.reload();
+  await iniciar("Leste", "verão");
+  await expect(produtividade).toHaveValue("4,20");
+  await voltar();
+  await iniciar("Sul", "inverno");
+  await expect(produtividade).toHaveValue("");
+  await expect(cultura).toHaveValue("");
+  await cultura.selectOption("soybeans");
+  await produtividade.fill("2,8");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Retomar Ciclo de inverno Sul" })).toBeVisible();
+  await iniciar("Norte", "inverno");
+  const inverno = page.getByRole("dialog", { name: "Reutilizar dados do ciclo de inverno?" });
+  await expect(inverno).toContainText("Ciclo de inverno Sul");
+  await expect(inverno).toContainText("Soja · 2,80 t/ha");
+  await inverno.getByRole("button", { name: "Começar em branco" }).click();
+  await expect(cultura).toHaveValue("");
+  await voltar();
+  await iniciar("Leste", "inverno");
+  await expect(produtividade).toHaveValue("");
+  const resposta = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
+  const { ciclos } = await resposta.json();
+  expect(ciclos.map((c: { producaoTotal: { valor: string } }) => c.producaoTotal.valor)).toEqual(["12.6", "30", "8.4", "14", "", ""]);
+});
+
 test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão", async ({ page, request }, info) => {
   const { token, inventario } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
@@ -173,6 +234,20 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
   expect(ciclos[0].pontoRetomada.subsecao).toBe("QUEIMA");
   expect(ciclos[0].documento.etapas[2].recortes[0].entradas).toHaveLength(2);
   expect(ciclos[0].documento.queima.consolidada.declaracao).toBe("NAO_OCORREU");
+
+  await page.getByRole("article", { name: "Sul", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão" }).click();
+  await page.getByRole("button", { name: "Reutilizar dados", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const etapas = page.getByRole("navigation", { name: "Etapas selecionadas" });
+  await etapas.getByRole("button", { name: "1. Correção do solo" }).click();
+  await abrirAplicacao(page.getByRole("region", { name: "Entrada 1", exact: true }));
+  await expect(page.getByLabel("Tipo de corretivo", { exact: true })).toHaveValue("CALCARIO_DOLOMITICO");
+  await etapas.getByRole("button", { name: "3. Fertilização de base" }).click();
+  await abrirAplicacao(outroAdubo);
+  await expect(outroAdubo.getByLabel("Tipo de esterco", { exact: true })).toHaveValue("PULLET_LITTER");
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Queima de biomassa");
+  await expect(page.getByLabel("Situação da queima", { exact: true })).toHaveValue("NAO_OCORREU");
 });
 
 test("preenche parcelas exatas e retoma a área territorial", async ({ page, request }, testInfo) => {
