@@ -40,7 +40,7 @@ describe("formulário público de erosão e fósforo", () => {
     const html = renderToStaticMarkup(createElement(ErosaoCiclo, { documento, inventario, alterar: () => undefined }));
     const resumo = renderToStaticMarkup(createElement(ResumoErosaoCiclo, { documento, inventario }));
     expect(html).toContain("Erosão e fósforo para água superficial");
-    expect(html).toContain('value="1000"');
+    expect(html).toContain('value="1000,00"');
     expect(html).toContain("kg solo/ha/ano");
     expect(html).toContain("Medição de campo");
     expect(resumo).toContain("1000");
@@ -77,8 +77,8 @@ describe("resultado de fósforo para água", () => {
   });
   it("publica o exemplo literal anual e suas origens", () => {
     const html = renderToStaticMarkup(createElement(ResultadoFosforoAgua, { resultado: fosforo }));
-    expect(html).toContain("0,409200 kg P/ano");
-    expect(html).toContain("0,068200 kg P/t");
+    expect(html).toContain("0,41 kg P/ano");
+    expect(html).toContain("0,07 kg P/t");
     expect(html).toContain("Medição de campo");
     expect(html).toContain("Laudo de solo");
   });
@@ -101,7 +101,7 @@ describe("entrada e ciclo de metais", () => {
     expect(html).toContain("mg/kg N");
     expect(html).toContain("mg/kg P₂O₅");
     expect(html).toContain("mg/kg K₂O");
-    expect(html).toContain('value="0"');
+    expect(html).toContain('value="0,00"');
     expect(html).not.toContain('value="Laboratório de metais"');
     expect(html).not.toContain('value="%"');
     expect(html).not.toContain('value="Laudo de matéria seca"');
@@ -114,7 +114,7 @@ describe("entrada e ciclo de metais", () => {
     expect(html).toContain('value="2026"');
     expect(resumo).toContain("Base anual confirmada");
     expect(resumo).toContain("Relatório anual");
-    expect(html).toContain("Matéria seca efetiva: 0,5 fração");
+    expect(html).toContain("Matéria seca efetiva: 0,50 fração");
     expect(html).not.toContain("Fonte pendente");
     expect(resumo).toContain("Laudo de colheita");
   });
@@ -132,7 +132,7 @@ const metaisResultado: MetaisPesadosResultado = {
 describe("resultado técnico de metais", () => {
   it("mostra saldo negativo preservado para revisão", () => {
     const html = renderToStaticMarkup(createElement(ResultadoMetaisPesados, { resultado: metaisResultado }));
-    expect(html).toContain("-0,100000 kg/ano");
+    expect(html).toContain("-0,10 kg/ano");
     expect(html).toContain("Resultado técnico preservado para revisão.");
   });
 
@@ -187,7 +187,7 @@ describe("origens publicadas dos metais", () => {
       id: "snapshot-metais", loteId: "lote-1", motor: "METAIS_PESADOS", versaoMotor: "metais-v1", situacao: "ATUAL", instante: "2026-09-18T12:00:00Z",
       contextoRevisao: inventario.revisao.contexto, documento: ciclo, adaptacao: { areaHa: 2, producaoTon: 6, anoReferencia: metais.anoReferencia },
     } }));
-    expect(resumoGrupoAmbiental(ciclo, "METAIS", String)).toContain("Ano agrícola 2025/2026");
+    expect(resumoGrupoAmbiental(ciclo, "METAIS")).toContain("Ano agrícola 2025/2026");
     expect(resumo).toContain("Ano agrícola 2025/2026");
     expect(origem).toContain("Ano agrícola 2025/2026");
   });
@@ -222,9 +222,9 @@ describe("origens publicadas dos metais", () => {
     expect(html).toContain("Referência fixa SP 35% / MG 65%");
     expect(html).toContain("Ano de referência: 2026");
     expect(html).toContain("Quantidade na base do teor");
-    expect(html).toContain("1.000,000000 kg N · unidade do teor: mg/kg N");
+    expect(html).toContain("1.000,00 kg N · unidade do teor: mg/kg N");
     expect(html).toContain("Fonte da composição NPK original: Laudo de NPK original");
     expect(html).toContain("Massa de metais da aplicação");
-    expect(html).toContain("1,200000 mg/ano");
+    expect(html).toContain("1,20 mg/ano");
   });
 });

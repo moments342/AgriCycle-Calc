@@ -1,4 +1,4 @@
-import { useNumeroDoInventario } from "./formatacaoTrabalho";
+import { formatarResultado } from "./formatacaoTrabalho";
 import type { PreviaRevisao } from "./ciclosApi";
 import { AjudaContextual } from "./AjudaContextual";
 import { periodoContribuicao } from "./periodoMetais";
@@ -37,7 +37,7 @@ function AvisoMetaisCompartilhados({ dados }: { dados: PreviaRevisao }) {
 }
 
 export function ResumoPrevia({ dados, nomesMotor }: { dados: PreviaRevisao; nomesMotor: Record<string, string> }) {
-  const numero = useNumeroDoInventario(0, 12, "Indisponível");
+  const numero = (valor?: number | null) => formatarResultado(valor, "Indisponível");
   return <section aria-label={dados.revisao?.estado === "FINALIZADA" ? "Consolidação finalizada" : "Consolidação da prévia"}>
     <div className="mt-factor-heading"><h3>Contribuições consolidadas</h3><AjudaContextual sobre="contribuições consolidadas">Cada contribuição é uma quantidade de substância declarada ou calculada para um Ciclo. Os totais reúnem contribuições compatíveis em substância, destino, unidade, período e direção. Quantidade absoluta é o total; por hectare relaciona o resultado à área de atividade e por kg de produto relaciona à produção colhida de cada cultura.</AjudaContextual></div>
     {dados.revisao && <p>{dados.revisao.nome} · Revisão {dados.revisao.numero} · Versão {dados.revisaoVersao}</p>}

@@ -20,7 +20,7 @@ describe("destinos públicos da orientação dos metais", () => {
   it("mantém zero como concentração visível e não fornece metais por nome do produto", () => {
     const item: EntradaAgricola = { id: "insumo", tipo: "FERTILIZANTE_MINERAL", produto: "Urea", declaracao: "INFORMADO", quantidade: { valor: "10", unidade: "kg/ha", escala: 6 }, mineral: { grupo: "UREA" }, metais: { teores: { unidade: "mg/kg produto", fonte: "Laudo da amostra", valores: { cd: "0" } } } };
     const html = renderToStaticMarkup(createElement(TeoresMetaisAplicacao, { item, alterar: () => undefined }));
-    expect(html).toContain('value="0"');
+    expect(html).toContain('value="0,00"');
     expect(html).not.toContain('value="Laudo da amostra"');
     expect(html).toContain("Teor de As (mg/kg de produto)");
     expect(html).toContain('aria-label="Ajuda sobre teor de Cd em Urea"');

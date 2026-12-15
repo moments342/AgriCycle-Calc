@@ -62,7 +62,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   }
   const semMutacao = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json(); expect(semMutacao.versao).toBe(2);
   const manual = page.getByRole("region", { name: "Entrada 2", exact: true });
-  await expect(manual.getByLabel("N (%)", { exact: true })).toHaveValue("45");
+  await expect(manual.getByLabel("N (%)", { exact: true })).toHaveValue("45,00");
   await expect(page.getByLabel(/Fonte da composição|Fonte do teor de N|Fonte do N total|Fonte da classificação/)).toHaveCount(0);
   const vin = page.getByRole("region", { name: "Entrada 3", exact: true });
   const modo = vin.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
@@ -72,14 +72,14 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await ajuda.tap(); await expect(vin.getByRole("region", { name: "Ajuda: Nitrogênio da vinhaça", exact: true })).toBeVisible();
   await ajuda.press("Escape"); await expect(ajuda).toBeFocused(); await ajuda.press("Enter");
   await vin.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
-  await modo.check(); await expect(n).toHaveValue("0,6"); await n.fill(""); await expect(n).toHaveAttribute("aria-invalid", "true");
+  await modo.check(); await expect(n).toHaveValue("0,60"); await n.fill(""); await expect(n).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible(); await page.reload(); await abrir(page);
   await expect(modo).toBeChecked(); await expect(n).toHaveValue("");
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
   await expect(n).toBeFocused(); await n.fill("0"); await expect(vin).toContainText("0 kg N/m³");
   await vin.getByRole("button", { name: "Voltar ao valor default: teor de N", exact: true }).click(); await expect(n).toHaveCount(0);
-  await vin.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check(); await expect(n).toHaveValue("0");
+  await vin.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check(); await expect(n).toHaveValue("0,00");
   await modo.uncheck(); await expect(n).toHaveCount(0);
   const esterco = page.getByRole("region", { name: "Entrada 4", exact: true });
   await expect(esterco.getByLabel("N total do esterco (%)", { exact: true })).toBeVisible();
@@ -95,7 +95,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
   const card = page.getByRole("article", { name: "CO₂ fóssil · Ciclo 1 · Atual", exact: true });
-  await expect(card).toContainText("733,333333 kg CO₂"); await card.getByText("Origem e aplicações do resultado", { exact: true }).click();
+  await expect(card).toContainText("733,33 kg CO₂"); await card.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(card).not.toContainText("Fonte pendente"); await card.screenshot({ path: info.outputPath("co2-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
   const co2 = lotes[0].snapshots.find((s: { motor: string }) => s.motor === "CO2_FOSSIL"); expect(co2.resultado.co2FossilKg).toBe(733.333333);

@@ -195,5 +195,5 @@ test("medidas de metais preservam unidade sem citação e PestLCI mantém doze c
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await expect(entrada.getByRole("combobox", { name: "Unidade da fração", exact: true })).toHaveValue("%");
   await expect(entrada.getByLabel("Fonte da fração de matéria seca", { exact: true })).toHaveCount(0);
-  await expect(ar).toHaveValue("0,123456789012");
+  await expect(ar).toHaveValue("0,12");
 });

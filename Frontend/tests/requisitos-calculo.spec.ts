@@ -82,7 +82,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toHaveValue("100");
+  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toHaveValue("100,00");
   await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
@@ -144,7 +144,7 @@ test("descarta diagnóstico atrasado e suspende orientação durante conflito at
   await expect(consulta.getByText(/Avaliação pendente/)).toBeVisible();
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Usar dados do servidor", exact: true }).click();
-  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("300");
+  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("300,00");
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
 });
 

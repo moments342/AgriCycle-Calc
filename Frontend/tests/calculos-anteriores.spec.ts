@@ -65,15 +65,15 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   page.once("dialog", d => d.dismiss());
   await page.getByRole("button", { name: "Meus projetos", exact: true }).first().click();
-  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20");
+  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20,00");
   page.once("dialog", d => d.dismiss());
   await page.goto(`/#calculos-anteriores/${amonia}`);
   await expect(page).toHaveURL(new RegExp(co2 + "$"));
-  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20");
+  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20,00");
   await page.route("**/calculos-anteriores/*/execucoes", route => route.abort("failed"), { times: 1 });
   await page.getByRole("button", { name: "Salvar nova execução" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByLabel("Produção confirmada (t)", { exact: true })).toHaveValue("40");
+  await expect(page.getByLabel("Produção confirmada (t)", { exact: true })).toHaveValue("40,00");
   let liberar!: () => void;
   const aguardando = new Promise<void>(resolve => { liberar = resolve; });
   await page.route("**/calculos-anteriores/*/execucoes", async route => { await aguardando; await route.continue(); }, { times: 1 });
@@ -81,7 +81,7 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await expect(page.getByText("Salvando a execução. Aguarde a confirmação antes de sair.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar à lista" }).click();
   await page.getByRole("button", { name: "Meus projetos", exact: true }).first().click();
-  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20");
+  await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("20,00");
   liberar();
   await expect(page.getByText("Nova execução avulsa · não integra Inventário", { exact: true })).toBeVisible();
   await page.reload();
@@ -106,7 +106,7 @@ test("confirma aplicações de amônia e não substitui um registro indisponíve
   await page.getByRole("button", { name: "Consultar Boa Vista", exact: true }).click();
   await page.getByRole("button", { name: "Preparar nova execução" }).click();
   await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Volume na unidade informada")).toHaveValue("120");
+  await expect(page.getByLabel("Volume na unidade informada")).toHaveValue("120,00");
   await page.getByLabel("Volume na unidade informada").fill("120000");
   await page.getByRole("combobox", { name: "Unidade", exact: true }).selectOption("L_HA");
   await expect(page.getByLabel("Nitrogênio total (kg N/m³)", { exact: true })).toHaveCount(0);
@@ -181,7 +181,7 @@ test("personaliza só vinhaça, guarda ajustes desligados e mantém vazio penden
   expect(Number(salvo.historico[1].resultado.totalKgNh3Ha)).toBe(0);
   expect(salvo.historico[0]).toEqual(original.historico[0]);
   await page.getByRole("button", { name: "Preparar nova execução" }).click();
-  await expect(teor).toHaveValue("0");
+  await expect(teor).toHaveValue("0,00");
   await expect(page.getByLabel("Área confirmada (ha)", { exact: true })).toHaveValue("");
   await page.getByRole("checkbox", { name: "Usar fatores personalizados na vinhaça 1", exact: true }).uncheck();
   await expect(teor).toHaveCount(0); await confirmarContexto(page, true);
@@ -195,7 +195,7 @@ test("personaliza só vinhaça, guarda ajustes desligados e mantém vazio penden
   expect(salvo.historico[2].entrada.vinhacas[0].personalizacao.campos).toEqual(["nitrogenioTotalKgNM3"]);
   await page.getByRole("button", { name: "Preparar nova execução" }).click();
   await page.getByRole("checkbox", { name: "Usar fatores personalizados na vinhaça 1", exact: true }).check();
-  await expect(teor).toHaveValue("0"); await teor.fill(""); await confirmarContexto(page, true);
+  await expect(teor).toHaveValue("0,00"); await teor.fill(""); await confirmarContexto(page, true);
   await page.getByRole("button", { name: "Salvar nova execução", exact: true }).click();
   expect(await teor.evaluate((e: HTMLInputElement) => e.validity.valueMissing)).toBeTruthy();
   await expect(page.getByText("Informe o nitrogênio total da vinhaça ou escolha Voltar ao valor default.")).toBeVisible();
@@ -231,7 +231,7 @@ test("mantém dados obrigatórios, conflito explícito e repetição idempotente
   const repetido = await request.post(path + "/execucoes", { headers, data: comando }); expect(await repetido.json()).toEqual(await primeiro.json());
   await page.getByRole("button", { name: "Salvar nova execução", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Outra execução foi salva");
-  await expect(page.getByLabel("Produção confirmada (t)", { exact: true })).toHaveValue("40");
+  await expect(page.getByLabel("Produção confirmada (t)", { exact: true })).toHaveValue("40,00");
   expect((await (await request.get(path, { headers })).json()).historico).toHaveLength(2);
   await page.screenshot({ path: info.outputPath("conflito.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

@@ -123,7 +123,7 @@ for (const comTalhoes of [false, true]) {
       await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
       await abrirInventarioPelaFazenda(page, "Safra 2026");
       await page.getByRole("button", { name: new RegExp(`^(Retomar preenchimento do Ciclo|Consultar Ciclo) ${numero}$`), exact: true }).click();
-      await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+      await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
       await expect(page.getByRole("region", { name: "Resumo derivado da etapa", exact: true })).toContainText("Produtos informados · Ureia");
       await evidenciar(page, testInfo, `insumos-${comTalhoes}-${numero}`);
       await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
@@ -174,7 +174,7 @@ test("contexto fica no Inventário e parâmetros específicos retomam na seção
   await abrirInventarioPelaFazenda(page, "Safra 2026");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
-  await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0");
+  await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0,00");
   await expect(page.getByRole("heading", { name: "Confira os parâmetros ambientais", exact: true })).toBeVisible();
   const salvo = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
   expect(salvo.pontoRetomada.subsecao).toBe("PARAMETROS:AGUA");

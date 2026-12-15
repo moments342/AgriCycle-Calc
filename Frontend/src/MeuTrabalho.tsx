@@ -1,3 +1,4 @@
+import { InputNumerico } from "./CampoDecimal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import agricycleLogo from "./assets/agricycle-logo.png";
 import type { Usuario } from "./types";
@@ -6,7 +7,7 @@ import { SeletorMunicipio, type EscolhaMunicipio } from "./SeletorMunicipio";
 import { EdicaoFazenda } from "./EdicaoFazenda";
 import { InventarioDetalhe, InventarioForm, ListaInventarios } from "./Inventarios";
 import { useComando } from "./useComando";
-import { formatarDecimal as area, somarAreas } from "./formatacaoTrabalho";
+import { formatarDuasCasas as area, somarAreas } from "./formatacaoTrabalho";
 import { Arquivamento, MovimentacaoFazenda, TalhoesCadastro, TalhaoForm } from "./Organizacao";
 import { CalculosAnteriores } from "./CalculosAnteriores";
 import { Auditoria } from "./Auditoria";
@@ -230,15 +231,15 @@ function FazendaForm({ token, projeto, municipios, rascunho, onChange, onVoltar,
     <fieldset disabled={salvando} className="mt-form-panel"><legend>Dados da Fazenda</legend><div className="mt-form-grid">
       <label>Nome da Fazenda<input value={rascunho.nome} onChange={e => onChange({ ...rascunho, nome: e.target.value })} maxLength={160} required /></label>
       <label>Produtor (opcional)<input value={rascunho.produtor} onChange={e => onChange({ ...rascunho, produtor: e.target.value })} maxLength={160} /></label>
-      <label>Área total (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaTotal} onChange={e => onChange({ ...rascunho, areaTotal: e.target.value })} required /></label>
-      <label>Área produtiva (ha)<input type="number" min="0.000001" step="0.000001" value={rascunho.areaProdutiva} onChange={e => onChange({ ...rascunho, areaProdutiva: e.target.value })} required /></label>
+      <label>Área total (ha)<InputNumerico min="0.000001" step="0.000001" value={rascunho.areaTotal} onChange={e => onChange({ ...rascunho, areaTotal: e.target.value })} required /></label>
+      <label>Área produtiva (ha)<InputNumerico min="0.000001" step="0.000001" value={rascunho.areaProdutiva} onChange={e => onChange({ ...rascunho, areaProdutiva: e.target.value })} required /></label>
       <SeletorMunicipio municipios={municipios} escolha={rascunho} onChange={escolha => onChange({ ...rascunho, ...escolha })} />
     </div></fieldset>
     <fieldset disabled={salvando} className="mt-form-panel"><legend>Talhões</legend><p>Informe a quantidade e preencha nome e área de cada Talhão. Use 0 para cadastrar sem Talhões.</p>
       <label className="mt-count">Número de Talhões<input type="number" min="0" max="1000" step="1" value={rascunho.quantidade} onChange={e => quantidadeAlterada(e.target.value)} required /></label>
       {Number.isInteger(quantidade) && quantidade >= 0 && quantidade <= 1000 && rascunho.talhoes.slice(0, quantidade).map((item, indice) => <div className="mt-plot-fields" key={indice}>
         <label>Nome do Talhão {indice + 1}<input value={item.nome} maxLength={160} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, nome: e.target.value } : t) })} /></label>
-        <label>Área do Talhão {indice + 1} (ha)<input type="number" min="0.000001" step="0.000001" value={item.area} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, area: e.target.value } : t) })} /></label>
+        <label>Área do Talhão {indice + 1} (ha)<InputNumerico min="0.000001" step="0.000001" value={item.area} required onChange={e => onChange({ ...rascunho, talhoes: rascunho.talhoes.map((t, i) => i === indice ? { ...t, area: e.target.value } : t) })} /></label>
       </div>)}
       <p role="status">Soma das áreas dos Talhões: <strong>{soma === null ? "preencha as áreas para conferir" : `${area(soma)} ha`}</strong>{rascunho.areaProdutiva && ` · Área produtiva da Fazenda: ${area(rascunho.areaProdutiva)} ha`}</p>
     </fieldset>

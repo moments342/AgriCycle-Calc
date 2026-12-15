@@ -58,7 +58,7 @@ describe("resultados de Carbono do Ciclo", () => {
       unidade: "kg CO2", mapeamento: "CARBON_UPTAKE", baseTemporal: "CICLO", direcao: "REMOCAO_DO_AR", natureza: "REMOCAO",
     } }));
     expect(html).toContain("Remoção de CO₂ da atmosfera pela produção");
-    expect(html).toContain("9.091,500000 kg CO₂");
+    expect(html).toContain("9.091,50 kg CO₂");
     expect(html).toContain("remoção do ar");
     expect(html).toContain("FCR da cultura");
     expect(html).toContain("Padrão de carbono WFLDB 2019");
@@ -87,8 +87,8 @@ describe("resultados de Carbono do Ciclo", () => {
     } }));
     const lucZeroHtml = renderToStaticMarkup(createElement(ResultadoMotor, { motor: "LUC_BRLUC", resultado: lucZeroSemMetadados }));
     expect(fossilHtml).toContain("CO₂ fóssil das aplicações");
-    expect(fossilHtml).toContain("146,666667 kg CO₂");
-    expect(lucHtml).toContain("0,000000 kg CO₂/ano");
+    expect(fossilHtml).toContain("146,67 kg CO₂");
+    expect(lucHtml).toContain("0,00 kg CO₂/ano");
     expect(lucHtml).toContain("Base anual explícita");
     expect(lucHtml).not.toMatch(/BRLUC 2025|Período BRLUC|Produto agrícola|Geografia/);
     expect(lucHtml).toContain("tCO₂/ha/ano");
@@ -117,12 +117,12 @@ describe("resultados da queima de biomassa", () => {
         { id: "nox", cicloId: "ciclo-1", snapshotId: "queima", codigoFluxo: "NOX_AR", quantidadeAbsoluta: 1, unidade: "kg", mapeamento: "VALIDADO", baseTemporal: "CICLO", substancia: "NOx", compartimento: "AR" },
       ],
     }));
-    expect(html).toContain("0,000000 kg CO₂");
-    expect(html).toContain("36,800000 kg CO");
-    expect(html).toContain("1,080000 kg CH₄");
-    expect(html).toContain("0,028000 kg N₂O");
-    expect(html).toContain("1,000000 kg NOx");
-    expect(html).not.toContain("1,000000 kg NO₂");
+    expect(html).toContain("0,00 kg CO₂");
+    expect(html).toContain("36,80 kg CO");
+    expect(html).toContain("1,08 kg CH₄");
+    expect(html).toContain("0,03 kg N₂O");
+    expect(html).toContain("1,00 kg NOx");
+    expect(html).not.toContain("1,00 kg NO₂");
     expect(html).toContain("Resíduo de milho");
     expect(html).toContain("Resíduos agrícolas");
     expect(html).toContain("CO₂ biogênico preservado como zero");
@@ -171,9 +171,9 @@ describe("origem da queima", () => {
     expect(html).toContain("Origem da queima");
     expect(html).toContain("Norte");
     expect(html).toContain("Registro de campo da queima");
-    expect(html).toContain("0,500000 ha");
-    expect(html).toContain("1.000,000000 kg/ha");
-    expect(html).toContain("400,000000 kg");
+    expect(html).toContain("0,50 ha");
+    expect(html).toContain("1.000,00 kg/ha");
+    expect(html).toContain("400,00 kg");
     expect(html).toContain("Resíduo de milho");
     expect(html).not.toContain("MAIZE_RESIDUES");
     expect(html).not.toContain("AGRICULTURAL_RESIDUES");

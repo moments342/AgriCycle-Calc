@@ -117,7 +117,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
     await nitrato.locator(`[data-requisito-id^="${campo}:"]`).getByRole("button").click();
     const referencia = distribuido ? page.locator(`[data-talhao-id="${ids[0]}"] input[data-requisito-campo="${campo}"]`).first() : page.locator(`input[data-requisito-campo="${campo}"]`).first();
     await expect(referencia).toBeFocused();
-    await expect(referencia).toHaveValue("30");
+    await expect(referencia).toHaveValue("30,00");
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
   await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();

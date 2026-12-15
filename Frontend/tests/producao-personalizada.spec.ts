@@ -110,11 +110,11 @@ test("produção automática recupera ajustes, preserva vazio na recarga e ofere
   const modo = fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
   await expect(modo).not.toBeChecked();
   await expect(fatores.getByLabel("Fração de matéria seca", { exact: true })).toHaveCount(0);
-  await expect(fatores).toContainText("0,87"); await expect(fatores).toContainText("0,475");
+  await expect(fatores).toContainText("0,87"); await expect(fatores).toContainText("0,48");
   await expect(fatores.getByLabel(/Fonte da base|Fonte da fração/)).toHaveCount(0);
   await modo.check();
   const seca = fatores.getByLabel("Fração de matéria seca", { exact: true });
-  await expect(seca).toHaveValue("50");
+  await expect(seca).toHaveValue("50,00");
   const ajuda = fatores.getByRole("button", { name: "Ajuda sobre Produção e carbono", exact: true });
   await ajuda.tap(); await expect(fatores.getByRole("region", { name: "Ajuda: Produção e carbono", exact: true })).toBeVisible();
   await fatores.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
@@ -123,9 +123,9 @@ test("produção automática recupera ajustes, preserva vazio na recarga e ofere
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.reload(); await abrir(); await expect(seca).toHaveValue(""); await expect(modo).toBeChecked();
   await fatores.getByRole("button", { name: "Voltar ao valor default: matéria seca", exact: true }).click();
-  await expect(seca).toHaveCount(0); await expect(fatores.getByLabel("Fração de carbono da matéria seca", { exact: true })).toHaveValue("0,4");
+  await expect(seca).toHaveCount(0); await expect(fatores.getByLabel("Fração de carbono da matéria seca", { exact: true })).toHaveValue("0,40");
   await fatores.getByRole("checkbox", { name: "Personalizar matéria seca", exact: true }).check(); await expect(seca).toHaveValue("");
-  await seca.fill("50"); await modo.uncheck(); await expect(seca).toHaveCount(0); await modo.check(); await expect(seca).toHaveValue("50");
+  await seca.fill("50"); await modo.uncheck(); await expect(seca).toHaveCount(0); await modo.check(); await expect(seca).toHaveValue("50,00");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   const real = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(real.documento.contextoAmbiental.origens.fracaoMateriaSecaManual).toBe("Laudo histórico");
@@ -159,7 +159,7 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   await seca.fill("101"); await expect(seca).toHaveAttribute("aria-invalid", "true");
   await seca.fill("20"); await expect(fatores).toContainText("Matéria seca efetiva: 0,2 fração · Dado necessário");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
-  await page.reload(); await abrir(); await expect(seca).toHaveValue("20"); await expect(modo).not.toBeChecked();
+  await page.reload(); await abrir(); await expect(seca).toHaveValue("20,00"); await expect(modo).not.toBeChecked();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   const ajuda = page.getByRole("button", { name: "Ajuda sobre Perfil produtivo", exact: true });
   await ajuda.focus(); await ajuda.press("Enter"); await expect(page.getByRole("region", { name: "Ajuda: Perfil produtivo", exact: true })).toContainText("um Ciclo por cultura"); await ajuda.press("Escape"); await expect(ajuda).toBeFocused();
@@ -169,7 +169,7 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Produção e carbono");
   await expect(seca).toHaveCount(0); await expect(fatores).toContainText("Matéria seca efetiva: 0,87");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click(); await page.getByLabel("Cultura", { exact: true }).selectOption("cana-de-acucar");
-  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Produção e carbono"); await expect(seca).toHaveValue("20");
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Produção e carbono"); await expect(seca).toHaveValue("20,00");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   const real = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(real.documento.contextoAmbiental.fracaoMateriaSecaManual.valor).toBe("50");
@@ -191,7 +191,7 @@ test("documento11 legado atualiza família produção explicitamente preservando
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Produção e carbono");
   const fatores = page.getByRole("region", { name: "Fatores de produção", exact: true });
   await expect(fatores.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).toBeChecked();
-  await expect(fatores.getByLabel("Fração de matéria seca", { exact: true })).toHaveValue("50");
+  await expect(fatores.getByLabel("Fração de matéria seca", { exact: true })).toHaveValue("50,00");
   await expect(fatores.getByLabel(/Fonte/)).toHaveCount(0);
   const real = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(real.documento.contextoAmbiental.personalizacaoProducao.camposConvertidos).toEqual(["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"]);

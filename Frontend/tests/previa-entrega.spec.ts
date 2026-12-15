@@ -79,7 +79,7 @@ test("filtra contribuições e rastreia recortes sem alterar totais", async ({ r
   await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toBeVisible();
   await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toContainText("17,82 kg");
   await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toContainText("8,91 kg/ha");
-  await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toContainText("0,00297 kg/kg");
+  await expect(page.getByRole("article", { name: "Total NH3", exact: true })).toContainText("2,97 × 10^-3 kg/kg");
   await expect(page.getByRole("article", { name: /^Total / })).toHaveCount(1);
   await page.getByText("Rastrear 1 contribuições", { exact: true }).click();
   const enderecoResultados = page.url();

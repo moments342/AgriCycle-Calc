@@ -66,7 +66,7 @@ test("medição zero, apagar número, retorno ao automático e backups sobrevive
   await grupo.getByRole("checkbox", { name: "Personalizar Solo erodido medido", exact: true }).check();
   const solo = grupo.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true }); await solo.fill("0");
   await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.soloErodidoMedidoKgHaAno?.valor).toBe("0");
-  await modo.uncheck(); await expect(solo).toHaveCount(0); await page.reload(); await abrir(page); await modo.check(); await expect(solo).toHaveValue("0");
+  await modo.uncheck(); await expect(solo).toHaveCount(0); await page.reload(); await abrir(page); await modo.check(); await expect(solo).toHaveValue("0,00");
   await solo.fill(""); await expect(solo).toHaveAttribute("aria-invalid", "true");
   await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.soloErodidoMedidoKgHaAno?.valor).toBe("");
   await page.reload(); await abrir(page); await expect(solo).toHaveValue(""); await expect(solo).toHaveAttribute("aria-invalid", "true");

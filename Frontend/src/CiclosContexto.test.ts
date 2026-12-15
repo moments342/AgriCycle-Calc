@@ -44,7 +44,7 @@ describe("contexto de Carbono do Ciclo", () => {
     expect(html).toContain("Fração de carbono da matéria seca");
     expect(html).not.toContain("Fonte da fração manual de carbono");
     expect(html).toContain("Taxa anual de LUC (tCO₂/ha/ano)");
-    expect(html).toContain('value="0"');
+    expect(html).toContain('value="0,00"');
     expect(html).not.toContain("Fonte da taxa anual de LUC");
     expect(html).toContain("Ajuda sobre Taxa externa de mudança de uso da terra");
     expect(html).not.toMatch(/Período de referência BRLUC|Produto agrícola da referência LUC|Geografia da referência BRLUC|BRLUC 2025|Mato Grosso/);

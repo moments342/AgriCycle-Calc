@@ -1,7 +1,22 @@
 import { InputAgricola } from "./ControlesAgricolas";
-import { useContext, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { ContextoDuasCasas, formatarDuasCasas } from "./formatacaoTrabalho";
+import { formatarDuasCasas } from "./formatacaoTrabalho";
+
+/** Os formulários nativos validam o valor original, inclusive os limites de área e pH. */
+export function InputNumerico({ value, type = "number", ...props }: ComponentPropsWithoutRef<"input">) {
+  const [editando, setEditando] = useState(false);
+  if (type !== "number") return <input {...props} type={type} value={value} />;
+  const mostrar = !editando && value != null && value !== "";
+  return <input {...props} inputMode="decimal" type={mostrar ? "text" : "number"}
+    value={mostrar ? formatarDuasCasas(String(value)) : value}
+    onFocus={event => {
+      if (props.readOnly) return;
+      flushSync(() => setEditando(true));
+      event.currentTarget.select();
+    }}
+    onBlur={event => setEditando(!event.currentTarget.validity.valid)} />;
+}
 
 export type RegrasDecimal = { escala?: number; positivo?: boolean; maximo?: number; pendente?: boolean };
 
@@ -24,10 +39,9 @@ export function CampoDecimal({ nome, valor: informado, alterar, campo, escala = 
 }) {
   const id = useId();
   const [editando, setEditando] = useState(false);
-  const duasCasas = useContext(ContextoDuasCasas);
   const valor = informado ?? "";
   const textoOriginal = valor.replace(".", ",");
-  const textoFormatado = duasCasas ? formatarDuasCasas(valor) : textoOriginal;
+  const textoFormatado = formatarDuasCasas(valor);
   const erro = valor === "" && pendente && mensagemAusente ? mensagemAusente : erroDecimal(valor, { escala, positivo, maximo, pendente });
   return <div className="mt-decimal">
     {ajuda ? <div className="mt-factor-heading"><label htmlFor={id}>{nome}</label>{ajuda}</div> : <label htmlFor={id}>{nome}</label>}

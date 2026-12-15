@@ -1,4 +1,4 @@
-import { useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef } from "react";
 import type { Vinhaca } from "./ciclosApi";
@@ -16,7 +16,6 @@ export function nVinhacaEfetivo(v: Vinhaca = {}) {
   return { manual, valor: manual ? v.nitrogenioTotalKgNM3 ?? "" : "0.38", erro: manual ? erroDecimal(v.nitrogenioTotalKgNM3 ?? "", { pendente: true }) : "" };
 }
 export function ResumoVinhaca({ vinhaca = {} }: { vinhaca?: Vinhaca }) {
-  const formatarDecimal = useDecimalDoInventario();
   const n = nVinhacaEfetivo(vinhaca);
   return <p>Teor de N efetivo: {n.erro ? "pendente" : formatarDecimal(n.valor)} kg N/m³ · {n.manual ? "Ajuste da aplicação" : "Padrão brasileiro"}
     {vinhaca.p2o5KgM3 && ` · P₂O₅ ${formatarDecimal(vinhaca.p2o5KgM3)} kg/m³`}
@@ -24,7 +23,6 @@ export function ResumoVinhaca({ vinhaca = {} }: { vinhaca?: Vinhaca }) {
   </p>;
 }
 export function VinhacaFatores({ vinhaca = {}, alterar }: { vinhaca?: Vinhaca; alterar: (v: Vinhaca) => void }) {
-  const formatarDecimal = useDecimalDoInventario();
   const modo = modoVinhaca(vinhaca), selecao = useRef<HTMLInputElement>(null), selecionado = modo.campos.includes(campoN);
   function mudar(patch: Partial<PersonalizacaoFatores>) { alterar({ ...vinhaca, personalizacao: { ...modo, camposConvertidos: [campoN], ...patch } }); }
   return <section className="mt-factor-block" role="region" aria-label="Fatores da vinhaça">

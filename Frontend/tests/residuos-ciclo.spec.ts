@@ -64,7 +64,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(registro.getByLabel("Tipo de resíduo", { exact: true })).toHaveValue("Resíduo declarado livremente");
-  await expect(registro.getByLabel("Quantidade (kg/ha)", { exact: true })).toHaveValue("12,5");
+  await expect(registro.getByLabel("Quantidade (kg/ha)", { exact: true })).toHaveValue("12,50");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("residuos-cadastro.png"), fullPage: true });
   await concluir(page);
@@ -72,7 +72,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await expect(projecoes).toContainText("Resíduo declarado livremente");
   await expect(projecoes).toContainText("12,5 kg/ha");
   await expect(projecoes).toContainText("25 kg");
-  await expect(projecoes).toContainText("0,004166666667 kg/kg de produto");
+  await expect(projecoes).toContainText("4,17 × 10^-3 kg/kg de produto");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("residuos-previa.png"), fullPage: true });
   expect(erros).toEqual([]);

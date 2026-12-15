@@ -1,3 +1,4 @@
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 const rotulos: Record<string, string> = {
   areaHa: "Área (ha)", producaoTon: "Produção (t)", produtividadeTonHa: "Produtividade (t/ha)", phSolo: "pH do solo",
   condicaoClimatica: "Condição climática", fonte: "Fonte", dataInicial: "Início do período", dataFinal: "Fim do período",
@@ -45,5 +46,5 @@ export function DadosCalculoAnterior({ valor }: { valor: unknown }) {
   if (valor == null || valor === "") return <span>Não informado</span>;
   if (Array.isArray(valor)) return valor.length ? <ol className="ca-data-list">{valor.map((v, i) => <li key={i}><DadosCalculoAnterior valor={v} /></li>)}</ol> : <span>Nenhum item registrado</span>;
   if (typeof valor === "object") return <dl className="ca-data">{Object.entries(valor).filter(([k]) => !["camposConvertidos", "versaoPersonalizacao"].includes(k)).map(([k, v]) => <div key={k}><dt>{rotuloHistorico(k)}</dt><dd>{k === "detalhes" ? <details><summary>Ver memória do cálculo</summary><DadosCalculoAnterior valor={v} /></details> : k === "fonte" || /^fonte[A-Z]/.test(k) ? <details><summary>Referência histórica</summary><DadosCalculoAnterior valor={v} /></details> : <DadosCalculoAnterior valor={v} />}</dd></div>)}</dl>;
-  return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : /^[+-]?\d+(\.\d+)?$/.test(String(valor)) ? String(valor).replace(".", ",") : valorHistorico(String(valor))}</span>;
+  return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : /^[+-]?\d+(\.\d+)?$/.test(String(valor)) ? formatarDecimal(typeof valor === "number" ? valor : String(valor)) : valorHistorico(String(valor))}</span>;
 }

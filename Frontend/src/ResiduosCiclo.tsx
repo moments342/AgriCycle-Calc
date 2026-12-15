@@ -1,4 +1,4 @@
-import { useNumeroDoInventario } from "./formatacaoTrabalho";
+import { formatarResultado as numero, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, SelectAgricola, TextareaAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { DocumentoAgricola, PreviaRevisao, ResiduoSolido } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
@@ -50,14 +50,13 @@ export function ResumoResiduos({ residuos, nivel = 4 }: { residuos?: ResiduoSoli
   if (!residuos?.length) return null;
   const Titulo = nivel === 4 ? "h4" : "h5";
   return <section className="mt-residuos" aria-label="Resumo dos resíduos"><Titulo className="mt-summary-subtitle">Resíduos sólidos</Titulo><ul>{residuos.map(r => <li key={r.id}>
-    {r.tipoResiduo || "Tipo não informado"}: {r.quantidade.valor || "Quantidade não informada"} {r.quantidade.unidade}
+    {r.tipoResiduo || "Tipo não informado"}: {formatarDecimal(r.quantidade.valor) || "Quantidade não informada"} {r.quantidade.unidade}
     {r.natureza ? ` · ${naturezas[r.natureza]}` : " · Natureza pendente"} · {r.destino || "Destino pendente"}
     {r.observacao && <p>{r.observacao}</p>}
   </li>)}</ul></section>;
 }
 
 export function PreviaResiduos({ dados }: { dados: PreviaRevisao }) {
-  const numero = useNumeroDoInventario(0, 12);
   const contrib = dados.contribuicoes.filter(c => c.tipo === "RESIDUO_SOLIDO");
   const semProjecao = dados.declaracoesSemProjecao ?? [];
   const legado = dados.projecaoLegadaResiduos;

@@ -1,4 +1,4 @@
-import { useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { SelectAgricola } from "./ControlesAgricolas";
 import { AjudaContextual } from "./AjudaContextual";
 import { VinhacaFatores } from "./VinhacaFatores";
@@ -70,7 +70,6 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
 }
 
 export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado = false, nomearEstercoPeloTipo = false }: { item: EntradaAgricola; contexto: ContextoInventario; alterar: (v: EntradaAgricola) => void; produtoSelecionado?: boolean; nomearEstercoPeloTipo?: boolean }) {
-  const formatarDecimal = useDecimalDoInventario();
   if (item.tipo === "FERTILIZANTE_MINERAL") {
     const mineral = item.mineral || {}, catalogo = contexto.catalogos.fertilizantes?.dados || [];
     const conhecida = encontrarComposicaoCatalogada(catalogo, item.produto);
@@ -85,7 +84,7 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
     {conhecida && !item.co2Fossil ? <details className="mt-co2-classification"><summary>Classificação de CO₂ fóssil · referência do catálogo</summary>
       <p>Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta aplicação. Para os demais produtos do catálogo, a classificação manual só é necessária se houver outra fonte de CO₂ fóssil a declarar.</p>
       <ClassificacaoCo2Fossil item={item} alterar={alterar} /></details> : <ClassificacaoCo2Fossil item={item} alterar={alterar} />}
-    {mineral.composicaoManual && <details><summary>Composição guardada e origem</summary><p>N {manual.percentualN || "não informado"}% · P₂O₅ {manual.percentualP2o5 || "não informado"}% · K₂O {manual.percentualK2o || "não informado"}%.</p>{manual.fonte && <p>Registro histórico: {manual.fonte}</p>}</details>}</div>;
+    {mineral.composicaoManual && <details><summary>Composição guardada e origem</summary><p>N {formatarDecimal(manual.percentualN) || "não informado"}% · P₂O₅ {formatarDecimal(manual.percentualP2o5) || "não informado"}% · K₂O {formatarDecimal(manual.percentualK2o) || "não informado"}%.</p>{manual.fonte && <p>Registro histórico: {manual.fonte}</p>}</details>}</div>;
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};

@@ -66,7 +66,7 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await page.reload(); await abrir(page);
   await expect(etapa).toHaveAttribute("aria-current", "step");
   await expect(etapa).toContainText("1 aplicação");
-  await cabecalho(primeira).click(); await expect(quantidade).toHaveValue("100");
+  await cabecalho(primeira).click(); await expect(quantidade).toHaveValue("100,00");
   expect(await lerEntradas()).toEqual(antes);
   const idEtapa = await page.locator('.mt-stage-detail').getAttribute('data-etapa-id');
   await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");

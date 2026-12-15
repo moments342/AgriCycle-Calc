@@ -134,8 +134,7 @@ final class RelatorioEditorialPdf {
     }
 
     private void readerGuide(boolean deferIfNeeded) throws IOException {
-        String precisao = duasCasas() ? "Duas casas decimais, com notação científica abaixo de 0,01"
-                : "Até 3 algarismos significativos, com notação científica abaixo de 0,001";
+        String precisao = "Duas casas decimais, com notação científica abaixo de 0,01";
         List<Field> left = List.of(new Field("Unidades e precisão", precisao + " ou a partir de 1.000.000. O CSV conserva a precisão dos dados."),
                 new Field("Remoções e emissões", "Entradas do ambiente e emissões são separadas. Não há soma automática em CO2 equivalente."));
         List<Field> right = List.of(new Field("Base temporal", "Ciclo, anual e evento permanecem distintos. A normalização não converte uma base na outra."),
@@ -478,17 +477,14 @@ final class RelatorioEditorialPdf {
         } return out.toString();
     }
 
-    private boolean duasCasas() { return "COM_TALHOES".equals(snapshot.at("/revisao/modoTerritorial").asText()); }
     private String resultNumber(BigDecimal value) {
-        if (value.signum() == 0) return duasCasas() ? "0,00" : "0";
+        if (value.signum() == 0) return "0,00";
         var rounded = value.round(new MathContext(3, RoundingMode.HALF_UP));
         int exponent = rounded.precision() - rounded.scale() - 1;
         // Com duas casas fixas, valores como 0,00219 apareceriam como 0,00.
-        if (exponent < (duasCasas() ? -2 : -3) || exponent >= 6)
+        if (exponent < -2 || exponent >= 6)
             return rounded.movePointLeft(exponent).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " x 10^" + exponent;
-        if (duasCasas()) return numberText(value.toPlainString());
-        int decimals = Math.max(0, 2 - exponent);
-        return new DecimalFormat("#,##0" + (decimals == 0 ? "" : "." + "#".repeat(decimals)), DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))).format(rounded);
+        return numberText(value.toPlainString());
     }
     private String normalizedResultNumber(BigDecimal value, BigDecimal absolute) {
         return value.signum() == 0 && absolute.signum() > 0 ? "< 1,00 x 10^-12" : resultNumber(value);
@@ -514,7 +510,7 @@ final class RelatorioEditorialPdf {
         return municipio.isObject() ? value(municipio.path("nome"), "Não informado") + " / " + value(municipio.path("uf"), "")
                 : value(fazenda.at("/regiao/nome"), "Não informada");
     }
-    private String numberText(String v) { try { var f = new DecimalFormat(duasCasas() ? "#,##0.00" : "#,##0.######", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))); f.setRoundingMode(RoundingMode.HALF_UP); return f.format(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
+    private String numberText(String v) { try { var f = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("pt-BR"))); f.setRoundingMode(RoundingMode.HALF_UP); return f.format(new BigDecimal(v)); } catch (NumberFormatException e) { return v; } }
     private String measure(JsonNode n) { return n.isMissingNode() || n.isNull() ? "-" : numberText(n.path("valor").asText()) + " " + n.path("unidade").asText(); }
     private String production(JsonNode d) {
         if (d.hasNonNull("safra")) return measure(d.at("/safra/produtividade"));

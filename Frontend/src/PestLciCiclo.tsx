@@ -1,4 +1,4 @@
-import { useNumeroDoInventario } from "./formatacaoTrabalho";
+import { formatarResultado as numero, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { EntradaAgricola, Medida, PestLciAgricola, PestLciCampo, PestLciResultadoCiclo } from "./ciclosApi";
 import { useRef } from "react";
@@ -78,12 +78,11 @@ export function ResumoPestLci({ registros }: { registros?: PestLciAgricola[] }) 
   return <>{registros?.map(r => <section key={r.id}><h5>{r.substancia || "Substância pendente"}</h5>
     <p>{r.versao || "Versão não informada"}{r.cas ? ` · CAS ${r.cas}` : ""}</p>
     {r.fonte && <details className="mt-reference-details"><summary>Ver referência de {r.substancia || "substância"}</summary><p>{r.fonte}</p></details>}
-    {([['inicial', 'Inicial'], ['secundaria', 'Secundária']] as const).map(([grupo, titulo]) => <p key={grupo}>{titulo}: {Object.entries(r[grupo] ?? {}).map(([campo, m]) => `${campos[campo as PestLciCampo]}: ${m.valor === "" ? "ausente" : m.valor.replace('.', ',')} kg/ha`).join("; ") || "não informada"}</p>)}
+    {([['inicial', 'Inicial'], ['secundaria', 'Secundária']] as const).map(([grupo, titulo]) => <p key={grupo}>{titulo}: {Object.entries(r[grupo] ?? {}).map(([campo, m]) => `${campos[campo as PestLciCampo]}: ${m.valor === "" ? "ausente" : formatarDecimal(m.valor)} kg/ha`).join("; ") || "não informada"}</p>)}
   </section>)}</>;
 }
 
 export function ResultadoPestLci({ resultado }: { resultado: PestLciResultadoCiclo }) {
-  const numero = useNumeroDoInventario(6, 12);
   const destinos: Record<string, string> = { FIELD_SOIL_SURFACE: "Solo agrícola", NATURAL_SOIL: "Solo natural", SURFACE_WATER: "Água superficial" };
   const fatores: Record<string, string> = { soilPh: "pH do solo", corg: "Carbono orgânico", agriculturalSoilFactor: "Fator de solo agropecuário" };
   const aplicacoes = [...new Set(resultado.aplicacoes.map(a => a.aplicacaoId))];

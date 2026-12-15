@@ -29,8 +29,13 @@ it.each([
   ["", ""],
   ["6", "6,00"],
   ["0.475", "0,48"],
-  ["-0.005", "-0,01"],
+  ["-0.005", "-5,00 × 10^-3"],
+  ["0.00297", "2,97 × 10^-3"],
+  ["0.000000", "0,00"],
+  [0.000045743553, "4,57 × 10^-5"],
+  [0.01, "0,01"],
+  [2500, "2.500,00"],
   ["999999999999999999.995", "1000000000000000000,00"],
-])("apresenta %s como %s na precisão do Inventário com Talhões", (valor, esperado) => {
+])("apresenta %s como %s em todos os inventários", (valor, esperado) => {
   expect(formatarDuasCasas(valor)).toBe(esperado);
 });

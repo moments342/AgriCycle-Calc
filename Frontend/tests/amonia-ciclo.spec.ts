@@ -66,7 +66,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await modoVinhaca.check(); await vinhaca.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check();
   await vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true }).fill("0,5");
   await modoVinhaca.uncheck(); await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveCount(0);
-  await modoVinhaca.check(); await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveValue("0,5");
+  await modoVinhaca.check(); await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveValue("0,50");
   await vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true }).fill("");
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
@@ -82,7 +82,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Quantidade", { exact: true }).nth(2)).toHaveValue("120");
+  await expect(page.getByLabel("Quantidade", { exact: true }).nth(2)).toHaveValue("120,00");
   let perder = true;
   await page.route("**/conclusao", async route => { if (perder) { expect((await route.fetch()).ok()).toBeTruthy(); perder = false; await route.abort("failed"); } else await route.continue(); });
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();

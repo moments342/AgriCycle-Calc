@@ -1,4 +1,4 @@
-import { useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useContext, useRef } from "react";
 import type { ContextoAmbientalCiclo, ContextoCarbonoCiclo, DocumentoAgricola, Medida } from "./ciclosApi";
 import type { ContextoInventario, PersonalizacaoFatores } from "./trabalhoApi";
@@ -39,13 +39,11 @@ export function fracaoEfetivaProducao(campo: Campo, ambiente: ContextoAmbientalC
   return { valor: fracaoDecimal(medida?.valor ?? "", medida?.unidade === "%"), origem: selecionado ? "Ajuste do Ciclo" : "Dado necessário", erro: "" };
 }
 export function ResumoFracoesProducao({ ambiente = {}, carbono = {}, contexto, culturaCodigo, somenteMateriaSeca = false }: { somenteMateriaSeca?: boolean; ambiente?: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string }) {
-  const formatarDecimal = useDecimalDoInventario();
   const seca = fracaoEfetivaProducao("fracaoMateriaSecaManual", ambiente, carbono, referenciaMateriaSeca(contexto, culturaCodigo));
   const c = fracaoEfetivaProducao("fracaoCarbonoMateriaSeca", ambiente, carbono, "0.475");
   return <><p>Matéria seca efetiva: {seca.erro ? "pendente" : formatarDecimal(seca.valor)} fração · {seca.origem}{seca.erro && ` · ${seca.erro}`}</p>{!somenteMateriaSeca && <p>Carbono efetivo: {c.erro ? "pendente" : formatarDecimal(c.valor)} fração · {c.origem}{c.erro && ` · ${c.erro}`}</p>}</>;
 }
 export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodigo, alterar, alterarCarbono }: { ambiente: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string; alterar: (a: ContextoAmbientalCiclo) => void; alterarCarbono?: (c: ContextoCarbonoCiclo) => void }) {
-  const formatarDecimal = useDecimalDoInventario();
   const { somenteLeitura, orientacao } = useContext(ContextoEditorParametros);
   const modo = modoProducao(ambiente, carbono), selecoes = useRef<Record<string, HTMLInputElement | null>>({});
   const secaCatalogo = referenciaMateriaSeca(contexto, culturaCodigo);

@@ -47,7 +47,10 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await taxa.fill("-1"); await expect(taxa).toHaveAttribute("aria-invalid", "true");
   await taxa.fill("1,2500001"); await expect(taxa).toHaveAttribute("aria-invalid", "true");
   await expect.poll(async () => (await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json()).documento.contextoCarbono.lucBrluc.taxa.valor).toBe("1.2500001");
-  await taxa.fill("1,25"); await expect(taxa).not.toHaveAttribute("aria-invalid", "true");
+  await taxa.fill("1,254321");
+  await taxa.blur();
+  await expect(taxa).toHaveValue("1,25");
+  await expect(taxa).not.toHaveAttribute("aria-invalid", "true");
   const ajuda = page.getByRole("button", { name: "Ajuda sobre Taxa externa de mudança de uso da terra", exact: true });
   await ajuda.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: Taxa externa de mudança de uso da terra", exact: true })).toContainText("Use zero");
@@ -61,18 +64,22 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await abrirInventarioPelaFazenda(page, `${nomeInv}`);
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
-  await expect(page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true })).toHaveValue("1,25");
+  await expect(taxa).toHaveValue("1,25");
+  await taxa.focus();
+  await expect(taxa).toHaveValue("1,254321");
+  await taxa.blur();
+  await expect(taxa).toHaveValue("1,25");
   await page.getByRole("region", { name: "Dados de Carbono do Ciclo", exact: true }).screenshot({ path: info.outputPath("luc-formulario.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
   const resultado = page.getByRole("article", { name: /^Mudança de uso da terra · Ciclo 1 · Atual$/ });
-  await expect(resultado.locator(".mt-result-number")).toHaveText("2.500,000000 kg CO₂/ano");
+  await expect(resultado.locator(".mt-result-number")).toHaveText("2.508,64 kg CO₂/ano");
   await expect(resultado).not.toContainText(/Fonte pendente|Período BRLUC|Produto agrícola|Geografia/);
   await resultado.screenshot({ path: info.outputPath("luc-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  expect(lotes[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(2500);
+  expect(lotes[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(2508.642);
   expect(erros).toEqual([]);
 });
 

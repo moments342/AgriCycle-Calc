@@ -287,9 +287,9 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await abrirInventarioPelaFazenda(page, "Safra dos Ciclos");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Ureia manual");
-  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,000001");
+  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
-  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,230000");
+  await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,23");
 });
 
 test("prepara Inventários independentes e reabre a Revisão por Meus projetos e Fazenda", async ({ page, request }, testInfo) => {
@@ -480,7 +480,7 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await expect(page.getByLabel("Nome do Talhão 3", { exact: true })).toHaveCount(0);
   await page.getByLabel("Número de Talhões", { exact: true }).fill("3");
   await expect(page.getByLabel("Nome do Talhão 3", { exact: true })).toHaveValue("Leste");
-  await expect(page.getByLabel("Área do Talhão 3 (ha)", { exact: true })).toHaveValue("30");
+  await expect(page.getByLabel("Área do Talhão 3 (ha)", { exact: true })).toHaveValue("30,00");
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Meus projetos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar cadastro", exact: true }).click();
   await expect(page.getByLabel("Nome da Fazenda", { exact: true })).toHaveValue("Horizonte");

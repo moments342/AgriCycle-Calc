@@ -1,4 +1,4 @@
-import { useNumeroDoInventario } from "./formatacaoTrabalho";
+import { formatarResultado as numero } from "./formatacaoTrabalho";
 import type { ContribuicaoCiclo, SnapshotCiclo } from "./ciclosApi";
 import type { OperacoesAgricolasResultado } from "./types";
 import { nomesTier, ResumoOperacoes } from "./OperacoesCiclo";
@@ -11,7 +11,6 @@ export const nomesPoluentesOperacoes: Record<string, string> = {
 const combustivel = (tipo: string) => tipo === "BIODIESEL" ? "Biodiesel" : "Diesel";
 
 export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: OperacoesAgricolasResultado; contribuicoes: ContribuicaoCiclo[] }) {
-  const numero = useNumeroDoInventario(6, 6);
   return <section aria-label="Consumos e emissões das operações">
     <p>As massas de combustível já incluem a alocação. Emissões são apresentadas por combustível e modelagem, separadas dos demais cálculos do Ciclo.</p>
     <h4>Consumos alocados por operação</h4>
@@ -39,7 +38,6 @@ export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: Op
 }
 
 export function OrigemOperacoes({ snapshot }: { snapshot: SnapshotCiclo }) {
-  const numero = useNumeroDoInventario(6, 6);
   const bloco = snapshot.documento.operacoes;
   const alocacao = snapshot.adaptacao?.alocacaoCalculada;
   const bx = snapshot.adaptacao?.mapeamentoDieselBx;

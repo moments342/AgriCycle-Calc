@@ -48,11 +48,11 @@ test("reabre, exclui da prévia, corrige e recupera resultados preservando o his
   await page.getByLabel("Quantidade", { exact: true }).fill("200");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,800000");
+  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Recalcular Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar recálculo", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,800000");
+  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).screenshot({ path: info.outputPath("correcao-recuperada.png") });
 });

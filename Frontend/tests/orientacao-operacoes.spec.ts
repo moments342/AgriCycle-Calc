@@ -65,14 +65,14 @@ test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e conc
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByLabel("Modo de operações", { exact: true }).selectOption("DETALHADO");
   await page.getByRole("button", { name: "Manter modo atual", exact: true }).click();
-  await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveValue("100");
+  await expect(page.getByLabel("Consumo resumido (L/ha)", { exact: true })).toHaveValue("100,00");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,1");
+  await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("orientacao-operacoes.png"), fullPage: true });
   await concluir(page);
-  await expect(page.getByRole("region", { name: "Projeção de Diesel BX", exact: true })).toContainText("85,300000 kg/ha");
+  await expect(page.getByRole("region", { name: "Projeção de Diesel BX", exact: true })).toContainText("85,30 kg/ha");
 });
 
 test("trocas de alocação e unidade exigem confirmar a remoção de dados", async ({ page, request }) => {
@@ -87,16 +87,16 @@ test("trocas de alocação e unidade exigem confirmar a remoção de dados", asy
   await page.getByLabel("Fator de alocação", { exact: true }).fill("0,5");
   await page.getByLabel("Alocação das operações", { exact: true }).selectOption("AVANCADA");
   await page.getByRole("button", { name: "Manter alocação atual", exact: true }).click();
-  await expect(page.getByLabel("Fator de alocação", { exact: true })).toHaveValue("0,5");
+  await expect(page.getByLabel("Fator de alocação", { exact: true })).toHaveValue("0,50");
   await page.getByLabel("Unidade do consumo", { exact: true }).selectOption("L/h");
   await page.getByLabel("Rendimento operacional", { exact: true }).fill("2");
   await page.getByLabel("Unidade do consumo", { exact: true }).selectOption("L/ha");
   await page.getByRole("button", { name: "Manter unidade atual", exact: true }).click();
-  await expect(page.getByLabel("Rendimento operacional", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Rendimento operacional", { exact: true })).toHaveValue("2,00");
   await page.getByLabel("Unidade do consumo", { exact: true }).selectOption("L/ha");
   await page.getByRole("button", { name: "Confirmar troca de unidade", exact: true }).click();
   await expect(page.getByLabel("Rendimento operacional", { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Consumo de combustível", { exact: true })).toHaveValue("20");
+  await expect(page.getByLabel("Consumo de combustível", { exact: true })).toHaveValue("20,00");
   await page.getByLabel("Alocação das operações", { exact: true }).selectOption("SIMPLES");
   await page.getByRole("button", { name: "Confirmar troca de alocação", exact: true }).click();
   await expect(page.getByLabel("Fator de alocação", { exact: true })).toHaveCount(0);

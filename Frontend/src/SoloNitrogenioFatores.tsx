@@ -1,7 +1,7 @@
 import type { ContextoInventario, DadoAmbiental, PersonalizacaoFatores, Solo } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
-import { formatarDecimal, useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 export const camposSolo = ["teorArgilaPercentual", "carbonoOrganicoSolo"] as const;
 const definicoes = { teorArgilaPercentual: { nome: "Teor de argila", fator: "clayContent", unidade: "%", maximo: 100 }, carbonoOrganicoSolo: { nome: "Carbono orgânico do solo (0–30 cm)", fator: "corg", unidade: "t C/ha", maximo: undefined } };
 export function modoSolo(solo?: Solo | null): PersonalizacaoFatores {
@@ -31,10 +31,8 @@ export function resolverChuva(c: ContextoInventario) {
   return r.erro && c.precipitacaoNecessaria ? decisao(c.precipitacaoNecessaria, "Dado da Revisão", "mm/ano") : r;
 }
 export function SoloNitrogenioResumo({ contexto, soloTalhao }: { contexto: ContextoInventario; soloTalhao?: Solo | null }) {
-  const decimalContexto = useDecimalDoInventario(valor => formatarDecimal(String(valor ?? "")));
-  return <>{camposSolo.map(c => { const d = resolverSolo(contexto,c,soloTalhao); return <p key={c}>{definicoes[c].nome}: {d.erro ? "pendente" : decimalContexto(d.valor)} {d.unidade} · {d.origem}{d.erro && ` · ${d.erro}`}</p>; })}</>; }
+  return <>{camposSolo.map(c => { const d = resolverSolo(contexto,c,soloTalhao); return <p key={c}>{definicoes[c].nome}: {d.erro ? "pendente" : formatarDecimal(d.valor)} {d.unidade} · {d.origem}{d.erro && ` · ${d.erro}`}</p>; })}</>; }
 export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = false, nome = "da Revisão", somenteLeitura = false, personalizacaoAberta }: { contexto: ContextoInventario; solo?: Solo | null; alterar: (s: Solo) => void; talhao?: boolean; nome?: string; somenteLeitura?: boolean; personalizacaoAberta?: boolean }) {
-  const decimalContexto = useDecimalDoInventario(valor => formatarDecimal(String(valor ?? "")));
   const modo = modoSolo(solo), valores = solo ?? {};
   function mudar(p: Partial<PersonalizacaoFatores>) { alterar({ ...valores, personalizacaoNitrogenio: { ...modo, camposConvertidos: [...camposSolo], ...p } }); }
   if (personalizacaoAberta === false && !camposSolo.some(campo => !(modo.ativo && modo.campos.includes(campo)) && resolverSolo(talhao ? contexto : { ...contexto, solo: null }, campo).erro)) return null;
@@ -57,14 +55,13 @@ export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = f
           }} />
           {selecionado && <button type="button" onClick={() => mudar({ campos: modo.campos.filter(c => c !== campo) })}>Voltar ao valor default</button>}
         </>}
-        {campo !== "teorArgilaPercentual" && <p>{d.nome}: {efetivo.erro ? "pendente" : decimalContexto(efetivo.valor)} {d.unidade} · {efetivo.origem}{efetivo.erro && ` · ${efetivo.erro}`}</p>}
-        {campo !== "teorArgilaPercentual" && valores[campo] && <details><summary>Ajuste guardado de {d.nome.toLocaleLowerCase()}</summary><p>{valores[campo]?.valor || "Não informado"} {valores[campo]?.unidade} · {selecionado ? "Em uso" : "Sem prioridade local"}</p>{valores[campo]?.fonte && <p>Registro histórico: {valores[campo]?.fonte}</p>}</details>}
+        {campo !== "teorArgilaPercentual" && <p>{d.nome}: {efetivo.erro ? "pendente" : formatarDecimal(efetivo.valor)} {d.unidade} · {efetivo.origem}{efetivo.erro && ` · ${efetivo.erro}`}</p>}
+        {campo !== "teorArgilaPercentual" && valores[campo] && <details><summary>Ajuste guardado de {d.nome.toLocaleLowerCase()}</summary><p>{formatarDecimal(valores[campo]?.valor) || "Não informado"} {valores[campo]?.unidade} · {selecionado ? "Em uso" : "Sem prioridade local"}</p>{valores[campo]?.fonte && <p>Registro histórico: {valores[campo]?.fonte}</p>}</details>}
       </div>;
     })}
   </section>;
 }
 export function PrecipitacaoFatores({ contexto, alterar, somenteLeitura = false, personalizacaoAberta }: { contexto: ContextoInventario; alterar: (c: ContextoInventario) => void; somenteLeitura?: boolean; personalizacaoAberta?: boolean }) {
-  const decimalContexto = useDecimalDoInventario(valor => formatarDecimal(String(valor ?? "")));
   const modo=modoChuva(contexto), selecionado=modo.ativo&&modo.campos.includes("precipitacao");
   const ref=resolverChuva({...contexto, precipitacao:null, precipitacaoNecessaria:undefined,personalizacaoPrecipitacao:{ativo:false,campos:[]}});
   const necessario=!selecionado&&!!ref.erro, efetivo=resolverChuva(contexto);
@@ -74,7 +71,7 @@ export function PrecipitacaoFatores({ contexto, alterar, somenteLeitura = false,
     {!somenteLeitura&&personalizacaoAberta===undefined&&<label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e=>mudar({ativo:e.target.checked})}/>Usar fatores personalizados</label>}
     {!somenteLeitura&&(personalizacaoAberta??modo.ativo)&&<label className="mt-check"><input type="checkbox" checked={personalizacaoAberta===undefined?modo.campos.includes("precipitacao"):selecionado} onChange={e=>mudar({...(personalizacaoAberta!==undefined&&e.target.checked?{ativo:true}:{}),campos:e.target.checked?["precipitacao"]:[]})}/>Personalizar precipitação</label>}
     {!somenteLeitura&&(selecionado||necessario)&&<>{necessario&&<p role="status">Sem referência válida de precipitação. Informe o dado necessário.</p>}<CampoDecimal nome={`Precipitação anual${necessario?" necessária":""}`} campo="precipitacao" valor={(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao)?.valor??""} unidade="mm/ano" pendente recolherInstrucao alterar={valor=>alterar({...contexto,[necessario?"precipitacaoNecessaria":"precipitacao"]:{...(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao),valor,unidade:"mm/ano"},personalizacaoPrecipitacao:{...modo,camposConvertidos:["precipitacao"]}})}/>{selecionado&&<button type="button" onClick={()=>mudar({campos:[]})}>Voltar ao valor default</button>}</>}
-    <p>Precipitação efetiva: {efetivo.erro?"pendente":decimalContexto(efetivo.valor)} mm/ano · {efetivo.origem}{efetivo.erro&&` · ${efetivo.erro}`}</p>
+    <p>Precipitação efetiva: {efetivo.erro?"pendente":formatarDecimal(efetivo.valor)} mm/ano · {efetivo.origem}{efetivo.erro&&` · ${efetivo.erro}`}</p>
     {contexto.precipitacao&&<details><summary>Ajuste guardado de precipitação</summary><p>{contexto.precipitacao.valor||"Não informado"} {contexto.precipitacao.unidade}</p>{contexto.precipitacao.fonte&&<p>Registro histórico: {contexto.precipitacao.fonte}</p>}</details>}
   </section>;
 }

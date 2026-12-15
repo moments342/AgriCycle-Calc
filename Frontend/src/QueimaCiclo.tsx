@@ -1,5 +1,5 @@
 import { BotaoAgricola } from "./ControlesAgricolas";
-import { formatarDuasCasas } from "./formatacaoTrabalho";
+import { formatarDuasCasas as decimal } from "./formatacaoTrabalho";
 import { useState } from "react";
 import { DecimalAgricola, EscolhaAgricola } from "./AplicacoesAgricolas";
 import { Dialogo } from "./Organizacao";
@@ -97,7 +97,6 @@ export function QueimaCicloForm({ documento, inventario, alterar }: {
 }
 
 export function ResumoQueima({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {
-  const decimal = inventario.revisao.modoTerritorial === "COM_TALHOES" ? formatarDuasCasas : (valor?: string) => valor;
   if (!documento.queima) {
     const legado = documento.contextoAmbiental;
     return legado?.areaQueimadaHa || legado?.tipoResiduoQueimado ? <p>Registro anterior: {decimal(legado.areaQueimadaHa?.valor) || "Área pendente"} ha · {tiposResiduoQueima[legado.tipoResiduoQueimado ?? ""] || "Resíduo pendente"}</p> : <p>Queima ainda não informada.</p>;

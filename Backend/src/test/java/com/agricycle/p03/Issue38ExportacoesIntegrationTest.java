@@ -114,7 +114,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         Files.write(Path.of("../.scratch/exportacoes-evidencias/relatorio-extenso.pdf"), pdf.getBody());
         try (var documento = Loader.loadPDF(pdf.getBody())) {
             assertThat(documento.getNumberOfPages()).isBetween(3, 8);
-            assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Propriedade e recorte da avaliação", "Inventário de fluxos", "Metodologia", "17,8", "8,91", "0,00297", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
+            assertThat(new PDFTextStripper().getText(documento)).contains("FINAL", "Propriedade e recorte da avaliação", "Inventário de fluxos", "Metodologia", "17,82", "8,91", "2,97 x 10^-3", "Por 1 ha", "Por 1 kg", "Emissões para o ar", "Emissões para o solo agrícola", "Referências e fontes", "AGRAMMON GROUP.", "FREIERMUTH, R.")
                     .doesNotContain("Qualidade dos dados", "Pedigree", "Guia Qualidata", "Método de qualidade dos dados")
                     .doesNotContain(exportacao.path("snapshotSha256").asText(), exportacao.path("id").asText(), f.inventario.path("id").asText(), f.inventario.at("/revisao/id").asText(), "SHA-256")
                     .doesNotContain("BR - Calc", "Input Data", "REGIONAL_FATOR", "Origens preservadas", "[U+");
@@ -162,7 +162,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var soResultados = new HashMap<>(pedido(f)); soResultados.put("modulos", List.of("RESULTADOS"));
         var resultados = postOk(exportPath(f), f.token, soResultados);
         try (var documento = Loader.loadPDF(download(f.token, resultados, "PDF").getBody())) {
-            assertThat(new PDFTextStripper().getText(documento)).contains("Inventário de fluxos", "Por 1 ha", "Por 1 kg", "8,91", "0,00297")
+            assertThat(new PDFTextStripper().getText(documento)).contains("Inventário de fluxos", "Por 1 ha", "Por 1 kg", "8,91", "2,97 x 10^-3")
                     .doesNotContain("Pedigree", "Qualidade dos dados", "Referências e fontes");
         }
     }

@@ -1,3 +1,4 @@
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef, useState } from "react";
 import { AjudaContextual } from "./AjudaContextual";
@@ -154,14 +155,14 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
 export function ResumoOperacoes({ operacoes }: { operacoes?: OperacoesCiclo }) {
   if (!operacoes) return <p>Operações e combustíveis ainda não informados.</p>;
   return <><span className="mt-factor-heading"><span>Consumo e alocação</span><AjudaContextual sobre="consulta de operações e combustíveis">O consumo registra a mistura de diesel e biodiesel usada nas operações; a alocação define a parcela atribuída a cada cultura. A alocação é aplicada uma única vez. Tier 2 agrupa as emissões por combustível e Tier 3 as separa por operação. Os fatores de emissão são automáticos.</AjudaContextual></span><p>{operacoes.modo === "RESUMIDO" ? "Consumo resumido" : "Operações detalhadas"} · Alocação {({ SIMPLES: "simples", MANUAL: "manual", AVANCADA: "avançada" })[operacoes.modoAlocacao]}</p>
-    {operacoes.resumo && <p>{operacoes.resumo.consumo?.valor || "Consumo pendente"} {operacoes.resumo.consumo?.unidade} · fração de biodiesel {operacoes.resumo.fracaoBiodiesel || "pendente"} </p>}
-    {(operacoes.operacoes ?? []).map(o => <div key={o.id}><p>{o.nomeOperacao || "Operação sem nome"} · {nomesTier[o.tier]} · {o.consumo?.valor || "Consumo pendente"} {o.consumo?.unidade} </p>
-      <p>Fração de biodiesel: {o.fracaoBiodiesel || "pendente"}{o.equipamento ? ` · Equipamento: ${o.equipamento}` : ""}{o.rendimento ? ` · Rendimento: ${o.rendimento.valor || "pendente"} ${o.rendimento.unidade}` : ""}
-        {operacoes.modoAlocacao === "MANUAL" ? ` · Fator manual: ${o.fatorAlocacao || "pendente"}` : ""}
-        {operacoes.modoAlocacao === "AVANCADA" ? ` · Cultura: ${o.alvoAlocacao || "pendente"} · Período da operação: ${o.anosOperacao || "pendente"} anos` : ""}</p>
+    {operacoes.resumo && <p>{formatarDecimal(operacoes.resumo.consumo?.valor) || "Consumo pendente"} {operacoes.resumo.consumo?.unidade} · fração de biodiesel {formatarDecimal(operacoes.resumo.fracaoBiodiesel) || "pendente"} </p>}
+    {(operacoes.operacoes ?? []).map(o => <div key={o.id}><p>{o.nomeOperacao || "Operação sem nome"} · {nomesTier[o.tier]} · {formatarDecimal(o.consumo?.valor) || "Consumo pendente"} {o.consumo?.unidade} </p>
+      <p>Fração de biodiesel: {formatarDecimal(o.fracaoBiodiesel) || "pendente"}{o.equipamento ? ` · Equipamento: ${o.equipamento}` : ""}{o.rendimento ? ` · Rendimento: ${formatarDecimal(o.rendimento.valor) || "pendente"} ${o.rendimento.unidade}` : ""}
+        {operacoes.modoAlocacao === "MANUAL" ? ` · Fator manual: ${formatarDecimal(o.fatorAlocacao) || "pendente"}` : ""}
+        {operacoes.modoAlocacao === "AVANCADA" ? ` · Cultura: ${o.alvoAlocacao || "pendente"} · Período da operação: ${formatarDecimal(o.anosOperacao) || "pendente"} anos` : ""}</p>
     </div>)}
-    {operacoes.alocacao && <><p>Anos do sistema: {operacoes.alocacao.anosSistema || "Derivados das datas"} · Primeiro plantio: {operacoes.alocacao.dataPlantioPrimeiraCultura || "Não informado"} · Última colheita: {operacoes.alocacao.dataColheitaUltimaCultura || "Não informada"}</p>
-      {operacoes.alocacao.culturas.map(c => { const campo = diasEfetivos(c); return <p key={c.id}>{c.nomeCultura || "Cultura pendente"} · fração da área {c.fracaoArea || "pendente"} · {campo ? `Dias personalizados: ${c[campo] || "pendente"}` : `Dias automáticos: ${padraoDias(c.nomeCultura)}`} · {tratamentosCarga[c.tratamento]}</p>; })}</>}
+    {operacoes.alocacao && <><p>Anos do sistema: {formatarDecimal(operacoes.alocacao.anosSistema) || "Derivados das datas"} · Primeiro plantio: {operacoes.alocacao.dataPlantioPrimeiraCultura || "Não informado"} · Última colheita: {operacoes.alocacao.dataColheitaUltimaCultura || "Não informada"}</p>
+      {operacoes.alocacao.culturas.map(c => { const campo = diasEfetivos(c); return <p key={c.id}>{c.nomeCultura || "Cultura pendente"} · fração da área {formatarDecimal(c.fracaoArea) || "pendente"} · {campo ? `Dias personalizados: ${c[campo] || "pendente"}` : `Dias automáticos: ${padraoDias(c.nomeCultura)}`} · {tratamentosCarga[c.tratamento]}</p>; })}</>}
     {(operacoes.resumo?.fonte || operacoes.operacoes?.some(o => o.fonte)) && <details><summary>Fontes históricas das operações</summary>{operacoes.resumo?.fonte && <p>{operacoes.resumo.fonte}</p>}{operacoes.operacoes?.filter(o => o.fonte).map(o => <p key={o.id}>{o.nomeOperacao}: {o.fonte}</p>)}</details>}
   </>;
 }

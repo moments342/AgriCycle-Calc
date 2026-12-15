@@ -111,7 +111,7 @@ for (const distribuida of [false, true]) test(`metais usam referência e preserv
   await metais.screenshot({ path: info.outputPath("metais-referencia.png") });
   await metais.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
   const teor = (metal: string) => metais.getByLabel(`Teor de ${metal} (mg/kg de produto)`, { exact: true });
-  await expect(teor("Cu")).toHaveValue("6,0"); await expect(teor("Cd")).toHaveValue("");
+  await expect(teor("Cu")).toHaveValue("6,00"); await expect(teor("Cd")).toHaveValue("");
   await teor("Cu").fill("12,5"); await teor("Cd").fill("1");
   for (const metal of ["Pb", "Hg", "As"]) await teor(metal).fill("0");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
@@ -129,7 +129,7 @@ for (const distribuida of [false, true]) test(`metais usam referência e preserv
   await abrirDetalheInsumo(entrada, "Teores de metais");
   await expect(metais.locator("dl")).toContainText("6,0");
   await metais.getByRole("button", { name: "Informar teores manualmente", exact: true }).click();
-  await expect(teor("Cu")).toHaveValue("12,5"); await expect(teor("Hg")).toHaveValue("0");
+  await expect(teor("Cu")).toHaveValue("12,50"); await expect(teor("Hg")).toHaveValue("0,00");
   await expect.poll(async () => (await lerEntrada())?.metais?.usarReferencia).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
@@ -224,7 +224,7 @@ test("corretivo permite editar nome e tipo separadamente e retoma os dados", asy
   await page.locator(".mt-entry > details > summary").click();
   await expect(nome).toHaveValue("Gesso agrícola do laudo");
   await expect(tipo).toHaveValue("NAO_FONTE_CO2_FOSSIL");
-  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+  await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
   await expect(page.getByRole("region", { name: "Classificação de CO₂ fóssil", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
@@ -272,7 +272,7 @@ test("ações de entrada orientam inclusão, ordem e remoção com salvamento", 
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.reload(); await abrir(page); await page.locator(".mt-entry > details > summary").click();
   await expect(primeira.getByLabel("Nome do produto", { exact: true })).toHaveValue("Calcário A");
-  await expect(primeira.getByLabel("Quantidade", { exact: true })).toHaveValue("100");
+  await expect(primeira.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
   await expect(page.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

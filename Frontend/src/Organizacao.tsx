@@ -1,7 +1,8 @@
+import { InputNumerico } from "./CampoDecimal";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Projeto, type TalhaoTrabalho } from "./trabalhoApi";
 import { useComando } from "./useComando";
-import { formatarDecimal } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível confirmar esta ação. Mantenha esta tela aberta e tente novamente.";
 type Cadastro = { id: string; nome: string; arquivado: boolean; versao: number };
@@ -139,7 +140,7 @@ export function TalhaoForm({ token, fazenda, talhao, novo = false, excluir, onFe
   const conteudo = <>
     <p>{excluir ? `Excluir ${talhao?.nome}? A exclusão é permitida somente se nunca houve referência a este Talhão.` : `${fazenda.nome}. A alteração atualiza o cadastro. Os dados já usados em Revisões permanecem preservados.`}</p>
     <form onSubmit={salvar}>
-      {!excluir && <fieldset disabled={ocupado} className="mt-plain-fields"><label>Nome do Talhão<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} /></label><label>Área do Talhão (ha)<input type="number" min="0.000001" step="0.000001" value={area} onChange={e => setArea(e.target.value)} required /></label></fieldset>}
+      {!excluir && <fieldset disabled={ocupado} className="mt-plain-fields"><label>Nome do Talhão<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} /></label><label>Área do Talhão (ha)<InputNumerico min="0.000001" step="0.000001" value={area} onChange={e => setArea(e.target.value)} required /></label></fieldset>}
       {!novo && !selecionado && <p role="alert">Este Talhão não está no cadastro atual. Volte à Fazenda e confira a lista.</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);

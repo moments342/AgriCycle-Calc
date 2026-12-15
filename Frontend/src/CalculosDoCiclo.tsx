@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { type Ciclo, type RequisitoCalculo, type DestinoRequisito } from "./ciclosApi";
 import type { ConsultaRequisitosCalculo } from "./useRequisitosCalculo";
 import type { ContextoInventario } from "./trabalhoApi";
@@ -42,7 +42,6 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
   ciclo: Ciclo; consulta: ConsultaRequisitosCalculo; confirmado: boolean; contexto: ContextoInventario; aberto: boolean; somenteLeitura: boolean;
   onDestino: (destino: DestinoRequisito) => Promise<void>; onFechar: () => void;
 }) {
-  const formatarDecimal = useDecimalDoInventario();
   const { dados, erro, carregando, atualizar } = consulta;
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (aberto) titulo.current?.focus(); }, [aberto]);

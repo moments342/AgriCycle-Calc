@@ -113,13 +113,13 @@ test("corrige a dose em nova revisão e preserva as entregas após alteração c
   await botao(page, "Criar revisão corretiva").click();
   await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible();
   const dose = await abrirDose(page);
-  await expect(dose).toHaveValue("100");
+  await expect(dose).toHaveValue("100,00");
   await dose.fill("200");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await botao(page, "Revisão e conclusão").click();
   await botao(page, "Concluir Ciclo").click();
   await botao(page, "Confirmar conclusão").click();
-  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,800000");
+  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
   expect(await oficial()).toEqual(original);
   await botao(page, "Voltar aos Ciclos").click();
   await finalizarEExportar("37,800000");
@@ -176,7 +176,7 @@ test("retoma um envio interrompido e salva também a edição posterior", { tag:
   expect(salvo.versao).toBe(inicial.versao + 2);
   expect(salvo.documento.etapas[0].entradas[0].quantidade.valor).toBe("175");
   await botao(page, "Voltar aos Ciclos").click();
-  await expect(await abrirDose(page)).toHaveValue("175");
+  await expect(await abrirDose(page)).toHaveValue("175,00");
 });
 
 test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { tag: "@integridade" }, async ({ page, request, context }) => {
@@ -197,18 +197,18 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
   await outra.goto("/");
   await abrirInventarioPelaFazenda(outra, "Safra Revisões");
   const remota = await abrirDose(outra);
-  await expect(remota).toHaveValue("150");
+  await expect(remota).toHaveValue("150,00");
   await remota.fill("200");
   await expect(outra.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   const gravado = await ler();
   expect(gravado.documento.etapas[0].entradas[0].quantidade.valor).toBe("200");
   await botao(page, "Tentar salvar novamente").click();
   await expect(botao(page, "Comparar com o servidor")).toBeVisible();
-  await expect(local).toHaveValue("150");
+  await expect(local).toHaveValue("150,00");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toHaveCount(0);
   await botao(page, "Comparar com o servidor").click();
   await botao(page, "Usar dados do servidor").click();
-  await expect(local).toHaveValue("200");
+  await expect(local).toHaveValue("200,00");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   expect(envios).toHaveLength(2);
   expect(envios[1]).toEqual(envios[0]);
@@ -221,7 +221,7 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
   await local.fill("250");
   await botao(page, "Comparar com o servidor").click();
   await expect(page.getByText(/O Ciclo foi concluído e agora só permite consulta/)).toBeVisible();
-  await expect(local).toHaveValue("250");
+  await expect(local).toHaveValue("250,00");
   await expect(botao(page, "Usar meus campos após comparação")).toHaveCount(0);
   await botao(page, "Descartar meus campos e consultar os dados do servidor").click();
   await expect(page.getByRole("region", { name: "Salvamento e navegação do Ciclo" })).toContainText("Somente leitura");

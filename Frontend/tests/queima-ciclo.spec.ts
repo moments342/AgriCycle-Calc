@@ -89,17 +89,17 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await page.screenshot({ path: testInfo.outputPath(`queima-tela-${testInfo.project.name}.png`), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
+  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000,00");
   await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
-  await expect(resultado).toContainText("36,800000 kg CO");
-  await expect(resultado).toContainText("1,080000 kg CH₄");
-  await expect(resultado).toContainText("0,028000 kg N₂O");
-  await expect(resultado).toContainText("1,000000 kg NOx");
-  await expect(resultado).toContainText("0,000000 kg CO₂");
+  await expect(resultado).toContainText("36,80 kg CO");
+  await expect(resultado).toContainText("1,08 kg CH₄");
+  await expect(resultado).toContainText("0,03 kg N₂O");
+  await expect(resultado).toContainText("1,00 kg NOx");
+  await expect(resultado).toContainText("0,00 kg CO₂");
   await expect(resultado).toContainText("Por evento de queima");
   await expect(resultado).not.toContainText("G212");
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
@@ -195,7 +195,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
   await page.getByRole("button", { name: "Migrar registro de queima", exact: true }).click();
-  await expect(page.getByLabel("Área efetivamente queimada (ha)", { exact: true })).toHaveValue("0,5");
+  await expect(page.getByLabel("Área efetivamente queimada (ha)", { exact: true })).toHaveValue("0,50");
   await expect(page.getByLabel("Tipo de resíduo queimado", { exact: true })).toHaveValue("MAIZE_RESIDUES");
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Categoria dos fatores de emissão", { exact: true })).toHaveValue("");
@@ -215,7 +215,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
+  await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000,00");
   const salvo = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers });
   const migrado = (await salvo.json()).documento;
   expect(migrado.schemaVersao).toBe(11);
@@ -225,5 +225,5 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ })).toContainText("36,800000 kg CO");
+  await expect(page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ })).toContainText("36,80 kg CO");
 });

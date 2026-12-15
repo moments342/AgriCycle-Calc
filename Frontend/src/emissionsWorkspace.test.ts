@@ -48,7 +48,7 @@ describe("workspace de emissoes", () => {
     expect(html).toContain("P2O5 (%) do catalogo");
     expect(html).toContain("K2O (%) do catalogo");
     expect(html).toContain("readonly");
-    expect(html).toContain('readonly="" value="0"');
+    expect(html).toMatch(/<input[^>]*readonly=""[^>]*value="0,00"/);
   });
 
   it("preserva o registro histórico de resíduos sem oferecer formulário", () => {
@@ -135,8 +135,8 @@ describe("workspace de emissoes", () => {
     expect(html).not.toContain("Modo de entrada");
     expect(html).not.toContain("Consumo total de combustivel (L/ha)");
     expect(html).not.toContain("Mistura de biodiesel (%)");
-    expect(html).toContain("Diesel: 68 kg/ha");
-    expect(html).toContain("Biodiesel: 17,6 kg/ha");
+    expect(html).toContain("Diesel: 68,00 kg/ha");
+    expect(html).toContain("Biodiesel: 17,60 kg/ha");
   });
 
 });

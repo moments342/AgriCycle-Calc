@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useDecimalDoInventario } from "./formatacaoTrabalho";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { ResumoFracoesProducao } from "./ProducaoFatores";
 import type { ContextoInventario } from "./trabalhoApi";
@@ -32,7 +32,6 @@ function AjudaTeor({ nome, material, fonte, unidade = "mg/kg MS" }: { nome: stri
 export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, culturaCodigo, alterar }: {
   documento: { metais?: MetaisCicloDocumento; schemaVersao: number; dataInicial?: string; dataFinal?: string }; contextoAmbiental?: ContextoAmbientalCiclo; contextoReferencia?: ContextoInventario; culturaCodigo?: string; alterar: (proximo: MetaisCicloDocumento | undefined) => void;
 }) {
-  const formatarDecimal = useDecimalDoInventario();
   const metais = documento.metais ?? {}, teores = metais.teoresColheita;
   const id = useId();
   const { sugestao, erro } = periodoMetais(documento.dataInicial, documento.dataFinal, metais.anoReferencia);
@@ -61,7 +60,6 @@ export function MetaisCiclo({ documento, contextoAmbiental, contextoReferencia, 
 }
 
 export function ResumoMetaisCiclo({ metais }: { metais?: MetaisCicloDocumento; contextoAmbiental?: ContextoAmbientalCiclo }) {
-  const formatarDecimal = useDecimalDoInventario();
   if (!metais) return <p>Metais pesados ainda não informados.</p>;
   const teores = metais.teoresColheita;
   return <section aria-label="Resumo dos metais pesados"><p>{rotuloPeriodoMetais(metais.anoReferencia)} · {metais.baseAnualConfirmada ? "Base anual confirmada" : "Base anual pendente"}</p>
@@ -72,7 +70,6 @@ export function ResumoMetaisCiclo({ metais }: { metais?: MetaisCicloDocumento; c
 }
 
 export function TeoresMetaisAplicacao({ item, alterar, escopo }: { item: EntradaAgricola; alterar: (item: EntradaAgricola) => void; escopo?: string }) {
-  const formatarDecimal = useDecimalDoInventario();
   if (!["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "CORRETIVO"].includes(item.tipo)) return null;
   const metais = item.metais;
   const manual = usaTeoresManuais(item);
@@ -114,7 +111,7 @@ export function TeoresMetaisAplicacao({ item, alterar, escopo }: { item: Entrada
         <CampoDecimal campo="metais.fracaoMateriaSeca" nome="Fração de matéria seca da entrada" ajuda={<AjudaContextual sobre={`matéria seca de ${material}`}><span>É a parte da massa do produto aplicado que permanece após retirar a água. Informe um valor maior que 0 e até 1, ou até 100% na unidade percentual: 0,4 equivale a 40% de matéria seca. A fração da cultura não substitui esta análise.</span>{metais?.fonteMateriaSeca && <span>Referência: {metais.fonteMateriaSeca}</span>}</AjudaContextual>} obrigatorio pendente positivo recolherInstrucao valor={metais?.fracaoMateriaSeca?.valor} escala={metais?.fracaoMateriaSeca?.escala} maximo={metais?.fracaoMateriaSeca?.unidade === "%" ? 100 : 1} alterar={valor => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais?.fracaoMateriaSeca ?? medida("", "fracao")), valor } } })} />
         <label>Unidade da fração<SelectAgricola data-requisito-campo="metais.fracaoMateriaSeca.unidade" value={metais?.fracaoMateriaSeca?.unidade === "%" ? "%" : "fracao"} onChange={e => alterar({ ...item, metais: { ...metais, fracaoMateriaSeca: { ...(metais?.fracaoMateriaSeca ?? medida("", "fracao")), unidade: e.target.value } } })}><option value="fracao">fração</option><option value="%">%</option></SelectAgricola></label>
       </div>}
-      {precisaDensidade && (densidadeExistente ? <div><p>Densidade reutilizada da aplicação: {densidadeExistente} kg/m³.</p>{!!metais?.densidadeKgM3?.valor?.trim() && <><p role="alert">Retire a densidade duplicada da análise de metais; preserve a densidade original da aplicação.</p><BotaoAgricola type="button" onClick={() => { const proximo = { ...metais }; delete proximo.densidadeKgM3; alterar({ ...item, metais: proximo }); }}>Retirar densidade duplicada</BotaoAgricola></>}</div> : <div className="mt-metais-measure">
+      {precisaDensidade && (densidadeExistente ? <div><p>Densidade reutilizada da aplicação: {formatarDecimal(densidadeExistente)} kg/m³.</p>{!!metais?.densidadeKgM3?.valor?.trim() && <><p role="alert">Retire a densidade duplicada da análise de metais; preserve a densidade original da aplicação.</p><BotaoAgricola type="button" onClick={() => { const proximo = { ...metais }; delete proximo.densidadeKgM3; alterar({ ...item, metais: proximo }); }}>Retirar densidade duplicada</BotaoAgricola></>}</div> : <div className="mt-metais-measure">
         <CampoDecimal campo="metais.densidadeKgM3" nome="Densidade usada pelos metais (kg/m³)" ajuda={<AjudaContextual sobre={`densidade de ${material}`}><span>É a massa de um metro cúbico do produto aplicado, em kg/m³. Esse dado, maior que zero, permite relacionar a dose aplicada ao teor de metais quando um está em massa e o outro em volume.</span>{metais?.fonteDensidade && <span>Referência: {metais.fonteDensidade}</span>}</AjudaContextual>} obrigatorio valor={metais?.densidadeKgM3?.valor} escala={metais?.densidadeKgM3?.escala} positivo pendente recolherInstrucao alterar={valor => alterar({ ...item, metais: { ...metais, densidadeKgM3: { ...(metais?.densidadeKgM3 ?? medida("", "kg/m3")), valor } } })} /></div>)}
     </div>
   </section>;

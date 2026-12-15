@@ -85,7 +85,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(luc.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await captura.getByText(/Dados disponíveis e condições/).click();
   await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:MATERIA_SECA_EFETIVA:"]')).toContainText("0,87");
-  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:CARBONO_EFETIVO:"]')).toContainText(territorial ? "0,48" : "0,475");
+  await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:CARBONO_EFETIVO:"]')).toContainText("0,48");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await consulta.screenshot({ path: info.outputPath(`carbono-${modo}.png`) });
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);

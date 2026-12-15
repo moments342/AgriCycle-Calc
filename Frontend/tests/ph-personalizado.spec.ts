@@ -82,7 +82,7 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
   const modo = fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true });
   const ph = fatores.getByLabel("pH do solo", { exact: true });
-  await expect(ph).toHaveValue("7,1"); await ph.fill("");
+  await expect(ph).toHaveValue("7,10"); await ph.fill("");
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
   await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
   await page.reload(); await contexto(); await expect(ph).toHaveValue(""); await expect(ph).toHaveAttribute("aria-invalid", "true");

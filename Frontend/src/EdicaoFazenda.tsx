@@ -1,3 +1,4 @@
+import { InputNumerico } from "./CampoDecimal";
 import { useState } from "react";
 import { ErroTrabalho, trabalhoApi, type FazendaTrabalho, type Municipio } from "./trabalhoApi";
 import { SeletorMunicipio, type EscolhaMunicipio } from "./SeletorMunicipio";
@@ -31,8 +32,8 @@ export function EdicaoFazenda({ token, fazenda, onSalvo }: { token: string; faze
       <fieldset disabled={ocupado} className="mt-plain-fields"><div className="mt-form-grid">
         <label>Nome da Fazenda<input required maxLength={160} value={dados.nome} onChange={e => setDados({ ...dados, nome: e.target.value })} /></label>
         <label>Produtor (opcional)<input maxLength={160} value={dados.produtor} onChange={e => setDados({ ...dados, produtor: e.target.value })} /></label>
-        <label>Área total (ha)<input type="number" required min="0.000001" step="0.000001" value={dados.areaTotal} onChange={e => setDados({ ...dados, areaTotal: e.target.value })} /></label>
-        <label>Área produtiva (ha)<input type="number" required min="0.000001" step="0.000001" value={dados.areaProdutiva} onChange={e => setDados({ ...dados, areaProdutiva: e.target.value })} /></label>
+        <label>Área total (ha)<InputNumerico required min="0.000001" step="0.000001" value={dados.areaTotal} onChange={e => setDados({ ...dados, areaTotal: e.target.value })} /></label>
+        <label>Área produtiva (ha)<InputNumerico required min="0.000001" step="0.000001" value={dados.areaProdutiva} onChange={e => setDados({ ...dados, areaProdutiva: e.target.value })} /></label>
         <SeletorMunicipio municipios={municipios} escolha={escolha} onChange={setEscolha} />
       </div></fieldset>
       {conflito && <button type="button" disabled={ocupado} onClick={async () => {

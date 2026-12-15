@@ -94,7 +94,7 @@ for (const territorial of [false, true]) {
     await selecionarParametroAmbiental(page, "profundidadeRaizM");
     await expect(page.getByLabel("Fonte da profundidade efetiva de raiz", { exact: true })).toHaveValue("Perfil de solo fictício");
     await selecionarParametroAmbiental(page, "irrigacaoMmAno");
-    await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0");
+    await expect(page.getByLabel("Irrigação anual (mm/ano)", { exact: true })).toHaveValue("0,00");
     const antes = await ler();
     for (const nome of ["Produção e carbono", "Resíduos e solo", "Erosão e fósforo", "Metais", "Mudança de uso da terra"]) {
       await indice.getByRole("button", { name: nome, exact: true }).click();
@@ -252,7 +252,7 @@ for (const territorial of [false, true]) {
     await page.screenshot({ path: info.outputPath(`troca-produto-${territorial}.png`) });
     await page.keyboard.press("Enter");
     await conferirFoco(quantidade);
-    await expect(quantidade).toHaveValue("100");
+    await expect(quantidade).toHaveValue("100,00");
     await page.screenshot({ path: info.outputPath(`foco-quantidade-${territorial}.png`) });
     await page.keyboard.press("Tab");
     await expect(entrada.getByLabel("Unidade de quantidade", { exact: true })).toBeFocused();

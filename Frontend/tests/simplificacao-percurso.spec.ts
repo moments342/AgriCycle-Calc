@@ -171,7 +171,7 @@ test("pH necessário do Talhão permanece visível ao herdar outro necessário d
     await route.fulfill({ response, json: body });
   });
   await entrar(page, f.token); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  const talhao = page.getByRole("region", { name: "Fatores do Talhão Norte", exact: true }); await expect(talhao.getByLabel("pH do solo em Norte", { exact: true })).toHaveValue("8");
+  const talhao = page.getByRole("region", { name: "Fatores do Talhão Norte", exact: true }); await expect(talhao.getByLabel("pH do solo em Norte", { exact: true })).toHaveValue("8,00");
   await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click();
   const sul = page.getByRole("region", { name: "Fatores do Talhão Sul", exact: true }); await expect(sul.getByRole("textbox")).toHaveCount(0); await expect(sul).toContainText("pH herdado: 7,1");

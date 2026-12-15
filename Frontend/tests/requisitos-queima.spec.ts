@@ -71,7 +71,7 @@ for (const modo of ["sem Talhões", "consolidado com Talhões", "distribuído"] 
   await calculo.locator(`[data-requisito-id="MASSA_SECA_QUEIMA:${ocorrencia.id}"]`).getByRole("button").click();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(registro.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000");
+  await expect(registro.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000,00");
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();

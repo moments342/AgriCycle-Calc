@@ -187,7 +187,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(resultado).not.toContainText("Fonte pendente");
-  await expect(page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ })).toContainText("0,409200 kg P/ano");
+  await expect(page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ })).toContainText("0,41 kg P/ano");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await resultado.screenshot({ path: testInfo.outputPath(`bibliografia-resultado-${testInfo.project.name}.png`) });
   expect(erros).toEqual([]);
@@ -215,19 +215,19 @@ for (const negativo of [false, true]) {
     await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
     await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
     await selecionarGrupoAmbiental(page, "Erosão e fósforo");
-    await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("1000");
+    await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveValue("1000,00");
     await selecionarGrupoAmbiental(page, "Metais");
     await selecionarParametroAmbiental(page, "teoresColheita.valores.cd");
     await selecionarGrupoAmbiental(page, "Erosão e fósforo");
     await page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }).screenshot({ path: testInfo.outputPath(`erosao-${testInfo.project.name}.png`) });
     await concluir(page);
     const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
-    await expect(p).toContainText("0,409200 kg P/ano");
+    await expect(p).toContainText("0,41 kg P/ano");
     await expect(p).toContainText("Direção: saída para água superficial");
     const m = page.getByRole("article", { name: negativo ? /^Metais pesados · Ciclo 1 · Com erro$/ : /^Metais pesados · Ciclo 1 · Atual$/ });
-    await expect(m).toContainText(negativo ? "-0,001000 kg/ano" : "0,001700 kg/ano");
+    await expect(m).toContainText(negativo ? "-1,00 × 10^-3 kg/ano" : "1,70 × 10^-3 kg/ano");
     await expect(m).toContainText("Retirada pela colheita");
-    await expect(m).toContainText("0,000324 kg/ano");
+    await expect(m).toContainText("3,24 × 10^-4 kg/ano");
     if (negativo) {
       await expect(m).toContainText("Nenhuma contribuição de metais é publicada");
       await expect(m.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true })).toHaveCount(0);
@@ -268,12 +268,12 @@ test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await concluir(page);
   const resultado = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
-  await expect(resultado).toContainText("0,613800 kg P/ano");
+  await expect(resultado).toContainText("0,61 kg P/ano");
   await resultado.getByText("Resultados por recorte", { exact: true }).click();
   await expect(resultado).toContainText("Resultado do Talhão Norte");
   await expect(resultado).toContainText("Resultado do Talhão Sul");
-  await expect(resultado).toContainText("0,204600 kg P/ano");
-  await expect(resultado).toContainText("0,409200 kg P/ano");
+  await expect(resultado).toContainText("0,20 kg P/ano");
+  await expect(resultado).toContainText("0,41 kg P/ano");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await resultado.screenshot({ path: testInfo.outputPath(`fosforo-territorial-${testInfo.project.name}.png`) });
 });
@@ -293,7 +293,7 @@ test("usa e retoma fatores regionais automaticamente com metais pendentes por fa
   await expect(form).toContainText("Referências automáticas da Revisão");
   await concluir(page);
   const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
-  await expect(p).toContainText("0,101026 kg P/ano");
+  await expect(p).toContainText("0,10 kg P/ano");
   await p.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(p).toContainText("fatores-regionais-br.csv");
   await expect(page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Pendente$/ })).toContainText("teores");

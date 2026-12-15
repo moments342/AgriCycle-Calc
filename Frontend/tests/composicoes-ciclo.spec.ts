@@ -82,21 +82,21 @@ for (const cenario of ["anual", "curto", "incompleto"] as const) {
       await expect(nox).toContainText("Composição em base comum indisponível");
       await expect(n2o).toContainText("Falta uma parcela válida");
     } else {
-      await expect(nox).toContainText("7,020399 kg de NOx expresso como NO₂");
-      await expect(nox).toContainText("Soma numérica da fórmula legada: 3,743533");
+      await expect(nox).toContainText("7,02 kg de NOx expresso como NO₂");
+      await expect(nox).toContainText("Soma numérica da fórmula legada: 3,74");
       await nox.getByText("Como as parcelas foram reconciliadas", { exact: true }).click();
-      await expect(nox).toContainText("1,000000 kg de NOx como NO × 46/30 = 1,533333 kg");
+      await expect(nox).toContainText("1,00 kg de NOx como NO × 46/30 = 1,53 kg");
       await expect(nox).toContainText("2 ocorrências de queima");
       if (cenario === "anual") {
-        await expect(n2o).toContainText("5,395598 kg de N₂O");
+        await expect(n2o).toContainText("5,40 kg de N₂O");
         await n2o.getByText("Como as parcelas foram reconciliadas", { exact: true }).click();
-        await expect(n2o).toContainText("5,367598 kg = 5,367598 kg de N₂O");
-        await expect(n2o).toContainText("0,028000 kg = 0,028000 kg de N₂O");
+        await expect(n2o).toContainText("5,37 kg = 5,37 kg de N₂O");
+        await expect(n2o).toContainText("0,03 kg = 0,03 kg de N₂O");
       } else {
         await expect(n2o).toContainText("Composição em base comum indisponível");
         await expect(n2o).toContainText("sem rateio por dias");
-        await expect(n2o).toContainText("5,367598 kg");
-        await expect(n2o).not.toContainText("5,395598 kg de N₂O");
+        await expect(n2o).toContainText("5,37 kg");
+        await expect(n2o).not.toContainText("5,40 kg de N₂O");
       }
     }
     const composicoes = page.getByRole("region", { name: "Composições legadas rastreáveis", exact: true });

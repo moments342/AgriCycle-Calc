@@ -1,3 +1,5 @@
+import { InputNumerico } from "./CampoDecimal";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useEffect, useState } from "react";
 import agricycleLogo from "./assets/agricycle-logo.png";
 import { api } from "./api";
@@ -260,7 +262,7 @@ function Painel({ fazendas, talhoes, cadastros }: { fazendas: Fazenda[]; talhoes
           <span>{cadastros.length > 0 ? `${calculados} de ${cadastros.length} cadastros ambientais já foram calculados.` : "Os resultados aparecerão aqui conforme os cadastros forem calculados."}</span>
         </div>
         <div className="calculation-progress" style={{ "--progress": `${percentualCalculado * 3.6}deg` } as React.CSSProperties}>
-          <strong>{percentualCalculado}%</strong>
+          <strong>{formatarDecimal(percentualCalculado)}%</strong>
           <span>processado</span>
         </div>
       </div>
@@ -366,7 +368,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
           {fazendas.map((fazenda) => (
             <article key={fazenda.id}>
               <strong>{fazenda.nome}</strong>
-              <span>{fazenda.hectaresProdutivos} ha produtivos | {fazenda.produtividadeTonHa} t/ha</span>
+              <span>{formatNumber(fazenda.hectaresProdutivos)} ha produtivos | {formatNumber(fazenda.produtividadeTonHa)} t/ha</span>
               <small>{talhoes.filter((talhao) => talhao.fazendaId === fazenda.id).map((talhao) => talhao.nome).join(", ") || "Sem talhoes"}</small>
             </article>
           ))}
@@ -448,14 +450,14 @@ function NumberInput({ label, value, onChange, required = true }: { label: strin
   return (
     <label>
       <span>{label}</span>
-      <input type="number" step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required={required} />
+      <InputNumerico step="0.01" value={value || ""} onChange={(event) => onChange(Number(event.target.value))} required={required} />
     </label>
   );
 }
 
 function formatNumber(value?: number | null) {
   if (value === null || value === undefined) return "-";
-  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+  return formatarDecimal(value);
 }
 
 export default App;

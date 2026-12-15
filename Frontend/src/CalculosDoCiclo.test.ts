@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { CalculosDoCiclo } from "./CalculosDoCiclo";
-import { ContextoDuasCasas } from "./formatacaoTrabalho";
 import type { Ciclo, RequisitosCalculo } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 
@@ -42,6 +41,6 @@ it.each(["2026", "2025/2026"])("preserva a referência %s dos metais com a exibi
   motor.motor = "METAIS_PESADOS";
   motor.nome = "Metais pesados";
   motor.requisitos = [{ ...base, codigo: "ANO_METAIS", rotulo: "Ano de referência dos metais", origem: { ...base.origem, valor: ano } }];
-  const html = renderToStaticMarkup(createElement(ContextoDuasCasas.Provider, { value: true }, createElement(CalculosDoCiclo, props)));
+  const html = renderToStaticMarkup(createElement(CalculosDoCiclo, props));
   expect(html).toContain("<b>" + ano + "</b>");
 });

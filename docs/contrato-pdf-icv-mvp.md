@@ -62,10 +62,9 @@ As tabelas ambientais são separadas por Ciclo e por ambiente: remoções do ar 
 
 Resultados ambientais usam nomes legíveis, vírgula decimal e ponto de milhar. O PDF usa a mesma precisão nos destaques e nas tabelas. O arredondamento é `HALF_UP`.
 
-- **Com talhões**, os números decimais têm duas casas. Para que fluxos positivos pequenos não apareçam como `0,00`, a notação científica começa abaixo de `0,01`. Por exemplo, `0,002868` aparece como `2,87 x 10^-3`.
-- **Sem talhões**, a apresentação usa até três algarismos significativos e notação científica abaixo de `0,001`.
+- **Com ou sem talhões**, os números decimais têm duas casas. Para que fluxos positivos pequenos não apareçam como `0,00`, a notação científica começa abaixo de `0,01`. Por exemplo, `0,002868` aparece como `2,87 x 10^-3`.
 
-O teste dos limites considera o número arredondado a três algarismos significativos. Nos dois modos, valores a partir de `1.000.000` usam notação científica. Se a massa absoluta for positiva e a normalização de 12 casas resultar em zero, o PDF indica `< 1,00 x 10^-12`. Um zero calculado real aparece como `0,00` com talhões e `0` sem talhões. O CSV e o snapshot conservam suas regras de precisão e valores, sem arredondamento adicional. Produção e insumos mantêm as unidades declaradas, com duas casas nos inventários com talhões e até seis casas nos demais.
+O teste dos limites considera o número arredondado a três algarismos significativos. Nos dois modos, valores a partir de `1.000.000` usam notação científica. Se a massa absoluta for positiva e a normalização de 12 casas resultar em zero, o PDF indica `< 1,00 x 10^-12`. Um zero calculado real aparece como `0,00` nos dois modos. O CSV e o snapshot conservam suas regras de precisão e valores, sem arredondamento adicional. Produção e insumos mantêm as unidades declaradas, com duas casas nos dois modos.
 
 As tabelas ambientais apresentam fluxo, **Base**, unidade, **Total na base indicada**, Por 1 ha e Por 1 kg. Bases anual, de Ciclo e de evento permanecem explícitas em linhas e destaques; o cabeçalho não trata resultados anuais como “Total do ciclo”. Fórmulas químicas usam algarismos comuns compatíveis com as fontes incorporadas. Não há avaliação de qualidade ou soma automática de substâncias.
 

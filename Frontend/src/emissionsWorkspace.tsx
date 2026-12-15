@@ -1,3 +1,5 @@
+import { InputNumerico } from "./CampoDecimal";
+import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useEffect, useState, type SetStateAction } from "react";
 import { api } from "./api";
 import { aplicarComposicaoCatalogada, encontrarComposicaoCatalogada, type ComposicaoFertilizante } from "./fertilizantesCatalog";
@@ -2157,10 +2159,10 @@ function renderPesticidasPestLciResult(resultado: EmissionResult) {
   return (
     <>
                     <small>
-                      PestLCI: {formatTraceNumber(pestLci?.totalKgHa)} kg/ha | talhao: {formatTraceNumber(pestLci?.totalKgTalhao)} kg | kg produto: {formatTraceNumber(pestLci?.totalKgPorKgProduto)}
+                      PestLCI: {formatNumber(pestLci?.totalKgHa)} kg/ha | talhao: {formatNumber(pestLci?.totalKgTalhao)} kg | kg produto: {formatNumber(pestLci?.totalKgPorKgProduto)}
                     </small>
                     <small>
-                      Regiao: {pestLci?.unidadeTerritorialRegional ?? "-"} | fator: {formatTraceNumber(pestLci?.fatorRegional)} | substancia: {primeiraAplicacao?.substancia ?? "-"}
+                      Regiao: {pestLci?.unidadeTerritorialRegional ?? "-"} | fator: {formatNumber(pestLci?.fatorRegional)} | substancia: {primeiraAplicacao?.substancia ?? "-"}
                     </small>
     </>
   );
@@ -2171,10 +2173,10 @@ function renderOperacoesAgricolasResult(resultado: EmissionResult) {
   return (
     <>
       <small>
-        Diesel: {formatTraceNumber(operacoes?.dieselKgHa)} kg/ha | Biodiesel: {formatTraceNumber(operacoes?.biodieselKgHa)} kg/ha
+        Diesel: {formatNumber(operacoes?.dieselKgHa)} kg/ha | Biodiesel: {formatNumber(operacoes?.biodieselKgHa)} kg/ha
       </small>
       <small>
-        Por kg de produto: diesel {formatTraceNumber(operacoes?.dieselKgPorKgProduto)} kg | biodiesel {formatTraceNumber(operacoes?.biodieselKgPorKgProduto)} kg | modo: {operacoes?.modoEntrada ?? "-"}
+        Por kg de produto: diesel {formatNumber(operacoes?.dieselKgPorKgProduto)} kg | biodiesel {formatNumber(operacoes?.biodieselKgPorKgProduto)} kg | modo: {operacoes?.modoEntrada ?? "-"}
       </small>
     </>
   );
@@ -2268,7 +2270,7 @@ function NumberInput({ label, value, onChange, required = true, readOnly = false
   return (
     <label>
       <span>{label}</span>
-      <input type="number" step="0.01" value={Number.isFinite(value) ? value : ""} onChange={(event) => onChange(Number(event.target.value))} required={required} readOnly={readOnly} />
+      <InputNumerico step="0.01" value={Number.isFinite(value) ? value : ""} onChange={(event) => onChange(Number(event.target.value))} required={required} readOnly={readOnly} />
     </label>
   );
 }
@@ -2277,8 +2279,7 @@ function OptionalNumberInput({ label, value, onChange }: { label: string; value:
   return (
     <label>
       <span>{label}</span>
-      <input
-        type="number"
+      <InputNumerico
         step="any"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
@@ -2315,17 +2316,13 @@ function MetaisPesadosValoresInputs({
 
 function formatNumber(value?: number | null) {
   if (value === null || value === undefined) return "-";
-  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+  return formatarDecimal(value);
 }
 
-function formatTraceNumber(value?: number | null) {
-  if (value === null || value === undefined) return "-";
-  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(value);
-}
 
 function formatMetalValues(values?: MetaisPesadosValoresIntake | null) {
   if (!values) return "-";
-  return METAIS_PESADOS_CAMPOS.map((metal) => `${metal.label} ${formatTraceNumber(values[metal.key])}`).join(" | ");
+  return METAIS_PESADOS_CAMPOS.map((metal) => `${metal.label} ${formatNumber(values[metal.key])}`).join(" | ");
 }
 
 export { EmissoesView };

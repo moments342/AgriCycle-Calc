@@ -92,7 +92,7 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   await expect(segunda.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toBeFocused();
   await page.keyboard.type("0,00562");
   await expect(segunda.getByLabel("Fonte dos resultados", { exact: true })).toHaveCount(0);
-  await expect(primeira.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toHaveValue("0");
+  await expect(primeira.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toHaveValue("0,00");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(calculo).toContainText("Requisitos de dados atendidos");
@@ -103,12 +103,12 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(segunda.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toHaveValue("0,00562");
+  await expect(segunda.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toHaveValue("5,62 × 10^-3");
   await concluir(page);
   const resultado = page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true });
-  await expect(resultado).toContainText("0,946020357668 kg/ha");
-  await expect(resultado).toContainText("0,003553898779 kg/ha");
-  await expect(resultado).toContainText("0,000045743553 kg/ha");
+  await expect(resultado).toContainText("0,95 kg/ha");
+  await expect(resultado).toContainText("3,55 × 10^-3 kg/ha");
+  await expect(resultado).toContainText("4,57 × 10^-5 kg/ha");
   const fatores = resultado.locator("summary").filter({ hasText: "Fatores de distribuição de" });
   await fatores.first().press("Enter");
   await expect(fatores.first().locator("..").getByText("A soma deve ser 1.", { exact: false })).toBeVisible();

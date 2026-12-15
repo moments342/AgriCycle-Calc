@@ -107,7 +107,7 @@ test("pendência revela teor, ajuda não altera dados e seis metais sem citaçõ
   await expect(page.locator('.mt-cycle-metais input[data-requisito-campo*="fonte"]')).toHaveCount(0);
   await campo.fill("0,006"); await expect.poll(async () => (await f.ler()).documento.metais.teoresColheita.valores.hg).toBe("0.006");
   await page.reload(); await abrir(page); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Metais"); await selecionarParametroAmbiental(page, "teoresColheita.valores.hg");
-  await expect(campo).toHaveValue("0,006"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await expect(campo).toHaveValue("6,00 × 10^-3"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Metais pesados do Ciclo", exact: true }).screenshot({ path: info.outputPath("metais-formulario.png") });
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
@@ -134,7 +134,7 @@ test("volume e base seca mantêm dados necessários e guardam medidas fora da ba
   await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/L");
   await page.reload(); await abrir(page); await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await entrada.locator("summary").first().click();
   await abrirDetalheInsumo(entrada, "Teores de metais");
-  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await expect(densidade).toHaveValue("1000"); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveValue("50");
+  await analise.getByRole("combobox", { name: "Unidade dos teores", exact: true }).selectOption("mg/kg MS"); await expect(densidade).toHaveValue("1000,00"); await expect(analise.getByLabel("Fração de matéria seca da entrada", { exact: true })).toHaveValue("50,00");
   await conferirAjudasAlinhadas(page);
   const seca = analise.getByRole("button", { name: /Ajuda sobre matéria seca/ });
   expect(await seca.evaluate(botao => botao.closest(".mt-decimal")?.querySelector("label")?.textContent)).toBe("Fração de matéria seca da entrada");
