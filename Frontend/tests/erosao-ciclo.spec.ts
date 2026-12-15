@@ -132,7 +132,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const mineral = page.getByRole("region", { name: "Entrada 1", exact: true });
   await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
-  await mineral.getByLabel("Produto ou operação", { exact: true }).fill("Nitrato CONTASOL 27% N");
+  await mineral.getByLabel("Nome do produto", { exact: true }).fill("Nitrato CONTASOL 27% N");
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("AMMONIUM_NITRATE_AN");
   await mineral.getByLabel("N (%)", { exact: true }).fill("27");
   await mineral.getByLabel("P₂O₅ (%)", { exact: true }).fill("0");
@@ -145,7 +145,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const organico = page.getByRole("region", { name: "Entrada 2", exact: true });
   await organico.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_ORGANICO");
-  await organico.getByLabel("Produto ou operação", { exact: true }).fill("Esterco bovino CONTASOL");
+  await organico.getByLabel("Nome do produto", { exact: true }).fill("Esterco bovino CONTASOL");
   await organico.getByLabel("Grupo animal", { exact: true }).selectOption("CATTLE");
   await organico.getByLabel("Tipo de esterco", { exact: true }).selectOption("STAPLE_MANURE");
   await organico.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha");

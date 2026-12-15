@@ -11,7 +11,7 @@ import catalogoMetais from "../../../Backend/src/main/resources/metais-produtos-
 const root = document.getElementById("prototype-root");
 const variants = { A: ["Lista compacta", "Etapas no topo e aplicações expansíveis."], B: ["Tabela de aplicações", "Doses editáveis em linha, complementos sob demanda."], C: ["Preenchimento guiado", "Um produto por vez, com revisão ao lado."] };
 const stageTypes = ["Correção do solo", "Plantio / semeadura", "Fertilização de base", "Fertilização de cobertura", "Irrigação", "Defensivos agrícolas", "Colheita", "Transporte interno"];
-const kinds = { FERTILIZANTE_MINERAL: "Fertilizante mineral", CORRETIVO: "Corretivo", FERTILIZANTE_ORGANICO: "Fertilizante orgânico", DEFENSIVO: "Defensivo", SEMENTE: "Semente", AGUA: "Água", OPERACAO: "Operação" };
+const kinds = { FERTILIZANTE_MINERAL: "Fertilizante mineral", CORRETIVO: "Corretivo", FERTILIZANTE_ORGANICO: "Fertilizante orgânico", DEFENSIVO: "Defensivo", SEMENTE: "Semente", AGUA: "Água", MATERIAL: "Material" };
 const products = [
   { id: "uan", name: "Ureia e nitrato de amônio (UAN)", kind: "FERTILIZANTE_MINERAL", canonical: "Urea Ammonium Nitrate (UAN)", group: "Ureia e nitrato de amônio", npk: [30, 0, 0] },
   { id: "urea", name: "Ureia", kind: "FERTILIZANTE_MINERAL", canonical: "Urea", group: "Ureia", npk: [45, 0, 0] },
@@ -110,7 +110,7 @@ root.addEventListener("click", event => {
   if (action === "close-detail") tableDetailId = null;
   if (action === "toggle-add") showAdd = !showAdd;
   if (action === "add-stage") { const type = document.getElementById("new-stage-type").value; const added = { id: crypto.randomUUID(), name: type, type, status: "Informado", entries: [] }; stages.push(added); activeId = added.id; showAdd = false; }
-  if (action === "add-entry") { const kind = ({ "Correção do solo": "CORRETIVO", "Plantio / semeadura": "SEMENTE", "Irrigação": "AGUA", "Defensivos agrícolas": "DEFENSIVO", "Colheita": "OPERACAO", "Transporte interno": "OPERACAO" })[s.type] || "FERTILIZANTE_MINERAL"; const added = { id: crypto.randomUUID(), kind, product: "", quantity: "", unit: "kg/ha" }; s.entries.push(added); entryId = added.id; tableDetailId = added.id; step = 0; }
+  if (action === "add-entry") { const kind = ({ "Correção do solo": "CORRETIVO", "Plantio / semeadura": "SEMENTE", "Irrigação": "AGUA", "Defensivos agrícolas": "DEFENSIVO", "Colheita": "MATERIAL", "Transporte interno": "MATERIAL" })[s.type] || "FERTILIZANTE_MINERAL"; const added = { id: crypto.randomUUID(), kind, product: "", quantity: "", unit: "kg/ha" }; s.entries.push(added); entryId = added.id; tableDetailId = added.id; step = 0; }
   if (["remove-entry", "remove-stage"].includes(action)) { undo = structuredClone({ stages, activeId, entryId }); if (action === "remove-stage") { stages = stages.filter(item => item.id !== s.id); activeId = stages[0]?.id; entryId = stages[0]?.entries[0]?.id; notice = "Etapa removida da demonstração."; } else { s.entries = s.entries.filter(e => e.id !== target.dataset.id); entryId = s.entries[0]?.id; notice = "Aplicação removida da demonstração."; } }
   if (action === "undo" && undo) { ({ stages, activeId, entryId } = undo); undo = null; notice = "Remoção desfeita."; }
   if (["entry-up", "entry-down"].includes(action)) move(s.entries, s.entries.findIndex(e => e.id === target.dataset.id), action === "entry-up" ? -1 : 1);

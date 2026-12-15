@@ -3,6 +3,8 @@ package com.agricycle.p03;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -10,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
     @Test
-    void reutilizaApenasDadosDaMesmaSafraComNovasIdentidadesEAreaDoDestino() throws Exception {
+    void reutilizaApenasDadosDaMesmaSafraComNovasIdentidadesEAreaDoDestino(@Autowired JdbcTemplate banco) throws Exception {
         String token = tokenUsuario("modelo-safra-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token);
         var talhoes = inventario.at("/revisao/contexto/talhoes");
@@ -31,6 +33,15 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
                 .put("talhaoId", norte).putObject("dados").put("fatoresRegionaisConfirmados", true);
         String urlOrigem = "/api/trabalho/ciclos/" + origem.path("id").asText();
         var salvo = putOk(urlOrigem + "/documento", token, salvar(documento, 1));
+        ObjectNode legado = salvo.path("documento").deepCopy();
+        var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) legado.at("/etapas/0/recortes/0/entradas");
+        entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Aplicação antiga")
+                .put("tipo", "OPERACAO").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("1", "h")));
+        var rejeitada = putResponse(urlOrigem + "/documento", token, salvar(legado, 2));
+        assertThat(rejeitada.getStatusCode().value()).isEqualTo(400);
+        assertThat(rejeitada.getBody()).contains("operações como insumos");
+        banco.update("update documentos_ciclo set documento = ? where ciclo_id = ? and versao = 2",
+                legado.toString(), UUID.fromString(origem.path("id").asText()));
         var modelo = getOk(ciclos, token).at("/modelosSafra/VERAO");
         assertThat(modelo.path("cicloId")).isEqualTo(origem.path("id"));
         assertThat(modelo.path("automatico").asBoolean(true)).isFalse();
@@ -50,7 +61,8 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
             assertThat(doc.at(caminho).asText()).isNotBlank().isNotEqualTo(documento.at(caminho).asText());
         assertThat(doc.at("/etapas/0/recortes/0/entradas/0/quantidade")).isEqualTo(etapa.at("/recortes/0/entradas/0/quantidade"));
         assertThat(doc.at("/erosao/recortes/0/dados/fatoresRegionaisConfirmados").asBoolean()).isTrue();
-        assertThat(getOk(urlOrigem, token).path("documento")).isEqualTo(salvo.path("documento"));
+        assertThat(doc.at("/etapas/0/recortes/0/entradas")).hasSize(1);
+        assertThat(getOk(urlOrigem, token).path("documento")).isEqualTo(legado);
         assertThat(getOk(ciclos, token).at("/modelosSafra/VERAO/automatico").asBoolean()).isTrue();
     }
 

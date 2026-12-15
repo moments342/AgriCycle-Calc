@@ -144,6 +144,9 @@ public class CiclosService {
                 for (var nova : comando.documento().path("etapas")) if (etapa.id().toString().equals(nova.path("id").asText()) && !nova.path("solo").has("phNecessario"))
                     throw conflito("Este Ciclo preserva o pH necessário separado dos ajustes. Recarregue o preenchimento atual antes de salvar.");
             DocumentoAgricola documento = DocumentoAgricola.ler(json, comando.documento());
+            var operacoes = documento.operacoesEmInsumos();
+            if (!operacoes.isEmpty() && !anterior.documento().operacoesEmInsumos().containsAll(operacoes))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar operações como insumos. Selecione outro tipo de entrada.");
             var safraAnterior = anterior.documento().safra();
             if (safraAnterior == null ? documento.safra() != null : documento.safra() == null
                     || safraAnterior.estacao() != documento.safra().estacao()
@@ -181,9 +184,9 @@ public class CiclosService {
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Não encontramos a etapa que você deseja copiar. Confira as etapas do Ciclo de origem antes de tentar novamente."));
             var atual = destino.documento();
             var fonte = etapa.fonte();
-            var entradas = etapa.entradas().stream().map(DocumentoAgricola.Entrada::copiar).toList();
+            var entradas = DocumentoAgricola.Entrada.copiarInsumos(etapa.entradas());
             var recortes = etapa.recortes() == null ? null : etapa.recortes().stream().map(r -> new DocumentoAgricola.RecorteEtapa(r.talhaoId(), r.declaracao(),
-                    r.entradas().stream().map(DocumentoAgricola.Entrada::copiar).toList())).toList();
+                    DocumentoAgricola.Entrada.copiarInsumos(r.entradas()))).toList();
             if (origem.documento().safra() != null && atual.safra() != null && fonte.modo() == DocumentoAgricola.ModoFonte.DISTRIBUIDA
                     && fonte.talhaoIds().equals(origem.documento().talhaoIds()) && recortes != null && recortes.size() == 1
                     && origem.documento().talhaoIds().contains(recortes.getFirst().talhaoId())) {

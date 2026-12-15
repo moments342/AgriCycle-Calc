@@ -21,6 +21,18 @@ function montar(tipo: EntradaAgricola["tipo"], produto = "", dados: Partial<Entr
 }
 
 describe("produto conforme o tipo de entrada", () => {
+  it("preserva a entrada antiga sem oferecer Operação na lista de tipos", () => {
+    const { tela, item } = montar("OPERACAO", "Aplicação antiga");
+    const seletor = tela.root.findAllByType("select")[0];
+    expect(seletor.props.value).toBe("");
+    expect(seletor.findAllByProps({ value: "OPERACAO" })).toHaveLength(0);
+    expect(item()).toMatchObject({ tipo: "OPERACAO", produto: "Aplicação antiga" });
+    act(() => seletor.props.onChange({ target: { value: "MATERIAL" } }));
+    expect(item()).toMatchObject({ tipo: "MATERIAL", produto: "Aplicação antiga" });
+    expect(tela.root.findAllByProps({ value: "OPERACAO" })).toHaveLength(0);
+    tela.unmount();
+  });
+
   it.each(Object.keys(tiposEntrada).filter(tipo => tipo !== "FERTILIZANTE_MINERAL") as EntradaAgricola["tipo"][])("abre %s sem oferecer fertilizantes", tipo => {
     const { tela } = montar(tipo);
     expect(tela.root.findAllByProps({ type: "search" })).toHaveLength(0);

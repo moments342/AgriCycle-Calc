@@ -98,7 +98,7 @@ async function preencherAplicacao(page: Page, territorial = false) {
   await area.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const vinhaca = area.getByRole("region", { name: "Entrada 2", exact: true });
   await vinhaca.getByLabel("Tipo de entrada", { exact: true }).selectOption("VINHACA");
-  await vinhaca.getByLabel("Produto ou operação", { exact: true }).fill("Vinhaça");
+  await vinhaca.getByLabel("Nome do produto", { exact: true }).fill("Vinhaça");
   await vinhaca.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3/ha");
   await vinhaca.getByLabel("Quantidade", { exact: true }).fill("120");
 }

@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.Map;
@@ -176,7 +178,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void excluiOperacaoSemSomarSuaQuantidadeEConservaContextoCongelado() throws Exception {
+    void excluiOperacaoSemSomarSuaQuantidadeEConservaContextoCongelado(@Autowired JdbcTemplate banco) throws Exception {
         Cenario cenario = cenario("issue28-co2-operacao", false);
         ObjectNode etapa = etapaConsolidada(cenario.documento(), "Aplicação e operação");
         var entradas = etapa.putArray("entradas");
@@ -185,6 +187,13 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         entradas.add(entradaCo2("Operação de distribuição", "OPERACAO", "100", "kg",
                 "CALCARIO_NAO_DOLOMITICO", "Registro operacional E28", null));
 
+        var resposta = putResponse(cenario.caminho() + "/documento", cenario.token(), salvar(cenario.documento(), 1));
+        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(resposta.getBody()).contains("operações como insumos");
+        // Simula um documento anterior à retirada do tipo, que deve continuar legível e editável.
+        var id = UUID.fromString(cenario.caminho().substring(cenario.caminho().lastIndexOf('/') + 1));
+        banco.update("update documentos_ciclo set documento = ?, schema_versao = 10 where ciclo_id = ? and versao = 1",
+                cenario.documento().toString(), id);
         JsonNode lote = concluir(cenario);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
         assertThat(snapshot.path("resultado").path("co2FossilKg").decimalValue()).isEqualByComparingTo("44.000000");

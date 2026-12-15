@@ -18,7 +18,7 @@ import { localizarPendencia } from "./pendenciasCiclo";
 import { ordenarCulturas, rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
-import type { DestinoRequisito, ModelosSafra, NovaSafra } from "./ciclosApi";
+import type { DestinoRequisito, ModelosSafra, NovaSafra, TipoInsumo } from "./ciclosApi";
 import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { PhResumo } from "./PhFatores";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -684,12 +684,12 @@ function DialogoTrocaFonte({ titulo, mensagem, onFechar, onConfirmar }: { titulo
     <div className="mt-actions"><button onClick={onFechar}>Manter fonte atual</button><button className="mt-primary" onClick={onConfirmar}>Confirmar troca de fonte</button></div>
   </Dialogo>;
 }
-const tipoEntradaInicial: Record<TipoEtapa, EntradaAgricola["tipo"]> = {
+const tipoEntradaInicial: Record<TipoEtapa, TipoInsumo> = {
   CORRECAO_SOLO: "CORRETIVO", PLANTIO: "SEMENTE", FERTILIZACAO_BASE: "FERTILIZANTE_MINERAL", FERTILIZACAO_COBERTURA: "FERTILIZANTE_MINERAL",
-  IRRIGACAO: "AGUA", DEFENSIVOS: "DEFENSIVO", COLHEITA: "OPERACAO", TRANSPORTE_INTERNO: "OPERACAO",
+  IRRIGACAO: "AGUA", DEFENSIVOS: "DEFENSIVO", COLHEITA: "MATERIAL", TRANSPORTE_INTERNO: "MATERIAL",
 };
 const tiposFertilizacao = ["FERTILIZANTE_MINERAL", "FERTILIZANTE_ORGANICO", "FERTILIZANTE_FOLIAR", "NUTRIENTE", "VINHACA", "CINZAS_CANA", "TORTA_FILTRO"] as const;
-const tiposPorEtapa: Partial<Record<TipoEtapa, readonly EntradaAgricola["tipo"][]>> = {
+const tiposPorEtapa: Partial<Record<TipoEtapa, readonly TipoInsumo[]>> = {
   CORRECAO_SOLO: ["CORRETIVO", "CINZAS_CANA"], PLANTIO: ["SEMENTE", "MATERIAL"],
   FERTILIZACAO_BASE: tiposFertilizacao, FERTILIZACAO_COBERTURA: tiposFertilizacao,
   IRRIGACAO: ["AGUA", "ENERGIA"], DEFENSIVOS: ["DEFENSIVO", "ADJUVANTE", "EMBALAGEM"],
@@ -756,7 +756,7 @@ function tipoEntradaVisivel(item: EntradaAgricola) {
   if (item.tipo === "DEFENSIVO" && item.classeDefensivo) return classesDefensivo[item.classeDefensivo];
   return tiposEntrada[item.tipo];
 }
-function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover, focoAposRemover, escopo, tiposSugeridos }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void; focoAposRemover: React.RefObject<HTMLElement>; escopo: string; tiposSugeridos?: readonly EntradaAgricola["tipo"][] }) {
+function Entrada({ item, contexto, posicao, total, onChange, onRemover, onMover, focoAposRemover, escopo, tiposSugeridos }: { item: EntradaAgricola; contexto: Inventario["revisao"]["contexto"]; posicao: number; total: number; onChange: (item: EntradaAgricola) => void; onRemover: () => void; onMover: (d: number) => void; focoAposRemover: React.RefObject<HTMLElement>; escopo: string; tiposSugeridos?: readonly TipoInsumo[] }) {
   const { abertas, alternar } = useContext(ExpansaoInsumos);
   const aberta = abertas[item.id] ?? (!item.produto || item.quantidade.valor === "" || item.declaracao === "AUSENTE");
   const quantidadeAusente = item.quantidade.valor === "";

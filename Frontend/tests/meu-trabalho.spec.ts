@@ -190,11 +190,11 @@ test("concilia duas abas, reordena e remove entradas e etapas por identidade", a
   await outra.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await adicionarEtapa(outra, "PLANTIO");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await outra.getByLabel("Produto ou operação", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
+  await outra.getByLabel("Nome do produto", { exact: true }).fill("Sementes"); await outra.getByLabel("Quantidade", { exact: true }).fill("0");
   await outra.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await outra.getByRole("region", { name: "Entrada 2", exact: true }).getByLabel("Produto ou operação", { exact: true }).fill("Inoculante");
+  await outra.getByRole("region", { name: "Entrada 2", exact: true }).getByLabel("Nome do produto", { exact: true }).fill("Inoculante");
   await outra.getByRole("button", { name: "Subir entrada 2", exact: true }).click();
-  await expect(outra.getByRole("region", { name: "Entrada 1", exact: true }).getByLabel("Produto ou operação", { exact: true })).toHaveValue("Inoculante");
+  await expect(outra.getByRole("region", { name: "Entrada 1", exact: true }).getByLabel("Nome do produto", { exact: true })).toHaveValue("Inoculante");
   const ler = async (id: string) => (await (await request.get(`${backend}/api/trabalho/ciclos/${id}`, { headers })).json()).documento;
   await expect(outra.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
   await expect.poll(async () => (await ler(primeiro.id)).etapas[0].entradas.map((i: { produto: string }) => i.produto)).toEqual(["Inoculante", "Sementes"]);
@@ -273,7 +273,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await adicionarEtapa(page, "FERTILIZACAO_BASE");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await page.getByLabel("Produto ou operação", { exact: true }).fill("Ureia manual");
+  await page.getByLabel("Nome do produto", { exact: true }).fill("Ureia manual");
   await expect(page.getByText("Distribuição por Talhão: Não aplicável. O Inventário foi preparado sem Talhões.", { exact: true })).toHaveCount(1);
   await expect(page.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
   await page.getByLabel("Quantidade", { exact: true }).fill("100,000001");
@@ -286,7 +286,7 @@ test("salva Ciclo incompleto, organiza etapas e retoma após falha de rede e nov
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra dos Ciclos");
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Ureia manual");
+  await expect(page.getByLabel("Nome do produto", { exact: true })).toHaveValue("Ureia manual");
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await expect(page.getByLabel("Produção colhida", { exact: true })).toHaveValue("1,23");

@@ -7,7 +7,11 @@ export async function abrirInventarioPelaFazenda(page: Page, nome: string) {
   await page.locator(".mt-project").first().waitFor();
   const projetos = await page.locator(".mt-project").count();
   for (let projeto = 0; projeto < projetos; projeto++) {
-    await page.locator(".mt-project").nth(projeto).click();
+    const cartao = page.locator(".mt-project").nth(projeto);
+    const nomeProjeto = await cartao.locator("h3").innerText();
+    await cartao.click();
+    // A lista vazia pode aparecer antes de o projeto e suas fazendas chegarem da API.
+    await page.getByRole("heading", { level: 1, name: nomeProjeto, exact: true }).waitFor();
     await page.locator(".mt-loading").waitFor({ state: "hidden" });
     const fazendas = await page.locator(".mt-farm button[aria-label^='Abrir Fazenda']").count();
     for (let fazenda = 0; fazenda < fazendas; fazenda++) {

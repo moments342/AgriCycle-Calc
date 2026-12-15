@@ -1,7 +1,7 @@
 import { InputAgricola, SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { EntradaAgricola } from "./ciclosApi";
-import { classesDefensivo, materiaisPlantio, tiposEntrada } from "./ciclosApi";
+import type { EntradaAgricola, TipoInsumo } from "./ciclosApi";
+import { classesDefensivo, materiaisPlantio, tiposEntrada, tiposInsumo } from "./ciclosApi";
 import { classeDoDefensivo, defensivos } from "./defensivosCatalogo";
 import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
@@ -18,7 +18,7 @@ const tiposCorretivo = {
 export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tiposSugeridos }: {
   item: EntradaAgricola; contexto: ContextoInventario; alterar: (item: EntradaAgricola) => void;
   focoQuantidade: () => HTMLInputElement | null;
-  tiposSugeridos?: readonly EntradaAgricola["tipo"][];
+  tiposSugeridos?: readonly TipoInsumo[];
 }) {
   const buscaDefensivo = !!tiposSugeridos && item.tipo === "DEFENSIVO";
   const catalogo = contexto.catalogos.fertilizantes?.dados ?? [];
@@ -52,7 +52,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     if (nomeCatalogado) solicitarTroca({ id: item.id, produto: "", tipo: item.tipo, quantidade: item.quantidade, declaracao: item.declaracao }, acionador);
     else { focoPendente.current = "manual"; setManual(true); }
   }
-  function mudarTipo(tipo: EntradaAgricola["tipo"], acionador: HTMLElement) {
+  function mudarTipo(tipo: TipoInsumo, acionador: HTMLElement) {
     if (tipo === item.tipo) return;
     const tipoResiduo = tipo === "CINZAS_CANA" || tipo === "TORTA_FILTRO" || (!!tiposSugeridos && tipo === "VINHACA");
     const eraResiduo = item.tipo === "CINZAS_CANA" || item.tipo === "TORTA_FILTRO" || (!!tiposSugeridos && item.tipo === "VINHACA");
@@ -123,7 +123,14 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       })}
     </SelectAgricola>
   </div>;
-  const tipoSelecionado = tiposSugeridos?.includes(item.tipo);
+  const legado = item.tipo === "OPERACAO";
+  const tipoSelecionado = tiposSugeridos?.some(tipo => tipo === item.tipo);
+  const seletorTipo = <label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={legado || tipoSelecionado ? "" : item.tipo}
+    onChange={e => { if (e.target.value) mudarTipo(e.target.value as TipoInsumo, e.currentTarget); }}>
+    {(tiposSugeridos || legado) && <option value="" disabled>{legado ? "Manter registro anterior" : "Selecione"}</option>}
+    {Object.entries(tiposInsumo).filter(([tipo]) => !tiposSugeridos?.some(sugerido => sugerido === tipo))
+      .map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}
+  </SelectAgricola></label>;
   const campoClasse = <label><span id={classeId}>Classe do defensivo</span><SelectAgricola aria-labelledby={classeId} data-requisito-campo="classeDefensivo" value={item.classeDefensivo ?? classeDoDefensivo(item.produto) ?? ""} onChange={e => alterar({ ...item, classeDefensivo: (e.target.value || undefined) as EntradaAgricola["classeDefensivo"] })}>
     <option value="">Selecione</option>{Object.entries(classesDefensivo).map(([codigo, rotulo]) => <option key={codigo} value={codigo}>{rotulo}</option>)}
   </SelectAgricola></label>;
@@ -132,12 +139,8 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       <fieldset><legend>Tipo de insumo</legend><div className="mt-product-type-options">
         {tiposSugeridos.map(tipo => <label className="mt-check" key={tipo}><InputAgricola type="radio" name={tipoId} checked={item.tipo === tipo} onChange={e => mudarTipo(tipo, e.currentTarget)} />{tiposEntrada[tipo]}</label>)}
       </div></fieldset>
-      <details open={!tipoSelecionado || undefined}><summary>Outros tipos de insumo</summary>
-        <label>Tipo de entrada<SelectAgricola value={tipoSelecionado ? "" : item.tipo} onChange={e => { if (e.target.value) mudarTipo(e.target.value as EntradaAgricola["tipo"], e.currentTarget); }}>
-          <option value="">Selecione</option>{Object.entries(tiposEntrada).filter(([tipo]) => !tiposSugeridos.some(sugerido => sugerido === tipo)).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}
-        </SelectAgricola></label>
-      </details>
-    </div> : <div className="mt-product-type"><label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={item.tipo} onChange={e => mudarTipo(e.target.value as EntradaAgricola["tipo"], e.currentTarget)}>{Object.entries(tiposEntrada).map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}</SelectAgricola></label></div>}
+      <details open={!tipoSelecionado || undefined}><summary>Outros tipos de insumo</summary>{seletorTipo}</details>
+    </div> : <div className="mt-product-type">{seletorTipo}</div>}
     <div className="mt-product-fields">{item.tipo === "CORRETIVO" ? <>
       <div className="mt-form-grid">
         {tiposSugeridos && seletorIcv}
@@ -163,7 +166,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
           {item.tipo === "SEMENTE" && <label><span id={materialId}>Material de plantio</span><SelectAgricola aria-labelledby={materialId} data-catalogo-inicial={tiposSugeridos ? "" : undefined} data-requisito-campo="materialPlantio" value={item.materialPlantio ?? "SEMENTE"} onChange={e => alterar({ ...item, materialPlantio: e.target.value as EntradaAgricola["materialPlantio"] })}>
             {Object.entries(materiaisPlantio).map(([codigo, rotulo]) => <option key={codigo} value={codigo}>{rotulo}</option>)}
           </SelectAgricola></label>}
-          <label>Produto ou operação<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto}
+          <label>Nome do produto<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto}
             data-catalogo-inicial={tiposSugeridos && item.tipo !== "SEMENTE" && (permiteCatalogo || !referencias.length) ? "" : undefined}
             list={item.tipo === "DEFENSIVO" ? listaDefensivosId : undefined}
             onChange={e => {

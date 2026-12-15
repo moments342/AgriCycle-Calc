@@ -27,9 +27,9 @@ final class CopiaSafra {
                 ? new Fonte(ModoFonte.DISTRIBUIDA, List.of(destino)) : new Fonte(ModoFonte.CONSOLIDADA, List.of());
         var recortes = etapa.recortes() == null ? null : etapa.recortes().stream()
                 .filter(r -> anterior.equals(r.talhaoId()))
-                .map(r -> new RecorteEtapa(destino, r.declaracao(), r.entradas().stream().map(Entrada::copiar).toList())).toList();
+                .map(r -> new RecorteEtapa(destino, r.declaracao(), Entrada.copiarInsumos(r.entradas()))).toList();
         return new Etapa(UUID.randomUUID(), etapa.tipo(), etapa.nome(), etapa.declaracao(), fonte,
-                etapa.entradas().stream().map(Entrada::copiar).toList(), recortes, etapa.solo());
+                Entrada.copiarInsumos(etapa.entradas()), recortes, etapa.solo());
     }
 
     private static QueimaAgricola copiarQueima(QueimaAgricola queima, UUID anterior, UUID destino) {

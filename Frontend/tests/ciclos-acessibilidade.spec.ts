@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirDetalheInsumo, abrirInventarioPelaFazenda, adicionarEtapa } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const backend = "http://127.0.0.1:18081";
@@ -34,11 +34,12 @@ test("protege a remoção de etapa e entradas até a confirmação", async ({ pa
   const { headers, inv } = await preparar(request, page);
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
+  await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");
   await page.getByLabel("Nome da etapa", { exact: true }).fill("Adubação de outubro");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await page.getByLabel("Produto ou operação", { exact: true }).fill("Calcário");
+  await page.getByLabel("Nome do produto", { exact: true }).fill("Ureia manual");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   const documento = async () => (await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers })).json()).ciclos[0].documento;
   await expect.poll(async () => (await documento()).etapas[0]?.entradas[0]?.quantidade.valor).toBe("100");
@@ -55,7 +56,7 @@ test("protege a remoção de etapa e entradas até a confirmação", async ({ pa
   await remover.click();
   await dialogo.getByRole("button", { name: "Confirmar remoção da etapa", exact: true }).click();
   await expect.poll(async () => (await documento()).etapas.length).toBe(0);
-  await expect(page.getByRole("button", { name: "Adicionar etapa", exact: true })).toBeFocused();
+  await expect(page.locator(".mt-stage-create > summary")).toBeFocused();
 });
 
 test("identifica o erro, leva ao campo e preserva foco e consulta após concluir", async ({ page, request }, info) => {
@@ -122,7 +123,7 @@ test("cancelar remoções preserva entradas e resíduos no servidor", async ({ p
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await page.getByLabel("Produto ou operação", { exact: true }).fill("Calcário");
+  await page.getByLabel("Nome do produto", { exact: true }).fill("Calcário");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Remover entrada", exact: true }).click();
   await page.getByRole("button", { name: "Manter dados", exact: true }).click();
@@ -163,13 +164,13 @@ test("localiza a entrada pendente dentro da etapa e do Talhão corretos", async 
   await page.getByLabel("Situação do recorte", { exact: true }).selectOption("INFORMADO");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await page.getByLabel("Produto ou operação", { exact: true }).fill("Calcário");
+  await page.getByLabel("Nome do produto", { exact: true }).fill("Calcário");
   await page.getByLabel("Quantidade", { exact: true }).fill("-1");
   await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await page.getByRole("button", { name: "Corrigir Adubação do Norte · Calcário", exact: true }).click();
-  await expect(page.getByLabel("Produto ou operação", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Nome do produto", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Quantidade", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("region", { name: "Recorte Norte", exact: true })).toBeVisible();
 });

@@ -271,7 +271,7 @@ for (const territorial of [false, true]) {
     await conferirFoco(quantidade);
     await page.keyboard.press("Tab");
     await expect(entrada.getByLabel("Unidade de quantidade", { exact: true })).toBeFocused();
-    await expect(entrada.getByLabel("Produto ou operação", { exact: true })).toBeVisible();
+    await expect(entrada.getByLabel("Nome do produto", { exact: true })).toBeVisible();
     alvo.produto = ""; alvo.tipo = "MATERIAL";
     await expect.poll(ler).toEqual(esperado);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

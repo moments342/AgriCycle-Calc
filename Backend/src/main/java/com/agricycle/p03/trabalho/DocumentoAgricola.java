@@ -155,7 +155,10 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                           Mineral mineral, Esterco esterco, Vinhaca vinhaca, Co2Fossil co2Fossil, MetaisAgricolas.Composicao metais,
                           List<PestLciAgricola> pestLci, MaterialPlantio materialPlantio, ClasseDefensivo classeDefensivo, ComposicaoResiduo composicaoResiduo,
                           String referenciaIcv) {
-        Entrada copiar() {
+        static List<Entrada> copiarInsumos(List<Entrada> entradas) {
+            return entradas.stream().filter(e -> e.tipo() != TipoEntrada.OPERACAO).map(Entrada::copiar).toList();
+        }
+        private Entrada copiar() {
             return new Entrada(UUID.randomUUID(), produto, tipo, quantidade, declaracao, mineral, esterco, vinhaca, co2Fossil, metais,
                     pestLci == null ? null : pestLci.stream().map(PestLciAgricola::copiar).toList(),
                     materialPlantio, classeDefensivo, composicaoResiduo, referenciaIcv);
@@ -229,6 +232,16 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
         return new DocumentoAgricola(11, estacao.nomeDoCiclo(nome), "", "", "", area, new Medida("", "t", 6),
                 List.of(talhao), List.of(), List.of(new AreaTalhao(talhao, area)), null, null, null, null,
                 null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
+    }
+
+    Set<UUID> operacoesEmInsumos() {
+        Set<UUID> ids = new HashSet<>();
+        for (var etapa : etapas) {
+            for (var entrada : etapa.entradas()) if (entrada.tipo() == TipoEntrada.OPERACAO) ids.add(entrada.id());
+            if (etapa.recortes() != null) for (var recorte : etapa.recortes())
+                for (var entrada : recorte.entradas()) if (entrada.tipo() == TipoEntrada.OPERACAO) ids.add(entrada.id());
+        }
+        return ids;
     }
 
     boolean temDadosDeSafra() {
@@ -862,7 +875,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                         else item.pestLci().forEach(p -> p.pendencias(pendencias, entrada));
                         if (!item.quantidade().valor().isBlank()) verificarValor(pendencias, entrada, item.quantidade(), false);
                     } else {
-                        if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o produto ou operação."));
+                        if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o nome do produto."));
                         verificarValor(pendencias, entrada, item.quantidade(), false);
                     }
                     verificarSubitens(pendencias, entrada, item);

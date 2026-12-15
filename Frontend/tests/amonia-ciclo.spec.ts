@@ -52,7 +52,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const esterco = page.getByRole("region", { name: "Entrada 2", exact: true });
   await esterco.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_ORGANICO");
-  await esterco.getByLabel("Produto ou operação", { exact: true }).fill("Esterco bovino");
+  await esterco.getByLabel("Nome do produto", { exact: true }).fill("Esterco bovino");
   await esterco.getByLabel("Grupo animal", { exact: true }).selectOption("CATTLE"); await esterco.getByLabel("Tipo de esterco", { exact: true }).selectOption("STAPLE_MANURE");
   await esterco.getByLabel("Fator sazonal (%)", { exact: true }).fill("100");
   await esterco.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha"); await esterco.getByLabel("Quantidade", { exact: true }).fill("1");
@@ -60,7 +60,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   const vinhaca = page.getByRole("region", { name: "Entrada 3", exact: true });
   await vinhaca.getByLabel("Tipo de entrada", { exact: true }).selectOption("VINHACA");
-  await vinhaca.getByLabel("Produto ou operação", { exact: true }).fill("Vinhaça");
+  await vinhaca.getByLabel("Nome do produto", { exact: true }).fill("Vinhaça");
   await vinhaca.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3/ha"); await vinhaca.getByLabel("Quantidade", { exact: true }).fill("120");
   const modoVinhaca = vinhaca.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
   await modoVinhaca.check(); await vinhaca.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check();

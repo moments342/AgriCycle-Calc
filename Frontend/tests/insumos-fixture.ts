@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { TipoEtapa } from "../src/ciclosApi";
+import { abrirInventarioPelaFazenda } from "./percurso";
 
 export const backend = "http://127.0.0.1:18081";
 export const etapas: [TipoEtapa, string][] = [
@@ -37,7 +38,7 @@ export async function preparar(request: APIRequestContext, distribuida: boolean,
 }
 
 export async function abrir(page: Page, nome = "Safra dos insumos", consulta = false) {
-  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  await abrirInventarioPelaFazenda(page, nome);
   await page.getByRole("button", { name: `${consulta ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
 }

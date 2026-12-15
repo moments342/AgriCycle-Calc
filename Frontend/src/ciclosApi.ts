@@ -103,13 +103,16 @@ export type ParcelaProducao = { talhaoId: string; declaracao: Declaracao; quanti
 export const etapasAgricolas = { CORRECAO_SOLO: "Correção do solo", PLANTIO: "Plantio / semeadura", FERTILIZACAO_BASE: "Fertilização de base",
   FERTILIZACAO_COBERTURA: "Fertilização de cobertura", IRRIGACAO: "Irrigação", DEFENSIVOS: "Defensivos agrícolas", COLHEITA: "Colheita", TRANSPORTE_INTERNO: "Transporte interno" };
 export type TipoEtapa = keyof typeof etapasAgricolas;
-export const tiposEntrada = {
+export const tiposInsumo = {
   MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",
   FERTILIZANTE_FOLIAR: "Fertilizante foliar", NUTRIENTE: "Nutriente avulso",
   VINHACA: "Vinhaça", CINZAS_CANA: "Cinzas da cana", TORTA_FILTRO: "Torta de filtro",
   CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", ADJUVANTE: "Adjuvante", EMBALAGEM: "Embalagem",
-  AGUA: "Água", ENERGIA: "Energia e eletricidade", COMBUSTIVEL: "Combustível", OPERACAO: "Operação",
+  AGUA: "Água", ENERGIA: "Energia e eletricidade", COMBUSTIVEL: "Combustível",
 };
+export type TipoInsumo = keyof typeof tiposInsumo;
+// O histórico e a auditoria ainda podem conter entradas anteriores à retirada deste tipo.
+export const tiposEntrada = { ...tiposInsumo, OPERACAO: "Operação" };
 export const materiaisPlantio = { SEMENTE: "Semente", MUDA: "Muda", COLMO: "Colmo", INOCULANTE: "Inoculante", OUTRO: "Outro material de plantio" };
 export const classesDefensivo = {
   INSETICIDA: "Inseticida", HERBICIDA: "Herbicida", FUNGICIDA: "Fungicida", BACTERICIDA: "Bactericida",

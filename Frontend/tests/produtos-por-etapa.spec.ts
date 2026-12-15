@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { EtapaAgricola } from "../src/ciclosApi";
 
 import { preparar, abrir, etapas, backend } from "./insumos-fixture";
-const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO", "OPERACAO", "OPERACAO"];
+const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO", "MATERIAL", "MATERIAL"];
 
 test("salva referências da planilha nos grupos complementares de insumos", async ({ page, request }) => {
   const nome = "Referências de insumos";
@@ -59,7 +59,7 @@ test("salva muda por peça, composição da torta e ingredientes de um defensivo
   await etapasSelecionadas.getByRole("button", { name: "2. Plantio / semeadura", exact: true }).click();
   await adicionar.click();
   await entrada.getByRole("combobox", { name: "Material de plantio", exact: true }).selectOption("MUDA");
-  await entrada.getByLabel("Produto ou operação", { exact: true }).fill("Muda de café");
+  await entrada.getByLabel("Nome do produto", { exact: true }).fill("Muda de café");
   await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("un");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
 
@@ -74,7 +74,7 @@ test("salva muda por peça, composição da torta e ingredientes de um defensivo
 
   await etapasSelecionadas.getByRole("button", { name: "6. Defensivos agrícolas", exact: true }).click();
   await adicionar.click();
-  await entrada.getByLabel("Produto ou operação", { exact: true }).fill("Abacus HC");
+  await entrada.getByLabel("Nome do produto", { exact: true }).fill("Abacus HC");
   await expect(entrada.getByRole("combobox", { name: "Classe do defensivo", exact: true })).toHaveValue("FUNGICIDA");
   await abrirDetalheInsumo(entrada, "Resultados externos PestLCI");
   await entrada.getByRole("button", { name: "Adicionar ingredientes do catálogo", exact: true }).click();
@@ -148,13 +148,14 @@ for (const distribuida of [false, true]) {
       const tipoEntrada = entrada.getByLabel("Tipo de entrada", { exact: true });
       const busca = entrada.getByLabel("Buscar produto no catálogo", { exact: true });
       await expect(tipoEntrada).toHaveValue(tiposEsperados[indice]);
+      await expect(tipoEntrada.locator('option[value="OPERACAO"]')).toHaveCount(0);
       await expect(entrada.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
       if (tipo.startsWith("FERTILIZACAO")) {
         await expect(busca).toBeVisible();
         await tipoEntrada.selectOption("FERTILIZANTE_ORGANICO");
         await expect(busca).toHaveCount(0);
-        await expect(entrada.getByLabel("Produto ou operação", { exact: true })).toBeVisible();
+        await expect(entrada.getByLabel("Nome do produto", { exact: true })).toBeVisible();
         await tipoEntrada.selectOption("FERTILIZANTE_MINERAL");
         await expect(busca).toBeVisible();
         await entrada.getByRole("button", { name: "Ureia", exact: true }).click();
@@ -166,7 +167,7 @@ for (const distribuida of [false, true]) {
           await entrada.getByLabel("Nome do produto", { exact: true }).fill("Calcário dolomítico");
           await entrada.getByLabel("Tipo de corretivo", { exact: true }).selectOption("CALCARIO_DOLOMITICO");
         }
-        else await entrada.getByLabel("Produto ou operação", { exact: true }).fill(`Produto de ${nome}`);
+        else await entrada.getByLabel("Nome do produto", { exact: true }).fill(`Produto de ${nome}`);
       }
       await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
       if (tipo === "CORRECAO_SOLO") {

@@ -161,6 +161,33 @@ test("reutiliza dados por estação uma vez e preserva as edições de cada Talh
   expect(ciclos.map((c: { producaoTotal: { valor: string } }) => c.producaoTotal.valor)).toEqual(["12.6", "30", "8.4", "14", "", ""]);
 });
 
+test("Colheita e Transporte interno começam com Material e não oferecem Operação", async ({ page, request }) => {
+  const { token, inventario } = await preparar(request);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  await page.getByRole("article", { name: "Norte", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão" }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  for (const etapa of ["COLHEITA", "TRANSPORTE_INTERNO"]) {
+    await page.locator(".mt-stage-create > summary").click();
+    await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption(etapa);
+    const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+    await expect(entrada.getByRole("radio", { name: "Material", exact: true })).toBeChecked();
+    await expect(entrada.getByRole("radio", { name: "Operação", exact: true })).toHaveCount(0);
+    await expect(entrada.locator('option[value="OPERACAO"]')).toHaveCount(0);
+    await entrada.getByLabel("Nome do produto", { exact: true }).fill("Caixa");
+    await page.getByRole("button", { name: "Adicionar outro insumo", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Entrada 2" }).getByRole("radio", { name: "Material" })).toBeChecked();
+  }
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retomar Ciclo de verão Norte" })).toBeVisible();
+  const resposta = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
+  const { ciclos } = await resposta.json();
+  expect(ciclos[0].documento.etapas).toHaveLength(2);
+  for (const etapa of ciclos[0].documento.etapas)
+    expect(etapa.recortes[0].entradas.map((entrada: { tipo: string }) => entrada.tipo)).toEqual(["MATERIAL", "MATERIAL"]);
+});
+
 test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão", async ({ page, request }, info) => {
   const { token, inventario } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
@@ -192,7 +219,7 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
 
   const plantio = await escolherEtapa("PLANTIO");
   await plantio.getByLabel("Material de plantio", { exact: true }).selectOption("MUDA");
-  await plantio.getByLabel("Produto ou operação", { exact: true }).fill("Muda");
+  await plantio.getByLabel("Nome do produto", { exact: true }).fill("Muda");
   await plantio.getByLabel("Unidade de quantidade", { exact: true }).selectOption("un/ha");
   await plantio.getByLabel("Quantidade", { exact: true }).fill("250");
 
@@ -208,7 +235,7 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
   await outroAdubo.getByRole("radio", { name: "Fertilizante orgânico", exact: true }).check();
   await outroAdubo.getByLabel("Grupo animal", { exact: true }).selectOption("POULTRY");
   await outroAdubo.getByLabel("Tipo de esterco", { exact: true }).selectOption("PULLET_LITTER");
-  await expect(outroAdubo.getByLabel("Produto ou operação", { exact: true })).toHaveValue("Cama de frangas");
+  await expect(outroAdubo.getByLabel("Nome do produto", { exact: true })).toHaveValue("Cama de frangas");
   await outroAdubo.getByLabel("Quantidade", { exact: true }).fill("50");
   await page.screenshot({ path: info.outputPath("insumos-subitens.png"), fullPage: true });
 
@@ -397,7 +424,7 @@ test("preserva dados do Talhão retirado até remoção explícita", async ({ pa
     await recorte.getByLabel("Situação do recorte", { exact: true }).selectOption("INFORMADO");
     await recorte.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   await recorte.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-    await recorte.getByLabel("Produto ou operação", { exact: true }).fill(`Material ${nome}`);
+    await recorte.getByLabel("Nome do produto", { exact: true }).fill(`Material ${nome}`);
     await recorte.getByLabel("Quantidade", { exact: true }).fill(nome === "Norte" ? "100" : "200");
   }
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
