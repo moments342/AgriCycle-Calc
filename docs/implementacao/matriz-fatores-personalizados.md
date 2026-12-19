@@ -79,6 +79,12 @@ O padrão existente de renovação anual é 1 fração. Seu controle é `context
 
 `FatoresSoloNitrogenio` concentra solo/chuva/renovação para requisitos, adaptadores e assinatura. `DadosNitrogenioCiclo` continua sendo a leitura comum de manejo com valor/unidade; fonte textual é metadado. `soloNitrogenioEfetivo` e `renovacaoEfetiva` excluem backups, modos sem efeito e fontes. Mudanças efetivas invalidam nitrato e N₂O conforme o grafo existente; Amônia só muda por clima/pH/aplicações. N₂O conserva os fornecedores Amônia e nitrato técnico e a deposição da ADR 0030.
 
+**Irrigação anual no Ciclo.** O sistema usa a água lançada em Insumos agrícolas → Irrigação. Soma as aplicações da etapa sem extrapolar os dias do Ciclo. A precipitação do Inventário continua separada. A energia e a água de outras etapas ficam fora da soma. Se a quantidade de água estiver incompleta, a lâmina fica pendente. Declarar que a irrigação não ocorreu equivale a informar zero.
+
+Cada 10 m³/ha corresponde a 1 mm. Para água lançada em massa, o sistema adota 1 kg por litro. O volume total usa a área cultivada correspondente. Em aplicações por Talhão, cada recorte usa sua própria lâmina e o resumo do Ciclo mostra a média ponderada pela área. Por exemplo, 10 mm em 0,5 ha e 2 mm em 1,5 ha resultam em 4 mm no Ciclo.
+
+A API devolve o valor derivado em `irrigacaoInsumos`. O valor manual de `documento.contextoAmbiental.irrigacaoMmAno` permanece guardado e só vale quando os insumos não informam água nem declaram ausência de irrigação. O formulário, os requisitos, a lixiviação e o recálculo usam a mesma regra de `IrrigacaoInsumos`.
+
 Migração explícita e cópia verificam a família mesmo em contexto 2/Documento 11, preservando os controles de pH, produção e erosão, suas seleções, medidas, unidades e fontes. Cliente de contexto anterior que omite os controles recebe uma mesclagem que preserva as famílias já persistidas; cliente Documento 11 que omite `personalizacaoNitrogenio` já guardado recebe conflito. Consulta e ajuda não criam resultados.
 
 Oráculos independentes da #27/ADR 0030 conservados: 2 ha com as mesmas aplicações e contexto, NO₃ técnico `304.103985 kg/ano`, N₂O direto `3.493814 kg`, indireto `1.873784 kg`, total `5.367597 kg`. Evidências e limites em [issue-55.md](issue-55.md).

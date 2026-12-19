@@ -3,6 +3,8 @@ package com.agricycle.p03;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -214,13 +216,21 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(caso.previa(), caso.token())).isEqualTo(antes);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
     }
-    @Test
-    void corrigirIrrigacaoPreservaAmoniaENo2ERefazDependentesDoNitrato() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void corrigirIrrigacaoPreservaAmoniaENo2ERefazDependentesDoNitrato(boolean pelosInsumos) throws Exception {
         var caso = preparar();
         var antes = getOk(caso.previa(), caso.token());
         postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
-        ((ObjectNode) documento.path("contextoAmbiental").path("irrigacaoMmAno")).put("valor", "100");
+        if (pelosInsumos) {
+            documento.withArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "IRRIGACAO",
+                    "nome", "Irrigação", "declaracao", "INFORMADO", "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()),
+                    "entradas", List.of(Map.of("id", UUID.randomUUID(), "produto", "Água de rio", "tipo", "AGUA",
+                            "declaracao", "INFORMADO", "quantidade", medida("1000", "m3/ha"))))));
+        } else {
+            ((ObjectNode) documento.at("/contextoAmbiental/irrigacaoMmAno")).put("valor", "100");
+        }
         putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
         postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
         var depois = getOk(caso.previa(), caso.token());

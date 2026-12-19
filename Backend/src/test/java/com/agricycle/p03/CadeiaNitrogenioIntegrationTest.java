@@ -242,6 +242,96 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "NITRATE_LEACHING").path("motivo").asText()).contains("escopos incompatíveis");
     }
 
+    @Test
+    void usaAguaDeIrrigacaoSemRedigitarNemSomarOutrosInsumosOuChuva() throws Exception {
+        String token = tokenUsuario("irrigacao-" + UUID.randomUUID() + "@agricycle.local");
+        var ciclo = ciclo(token, inventario(token, true));
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        ObjectNode doc = ciclo.path("documento").deepCopy();
+        ((ObjectNode) doc.path("contextoAmbiental")).remove("irrigacaoMmAno");
+        var etapa = irrigacao(doc);
+        var entradas = etapa.withArray("entradas");
+        entradas.add(insumo("AGUA", "120", "m3/ha"));
+        entradas.add(insumo("AGUA", "40000", "L")); // 40 m³ em 2 ha
+        entradas.add(insumo("ENERGIA", "75", "kWh"));
+        ((ObjectNode) doc.withArray("etapas").get(0)).withArray("entradas").add(insumo("AGUA", "100", "m3/ha"));
+        salvarIrrigacao(caminho, token, doc, 2);
+        var requisitos = resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "NITRATE_LEACHING").path("requisitos");
+        assertThat(requisitos).filteredOn(r -> "irrigacaoMmAno".equals(r.path("codigo").asText())).singleElement().satisfies(r -> {
+            assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
+            assertThat(r.at("/origem/tipo").asText()).isEqualTo("DERIVADA");
+            assertThat(r.at("/origem/valor").asText()).isEqualTo("14");
+        });
+        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NITRATE_LEACHING");
+        assertThat(nitrato.at("/resultado/irrigacaoMmAno").decimalValue()).isEqualByComparingTo("14");
+        assertThat(nitrato.at("/resultado/aguaAnualMmAno").decimalValue()).isEqualByComparingTo("1014");
+    }
+
+    private ObjectNode irrigacao(ObjectNode doc) {
+        var etapa = doc.withArray("etapas").addObject().put("id", UUID.randomUUID().toString()).put("tipo", "IRRIGACAO")
+                .put("nome", "Irrigação").put("declaracao", "INFORMADO");
+        etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
+        etapa.putArray("entradas");
+        return etapa;
+    }
+
+    private ObjectNode insumo(String tipo, String valor, String unidade) {
+        return objectMapper.createObjectNode().put("id", UUID.randomUUID().toString()).put("tipo", tipo)
+                .put("produto", tipo).put("declaracao", "INFORMADO").set("quantidade", medida(valor, unidade));
+    }
+
+    @Test
+    void usaIrrigacaoDeCadaTalhaoEPonderaPelaAreaEmVezDeRepetirValorManual() throws Exception {
+        String token = tokenUsuario("irrigacao-talhao-" + UUID.randomUUID() + "@agricycle.local");
+        var ciclo = ciclo(token, inventario(token, true, true));
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        ObjectNode doc = ciclo.path("documento").deepCopy();
+        ((ObjectNode) doc.at("/areasTalhoes/0")).set("area", medida("0.5", "ha"));
+        ((ObjectNode) doc.at("/areasTalhoes/1")).set("area", medida("1.5", "ha"));
+        ((ObjectNode) doc.path("contextoAmbiental")).set("irrigacaoMmAno", medida("80", "mm/ano"));
+        var etapa = irrigacao(doc);
+        etapa.putObject("fonte").put("modo", "DISTRIBUIDA").set("talhaoIds", doc.path("talhaoIds"));
+        var recortes = etapa.putArray("recortes");
+        recortes.addObject().put("talhaoId", doc.at("/talhaoIds/0").asText()).put("declaracao", "INFORMADO")
+                .putArray("entradas").add(insumo("AGUA", "10", "mm"));
+        recortes.addObject().put("talhaoId", doc.at("/talhaoIds/1").asText()).put("declaracao", "INFORMADO")
+                .putArray("entradas").add(insumo("AGUA", "30000", "kg"));
+        assertThat(salvarIrrigacao(caminho, token, doc, 2).at("/irrigacaoInsumos/valor").asText()).isEqualTo("4");
+        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NITRATE_LEACHING");
+        assertThat(nitrato.at("/resultado/irrigacaoMmAno").decimalValue()).isEqualByComparingTo("4");
+        assertThat(nitrato.path("subexecucoes")).extracting(s -> s.at("/resultado/irrigacaoMmAno").decimalValue().stripTrailingZeros().toPlainString())
+                .containsExactlyInAnyOrder("10", "2");
+    }
+
+    @Test
+    void energiaNaoInformaAguaEQuantidadeEmBrancoNaoViraZeroNemSubtotal() throws Exception {
+        String token = tokenUsuario("irrigacao-zero-" + UUID.randomUUID() + "@agricycle.local");
+        var ciclo = ciclo(token, inventario(token, true));
+        String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
+        ObjectNode doc = ciclo.path("documento").deepCopy();
+        ((ObjectNode) doc.path("contextoAmbiental")).remove("irrigacaoMmAno");
+        var etapa = irrigacao(doc);
+        var entradas = etapa.withArray("entradas");
+        entradas.add(insumo("ENERGIA", "15", "kWh"));
+        assertThat(salvarIrrigacao(caminho, token, doc, 2).hasNonNull("irrigacaoInsumos")).isFalse();
+        entradas.add(insumo("AGUA", "80", "mm")).add(insumo("AGUA", "", "m3"));
+        var incompleto = salvarIrrigacao(caminho, token, doc, 3);
+        assertThat(incompleto.at("/irrigacaoInsumos/disponibilidade").asText()).isEqualTo("INVALIDO");
+        assertThat(incompleto.at("/irrigacaoInsumos/valor").asText()).isEmpty();
+        entradas.removeAll().add(insumo("AGUA", "0", "mm"));
+        assertThat(salvarIrrigacao(caminho, token, doc, 4).at("/irrigacaoInsumos/valor").asText()).isEqualTo("0");
+        entradas.removeAll();
+        etapa.put("declaracao", "NAO_OCORREU");
+        assertThat(salvarIrrigacao(caminho, token, doc, 5).at("/irrigacaoInsumos/valor").asText()).isEqualTo("0");
+    }
+
+    private JsonNode salvarIrrigacao(String caminho, String token, ObjectNode doc, int versao) throws Exception {
+        return putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(),
+                "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()));
+    }
+
     private JsonNode ciclo(String token, JsonNode inventario) throws Exception {
         String revisao = inventario.path("revisao").path("id").asText();
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));

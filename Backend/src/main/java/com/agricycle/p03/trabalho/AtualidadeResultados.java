@@ -41,7 +41,10 @@ class AtualidadeResultados {
                 var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
                 ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
                 ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "areaQueimadaHa", "tipoResiduoQueimado"));
-                assinatura.set("soloNitrogenioEfetivo", soloNitrogenioConsumido(documento, contexto));
+                var doc = DocumentoAgricola.ler(json, documento);
+                var irrigacao = IrrigacaoInsumos.resolver(doc);
+                if (irrigacao.ciclo() != null) ambientalEfetivo.remove("irrigacaoMmAno");
+                assinatura.set("soloNitrogenioEfetivo", soloNitrogenioConsumido(doc, contexto, irrigacao));
                 decisaoSolo(assinatura.putObject("renovacaoEfetiva"), FatoresSoloNitrogenio.renovacao(documento.path("contextoAmbiental")), contexto);
                 assinatura.set("catalogos", contexto.path("catalogos"));
             }
@@ -258,18 +261,18 @@ class AtualidadeResultados {
         item.put("valor", ph.valorCanonico()).put("unidade", ph.unidade()).put("origem", ph.tipo()).put("escopo", ph.escopo()).put("disponibilidade", ph.disponibilidade());
         if (!ph.manual()) item.set("versaoRegional", contexto.path("versaoRegional"));
     }
-    private JsonNode soloNitrogenioConsumido(JsonNode documento, JsonNode contexto) {
+    private JsonNode soloNitrogenioConsumido(DocumentoAgricola documento, JsonNode contexto, IrrigacaoInsumos irrigacao) {
         var valores = json.createArrayNode();
-        boolean distribuido = DadosNitrogenioCiclo.escoposDistribuidos(DocumentoAgricola.ler(json, documento));
-        if (distribuido) for (var id : documento.path("talhaoIds")) {
+        if (DadosNitrogenioCiclo.escoposDistribuidos(documento)) for (var id : documento.talhaoIds()) {
             JsonNode solo = null;
-            for (var t : contexto.path("talhoes")) if (id.equals(t.path("id"))) solo = t.path("solo");
-            soloAssinatura(valores.addObject().put("talhaoId", id.asText()), solo, contexto);
+            for (var t : contexto.path("talhoes")) if (id.toString().equals(t.path("id").asText())) solo = t.path("solo");
+            soloAssinatura(valores.addObject().put("talhaoId", id.toString()), solo, contexto, irrigacao.noEscopo(id));
         }
-        else soloAssinatura(valores.addObject().put("escopo", "CICLO_CONSOLIDADO"), null, contexto);
+        else soloAssinatura(valores.addObject().put("escopo", "CICLO_CONSOLIDADO"), null, contexto, irrigacao.ciclo());
         return valores;
     }
-    private void soloAssinatura(ObjectNode alvo, JsonNode solo, JsonNode contexto) {
+    private void soloAssinatura(ObjectNode alvo, JsonNode solo, JsonNode contexto, FatoresSoloNitrogenio.Decisao irrigacao) {
+        if (irrigacao != null) decisaoSolo(alvo.putObject("irrigacao"), irrigacao, contexto);
         decisaoSolo(alvo.putObject("precipitacao"), FatoresSoloNitrogenio.chuva(contexto), contexto);
         decisaoSolo(alvo.putObject("argila"), FatoresSoloNitrogenio.solo(solo, contexto, "teorArgilaPercentual", "clayContent", "%"), contexto);
         decisaoSolo(alvo.putObject("carbono"), FatoresSoloNitrogenio.solo(solo, contexto, "carbonoOrganicoSolo", "corg", "t C/ha"), contexto);

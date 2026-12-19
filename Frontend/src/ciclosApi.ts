@@ -155,6 +155,7 @@ export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENT
     origens: { talhaoId: string | null; entradaId: string; produto: string; valor: string | null; fonte: string }[] }[] };
 export const estadosCiclo = { RASCUNHO: "Rascunho", CONCLUIDO: "Concluído", DESCARTADO: "Descartado" };
 export type Ciclo = { id: string; revisaoId: string; numero: number; estado: keyof typeof estadosCiclo; versao: number; documento: DocumentoAgricola;
+  irrigacaoInsumos?: { valor: string; unidade: string; fonte: string; disponibilidade: string; motivo: string } | null;
   pendencias: { campo: string; mensagem: string }[]; pontoRetomada: PontoRetomada; producaoTotal?: Medida; overviewEtapas?: OverviewEtapa[]; distribuicaoTerritorial: { situacao: "APLICAVEL" | "NAO_APLICAVEL"; motivo: string } };
 export type SalvarCiclo = Comando & { documento: DocumentoAgricola; sessaoEdicao: string };
 export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC" | "FOSFORO_AGUA" | "METAIS_PESADOS" | "OPERACOES_AGRICOLAS" | "PESTICIDAS_PESTLCI";

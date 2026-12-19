@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+import { abrir, preparar } from "./insumos-fixture";
+import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+
+test("água de irrigação atualiza a lâmina anual e preserva o valor manual ao remover o insumo", async ({ page, request }) => {
+  const f = await preparar(request, false);
+  await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), f.token);
+  await page.goto("/");
+  await abrir(page);
+  const parametros = async () => {
+    await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+    await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
+    await selecionarParametroAmbiental(page, "irrigacaoMmAno");
+  };
+  const insumos = async () => {
+    await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+    await page.getByRole("button", { name: "5. Irrigação", exact: true }).click();
+  };
+  const manual = page.getByLabel("Irrigação anual (mm/ano)", { exact: true });
+  await parametros();
+  await manual.fill("80");
+  await insumos();
+  await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
+  const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+  await entrada.getByLabel("Referência da planilha ICVCalc", { exact: true }).selectOption("ICV25-C46");
+  const quantidade = entrada.getByLabel("Quantidade", { exact: true });
+  await quantidade.fill("120");
+  await parametros();
+  const automatico = page.getByRole("status", { name: "Irrigação anual dos insumos" });
+  await expect(automatico).toContainText("12,00 mm/ano");
+  await expect(manual).toHaveCount(0);
+  await insumos();
+  if (!await quantidade.isVisible()) await entrada.locator(":scope > details > summary").click();
+  await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3");
+  await quantidade.fill("400");
+  await parametros();
+  await expect(automatico).toContainText("20,00 mm/ano");
+  await page.reload();
+  await abrir(page);
+  await parametros();
+  await expect(automatico).toContainText("20,00 mm/ano");
+  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  const revisao = page.getByRole("region", { name: "Parâmetros ambientais na revisão" });
+  await revisao.getByText("Ver dados e fontes de água, raízes e nitrogênio").click();
+  await expect(revisao).toContainText("Irrigação anual: 20,00 mm/ano");
+  await expect(revisao).not.toContainText("80,00 mm/ano");
+  await insumos();
+  if (!await quantidade.isVisible()) await entrada.locator(":scope > details > summary").click();
+  await entrada.getByRole("button", { name: "Remover entrada", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar remoção da entrada", exact: true }).click();
+  await parametros();
+  await manual.blur();
+  await expect(manual).toHaveValue("80,00");
+});

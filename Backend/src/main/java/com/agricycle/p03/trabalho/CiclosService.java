@@ -260,7 +260,9 @@ public class CiclosService {
                         ? new Aplicabilidade("NAO_APLICAVEL", "O Inventário foi preparado sem Talhões.")
                         : new Aplicabilidade("APLICAVEL", "O Inventário foi preparado com Talhões.");
                 return new Ciclo(id, revisao.id(), rs.getInt("numero"), rs.getString("estado"), rs.getLong("versao"), documento,
-                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(), OverviewCiclo.derivar(documento, pendencias, revisao), rs.getObject("origem_id", UUID.class));
+                        pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(),
+                        OverviewCiclo.derivar(documento, pendencias, revisao), rs.getObject("origem_id", UUID.class),
+                        IrrigacaoInsumos.resolver(documento).ciclo());
             } catch (java.io.IOException e) { throw new IllegalStateException("Documento persistido ilegível", e); }
         }, id);
     }
@@ -396,7 +398,8 @@ public class CiclosService {
     public record Aplicabilidade(String situacao, String motivo) { }
     public record Ciclo(UUID id, UUID revisaoId, int numero, String estado, long versao, DocumentoAgricola documento,
                          List<DocumentoAgricola.Pendencia> pendencias, PontoRetomada pontoRetomada, Aplicabilidade distribuicaoTerritorial,
-                         DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas, UUID origemId) { }
+                         DocumentoAgricola.Medida producaoTotal, List<OverviewCiclo.Etapa> overviewEtapas, UUID origemId,
+                         FatoresSoloNitrogenio.Decisao irrigacaoInsumos) { }
     public record ModeloSafra(UUID cicloId, boolean automatico) { }
     public record Listagem(long revisaoVersao, List<Ciclo> ciclos, Map<DocumentoAgricola.Estacao, ModeloSafra> modelosSafra) { }
 }

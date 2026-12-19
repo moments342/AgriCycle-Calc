@@ -57,6 +57,26 @@ async function preencherCiclo(page: Page, request: APIRequestContext, ajustesSol
   return { token, inventario };
 }
 
+test("irrigação da safra usa a área do Talhão e permite voltar ao lançamento", async ({ page, request }) => {
+  const { token } = await preparar(request);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  await page.getByRole("article", { name: "Norte", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await page.locator(".mt-stage-create > summary").click();
+  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("IRRIGACAO");
+  await page.getByLabel("Produto do catálogo", { exact: true }).selectOption("ICV25-C46");
+  await page.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3");
+  await page.getByLabel("Quantidade", { exact: true }).fill("300");
+  await expect(page.getByText(/Irrigação anual do Ciclo · 10,00 mm\/ano/)).toBeVisible();
+  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
+  await expect(page.getByRole("status", { name: "Irrigação anual dos insumos" })).toContainText("10,00 mm/ano");
+  await page.getByRole("button", { name: "Ver irrigação nos insumos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Irrigação", exact: true })).toBeVisible();
+});
+
 test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, info) => {
   const { token, inventario } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);

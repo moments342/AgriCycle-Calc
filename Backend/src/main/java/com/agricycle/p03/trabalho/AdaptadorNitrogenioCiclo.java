@@ -66,7 +66,7 @@ class AdaptadorNitrogenioCiclo {
     }
 
     record Plano(DocumentoAgricola documento, InventariosService.Revisao revisao,
-                 List<Escopo> escopos, String versaoAdaptador, String erro) {
+                 List<Escopo> escopos, String versaoAdaptador, String erro, IrrigacaoInsumos irrigacao) {
     }
 
     /** Aplicação compartilhável: N total vem da composição, nunca do TAN da Amônia. */
@@ -179,7 +179,7 @@ class AdaptadorNitrogenioCiclo {
         if (builders.isEmpty()) throw bloquear("Não há área com dados suficientes para calcular nitrogênio. Confira a área do Ciclo e a distribuição por Talhão.");
         List<Escopo> escopos = builders.values().stream().map(EscopoBuilder::concluir).toList();
         String erro = incompatibilidadeEscopos(documento);
-        return new Plano(documento, revisao, escopos, VERSAO, erro);
+        return new Plano(documento, revisao, escopos, VERSAO, erro, IrrigacaoInsumos.resolver(documento));
     }
 
     PreparacaoNitrate prepararNitrate(Plano plano, Escopo escopo) {
@@ -197,7 +197,9 @@ class AdaptadorNitrogenioCiclo {
         if (escopo.producaoTon() == null || escopo.producaoTon().signum() <= 0)
             throw bloquear("Nitrate Leaching exige produção real positiva no escopo para derivar FCR.");
 
-        Campo irrigacao = obrigatorioMedida(ambiente.path("irrigacaoMmAno"), "irrigacaoMmAno", Set.of("mm/ano"), origensAmbientais);
+        var aguaInsumos = plano.irrigacao().noEscopo(escopo.talhaoId());
+        Campo irrigacao = aguaInsumos != null ? aguaInsumos.exigir()
+                : obrigatorioMedida(ambiente.path("irrigacaoMmAno"), "irrigacaoMmAno", Set.of("mm/ano"), origensAmbientais);
         Campo precipitacao = campoComRegional(revisao, "precipitacao", "precipitacaoMmAno", "precipitationFactor", "mm/ano", origensAmbientais);
         Campo argila = campoSoloComRegional(escopo, revisao, ambiente, "teorArgilaPercentual", "clayContent", "%", origensAmbientais);
         Campo corg = campoSoloComRegional(escopo, revisao, ambiente, "carbonoOrganicoSolo", "corg", "t C/ha", origensAmbientais);

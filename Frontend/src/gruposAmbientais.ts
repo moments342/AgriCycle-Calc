@@ -2,6 +2,7 @@ import { estadoFonteErosao } from "./ErosaoCiclo";
 import { rotuloPeriodoMetais } from "./periodoMetais";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import type { ContextoAmbientalCiclo, DocumentoAgricola } from "./ciclosApi";
+import { laminaAnual, type Irrigacao } from "./IrrigacaoInsumos";
 
 export const gruposAmbientais = [
   { id: "PRODUCAO", nome: "Produção e carbono", campos: ["personalizacaoProducao", "baseProducao", "fracaoMateriaSecaManual", "fracaoMateriaSecaNecessaria", "fracaoCarbonoMateriaSeca", "fonteFracaoCarbono"] },
@@ -28,7 +29,8 @@ export function contextoDoGrupo(documento: DocumentoAgricola, id: GrupoAmbiental
     origens: Object.fromEntries(Object.entries(contexto.origens ?? {}).filter(([campo]) => campos.includes(campo))) };
 }
 /** Descreve registros, nunca suficiência para cálculo ou confirmação implícita. */
-export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbiental) {
+export function resumoGrupoAmbiental(documento: DocumentoAgricola, id: GrupoAmbiental, agua?: Irrigacao) {
+  if (id === "AGUA" && agua) return `Irrigação anual · ${laminaAnual(agua)}`;
   if (id === "QUEIMA") {
     const registro = documento.queima;
     if (registro?.modo === "DISTRIBUIDA") return "Declarações por Talhão";

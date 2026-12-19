@@ -122,6 +122,7 @@ class RequisitosNitrogenioCiclo {
         JsonNode contexto = revisao.contexto();
         Map<String, String> fontes = origensAmbientais(ambiente, contexto);
         var escopos = escopos(doc, revisao);
+        var irrigacao = IrrigacaoInsumos.resolver(doc);
         for (var escopo : escopos) {
             var c = new Coleta(itens, escopo.talhaoId(), "PARAMETROS", null, null, n2o ? List.of("N2O_AR") : SOLO);
             if (!n2o) {
@@ -133,7 +134,9 @@ class RequisitosNitrogenioCiclo {
                 }, "Perfil congelado de resíduos; matéria seca, resíduos acima/abaixo do solo e seus teores de N.");
                 c.numero("PRODUCAO_ESCOPO", "Produção no escopo de nitrogênio", "producao", escopo.producaoTon() == null ? null : escopo.producaoTon().toPlainString(), "t", true, null,
                         "Lixiviação exige produção positiva no mesmo escopo para obter resíduos da cultura.", "CULTURA");
-                c.medida(ambiente, fontes, "irrigacaoMmAno", Set.of("mm/ano"), true, false, escopo);
+                var aguaInsumos = irrigacao.noEscopo(escopo.talhaoId());
+                if (aguaInsumos == null) c.medida(ambiente, fontes, "irrigacaoMmAno", Set.of("mm/ano"), true, false, escopo);
+                else c.decisao("irrigacaoMmAno", RotulosCampos.nome("irrigacaoMmAno"), "irrigacaoMmAno", "PARAMETROS", aguaInsumos);
                 c.medida(ambiente, fontes, "profundidadeRaizM", Set.of("m", "cm"), true, false, escopo);
                 c.medida(ambiente, fontes, "nitrogenioAbsorvidoCulturaKgNHa", Set.of("kg N/ha"), true, false, escopo);
                 c.decisao("precipitacaoMmAno", "Precipitação anual", "precipitacao", "CONTEXTO", FatoresSoloNitrogenio.chuva(contexto));
