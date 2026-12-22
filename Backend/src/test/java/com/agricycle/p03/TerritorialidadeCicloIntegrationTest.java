@@ -37,11 +37,19 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var entradas = (com.fasterxml.jackson.databind.node.ArrayNode) legado.at("/etapas/0/recortes/0/entradas");
         entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Diesel antigo")
                 .put("tipo", "COMBUSTIVEL").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("10", "L")));
+        for (var tipo : List.of("ENERGIA", "EMBALAGEM", "MATERIAL")) {
+            var entrada = (ObjectNode) entradas.get(1);
+            entrada.put("tipo", tipo).set("quantidade", objectMapper.valueToTree(medida("10", tipo.equals("EMBALAGEM") ? "kg" : "kWh/ha")));
+            assertThat(putResponse(urlOrigem + "/documento", token, salvar(legado, 2)).getStatusCode().value()).isEqualTo(400);
+        }
+        ((ObjectNode) entradas.get(1)).put("tipo", "COMBUSTIVEL").set("quantidade", objectMapper.valueToTree(medida("10", "L")));
         var rejeitada = putResponse(urlOrigem + "/documento", token, salvar(legado, 2));
         assertThat(rejeitada.getStatusCode().value()).isEqualTo(400);
         assertThat(rejeitada.getBody()).contains("combustíveis ou operações como insumos");
         entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Aplicação antiga")
                 .put("tipo", "OPERACAO").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("1", "h")));
+        entradas.addObject().put("id", UUID.randomUUID().toString()).put("produto", "Eletricidade antiga")
+                .put("tipo", "ENERGIA").put("declaracao", "INFORMADO").set("quantidade", objectMapper.valueToTree(medida("10", "kWh")));
         banco.update("update documentos_ciclo set documento = ? where ciclo_id = ? and versao = 2",
                 legado.toString(), UUID.fromString(origem.path("id").asText()));
         var troca = legado.deepCopy();
@@ -105,6 +113,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         legado.put("culturaCodigo", "maize");
         var salvo = putOk(url, token, salvar(legado, 1));
         assertThat(salvo.at("/documento/etapas")).isEqualTo(legado.path("etapas"));
+        assertThat(salvo.path("overviewEtapas")).isEmpty();
 
         var destino = postOk(ciclos, token, Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(),
                 "talhaoId", talhoes.at("/1/id").asText(), "estacao", "VERAO", "escolhaSafra", Map.of("cicloId", id, "reutilizar", true)));

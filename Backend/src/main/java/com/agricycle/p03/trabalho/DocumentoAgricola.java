@@ -156,7 +156,9 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                           List<PestLciAgricola> pestLci, MaterialPlantio materialPlantio, ClasseDefensivo classeDefensivo, ComposicaoResiduo composicaoResiduo,
                           String referenciaIcv) {
         boolean tipoRetirado() {
-            return tipo == TipoEntrada.COMBUSTIVEL || tipo == TipoEntrada.OPERACAO;
+            return tipo == TipoEntrada.COMBUSTIVEL || tipo == TipoEntrada.OPERACAO
+                    || tipo == TipoEntrada.ENERGIA || tipo == TipoEntrada.EMBALAGEM
+                    || quantidade != null && unidadeOperacional(quantidade.unidade());
         }
         static List<Entrada> copiarInsumos(List<Entrada> entradas) {
             return entradas.stream().filter(e -> !e.tipoRetirado()).map(Entrada::copiar).toList();
@@ -241,18 +243,37 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 null, null, null, null, null, new Safra(estacao, new Medida("", "t/ha", 2)));
     }
 
-    Map<UUID, TipoEtapa> etapasLegadas() {
-        Map<UUID, TipoEtapa> tipos = new HashMap<>();
-        for (var etapa : etapas) if (etapa.tipoRetirado()) tipos.put(etapa.id(), etapa.tipo());
+    Map<UUID, Etapa> etapasLegadas() {
+        Map<UUID, Etapa> tipos = new HashMap<>();
+        for (var etapa : etapas) if (etapa.tipoRetirado()) tipos.put(etapa.id(), etapa);
         return tipos;
     }
 
-    Map<UUID, TipoEntrada> insumosLegados() {
-        Map<UUID, TipoEntrada> tipos = new HashMap<>();
+    static boolean unidadeOperacional(String unidade) {
+        return unidade != null && switch (unidade) {
+            case "h", "km", "kWh", "kWh/ha", "MJ", "MJ/ha" -> true;
+            default -> false;
+        };
+    }
+
+    // O rascunho guarda o histórico. Resumos, pendências e motores usam apenas insumos ativos.
+    DocumentoAgricola paraCalculo() {
+        if (operacoes == null && etapasLegadas().isEmpty() && insumosLegados().isEmpty()) return this;
+        var ativas = etapas.stream().filter(e -> !e.tipoRetirado()).map(e -> new Etapa(e.id(), e.tipo(), e.nome(), e.declaracao(), e.fonte(),
+                e.entradas().stream().filter(i -> !i.tipoRetirado()).toList(),
+                e.recortes() == null ? null : e.recortes().stream().map(r -> new RecorteEtapa(r.talhaoId(), r.declaracao(),
+                        r.entradas().stream().filter(i -> !i.tipoRetirado()).toList())).toList(), e.solo())).toList();
+        return new DocumentoAgricola(schemaVersao, nome, culturaCodigo, dataInicial, dataFinal, area, producao,
+                talhaoIds, ativas, areasTalhoes, producaoTerritorial, ocupacoes, contextoAmbiental, contextoCarbono,
+                queima, erosao, metais, null, residuosSolidos, safra);
+    }
+
+    Map<UUID, Entrada> insumosLegados() {
+        Map<UUID, Entrada> tipos = new HashMap<>();
         for (var etapa : etapas) {
-            for (var entrada : etapa.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada.tipo());
+            for (var entrada : etapa.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada);
             if (etapa.recortes() != null) for (var recorte : etapa.recortes())
-                for (var entrada : recorte.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada.tipo());
+                for (var entrada : recorte.entradas()) if (entrada.tipoRetirado()) tipos.put(entrada.id(), entrada);
         }
         return tipos;
     }
@@ -888,7 +909,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                         else item.pestLci().forEach(p -> p.pendencias(pendencias, entrada));
                         if (!item.quantidade().valor().isBlank()) verificarValor(pendencias, entrada, item.quantidade(), false);
                     } else {
-                        if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, "Informe o nome do produto."));
+                        if (item.produto().isBlank()) pendencias.add(new Pendencia(entrada, item.tipo() == TipoEntrada.AGUA ? "Selecione a água no catálogo." : "Informe o nome do produto."));
                         verificarValor(pendencias, entrada, item.quantidade(), false);
                     }
                     verificarSubitens(pendencias, entrada, item);

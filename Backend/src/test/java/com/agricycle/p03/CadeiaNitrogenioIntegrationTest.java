@@ -253,7 +253,6 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         var entradas = etapa.withArray("entradas");
         entradas.add(insumo("AGUA", "120", "m3/ha"));
         entradas.add(insumo("AGUA", "40000", "L")); // 40 m³ em 2 ha
-        entradas.add(insumo("ENERGIA", "75", "kWh"));
         ((ObjectNode) doc.withArray("etapas").get(0)).withArray("entradas").add(insumo("AGUA", "100", "m3/ha"));
         salvarIrrigacao(caminho, token, doc, 2);
         var requisitos = resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "NITRATE_LEACHING").path("requisitos");
@@ -306,7 +305,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void energiaNaoInformaAguaEQuantidadeEmBrancoNaoViraZeroNemSubtotal() throws Exception {
+    void etapaVaziaNaoInformaAguaEQuantidadeEmBrancoNaoViraZeroNemSubtotal() throws Exception {
         String token = tokenUsuario("irrigacao-zero-" + UUID.randomUUID() + "@agricycle.local");
         var ciclo = ciclo(token, inventario(token, true));
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
@@ -314,7 +313,6 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) doc.path("contextoAmbiental")).remove("irrigacaoMmAno");
         var etapa = irrigacao(doc);
         var entradas = etapa.withArray("entradas");
-        entradas.add(insumo("ENERGIA", "15", "kWh"));
         assertThat(salvarIrrigacao(caminho, token, doc, 2).hasNonNull("irrigacaoInsumos")).isFalse();
         entradas.add(insumo("AGUA", "80", "mm")).add(insumo("AGUA", "", "m3"));
         var incompleto = salvarIrrigacao(caminho, token, doc, 3);

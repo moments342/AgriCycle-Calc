@@ -132,7 +132,7 @@ class AdaptadorCo2FossilCiclo {
                                      ArrayNode origens) {
         for (DocumentoAgricola.Entrada entrada : entradas) {
             if (entrada.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
-            if (entrada.tipo() == DocumentoAgricola.TipoEntrada.OPERACAO) continue;
+            if (entrada.tipoRetirado()) continue;
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO && entrada.co2Fossil() == null)
                 throw AdaptadorCarbonoComum.bloquear("Classifique a fonte de CO2 fóssil de cada corretivo informado.");
             var classificacao = dados.classificar(entrada, catalogo);

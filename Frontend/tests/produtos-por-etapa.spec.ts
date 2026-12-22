@@ -18,8 +18,8 @@ test("salva referências da planilha nos grupos complementares de insumos", asyn
   const grupos = [
     { etapa: "1. Correção do solo", indice: 0, itens: [["CORRETIVO", "ICV25-C128", "kg/ha"]] },
     { etapa: "3. Fertilização de base", indice: 2, itens: [["FERTILIZANTE_FOLIAR", "ICV25-C602", "kg/ha"], ["NUTRIENTE", "ICV25-C590", "kg/ha"]] },
-    { etapa: "5. Irrigação", indice: 4, itens: [["AGUA", "ICV25-C46", "m3/ha"], ["ENERGIA", "ICV25-C866", "kWh/ha"]] },
-    { etapa: "6. Defensivos agrícolas", indice: 5, itens: [["DEFENSIVO", "ICV25-C701", "kg/ha"], ["ADJUVANTE", "ICV25-C845", "kg/ha"], ["EMBALAGEM", "ICV25-C854", "kg/ha"]] },
+    { etapa: "5. Irrigação", indice: 4, itens: [["AGUA", "ICV25-C46", "m3/ha"]] },
+    { etapa: "6. Defensivos agrícolas", indice: 5, itens: [["DEFENSIVO", "ICV25-C701", "kg/ha"], ["ADJUVANTE", "ICV25-C845", "kg/ha"]] },
   ];
   for (const grupo of grupos) {
     await navegacao.getByRole("button", { name: grupo.etapa, exact: true }).click();
@@ -27,7 +27,11 @@ test("salva referências da planilha nos grupos complementares de insumos", asyn
       await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
       const entrada = page.getByRole("region", { name: `Entrada ${indice + 1}`, exact: true });
       await entrada.getByRole("combobox", { name: "Tipo de entrada", exact: true }).selectOption(tipo);
-      await entrada.getByRole("combobox", { name: "Referência da planilha ICVCalc", exact: true }).selectOption(codigo);
+      if (tipo === "DEFENSIVO") {
+        await entrada.getByLabel("Classe do defensivo").selectOption("FUNGICIDA");
+        await entrada.getByRole("button", { name: "Selecionar defensivo" }).click();
+        await entrada.getByRole("option", { name: "Fungicida em mistura para milho", exact: true }).click();
+      } else await entrada.getByRole("combobox", { name: "Referência da planilha ICVCalc", exact: true }).selectOption(codigo);
       await expect(entrada.getByRole("combobox", { name: "Unidade de quantidade", exact: true })).toHaveValue(unidade);
       await entrada.getByRole("textbox", { name: "Quantidade", exact: true }).fill("10");
     }
@@ -74,7 +78,9 @@ test("salva muda por peça, composição da torta e ingredientes de um defensivo
 
   await etapasSelecionadas.getByRole("button", { name: "6. Defensivos agrícolas", exact: true }).click();
   await adicionar.click();
-  await entrada.getByLabel("Nome do produto", { exact: true }).fill("Abacus HC");
+  await entrada.getByLabel("Classe do defensivo").selectOption("FUNGICIDA");
+  await entrada.getByRole("button", { name: "Selecionar defensivo" }).click();
+  await entrada.getByRole("option", { name: "Abacus HC", exact: true }).click();
   await expect(entrada.getByRole("combobox", { name: "Classe do defensivo", exact: true })).toHaveValue("FUNGICIDA");
   await abrirDetalheInsumo(entrada, "Resultados externos PestLCI");
   await entrada.getByRole("button", { name: "Adicionar ingredientes do catálogo", exact: true }).click();
@@ -148,7 +154,7 @@ for (const distribuida of [false, true]) {
       const tipoEntrada = entrada.getByLabel("Tipo de entrada", { exact: true });
       const busca = entrada.getByLabel("Buscar produto no catálogo", { exact: true });
       await expect(tipoEntrada).toHaveValue(tiposEsperados[indice]);
-      await expect(tipoEntrada.locator('option[value="OPERACAO"], option[value="COMBUSTIVEL"]')).toHaveCount(0);
+      await expect(tipoEntrada.locator('option[value="OPERACAO"], option[value="COMBUSTIVEL"], option[value="ENERGIA"], option[value="EMBALAGEM"]')).toHaveCount(0);
       await expect(entrada.getByLabel("Situação da entrada", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Copiar para outro Ciclo", exact: true })).toHaveCount(0);
       if (tipo.startsWith("FERTILIZACAO")) {
@@ -167,7 +173,14 @@ for (const distribuida of [false, true]) {
           await entrada.getByLabel("Nome do produto", { exact: true }).fill("Calcário dolomítico");
           await entrada.getByLabel("Tipo de corretivo", { exact: true }).selectOption("CALCARIO_DOLOMITICO");
         }
-        else await entrada.getByLabel("Nome do produto", { exact: true }).fill(`Produto de ${nome}`);
+        else if (tipo === "IRRIGACAO") {
+          await entrada.getByLabel("Referência da planilha ICVCalc").selectOption("ICV25-C46");
+          await expect(entrada.getByLabel("Nome do produto", { exact: true })).toHaveCount(0);
+        } else if (tipo === "DEFENSIVOS") {
+          await entrada.getByLabel("Classe do defensivo").selectOption("HERBICIDA");
+          await entrada.getByRole("button", { name: "Selecionar defensivo" }).click();
+          await entrada.getByRole("option", { name: "Roundup Transorb", exact: true }).click();
+        } else await entrada.getByLabel("Nome do produto", { exact: true }).fill(`Produto de ${nome}`);
       }
       await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
       if (tipo === "CORRECAO_SOLO") {

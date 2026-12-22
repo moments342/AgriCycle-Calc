@@ -66,7 +66,9 @@ test("irrigação da safra usa a área do Talhão e permite voltar ao lançament
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.locator(".mt-stage-create > summary").click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("IRRIGACAO");
+  await expect(page.getByRole("radio", { name: /energia/i })).toHaveCount(0);
   await page.getByLabel("Produto do catálogo", { exact: true }).selectOption("ICV25-C46");
+  await expect(page.getByLabel("Nome do produto", { exact: true })).toHaveCount(0);
   await page.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3");
   await page.getByLabel("Quantidade", { exact: true }).fill("300");
   await expect(page.getByText(/Irrigação anual do Ciclo · 10,00 mm\/ano/)).toBeVisible();
@@ -263,10 +265,59 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
   await page.screenshot({ path: info.outputPath("insumos-subitens.png"), fullPage: true });
 
   const defensivo = await escolherEtapa("DEFENSIVOS");
-  await defensivo.getByLabel("Buscar produto no catálogo", { exact: true }).fill("Roundup Transorb");
-  await defensivo.getByRole("button", { name: "Roundup Transorb", exact: true }).click();
+  const seletor = defensivo.getByRole("button", { name: "Selecionar defensivo", exact: true });
+  const buscaDefensivo = defensivo.getByRole("combobox", { name: "Buscar no catálogo", exact: true });
+  const opcoes = defensivo.getByRole("listbox", { name: "Defensivos do catálogo", exact: true });
+  await expect(defensivo.getByRole("radio", { name: "Embalagem" })).toHaveCount(0);
+  const classe = defensivo.getByLabel("Classe do defensivo", { exact: true });
+  await expect(classe).toBeFocused();
+  await expect(seletor).toBeDisabled();
+  await classe.selectOption("HERBICIDA");
+  await expect(seletor).toHaveAttribute("aria-expanded", "false");
+  await seletor.click();
+  await expect(buscaDefensivo).toBeFocused();
+  const roundup = opcoes.getByRole("option", { name: "Roundup Transorb", exact: true });
+  await expect(roundup).toBeAttached();
+  await expect(opcoes.getByRole("option", { name: "Pratico", exact: true })).toHaveCount(0);
+  await expect(opcoes.getByRole("option", { name: "Abacus HC", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("defensivos-seletor-aberto.png") });
+  await buscaDefensivo.press("Escape");
+  await expect(seletor).toBeFocused();
+  await expect(opcoes).toHaveCount(0);
+  await seletor.click();
+  await buscaDefensivo.fill("produto fora do catálogo");
+  await expect(defensivo.getByRole("status")).toHaveText("Nenhum defensivo encontrado.");
+  await defensivo.getByRole("button", { name: "Informar produto manualmente", exact: true }).click();
+  await expect(defensivo.getByLabel("Nome do produto", { exact: true })).toBeFocused();
+  await defensivo.getByRole("button", { name: "Usar catálogo de defensivos", exact: true }).click();
+  await expect(seletor).toBeFocused();
+  await seletor.click();
+  await buscaDefensivo.fill("Roundup Transorb");
+  await buscaDefensivo.press("ArrowDown");
+  await expect(buscaDefensivo).toHaveAttribute("aria-activedescendant", (await roundup.getAttribute("id"))!);
+  await buscaDefensivo.press("Enter");
   await expect(defensivo.getByLabel("Classe do defensivo", { exact: true })).toHaveValue("HERBICIDA");
   await defensivo.getByLabel("Quantidade", { exact: true }).fill("2");
+  const selecionado = defensivo.getByRole("button", { name: "Roundup Transorb", exact: true });
+  await classe.selectOption("FUNGICIDA");
+  const confirmarTroca = page.getByRole("dialog", { name: "Trocar produto da aplicação" });
+  await confirmarTroca.getByRole("button", { name: "Manter produto atual", exact: true }).click();
+  await expect(selecionado).toBeVisible();
+  await expect(classe).toHaveValue("HERBICIDA");
+  await classe.selectOption("FUNGICIDA");
+  await confirmarTroca.getByRole("button", { name: "Confirmar troca de produto", exact: true }).click();
+  await seletor.click();
+  await expect(roundup).toHaveCount(0);
+  await expect(opcoes.getByRole("option", { name: "Pratico", exact: true })).toBeAttached();
+  await expect(opcoes.getByRole("option", { name: "Defensivo não especificado", exact: true })).toHaveCount(0);
+  await buscaDefensivo.fill("pyraclostrobin");
+  await opcoes.getByRole("option", { name: "Abacus HC", exact: true }).click();
+  await expect(classe).toHaveValue("FUNGICIDA");
+  const dose = defensivo.getByLabel("Quantidade", { exact: true });
+  await expect(dose).toBeFocused();
+  await expect(dose).toHaveValue("2");
+  await dose.blur();
+  await expect(dose).toHaveValue("2,00");
 
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Queima de biomassa");
@@ -283,6 +334,9 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
   const { ciclos } = await resposta.json();
   expect(ciclos[0].pontoRetomada.subsecao).toBe("QUEIMA");
   expect(ciclos[0].documento.etapas[2].recortes[0].entradas).toHaveLength(2);
+  expect(ciclos[0].documento.etapas[3].recortes[0].entradas[0]).toMatchObject({
+    classeDefensivo: "FUNGICIDA", produto: "Abacus HC", quantidade: { valor: "2" },
+  });
   expect(ciclos[0].documento.queima.consolidada.declaracao).toBe("NAO_OCORREU");
 
   await page.getByRole("article", { name: "Sul", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão" }).click();

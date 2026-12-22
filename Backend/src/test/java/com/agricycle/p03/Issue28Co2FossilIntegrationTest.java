@@ -187,6 +187,8 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         entradas.add(entradaCo2("Operação de distribuição", "OPERACAO", "100", "kg",
                 "CALCARIO_NAO_DOLOMITICO", "Registro operacional E28", null));
 
+        entradas.add(entradaCo2("Energia antiga", "ENERGIA", "100", "MJ/ha",
+                "CALCARIO_NAO_DOLOMITICO", "Registro energético", null));
         var resposta = putResponse(cenario.caminho() + "/documento", cenario.token(), salvar(cenario.documento(), 1));
         assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(resposta.getBody()).contains("operações como insumos");

@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
+import { SeletorDefensivo } from "./SeletorDefensivo";
+import { produtoIcv } from "./catalogoInsumosIcv";
 import { ProdutoDaEntrada } from "./ProdutoDaEntrada";
 import { unidadesAplicacao } from "./AplicacoesAgricolas";
 import { PestLciEntrada } from "./PestLciCiclo";
@@ -21,7 +23,7 @@ function montar(tipo: EntradaAgricola["tipo"], produto = "", dados: Partial<Entr
 }
 
 describe("produto conforme o tipo de entrada", () => {
-  it.each(["OPERACAO", "COMBUSTIVEL"] as const)("preserva a entrada antiga sem oferecer %s na lista de tipos", tipo => {
+  it.each(["OPERACAO", "COMBUSTIVEL", "ENERGIA", "EMBALAGEM"] as const)("preserva a entrada antiga sem oferecer %s na lista de tipos", tipo => {
     const { tela, item } = montar(tipo, "Aplicação antiga");
     const seletor = tela.root.findAllByType("select")[0];
     expect(seletor.props.value).toBe("");
@@ -36,7 +38,7 @@ describe("produto conforme o tipo de entrada", () => {
   it.each(Object.keys(tiposEntrada).filter(tipo => tipo !== "FERTILIZANTE_MINERAL") as EntradaAgricola["tipo"][])("abre %s sem oferecer fertilizantes", tipo => {
     const { tela } = montar(tipo);
     expect(tela.root.findAllByProps({ type: "search" })).toHaveLength(0);
-    expect(tela.root.findAllByProps({ "data-requisito-campo": "produto" }).length).toBeGreaterThan(0);
+    expect(tela.root.findAllByProps({ "data-requisito-campo": "produto" }).length > 0).toBe(!["AGUA", "DEFENSIVO"].includes(tipo));
     expect(JSON.stringify(tela.toJSON())).not.toContain("Buscar no catálogo de fertilizantes");
     tela.unmount();
   });
@@ -68,21 +70,23 @@ describe("produto conforme o tipo de entrada", () => {
     tela.unmount();
   });
 
-  it("sugere a unidade de energia somente antes de informar a dose", () => {
+  it("sugere a unidade de água somente antes de informar a dose", () => {
     for (const valor of ["", "100"]) {
-      const { tela, item } = montar("ENERGIA", "", { quantidade: { valor, unidade: "kg/ha", escala: 6 } });
+      const { tela, item } = montar("AGUA", "", { quantidade: { valor, unidade: "kg/ha", escala: 6 } });
       const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
-      act(() => seletor!.props.onChange({ target: { value: "ICV25-C866" }, currentTarget: null }));
-      expect(item().quantidade).toMatchObject({ valor, unidade: valor ? "kg/ha" : "kWh/ha" });
-      expect(unidadesAplicacao(item().tipo, undefined, item().referenciaIcv)).toEqual(["kWh/ha", "kWh"]);
+      act(() => seletor!.props.onChange({ target: { value: "ICV25-C46" }, currentTarget: null }));
+      expect(item().quantidade).toMatchObject({ valor, unidade: valor ? "kg/ha" : "m3/ha" });
+      expect(unidadesAplicacao(item().tipo, undefined, item().referenciaIcv)).toEqual(["m3/ha", "m3", "L/ha", "L"]);
       tela.unmount();
     }
   });
 
   it("classifica uma mistura genérica sem criar uma substância PestLCI fictícia", () => {
     const { tela, item } = montar("DEFENSIVO");
-    const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
-    act(() => seletor!.props.onChange({ target: { value: "ICV25-C701" }, currentTarget: null }));
+    const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "classeDefensivo");
+    act(() => seletor!.props.onChange({ target: { value: "FUNGICIDA" }, currentTarget: null }));
+    const referencia = produtoIcv("ICV25-C701")!;
+    act(() => tela.root.findByType(SeletorDefensivo).props.selecionar(referencia.nome, null, referencia));
     expect(item()).toMatchObject({ produto: "Fungicide, mix for maize crops", classeDefensivo: "FUNGICIDA", referenciaIcv: "ICV25-C701" });
     const pestLci = create(createElement(PestLciEntrada, { item: item(), alterar: () => undefined }));
     expect(pestLci.root.findAllByType("button").some(b => b.children.includes("Adicionar ingredientes do catálogo"))).toBe(false);
@@ -101,14 +105,16 @@ describe("produto conforme o tipo de entrada", () => {
     tela.unmount();
   });
 
-  it("classifica um defensivo catalogado e mantém produto manual disponível", () => {
+  it("mantém a classe selecionada ao informar um defensivo manualmente", () => {
     const { tela, item } = montar("DEFENSIVO");
-    const produto = tela.root.findByType("input");
-    act(() => produto.props.onChange({ target: { value: "Abacus HC" } }));
-    expect(item()).toMatchObject({ produto: "Abacus HC", classeDefensivo: "FUNGICIDA" });
-    act(() => produto.props.onChange({ target: { value: "Produto do laudo" } }));
-    expect(item().produto).toBe("Produto do laudo");
-    expect(item().classeDefensivo).toBeUndefined();
+    const campo = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "classeDefensivo");
+    expect(tela.root.findByType("button").props.disabled).toBe(true);
+    act(() => campo!.props.onChange({ target: { value: "FUNGICIDA" }, currentTarget: null }));
+    const seletor = tela.root.findByType(SeletorDefensivo);
+    expect(seletor.props.classe).toBe("FUNGICIDA");
+    act(() => seletor.props.informarManual(null));
+    act(() => tela.root.findByType("input").props.onChange({ target: { value: "Produto do laudo" } }));
+    expect(item()).toMatchObject({ produto: "Produto do laudo", classeDefensivo: "FUNGICIDA" });
     tela.unmount();
   });
 

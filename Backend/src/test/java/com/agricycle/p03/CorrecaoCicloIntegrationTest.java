@@ -471,8 +471,6 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
                 new String[]{"perdaCarbonoSoloTC", "0", "t C"}, new String[]{"relacaoCnMateriaOrganicaSolo", "15", "C/N"}, new String[]{"areaSoloOrganicoHa", "0", "ha"})) {
             ambiente.set(dado[0], objectMapper.valueToTree(medida(dado[1], dado[2]))); origens.put(dado[0], "Laudo independente");
         }
-        documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "RESUMIDO", "modoAlocacao", "SIMPLES", "resumo",
-                Map.of("id", UUID.randomUUID(), "consumo", medida("100", "L/ha"), "fracaoBiodiesel", "0.20", "fonte", "Caderno de operações"), "operacoes", List.of())));
         documento.putArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "FERTILIZACAO_BASE", "nome", "Adubação",
                 "declaracao", "INFORMADO", "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()), "entradas", List.of(Map.of("id", UUID.randomUUID(),
                         "produto", "Urea", "tipo", "FERTILIZANTE_MINERAL", "declaracao", "INFORMADO", "quantidade", medida("100", "kg/ha"), "mineral", Map.of("grupo", "UREA"))))));

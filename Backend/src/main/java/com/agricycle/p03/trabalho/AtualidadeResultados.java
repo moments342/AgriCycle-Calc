@@ -41,7 +41,7 @@ class AtualidadeResultados {
                 var ambientalEfetivo = (ObjectNode) entrada.path("contextoAmbiental");
                 ambientalEfetivo.remove("fracaoAreaRenovadaAnualmente");
                 ((ObjectNode) ambientalEfetivo.path("origens")).remove(List.of("irrigacaoMmAno", "profundidadeRaizM", "nitrogenioAbsorvidoCulturaKgNHa", "nitrogenioPastejoCppKgN", "nitrogenioPastejoSoKgN", "fracaoResiduosRemovida", "fracaoAreaRenovadaAnualmente", "perdaCarbonoSoloTC", "relacaoCnMateriaOrganicaSolo", "areaSoloOrganicoHa", "tipoSoloOrganico", "areaQueimadaHa", "tipoResiduoQueimado"));
-                var doc = DocumentoAgricola.ler(json, documento);
+                var doc = DocumentoAgricola.ler(json, documento).paraCalculo();
                 var irrigacao = IrrigacaoInsumos.resolver(doc);
                 if (irrigacao.ciclo() != null) ambientalEfetivo.remove("irrigacaoMmAno");
                 assinatura.set("soloNitrogenioEfetivo", soloNitrogenioConsumido(doc, contexto, irrigacao));
@@ -220,6 +220,7 @@ class AtualidadeResultados {
     private JsonNode etapasConsumidas(JsonNode documento, JsonNode contexto, String motor, Set<String> tipos) {
         var etapas = json.createArrayNode();
         for (var etapa : documento.path("etapas")) {
+            if (etapaOperacional(etapa)) continue;
             var filtrada = json.createObjectNode(); copiar(etapa, filtrada, "id", "tipo", "declaracao", "fonte");
             var entradas = filtrada.putArray("entradas");
             etapa.path("entradas").forEach(e -> { if (consome(e, motor, tipos, contexto)) entradas.add(entradaConsumida(e, motor, contexto)); });
@@ -237,6 +238,7 @@ class AtualidadeResultados {
     private JsonNode phConsumido(JsonNode documento, JsonNode contexto) {
         var fatores = json.createArrayNode();
         for (var etapa : documento.path("etapas")) {
+            if (etapaOperacional(etapa)) continue;
             if (!"INFORMADO".equals(etapa.path("declaracao").asText())) continue;
             if ("DISTRIBUIDA".equals(etapa.path("fonte").path("modo").asText())) {
                 for (var recorte : etapa.path("recortes")) {
@@ -253,8 +255,15 @@ class AtualidadeResultados {
         }
         return fatores;
     }
+    private boolean etapaOperacional(JsonNode etapa) {
+        var tipo = etapa.path("tipo").asText();
+        return "COLHEITA".equals(tipo) || "TRANSPORTE_INTERNO".equals(tipo);
+    }
+
     private boolean temMineral(JsonNode entradas) {
-        for (var e : entradas) if ("FERTILIZANTE_MINERAL".equals(e.path("tipo").asText()) && "INFORMADO".equals(e.path("declaracao").asText())) return true;
+        for (var e : entradas) if ("FERTILIZANTE_MINERAL".equals(e.path("tipo").asText())
+                && !DocumentoAgricola.unidadeOperacional(e.at("/quantidade/unidade").asText())
+                && "INFORMADO".equals(e.path("declaracao").asText())) return true;
         return false;
     }
     private void phAssinatura(ObjectNode item, FatoresEfetivos.Efetivo ph, JsonNode contexto) {
@@ -292,6 +301,7 @@ class AtualidadeResultados {
     }
 
     private boolean consome(JsonNode entrada, String motor, Set<String> tipos, JsonNode contexto) {
+        if (DocumentoAgricola.unidadeOperacional(entrada.at("/quantidade/unidade").asText())) return false;
         if ("CO2_FOSSIL".equals(motor)) {
             var e = json.convertValue(entrada, DocumentoAgricola.Entrada.class);
             var catalogo = catalogoFertilizantes(contexto);
@@ -300,8 +310,7 @@ class AtualidadeResultados {
             try { return dadosCo2.classificar(e, catalogo) != null; }
             catch (com.agricycle.p03.comum.ApiException pendente) { return true; }
         }
-        return tipos.contains(entrada.path("tipo").asText()) || ("CO2_FOSSIL".equals(motor)
-                && !"OPERACAO".equals(entrada.path("tipo").asText()) && entrada.hasNonNull("co2Fossil"));
+        return tipos.contains(entrada.path("tipo").asText());
     }
     private ObjectNode entradaConsumida(JsonNode entrada, String motor, JsonNode contexto) {
         var copia = json.createObjectNode(); copiar(entrada, copia, "id", "produto", "tipo", "declaracao", "quantidade");

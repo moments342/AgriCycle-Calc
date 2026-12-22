@@ -110,12 +110,14 @@ export const tiposInsumo = {
   MATERIAL: "Material", FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",
   FERTILIZANTE_FOLIAR: "Fertilizante foliar", NUTRIENTE: "Nutriente avulso",
   VINHACA: "Vinhaça", CINZAS_CANA: "Cinzas da cana", TORTA_FILTRO: "Torta de filtro",
-  CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", ADJUVANTE: "Adjuvante", EMBALAGEM: "Embalagem",
-  AGUA: "Água", ENERGIA: "Energia e eletricidade",
+  CORRETIVO: "Corretivo", SEMENTE: "Semente", DEFENSIVO: "Defensivo", ADJUVANTE: "Adjuvante",
+  AGUA: "Água",
 };
 export type TipoInsumo = keyof typeof tiposInsumo;
 // O histórico e a auditoria ainda podem conter entradas anteriores à retirada desses tipos.
-export const tiposEntrada = { ...tiposInsumo, COMBUSTIVEL: "Combustível", OPERACAO: "Operação" };
+export const tiposEntrada = { ...tiposInsumo, ENERGIA: "Energia e eletricidade", EMBALAGEM: "Embalagem", COMBUSTIVEL: "Combustível", OPERACAO: "Operação" };
+export const insumoAtivo = (item: EntradaAgricola) =>
+  item.tipo in tiposInsumo && !["kWh", "kWh/ha", "MJ", "MJ/ha", "h", "km"].includes(item.quantidade.unidade);
 export const materiaisPlantio = { SEMENTE: "Semente", MUDA: "Muda", COLMO: "Colmo", INOCULANTE: "Inoculante", OUTRO: "Outro material de plantio" };
 export const classesDefensivo = {
   INSETICIDA: "Inseticida", HERBICIDA: "Herbicida", FUNGICIDA: "Fungicida", BACTERICIDA: "Bactericida",

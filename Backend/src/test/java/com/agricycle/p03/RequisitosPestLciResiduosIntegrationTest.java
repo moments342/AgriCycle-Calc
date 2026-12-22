@@ -143,8 +143,6 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         var f = preparar(false);
         var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
-        f.documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "RESUMIDO", "modoAlocacao", "SIMPLES", "operacoes", List.of(),
-                "resumo", Map.of("id", UUID.randomUUID(), "consumo", medida("100", "L/ha"), "fracaoBiodiesel", "0.1", "fonte", "Registro independente"))));
         salvar(f, 1);
         // Fixture congelada inválida: não há comando público para corromper os fatores de uma Revisão.
         var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));

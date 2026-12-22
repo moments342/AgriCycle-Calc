@@ -261,7 +261,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         var f = preparar();
         var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
-        adicionarOperacoes(f.documento);
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         // Fixture de dado histórico ilegível; não existe comando público para corromper catálogo congelado.
         var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));
@@ -287,7 +286,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
     void consultaLoteAnteriorSemAcrescentarAvaliacaoRetroativaPestLci() throws Exception {
         var f = preparar();
         f.documento.put("schemaVersao", 10).putArray("etapas");
-        adicionarOperacoes(f.documento);
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var antes = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
@@ -369,12 +367,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(depois.path("bloqueiosPublicacao")).anyMatch(b -> b.asText().equals("MAPEAMENTO_PESTLCI_PENDENTE"));
         assertThat(depois.path("contribuicoes")).filteredOn(c -> c.path("motor").asText().equals("PESTICIDAS_PESTLCI")).singleElement()
                 .satisfies(c -> assertThat(c.path("versaoMapeamento").asText()).isEqualTo("pestlci-ar-direto-v1"));
-    }
-
-    private void adicionarOperacoes(ObjectNode documento) {
-        documento.set("operacoes", objectMapper.valueToTree(Map.of("modo", "RESUMIDO", "modoAlocacao", "SIMPLES",
-                "resumo", Map.of("id", UUID.randomUUID(), "consumo", Map.of("valor", "100", "unidade", "L/ha", "escala", 6),
-                        "fracaoBiodiesel", "0.20", "fonte", "Fixture de motor independente"), "operacoes", List.of())));
     }
 
     private Fixture preparar(boolean comTalhoes) throws Exception {

@@ -21,6 +21,20 @@ export function classeDoDefensivo(nome: string) {
   return ativos?.every(ativo => ativo.classe === classe) ? classe : undefined;
 }
 
+// Para referências de substâncias, só inferimos uma classe se o catálogo for unânime.
+const classesPorSubstancia = new Map<string, Set<Classe>>();
+for (const produto of defensivos) for (const ativo of produto.principiosAtivos) {
+  const nome = chave(ativo.substancia);
+  const classes = classesPorSubstancia.get(nome) ?? new Set<Classe>();
+  classes.add(ativo.classe);
+  classesPorSubstancia.set(nome, classes);
+}
+
+export function classeDaSubstancia(nome: string): Classe | undefined {
+  const classes = classesPorSubstancia.get(chave(nome));
+  return classes?.size === 1 ? classes.values().next().value : undefined;
+}
+
 export function casValido(cas: string) {
   if (!/^\d{2,7}-\d{2}-\d$/.test(cas)) return false;
   const [prefixo, meio, digito] = cas.split("-");

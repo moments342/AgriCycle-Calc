@@ -149,7 +149,9 @@ public class CiclosService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível adicionar as etapas Colheita ou Transporte interno. Selecione outra etapa.");
             var legados = documento.insumosLegados();
             if (!legados.isEmpty() && !anterior.documento().insumosLegados().entrySet().containsAll(legados.entrySet()))
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar combustíveis ou operações como insumos. Selecione outro tipo de entrada.");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível cadastrar energia, embalagens, combustíveis ou operações como insumos. Selecione outro tipo de entrada.");
+            if (documento.operacoes() != null && !documento.operacoes().equals(anterior.documento().operacoes()))
+                throw new ApiException(HttpStatus.BAD_REQUEST, "O cadastro de operações agrícolas está desativado.");
             var safraAnterior = anterior.documento().safra();
             if (safraAnterior == null ? documento.safra() != null : documento.safra() == null
                     || safraAnterior.estacao() != documento.safra().estacao()
@@ -254,15 +256,16 @@ public class CiclosService {
         return jdbc.queryForObject("select c.*, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.id = ?", (rs, linha) -> {
             try {
                 DocumentoAgricola documento = json.readValue(rs.getString("documento"), DocumentoAgricola.class);
-                var pendencias = new ArrayList<>(documento.pendencias(revisao));
+                var ativo = documento.paraCalculo();
+                var pendencias = new ArrayList<>(ativo.pendencias(revisao));
                 if (!"DESCARTADO".equals(rs.getString("estado"))) pendencias.addAll(ocupacao.pendencias(id, rs.getInt("numero"), documento, revisao));
                 var distribuicao = "SEM_TALHOES".equals(revisao.modoTerritorial())
                         ? new Aplicabilidade("NAO_APLICAVEL", "O Inventário foi preparado sem Talhões.")
                         : new Aplicabilidade("APLICAVEL", "O Inventário foi preparado com Talhões.");
                 return new Ciclo(id, revisao.id(), rs.getInt("numero"), rs.getString("estado"), rs.getLong("versao"), documento,
                         pendencias, ponto(usuario, id, documento, pendencias), distribuicao, documento.producaoTotal(),
-                        OverviewCiclo.derivar(documento, pendencias, revisao), rs.getObject("origem_id", UUID.class),
-                        IrrigacaoInsumos.resolver(documento).ciclo());
+                        OverviewCiclo.derivar(ativo, pendencias, revisao), rs.getObject("origem_id", UUID.class),
+                        IrrigacaoInsumos.resolver(ativo).ciclo());
             } catch (java.io.IOException e) { throw new IllegalStateException("Documento persistido ilegível", e); }
         }, id);
     }

@@ -21,7 +21,7 @@ class DadosCo2FossilCiclo {
     record Classificacao(String tipo, String fonte, String origem, String produtoCanonico,
                                  ComposicaoFertilizante composicao) { }
     boolean exigeMapeamentoCo2(DocumentoAgricola.Entrada entrada, CatalogoComposicaoFertilizantes catalogo) {
-        if (entrada.tipo() == DocumentoAgricola.TipoEntrada.OPERACAO) return false;
+        if (entrada.tipoRetirado()) return false;
         if (entrada.co2Fossil() != null || entrada.tipo() == DocumentoAgricola.TipoEntrada.CORRETIVO) return true;
         if (entrada.tipo() != DocumentoAgricola.TipoEntrada.FERTILIZANTE_MINERAL) return false;
         var composicao = catalogo.buscar(entrada.produto());

@@ -24,26 +24,26 @@ class CicloIntegrationTest extends IntegrationTestSupport {
                 .put("tipo", "FERTILIZACAO_BASE").put("nome", "Insumos").put("declaracao", "INFORMADO");
         etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
         var entradas = etapa.putArray("entradas");
-        var energia = entradas.addObject().put("id", UUID.randomUUID().toString()).put("tipo", "ENERGIA")
-                .put("referenciaIcv", "ICV25-C866").put("produto", "Eletricidade").put("declaracao", "INFORMADO");
-        var medida = energia.putObject("quantidade").put("valor", "12.5").put("unidade", "kg/ha").put("escala", 6);
+        var agua = entradas.addObject().put("id", UUID.randomUUID().toString()).put("tipo", "AGUA")
+                .put("referenciaIcv", "ICV25-C46").put("produto", "Água de rio").put("declaracao", "INFORMADO");
+        var medida = agua.putObject("quantidade").put("valor", "12.5").put("unidade", "kg/ha").put("escala", 6);
         entradas.addObject().put("id", UUID.randomUUID().toString()).put("tipo", "NUTRIENTE").put("referenciaIcv", "ICV25-C590")
                 .put("produto", "Boro").put("declaracao", "INFORMADO")
                 .putObject("quantidade").put("valor", "2").put("unidade", "kg/ha").put("escala", 6);
 
         var rascunho = putOk(caminho + "/documento", token, salvar(documento, 1));
-        var pendencia = "entrada:" + energia.path("id").asText() + "/quantidade.unidade";
+        var pendencia = "entrada:" + agua.path("id").asText() + "/quantidade.unidade";
         assertThat(rascunho.path("pendencias")).anyMatch(p -> pendencia.equals(p.path("campo").asText()));
-        medida.put("unidade", "kWh/ha");
+        medida.put("unidade", "m3/ha");
         var salvo = putOk(caminho + "/documento", token, salvar(documento, 2));
         assertThat(salvo.path("pendencias")).noneMatch(p -> pendencia.equals(p.path("campo").asText()));
         assertThat(getOk(caminho, token).at("/documento/etapas/0/entradas")).isEqualTo(entradas);
         assertThat(salvo.at("/overviewEtapas/0/quantidades")).anySatisfy(q -> {
-            assertThat(q.path("tipo").asText()).isEqualTo("ENERGIA");
+            assertThat(q.path("tipo").asText()).isEqualTo("AGUA");
             assertThat(q.at("/medida/valor").asText()).isEqualTo("12.5");
-            assertThat(q.at("/medida/unidade").asText()).isEqualTo("kWh/ha");
+            assertThat(q.at("/medida/unidade").asText()).isEqualTo("m3/ha");
         });
-        energia.put("referenciaIcv", "ICV25-C854");
+        agua.put("referenciaIcv", "ICV25-C854");
         assertThat(putResponse(caminho + "/documento", token, salvar(documento, 3)).getStatusCode().value()).isEqualTo(400);
     }
 

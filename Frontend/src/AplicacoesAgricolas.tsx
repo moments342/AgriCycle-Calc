@@ -43,11 +43,10 @@ export function unidadesAplicacao(tipo: EntradaAgricola["tipo"], materialPlantio
   if (tipo === "VINHACA") return ["m3/ha", "L/ha", "mm"];
   if (tipo === "CORRETIVO") return ["kg/ha", "t/ha", "kg", "t"];
   if (tipo === "TORTA_FILTRO" || tipo === "CINZAS_CANA") return ["kg/ha", "t/ha"];
-  if (["FERTILIZANTE_FOLIAR", "NUTRIENTE", "ADJUVANTE", "EMBALAGEM"].includes(tipo)) return ["kg/ha", "t/ha", "kg", "t"];
-  if (tipo === "ENERGIA") return ["kWh/ha", "kWh", "MJ/ha", "MJ"];
+  if (["FERTILIZANTE_FOLIAR", "NUTRIENTE", "ADJUVANTE"].includes(tipo)) return ["kg/ha", "t/ha", "kg", "t"];
   if (tipo === "AGUA") return ["m3/ha", "mm", "L/ha", "m3", "L", "kg/ha", "t/ha", "kg", "t"];
   if (tipo === "SEMENTE" && materialPlantio === "MUDA") return ["kg/ha", "t/ha", "kg", "t", "un/ha", "un"];
-  return ["kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3", "h", "km", "kWh"];
+  return ["kg/ha", "t/ha", "L/ha", "m3/ha", "mm", "kg", "t", "L", "m3"];
 }
 
 function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alterar: (v: EntradaAgricola) => void }) {

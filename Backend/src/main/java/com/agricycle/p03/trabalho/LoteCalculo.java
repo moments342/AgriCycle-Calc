@@ -62,7 +62,8 @@ public class LoteCalculo {
             if (!(recalculo ? "CONCLUIDO" : "RASCUNHO").equals(ciclo.estado()) || ciclo.versao() != comando.versaoEsperada() || revisao.versao() != comando.revisaoVersaoEsperada())
                 throw new ApiException(HttpStatus.CONFLICT, "O Ciclo ou a Revisão mudou desde que você abriu esta tela. Confira os dados mais recentes antes de concluir novamente.");
             if (!ciclo.pendencias().isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ciclo.pendencias().get(0).mensagem());
-            var documentoAtual = json.valueToTree(ciclo.documento());
+            var ativo = ciclo.documento().paraCalculo();
+            var documentoAtual = json.valueToTree(ativo);
             var anteriores = leitura.paraReuso(cicloId, documentoAtual, revisao.contexto());
             var executar = atualidade.fecharDependentes(anteriores.motoresAfetados());
             if (recalculo && executar.isEmpty())
@@ -70,24 +71,24 @@ public class LoteCalculo {
             UUID loteId = UUID.randomUUID();
             UUID biomassaId = UUID.randomUUID(), carbonId = UUID.randomUUID(), co2Id = UUID.randomUUID(), lucId = UUID.randomUUID();
             Instant instante = Instant.now();
-            var familia = moduloNitrogenio.executar(ciclo.documento(), revisao, selecionarNitrogenio(executar, anteriores));
-            var carbono = moduloCarbono.executar(ciclo.documento(), revisao, executar);
+            var familia = moduloNitrogenio.executar(ativo, revisao, selecionarNitrogenio(executar, anteriores));
+            var carbono = moduloCarbono.executar(ativo, revisao, executar);
             var planoCarbon = carbono.planoCarbon(); var carbon = carbono.carbon();
             var planoCo2 = carbono.planoCo2(); var co2 = carbono.co2();
             var planoLuc = carbono.planoLuc(); var luc = carbono.luc();
             boolean lucDeclarado = carbono.lucDeclarado();
-            var queima = moduloQueima.executar(ciclo.documento(), revisao, executar.contains("BIOMASSA_QUEIMADA"));
+            var queima = moduloQueima.executar(ativo, revisao, executar.contains("BIOMASSA_QUEIMADA"));
             var planoBiomassa = queima.plano();
             var biomassa = queima.tentativa();
-            var fosforoMetais = moduloFosforoMetais.executar(ciclo.documento(), revisao, executar);
+            var fosforoMetais = moduloFosforoMetais.executar(ativo, revisao, executar);
             var fosforo = fosforoMetais.fosforo();
             var metais = fosforoMetais.metais();
-            var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ciclo.documento(), revisao) : null;
+            var pestLci = executar.contains(ExecucaoPestLciCiclo.MOTOR) ? executorPestLci.executar(ativo, revisao) : null;
             if (anteriores.semAvaliacoes() && pestLci == null && !familia.temTentativa() && !metais.invocacaoReal() && !fosforo.invocacaoReal()
                     && planoCarbon == null && planoCo2 == null && planoLuc == null && !biomassa.invocacaoReal())
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
-                        ciclo.documento().erosao() != null ? fosforo.erro()
-                        : ciclo.documento().metais() != null ? metais.erro()
+                        ativo.erosao() != null ? fosforo.erro()
+                        : ativo.metais() != null ? metais.erro()
                         : familia.motivoSemTentativa());
             long documentoVersao = jdbc.queryForObject("select documento_versao from ciclos where id = ?", Long.class, cicloId);
             var lote = novoLote(loteId, ciclo, revisao, usuario, comando, documentoVersao, instante);
@@ -101,7 +102,7 @@ public class LoteCalculo {
             }
             if (executar.contains("CO2_FOSSIL")) {
                 if (co2 != null) registro.registrarMotor(co2Id, co2.motor(), co2.versaoMotor(), co2.adaptacao(), co2.resultado(), co2.erro(), co2.invocacaoReal(), json.createArrayNode(), co2.subexecucoes());
-                else if (moduloCarbono.ausenciaDeclarada(ciclo.documento(), revisao)) registro.salvarAvaliacao("CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
+                else if (moduloCarbono.ausenciaDeclarada(ativo, revisao)) registro.salvarAvaliacao("CO2_FOSSIL", "NAO_APLICAVEL", false, false, "As aplicações de CO2 fóssil foram declaradas como não ocorridas.", null, json.createArrayNode());
                 else registro.salvarAvaliacao("CO2_FOSSIL", false, false, "Informe uma fonte de CO2 fóssil ou declare sua ausência.", null, json.createArrayNode());
             }
             if (executar.contains("LUC_BRLUC")) {

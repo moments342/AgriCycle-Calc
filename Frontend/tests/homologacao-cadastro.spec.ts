@@ -125,7 +125,7 @@ async function cadastrar(page: Page, info: TestInfo) {
   await campo(page, "Área do Talhão 1 (ha)").fill("3");
   await campo(page, "Nome do Talhão 2").fill("Sul");
   await campo(page, "Área do Talhão 2 (ha)").fill("5");
-  await expect(page.getByRole("status").filter({ hasText: "Soma das áreas" })).toContainText("8 ha");
+  await expect(page.getByRole("status").filter({ hasText: "Soma das áreas" })).toContainText("8,00 ha");
   await conferirTela(page, info, "fazenda");
   await botao(page, "Cadastrar Fazenda").click();
   await botao(page, "Editar Fazenda").click();
@@ -149,9 +149,10 @@ async function cadastrar(page: Page, info: TestInfo) {
   await expect(page.getByRole("article", { name: "Oeste", exact: true })).toContainText("5,00 ha");
 }
 
-async function iniciar(page: Page, talhao: string, estacao: string, cultura: string, produtividade: string) {
+async function iniciar(page: Page, talhao: string, estacao: string, cultura: string, produtividade: string, comOpcaoDeReuso = false) {
   const cartao = page.getByRole("article", { name: talhao, exact: true });
   await cartao.getByRole("button", { name: `Iniciar ciclo de ${estacao}`, exact: true }).click();
+  if (comOpcaoDeReuso) await botao(page, "Começar em branco").click();
   await expect(page.getByRole("heading", { name: `Ciclo de ${estacao} ${talhao}`, exact: true })).toBeVisible();
   await campo(page, "Cultura").selectOption(cultura);
   await campo(page, "Produtividade do Talhão").fill(produtividade);
@@ -165,6 +166,17 @@ async function incluir(page: Page, etapa: string, produto: string, valor: string
   await campo(page, "Etapa a adicionar").selectOption(etapa);
   if (etapa === "CORRECAO_SOLO") {
     await campo(page, "Produto do catálogo").selectOption({ label: produto });
+  } else if (etapa === "DEFENSIVOS") {
+    const seletor = botao(page, "Selecionar defensivo");
+    const classe = campo(page, "Classe do defensivo");
+    await expect(classe).toBeFocused();
+    await classe.selectOption("HERBICIDA");
+    await seletor.press("Enter");
+    const busca = page.getByRole("combobox", { name: "Buscar no catálogo", exact: true });
+    await expect(busca).toBeFocused();
+    await busca.fill(produto);
+    await busca.press("ArrowDown");
+    await busca.press("Enter");
   } else {
     const busca = campo(page, "Buscar produto no catálogo");
     await expect(busca).toBeFocused();
@@ -192,7 +204,7 @@ test("cadastra fazenda, edita talhão e retoma três safras com produtos do cat�
   await iniciar(page, "Norte", "inverno", "maize", "6,5");
   await incluir(page, "FERTILIZACAO_COBERTURA", "Ureia", "160");
   await botao(page, "Voltar aos Ciclos").click();
-  await iniciar(page, "Oeste", "verão", "soybeans", "3,65");
+  await iniciar(page, "Oeste", "verão", "soybeans", "3,65", true);
   await incluir(page, "FERTILIZACAO_BASE", "Ureia", "40");
   await botao(page, "Voltar aos Ciclos").click();
   await expect(botao(page, "Retomar Ciclo de verão Oeste")).toBeVisible();

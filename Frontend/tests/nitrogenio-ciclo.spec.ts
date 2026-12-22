@@ -142,8 +142,11 @@ for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção con
   const operacoes = { modo: "RESUMIDO", modoAlocacao: "SIMPLES", operacoes: [], resumo: { id: randomUUID(), consumo: { valor: "99999", unidade: "unidade antiga", escala: 6 }, fracaoBiodiesel: "legado inválido" } };
   const residuosSolidos = [{ id: randomUUID(), natureza: "APLICADO_AO_SOLO", tipoResiduo: "Registro antigo", versaoReferencia: "antiga", quantidade: { valor: "99999", unidade: "unidade antiga", escala: 6 } }];
   const headers = { Authorization: `Bearer ${token}` };
+  const bloqueado = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
+    documento: { ...ciclo.documento, operacoes }, sessaoEdicao: randomUUID(), ...cmd(1) } });
+  expect(bloqueado.status()).toBe(400);
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: {
-    documento: { ...ciclo.documento, schemaVersao: 11, culturaCodigo: "maize", operacoes, residuosSolidos }, sessaoEdicao: randomUUID(), ...cmd(1) } });
+    documento: { ...ciclo.documento, schemaVersao: 11, culturaCodigo: "maize", residuosSolidos }, sessaoEdicao: randomUUID(), ...cmd(1) } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   const retomada = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/retomada`, { headers, data: { subsecao: secao, ...cmd(ciclo.pontoRetomada.versao) } });
   expect(retomada.ok(), await retomada.text()).toBeTruthy();
@@ -159,7 +162,7 @@ for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção con
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("article", { name: /Operações agrícolas|Resíduos declarados/ })).toHaveCount(0);
   const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
-  expect(atual.documento.operacoes).toMatchObject(operacoes);
+  expect(atual.documento.operacoes).toBeUndefined();
   expect(atual.documento.residuosSolidos).toMatchObject(residuosSolidos);
 });
 

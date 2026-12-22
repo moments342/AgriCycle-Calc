@@ -529,10 +529,25 @@
 .mt-entry .mt-product-fields > .mt-form-grid { grid-template-columns: minmax(0, 1fr); }
 .mt-product-label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
 .mt-entry .mt-product-selected { align-items: center; flex-wrap: wrap; }
+.mt-defensivo-fields > label:first-child { display: grid; gap: 6px; margin-bottom: 14px; }
+.mt-defensivo-fields > p { margin: 6px 0 12px; color: var(--mt-muted); font-size: 13px; }
+.mt-defensivo-picker { position: relative; min-width: 0; }
+.mt-app button.mt-defensivo-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; }
+.mt-defensivo-trigger svg { width: 18px; height: 18px; flex: none; }
+.mt-defensivo-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mt-defensivo-dropdown { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto; padding: 10px; border: 1px solid var(--mt-control-border); border-radius: 8px; background: var(--mt-surface); }
+.mt-app .mt-defensivo-busca { margin-bottom: 6px; }
+.mt-defensivo-options { margin: 8px 0; padding: 0; list-style: none; max-height: min(16rem, 34dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--mt-control-border) var(--mt-soft); }
+.mt-defensivo-options > li { cursor: pointer; display: flex; align-items: center; min-height: 44px; padding: 8px 10px; border-radius: 4px; overflow-wrap: anywhere; }
+.mt-defensivo-options > li:is(:hover, [data-ativo="true"], [aria-selected="true"]) { background: var(--mt-selection); color: var(--mt-dark); }
+.mt-defensivo-options > li[data-ativo="true"] { outline: 2px solid var(--mt-focus); outline-offset: -2px; }
+.mt-defensivo-vazio { margin: 10px 0; color: var(--mt-muted); }
+.mt-app button.mt-defensivo-manual { width: 100%; text-align: left; }
 
 @container cycle-content (max-width: 650px) {
   .mt-entry-status { display: none; }
   .mt-entry .mt-product-choice { grid-template-columns: minmax(0, 1fr); }
+  .mt-defensivo-options { max-height: min(13rem, 25dvh); }
 }
 @container cycle-content (max-width: 400px) {
   .mt-review-profile { grid-template-columns: minmax(0, 1fr); }

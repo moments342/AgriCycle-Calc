@@ -94,6 +94,11 @@ test("complementos reais de mineral manual, orgânico, vinhaça e defensivo pers
     const item = entrada(page, i + 1);
     await item.getByLabel('Tipo de entrada', { exact: true }).selectOption(tipo);
     if (i === 0) await item.getByRole('button', { name: 'Produto não encontrado · informar manualmente', exact: true }).click();
+    if (tipo === 'DEFENSIVO') {
+      await item.getByLabel('Classe do defensivo').selectOption('OUTRO');
+      await item.getByRole('button', { name: 'Selecionar defensivo' }).click();
+      await item.getByRole('button', { name: 'Informar produto manualmente' }).click();
+    }
     await item.getByLabel('Nome do produto', { exact: true }).fill(['Mistura 10–20–30', 'Esterco bovino', 'Vinhaça da usina', 'Defensivo do laudo'][i]);
     await item.getByLabel('Quantidade', { exact: true }).fill('100');
     if (i < 3) await abrirDetalheInsumo(item, 'Composição do produto');

@@ -56,6 +56,13 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
             }
             alvo.withObject("/origens").putNull(campos.get(0)).put(campos.get(1), "Registro preservado");
         }
+        if (operacoes) {
+            var versao = getOk(caso.caminho(), caso.token()).path("versao").asLong();
+            assertThat(putResponse(caso.caminho() + "/documento", caso.token(), Map.of("documento", documento,
+                    "versaoEsperada", versao, "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()))
+                    .getStatusCode().value()).isEqualTo(400);
+            inserirLegado(caso, documento);
+        }
         salvo = salvar(caso, documento);
         for (String campo : campos) assertThat((agricola ? salvo.path("documento") : salvo.at("/documento/contextoAmbiental")).path(campo)).isEqualTo(alvo.path(campo));
         var consulta = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
@@ -72,6 +79,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         var documentoIndependente = completo(independente);
         var alvoIndependente = agricola ? documentoIndependente : (ObjectNode) documentoIndependente.path("contextoAmbiental");
         for (String campo : campos) alvoIndependente.set(campo, alvo.path(campo).deepCopy());
+        if (operacoes) inserirLegado(independente, documentoIndependente);
         concluir(independente, salvar(independente, documentoIndependente));
         var loteIndependente = getOk(independente.caminho() + "/resultados", independente.token()).get(0);
         assertThat(loteIndependente.path("declaracoesAmbientais")).isEmpty();
@@ -232,6 +240,14 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         assertThat(motor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
+    private void inserirLegado(Caso caso, ObjectNode documento) {
+        var id = UUID.fromString(caso.ciclo().path("id").asText());
+        assertThat(banco.update("""
+                update documentos_ciclo set documento = ? where ciclo_id = ?
+                and versao = (select documento_versao from ciclos where id = ?)
+                """, documento.toString(), id, id)).isEqualTo(1);
+    }
+
     private JsonNode salvar(Caso caso, ObjectNode documento) throws Exception {
         var atual = getOk(caso.caminho(), caso.token());
         return putOk(caso.caminho() + "/documento", caso.token(), Map.of("documento", documento, "versaoEsperada", atual.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));

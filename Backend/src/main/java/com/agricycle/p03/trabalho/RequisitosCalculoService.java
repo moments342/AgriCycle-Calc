@@ -49,7 +49,7 @@ public class RequisitosCalculoService {
         boolean legado = schema < 10;
         var leituraAtual = leitura.paraOrientacao(id, salvo.estado(), salvo.documento(), revisao);
         List<Calculo> calculos = new ArrayList<>();
-        var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class) : null;
+        var documento = !historico && !legado ? json.convertValue(salvo.documento(), DocumentoAgricola.class).paraCalculo() : null;
         var familia = documento == null ? Map.<MotorCiclo, RequisitosNitrogenioCiclo.Avaliacao>of() : nitrogenio.avaliar(documento, revisao, leituraAtual.situacoes(), leituraAtual.avaliacoes());
         var familiaCarbono = documento == null ? Map.<MotorCiclo, RequisitosCarbonoCiclo.Avaliacao>of() : carbono.avaliar(documento, revisao);
         var requisitosFosforoMetais = documento == null ? Map.<MotorCiclo, RequisitosFosforoMetaisCiclo.Avaliacao>of() : fosforoMetais.avaliar(documento, revisao);
