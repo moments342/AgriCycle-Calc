@@ -97,6 +97,15 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
   ] : [];
   const encontrados = opcoesMinerais.filter(p => normalizar(`${p.rotulo} ${p.nome}`).includes(normalizar(busca)));
   function escolher(produto: string, acionador: HTMLElement, escolhida?: ProdutoIcv) {
+    if (mineral && escolhida && produto === item.produto && (!item.referenciaIcv || item.referenciaIcv === escolhida.codigo)) {
+      const grupo = !item.mineral?.grupo && escolhida.grupoMineral;
+      if (!item.referenciaIcv || grupo) {
+        alterar({ ...item, referenciaIcv: escolhida.codigo, mineral: grupo ? { ...item.mineral, grupo } : item.mineral });
+      }
+      focoPendente.current = "quantidade";
+      setEscolhendo(false);
+      return;
+    }
     if (produto === item.produto && escolhida?.codigo === item.referenciaIcv) {
       focoQuantidade()?.focus(); setEscolhendo(false); return;
     }
@@ -107,9 +116,6 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       mineral: escolhida?.grupoMineral ? { grupo: escolhida.grupoMineral } : undefined,
       co2Fossil: escolhida?.co2 ? { tipo: escolhida.co2, fonte: `${fonteIcv(escolhida)} · BR - Calc!E191:E192` } : undefined,
       classeDefensivo: escolhida?.classe ?? (buscaDefensivo ? classe : undefined) };
-    if (produto === item.produto && !item.referenciaIcv && escolhida && mineral) {
-      alterar({ ...item, referenciaIcv: escolhida.codigo }); focoPendente.current = "quantidade"; setEscolhendo(false); return;
-    }
     if (item.produto || item.mineral || item.esterco || item.vinhaca || item.co2Fossil || item.metais || item.pestLci) solicitarTroca(proxima, acionador);
     else { focoPendente.current = "quantidade"; alterar(proxima); setEscolhendo(false); setManual(false); }
   }
@@ -162,7 +168,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       </div></fieldset>
       <details open={!tipoSelecionado || undefined}><summary>Outros tipos de insumo</summary>{seletorTipo}</details>
     </div> : <div className="mt-product-type">{seletorTipo}</div>}
-    <div className="mt-product-fields">{agua ? seletorIcv : item.tipo === "CORRETIVO" ? <>
+    <div className="mt-product-fields">{agua ? seletorIcv : item.tipo === "CORRETIVO" ?
       <div className="mt-form-grid">
         {tiposSugeridos && seletorIcv}
         <label>Nome do produto<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240} value={item.produto} onChange={e => alterar({ ...item, produto: e.target.value })} /></label>
@@ -171,8 +177,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
         </SelectAgricola></label>
         {!tiposSugeridos && seletorIcv}
       </div>
-      {item.co2Fossil?.fonte && <details><summary>Origem registrada</summary><p>{item.co2Fossil.fonte}</p></details>}
-    </> : buscaDefensivo ? <div className="mt-defensivo-fields">
+    : buscaDefensivo ? <div className="mt-defensivo-fields">
       {campoClasse}
       {mostrarManual ? <>
         <label>Nome do produto<InputAgricola ref={manualRef} data-requisito-campo="produto" maxLength={240}

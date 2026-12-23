@@ -67,10 +67,7 @@
 .mt-app .mt-cycle-row-discard:hover { background: var(--mt-error-surface); color: var(--mt-error-text); }
 .mt-inventory-cycle-pending { margin-top: 6px; color: var(--mt-muted); font-size: 12px; }
 .mt-inventory-cycle-pending > summary { cursor: pointer; padding-block: 6px; }
-.mt-inventory-review { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 25px; }
-.mt-inventory-review > .mt-actions { flex-shrink: 0; justify-content: flex-end; }
-.mt-inventory-review strong { font-size: 12px; }
-.mt-app .mt-inventory-review p { margin: 4px 0 0; color: var(--mt-muted); font-size: 12px; }
+.mt-cycle-preview-action { display: flex; justify-content: flex-end; margin-top: 20px; }
 .mt-plot-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
 .mt-plot-card { min-width: 0; container-type: inline-size; border: 1px solid var(--mt-line); border-radius: 12px; padding: 16px; background: var(--mt-surface); }
 .mt-plot-card-content > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 12px; }
@@ -135,6 +132,5 @@
   .mt-inventory-content .mt-inventory-cycles article { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; }
   .mt-inventory-cycles .mt-inventory-cycle-mark { width: 36px; height: 36px; }
   .mt-inventory-cycles article > .mt-actions { grid-column: 2; justify-content: flex-start; max-width: none; }
-  .mt-inventory-review { flex-direction: column; align-items: stretch; }
   .mt-inventory-editing .mt-inventory-content { padding-inline: 12px; }
 }

@@ -83,7 +83,10 @@ test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, 
   const { token, inventario } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
   await page.goto("/");
-  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  await abrirInventarioPelaFazenda(page, "Safra territorial", "Visão geral");
+  await expect(page.getByText("Nenhum ciclo ativo")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Iniciar ciclo/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ver ciclos produtivos" }).click();
   const norte = page.getByRole("article", { name: "Norte", exact: true });
   const sul = page.getByRole("article", { name: "Sul", exact: true });
   await expect(norte.getByText("3,00 ha")).toBeVisible();
@@ -109,6 +112,15 @@ test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, 
   await expect(page.getByText(/Carbono efetivo: 0,48 fração/)).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await expect(norte.getByText("Rascunho · 4,20 t/ha")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("ciclos-produtivos.png"), fullPage: true });
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  const resumo = page.getByRole("region", { name: "Talhões do Inventário" });
+  await expect(resumo.getByRole("row").filter({ hasText: "Norte" })).toContainText("Milho");
+  await expect(resumo.getByText("Sem ciclo")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /Retomar Ciclo|Iniciar ciclo/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath("painel-talhoes.png"), fullPage: true });
+  await page.getByRole("button", { name: "Ver ciclos produtivos" }).click();
   await expect(sul.getByRole("button", { name: "Iniciar ciclo de verão", exact: true })).toBeVisible();
   await norte.getByRole("button", { name: "Iniciar ciclo de inverno", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ciclo de inverno Norte", exact: true })).toBeVisible();

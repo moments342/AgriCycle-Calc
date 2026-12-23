@@ -7,6 +7,7 @@ import { useMenuHorizontal } from "./useMenuHorizontal";
 import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
+import { VisaoGeralInventario } from "./VisaoGeralInventario";
 
 import { AtualizacaoContexto } from "./AtualizacaoContexto";
 import { GestaoRevisoes } from "./RevisoesInventario";
@@ -149,8 +150,10 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       <p><PhResumo contexto={contexto} soloTalhao={t.solo} /></p>
       <SoloNitrogenioResumo contexto={contexto} soloTalhao={t.solo} />
     </>}</div><span>{formatarDecimal(t.area)} ha</span></li>)}</ul></section>}
-    </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
-      onFinalizar={conferirFinalizacao} onEditorAberto={setEditorAberto} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
+    </div> : secao === "Visão geral" ? <VisaoGeralInventario key={`${revisao.id}:${revisao.versao}`} token={token} revisao={revisao}
+      onCiclos={() => void navegar("Ciclos produtivos")} onResultados={() => void navegar("Resultados")} onFinalizar={conferirFinalizacao} />
+      : <Ciclos key={`${revisao.id}:${revisao.versao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar}
+      onEditorAberto={setEditorAberto} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
       </div>
     </div>}
   </GestaoRevisoes>;

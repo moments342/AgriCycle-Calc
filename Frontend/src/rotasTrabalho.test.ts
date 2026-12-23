@@ -10,6 +10,8 @@ describe("endereços de Meu trabalho", () => {
     expect(lerRotaTrabalho(base).area).toBe("Visão geral");
     expect(enderecoTrabalho({ ...inventario, area: undefined })).toContain("area=geral");
     expect(lerRotaTrabalho(base + `?area=ciclos&ciclo=${id(5)}`).cicloId).toBe(id(5));
+    expect(lerRotaTrabalho(base + `?area=geral&ciclo=${id(5)}`)).toMatchObject({ area: "Ciclos produtivos", cicloId: id(5) });
+    expect(lerRotaTrabalho(base + "?area=geral&previa=1")).toMatchObject({ area: "Ciclos produtivos", previa: true });
   });
   it("reabre cadastro e edição de Talhão dentro da Fazenda correta", () => {
     for (const pagina of ["novo-talhao", "editar-talhao"] as const) {

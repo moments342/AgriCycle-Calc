@@ -30,6 +30,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByLabel("pH do solo", { exact: true }).fill("7,1");
   await expect(page.getByLabel("Fonte do pH", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
+  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Aplicações da safra");
   await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 1 });

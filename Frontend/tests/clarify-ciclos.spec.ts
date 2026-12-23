@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirAplicacao, abrirDetalheInsumo, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { Ciclo, RequisitosCalculo } from "../src/ciclosApi";
@@ -290,6 +290,30 @@ test("dados suficientes coexistem com erro de resultado e versões incompatívei
   await revisar(page);
   await expect(resumo(page).getByRole("alert")).toContainText("não corresponde às versões confirmadas");
   await expect(resumo(page).locator("[data-resumo-calculo]")).toHaveCount(0);
+});
+
+test("preenche e salva o grupo do fertilizante escolhido e libera a escolha para nitrato de potássio", async ({ page, request }) => {
+  const { ler } = await preparar(request, page);
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+  await abrirAplicacao(entrada);
+  await abrirDetalheInsumo(entrada, "Composição do produto");
+  const grupo = entrada.getByLabel("Grupo do fertilizante", { exact: true });
+  const salvo = async () => (await ler()).documento.etapas[0].entradas[0];
+  for (const [produto, codigo, esperado] of [
+    ["Fertilizante NPK", "ICV25-C320", "NPK_FERTILIZER"],
+    ["Ureia", "ICV25-C415", "UREA"],
+    ["Nitrato de potássio", "ICV25-C352", ""],
+  ]) {
+    await entrada.getByRole("button", { name: "Trocar produto" }).click();
+    await entrada.getByRole("button", { name: produto, exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar troca de produto" }).click();
+    await expect(grupo).toHaveValue(esperado);
+    await expect.poll(async () => (await salvo()).referenciaIcv).toBe(codigo);
+    expect((await salvo()).mineral?.grupo ?? "").toBe(esperado);
+  }
+  await grupo.selectOption("NK_FERTILIZER");
+  await expect.poll(async () => (await salvo()).mineral?.grupo).toBe("NK_FERTILIZER");
 });
 
 test("troca e remoção usam nomes humanos preservando identidade e nomes persistidos", async ({ page, request }, info) => {

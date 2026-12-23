@@ -45,6 +45,7 @@ async function abrir(page: Page) {
   await page.getByRole("button", { name: "Abrir projeto Análises", exact: true }).click();
   await page.getByRole("button", { name: "Abrir Fazenda Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Abrir inventário Safra Metais", exact: true }).click();
+  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
 }
 

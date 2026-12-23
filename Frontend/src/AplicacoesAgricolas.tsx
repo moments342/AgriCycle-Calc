@@ -63,9 +63,7 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
     <div className="mt-factor-heading"><h4>Classificação de CO₂ fóssil</h4><AjudaContextual sobre="Classificação de CO₂ fóssil">Identifica o tipo de produto usado no cálculo de CO₂ fóssil, como calcário ou ureia. Quando não houver classificação automática, selecione a opção correspondente à composição do produto; use “Não é fonte de CO₂ fóssil” apenas quando isso for confirmado. Registre cada aplicação uma única vez.</AjudaContextual></div>
     <div className="mt-form-grid">
       <EscolhaAgricola campo="co2Fossil.tipo" nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
-
     </div>
-    {classificacao?.fonte && <details><summary>Origem registrada</summary><p>{classificacao.fonte}</p></details>}
   </section>;
 }
 

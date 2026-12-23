@@ -43,13 +43,35 @@ describe("produto conforme o tipo de entrada", () => {
     tela.unmount();
   });
 
-  it("permite escolher ureia para fertilizante mineral", () => {
+  // Agrupamentos de Input Data em docs/pesquisa-planilha/amonia/amonia.md.
+  it.each([
+    [152, "AMMONIUM_NITRATE_AN"], [246, "AMMONIUM_NITRATE_AN"],
+    [163, "AMMONIUM_PHOSPHATE_AP"], [224, "AMMONIUM_PHOSPHATE_AP"], [266, "AMMONIUM_PHOSPHATE_AP"],
+    [174, "AMMONIUM_SULPHATE_AS"], [184, "ANHYDROUS_AMMONIA"], [194, "ANHYDROUS_AMMONIA"],
+    [204, "CALCIUM_AMMONIUM_NITRATE_CAN"], [214, "N_SOLUTIONS"], [278, "N_SOLUTIONS"], [288, "N_SOLUTIONS"],
+    [298, "NK_FERTILIZER"], [309, "NP_FERTILIZER"], [320, "NPK_FERTILIZER"],
+    [415, "UREA"], [425, "UREA"], [435, "UREA"], [445, "OTHER_STRAIGHT_COMPOUNDS"],
+    [352, undefined], [384, undefined], [332, undefined],
+  ] as const)("seleciona C%i e preenche apenas o grupo inequívoco do produto", (linha, grupo) => {
     const { tela, item } = montar("FERTILIZANTE_MINERAL");
-    const ureia = tela.root.findAllByType("button").find(botao => botao.children.includes("Ureia"));
-    expect(ureia).toBeDefined();
-    act(() => ureia!.props.onClick({ currentTarget: null }));
-    expect(item()).toMatchObject({ produto: "Urea", tipo: "FERTILIZANTE_MINERAL" });
+    const referencia = produtoIcv(`ICV25-C${linha}`)!;
+    const opcao = tela.root.findAllByType("button").find(b => b.children.includes(referencia.rotulo!));
+    act(() => opcao!.props.onClick({ currentTarget: null }));
+    expect(item()).toMatchObject({ produto: referencia.nome, referenciaIcv: referencia.codigo, tipo: "FERTILIZANTE_MINERAL" });
+    expect(item().mineral?.grupo).toBe(grupo);
     tela.unmount();
+  });
+
+  it.each([undefined, "ICV25-C415"])("ao selecionar novamente a ureia, completa o grupo vazio e preserva a densidade e a escolha manual (%s)", referenciaIcv => {
+    for (const grupo of ["", "N_SOLUTIONS"]) {
+      const { tela, item } = montar("FERTILIZANTE_MINERAL", "Urea", { referenciaIcv, mineral: { grupo, densidadeKgM3: "900" } });
+      for (const rotulo of ["Trocar produto", "Ureia"]) {
+        const botao = tela.root.findAllByType("button").find(b => b.children.includes(rotulo));
+        act(() => botao!.props.onClick({ currentTarget: null }));
+      }
+      expect(item()).toMatchObject({ referenciaIcv: "ICV25-C415", mineral: { grupo: grupo || "UREA", densidadeKgM3: "900" } });
+      tela.unmount();
+    }
   });
 
   it("seleciona mineral da ICVCalc mesmo sem composição congelada na Revisão", () => {
@@ -59,6 +81,15 @@ describe("produto conforme o tipo de entrada", () => {
     act(() => opcao!.props.onClick({ currentTarget: null }));
     expect(item()).toMatchObject({ produto: "Magnesium Thermophosphate", referenciaIcv: "ICV25-C256" });
     expect(item().mineral?.composicaoManual).toBeUndefined();
+    tela.unmount();
+  });
+
+  it("preserva a origem da cal do catálogo sem exibir a referência da planilha", () => {
+    const { tela, item } = montar("CORRETIVO");
+    const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
+    act(() => seletor!.props.onChange({ target: { value: "ICV25-C99" }, currentTarget: null }));
+    expect(item().co2Fossil?.fonte).toContain("Input Data!C99 · BR - Calc!E191:E192");
+    expect(JSON.stringify(tela.toJSON())).not.toMatch(/Origem registrada|Input Data!C99|BR - Calc!E191:E192/);
     tela.unmount();
   });
 
@@ -186,7 +217,7 @@ describe("produto conforme o tipo de entrada", () => {
   it("reconhece o calcário salvo sem regravar dados nem perder sua fonte", () => {
     const { tela, item } = montar("CORRETIVO", "Calcário dolomítico", { co2Fossil: { tipo: "CALCARIO_DOLOMITICO", fonte: "Laudo de calagem" } });
     expect(tela.root.findAllByType("select")[1].props.value).toBe("CALCARIO_DOLOMITICO");
-    expect(JSON.stringify(tela.toJSON())).toContain("Laudo de calagem");
+    expect(JSON.stringify(tela.toJSON())).not.toContain("Laudo de calagem");
     expect(item().co2Fossil).toEqual({ tipo: "CALCARIO_DOLOMITICO", fonte: "Laudo de calagem" });
     tela.unmount();
   });

@@ -66,7 +66,8 @@ test("cadastro, visão geral, culturas, edição e clima fixo", async ({ page, r
   await expect(page.getByRole("heading", { name: "Visão geral do Inventário", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Talhões do Inventário", exact: true })).toContainText("Norte");
   await page.screenshot({ path: info.outputPath("visao-geral.png"), fullPage: true });
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Ver ciclos produtivos", exact: true }).click();
+  await page.getByRole("button", { name: "Iniciar ciclo de verão", exact: true }).click();
   await expect(page.getByLabel("Cultura", { exact: true })).toBeVisible();
   const opcoes = await page.getByLabel("Cultura", { exact: true }).locator("option").allTextContents();
   expect(opcoes.slice(1, 4)).toEqual(["Soja", "Milho", "Sorgo"]);

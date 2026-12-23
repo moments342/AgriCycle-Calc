@@ -47,7 +47,7 @@ test("variante B apresenta o Inventário vazio e navega sem alterar o documento"
   });
   expect(info.project.name === "desktop" ? geometria.lateral : geometria.acima).toBeTruthy();
   await page.screenshot({ path: info.outputPath("inventario-vazio.png"), fullPage: true });
-  for (const [nome, titulo] of [["Visão geral", "Visão geral do Inventário"], ["Escopo e contexto", "Preparação salva"], ["Resultados", "Prévia da Revisão"], ["Exportações", "Preparação das entregas"]]) {
+  for (const [nome, titulo] of [["Visão geral", "Visão geral do Inventário"], ["Escopo e contexto", "Preparação salva"], ["Resultados", "Prévia da Revisão"], ["Exportações", "Centro de exportações"]]) {
     await navegacao.getByRole("button", { name: nome, exact: true }).click();
     await expect(page.getByRole("heading", { name: titulo, exact: true })).toBeVisible();
   }

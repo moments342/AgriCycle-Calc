@@ -1,7 +1,7 @@
 import type { Page, Locator } from "@playwright/test";
 
-/** Inventários agora são acessados pelo Projeto e pela Fazenda, sem listagem duplicada no início. */
-export async function abrirInventarioPelaFazenda(page: Page, nome: string) {
+/** Os fluxos de preenchimento entram em Ciclos produtivos após abrir o painel inicial. */
+export async function abrirInventarioPelaFazenda(page: Page, nome: string, destino: "Ciclos produtivos" | "Visão geral" = "Ciclos produtivos") {
   const inicio = () => page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meus projetos", exact: true }).click();
   await inicio();
   await page.locator(".mt-project").first().waitFor();
@@ -18,7 +18,11 @@ export async function abrirInventarioPelaFazenda(page: Page, nome: string) {
       await page.locator(".mt-farm button[aria-label^='Abrir Fazenda']").nth(fazenda).click();
       await page.getByRole("region", { name: "Inventários", exact: true }).waitFor();
       const abrir = page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true });
-      if (await abrir.count()) { await abrir.click(); return; }
+      if (await abrir.count()) {
+        await abrir.click();
+        if (destino === "Ciclos produtivos") await page.getByRole("button", { name: destino, exact: true }).click();
+        return;
+      }
       await inicio(); await page.locator(".mt-project").nth(projeto).click();
     }
     await inicio();

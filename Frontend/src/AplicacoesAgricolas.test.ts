@@ -21,6 +21,14 @@ describe("aplicação agrícola compartilhada", () => {
     expect(html).toContain("Laudo de nitrogênio total");
   });
 
+  it("exibe a classificação do fertilizante mineral sem mostrar a origem registrada", () => {
+    const item: EntradaAgricola = { id: "entrada-ureia", produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: { valor: "100", unidade: "kg/ha", escala: 6 },
+      co2Fossil: { tipo: "UREIA", fonte: "ICVCalc · BR - Calc!E191:E192" } };
+    const html = renderToStaticMarkup(createElement(AplicacaoAgricola, { item, contexto, alterar: () => undefined }));
+    expect(html).toContain("Fonte de CO₂ fóssil da aplicação");
+    expect(html).not.toMatch(/Origem registrada|BR - Calc!E191:E192/);
+  });
+
   it("não repete a classificação de calcário abaixo da escolha do produto", () => {
     const item: EntradaAgricola = { id: "entrada-calcario", produto: "Calcário dolomítico", tipo: "CORRETIVO", declaracao: "INFORMADO", quantidade: { valor: "100", unidade: "kg/ha", escala: 6 },
       co2Fossil: { tipo: "CALCARIO_DOLOMITICO", fonte: "Laudo de calagem" } };

@@ -147,9 +147,6 @@
   .mt-product-selected { flex-wrap: wrap; }
   .mt-cycle-navigation > span { flex-basis: 100%; }
 }
-.mt-inventory-overview { display: flex; flex-wrap: wrap; gap: 36px; padding: 20px 0; border-block: 1px solid var(--mt-line); }
-.mt-inventory-overview dt { color: var(--mt-muted); }
-.mt-inventory-overview dd { margin: 8px 0 0; font-size: 28px; }
 .mt-cycle-completed { margin: 24px 0; padding: 24px; background: var(--mt-selection); border-left: 4px solid var(--mt-green); }
 .mt-app .mt-revisions { padding: 12px 0; margin: 0; border-radius: 0; background: transparent; }
 .mt-app .mt-revisions > .mt-section-head { margin: 0 0 8px; }

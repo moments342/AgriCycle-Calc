@@ -38,10 +38,13 @@ export function lerRotaTrabalho(hash: string): RotaTrabalho {
   if (partes.length !== 6 || partes[4] !== "inventarios" || !idValido(partes[5])) return { pagina: "inicio" };
   const area = Object.entries(areasDoInventario).find(([id]) => id === parametros.get("area"))?.[1] ?? "Visão geral";
   const cicloId = ["Ciclos produtivos", "Visão geral"].includes(area) ? idValido(parametros.get("ciclo")) : undefined;
-  return { pagina: "inventario", projetoId, fazendaId, inventarioId: partes[5], revisaoId: idValido(parametros.get("revisao")), area,
+  const previa = !cicloId && ["Ciclos produtivos", "Visão geral"].includes(area) && parametros.get("previa") === "1" ? true : undefined;
+  // Links antigos da Visão geral também abriam o editor e a prévia dos ciclos.
+  return { pagina: "inventario", projetoId, fazendaId, inventarioId: partes[5], revisaoId: idValido(parametros.get("revisao")),
+    area: cicloId || previa ? "Ciclos produtivos" : area,
     cicloId, secao: cicloId ? secaoCicloValida(parametros.get("secao")) : undefined,
     consulta: cicloId && parametros.get("consulta") === "calculos" ? true : undefined,
-    previa: !cicloId && ["Ciclos produtivos", "Visão geral"].includes(area) && parametros.get("previa") === "1" ? true : undefined };
+    previa };
 }
 
 export function enderecoTrabalho(rota: RotaTrabalho): string {

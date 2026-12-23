@@ -70,9 +70,8 @@ const manejos = [["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa
 const grupoSecao = (secao: string, comTalhoes = false) => secao === "PRODUCAO" ? "CULTURA"
   : secao.startsWith("PARAMETROS") || (comTalhoes && secao === "QUEIMA") ? "PARAMETROS"
     : secao.startsWith("ETAPA") || secao === "QUEIMA" ? "ETAPAS" : secao;
-export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, onEditorAberto, onFinalizar }: {
-  onFinalizar?: () => void;
-  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
+export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, onContexto, onEditorAberto }: {
+  token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
   const [modelos, setModelos] = useState<ModelosSafra>({});
@@ -89,15 +88,6 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   const comTalhoes = inventario.revisao.modoTerritorial === "COM_TALHOES";
   const talhoes = inventario.revisao.contexto.talhoes;
   const ciclosAvulsos = comTalhoes ? lista.filter(ciclo => !ciclo.documento.safra || !talhoes.some(talhao => talhao.id === ciclo.documento.talhaoIds[0])) : lista;
-  const emPreenchimento = lista.filter(c => c.estado === "RASCUNHO").length;
-  const concluidos = lista.filter(c => c.estado === "CONCLUIDO").length;
-  const ciclosConcluidos = concluidos > 0 && emPreenchimento === 0;
-  const emRascunho = inventario.revisao.estado === "RASCUNHO";
-  const indicadores = visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview">
-    <div><dt>Em preenchimento</dt><dd>{emPreenchimento}</dd></div>
-    <div><dt>Concluídos</dt><dd>{concluidos}</dd></div>
-    <div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div>
-  </dl>;
   const editorAberto = !!ativo && !previa;
   useEffect(() => { onEditorAberto?.(editorAberto); return () => onEditorAberto?.(false); }, [editorAberto, onEditorAberto]);
   async function carregar() {
@@ -161,11 +151,9 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
     guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => setPrevia(false)} onConcluido={() => { setConcluido(ativo); setPrevia(true); }} />;
   if (rota.cicloId) return <section className="mt-section">{erroAbertura ? <div role="alert" className="mt-error"><p>{erroAbertura}</p><button onClick={() => setTentativaAbertura(v => v + 1)}>Tentar abrir Ciclo novamente</button></div> : <p role="status">Abrindo Ciclo…</p>}<button onClick={() => setPrevia(false)}>Voltar aos Ciclos</button></section>;
-  return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>{visaoGeral ? "Visão geral do Inventário" : "Ciclos produtivos"}</h2><p>{comTalhoes ? "Acompanhe os ciclos de verão e inverno de cada Talhão." : "Uma cultura, um período, um Ciclo."}</p></div>
+  return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>{comTalhoes ? "Acompanhe os ciclos de verão e inverno de cada Talhão." : "Uma cultura, um período, um Ciclo."}</p></div>
     {!comTalhoes && !somenteLeitura && <button className="mt-primary mt-inventory-inline-action" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}><IconeInventario nome="plus" />Iniciar Ciclo</button>}</div>
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar Ciclos</button></div>}
-    {!comTalhoes && indicadores}
-    {visaoGeral && !comTalhoes && <section aria-label="Talhões do Inventário"><h3>Talhões do Inventário</h3><p>Preenchimento para toda a área produtiva, sem divisão por Talhão.</p></section>}
     {comTalhoes && !carregando && !erro && <section aria-label="Talhões do Inventário">
       {talhoes.length ? <div className="mt-plot-cards">{talhoes.map(talhao => <article className="mt-plot-card" key={talhao.id} aria-label={talhao.nome}><div className="mt-plot-card-content">
         <header><h3>{talhao.nome}</h3><span>{formatarDecimal(talhao.area)} ha</span></header>
@@ -189,7 +177,6 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
     {oferta && !somenteLeitura && <DialogoReutilizarSafra origem={oferta.origem.documento} destino={oferta.destino}
       estacao={oferta.safra.estacao} ocupado={ocupado} onFechar={() => setOferta(null)}
       onEscolher={reutilizar => void iniciar({ ...oferta.safra, escolhaSafra: { cicloId: oferta.origem.id, reutilizar } })} />}
-    {comTalhoes && indicadores}
     {comTalhoes && ciclosAvulsos.length > 0 && !carregando && !erro && <h3 className="mt-previous-cycles">Ciclos anteriores</h3>}
     {carregando ? <p role="status">Carregando Ciclos…</p> : !comTalhoes && !lista.length && !erro ? <div className="mt-inventory-empty-table">
       <div className="mt-inventory-table-labels" aria-hidden="true"><span>Cultura e Ciclo</span><span>Período</span><span>Situação</span></div>
@@ -204,23 +191,8 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       </div>
       <div className="mt-actions mt-cycle-row-actions"><button className="mt-cycle-row-open" disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}><span>{!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar" : "Consultar Ciclo"}</span><IconeInventario nome="arrow" /></button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
-    {!carregando && !erro && <div className="mt-inventory-review">
-      <div>
-        {!emRascunho ? <>
-          <strong>Revisão {inventario.revisao.numero} · {inventario.revisao.estado === "FINALIZADA" ? "Finalizada" : "Descartada"}</strong>
-          <p>Os dados e o histórico desta Revisão estão preservados.</p>
-        </> : ciclosConcluidos ? <>
-          <strong>Todos os ciclos ativos foram concluídos</strong>
-          <p>{onFinalizar ? "Confira a revisão e finalize o inventário para liberar as exportações." : "A revisão aguarda finalização."}</p>
-        </> : <>
-          <strong>Revisão em preenchimento</strong>
-          <p>Conclua os Ciclos antes de finalizar o Inventário.</p>
-        </>}
-      </div>
-      <div className="mt-actions">
-        <button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button>
-        {ciclosConcluidos && onFinalizar && <button className="mt-primary mt-inventory-inline-action" aria-haspopup="dialog" disabled={ocupado} onClick={onFinalizar}>Finalizar inventário</button>}
-      </div>
+    {!carregando && !erro && lista.some(c => c.estado !== "DESCARTADO") && <div className="mt-cycle-preview-action">
+      <button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button>
     </div>}
   </section>;
 }

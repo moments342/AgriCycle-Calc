@@ -228,6 +228,23 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
   expect((await ler()).documento.etapas[0].entradas[0].quantidade.valor).toBe("200");
 });
 
+test("a visão geral mantém os ciclos visíveis se a conferência falhar e permite tentar de novo", async ({ page, request }) => {
+  const f = await preparar(request);
+  await concluir(request, f.token, f.inventario.revisao.id);
+  await entrar(page, f.email);
+  await expect(botao(page, "Reabrir Ciclo 1")).toBeVisible();
+  await page.route("**/prontidao", route => route.abort());
+  await botao(page, "Visão geral").click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível conferir as pendências");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 de 1 ciclos ativos");
+  await expect(page.getByRole("row").filter({ hasText: "Milho anual" })).toBeVisible();
+  await page.unroute("**/prontidao");
+  await botao(page, "Atualizar visão geral").click();
+  await expect(page.getByText("Finalize a revisão para liberar as exportações em PDF e ICV.")).toBeVisible();
+  await botao(page, "Ver prévia").click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+});
+
 test("a visão geral oferece a finalização quando todos os ciclos ativos estão concluídos", async ({ page, request }, info) => {
   const f = await preparar(request);
   await concluir(request, f.token, f.inventario.revisao.id);
@@ -235,17 +252,28 @@ test("a visão geral oferece a finalização quando todos os ciclos ativos estã
   await entrar(page, f.email);
   await botao(page, "Visão geral").click();
   const finalizar = botao(page, "Finalizar inventário");
-  const orientacao = page.getByText("Conclua os Ciclos antes de finalizar o Inventário.", { exact: true });
+  const orientacao = page.getByText("Falta concluir 1 ciclo", { exact: true });
   await expect(orientacao).toBeVisible();
+  const progresso = page.getByRole("progressbar", { name: "Ciclos ativos concluídos" });
+  await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 2 ciclos ativos");
+  await expect(botao(page, "Descartar Ciclo 2")).toHaveCount(0);
   await expect(finalizar).toHaveCount(0);
+  await page.getByText(/pendências? para finalizar/).click();
+  await expect(page.getByText("Concluir os ciclos em preenchimento.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("pendencias.png"), fullPage: true });
+  await botao(page, "Ver ciclos produtivos").click();
+  await expect(progresso).toHaveCount(0);
   await botao(page, "Descartar Ciclo 2").click();
   await botao(page, "Confirmar descarte").click();
+  await expect(botao(page, "Restaurar Ciclo 2")).toBeVisible();
+  await botao(page, "Visão geral").click();
+  await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 1 ciclos ativos");
   await expect(page.getByText("Todos os ciclos ativos foram concluídos")).toBeVisible();
   await expect(orientacao).toHaveCount(0);
   await expect(botao(page, "Ver prévia")).toBeVisible();
   await expect(finalizar).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.locator(".mt-inventory-review").screenshot({ path: info.outputPath("finalizar-inventario.png") });
+  await page.screenshot({ path: info.outputPath("finalizar-inventario.png"), fullPage: true });
   await finalizar.click();
   await expect(page.getByRole("dialog", { name: "Finalizar inventário" })).toBeVisible();
   await botao(page, "Confirmar finalização").click();
@@ -338,7 +366,8 @@ test("sem oficial cria revisão vazia com novo período e preserva histórico", 
 });
 test("confere pendências, descarta e restaura o primeiro rascunho", async ({ page, request }, info) => {
   const f = await preparar(request); await entrar(page, f.email);
-  await expect(page.getByText("A primeira cultura começa aqui.")).toBeVisible();
+  await botao(page, "Visão geral").click();
+  await expect(page.getByText("Nenhum ciclo ativo")).toBeVisible();
   await expect(botao(page, "Finalizar inventário")).toHaveCount(0);
   await executarAcaoInventario(page, "Conferir finalização");
   await expect(page.getByRole("dialog")).toContainText("Ao menos um Ciclo ativo");

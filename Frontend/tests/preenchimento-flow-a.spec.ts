@@ -203,6 +203,7 @@ test("retoma a última etapa adicionada e abre a visão geral sem perder o rascu
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visão geral do Inventário", exact: true })).toBeVisible();
   await evidenciar(page, testInfo, "visao-geral");
+  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Nome da etapa", { exact: true })).toHaveValue("Adubação de plantio");
 });

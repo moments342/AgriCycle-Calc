@@ -146,6 +146,7 @@ async function cadastrar(page: Page, info: TestInfo) {
   await expect(botao(page, "Criar inventário")).toBeEnabled();
   await conferirTela(page, info, "inventario");
   await botao(page, "Criar inventário").click();
+  await botao(page, "Ver ciclos produtivos").click();
   await expect(page.getByRole("article", { name: "Oeste", exact: true })).toContainText("5,00 ha");
 }
 

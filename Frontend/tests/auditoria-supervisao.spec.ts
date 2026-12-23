@@ -18,6 +18,7 @@ async function abrirInventario(page: Page, f: Awaited<ReturnType<typeof preparar
   await botao(page, `Abrir projeto ${f.nomeProjeto}`).click();
   await botao(page, "Abrir Fazenda Fazenda dos insumos").click();
   await botao(page, `Abrir inventário ${f.inventario.nome}`).click();
+  await botao(page, "Ciclos produtivos").click();
 }
 
 test("responsável consulta histórico agrupado e cada salvamento preservado", { tag: "@homologacao" }, async ({ page, request }, info) => {
