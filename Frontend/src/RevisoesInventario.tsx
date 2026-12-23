@@ -15,7 +15,7 @@ const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemo
 export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado, children }: {
   token: string; item: Inventario; bloqueado: boolean; antesDeAbrir: () => Promise<boolean>;
   onSelecionar: (item: Inventario, resultados: boolean) => void; onAtualizado: (item: Inventario, resultados: boolean) => void;
-  children: (controles: { acoes: ReactNode; historico: ReactNode; descarte: ReactNode; erro: ReactNode; possuiAcoes: boolean }) => ReactNode;
+  children: (controles: { acoes: ReactNode; historico: ReactNode; descarte: ReactNode; erro: ReactNode; possuiAcoes: boolean; conferirFinalizacao?: () => void }) => ReactNode;
 }) {
   const [acao, setAcao] = useState<{ tipo: Acao; alvo: string } | null>(null);
   const [historico, setHistorico] = useState<Revisao[] | null>(null), [erro, setErro] = useState("");
@@ -31,8 +31,9 @@ export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecio
       setHistorico(null);
     } catch (e) { setErro(mensagem(e)); } finally { setOcupado(false); }
   }
+  const conferirFinalizacao = editavel ? () => void abrir("finalizar") : undefined;
   const acoes = <>
-      {editavel && <button className="mt-primary" onClick={() => void abrir("finalizar")}>Conferir finalização</button>}
+      {conferirFinalizacao && <button className="mt-primary" onClick={conferirFinalizacao}>Conferir finalização</button>}
       {item.revisaoOficialId && <button disabled={ocupado} onClick={() => void selecionar(item.revisaoOficialId!)}>Ver Resultado oficial</button>}
       {item.rascunhoAtivoId && item.revisao.id !== item.rascunhoAtivoId && <button disabled={ocupado} onClick={() => void selecionar(item.rascunhoAtivoId!)}>Retomar rascunho</button>}
       {!bloqueado && !item.rascunhoAtivoId && <button className="mt-primary" onClick={() => void abrir(item.revisaoOficialId ? "corrigir" : "novo")}>{item.revisaoOficialId ? "Corrigir inventário" : "Criar rascunho vazio"}</button>}
@@ -42,7 +43,7 @@ export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecio
       try { setHistorico(await revisoesApi.listar(token, item.id)); } catch (e) { setErro(mensagem(e)); } finally { setOcupado(false); }
     }}><IconeInventario nome="history" />Histórico de Revisões</button>;
   return <>
-    {children({ acoes, historico: botaoHistorico, descarte: editavel && <button className="mt-text" onClick={() => void abrir("descartar")}>Descartar rascunho</button>, erro: erro && !historico && <p role="alert" className="mt-error">{erro}</p>, possuiAcoes: editavel || !!item.revisaoOficialId || !!(item.rascunhoAtivoId && item.revisao.id !== item.rascunhoAtivoId) || !bloqueado && !item.rascunhoAtivoId })}
+    {children({ acoes, conferirFinalizacao, historico: botaoHistorico, descarte: editavel && <button className="mt-text" onClick={() => void abrir("descartar")}>Descartar rascunho</button>, erro: erro && !historico && <p role="alert" className="mt-error">{erro}</p>, possuiAcoes: editavel || !!item.revisaoOficialId || !!(item.rascunhoAtivoId && item.revisao.id !== item.rascunhoAtivoId) || !bloqueado && !item.rascunhoAtivoId })}
     {historico && <Dialogo titulo="Histórico de Revisões" ocupado={ocupado} onFechar={() => setHistorico(null)}>
       {erro && <p role="alert" className="mt-error">{erro}</p>}
       <ul className="mt-revision-history">{historico.map(r => <li key={r.id}>

@@ -228,6 +228,33 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
   expect((await ler()).documento.etapas[0].entradas[0].quantidade.valor).toBe("200");
 });
 
+test("a visão geral oferece a finalização quando todos os ciclos ativos estão concluídos", async ({ page, request }, info) => {
+  const f = await preparar(request);
+  await concluir(request, f.token, f.inventario.revisao.id);
+  await post(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}/ciclos`, { versaoEsperada: 4, chaveIdempotente: randomUUID() }, f.token);
+  await entrar(page, f.email);
+  await botao(page, "Visão geral").click();
+  const finalizar = botao(page, "Finalizar inventário");
+  const orientacao = page.getByText("Conclua os Ciclos antes de finalizar o Inventário.", { exact: true });
+  await expect(orientacao).toBeVisible();
+  await expect(finalizar).toHaveCount(0);
+  await botao(page, "Descartar Ciclo 2").click();
+  await botao(page, "Confirmar descarte").click();
+  await expect(page.getByText("Todos os ciclos ativos foram concluídos")).toBeVisible();
+  await expect(orientacao).toHaveCount(0);
+  await expect(botao(page, "Ver prévia")).toBeVisible();
+  await expect(finalizar).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.locator(".mt-inventory-review").screenshot({ path: info.outputPath("finalizar-inventario.png") });
+  await finalizar.click();
+  await expect(page.getByRole("dialog", { name: "Finalizar inventário" })).toBeVisible();
+  await botao(page, "Confirmar finalização").click();
+  await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
+  await botao(page, "Visão geral").click();
+  await expect(botao(page, "Consultar resultado finalizado")).toBeVisible();
+  await expect(finalizar).toHaveCount(0);
+});
+
 test("finaliza, preserva resultado oficial e retoma correção independente", async ({ page, request }, info) => {
   const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
   const caminhoPreparacao = `/api/trabalho/revisoes/${f.inventario.revisao.id}/preparacao-entrega`;
@@ -311,6 +338,8 @@ test("sem oficial cria revisão vazia com novo período e preserva histórico", 
 });
 test("confere pendências, descarta e restaura o primeiro rascunho", async ({ page, request }, info) => {
   const f = await preparar(request); await entrar(page, f.email);
+  await expect(page.getByText("A primeira cultura começa aqui.")).toBeVisible();
+  await expect(botao(page, "Finalizar inventário")).toHaveCount(0);
   await executarAcaoInventario(page, "Conferir finalização");
   await expect(page.getByRole("dialog")).toContainText("Ao menos um Ciclo ativo");
   await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeDisabled();

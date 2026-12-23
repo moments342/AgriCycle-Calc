@@ -70,7 +70,8 @@ const manejos = [["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa
 const grupoSecao = (secao: string, comTalhoes = false) => secao === "PRODUCAO" ? "CULTURA"
   : secao.startsWith("PARAMETROS") || (comTalhoes && secao === "QUEIMA") ? "PARAMETROS"
     : secao.startsWith("ETAPA") || secao === "QUEIMA" ? "ETAPAS" : secao;
-export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, onEditorAberto }: {
+export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoGeral = false, onContexto, onEditorAberto, onFinalizar }: {
+  onFinalizar?: () => void;
   token: string; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; visaoGeral?: boolean; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
@@ -88,9 +89,13 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
   const comTalhoes = inventario.revisao.modoTerritorial === "COM_TALHOES";
   const talhoes = inventario.revisao.contexto.talhoes;
   const ciclosAvulsos = comTalhoes ? lista.filter(ciclo => !ciclo.documento.safra || !talhoes.some(talhao => talhao.id === ciclo.documento.talhaoIds[0])) : lista;
+  const emPreenchimento = lista.filter(c => c.estado === "RASCUNHO").length;
+  const concluidos = lista.filter(c => c.estado === "CONCLUIDO").length;
+  const ciclosConcluidos = concluidos > 0 && emPreenchimento === 0;
+  const emRascunho = inventario.revisao.estado === "RASCUNHO";
   const indicadores = visaoGeral && !carregando && !erro && <dl className="mt-inventory-overview">
-    <div><dt>Em preenchimento</dt><dd>{lista.filter(c => c.estado === "RASCUNHO").length}</dd></div>
-    <div><dt>Concluídos</dt><dd>{lista.filter(c => c.estado === "CONCLUIDO").length}</dd></div>
+    <div><dt>Em preenchimento</dt><dd>{emPreenchimento}</dd></div>
+    <div><dt>Concluídos</dt><dd>{concluidos}</dd></div>
     <div><dt>Descartados</dt><dd>{lista.filter(c => c.estado === "DESCARTADO").length}</dd></div>
   </dl>;
   const editorAberto = !!ativo && !previa;
@@ -199,7 +204,24 @@ export function Ciclos({ token, inventario, somenteLeitura, guardarSaida, visaoG
       </div>
       <div className="mt-actions mt-cycle-row-actions"><button className="mt-cycle-row-open" disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}><span>{!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar" : "Consultar Ciclo"}</span><IconeInventario nome="arrow" /></button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
-    {!carregando && !erro && <div className="mt-inventory-review"><div><strong>{inventario.revisao.estado === "RASCUNHO" ? "Revisão em preenchimento" : `Revisão ${inventario.revisao.numero} · ${inventario.revisao.estado === "FINALIZADA" ? "Finalizada" : "Descartada"}`}</strong><p>{inventario.revisao.estado === "RASCUNHO" ? "Conclua os Ciclos antes de finalizar o Inventário." : "Os dados e o histórico desta Revisão estão preservados."}</p></div><button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button></div>}
+    {!carregando && !erro && <div className="mt-inventory-review">
+      <div>
+        {!emRascunho ? <>
+          <strong>Revisão {inventario.revisao.numero} · {inventario.revisao.estado === "FINALIZADA" ? "Finalizada" : "Descartada"}</strong>
+          <p>Os dados e o histórico desta Revisão estão preservados.</p>
+        </> : ciclosConcluidos ? <>
+          <strong>Todos os ciclos ativos foram concluídos</strong>
+          <p>{onFinalizar ? "Confira a revisão e finalize o inventário para liberar as exportações." : "A revisão aguarda finalização."}</p>
+        </> : <>
+          <strong>Revisão em preenchimento</strong>
+          <p>Conclua os Ciclos antes de finalizar o Inventário.</p>
+        </>}
+      </div>
+      <div className="mt-actions">
+        <button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button>
+        {ciclosConcluidos && onFinalizar && <button className="mt-primary mt-inventory-inline-action" aria-haspopup="dialog" disabled={ocupado} onClick={onFinalizar}>Finalizar inventário</button>}
+      </div>
+    </div>}
   </section>;
 }
 

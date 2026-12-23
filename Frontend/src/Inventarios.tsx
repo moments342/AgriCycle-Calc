@@ -110,7 +110,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   const estado = revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[revisao.estado];
   return <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
     onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }}>
-    {({ acoes, historico, descarte, erro, possuiAcoes }) => <div className={`mt-inventory-workspace${editorAberto ? " mt-inventory-editing" : ""}`}>
+    {({ acoes, conferirFinalizacao, historico, descarte, erro, possuiAcoes }) => <div className={`mt-inventory-workspace${editorAberto ? " mt-inventory-editing" : ""}`}>
       <details className={`mt-inventory-tools mt-inventory-sidebar${editorAberto ? " mt-inventory-tools-compact" : ""}`} open={!editorAberto}>
         <summary>Contexto e ações do Inventário <span>Revisão {revisao.numero}</span></summary>
         <div className="mt-inventory-sidebar-inner">
@@ -150,7 +150,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       <SoloNitrogenioResumo contexto={contexto} soloTalhao={t.solo} />
     </>}</div><span>{formatarDecimal(t.area)} ha</span></li>)}</ul></section>}
     </div> : <Ciclos key={`${revisao.id}:${revisao.versao}:${secao}`} token={token} inventario={item} somenteLeitura={somenteLeitura} guardarSaida={guardar} visaoGeral={secao === "Visão geral"}
-      onEditorAberto={setEditorAberto} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
+      onFinalizar={conferirFinalizacao} onEditorAberto={setEditorAberto} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
       </div>
     </div>}
   </GestaoRevisoes>;
