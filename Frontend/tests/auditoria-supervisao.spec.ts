@@ -42,6 +42,15 @@ test("responsável consulta histórico agrupado e cada salvamento preservado", {
   const busca = page.getByLabel("Buscar no histórico", { exact: true });
   await busca.fill("salvo automaticamente");
   await expect(page.locator(".mt-audit-event")).toHaveCount(2);
+  const grupo = page.locator(".mt-audit-event").filter({ hasText: "2 salvamentos na mesma sessão" });
+  await grupo.getByText("Contexto do evento", { exact: true }).click();
+  await expect(grupo.locator("time")).toHaveCount(2);
+  await expect(grupo.getByText("Primeiro valor", { exact: true })).toBeVisible();
+  await expect(grupo.getByText("Último valor", { exact: true })).toBeVisible();
+  const isolado = page.locator(".mt-audit-event").filter({ hasNotText: "2 salvamentos na mesma sessão" });
+  await isolado.getByText("Contexto do evento", { exact: true }).click();
+  await expect(isolado.getByText("Documento salvo", { exact: true })).toHaveCount(1);
+  await expect(isolado.getByText(/^(Primeiro|Último) valor$/)).toHaveCount(0);
   const individuais = page.getByLabel("Mostrar cada salvamento", { exact: true });
   await busca.press("Tab");
   await expect(individuais).toBeFocused();
@@ -97,7 +106,9 @@ test("Administrador supervisiona dados e auditoria sem comandos agrícolas", { t
   const consulta = page.locator(".mt-audit-event").filter({ hasText: "Ciclo consultado pelo Administrador" }).first();
   await consulta.getByText("Contexto do evento", { exact: true }).click();
   await expect(consulta.getByText(f.ciclo.id, { exact: true })).toBeVisible();
-  await expect(consulta).toContainText(`Versão ${antes.versao} → ${antes.versao}`);
+  await expect(consulta).toContainText(`Versão ${antes.versao}`);
+  await expect(consulta).not.toContainText("→");
+  await expect(consulta.getByText("Ciclo consultado pelo Administrador", { exact: true })).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("supervisao-administrativa.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   expect(mutacoes).toEqual([]);

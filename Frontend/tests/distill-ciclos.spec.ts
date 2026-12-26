@@ -77,7 +77,7 @@ for (const territorial of [false, true]) {
     await selecionarParametroAmbiental(page, "irrigacaoMmAno");
     await page.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
     await page.getByLabel("Fonte da irrigação", { exact: true }).fill("Registro fictício: sem irrigação");
-    await page.getByRole("button", { name: "Deixar para depois", exact: true }).click();
+    await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
     await expect(indice.getByRole("button", { name: "Resíduos e solo", exact: true })).toHaveAttribute("aria-current", "step");
     await expect.poll(async () => (await ler()).contextoAmbiental).toMatchObject({ profundidadeRaizM: medida("", "cm"), irrigacaoMmAno: medida("0", "mm/ano"), origens: { profundidadeRaizM: "Perfil de solo fictício" } });
     const response = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers });

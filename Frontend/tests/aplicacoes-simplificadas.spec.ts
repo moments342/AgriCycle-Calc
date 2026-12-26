@@ -54,7 +54,7 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token); await page.goto("/"); await abrir(page);
   const catalogada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await expect(catalogada.getByLabel("N (%)", { exact: true })).toHaveCount(0);
-  await catalogada.getByText("Composição do catálogo congelado", { exact: true }).click(); await expect(catalogada).toContainText("N 45%");
+  await catalogada.getByText("Composição do catálogo congelado", { exact: true }).click(); await expect(catalogada).toContainText("N 45,00%");
   for (const [entrada, nome] of [[1, "Composição do fertilizante"], [4, "Origem do esterco"]] as const) {
     const regiao = page.getByRole("region", { name: `Entrada ${entrada}`, exact: true });
     const ajuda = regiao.getByRole("button", { name: `Ajuda sobre ${nome}`, exact: true });

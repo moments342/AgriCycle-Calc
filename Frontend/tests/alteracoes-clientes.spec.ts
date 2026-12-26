@@ -41,7 +41,7 @@ test("cadastro, visão geral, culturas, edição e clima fixo", async ({ page, r
     await page.getByLabel(`Nome do Talhão ${indice}`, { exact: true }).fill(String(nome));
     await page.getByLabel(`Área do Talhão ${indice} (ha)`, { exact: true }).fill(String(area));
   }
-  await expect(page.getByRole("status")).toContainText("Soma das áreas dos Talhões: 0,3 ha");
+  await expect(page.getByRole("status")).toContainText("Soma das áreas dos Talhões: 0,30 ha");
   await page.screenshot({ path: info.outputPath("cadastro-fazenda.png"), fullPage: true });
   await page.getByRole("button", { name: "Cadastrar Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
@@ -51,14 +51,18 @@ test("cadastro, visão geral, culturas, edição e clima fixo", async ({ page, r
   await expect(page.getByRole("combobox", { name: /Condição climática/ })).toHaveCount(0);
   await expect(page.getByText("Ver fatores regionais PestLCI", { exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: "Por Talhão", exact: true }).check();
-  await page.getByRole("checkbox", { name: "Norte · 0,1 ha", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Norte · 0,10 ha", exact: true }).check();
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click();
   const argila = page.getByRole("region", { name: "Teor de argila da Revisão", exact: true });
   await argila.getByRole("checkbox", { name: "Personalizar teor de argila", exact: true }).check();
+  const resumoArgila = page.locator("#mt-contexto [data-requisito-campo=teorArgilaPercentual]");
+  await expect(resumoArgila).toContainText("Valor pendente");
   await argila.getByLabel("Teor de argila", { exact: true }).fill("40");
+  await expect(resumoArgila).toContainText("40,00% · Ajuste da Revisão");
   await expect(argila.getByRole("heading", { name: "Carbono orgânico do solo", exact: true })).toBeVisible();
   await expect(argila.getByText("Ajuste guardado de teor de argila", { exact: true })).toHaveCount(0);
   await argila.getByRole("button", { name: "Voltar ao valor default", exact: true }).click();
+  await expect(resumoArgila).toContainText("Referência regional");
   const resposta = page.waitForResponse(r => r.url().endsWith("/inventarios") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Criar inventário", exact: true }).click();
   const inv = await (await resposta).json();

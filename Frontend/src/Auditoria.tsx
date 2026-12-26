@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { trabalhoApi, type EventoAuditoria } from "./trabalhoApi";
+import { dataCivil, normalizarBusca } from "./formatacaoTrabalho";
 import { estadosCiclo, etapasAgricolas, tiposEntrada } from "./ciclosApi";
 import { estadosRevisao } from "./revisoesApi";
 import { gruposAmbientais, secaoAmbiental } from "./gruposAmbientais";
@@ -10,6 +11,7 @@ const acoes: Record<string, string> = {
   ATUALIZAR_CONTEXTO: "Contexto da Revisão atualizado", PERSONALIZAR_CONTEXTO: "Fatores do contexto personalizados", PONTO_RETOMADA: "Ponto de retomada salvo",
   RECEBER_FAZENDA: "Fazenda recebida no Projeto", SALVAR_METADADOS_ENTREGA: "Preparação da entrega salva", SALVAR_QUALIDADE_FLUXO: "Qualidade do fluxo salva",
   CRIAR_PROJETO: "Projeto criado", RENOMEAR_PROJETO: "Projeto renomeado", ARQUIVAR_PROJETO: "Projeto arquivado", DESARQUIVAR_PROJETO: "Projeto restaurado",
+  EDITAR_FAZENDA: "Fazenda alterada", CRIAR_TALHAO: "Talhão criado",
   CRIAR_FAZENDA: "Fazenda criada", ADICIONAR_FAZENDA: "Fazenda adicionada ao Projeto", REMOVER_FAZENDA: "Fazenda retirada do Projeto", MOVER_FAZENDA: "Fazenda movida",
   ARQUIVAR_FAZENDA: "Fazenda arquivada", DESARQUIVAR_FAZENDA: "Fazenda restaurada", EDITAR_TALHAO: "Talhão alterado", EXCLUIR_TALHAO: "Talhão excluído",
   CRIAR_INVENTARIO: "Inventário criado", ADICIONAR_INVENTARIO: "Inventário adicionado à Fazenda", ARQUIVAR_INVENTARIO: "Inventário arquivado", DESARQUIVAR_INVENTARIO: "Inventário restaurado",
@@ -30,9 +32,10 @@ const valores: Record<string, string> = { ...estadosCiclo, ...estadosRevisao, ..
   ATUAL: "Atual", PENDENTE: "Pendente", COM_ERRO: "Com erro", BLOQUEADO: "Bloqueado", DESATUALIZADO: "Desatualizado", DISPONIVEL: "Disponível",
   NAO_APLICAVEL: "Não aplicável", NAO_OCORREU: "Não ocorreu", APLICAVEL: "Aplicável", INFORMADO: "Informado", AUSENTE: "Não informado", NAO_INFORMADO: "Não informado",
   CONSOLIDADA: "Consolidada", DISTRIBUIDA: "Distribuída", COM_TALHOES: "Com Talhões", SEM_TALHOES: "Sem Talhões", VARIA_POR_TALHAO: "Varia por Talhão",
-  COOL: "Fria", TEMPERATE: "Temperada", WARM: "Quente", FINAL: "Final", FAZENDA: "Fazenda", CULTURA: "Cultura", TALHAO: "Talhão", CICLO: "Ciclo",
+  PDF: "PDF", ICV: "ICV", COOL: "Fria", TEMPERATE: "Temperada", WARM: "Quente", FINAL: "Final", FAZENDA: "Fazenda", CULTURA: "Cultura", TALHAO: "Talhão", CICLO: "Ciclo",
   CANONICO: "Canônico", WORKBOOK: "Compatível com a planilha", USUARIO: "Assistente técnico", ADMINISTRADOR: "Administrador", ATIVO: "Ativo", INATIVO: "Inativo",
-  MASSA_FRESCA: "Massa fresca", MASSA_SECA: "Massa seca", AMONIA: "Amônia", NITRATO: "Lixiviação de nitrato", NO2: "NO₂", N2O: "N₂O", BIOMASSA_QUEIMADA: "Queima de biomassa",
+  MASSA_FRESCA: "Massa fresca", MASSA_SECA: "Massa seca", AMONIA: "Amônia", NITRATO: "Lixiviação de nitrato", NITRATE_LEACHING: "Lixiviação de nitrato", N2O_AR: "N₂O",
+  PESTICIDAS_PESTLCI: "PestLCI", CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", NO2: "NO₂", N2O: "N₂O", BIOMASSA_QUEIMADA: "Queima de biomassa",
 };
 const camposComRotulos = new Set(["estado", "estadoAnterior", "estadoPosterior", "situacao", "tipo", "modo", "modoTerritorial", "papel", "status", "condicaoClimatica", "declaracao", "motor", "baseProducao", "escopo", "perfil"]);
 function secaoDeRetomada(valor: string) {
@@ -42,6 +45,13 @@ function secaoDeRetomada(valor: string) {
   const secoes: Record<string, string> = { CULTURA: "Perfil produtivo", PRODUCAO: "Perfil produtivo", ETAPAS: "Insumos agrícolas", QUEIMA: "Queima de biomassa",
     OPERACOES: "Operações e combustíveis (histórico)", RESIDUOS: "Resíduos sólidos (histórico)", PARAMETROS: "Parâmetros ambientais", CONCLUSAO: "Revisão e conclusão", "PARAMETROS:PASTEJO": "Pastejo (histórico)" };
   return secoes[valor] || "Seção preservada";
+}
+
+const tituloAcao = (acao: string) => acoes[acao] || acao.replace(/_/g, " ").toLocaleLowerCase("pt-BR") || "Evento registrado";
+
+function inicioDoGrupo(evento: EventoAuditoria) {
+  const { quantidadeVersoes, primeiroInstante } = evento.dados;
+  return evento.acao === "SALVAR_CICLO" && Number(quantidadeVersoes) > 1 && typeof primeiroInstante === "string" ? primeiroInstante : null;
 }
 
 function nomeDoEvento(evento: EventoAuditoria) {
@@ -64,11 +74,15 @@ export function Auditoria({ token, projetoId }: { token: string; projetoId: stri
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
   }, [token, projetoId, individuais, tentativa]);
-  const encontrados = eventos.filter(e => `${acoes[e.acao] || e.acao} ${e.atorNome} ${nomeDoEvento(e)} ${e.agregadoId}`.toLocaleLowerCase("pt-BR").includes(busca.toLocaleLowerCase("pt-BR")));
+  const filtro = normalizarBusca(busca);
+  const encontrados = filtro ? eventos.filter(e => {
+    const inicio = inicioDoGrupo(e);
+    return normalizarBusca([tituloAcao(e.acao), e.atorNome, nomeDoEvento(e), e.agregadoId, instanteUtc(e.instante), inicio && instanteUtc(inicio)].join(" ")).includes(filtro);
+  }) : eventos;
   return <section className="mt-audit" aria-label="Eventos do Projeto" aria-busy={carregando}>
     <p>Consulte quem alterou ou acessou os dados deste Projeto. Os horários são apresentados em UTC. As versões de cada salvamento permanecem preservadas.</p>
     <div className="mt-audit-toolbar">
-      <label className="mt-search">Buscar no histórico<input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ação, pessoa ou nome" /></label>
+      <label className="mt-search">Buscar no histórico<input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ação, pessoa, nome ou data" /></label>
       <label className="mt-audit-toggle"><input type="checkbox" checked={individuais} onChange={e => setIndividuais(e.target.checked)} />Mostrar cada salvamento</label>
       <button onClick={() => setTentativa(v => v + 1)} disabled={carregando}>Atualizar histórico</button>
     </div>
@@ -84,24 +98,34 @@ export function Auditoria({ token, projetoId }: { token: string; projetoId: stri
 
 function Evento({ evento }: { evento: EventoAuditoria }) {
   const dados = evento.dados;
+  const inicio = inicioDoGrupo(evento);
   const quantidade = Number(dados.quantidadeVersoes || 0);
   const nome = nomeDoEvento(evento);
+  // O agrupamento de um único salvamento traz o mesmo documento nas duas pontas.
+  const detalhes = evento.acao === "SALVAR_CICLO" && quantidade > 0
+    ? { sessaoEdicao: dados.sessaoEdicao, ...(quantidade === 1
+        ? { documento: dados.ultimoValor }
+        : { primeiroValor: dados.primeiroValor, ultimoValor: dados.ultimoValor }) }
+    : dados;
   return <article className="mt-audit-event">
-    <div className="mt-audit-heading"><h2>{acoes[evento.acao] || "Evento registrado"}</h2><time dateTime={evento.instante}>{instanteUtc(evento.instante)}</time></div>
+    <div className="mt-audit-heading"><h2>{tituloAcao(evento.acao)}</h2>
+      <span>{inicio && <><time dateTime={inicio}>{instanteUtc(inicio)}</time> a </>}<time dateTime={evento.instante}>{instanteUtc(evento.instante)}</time></span>
+    </div>
     {nome && <p className="mt-audit-name">{nome}</p>}
-    <p>{evento.atorNome} · Versão {evento.versaoAnterior} → {evento.versaoPosterior}</p>
-    {quantidade > 1 && <p>{quantidade} salvamentos na mesma sessão<br /><time dateTime={String(dados.primeiroInstante)}>{instanteUtc(String(dados.primeiroInstante))}</time> a <time dateTime={String(dados.ultimoInstante)}>{instanteUtc(String(dados.ultimoInstante))}</time></p>}
+    <p>{evento.atorNome} · Versão {evento.versaoAnterior}{evento.versaoAnterior !== evento.versaoPosterior && ` → ${evento.versaoPosterior}`}</p>
+    {quantidade > 1 && <p>{quantidade} salvamentos na mesma sessão</p>}
     <details><summary>Contexto do evento</summary>
-      <dl className="mt-audit-identifiers"><dt>Registro</dt><dd>{evento.id}</dd><dt>Alvo</dt><dd>{evento.agregadoId}</dd><dt>Ator</dt><dd>{evento.atorId}</dd><dt>Ação registrada</dt><dd>{acoes[evento.acao] || "Evento registrado"}</dd></dl>
-      {Object.keys(dados).length ? <Valores valor={dados} /> : <p>Consulta em somente leitura; nenhuma versão foi alterada.</p>}
+      <dl className="mt-audit-identifiers"><dt>Registro</dt><dd>{evento.id}</dd><dt>Alvo</dt><dd>{evento.agregadoId}</dd><dt>Usuário</dt><dd>{evento.atorId}</dd></dl>
+      {Object.keys(detalhes).length ? <Valores valor={detalhes} /> : <p>O evento não possui detalhes adicionais.</p>}
     </details>
   </article>;
 }
 
 function Valores({ valor, campo = "" }: { valor: unknown; campo?: string }) {
-  if (valor === null) return <span>Não informado</span>;
+  if (valor == null) return <span>Não informado</span>;
   if (typeof valor !== "object") {
     const texto = String(valor);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(texto) && campo.startsWith("data")) return <span>{dataCivil(texto)}</span>;
     const exibido = campo === "subsecao" ? secaoDeRetomada(texto) : camposComRotulos.has(campo) ? valores[texto] || texto.replace(/_/g, " ").toLocaleLowerCase("pt-BR") : texto || "Não informado";
     return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : exibido}</span>;
   }

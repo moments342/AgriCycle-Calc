@@ -6,9 +6,6 @@
 .mt-inventory-sidebar[open] { display: flex; flex-direction: column; }
 .mt-inventory-sidebar[open]::details-content { display: flex; flex: 1; }
 .mt-inventory-sidebar-inner { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 28px 18px 20px; }
-.mt-inventory-identity { padding: 0 12px 22px; margin-bottom: 17px; border-bottom: 1px solid #cbd8c7; overflow-wrap: anywhere; }
-.mt-inventory-identity strong { display: block; font: 400 19px/1.35 Georgia, serif; }
-.mt-inventory-identity span { display: block; margin-top: 5px; color: var(--mt-muted); font-size: 12px; }
 .mt-inventory-side-nav { display: grid; gap: 5px; }
 .mt-app .mt-inventory-side-nav button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 13px 12px; border: 0; background: transparent; text-align: left; font-weight: 500; font-size: 13px; }
 .mt-app .mt-inventory-side-nav button:hover { background: #f7faf5; }
@@ -94,7 +91,7 @@
 .mt-inventory-editing { display: block; }
 .mt-inventory-editing > .mt-inventory-sidebar { border: 0; border-bottom: 1px solid var(--mt-line); border-radius: 12px 12px 0 0; }
 .mt-inventory-editing .mt-inventory-sidebar-inner { padding: 12px; }
-.mt-inventory-editing .mt-inventory-identity, .mt-inventory-editing .mt-inventory-sidebar-foot { display: none; }
+.mt-inventory-editing .mt-inventory-sidebar-foot { display: none; }
 .mt-inventory-editing .mt-inventory-side-nav { display: flex; flex-wrap: wrap; }
 .mt-inventory-editing .mt-inventory-side-nav button { width: auto; }
 .mt-inventory-editing .mt-inventory-tools > summary { padding: 12px 24px; }
@@ -112,7 +109,7 @@
   .mt-inventory-workspace { display: block; }
   .mt-inventory-sidebar { border-right: 0; border-bottom: 1px solid #d6e1d2; border-radius: 12px 12px 0 0; }
   .mt-inventory-sidebar-inner { padding: 14px 18px; }
-  .mt-inventory-identity, .mt-inventory-sidebar-foot { display: none; }
+  .mt-inventory-sidebar-foot { display: none; }
   .mt-inventory-side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #9aae9f transparent; padding: 6px; }
   .mt-app .mt-inventory-side-nav button { width: auto; flex-shrink: 0; padding: 10px; white-space: nowrap; font-size: 12px; }
   .mt-inventory-side-nav svg { display: none; }

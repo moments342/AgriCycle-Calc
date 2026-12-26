@@ -124,12 +124,14 @@ test("gera dupla PDF e ICV, baixa arquivos reais e preserva histórico após rec
   await page.screenshot({ path: resolve(pasta, `exportacoes-${info.project.name}.png`), fullPage: true });
   await center.screenshot({ path: resolve(pasta, `exportacoes-painel-${info.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await expect(page.locator('#exportacao-escopo option[value="TALHAO"]')).toBeDisabled();
   await page.getByLabel("Escopo", { exact: true }).selectOption("CULTURA");
   await page.getByLabel("Cultura para exportar").selectOption("maize");
   await expect(page.getByLabel("Método de qualidade dos dados", { exact: true })).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Metodologia e referências", exact: true }).uncheck();
   await page.getByRole("button", { name: "Gerar exportação", exact: true }).click();
   await expect(page.getByRole("button", { name: "Baixar PDF da Revisão 1", exact: true })).toHaveCount(2);
+  await expect(page.locator(".mt-export-history li").first()).toContainText("Milho");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Centro de exportações", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Baixar ICV da Revisão 1", exact: true })).toHaveCount(2);
@@ -139,7 +141,7 @@ test("rascunho dispensa os formulários de preparação manual da exportação",
   const f = await preparar(request); await entrar(page, f.email);
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
   await expect(page.getByRole("button", { name: "Gerar exportação", exact: true })).toBeDisabled();
-  await expect(page.getByText("Finalize a Revisão após concluir os Ciclos.")).toBeVisible();
+  await expect(page.getByText("Finalize o Inventário para liberar as exportações desta Revisão.")).toBeVisible();
   await expect(page.getByLabel("Identificação do conjunto de dados", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Metadados do Inventário", exact: true })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Fluxo de referência", exact: true })).toHaveCount(0);
@@ -169,6 +171,7 @@ test("histórico preserva downloads e orienta gerar somente na Revisão oficial 
   await executarAcaoInventario(page, "Histórico de Revisões");
   await page.getByRole("button", { name: "Consultar Revisão 1", exact: true }).click();
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
+  await expect(page.locator(".mt-export-pending details")).toHaveCount(0);
   await expect(page.locator(".mt-export-pending > p")).toHaveText("Selecione a Revisão oficial atual do Inventário para gerar outra entrega. Os downloads históricos continuam disponíveis.");
   await expect(page.getByRole("button", { name: "Gerar exportação", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Baixar PDF da Revisão 1", exact: true })).toBeEnabled();

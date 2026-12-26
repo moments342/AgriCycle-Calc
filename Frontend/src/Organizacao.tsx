@@ -50,11 +50,12 @@ export function Arquivamento({ token, tipo, item, antesDeAbrir, onSalvo }: {
 function ArquivoForm({ token, tipo, item, onFechar, onSalvo }: { token: string; tipo: TipoCadastro; item: Cadastro; onFechar: () => void; onSalvo: () => void }) {
   const [atual, setAtual] = useState(item), [nome, setNome] = useState(item.nome);
   const [conflito, setConflito] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false);
   const comando = useComando();
   async function salvar(e: React.FormEvent) {
     e.preventDefault(); if (conflito) return;
-    setOcupado(true); setErro("");
+    setOcupado(true); setErro(""); setAviso("");
     try {
       await operacoesArquivamento[tipo].salvar(token, atual.id, comando({ arquivado: !atual.arquivado, novoNome: atual.arquivado ? nome : "", versaoEsperada: atual.versao }));
       onSalvo();
@@ -62,14 +63,20 @@ function ArquivoForm({ token, tipo, item, onFechar, onSalvo }: { token: string; 
   }
   return <Dialogo titulo={`${atual.arquivado ? "Desarquivar" : "Arquivar"} ${tipo}`} ocupado={ocupado} onFechar={onFechar}>
     <p>{atual.nome}</p>
-    <p>{atual.arquivado ? "O cadastro volta a permitir edição quando seus ancestrais e a conta responsável estão ativos." : "O cadastro e seu conteúdo ficam disponíveis para consulta. Você poderá desarquivá-lo depois."}</p>
+    <p>{atual.arquivado ? "Este cadastro voltará a ficar ativo. Os demais cadastros arquivados e as Revisões finalizadas continuarão somente para consulta." : "O cadastro e seu conteúdo ficarão disponíveis apenas para consulta. Você poderá desarquivá-lo depois."}</p>
     <form onSubmit={salvar}>
       {atual.arquivado && <label>Nome ao desarquivar<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} disabled={ocupado} /></label>}
+      {aviso && <p role="status">{aviso}</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);
-        try { setAtual(await operacoesArquivamento[tipo].carregar(token, atual.id)); setConflito(false); setErro("Cadastro recarregado. Confira o nome e confirme novamente."); }
+        try {
+          const salvo = await operacoesArquivamento[tipo].carregar(token, atual.id);
+          if (salvo.arquivado !== item.arquivado) { onSalvo(); return; }
+          setAtual(salvo); setConflito(false); setErro("");
+          setAviso("Cadastro recarregado. Confira o nome antes de confirmar.");
+        }
         catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
-      }}>Recarregar cadastro mantendo o nome</button></>}
+      }}>{atual.arquivado ? "Recarregar cadastro mantendo o nome" : "Recarregar cadastro"}</button></>}
       <div className="mt-actions"><button type="button" disabled={ocupado} onClick={onFechar}>Cancelar</button><button className="mt-primary" disabled={ocupado || conflito}>{ocupado ? "Salvando…" : atual.arquivado ? "Confirmar restauração" : "Confirmar arquivamento"}</button></div>
     </form>
   </Dialogo>;
@@ -83,6 +90,7 @@ export function MovimentacaoFazenda({ token, fazenda, projetos, onSalvo }: { tok
 function MoverForm({ token, fazenda, projetos, onFechar, onSalvo }: { token: string; fazenda: FazendaTrabalho; projetos: Projeto[]; onFechar: () => void; onSalvo: (item: FazendaTrabalho) => void }) {
   const [atual, setAtual] = useState(fazenda), [lista, setLista] = useState(projetos), [destino, setDestino] = useState("");
   const [conflito, setConflito] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false);
   const comando = useComando();
   const origem = lista.find(p => p.id === atual.projetoId);
@@ -91,17 +99,24 @@ function MoverForm({ token, fazenda, projetos, onFechar, onSalvo }: { token: str
     e.preventDefault(); if (conflito) return;
     const escolhido = opcoes.find(p => p.id === destino);
     if (!origem || !escolhido) { setErro("Selecione um Projeto disponível."); return; }
-    setOcupado(true); setErro("");
+    setOcupado(true); setErro(""); setAviso("");
     try { onSalvo(await trabalhoApi.moverFazenda(token, atual.id, comando({ projetoDestinoId: escolhido.id, versaoEsperada: atual.versao, versaoProjetoOrigem: origem.versao, versaoProjetoDestino: escolhido.versao }))); }
     catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); } finally { setOcupado(false); }
   }
   return <Dialogo titulo="Mover Fazenda" ocupado={ocupado} onFechar={onFechar}>
-    <p>{atual.nome} · Projeto atual: {origem?.nome}</p><p>Os Inventários e seu histórico acompanham a Fazenda. O responsável permanece o mesmo.</p>
+    <p>{atual.nome} · Projeto atual: {origem?.nome}</p><p>Os Talhões, Inventários e históricos acompanham a Fazenda. O responsável permanece o mesmo.</p>
     <form onSubmit={salvar}><label><span id="mt-destino-label">Projeto de destino</span><select aria-labelledby="mt-destino-label" value={destino} onChange={e => setDestino(e.target.value)} required disabled={ocupado}><option value="">Selecione o Projeto</option>{opcoes.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-      {!opcoes.length && <p>Crie outro Projeto ativo em Meus projetos para mover esta Fazenda.</p>}
+      {!opcoes.length && <p>Em Meus projetos, crie ou desarquive outro Projeto para receber esta Fazenda.</p>}
+      {aviso && <p role="status">{aviso}</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);
-        try { const [f, p] = await Promise.all([trabalhoApi.fazenda(token, atual.id), trabalhoApi.projetos(token)]); setAtual(f); setLista(p); setConflito(false); setErro("Cadastros recarregados. Confira o destino e confirme novamente."); }
+        try {
+          const [f, p] = await Promise.all([trabalhoApi.fazenda(token, atual.id), trabalhoApi.projetos(token)]);
+          if (f.projetoId === destino) { onSalvo(f); return; }
+          setAtual(f); setLista(p); setConflito(false); setErro("");
+          if (!p.some(item => item.id === destino && !item.bloqueadoParaEdicao)) setDestino("");
+          setAviso("Cadastros recarregados. Confira o Projeto de destino antes de confirmar.");
+        }
         catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
       }}>Recarregar Fazenda e Projetos</button></>}
       <div className="mt-actions"><button type="button" disabled={ocupado} onClick={onFechar}>Cancelar</button><button className="mt-primary" disabled={ocupado || conflito || !opcoes.length}>{ocupado ? "Movendo…" : "Confirmar movimentação"}</button></div>
@@ -123,12 +138,13 @@ export function TalhoesCadastro({ token, fazenda, somenteLeitura, onSalvo, onEdi
 export function TalhaoForm({ token, fazenda, talhao, novo = false, excluir, onFechar, onSalvo }: { token: string; fazenda: FazendaTrabalho; talhao?: TalhaoTrabalho; novo?: boolean; excluir: boolean; onFechar: () => void; onSalvo: () => void }) {
   const [atual, setAtual] = useState(fazenda), [nome, setNome] = useState(talhao?.nome ?? ""), [area, setArea] = useState(talhao?.area ?? "");
   const [conflito, setConflito] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false);
   const comando = useComando();
   const selecionado = atual.talhoes.find(t => t.id === talhao?.id);
   async function salvar(e: React.FormEvent) {
     e.preventDefault(); if ((!novo && !selecionado) || conflito) return;
-    setOcupado(true); setErro("");
+    setOcupado(true); setErro(""); setAviso("");
     try {
       const versoes = { versaoEsperada: selecionado?.versao ?? 0, versaoFazenda: atual.versao };
       if (novo) await trabalhoApi.criarTalhao(token, atual.id, comando({ nome, area, versaoEsperada: atual.versao }));
@@ -138,15 +154,23 @@ export function TalhaoForm({ token, fazenda, talhao, novo = false, excluir, onFe
     } catch (error) { setErro(mensagem(error)); setConflito(error instanceof ErroTrabalho && error.status === 409); } finally { setOcupado(false); }
   }
   const conteudo = <>
-    <p>{excluir ? `Excluir ${talhao?.nome}? A exclusão é permitida somente se nunca houve referência a este Talhão.` : `${fazenda.nome}. A alteração atualiza o cadastro. Os dados já usados em Revisões permanecem preservados.`}</p>
+    {excluir ? selecionado && <p>Excluir o Talhão “{selecionado.nome}”? Só é possível excluir Talhões que nunca foram usados em Inventários.</p>
+      : <p>{novo ? "A soma das áreas dos Talhões não pode ultrapassar a área produtiva da Fazenda." : "As Revisões existentes mantêm o nome e a área que usaram para o Talhão."}</p>}
     <form onSubmit={salvar}>
       {!excluir && <fieldset disabled={ocupado} className="mt-plain-fields"><label>Nome do Talhão<input value={nome} onChange={e => setNome(e.target.value)} required maxLength={160} /></label><label>Área do Talhão (ha)<InputNumerico min="0.000001" step="0.000001" value={area} onChange={e => setArea(e.target.value)} required /></label></fieldset>}
       {!novo && !selecionado && <p role="alert">Este Talhão não está no cadastro atual. Volte à Fazenda e confira a lista.</p>}
+      {aviso && <p role="status">{aviso}</p>}
       {erro && <><p role="alert" className="mt-error">{erro}</p><button type="button" disabled={ocupado} onClick={async () => {
         setOcupado(true);
-        try { setAtual(await trabalhoApi.fazenda(token, atual.id)); setConflito(false); setErro("Cadastro recarregado. Confira os campos e confirme novamente."); }
+        try {
+          const salva = await trabalhoApi.fazenda(token, atual.id);
+          const salvo = salva.talhoes.find(t => t.id === talhao?.id);
+          setAtual(salva); setConflito(false); setErro("");
+          if (novo) setAviso("Cadastro recarregado. Confira os campos antes de salvar.");
+          else if (salvo) setAviso(`Cadastro recarregado. Dados atuais do Talhão “${salvo.nome}” · ${formatarDecimal(salvo.area)} ha.`);
+        }
         catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
-      }}>Recarregar cadastro mantendo os campos</button></>}
+      }}>{excluir ? "Recarregar cadastro" : "Recarregar cadastro mantendo os campos"}</button></>}
       <div className="mt-actions"><button type="button" disabled={ocupado} onClick={onFechar}>{excluir ? "Cancelar" : "Voltar à Fazenda"}</button><button className="mt-primary" disabled={ocupado || conflito || (!novo && !selecionado)}>{ocupado ? "Salvando…" : excluir ? "Confirmar exclusão" : novo ? "Cadastrar Talhão" : "Salvar Talhão"}</button></div>
     </form>
   </>;

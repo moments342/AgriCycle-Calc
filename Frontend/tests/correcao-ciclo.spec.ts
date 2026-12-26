@@ -38,7 +38,7 @@ test("reabre, exclui da prévia, corrige e recupera resultados preservando o his
   await page.getByRole("button", { name: "Reabrir Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar reabertura", exact: true }).click();
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Últimos sucessos fora dos totais", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resultados anteriores fora dos totais", exact: true })).toBeVisible();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("correcao-excluidos.png"), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();

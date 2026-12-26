@@ -1,4 +1,4 @@
-import type { EntradaAgricola } from "./ciclosApi";
+import type { EntradaAgricola, MotorCiclo } from "./ciclosApi";
 import { produtoIcv, rotuloIcv } from "./catalogoInsumosIcv";
 
 // Somente apresentação: códigos, nomes persistidos e referências da Revisão permanecem intactos.
@@ -32,6 +32,15 @@ export function ordenarCulturas<T extends { codigo: string; nome: string }>(iten
     || rotuloCultura(a.codigo, a.nome).localeCompare(rotuloCultura(b.codigo, b.nome), "pt-BR", { sensitivity: "base" }));
 }
 export const rotuloFertilizante = (nomeOriginal: string) => fertilizantes[nomeOriginal] ?? nomeOriginal;
+const motivosNaoAplicaveis: Partial<Record<MotorCiclo, string>> = {
+  AMONIA: "Não há aplicações declaradas que gerem emissões de amônia neste Ciclo.",
+  BIOMASSA_QUEIMADA: "Foi declarado que não houve queima de biomassa neste Ciclo.",
+  CO2_FOSSIL: "Não há aplicações declaradas de insumos que emitam CO₂ fóssil neste Ciclo.",
+  CARBON_UPTAKE: "A produção declarada neste Ciclo não se aplica ao cálculo de remoção de carbono.",
+  PESTICIDAS_PESTLCI: "Não há aplicações de defensivos declaradas neste Ciclo.",
+};
+export const motivoNaoAplicavel = (motor: MotorCiclo, motivo?: string) => motivosNaoAplicaveis[motor] ?? motivo;
+
 export function rotuloProdutoEntrada(entrada: EntradaAgricola) {
   const referencia = produtoIcv(entrada.referenciaIcv);
   if (referencia && [referencia.nome, referencia.produto].includes(entrada.produto)) return rotuloIcv(referencia);

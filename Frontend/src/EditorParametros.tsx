@@ -16,8 +16,11 @@ export function erroMedidaParametro(medida?: Medida | null, fonte = "", fonteObr
   return erroDecimal(medida?.valor ?? "", { escala: medida?.escala ?? 6, pendente: true, maximo })
     || (fonteObrigatoria && !fonte.trim() ? "Informe a fonte deste parâmetro." : "");
 }
-export const valorParametro = (medida: Medida | null | undefined, unidade: string) =>
-  `${formatarDecimal(medida?.valor) || "Não informado"} ${medida?.unidade || unidade}`.trim();
+export function valorParametro(medida: Medida | null | undefined, unidade: string) {
+  if (!medida?.valor) return "Não informado";
+  const rotulo = medida.unidade === "fracao" ? "fração" : medida.unidade === "razao" ? "razão" : medida.unidade;
+  return `${formatarDecimal(medida.valor)} ${rotulo || unidade}`.trim();
+}
 export function correspondeParametro(campo: string, id: string) {
   campo = campo.replace(/^metais\./, "").replace(/^contextoCarbono\./, "");
   if (campo === "fonteFracaoCarbono") campo = "fracaoCarbonoMateriaSeca";
@@ -58,10 +61,10 @@ export function EditorParametros({ parametros, nome = "Parâmetros deste grupo",
   function abrir(chave: string) { setSelecionado(chave); setFocar(true); setListaAberta(false); }
   return <section className="mt-parameter-workspace" aria-label={nome}>
     {(!recolherOrientacao || incompleto || orientacao) && <div className="mt-parameter-next">
-      <h4>Próxima ação sugerida</h4>
+      <h4>{somenteLeitura ? "Conferência dos parâmetros" : "Próxima ação sugerida"}</h4>
       <p>{incompleto ? `${incompleto.rotulo}: ${incompleto.erro}` : orientacao ? `${orientacao.rotulo}: ${orientacao.motivo}` : ajuda}</p>
       {(sugerido || orientacao) && <button type="button" onClick={() => incompleto ? abrir(incompleto.id) : orientacao && onDestino ? onDestino(orientacao.destino) : sugerido && abrir(sugerido.id)}>{somenteLeitura ? "Consultar" : "Conferir"} {sugerido?.rotulo ?? orientacao?.rotulo}</button>}
-      <small>Você pode escolher outro parâmetro ou deixar este grupo para depois.</small>
+      {!somenteLeitura && (sugerido || orientacao) && <small>Você pode escolher outro parâmetro ou deixar este grupo para depois.</small>}
     </div>}
     {blocos.length > 1 && <nav className="mt-parameter-blocks" aria-label="Blocos de erosão">{blocos.map(bloco => <button type="button" key={bloco} aria-current={ativo.bloco === bloco ? "true" : undefined}
       onClick={() => abrir(parametros.find(p => p.bloco === bloco)!.id)}>{bloco}</button>)}</nav>}
@@ -70,7 +73,7 @@ export function EditorParametros({ parametros, nome = "Parâmetros deste grupo",
       <summary>Escolher parâmetro <span>{ativo.rotulo} · {ativo.valor}</span></summary>
       <nav className="mt-parameter-list" aria-label={nome}>{parametros.filter(p => !ativo.bloco || p.bloco === ativo.bloco).map(p => <button type="button" key={p.id} data-parametro={p.id}
         aria-current={p.id === ativo.id ? "true" : undefined} aria-controls={`${id}-editor`} onClick={() => abrir(p.id)}>
-        <strong>{p.rotulo}</strong><span>{p.valor}</span><small>{p.fonte}</small>{p.erro && <small className="mt-field-error">Ajuste incompleto</small>}
+        <strong>{p.rotulo}</strong><span>{p.valor}</span><small>{p.fonte}</small>{p.erro && <small className="mt-field-error">Conferir dado</small>}
       </button>)}</nav>
       </details>
       <div className="mt-parameter-editor" ref={area} id={`${id}-editor`}>

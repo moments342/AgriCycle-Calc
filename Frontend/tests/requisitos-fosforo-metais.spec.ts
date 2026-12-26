@@ -98,6 +98,6 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByText("0,409200 kg P/ano", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("0,41 kg P/ano", { exact: false }).first()).toBeVisible();
   expect(erros).toEqual([]);
 });

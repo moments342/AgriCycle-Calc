@@ -5,14 +5,36 @@ import { useComando } from "./useComando";
 
 const nomes: Record<string, string> = { fazenda: "Fazenda", nome: "Nome", produtor: "Produtor", areaTotal: "Área total (ha)", areaProdutiva: "Área produtiva (ha)",
   municipio: "Município", municipioId: "Código IBGE do Município", uf: "UF", estado: "Estado", codigoUf: "Código IBGE da UF", mesorregiao: "Mesorregião", codigoMesorregiao: "Código IBGE da mesorregião", microrregiao: "Microrregião", codigoMicrorregiao: "Código IBGE da microrregião", observacao: "Observação", regiaoId: "Referência regional", versaoCatalogo: "Versão do catálogo",
-  regiao: "Referência regional", talhoes: "Talhões", fatoresRegionais: "Fatores regionais", versaoRegional: "Referência regional", catalogos: "Catálogos", culturas: "Culturas",
-  fertilizantes: "Fertilizantes", dados: "Dados", versao: "Versão", fonte: "Fonte", referenciaResiduos: "Referência de resíduos", solo: "Solo", ph: "pH", precipitacao: "Precipitação", condicaoClimatica: "Condição climática", origemClima: "Origem do clima" };
-function valor(dado: unknown): string {
-  if (dado == null) return "Não informado";
-  if (Array.isArray(dado)) return dado.map(valor).join("; ");
+  regiao: "Referência regional", talhoes: "Talhões", fatoresRegionais: "Fatores regionais", versaoRegional: "Versão regional", catalogos: "Catálogos", culturas: "Culturas",
+  fertilizantes: "Fertilizantes", dados: "Dados", versao: "Versão", fonte: "Fonte", referenciaResiduos: "Referência de resíduos", solo: "Solo", ph: "pH", precipitacao: "Precipitação", condicaoClimatica: "Condição climática", origemClima: "Origem do clima",
+  nivel: "Nível regional", nomeCanonico: "Nome oficial", area: "Área (ha)", codigo: "Código", status: "Situação", unidade: "Unidade", valor: "Valor",
+  origemFatores: "Origem dos fatores", perfil_fcr: "Perfil de resíduos da cultura", parametrosFcr: "Parâmetros dos resíduos",
+  fracaoMateriaSeca: "Fração de matéria seca", nitrogenioAcimaSolo: "N acima do solo", nitrogenioAbaixoSolo: "N abaixo do solo",
+  razaoResiduoAcimaSolo: "Razão de resíduos acima do solo", razaoBiomassaAbaixoSolo: "Razão de biomassa abaixo do solo",
+  fracaoNitrogenio: "Fração de N", fracaoP2o5: "Fração de P₂O₅", fracaoK2o: "Fração de K₂O",
+  personalizacao: "Personalização", personalizacaoNitrogenio: "Personalização do solo", personalizacaoPrecipitacao: "Personalização da chuva",
+  ativo: "Ativo", campos: "Campos", camposConvertidos: "Campos convertidos", dadosNecessarios: "Dados necessários",
+  phNecessario: "pH necessário", precipitacaoNecessaria: "Precipitação necessária", teorArgilaPercentual: "Teor de argila", carbonoOrganicoSolo: "Carbono orgânico do solo",
+  name: "Nome", areaHa: "Área (ha)", predominantEcozone: "Ecozona predominante", carbonContentUpper30cm: "Carbono nos primeiros 30 cm",
+  soilPh: "pH do solo", corg: "Carbono orgânico do solo (t C/ha)", clayContent: "Teor de argila (%)", precipitationFactor: "Precipitação (mm/ano)",
+  cropFactor: "Fator de cultura", tillageFactor: "Fator de preparo do solo", slopeFactor: "Fator de declividade",
+  erodibilityFactor: "Erodibilidade", erosivityFactor: "Erosividade", agriculturalSoilFactor: "Fração de solo agrícola",
+  naturalVegetationFactor: "Fração de vegetação natural", waterFactor: "Fração de água" };
+const opcoes: Record<string, Record<string, string>> = {
+  condicaoClimatica: { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" },
+  origemClima: { PADRAO_QUENTE: "Padrão quente", MANUAL: "Informado manualmente" },
+  campos: nomes, camposConvertidos: nomes,
+};
+function valor(dado: unknown, caminho: string): string {
+  const campo = caminho.split(".").pop()!;
+  if (dado == null || dado === "") return "Não informado";
+  if (typeof dado === "boolean") return dado ? "Sim" : "Não";
+  if (Array.isArray(dado)) return dado.length ? dado.map(item => valor(item, campo)).join(" · ") : "Nenhum";
+  if (typeof dado === "number" || (typeof dado === "string" && /^-?\d+\.\d+$/.test(dado) && (caminho.startsWith("fatoresRegionais.") || ["area", "areaTotal", "areaProdutiva", "valor", "ph", "phNecessario", "fracaoMateriaSeca", "fracaoNitrogenio", "fracaoP2o5", "fracaoK2o"].includes(campo))))
+    return String(dado).replace(".", ",");
   if (typeof dado === "object") return Object.entries(dado).filter(([chave]) => !["id", "fazendaId", "projetoId"].includes(chave))
-    .map(([chave, item]) => `${nomes[chave] || chave}: ${valor(item)}`).join(" · ");
-  return String(dado);
+    .map(([chave, item]) => `${nomes[chave] || chave}: ${valor(item, chave)}`).join(" · ");
+  return opcoes[campo]?.[String(dado)] ?? String(dado);
 }
 export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado }: {
   token: string; revisaoId: string; antesDeAbrir: () => Promise<boolean>; onAdotado: (revisao: Inventario["revisao"]) => void;
@@ -37,18 +59,17 @@ export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado 
     finally { setOcupado(false); }
   }
   return <>
-    <p>Condição climática para novos cálculos: Quente.</p>
     <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
     {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
-      <p>Confira os cadastros e as referências disponíveis. A confirmação preserva o histórico e retira da prévia apenas os resultados afetados.</p>
-      {ocupado && <p role="status">Consultando…</p>}
+      {!!comparacao?.diferencas.length && <p>Confira as alterações antes de confirmar. O sistema preserva o histórico e os ajustes personalizados. Os resultados afetados ficam fora da prévia até o recálculo.</p>}
+      {ocupado && <p role="status">{comparacao ? "Atualizando o contexto…" : "Comparando os dados…"}</p>}
       {erro && <p role="alert" className="mt-error">{erro}</p>}
       {comparacao && (comparacao.diferencas.length ? <>
         <div className="mt-context-diff">{comparacao.diferencas.map(d => <section key={d.campo}>
           <h3>{d.campo.split(".").map(p => nomes[p] || p).join(" · ")}</h3>
-          <dl><div><dt>Preservado na Revisão</dt><dd>{valor(d.anterior)}</dd></div><div><dt>Disponível para adoção</dt><dd>{valor(d.proposto)}</dd></div></dl>
+          <dl><div><dt>Na Revisão</dt><dd>{valor(d.anterior, d.campo)}</dd></div><div><dt>Após a atualização</dt><dd>{valor(d.proposto, d.campo)}</dd></div></dl>
         </section>)}</div>
-        {!!comparacao.ciclosReabertura.length && <p>{comparacao.ciclosReabertura.length} Ciclo(s) serão reabertos porque seus dados deixam de atender ao novo contexto. Confira as pendências após a atualização.</p>}
+        {!!comparacao.ciclosReabertura.length && <p>Com o novo contexto, {comparacao.ciclosReabertura.length === 1 ? "1 Ciclo voltará" : `${comparacao.ciclosReabertura.length} Ciclos voltarão`} à situação “Rascunho”. Corrija os dados incompatíveis em Ciclos produtivos antes de concluir novamente.</p>}
       </> : <p>O contexto já está atualizado. Nenhum dado foi alterado.</p>)}
       <div className="mt-actions">
         {!!comparacao?.diferencas.length && <button className="mt-primary" disabled={ocupado || conflito} onClick={() => void adotar()}>Confirmar atualização</button>}

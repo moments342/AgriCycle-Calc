@@ -18,7 +18,7 @@ const definicoes: DefinicaoCampo[] = [
   { campo: "fatorPraticaConservacionista", rotulo: "Fator de prática conservacionista", unidade: "fracao", grupo: "fatores", ajuda: "Representa o efeito de práticas de conservação sobre a perda de solo. É um multiplicador da estimativa: mantendo os demais fatores, um valor de 0,5 reduz a perda estimada à metade. Use uma referência técnica da prática presente na área." },
   { campo: "rErosividade", rotulo: "R de erosividade", unidade: "MJ mm/ha/h/ano", grupo: "fatores", ajuda: "Representa a capacidade da chuva de causar erosão ao longo do ano, considerando sua energia e intensidade. Informe o fator R na unidade indicada. Ele é diferente da precipitação anual em milímetros." },
   { campo: "teorFosforoTopsoilKgPKgSolo", rotulo: "Teor de fósforo no topsoil", unidade: "kg P/kg solo", grupo: "fosforo", ajuda: "É a concentração de fósforo na camada superficial do solo, chamada topsoil. Informe kg de fósforo por kg de solo. O cálculo combina esse teor com a perda de solo para estimar o fósforo transportado pela erosão até a água." },
-  { campo: "fatorEnriquecimentoFosforo", rotulo: "Fator de enriquecimento de fósforo", unidade: "fracao", grupo: "fosforo", ajuda: "Relaciona a concentração de fósforo no sedimento erodido à concentração no solo de origem. Um fator 1 mantém o mesmo teor; 1,86 representa um teor 1,86 vez maior no sedimento. É uma razão adimensional, não uma porcentagem." },
+  { campo: "fatorEnriquecimentoFosforo", rotulo: "Fator de enriquecimento de fósforo", unidade: "fracao", grupo: "fosforo", ajuda: "Relaciona a concentração de fósforo no sedimento erodido à concentração no solo de origem. Um fator 1 mantém o mesmo teor. Com fator 1,86, o teor no sedimento é 86% maior que no solo de origem. É uma razão adimensional, não uma porcentagem." },
   { campo: "fracaoSoloErodidoChegaRio", rotulo: "Fração do solo erodido que chega ao rio", unidade: "fracao", grupo: "fosforo", ajuda: "É a parte do solo perdido por erosão que alcança o rio, usada para estimar o transporte de fósforo. Informe de 0 a 1: 0,2 equivale a 20%, zero indica que nada chega ao rio e 1 indica que todo o solo erodido chega." },
   { campo: "fatorAcumulacaoMetais", rotulo: "Fator de acumulação de metais", unidade: "fracao", grupo: "metais", ajuda: "Relaciona o teor de metais no sedimento erodido ao teor no solo de origem. O fator ajusta a concentração usada no transporte de metais pela erosão. Um valor 1 mantém o mesmo teor; valores acima de 1 indicam enriquecimento. É uma razão, não uma porcentagem." },
   { campo: "fatorErosaoMetais", rotulo: "Fator de erosão até a água", unidade: "fracao", grupo: "metais", ajuda: "É a proporção do material erodido com metais que alcança a água. Informe de 0 a 1: 0,2 corresponde a 20%. O cálculo usa esse fator para estimar a parcela dos metais transportada do solo até a água." },
@@ -71,8 +71,8 @@ function efetivo(dados: ErosaoDados | null | undefined, campo: CampoErosao, inve
 export function estadoFonteErosao(dados?: ErosaoDados | null) {
   const medicao = selecionado(dados, "soloErodidoMedidoKgHaAno");
   const pendente = definicoes.some(d => !(medicao && d.grupo === "fatores") && selecionado(dados, d.campo) && erroDecimal(dados?.[d.campo]?.valor ?? "", { pendente: true, escala: dados?.[d.campo]?.escala ?? 6, maximo: fracionario(d.campo) ? 1 : undefined }));
-  const estado = medicao ? dados?.soloErodidoMedidoKgHaAno?.valor?.trim() ? "Medição ativa de solo erodido" : "Medição ativa pendente" : modoErosao(dados).ativo ? "Referências e ajustes selecionados" : "Referências automáticas da Revisão";
-  return `${estado}${pendente ? " · ajuste ativo pendente" : ""}`;
+  const estado = medicao ? dados?.soloErodidoMedidoKgHaAno?.valor?.trim() ? "Medição ativa de solo erodido" : "Medição ativa pendente" : definicoes.some(d => selecionado(dados, d.campo)) ? "Referências e ajustes selecionados" : "Referências automáticas da Revisão";
+  return `${estado}${pendente && estado !== "Medição ativa pendente" ? " · ajuste ativo pendente" : ""}`;
 }
 function nomeTalhao(inventario: Inventario, id: string) { return inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome ?? `Talhão fora do contexto (${id})`; }
 
@@ -94,10 +94,10 @@ export function ErosaoCiclo({ documento, inventario, alterar }: { documento: Doc
     <div className="mt-factor-heading"><strong>Referências e personalização</strong><AjudaContextual sobre="erosão e fósforo">A erosão é a perda de solo, que pode transportar fósforo e metais até a água. O sistema usa referências de solo, relevo, chuva e manejo para estimar a perda anual. Uma medição ativa de solo erodido, inclusive zero, substitui essa estimativa. Personalize os fatores quando tiver dados adequados à área; desligar guarda seus ajustes.</AjudaContextual></div>
     {inventario.revisao.modoTerritorial === "COM_TALHOES" && <label className="mt-erosao-source">Fonte territorial da erosão<select data-requisito-campo="modo" disabled={somenteLeitura} aria-label="Fonte territorial da erosão" value={modo} onChange={e => { if (e.target.value !== modo) setTroca(e.target.value as ModoFonte); }}><option value="CONSOLIDADA">Consolidada no Ciclo</option><option value="DISTRIBUIDA">Distribuída nos Talhões</option></select></label>}
     {modo === "CONSOLIDADA" ? <DadosErosaoForm dados={erosao?.consolidada ?? null} onChange={dados => atualizar({ modo, consolidada: dados, recortes: [] })} inventario={inventario} prefixo="Ciclo consolidado" /> : <section aria-label="Erosão por Talhão">
-      {!ids.length && <p>Selecione os Talhões participantes em Cultura e período.</p>}
+      {!ids.length && <p>Selecione os Talhões participantes no Perfil produtivo.</p>}
       <nav className="mt-erosao-parcels" aria-label="Talhões da erosão">{ids.map(id => <button type="button" key={id} aria-current={id === talhaoAtivo ? "true" : undefined} onClick={() => setTalhaoSelecionado(id)}><strong>{nomeTalhao(inventario, id)}</strong><small>{estadoFonteErosao(erosao?.recortes.find(r => r.talhaoId === id)?.dados)}</small></button>)}</nav>
       {ids.filter(id => id === talhaoAtivo).map(id => <section className="mt-stage-parcel mt-erosao-parcel" data-talhao-id={id} aria-label={`Erosão em ${nomeTalhao(inventario, id)}`} key={id}>
-        {!documento.talhaoIds.includes(id) && <p>Este Talhão está fora dos participantes. Confira a seleção em Cultura e período.</p>}
+        {!documento.talhaoIds.includes(id) && <p>Este Talhão está fora dos participantes. Confira a seleção no Perfil produtivo.</p>}
         <DadosErosaoForm dados={erosao?.recortes.find(r => r.talhaoId === id)?.dados ?? null} onChange={dados => editarRecorte(id, dados)} inventario={inventario} prefixo={nomeTalhao(inventario, id)} />
       </section>)}
     </section>}
@@ -117,20 +117,26 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
     onChange({ ...dados, personalizacao: { ...modo, camposConvertidos: definicoes.map(c => c.campo) }, dadosNecessarios: necessario ? { ...necessarios, [d.campo]: proxima } : necessarios,
       ...(necessario ? { camposNecessarios: [...new Set([...(dados?.camposNecessarios ?? []), d.campo])] } : { [d.campo]: proxima }) });
   }
+  const historicos = definicoes.filter(d => dados?.[d.campo] || dados?.origens?.[d.campo]);
   const obrigatorios = definicoes.filter(d => referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores"));
   function editor(d: DefinicaoCampo) {
     const ajuste = selecionado(dados, d.campo), necessario = referenciaInvalida(inventario, d.campo) && !(medido && d.grupo === "fatores");
     const valor = efetivo(dados, d.campo, inventario);
     const guardado = necessario && !ajuste ? necessariosGuardados(dados)[d.campo] : dados?.[d.campo];
     return <div className="mt-erosao-field">
-      <div className="mt-factor-heading"><span>Unidade: {textoUnidade(d.unidade)}</span>{(d.grupo === "solo" || ajuste || necessario) && <AjudaContextual sobre={d.rotulo}><span>{d.ajuda}</span><span>{d.grupo === "solo" ? "Zero declara ausência de perda medida. Sem medição ativa, o cálculo estima a perda pelos fatores." : `${valor.origem}. Referência: ${referencia(inventario, d.campo) ?? "indisponível"} ${textoUnidade(d.unidade)}.`}</span><span>Use até seis casas decimais. Um ajuste selecionado precisa de valor; Voltar ao valor default retoma a referência disponível.</span></AjudaContextual>}</div>
+      <div className="mt-factor-heading"><span>{valor.origem}</span><AjudaContextual sobre={d.rotulo}>
+        <span>{d.ajuda}</span>
+        {d.grupo === "solo" && <span>Zero declara ausência de perda medida. Sem medição ativa, o cálculo estima a perda pelos fatores.</span>}
+        {ajuste && d.grupo !== "solo" && <span>Referência: {referenciaInvalida(inventario, d.campo) ? "indisponível" : `${formatarDecimal(referencia(inventario, d.campo))} ${textoUnidade(d.unidade)}`}.</span>}
+        {(ajuste || necessario) && <span>Use até {guardado?.escala ?? 6} casas decimais.</span>}
+      </AjudaContextual></div>
       {!somenteLeitura && modo.ativo && <label className="mt-check"><input type="checkbox" checked={modo.campos.includes(d.campo)} onChange={e => selecionar(d.campo, e.target.checked)} />Personalizar {d.rotulo}</label>}
-      {necessario && !ajuste && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
+      {necessario && !ajuste && !guardado?.valor && <p role="status">Referência indisponível. Informe {d.rotulo.toLocaleLowerCase()} como dado necessário.</p>}
       {ajuste || necessario ? <>
-        <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={guardado?.valor} escala={guardado?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao valor default."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
+        <CampoDecimal nome={`${d.rotulo} (${textoUnidade(d.unidade)})`} campo={d.campo} valor={guardado?.valor} escala={guardado?.escala ?? 6} maximo={fracionario(d.campo) ? 1 : undefined} pendente={!(medido && d.grupo === "fatores")} recolherInstrucao mensagemAusente={`Informe ${d.rotulo.toLocaleLowerCase()}${necessario ? "." : " ou use Voltar ao valor default."}`} alterar={valor => alterarMedida(d, valor, necessario && !ajuste)} />
         {ajuste && !somenteLeitura && <button type="button" onClick={() => selecionar(d.campo, false)}>Voltar ao valor default</button>}
-        {medido && d.grupo === "fatores" && <p>Este fator não é consumido enquanto a medição de solo erodido estiver ativa.</p>}
-      </> : <p>{valor.origem}: {valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : "sem medição ativa"}.</p>}
+      </> : <p>{valor.erro ? "Referência indisponível" : valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : "Sem medição ativa"}.</p>}
+      {medido && d.grupo === "fatores" && <p>Esta medição de solo erodido substitui a estimativa. O cálculo ignora este fator enquanto a medição estiver ativa.</p>}
     </div>;
   }
   return <>
@@ -138,12 +144,12 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
     {!somenteLeitura && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {modo.ativo ? <EditorParametros nome="Parâmetros de erosão" recolherOrientacao parametros={definicoes.map(d => {
       const valor = efetivo(dados, d.campo, inventario);
-      return { id: d.campo, rotulo: d.rotulo, bloco: nomesGrupo[d.grupo], valor: valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : d.grupo === "solo" && !medido ? "Sem medição ativa" : "Não informado", fonte: valor.origem, erro: medido && d.grupo === "fatores" ? "" : valor.erro, editor: editor(d) };
+      return { id: d.campo, rotulo: d.rotulo, bloco: nomesGrupo[d.grupo], valor: valor.valor ? `${formatarDecimal(valor.valor)} ${textoUnidade(d.unidade)}` : d.grupo === "solo" && !medido ? "Sem medição ativa" : "Não informado", fonte: medido && d.grupo === "fatores" ? "Fator fora do cálculo" : valor.origem, erro: medido && d.grupo === "fatores" ? "" : valor.erro, editor: editor(d) };
     })} /> : <>
       {obrigatorios.map(d => <section key={d.campo} aria-label={`Dado necessário: ${d.rotulo}`}><strong>{d.rotulo}</strong>{editor(d)}</section>)}
       <details className="mt-erosao-references"><summary>Consultar fatores efetivos</summary><ul>{definicoes.filter(d => d.grupo !== "solo").map(d => { const v = efetivo(dados, d.campo, inventario); return <li key={d.campo}><strong>{d.rotulo}</strong>: {v.erro || `${formatarDecimal(v.valor)} ${textoUnidade(d.unidade)} · ${v.origem}`}</li>; })}</ul></details>
     </>}
-    {dados && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{definicoes.filter(d => dados[d.campo] || dados.origens?.[d.campo]).map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
+    {dados && (historicos.length > 0 || dados.fatoresRegionaisConfirmados !== undefined) && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{historicos.map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
   </>;
 }
 export function ResumoErosaoCiclo({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {

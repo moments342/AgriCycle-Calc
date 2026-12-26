@@ -149,7 +149,7 @@ for (const comTalhoes of [false, true]) {
     expect(lista.ciclos.map((c: { documento: { culturaCodigo: string; etapas: { entradas: { produto: string }[] }[] } }) =>
       [c.documento.culturaCodigo, c.documento.etapas[0].entradas[0].produto])).toEqual([["maize", "Urea"], ["winter-wheat", "Urea"]]);
     // Oráculo já documentado na regressão de Amônia: 18,9 kg por Ciclo de 2 ha.
-    await expect(page.getByText("18,900000 kg NH₃", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("18,90 kg NH₃", { exact: true }).first()).toBeVisible();
     await evidenciar(page, testInfo, `previa-${comTalhoes}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   });

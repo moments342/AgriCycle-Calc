@@ -1,5 +1,6 @@
 import { formatarDuasCasas as formatarDecimal, formatarResultado as numero } from "./formatacaoTrabalho";
 import { modoProducao } from "./ProducaoFatores";
+import { motivoNaoAplicavel, rotuloFertilizante, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { AjudaContextual } from "./AjudaContextual";
 import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
@@ -38,7 +39,7 @@ import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados
 import { OrigemOperacoes, ResultadoOperacoes } from "./OperacoesResultados";
 import type { OperacoesAgricolasResultado } from "./types";
 
-const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemos a confirmação. Mantenha esta tela aberta e confirme novamente para conferir o resultado da mesma tentativa.";
+const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não foi possível consultar os resultados. Verifique a conexão e tente novamente.";
 const valorNumerico = (valor: number | Medida | null | undefined) => {
   if (typeof valor === "number" && Number.isFinite(valor)) return valor;
   if (valor && typeof valor === "object" && typeof valor.valor === "string" && valor.valor.trim()) {
@@ -49,7 +50,7 @@ const valorNumerico = (valor: number | Medida | null | undefined) => {
 };
 const unidadeMedida = (valor: number | Medida | null | undefined, padrao: string) =>
   valor && typeof valor === "object" && valor.unidade ? normalizarUnidade(valor.unidade) : padrao;
-const origemPh = (valor?: string) => (valor || "").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:").replace("DADO_NECESSARIO_BLOCO:", "Dado necessário da etapa:").replace("DADO_NECESSARIO_TALHAO:", "Dado necessário do Talhão:").replace("DADO_NECESSARIO_REVISAO:", "Dado necessário da Revisão:");
+const origemPh = (valor?: string) => (valor || "não informada").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:").replace("DADO_NECESSARIO_BLOCO:", "Dado necessário da etapa:").replace("DADO_NECESSARIO_TALHAO:", "Dado necessário do Talhão:").replace("DADO_NECESSARIO_REVISAO:", "Dado necessário da Revisão:");
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
@@ -57,7 +58,7 @@ const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEAC
 const rotulosBloqueio: Record<string, string> = {
   CONTRIBUICOES_NAO_VALIDADAS: "Alguns resultados ainda precisam ter seus dados e destinos conferidos. Revise os itens indicados antes de finalizar.",
   MOTORES_DESATUALIZADOS: "Há resultados calculados com dados anteriores, separados dos totais.",
-  MAPEAMENTO_PESTLCI_PENDENTE: "PestLCI: o mapeamento de solo e água da referência é incompatível. Os diagnósticos estão separados das contribuições válidas e impedem a publicação.",
+  MAPEAMENTO_PESTLCI_PENDENTE: "O mapeamento de solo e água do PestLCI é incompatível com a referência. Confira os destinos antes de finalizar o Inventário.",
   MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser atualizado para apresentar a quantidade em kg. Reabra e conclua novamente o Ciclo.",
   CAPACIDADES_NAO_INTEGRADAS: "Alguns cálculos ainda não estão disponíveis neste fluxo. Confira quais itens ficaram de fora antes de usar os resultados.",
   CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
@@ -73,12 +74,9 @@ const medidasAplicacao: Record<string, string> = { doseKgHa: "Dose (kg produto/h
   quantidadeKg: "Massa do produto aplicada (kg)", nitrogenioKgHa: "Nitrogênio normalizado (kg N/ha)" };
 
 export function situacaoMotor(situacao: string) {
-  const rotulos: Record<string, string> = { ATUAL: "Atual", PENDENTE: "Pendente", DESATUALIZADO: "Desatualizado", COM_ERRO: "Com erro", NAO_APLICAVEL: "Não aplicável" };
+  const rotulos: Record<string, string> = { ATUAL: "Atual", PENDENTE: "Pendente", DESATUALIZADO: "Desatualizado", COM_ERRO: "Com erro", NAO_APLICAVEL: "Não aplicável",
+    BLOQUEADO: "Bloqueado", NAO_CALCULADO: "Ainda não calculado" };
   return rotulos[situacao] || "Situação indisponível";
-}
-
-function situacaoDependencia(situacao: string) {
-  return situacao === "BLOQUEADO" ? "Bloqueado" : situacaoMotor(situacao);
 }
 
 export function textoBloqueio(codigo: string) {
@@ -106,40 +104,69 @@ export function ConclusaoCiclo({ controle, onCorrigir, requisitos }: { controle:
   </div>;
 }
 
-export function PreviaCiclos({ token, revisaoId, onVoltar, finalizada = false, oficial = false }: { token: string; revisaoId: string; onVoltar: () => void; somenteLeitura?: boolean; guardarSaida?: GuardarSaida; finalizada?: boolean; oficial?: boolean }) {
+const semFiltros = { cicloId: "", motor: "", produto: "" };
+
+function opcoesPrevia(dados: PreviaRevisao) {
+  const codigos = new Set(dados.contribuicoes.map(c => c.produtoReferencia).filter((p): p is string => !!p));
+  const motores = new Set(dados.motores.map(m => m.motor));
+  return {
+    ciclos: dados.resumoCiclos.filter(c => c.estado !== "DESCARTADO"),
+    motores: Object.entries(nomesMotor).filter(([codigo]) => motores.has(codigo as MotorCiclo)),
+    produtos: [...codigos].map(codigo => ({ codigo, nome: nomeProduto(dados, codigo) })),
+  };
+}
+
+/** A API mantém os diagnósticos na lista completa. Só os IDs dos subtotais foram validados. */
+function contribuicoesValidadas(dados: PreviaRevisao) {
+  if (!dados.subtotalValidado) return dados.contribuicoes.filter(c => !ehProjecao(c) && c.mapeamento === "VALIDADO");
+  const ids = new Set(dados.subtotalValidado.flatMap(total => total.contribuicaoIds));
+  return dados.contribuicoes.filter(c => ids.has(c.id));
+}
+
+export function PreviaCiclos({ token, revisaoId, onVoltar, voltarAosTalhoes = false, finalizada = false, oficial = false, podeExportar = false }: { token: string; revisaoId: string; onVoltar: () => void; voltarAosTalhoes?: boolean; somenteLeitura?: boolean; guardarSaida?: GuardarSaida; finalizada?: boolean; oficial?: boolean; podeExportar?: boolean }) {
   const [dados, setDados] = useState<PreviaRevisao | null>(null), [erro, setErro] = useState("");
   const [registro, setRegistro] = useState<ResultadoFinalizado | null>(null);
   const titulo = finalizada ? (oficial ? "Resultado oficial" : "Resultado finalizado") : "Prévia da Revisão";
-  const [filtros, setFiltros] = useState({ cicloId: "", motor: "", produto: "" }), [produtos, setProdutos] = useState<string[]>([]);
+  const [filtros, setFiltros] = useState(semFiltros);
+  const [opcoes, setOpcoes] = useState<ReturnType<typeof opcoesPrevia> | null>(null);
+  const filtrada = !finalizada && Object.values(filtros).some(Boolean);
+  const validadas = dados ? contribuicoesValidadas(dados) : [];
   const sequencia = useRef(0);
   async function carregar() {
     const pedido = ++sequencia.current;
+    setErro("");
+    setDados(null);
+    setRegistro(null);
     try {
       const preservado = finalizada ? await revisoesApi.resultado(token, revisaoId) : null;
       const resposta = preservado?.resultados ?? await ciclosApi.previa(token, revisaoId, filtros); if (pedido !== sequencia.current) return;
       setRegistro(preservado);
-      setDados(resposta); setErro(""); if (!Object.values(filtros).some(Boolean)) setProdutos([...new Set(resposta.contribuicoes.map(c => c.produtoReferencia).filter((p): p is string => !!p))]);
+      setDados(resposta);
+      if (!filtrada && !finalizada) setOpcoes(opcoesPrevia(resposta));
     } catch (e) { if (pedido === sequencia.current) setErro(mensagem(e)); }
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
-  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "São os resultados oficiais guardados quando esta Revisão foi finalizada, com os dados e referências usados naquele momento. Eles permanecem disponíveis para consulta e rastreabilidade." : "É a consolidação dos resultados atuais dos Ciclos concluídos desta Revisão. Use a prévia para conferir quantidades, unidades e pendências antes de finalizar. Ela pode mudar com novas edições e cálculos; confira os bloqueios apresentados."}</AjudaContextual></div></div><button onClick={onVoltar}>Voltar aos Ciclos</button></div>
-    {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p><p>Gere PDF e ICV na área Exportações.</p></div>}
-    {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>Recarregar prévia</button></div>}
-    {!dados && !erro && <p role="status">Carregando prévia…</p>}
-    {dados && <>{!dados.contribuicoes.length && <p>Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.</p>}
-      {!finalizada && <div className="mt-preview-filters">
-        <label>Filtrar por Ciclo<select value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{dados.resumoCiclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero} · {c.nome}</option>)}</select></label>
-        <label>Filtrar por origem<select value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{Object.entries(nomesMotor).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="DECLARACOES">Declarações</option></select></label>
-        <label>Filtrar por cultura<select value={filtros.produto} onChange={e => setFiltros(f => ({ ...f, produto: e.target.value }))}><option value="">Todas as culturas</option>{produtos.map(p => <option key={p} value={p}>{nomeProduto(dados, p)}</option>)}</select></label>
-      </div>}
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Estes resultados preservam os dados e as referências da data de finalização desta Revisão." : "É a consolidação dos resultados atuais dos Ciclos concluídos desta Revisão. Use a prévia para conferir quantidades, unidades e pendências antes de finalizar. Ela pode mudar com novas edições e cálculos; confira os bloqueios apresentados."}</AjudaContextual></div></div><button onClick={onVoltar}>{voltarAosTalhoes ? "Voltar aos Talhões" : "Voltar aos Ciclos"}</button></div>
+    {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p>
+      {!oficial ? <p>Esta é uma Revisão anterior. Somente a Revisão oficial atual permite gerar novas exportações.</p> : podeExportar && <p>Gere PDF e ICV na área Exportações.</p>}</div>}
+    {!finalizada && opcoes && opcoes.ciclos.length > 0 && <div className="mt-preview-filters">
+      <label>Filtrar por Ciclo<select value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{opcoes.ciclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero}{c.nome && ` · ${c.nome}`}</option>)}</select></label>
+      <label>Filtrar por origem<select value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{opcoes.motores.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label>Filtrar por cultura<select value={filtros.produto} onChange={e => setFiltros(f => ({ ...f, produto: e.target.value }))}><option value="">Todas as culturas</option>{opcoes.produtos.map(p => <option key={p.codigo} value={p.codigo}>{p.nome}</option>)}</select></label>
+      {filtrada && <button className="mt-text" onClick={() => setFiltros(semFiltros)}>Limpar filtros</button>}
+    </div>}
+    {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>{finalizada ? "Recarregar resultados" : "Recarregar prévia"}</button></div>}
+    {!dados && !erro && <p role="status">{finalizada ? "Carregando resultados…" : "Carregando prévia…"}</p>}
+    {dados && <>{!validadas.length && <p>{filtrada ? "Nenhuma contribuição validada corresponde aos filtros selecionados. Ajuste ou limpe os filtros." : "Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo."}</p>}
       <ResumoPrevia dados={dados} nomesMotor={nomesMotor} />
-      {!!dados.orientacoes?.length && <p>Complete as entradas agrícolas nos Ciclos para obter contribuições atuais. Você pode continuar salvando e concluir declarações completas.</p>}
-      {!!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
-      {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={dados.contribuicoes} />)}
-      <div className="mt-preview-warnings"><section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3>{dados.capacidadesNaoIntegradas.length
-        ? <><p>As capacidades abaixo continuam pendentes e impedem tratar esta Revisão como completa.</p><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></>
-        : <p>Nenhuma capacidade adicional está pendente no grafo atual.</p>}</section>
-      {!!dados.bloqueiosPublicacao.length && <section className="mt-cycle-pending" aria-label="Bloqueios da publicação"><h3>Bloqueios da publicação</h3><ul>{dados.bloqueiosPublicacao.map(b => <li key={b}>{textoBloqueio(b)}</li>)}</ul></section>}</div>
+      {!filtrada && !!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
+      {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={validadas} />)}
+      {(!!dados.capacidadesNaoIntegradas.length || !!dados.bloqueiosPublicacao.length) && <div className="mt-preview-warnings">
+        {!!dados.capacidadesNaoIntegradas.length && <section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></section>}
+        {!!dados.bloqueiosPublicacao.length && <section className="mt-cycle-pending" aria-label="Bloqueios da publicação"><h3>Pendências para finalizar o Inventário</h3>
+          {filtrada && <p>As pendências abrangem toda a Revisão, inclusive os Ciclos e cálculos fora dos filtros.</p>}
+          <ul>{[...new Set(dados.bloqueiosPublicacao.map(textoBloqueio))].map(motivo => <li key={motivo}>{motivo}</li>)}</ul></section>}
+      </div>}
     </>}
   </section>;
 }
@@ -149,11 +176,14 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
   const resultado = snapshot?.resultado;
   const contribuicoesMotor = snapshot ? contribuicoes.filter(c => c.snapshotId === snapshot.id) : [];
   const titulo = `${nomesMotor[motor.motor]} · Ciclo ${motor.cicloNumero} · ${situacaoMotor(motor.situacao)}`;
+  const explicacao = motor.situacao === "NAO_APLICAVEL" ? motivoNaoAplicavel(motor.motor, motor.motivo)
+    : [...new Set([motor.motivo, motor.orientacao].filter(texto => texto && texto !== snapshot?.erro?.mensagem &&
+        texto !== "Confira os dados e as fontes indicados para este cálculo." && texto !== "Cálculo concluído com as entradas e dependências desta versão do Ciclo."))].join(" ");
   return <article className="mt-form-panel" id={snapshot ? `resultado-${snapshot.id}` : undefined} aria-label={titulo}><h3>{titulo}</h3>
     {motor.cicloNome && <p>{motor.cicloNome}</p>}
-    {motor.motivo && <p>{motor.motivo} {motor.orientacao}</p>}
+    {explicacao && <p>{explicacao}</p>}
     {motor.dependencias?.length ? <Dependencias dependencias={motor.dependencias} /> : null}
-    {snapshot?.erro && <p role="alert" className="mt-error">{snapshot.erro.mensagem} O erro foi registrado; este Ciclo não contribui com {nomesMotor[motor.motor]} na prévia.</p>}
+    {snapshot?.erro && <p role="alert" className="mt-error">{snapshot.erro.mensagem} Este cálculo ficou fora dos totais.</p>}
     {resultado && <ResultadoMotor motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={motor.composicoesLegadas ?? snapshot?.adaptacao?.composicoesLegadas} />}
     {snapshot && <ResultadosPorRecorte snapshot={snapshot} />}
     {snapshot && <OrigemResultado snapshot={snapshot} />}
@@ -163,44 +193,42 @@ export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; 
 
 function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
   return <div className="mt-result-dependencies"><h4>Dependências do cálculo</h4><ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
-    <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoDependencia(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${dependencia.versaoMotor}` : ""}{dependencia.motivo ? ` · ${dependencia.motivo}` : ""}
+    <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoMotor(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${dependencia.versaoMotor}` : ""}{dependencia.motivo ? ` · ${dependencia.motivo}` : ""}
   </li>)}</ul></div>;
 }
 
 export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {
-  const linhas = contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : [];
+  const linhas = (contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : []).filter(c => !ehProjecao(c));
+  const mostrarTotal = !linhas.length;
   return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
-    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : <p className="mt-result-pending">Este cálculo tem um resultado, mas ele ainda não pode entrar nos totais. Confira as pendências e os dados usados antes de publicar.</p>)}
+    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : motor !== "BIOMASSA_QUEIMADA" && <p className="mt-result-pending">Os valores abaixo servem para conferência e estão fora dos totais.</p>)}
     {motor === "OPERACOES_AGRICOLAS" && <ResultadoOperacoes resultado={resultado as OperacoesAgricolasResultado} contribuicoes={linhas} />}
     {motor === "PESTICIDAS_PESTLCI" && <ResultadoPestLci resultado={resultado as PestLciResultadoCiclo} />}
     {motor === "AMONIA" && <ResumoAmonia resultado={resultado as AmoniaResultadoCiclo} />}
     {motor === "NITRATE_LEACHING" && <ResumoNitrate resultado={resultado} />}
-    {motor === "NO2" && <ResumoNo2 resultado={resultado} />}
-    {motor === "N2O_AR" && <ResumoN2O resultado={resultado} />}
-    {motor === "BIOMASSA_QUEIMADA" && isBiomassa(resultado) && <ResumoBiomassa resultado={resultado} composicoesLegadas={composicoesLegadas} temContribuicoesCanonicas={linhas.some(linha => !ehProjecao(linha))} />}
-    {motor === "CARBON_UPTAKE" && isCarbon(resultado) && <ResumoCarbon resultado={resultado} />}
-    {motor === "CO2_FOSSIL" && isCo2Fossil(resultado) && <ResumoCo2Fossil resultado={resultado} />}
-    {motor === "LUC_BRLUC" && isLucBrluc(resultado) && <ResumoLucBrluc resultado={resultado} />}
-    {motor === "FOSFORO_AGUA" && isFosforo(resultado) && <ResultadoFosforoAgua resultado={resultado} />}
+    {motor === "NO2" && <ResumoNo2 resultado={resultado} mostrarTotal={mostrarTotal} />}
+    {motor === "N2O_AR" && <ResumoN2O resultado={resultado} mostrarTotal={mostrarTotal} />}
+    {motor === "BIOMASSA_QUEIMADA" && isBiomassa(resultado) && <ResumoBiomassa resultado={resultado} composicoesLegadas={composicoesLegadas} temContribuicoesCanonicas={!!linhas.length} />}
+    {motor === "CARBON_UPTAKE" && isCarbon(resultado) && <ResumoCarbon resultado={resultado} mostrarTotal={mostrarTotal} />}
+    {motor === "CO2_FOSSIL" && isCo2Fossil(resultado) && <ResumoCo2Fossil resultado={resultado} mostrarTotal={mostrarTotal} />}
+    {motor === "LUC_BRLUC" && isLucBrluc(resultado) && <ResumoLucBrluc resultado={resultado} mostrarTotal={mostrarTotal} />}
+    {motor === "FOSFORO_AGUA" && isFosforo(resultado) && <ResultadoFosforoAgua resultado={resultado} mostrarTotal={mostrarTotal} />}
     {motor === "METAIS_PESADOS" && isMetais(resultado) && <ResultadoMetaisPesados resultado={resultado} />}
   </section>;
 }
 
 function ContribuicoesResultado({ motor, contribuicoes }: { motor: MotorCiclo; contribuicoes: ContribuicaoCiclo[] }) {
-  const canonicas = contribuicoes.filter(contribuicao => !ehProjecao(contribuicao));
-  const umaContribuicao = canonicas.length === 1 ? canonicas[0] : null;
+  const umaContribuicao = contribuicoes.length === 1 && !["METAIS_PESADOS", "BIOMASSA_QUEIMADA"].includes(motor) ? contribuicoes[0] : null;
   if (umaContribuicao) {
     return <><p className="mt-result-number">{numero(umaContribuicao.quantidadeAbsoluta)} {unidadeContribuicao(motor, umaContribuicao.unidade)}</p>
-      <p>{rotuloContribuicao(motor)} A massa acima é a contribuição canônica atual.</p>
+      <p>{rotuloContribuicao(motor)}</p>
       <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}{periodoContribuicao(umaContribuicao.anoReferencia)}.</p></>;
   }
-  return <>
-    <section aria-label="Contribuições por substância e compartimento">
-      <h4>Contribuições por substância e compartimento</h4>
-      {canonicas.length ? <dl className="mt-result-components">{canonicas.map((item, index) => <LinhaContribuicao key={item.id || `${item.codigoFluxo}-${index}`} contribuicao={item} />)}</dl>
-        : <p className="mt-result-pending">Este resultado ainda não possui um valor validado para os totais.</p>}
-    </section>
-  </>;
+  const lista = <dl className="mt-result-components">{contribuicoes.map((item, index) => <LinhaContribuicao key={item.id || `${item.codigoFluxo}-${index}`} contribuicao={item} />)}</dl>;
+  return <section aria-label="Contribuições por substância e compartimento">
+    {motor === "METAIS_PESADOS" ? <details><summary>Contribuições de metais incluídas nos totais</summary>{lista}</details>
+      : <><h4>Contribuições por substância e compartimento</h4>{lista}</>}
+  </section>;
 }
 
 function LinhaContribuicao({ contribuicao }: { contribuicao: ContribuicaoCiclo }) {
@@ -252,7 +280,7 @@ function humanizarCodigo(valor: string) {
 }
 
 function ResumoAmonia({ resultado }: { resultado: AmoniaResultadoCiclo }) {
-  return <><p>Emissão de amônia para o ar. As parcelas abaixo já estão incluídas no total apresentado.</p><p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha · {numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto</p>
+  return <><p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha{resultado.porToneladaKgNh3 != null && ` · ${numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto`}</p>
     <h4>Componentes de diagnóstico</h4><dl className="mt-result-components">
       <div><dt>Fertilizantes minerais</dt><dd>{numero(resultado.componentes.fertilizantesMineraisKgNh3Ha)} kg NH₃/ha</dd></div>
       <div><dt>Esterco</dt><dd>{numero(resultado.componentes.manureKgNh3Ha)} kg NH₃/ha</dd></div>
@@ -260,37 +288,42 @@ function ResumoAmonia({ resultado }: { resultado: AmoniaResultadoCiclo }) {
     </dl>{resultado.alertas.map((alerta, i) => <p key={i}>{alerta}</p>)}</>;
 }
 
-function ResumoCarbon({ resultado }: { resultado: CarbonUptakeResultado }) {
-  return <><p>Remoção positiva de CO₂ da atmosfera pela produção colhida. A produção, a fração de matéria seca e a fração de carbono permanecem visíveis para auditoria; o FCR só é usado quando a entrada manual não prevalece.</p><dl className="mt-result-components">
+function ResumoCarbon({ resultado, mostrarTotal }: { resultado: CarbonUptakeResultado; mostrarTotal: boolean }) {
+  return <><p>O valor positivo indica a quantidade de CO₂ removida pela produção colhida.</p><dl className="mt-result-components">
     <div><dt>Rendimento fresco</dt><dd>{numero(resultado.rendimentoFrescoKgHa)} kg/ha</dd></div>
     <div><dt>Fração de matéria seca</dt><dd>{numero(resultado.fracaoMateriaSeca)} · {rotuloOrigemCarbono(resultado.fracaoMateriaSecaOrigem)}</dd></div>
     <div><dt>Rendimento de matéria seca</dt><dd>{numero(resultado.rendimentoMateriaSecaKgHa)} kg/ha</dd></div>
     <div><dt>Fração de carbono</dt><dd>{numero(resultado.fracaoCarbonoMateriaSeca)} · {rotuloOrigemCarbono(resultado.fracaoCarbonoOrigem)}</dd></div>
     <div><dt>Remoção por área</dt><dd>{numero(resultado.co2CapturadoKgHa)} kg CO₂/ha</dd></div>
-    <div><dt>Remoção do Ciclo</dt><dd>{numero(resultado.co2CapturadoKgTalhao)} kg CO₂</dd></div>
+    {mostrarTotal && <div><dt>Remoção do Ciclo</dt><dd>{numero(resultado.co2CapturadoKgTalhao)} kg CO₂</dd></div>}
     <div><dt>Remoção por tonelada</dt><dd>{numero(resultado.porToneladaKgCo2)} kg CO₂/t</dd></div>
   </dl><DetalhesCarbono detalhes={resultado.detalhes} alertas={resultado.alertas} /></>;
 }
 
-function ResumoCo2Fossil({ resultado }: { resultado: Co2FossilResultado }) {
-  return <><p>Emissão de CO₂ fóssil das aplicações agrícolas classificadas. Ureia, UAN, UAS e corretivos registrados na mesma entrada são normalizados uma única vez; Operações não entram automaticamente.</p><dl className="mt-result-components">
-    <div><dt>Calcário não dolomítico</dt><dd>{numero(resultado.componentes?.calcarioNaoDolomiticoKgCo2 ?? resultado.calcarioNaoDolomiticoKg)} kg CO₂</dd></div>
-    <div><dt>Calcário dolomítico</dt><dd>{numero(resultado.componentes?.calcarioDolomiticoKgCo2 ?? resultado.calcarioDolomiticoKg)} kg CO₂</dd></div>
-    <div><dt>Ureia</dt><dd>{numero(resultado.componentes?.ureiaKgCo2 ?? resultado.ureiaKg)} kg CO₂</dd></div>
-    <div><dt>UAN</dt><dd>{numero(resultado.componentes?.uanKgCo2 ?? resultado.uanKg)} kg CO₂</dd></div>
-    <div><dt>UAS</dt><dd>{numero(resultado.componentes?.uasKgCo2 ?? resultado.uasKg)} kg CO₂</dd></div>
-    <div><dt>Emissão total</dt><dd>{numero(resultado.co2FossilKg)} kg CO₂</dd></div>
+function ResumoCo2Fossil({ resultado, mostrarTotal }: { resultado: Co2FossilResultado; mostrarTotal: boolean }) {
+  // Nos registros antigos, os campos de massa do produto não são emissões de CO₂.
+  const fontes = [
+    ["calcario_nao_dolomitico", resultado.componentes?.calcarioNaoDolomiticoKgCo2],
+    ["calcario_dolomitico", resultado.componentes?.calcarioDolomiticoKgCo2],
+    ["ureia", resultado.componentes?.ureiaKgCo2], ["uan", resultado.componentes?.uanKgCo2], ["uas", resultado.componentes?.uasKgCo2],
+  ] as const;
+  return <>{mostrarTotal && <p>Emissão de CO₂ fóssil das aplicações agrícolas classificadas.</p>}<dl className="mt-result-components">
+    {fontes.map(([componente, valor]) => {
+      const emissao = valor ?? resultado.detalhes?.find(d => d.componente === componente)?.emissaoKgCo2;
+      return <div key={componente}><dt>{rotuloComponenteCarbono(componente)}</dt><dd>{emissao == null ? "Não disponível" : `${numero(emissao)} kg CO₂`}</dd></div>;
+    })}
+    {mostrarTotal && <div><dt>Emissão total</dt><dd>{numero(resultado.co2FossilKg)} kg CO₂</dd></div>}
     <div><dt>Emissão por área</dt><dd>{numero(resultado.co2FossilKgHa)} kg CO₂/ha</dd></div>
     <div><dt>Emissão por tonelada</dt><dd>{numero(resultado.porToneladaKgCo2)} kg CO₂/t</dd></div>
   </dl><DetalhesCo2Fossil detalhes={resultado.detalhes} alertas={resultado.alertas} /></>;
 }
 
-function ResumoLucBrluc({ resultado }: { resultado: LucBrlucResultado }) {
+function ResumoLucBrluc({ resultado, mostrarTotal }: { resultado: LucBrlucResultado; mostrarTotal: boolean }) {
   const taxaZero = resultado.emissaoLucTco2HaAno === 0;
-  return <><p>Emissão externa de mudança de uso da terra. A taxa é anual e não é derivada do percurso do Ciclo nem rateada pela sua duração.</p><dl className="mt-result-components">
+  return <><p>A taxa anual de mudança de uso da terra é informada diretamente e se aplica por inteiro, independentemente da duração do Ciclo.</p><dl className="mt-result-components">
     <div><dt>Taxa externa BRLUC</dt><dd>{numero(resultado.emissaoLucTco2HaAno)} tCO₂/ha/ano</dd></div>
     <div><dt>Emissão por área e ano</dt><dd>{numero(resultado.co2LucKgHaAno)} kg CO₂/ha/ano</dd></div>
-    <div><dt>Emissão anual do Ciclo</dt><dd>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano</dd></div>
+    {mostrarTotal && <div><dt>Emissão anual do Ciclo</dt><dd>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano</dd></div>}
     <div><dt>Emissão anual por tonelada</dt><dd>{numero(resultado.porToneladaKgCo2)} kg CO₂/t/ano</dd></div>
   </dl><DetalhesLucBrluc detalhes={resultado.detalhes} alertas={resultado.alertas} taxaZero={taxaZero} /></>;
 }
@@ -320,13 +353,14 @@ function rotuloComponenteCarbono(componente?: string) {
 
 function nomeOrigemAmbiental(origem?: string, fonte: string | null | undefined = "") {
   const referencia = fonte ?? "";
-  const nomes: Record<string, string> = { MANUAL: "Dado agrícola informado", AJUSTE_REVISAO: "Ajuste da Revisão", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_CICLO: "Ajuste do Ciclo", DADO_REVISAO: "Dado necessário da Revisão", DADO_TALHAO: "Dado necessário do Talhão", REGIONAL_CONGELADO: "Referência regional congelada", CATALOGO_CONGELADO: "Catálogo congelado", PADRAO_MODELO: "Padrão do método", DERIVADA: "Dado derivado" };
-  return nomes[origem ?? ""] ?? (referencia.startsWith("REGIONAL_FATOR_CONGELADO:") ? nomes.REGIONAL_CONGELADO : referencia.startsWith("CATALOGO_CONGELADO:") ? nomes.CATALOGO_CONGELADO : referencia.startsWith("PADRAO_MODELO:") ? nomes.PADRAO_MODELO : referencia.startsWith("DERIVADO") ? nomes.DERIVADA : nomes.MANUAL);
+  const nomes: Record<string, string> = { MANUAL: "Dado agrícola informado", AJUSTE_REVISAO: "Ajuste da Revisão", AJUSTE_TALHAO: "Ajuste do Talhão", AJUSTE_CICLO: "Ajuste do Ciclo", DADO_REVISAO: "Dado necessário da Revisão", DADO_TALHAO: "Dado necessário do Talhão", REGIONAL_CONGELADO: "Referência regional preservada", CATALOGO_CONGELADO: "Catálogo preservado", PADRAO_MODELO: "Padrão do método", DERIVADA: "Dado derivado",
+    DADO_NECESSARIO: "Dado necessário", AJUSTE_BLOCO: "Ajuste da etapa", AJUSTE_APLICACAO: "Ajuste da aplicação", REGRA_SISTEMA: "Regra do sistema" };
+  return nomes[origem ?? ""] ?? (referencia.startsWith("REGIONAL_FATOR_CONGELADO:") ? nomes.REGIONAL_CONGELADO : referencia.startsWith("CATALOGO_CONGELADO:") ? nomes.CATALOGO_CONGELADO : referencia.startsWith("PADRAO_MODELO:") ? nomes.PADRAO_MODELO : referencia.startsWith("DERIVADO") ? nomes.DERIVADA : referencia ? "Fonte registrada" : "Origem não informada");
 }
 
 function ResumoNitrate({ resultado }: { resultado: ResultadoMotorCiclo }) {
   if (!isNitrate(resultado)) return null;
-  return <><p>Saída LCI e total técnico permanecem separados. A base anual não é rateada pela duração do Ciclo.</p><dl className="mt-result-components">
+  return <><p>O Inventário considera a lixiviação direta. O total técnico também inclui a parcela dos resíduos do solo e é usado no cálculo de N₂O. Ambos têm base anual, sem rateio pela duração do Ciclo.</p><dl className="mt-result-components">
     <div><dt>Nitrato LCI direto</dt><dd>{numero(resultado.nitratoLciKgNo3HaAno)} kg NO₃/ha/ano</dd></div>
     <div><dt>Nitrato total técnico</dt><dd>{numero(resultado.nitratoTotalTecnicoKgNo3HaAno)} kg NO₃/ha/ano</dd></div>
     <div><dt>Total técnico do Ciclo</dt><dd>{numero(resultado.nitratoTotalTecnicoKgNo3TalhaoAno)} kg NO₃/ano</dd></div>
@@ -341,13 +375,13 @@ function ResumoNitrate({ resultado }: { resultado: ResultadoMotorCiclo }) {
   </dl><DetalhesResultado motor="NITRATE_LEACHING" detalhes={resultado.detalhes} alertas={resultado.alertas} /></>;
 }
 
-function ResumoNo2({ resultado }: { resultado: ResultadoMotorCiclo }) {
+function ResumoNo2({ resultado, mostrarTotal }: { resultado: ResultadoMotorCiclo; mostrarTotal: boolean }) {
   if (!isNo2(resultado)) return null;
   return <><p>NO₂ de fertilização derivado dos componentes atuais de Amônia. NOx de biomassa permanece uma espécie separada.</p><dl className="mt-result-components">
     <div><dt>Emissão de NO₂</dt><dd>{numero(resultado.emissaoNo2KgHa)} kg NO₂/ha</dd></div>
-    <div><dt>Total do Ciclo</dt><dd>{numero(resultado.emissaoNo2KgTalhao)} kg NO₂</dd></div>
+    {mostrarTotal && <div><dt>Total do Ciclo</dt><dd>{numero(resultado.emissaoNo2KgTalhao)} kg NO₂</dd></div>}
     <div><dt>Por tonelada</dt><dd>{numero(resultado.emissaoNo2PorToneladaKg)} kg NO₂/t</dd></div>
-    <div><dt>Amônia total consumida</dt><dd>{numero(resultado.amoniaTotalKgNh3Ha)} kg NH₃/ha</dd></div>
+    <div><dt>Amônia considerada no cálculo</dt><dd>{numero(resultado.amoniaTotalKgNh3Ha)} kg NH₃/ha</dd></div>
     <div><dt>N aplicado</dt><dd>{numero(resultado.nitrogenioAplicadoTotalKgNHa)} kg N/ha</dd></div>
     <div><dt>Base de N para NO₂</dt><dd>{numero(resultado.nitrogenioBaseNo2KgNHa)} kg N/ha</dd></div>
     <div><dt>NOx-N antes da conversão</dt><dd>{numero(resultado.emissaoNoxNKgNHa)} kg N/ha</dd></div>
@@ -355,15 +389,17 @@ function ResumoNo2({ resultado }: { resultado: ResultadoMotorCiclo }) {
   </dl><DetalhesResultado motor="NO2" detalhes={resultado.detalhes} alertas={resultado.alertas} /></>;
 }
 
-function ResumoN2O({ resultado }: { resultado: ResultadoMotorCiclo }) {
+function ResumoN2O({ resultado, mostrarTotal }: { resultado: ResultadoMotorCiclo; mostrarTotal: boolean }) {
   if (!isN2O(resultado)) return null;
-  return <><p>N₂O direto e indireto preservados separadamente. O ramo indireto consome as parcelas atuais de Amônia e Nitrate Leaching; NO₂ não é dependência.</p><dl className="mt-result-components">
-    <div><dt>N₂O total anual</dt><dd>{numero(resultado.n2oTotalKg)} kg N₂O/ano</dd></div>
+  return <><p>O total anual de N₂O soma as emissões diretas e indiretas. As indiretas usam os resultados de amônia e de lixiviação de nitrato.</p><dl className="mt-result-components">
+    {mostrarTotal && <div><dt>N₂O total anual</dt><dd>{numero(resultado.n2oTotalKg)} kg N₂O/ano</dd></div>}
     <div><dt>N₂O total anual por área</dt><dd>{numero(resultado.n2oTotalKgHa)} kg N₂O/ha/ano</dd></div>
     <div><dt>N₂O anual por tonelada</dt><dd>{numero(resultado.n2oPorToneladaKg)} kg N₂O/t/ano</dd></div>
     <div><dt>N₂O direto anual</dt><dd>{numero(resultado.n2oDiretoKg)} kg N₂O/ano</dd></div>
     <div><dt>N₂O indireto anual</dt><dd>{numero(resultado.n2oIndiretoKg)} kg N₂O/ano</dd></div>
     <div><dt>N₂O-N de insumos</dt><dd>{numero(resultado.n2oNInsumosKg)} kg N/ano (N₂O-N)</dd></div>
+    {resultado.n2oNSolosOrganicosKg != null && <div><dt>N₂O-N de solos orgânicos</dt><dd>{numero(resultado.n2oNSolosOrganicosKg)} kg N/ano (N₂O-N)</dd></div>}
+    {resultado.n2oNPastejoKg != null && <div><dt>N₂O-N de pastejo</dt><dd>{numero(resultado.n2oNPastejoKg)} kg N/ano (N₂O-N)</dd></div>}
     <div><dt>N₂O-N por lixiviação/escoamento</dt><dd>{numero(resultado.n2oNLixiviacaoEscoamentoKg)} kg N/ano (N₂O-N)</dd></div>
     <div><dt>N₂O-N por deposição atmosférica</dt><dd>{numero(resultado.n2oNDeposicaoAtmosfericaKg)} kg N/ano (N₂O-N)</dd></div>
   </dl><DetalhesResultado motor="N2O_AR" detalhes={resultado.detalhes} alertas={resultado.alertas} /></>;
@@ -497,7 +533,7 @@ function rotuloBiomassa(nome: string | undefined, codigo: string | null | undefi
 }
 
 function unidadeCampoBiomassa(chave: string) {
-  const unidades: Record<string, string> = { areaQueimadaHa: " ha", massaCombustivelKgHa: " kg/ha", massaQueimadaKg: " kg", fatorCombustao: "", co2GKg: " g/kg", coGKg: " g/kg", ch4GKg: " g/kg", n2oGKg: " g/kg", noxGKg: " g/kg" };
+  const unidades: Record<string, string> = { areaQueimadaHa: " ha", massaCombustivelKgHa: " kg/ha", massaQueimadaKg: " kg", fatorCombustao: "", co2GKg: " g/kg", coGKg: " g/kg", ch4GKg: " g/kg", n2oGKg: " g/kg", noxGKg: " g/kg", fatorEmissaoGKg: " g/kg", conversaoGParaKg: " kg/g" };
   return unidades[chave] || "";
 }
 
@@ -527,12 +563,12 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
   const fontesCarbono = fontesCarbonoDocumento(snapshot.documento, snapshot.motor);
   const talhoes = snapshot.contextoRevisao?.talhoes ?? [];
   return <details className="mt-result-origin"><summary>Origem e aplicações do resultado</summary>
-    <p>Área preservada: {numero(adaptacao?.areaHa)} ha · produção: {numero(adaptacao?.producaoTon)} t. Cálculo: {snapshot.versaoMotor}. Adaptação: {adaptacao?.versaoAdaptador || "não informada"}.</p>
+    {adaptacao && <p>Área usada no cálculo: {adaptacao.areaHa == null ? "não informada" : `${numero(adaptacao.areaHa)} ha`} · produção: {adaptacao.producaoTon == null ? "não informada" : `${numero(adaptacao.producaoTon)} t`}.</p>}
     {adaptacao?.phOrigem === "POR_RECORTE" && <p>Consulte o pH e sua fonte nos resultados por Talhão.</p>}
     {contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH utilizado: {numero(contexto.phSolo)} · condição climática: {climaRotulo[contexto.condicaoClimatica] || "não informada"} · fonte do pH: {origemPh(adaptacao?.phOrigem)}.</p>}
-    {!contexto && adaptacao?.phOrigem !== "POR_RECORTE" && snapshot.motor !== "PESTICIDAS_PESTLCI" && <p>pH e clima não participam destas aplicações.</p>}
     {adaptacao?.catalogoFertilizantesVersao && <p>Catálogo de fertilizantes: {adaptacao.catalogoFertilizantesVersao}.</p>}
-    <p>Snapshot: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
+    <p>Referência do cálculo: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
+    <p>Versão do cálculo: {snapshot.versaoMotor}.{adaptacao?.versaoAdaptador && ` Versão da preparação dos dados: ${adaptacao.versaoAdaptador}.`}</p>
     {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Análises dos metais e período anual">
       <h4>Análises dos metais e período anual</h4>
       <p>{adaptacao.anoReferencia ? rotuloPeriodoMetais(adaptacao.anoReferencia) + " · base anual confirmada." : "Ano de referência não informado."}</p>
@@ -541,7 +577,12 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
       <p>Referência dos teores do solo: {adaptacao.fonteTeorSolo || "não informada"}.</p>
     </section>}
     {!!fontesCarbono.length && <section aria-label="Fontes de Carbono consideradas"><h4>Fontes de Carbono consideradas</h4><ul>{fontesCarbono.map((fonte, i) => <li key={`${fonte}-${i}`}>{fonte}</li>)}</ul></section>}
-    {!!ambientais.length && <section aria-label="Dados ambientais considerados"><h4>Dados ambientais considerados</h4><ul>{ambientais.map((origem, i) => <li key={`${origem.campo}-${i}`}>{rotuloCampo(origem.campo)}: {numero(origem.valor)} {unidadeOrigem(origem.unidade)} · {nomeOrigemAmbiental(origem.origem, origem.fonte)}{origem.fonte && <details><summary>Referência preservada</summary><p>{origem.fonte}</p></details>}</li>)}</ul></section>}
+    {!!ambientais.length && <section aria-label="Dados ambientais considerados"><h4>Dados ambientais considerados</h4><ul>{ambientais.map((origem, i) => {
+      const talhaoId = talhaoDaOrigem(origem);
+      const talhao = talhoes.find(t => t.id === talhaoId);
+      return <li key={`${origem.campo}-${i}`}>{talhaoId && `${talhao ? talhao.nome : "Talhão fora do contexto"} · `}{rotuloCampo(origem.campo)}: {numero(origem.valor)} {unidadeOrigem(origem.unidade)} · {nomeOrigemAmbiental(origem.origem, origem.fonte)}
+        {origem.fonte && <details><summary>Referência preservada</summary><p>{origem.fonte}</p></details>}</li>;
+    })}</ul></section>}
     {!!biomassas.length && <OrigemQueimaDetalhe origens={biomassas} talhoes={talhoes} />}
     {!!dependencias.length && <section aria-label="Dependências consideradas"><h4>Dependências consideradas</h4><ul>{dependencias.map((origem, i) => <li key={`${origem.motor}-${i}`}><strong>{nomesMotor[origem.motor]}</strong>{origem.campo ? ` · ${rotuloCampo(origem.campo)}` : ""}{origem.unidade ? ` · ${unidadeOrigem(origem.unidade)}` : ""}</li>)}</ul></section>}
     {!!aplicacoes.length && <>{aplicacoes.map(a => {
@@ -550,17 +591,18 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
       const metais = detalhesMetaisAplicacao(a);
       return <section key={`${a.entradaId}-${a.talhaoId || "ciclo"}`} aria-label={talhao ? `Aplicação normalizada em ${talhao}` : "Aplicação consolidada normalizada"}><h4>{tipo}{talhao ? ` · ${talhao}` : ""}</h4>
         {a.areaAtividadeHa != null && <p>Área da aplicação: {numero(a.areaAtividadeHa)} ha</p>}
-        {"classificacao" in a && <p>Fonte de CO₂ fóssil: {rotuloCo2Fossil(a.classificacao)}{a.fonteClassificacao ? ` · registro histórico: ${a.fonteClassificacao}` : ""}.</p>}
-        <p>Aplicação registrada{snapshot.motor === "METAIS_PESADOS" ? ("fonteComposicao" in a && a.fonteComposicao ? ` · registro histórico: ${a.fonteComposicao}` : "") : fonteAplicacao(a) ? ` · registro histórico: ${fonteAplicacao(a)}` : ""}{unidadeTeorAplicacao(a) ? ` · teor em ${unidadeTeorAplicacao(a)}` : ""}.</p>{textoConversaoAplicacao(a) && <p>{textoConversaoAplicacao(a)}</p>}
+        {"classificacao" in a && a.fonteClassificacao && <p>Referência da classificação: {a.fonteClassificacao}.</p>}
+        {fonteAplicacao(a) && <p>Registro da aplicação: {fonteAplicacao(a)}</p>}
+        {unidadeTeorAplicacao(a) && <p>Unidade do teor de N: {unidadeTeorAplicacao(a)}</p>}
+        {"tipo" in a && a.conversao && <p>{a.conversao}</p>}
         {quantidadeOriginal(a) && <p>Quantidade original: {quantidadeOriginal(a)}</p>}
         {metais.quantidadeNaBaseTeor != null && <p>Quantidade na base do teor: {numero(metais.quantidadeNaBaseTeor)} {unidadeBaseTeor(metais.unidadeTeor)} · unidade do teor: {metais.unidadeTeor || "não informada"}.</p>}
         {metais.unidadeTeor === "mg/kg MS" && metais.composicaoMetais?.fracaoMateriaSeca && <p>Matéria seca da aplicação: {formatarDecimal(metais.composicaoMetais.fracaoMateriaSeca.valor)} {unidadeOrigem(metais.composicaoMetais.fracaoMateriaSeca.unidade)}{metais.composicaoMetais.fonteMateriaSeca ? ` · registro histórico: ${metais.composicaoMetais.fonteMateriaSeca}` : ""}.</p>}
         {metais.fonteComposicaoNpk && <p>Fonte da composição NPK original: {metais.fonteComposicaoNpk}.</p>}
-        {metais.massaMetaisMgAno && <section aria-label="Massa de metais da aplicação"><h5>Massa de metais da aplicação</h5><ul>{Object.entries(metais.massaMetaisMgAno).map(([metal, valor]) => <li key={metal}>{metal.toUpperCase()}: {numero(valor)} mg/ano</li>)}</ul></section>}
-        <dl>{Object.entries(valoresAplicacao(a)).map(([chave, valor]) => <div key={chave}><dt>{medidasAplicacao[chave] || rotuloCampo(chave)}</dt><dd>{numero(valor)}{unidadeCampo(chave)}</dd></div>)}</dl>
+        {metais.massaMetaisMgAno && <section aria-label="Massa de metais da aplicação"><h5>Massa de metais da aplicação</h5><ul>{Object.entries(metais.massaMetaisMgAno).map(([metal, valor]) => <li key={metal}>{metal.charAt(0).toUpperCase() + metal.slice(1).toLowerCase()}: {valor == null ? "Não disponível" : `${numero(valor)} mg/ano`}</li>)}</ul></section>}
+        <dl>{Object.entries(valoresAplicacao(a)).map(([chave, valor]) => <div key={chave}><dt>{medidasAplicacao[chave] || rotuloCampo(chave)}</dt><dd>{numero(valor)}{!medidasAplicacao[chave] && unidadeCampo(chave)}</dd></div>)}</dl>
       </section>;
     })}</>}
-    {!aplicacoes.length && <p>Nenhuma aplicação normalizada foi publicada neste snapshot.</p>}
   </details>;
 }
 
@@ -597,7 +639,11 @@ function fontesCarbonoDocumento(documento: SnapshotCiclo["documento"], motor: Mo
   }
   const entradas = documento.etapas.flatMap(etapa => [...etapa.entradas, ...(etapa.recortes?.flatMap(recorte => recorte.entradas) ?? [])]);
   entradas.forEach(entrada => {
-    if (motor === "CO2_FOSSIL" && entrada.co2Fossil) fontes.push(`${entrada.produto || "Aplicação agrícola"}: ${rotuloCo2Fossil(entrada.co2Fossil.tipo)}${entrada.co2Fossil.fonte ? ` · Registro histórico: ${entrada.co2Fossil.fonte}` : ""}`);
+    if (motor === "CO2_FOSSIL" && entrada.co2Fossil && entrada.declaracao === "INFORMADO" && entrada.co2Fossil.tipo !== "NAO_FONTE_CO2_FOSSIL") {
+      const produto = rotuloProdutoEntrada(entrada);
+      const tipo = rotuloCo2Fossil(entrada.co2Fossil.tipo);
+      fontes.push(`${produto && produto !== tipo ? `${produto} · ` : ""}${tipo}${entrada.co2Fossil.fonte ? ` · Registro histórico: ${entrada.co2Fossil.fonte}` : ""}`);
+    }
   });
   return fontes;
 }
@@ -639,7 +685,7 @@ function listaOrigens(valor?: OrigemSnapshot[] | null): OrigemSnapshot[] {
 function chaveOrigem(origem: OrigemSnapshot) {
   if (isOrigemBiomassa(origem)) return `biomassa:${origem.id}:${origem.talhaoId || ""}`;
   if (isAplicacaoNormalizada(origem)) return `aplicacao:${origem.entradaId}:${origem.etapaId || ""}:${origem.talhaoId || ""}:${"tipo" in origem ? origem.tipo : origem.tipoEntrada}`;
-  if (isOrigemAmbiental(origem)) return `ambiental:${origem.campo}:${origem.valor}:${origem.unidade}:${origem.fonte}`;
+  if (isOrigemAmbiental(origem)) return `ambiental:${talhaoDaOrigem(origem)}:${origem.campo}:${origem.valor}:${origem.unidade}:${origem.fonte}`;
   return `dependencia:${origem.motor}:${origem.campo || ""}:${origem.snapshotId || ""}`;
 }
 
@@ -652,6 +698,10 @@ function isOrigemSnapshot(origem: unknown): origem is OrigemSnapshot {
 
 function isAplicacaoNormalizada(origem: unknown): origem is AplicacaoNormalizada {
   return isObjetoSnapshot(origem) && !isOrigemBiomassa(origem) && typeof origem.entradaId === "string";
+}
+
+function talhaoDaOrigem(origem: OrigemAmbientalSnapshot) {
+  return "talhaoId" in origem && typeof origem.talhaoId === "string" ? origem.talhaoId : "";
 }
 
 function isOrigemAmbiental(origem: unknown): origem is OrigemAmbientalSnapshot {
@@ -672,12 +722,17 @@ function unidadeOrigem(unidade?: string) {
 }
 
 function normalizarUnidade(unidade: string) {
-  return unidade.replace(/NO3/g, "NO₃").replace(/NH3/g, "NH₃").replace(/N2O/g, "N₂O").replace(/CO2/g, "CO₂")
+  return unidade.replace(/NO3/g, "NO₃").replace(/NO2/g, "NO₂").replace(/NH3/g, "NH₃").replace(/N2O/g, "N₂O").replace(/CO2/g, "CO₂")
+    .replace(/P2O5/g, "P₂O₅").replace(/K2O/g, "K₂O").replace(/fracao/g, "fração")
     .replace(/\*year/gi, "/ano").replace(/\*ano/gi, "/ano").replace(/m3/g, "m³");
 }
 
 function rotuloTipoAplicacao(aplicacao: AplicacaoNormalizada) {
-  if ("classificacao" in aplicacao) return `${rotuloCo2Fossil(aplicacao.classificacao)}${aplicacao.produto ? ` · ${aplicacao.produto}` : ""}`;
+  if ("classificacao" in aplicacao) {
+    const fonte = rotuloCo2Fossil(aplicacao.classificacao);
+    const produto = aplicacao.produto && rotuloFertilizante(aplicacao.produto);
+    return produto && produto !== fonte ? `${fonte} · ${produto}` : fonte;
+  }
   const tipos: Record<string, string> = {
     MINERAL: "Fertilizante mineral", ESTERCO: "Esterco", VINHACA: "Vinhaça",
     FERTILIZANTE_MINERAL: "Fertilizante mineral", FERTILIZANTE_ORGANICO: "Fertilizante orgânico",
@@ -696,14 +751,9 @@ function unidadeTeorAplicacao(aplicacao: AplicacaoNormalizada) {
   return "tipo" in aplicacao ? aplicacao.unidadeTeorN : aplicacao.unidadeN;
 }
 
-function textoConversaoAplicacao(aplicacao: AplicacaoNormalizada) {
-  if ("tipo" in aplicacao) return aplicacao.conversao || "";
-  return aplicacao.nitrogenioTotalKgNHa == null ? "" : `Nitrogênio total normalizado: ${numero(aplicacao.nitrogenioTotalKgNHa)} kg N/ha.`;
-}
-
 function quantidadeOriginal(aplicacao: AplicacaoNormalizada) {
   if (!aplicacao.quantidadeOriginal) return "";
-  return `${formatarDecimal(aplicacao.quantidadeOriginal.valor)} ${aplicacao.quantidadeOriginal.unidade}`;
+  return `${formatarDecimal(aplicacao.quantidadeOriginal.valor)} ${unidadeOrigem(aplicacao.quantidadeOriginal.unidade)}`;
 }
 
 type DetalhesMetaisAplicacao = {
@@ -757,10 +807,10 @@ function ResultadosPorRecorte({ snapshot }: { snapshot: SnapshotCiclo }) {
         <h4>{titulo}</h4>{etapa && <p>{etapa.nome}</p>}
         {adaptacao && <p>Área de atividade: {numero(adaptacao.areaHa)} ha.</p>}
         {adaptacao?.entrada?.contexto && <p>pH {numero(adaptacao.entrada.contexto.phSolo)} · {origemPh(adaptacao.phOrigem)}</p>}
-        {snapshot.motor === "BIOMASSA_QUEIMADA" && recorte.situacao === "NAO_APLICAVEL" && <p>Queima declarada como não ocorrida neste Talhão.</p>}
+        {snapshot.motor === "BIOMASSA_QUEIMADA" && recorte.situacao === "NAO_APLICAVEL" && <p>Foi declarado que não houve queima neste Talhão.</p>}
         {recorte.resultado && adaptacao && <ResumoRecorte motor={snapshot.motor} resultado={recorte.resultado} adaptacao={adaptacao} />}
         {recorte.situacao === "AGREGADO_NO_CICLO" && <p>As massas aplicadas neste recorte compõem o cálculo de CO₂ fóssil do Ciclo. Consulte as quantidades em Origem e aplicações do resultado.</p>}
-        {adaptacao?.producaoTon == null && <p>{snapshot.documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Não ocorreu colheita neste Talhão; indicador por produto indisponível." : "Produção sem distribuição territorial; indicador por produto disponível apenas no Ciclo."}</p>}
+        {adaptacao?.producaoTon == null && recorte.talhaoId && <p>{snapshot.documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Indicador por produto indisponível neste recorte." : "Produção sem distribuição territorial. O indicador por produto é calculado apenas para o Ciclo."}</p>}
         {recorte.erro && <p role="alert" className="mt-error">{recorte.erro}</p>}
       </section>;
     })}
@@ -776,8 +826,8 @@ function ResumoRecorte({ motor, resultado, adaptacao }: { motor: MotorCiclo; res
   if (motor === "CARBON_UPTAKE" && isCarbon(resultado)) return <p>{numero(resultado.co2CapturadoKgTalhao)} kg CO₂ · {numero(resultado.co2CapturadoKgHa)} kg CO₂/ha · remoção positiva pela produção.</p>;
   if (motor === "CO2_FOSSIL" && isCo2Fossil(resultado)) return <p>{numero(resultado.co2FossilKg)} kg CO₂ · {numero(resultado.co2FossilKgHa)} kg CO₂/ha · emissão fóssil das aplicações.</p>;
   if (motor === "LUC_BRLUC" && isLucBrluc(resultado)) return <p>{numero(resultado.co2LucKgTalhaoAno)} kg CO₂/ano · {numero(resultado.co2LucKgHaAno)} kg CO₂/ha/ano · taxa anual externa.</p>;
-  if (motor === "FOSFORO_AGUA" && isFosforo(resultado)) return <p>{numero(resultado.fosforoAguaKgPTalhaoAno)} kg P/ano · {numero(resultado.fosforoAguaKgPHaAno)} kg P/ha/ano{resultado.porToneladaKgP != null ? ` · ${numero(resultado.porToneladaKgP)} kg P/t` : ""}.</p>;
-  if (motor === "METAIS_PESADOS" && isMetais(resultado)) return <><p>Metais pesados calculados para este recorte.</p><ResultadoMetaisPesados resultado={resultado} /></>;
+  if (motor === "FOSFORO_AGUA" && isFosforo(resultado)) return <ResultadoFosforoAgua resultado={resultado} />;
+  if (motor === "METAIS_PESADOS" && isMetais(resultado)) return <ResultadoMetaisPesados resultado={resultado} />;
   return null;
 }
 
@@ -818,7 +868,7 @@ function unidadeContribuicao(motor: MotorCiclo, unidade: string) {
   if (motor === "BIOMASSA_QUEIMADA") return base || "kg";
   const simbolo = substancia(motor);
   if (motor === "METAIS_PESADOS") return base || "kg";
-  if (motor === "N2O_AR" || motor === "NITRATE_LEACHING" || motor === "LUC_BRLUC") {
+  if (motor === "N2O_AR" || motor === "NITRATE_LEACHING" || motor === "LUC_BRLUC" || motor === "FOSFORO_AGUA") {
     if (base.includes(simbolo)) return base.includes("/ano") ? base : `${base}/ano`;
     return base.endsWith("/ano") ? `${base.slice(0, -4)} ${simbolo}/ano` : `${base || "kg"} ${simbolo}/ano`;
   }
@@ -871,6 +921,39 @@ function rotuloContribuicao(motor: MotorCiclo) {
 }
 
 const rotulosCampo: Record<string, string> = {
+  areaQueimadaHa: "Área queimada",
+  massaCombustivelKgHa: "Massa seca disponível por área",
+  massaQueimadaKg: "Massa queimada",
+  fatorCombustao: "Fração de combustão",
+  fatorEmissaoGKg: "Fator de emissão",
+  conversaoGParaKg: "Conversão de gramas em quilogramas",
+  conversaoToneladaParaKg: "Conversão de toneladas em quilogramas",
+  kErodibilidade: "Erodibilidade do solo (K)",
+  lsDeclividade: "Declividade (LS)",
+  c1FatorCultura: "Fator de cultura (C1)",
+  c2FatorPreparoSolo: "Fator de preparo do solo (C2)",
+  rErosividade: "Erosividade da chuva (R)",
+  fatorPraticaConservacionista: "Fator de prática conservacionista",
+  teorFosforoTopsoilKgPKgSolo: "Teor de fósforo na camada superficial do solo",
+  fatorEnriquecimentoFosforo: "Fator de enriquecimento de fósforo",
+  fracaoSoloErodidoChegaRio: "Fração do solo erodido que chega ao rio",
+  massaKg: "Massa do produto aplicado",
+  fatorKgCPorKg: "Fator de emissão de carbono",
+  carbonoKgC: "Carbono emitido",
+  fatorConversaoCParaCo2: "Conversão de carbono em CO₂",
+  carbonoMateriaSecaKgHa: "Carbono da matéria seca",
+  suprimentoNitrogenioKgNHa: "Suprimento de nitrogênio",
+  nitrogenioOrganicoSoloKgNHa: "Nitrogênio orgânico do solo",
+  nitrogenioAbsorvidoCulturaKgNHa: "Nitrogênio absorvido pela cultura",
+  fracLeach: "Fração de nitrogênio lixiviado",
+  fracaoResiduosRemovida: "Fração dos resíduos removida",
+  fracaoAreaRenovadaAnualmente: "Fração da área renovada por ano",
+  perdaCarbonoSoloTC: "Perda de carbono do solo",
+  relacaoCnMateriaOrganicaSolo: "Relação C/N da matéria orgânica do solo",
+  amoniaMineralKgNh3Ha: "Amônia de fertilizantes minerais",
+  amoniaManureKgNh3Ha: "Amônia do esterco",
+  amoniaVinhacaKgNh3Ha: "Amônia da vinhaça",
+  emissaoNo2KgHa: "Emissão de NO₂",
   soloErodidoMedidoKgHaAno: "Solo erodido medido",
   fatorAcumulacaoMetais: "Fator de acumulação de metais",
   fatorErosaoMetais: "Fator de erosão até a água",
@@ -945,6 +1028,11 @@ const rotulosCampo: Record<string, string> = {
   produtividadeTonHa: "Produtividade",
 };
 const unidadesCampo: Record<string, string> = {
+  massaKg: " kg", fatorKgCPorKg: " kg C/kg de produto", carbonoKgC: " kg C", fatorConversaoCParaCo2: " kg CO₂/kg C",
+  carbonoMateriaSecaKgHa: " kg C/ha", conversaoToneladaParaKg: " kg/t",
+  suprimentoNitrogenioKgNHa: " kg N/ha", nitrogenioOrganicoSoloKgNHa: " kg N/ha", nitrogenioAbsorvidoCulturaKgNHa: " kg N/ha",
+  amoniaMineralKgNh3Ha: " kg NH₃/ha", amoniaManureKgNh3Ha: " kg NH₃/ha", amoniaVinhacaKgNh3Ha: " kg NH₃/ha",
+  conversaoNoxNParaNo2: " kg NO₂/kg N",
   nitrogenioVolatilizadoMineralKgN: " kg N", nitrogenioVolatilizadoOrganicoKgN: " kg N", nitrogenioVolatilizadoPastejoKgN: " kg N",
   fatorNoxN: " kg NOx-N/kg N", fracaoVolatilizacaoPastejo: "", fatorLixiviacaoEf5: " kg N₂O-N/kg N",
   doseKgHa: " kg produto/ha", volumeM3Ha: " m³/ha", percentualN: " %", nitrogenioTotalKgNHa: " kg N/ha", quantidadeKg: " kg produto", nitrogenioKgHa: " kg N/ha",
@@ -959,7 +1047,7 @@ const unidadesCampo: Record<string, string> = {
   rendimentoFrescoKgHa: " kg/ha", rendimentoMateriaSecaKgHa: " kg/ha", co2CapturadoKgHa: " kg CO₂/ha", co2CapturadoKgTalhao: " kg CO₂",
   porToneladaKgCo2: " kg CO₂/t", calcarioNaoDolomiticoKg: " kg", calcarioDolomiticoKg: " kg", ureiaKg: " kg", uanKg: " kg", uasKg: " kg",
   co2FossilKg: " kg CO₂", co2FossilKgHa: " kg CO₂/ha", emissaoLucTco2HaAno: " tCO₂/ha/ano", co2LucKgHaAno: " kg CO₂/ha/ano", co2LucKgTalhaoAno: " kg CO₂/ano", emissaoKgCo2HaAno: " kg CO₂/ha/ano",
-  fatorEmissaoNoxN: "", conversaoNh3ParaN: "", conversaoN2ONParaN2O: "", fracGasf: "", fracGasm: "", hectaresTalhao: " ha", produtividadeTonHa: " t/ha",
+  fatorEmissaoNoxN: " kg NOx-N/kg N", conversaoNh3ParaN: " kg N/kg NH₃", conversaoN2ONParaN2O: " kg N₂O/kg N", fracGasf: "", fracGasm: "", hectaresTalhao: " ha", produtividadeTonHa: " t/ha",
 };
 function rotuloCampo(chave: string) { return rotulosCampo[chave] || chave.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()); }
 function unidadeCampo(chave: string) { return unidadesCampo[chave] || ""; }

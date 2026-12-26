@@ -1,4 +1,4 @@
-import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
+import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef, useState } from "react";
 import { AjudaContextual } from "./AjudaContextual";
@@ -61,7 +61,7 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
         if (modoAlocacao === bloco.modoAlocacao) return;
         if (bloco.alocacao || bloco.operacoes.some(o => o.fatorAlocacao || o.alvoAlocacao || o.anosOperacao)) setTrocaAlocacao(modoAlocacao);
         else aplicarAlocacao(modoAlocacao);
-      }} ajuda={<AjudaContextual sobre="alocação das operações">Alocação é a divisão do consumo de uma operação entre culturas. {bloco.modoAlocacao === "SIMPLES" ? "Na opção Simples, todo o consumo pertence a este Ciclo." : bloco.modoAlocacao === "MANUAL" ? "Na opção Manual, informe em cada operação a fração do consumo destinada a este Ciclo: 0,5 representa metade." : "Na opção Avançada, o consumo é repartido usando as culturas, a participação na área, os dias e o período de cada operação."}</AjudaContextual>} />
+      }} ajuda={<AjudaContextual sobre="alocação das operações">Alocação é a divisão do consumo de uma operação entre culturas. {bloco.modoAlocacao === "SIMPLES" ? "Na opção Simples, todo o consumo pertence a este Ciclo." : bloco.modoAlocacao === "MANUAL" ? "Na opção Manual, o consumo de cada operação é multiplicado pelo fator informado. Use 0 para nenhuma participação, 0,5 para metade e 1 para o consumo integral." : "Na opção Avançada, o consumo é repartido usando as culturas, a participação na área, os dias e o período de cada operação."}</AjudaContextual>} />
 
       {bloco.modoAlocacao === "AVANCADA" && <AlocacaoForm sistema={bloco.alocacao ?? { culturas: [] }} alterar={alocacao => atualizar({ ...bloco, alocacao })} />}
       {bloco.operacoes.map((operacao, index) => <section className="mt-operation" aria-label={`Operação ${index + 1}`} data-entrada-id={operacao.id} key={operacao.id}>
@@ -82,7 +82,7 @@ export function OperacoesCicloForm({ documento, alterar }: { documento: Document
       }}>Confirmar remoção do registro</BotaoAgricola></div>
     </Dialogo>}
     {trocaAlocacao && <Dialogo titulo="Trocar alocação das operações" ocupado={false} onFechar={() => setTrocaAlocacao(null)}>
-      <p>A troca remove do rascunho os fatores manuais, as culturas alvo, os períodos das operações e o sistema de culturas do modo anterior. Os nomes, consumos, unidades, rendimentos, frações e fontes das operações permanecem. As versões salvas continuam no histórico.</p>
+      <p>A troca remove os fatores manuais e os dados de alocação anteriores, incluindo culturas e períodos. As operações mantêm seus nomes, equipamentos, consumos, unidades, rendimentos, frações de biodiesel e fontes. As versões salvas continuam no histórico.</p>
       <div className="mt-actions"><BotaoAgricola onClick={() => setTrocaAlocacao(null)}>Manter alocação atual</BotaoAgricola><BotaoAgricola onClick={() => { aplicarAlocacao(trocaAlocacao); setTrocaAlocacao(null); }}>Confirmar troca de alocação</BotaoAgricola></div>
     </Dialogo>}
     {troca && <Dialogo titulo="Trocar modo de operações" ocupado={false} onFechar={() => setTroca(null)}>
@@ -101,7 +101,7 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
   const aplicarUnidade = (unidade: string) => alterar({ ...operacao, consumo: { ...operacao.consumo, unidade }, rendimento: unidade === "L/h" ? operacao.rendimento ?? medida("", "ha/h") : undefined });
   return <div className="mt-form-grid">
     {trocaUnidade && <Dialogo titulo="Trocar unidade do consumo" ocupado={false} onFechar={() => setTrocaUnidade(null)}>
-      <p>O rendimento operacional será retirado do rascunho porque só é usado com L/h. O valor do consumo será mantido sem conversão: confira-o na nova unidade. As versões salvas continuam no histórico.</p>
+      <p>O rendimento operacional será retirado porque só é usado com L/h. Confira o consumo em {trocaUnidade}. O número digitado será mantido sem conversão. As versões salvas continuam no histórico.</p>
       <div className="mt-actions"><BotaoAgricola onClick={() => setTrocaUnidade(null)}>Manter unidade atual</BotaoAgricola><BotaoAgricola onClick={() => { aplicarUnidade(trocaUnidade); setTrocaUnidade(null); }}>Confirmar troca de unidade</BotaoAgricola></div>
     </Dialogo>}
     <label>Nome da operação<InputAgricola data-requisito-campo="nomeOperacao" maxLength={240} value={operacao.nomeOperacao ?? ""} onChange={e => alterar({ ...operacao, nomeOperacao: e.target.value })} /></label>
@@ -117,13 +117,12 @@ function OperacaoForm({ operacao: original, bloco, alterar }: { operacao: Operac
     {bloco.modoAlocacao === "AVANCADA" && <><EscolhaAgricola campo="alvoAlocacao" nome="Cultura que recebe esta operação" valor={operacao.alvoAlocacao} opcoes={Object.fromEntries((bloco.alocacao?.culturas ?? []).filter(c => c.nomeCultura?.trim()).map(c => [c.nomeCultura, c.nomeCultura]))} alterar={alvoAlocacao => alterar({ ...operacao, alvoAlocacao })} />
       <DecimalAgricola positivo campo="anosOperacao" nome="Período da operação (anos)" valor={operacao.anosOperacao} alterar={anosOperacao => alterar({ ...operacao, anosOperacao })} /></>}
     <label>Equipamento<InputAgricola data-requisito-campo="equipamento" maxLength={240} value={operacao.equipamento ?? ""} onChange={e => alterar({ ...operacao, equipamento: e.target.value })} /></label>
-    {}
   </div>;
 }
 
 function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alterar: (a: SistemaAlocacaoCiclo) => void }) {
   const adicionarRef = useRef<HTMLButtonElement>(null);
-  return <section data-requisito-campo="alocacao" tabIndex={-1} aria-label="Alocação entre culturas"><h4>Cargas das culturas <AjudaContextual sobre="período e dias da alocação">A alocação distribui o consumo entre as culturas do sistema. Informe a participação de cada cultura na área e vincule cada operação à cultura que a recebe. Anos do sistema representa a duração total: um valor maior que zero tem prioridade sobre as datas do primeiro plantio e da última colheita. Dias personalizados têm prioridade sobre os dias padrão.</AjudaContextual></h4>
+  return <section data-requisito-campo="alocacao" tabIndex={-1} aria-label="Alocação entre culturas"><h4>Cargas das culturas <AjudaContextual sobre="período e dias da alocação">A alocação distribui o consumo entre as culturas do sistema. Informe a participação de cada cultura na área e vincule cada operação à cultura que a recebe. Informe a duração do sistema em anos ou preencha as duas datas. Um valor positivo em anos prevalece sobre as datas. Se informar zero, o cálculo usa as datas quando disponíveis. Sem datas, o zero é mantido.</AjudaContextual></h4>
     <div className="mt-form-grid"><DecimalAgricola campo="anosSistema" nome="Anos do sistema" valor={sistema.anosSistema} alterar={anosSistema => alterar({ ...sistema, anosSistema })} />
       <label>Primeiro plantio<InputAgricola data-requisito-campo="dataPlantioPrimeiraCultura" type="date" value={sistema.dataPlantioPrimeiraCultura ?? ""} onChange={e => alterar({ ...sistema, dataPlantioPrimeiraCultura: e.target.value })} /></label>
       <label>Última colheita<InputAgricola data-requisito-campo="dataColheitaUltimaCultura" type="date" value={sistema.dataColheitaUltimaCultura ?? ""} onChange={e => alterar({ ...sistema, dataColheitaUltimaCultura: e.target.value })} /></label></div>
@@ -135,7 +134,7 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
         <label>Nome da cultura na alocação<InputAgricola data-requisito-campo="nomeCultura" maxLength={160} value={cultura.nomeCultura ?? ""} onChange={e => atualizar({ nomeCultura: e.target.value })} /></label>
         <DecimalAgricola maximo={1} campo="fracaoArea" nome="Fração da área (0 a 1)" valor={cultura.fracaoArea} alterar={fracaoArea => atualizar({ fracaoArea })} />
         <div className="mt-wide">
-          <div className="mt-factor-heading"><label className="mt-check"><InputAgricola type="checkbox" checked={modo.ativo} onChange={e => mudarModo({ ativo: e.target.checked })} />Usar fatores personalizados</label><AjudaContextual sobre="dias personalizados">São os dias de ocupação atribuídos à cultura para calcular sua participação na divisão do consumo. Um valor personalizado tem prioridade sobre o padrão e zero é válido. Sem ajuste ativo, o sistema usa {padraoDias(cultura.nomeCultura)}. Desligar a personalização guarda os valores e retoma o padrão.</AjudaContextual></div>
+          <div className="mt-factor-heading"><label className="mt-check"><InputAgricola type="checkbox" checked={modo.ativo} onChange={e => mudarModo({ ativo: e.target.checked })} />Usar fatores personalizados</label><AjudaContextual sobre="dias personalizados">São os dias de ocupação atribuídos à cultura para calcular sua participação na divisão do consumo. Se os dois ajustes estiverem ativos, “Dias informados” tem prioridade sobre “Dias padrão”. Zero é válido. Sem ajuste ativo, o sistema usa {padraoDias(cultura.nomeCultura)}. Desligar a personalização guarda os valores e retoma o padrão.</AjudaContextual></div>
           {modo.ativo && camposDias.map(campo => <div key={campo}>
             <label className="mt-check"><InputAgricola type="checkbox" checked={modo.campos.includes(campo)} onChange={e => mudarModo({ campos: e.target.checked ? [...modo.campos, campo] : modo.campos.filter(c => c !== campo) })} />Personalizar {campo === "diasInformados" ? "dias informados" : "dias padrão"}</label>
             {modo.campos.includes(campo) && <><DecimalAgricola campo={campo} nome={campo === "diasInformados" ? "Dias informados" : "Dias padrão"} valor={cultura[campo]} alterar={valor => atualizar({ [campo]: valor, personalizacao: { ...modo, camposConvertidos: [...camposDias] } })} /><BotaoAgricola type="button" onClick={() => mudarModo({ campos: modo.campos.filter(c => c !== campo) })}>Voltar ao valor default — {campo === "diasInformados" ? "dias informados" : "dias padrão"}</BotaoAgricola></>}
@@ -152,17 +151,25 @@ function AlocacaoForm({ sistema, alterar }: { sistema: SistemaAlocacaoCiclo; alt
   </section>;
 }
 
+function duracaoSistema(sistema: SistemaAlocacaoCiclo) {
+  const { anosSistema, dataPlantioPrimeiraCultura: inicio, dataColheitaUltimaCultura: fim } = sistema;
+  if (anosSistema && Number(anosSistema) > 0) return formatarDecimal(anosSistema);
+  if (inicio && fim && inicio <= fim) return "Calculados pelas datas";
+  return !inicio && !fim && anosSistema && Number(anosSistema) === 0 ? formatarDecimal(anosSistema) : "Pendente";
+}
+const medidaResumo = (medida?: Medida) => medida?.valor ? `${formatarDecimal(medida.valor)} ${medida.unidade}` : "pendente";
+
 export function ResumoOperacoes({ operacoes }: { operacoes?: OperacoesCiclo }) {
   if (!operacoes) return <p>Operações e combustíveis ainda não informados.</p>;
   return <><span className="mt-factor-heading"><span>Consumo e alocação</span><AjudaContextual sobre="consulta de operações e combustíveis">O consumo registra a mistura de diesel e biodiesel usada nas operações; a alocação define a parcela atribuída a cada cultura. A alocação é aplicada uma única vez. Tier 2 agrupa as emissões por combustível e Tier 3 as separa por operação. Os fatores de emissão são automáticos.</AjudaContextual></span><p>{operacoes.modo === "RESUMIDO" ? "Consumo resumido" : "Operações detalhadas"} · Alocação {({ SIMPLES: "simples", MANUAL: "manual", AVANCADA: "avançada" })[operacoes.modoAlocacao]}</p>
-    {operacoes.resumo && <p>{formatarDecimal(operacoes.resumo.consumo?.valor) || "Consumo pendente"} {operacoes.resumo.consumo?.unidade} · fração de biodiesel {formatarDecimal(operacoes.resumo.fracaoBiodiesel) || "pendente"} </p>}
-    {(operacoes.operacoes ?? []).map(o => <div key={o.id}><p>{o.nomeOperacao || "Operação sem nome"} · {nomesTier[o.tier]} · {formatarDecimal(o.consumo?.valor) || "Consumo pendente"} {o.consumo?.unidade} </p>
-      <p>Fração de biodiesel: {formatarDecimal(o.fracaoBiodiesel) || "pendente"}{o.equipamento ? ` · Equipamento: ${o.equipamento}` : ""}{o.rendimento ? ` · Rendimento: ${formatarDecimal(o.rendimento.valor) || "pendente"} ${o.rendimento.unidade}` : ""}
+    {operacoes.resumo && <p>Consumo: {medidaResumo(operacoes.resumo.consumo)} · fração de biodiesel {formatarDecimal(operacoes.resumo.fracaoBiodiesel) || "pendente"} </p>}
+    {(operacoes.operacoes ?? []).map(o => <div key={o.id}><p>{o.nomeOperacao || "Operação sem nome"} · {nomesTier[o.tier]} · Consumo: {medidaResumo(o.consumo)} </p>
+      <p>Fração de biodiesel: {formatarDecimal(o.fracaoBiodiesel) || "pendente"}{o.equipamento ? ` · Equipamento: ${o.equipamento}` : ""}{o.rendimento ? ` · Rendimento: ${medidaResumo(o.rendimento)}` : ""}
         {operacoes.modoAlocacao === "MANUAL" ? ` · Fator manual: ${formatarDecimal(o.fatorAlocacao) || "pendente"}` : ""}
-        {operacoes.modoAlocacao === "AVANCADA" ? ` · Cultura: ${o.alvoAlocacao || "pendente"} · Período da operação: ${formatarDecimal(o.anosOperacao) || "pendente"} anos` : ""}</p>
+        {operacoes.modoAlocacao === "AVANCADA" ? ` · Cultura: ${o.alvoAlocacao || "pendente"} · Período da operação: ${o.anosOperacao ? `${formatarDecimal(o.anosOperacao)} anos` : "pendente"}` : ""}</p>
     </div>)}
-    {operacoes.alocacao && <><p>Anos do sistema: {formatarDecimal(operacoes.alocacao.anosSistema) || "Derivados das datas"} · Primeiro plantio: {operacoes.alocacao.dataPlantioPrimeiraCultura || "Não informado"} · Última colheita: {operacoes.alocacao.dataColheitaUltimaCultura || "Não informada"}</p>
-      {operacoes.alocacao.culturas.map(c => { const campo = diasEfetivos(c); return <p key={c.id}>{c.nomeCultura || "Cultura pendente"} · fração da área {formatarDecimal(c.fracaoArea) || "pendente"} · {campo ? `Dias personalizados: ${c[campo] || "pendente"}` : `Dias automáticos: ${padraoDias(c.nomeCultura)}`} · {tratamentosCarga[c.tratamento]}</p>; })}</>}
+    {operacoes.alocacao && <><p>Anos do sistema: {duracaoSistema(operacoes.alocacao)} · Primeiro plantio: {operacoes.alocacao.dataPlantioPrimeiraCultura ? dataCivil(operacoes.alocacao.dataPlantioPrimeiraCultura) : "Não informado"} · Última colheita: {operacoes.alocacao.dataColheitaUltimaCultura ? dataCivil(operacoes.alocacao.dataColheitaUltimaCultura) : "Não informada"}</p>
+      {operacoes.alocacao.culturas.map(c => { const campo = diasEfetivos(c); return <p key={c.id}>{c.nomeCultura || "Cultura pendente"} · fração da área {formatarDecimal(c.fracaoArea) || "pendente"} · {campo ? `Dias personalizados: ${formatarDecimal(c[campo]) || "pendente"}` : `Dias automáticos: ${padraoDias(c.nomeCultura)}`} · {tratamentosCarga[c.tratamento]}</p>; })}</>}
     {(operacoes.resumo?.fonte || operacoes.operacoes?.some(o => o.fonte)) && <details><summary>Fontes históricas das operações</summary>{operacoes.resumo?.fonte && <p>{operacoes.resumo.fonte}</p>}{operacoes.operacoes?.filter(o => o.fonte).map(o => <p key={o.id}>{o.nomeOperacao}: {o.fonte}</p>)}</details>}
   </>;
 }

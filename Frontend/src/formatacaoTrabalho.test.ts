@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dataCivil, formatarDuasCasas, somarAreas } from "./formatacaoTrabalho";
+import { dataCivil, formatarDuasCasas, normalizarBusca, somarAreas } from "./formatacaoTrabalho";
+
+it("compara buscas com e sem acentos sem mudar os espaços internos ou os números", () => {
+  expect(normalizarBusca("  TALHÃO São João 02  ")).toBe("talhao sao joao 02");
+  expect(normalizarBusca(" 01/05/2024 ")).toBe("01/05/2024");
+});
 
 describe("apresentação de datas civis", () => {
   it.each([

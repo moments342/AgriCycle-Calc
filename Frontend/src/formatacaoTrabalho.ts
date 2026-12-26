@@ -26,6 +26,8 @@ export function formatarResultado(valor?: number | null, ausente = "não dispon�
 /** Apresenta uma data civil YYYY-MM-DD sem interpretá-la como instante ou aplicar fuso horário. */
 export const dataCivil = (valor: string) => valor.split("-").reverse().join("/");
 
+export const normalizarBusca = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+
 /** Soma hectares na precisão do cadastro sem perder casas decimais. Vazio ainda é pendência. */
 export function somarAreas(valores: readonly string[]): string | null {
   if (valores.some(v => !/^\d+(\.\d{1,6})?$/.test(v))) return null;

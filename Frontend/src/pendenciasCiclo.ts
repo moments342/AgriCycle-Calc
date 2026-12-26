@@ -36,8 +36,12 @@ export function localizarPendencia(pendencia: Ciclo["pendencias"][number], ciclo
   let mensagem = pendencia.mensagem;
   // Só especifica a mensagem numérica genérica; os demais motivos continuam vindo do servidor.
   if (mensagem.startsWith("Confira o número:") && pendencia.campo === "producao")
-    mensagem = `Informe a produção total colhida em kg ou t, maior que zero. Se o dado estiver em kg/ha, multiplique pela área do Ciclo. ${mensagem}`;
+    mensagem = ciclo.documento.safra
+      ? `Informe a produtividade do Talhão em kg/ha ou t/ha, maior que zero. ${mensagem}`
+      : `Informe a produção total colhida em kg ou t, maior que zero. Se o dado estiver em kg/ha, multiplique pela área do Ciclo. ${mensagem}`;
   else if (mensagem.startsWith("Confira o número:") && pendencia.campo === "area")
-    mensagem = `Informe a área ocupada por este Ciclo em hectares (ha), maior que zero. ${mensagem}`;
+    mensagem = ciclo.documento.safra
+      ? "Confira a área cultivada na revisão do Ciclo e use a área atual do Talhão."
+      : `Informe a área ocupada por este Ciclo em hectares (ha), maior que zero. ${mensagem}`;
   return { ...pendencia, mensagem, rotulo, destino };
 }

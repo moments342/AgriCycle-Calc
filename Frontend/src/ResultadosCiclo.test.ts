@@ -1,9 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { OrigemResultado, ResultadoMotor, textoBloqueio, situacaoMotor } from "./ResultadosCiclo";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import { MotorPreviaCard, OrigemResultado, PreviaCiclos, ResultadoMotor, textoBloqueio, situacaoMotor } from "./ResultadosCiclo";
 import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado } from "./types";
-import type { ComposicoesLegadasSnapshot, SnapshotCiclo } from "./ciclosApi";
+import { ciclosApi, type ComposicoesLegadasSnapshot, type PreviaRevisao, type SnapshotCiclo } from "./ciclosApi";
+import { ResultadoMetaisPesados } from "./ErosaoResultados";
+import type { MetaisPesadosResultado } from "./types";
 
 const snapshot: SnapshotCiclo = {
   id: "snapshot-ambiental",
@@ -31,12 +34,37 @@ describe("proveniência do snapshot de Ciclo", () => {
     expect(html).toContain("Irrigação");
     expect(html).toContain("Registro de irrigação");
   });
+
+  it("preserva uma referência por Talhão mesmo quando os valores ambientais coincidem", () => {
+    const talhoes = ["Norte", "Sul"].map(nome => ({ id: nome, nome, fazendaId: "fazenda-1", area: "1", versao: 1 }));
+    const origensAmbientais = talhoes.map(talhao => ({ ...snapshot.origensAmbientais![0], talhaoId: talhao.id }));
+    const html = renderToStaticMarkup(createElement(OrigemResultado, { snapshot: {
+      ...snapshot, contextoRevisao: { ...snapshot.contextoRevisao, talhoes }, origensAmbientais,
+      adaptacao: { areaHa: 2, producaoTon: null, origensAmbientais },
+    } }));
+    expect(html).toContain("Norte · Irrigação: 0,00 mm/ano");
+    expect(html).toContain("Sul · Irrigação: 0,00 mm/ano");
+    expect(html.match(/Registro de irrigação/g)).toHaveLength(2);
+    expect(html).not.toContain("não disponível t");
+  });
 });
 
 describe("bloqueios de publicação", () => {
+  it("explica a declaração de que não houve queima sem pedir providências ou afirmar emissão zero", () => {
+    const html = renderToStaticMarkup(createElement(MotorPreviaCard, { motor: {
+      cicloId: "c", cicloNumero: 1, cicloNome: "Milho", motor: "BIOMASSA_QUEIMADA", situacao: "NAO_APLICAVEL",
+      motivo: "A ocorrência de queima foi declarada como não ocorrida.", orientacao: "Confira os dados e as fontes indicados para este cálculo.",
+    }, contribuicoes: [] }));
+    expect(html).toContain("Não aplicável");
+    expect(html).toContain("não houve queima de biomassa");
+    expect(html).not.toMatch(/Confira|não ocorrida|zero/);
+  });
+
   it("distingue resultados desatualizados e motores não aplicáveis", () => {
     expect(situacaoMotor("DESATUALIZADO")).toBe("Desatualizado");
     expect(situacaoMotor("NAO_APLICAVEL")).toBe("Não aplicável");
+    expect(situacaoMotor("BLOQUEADO")).toBe("Bloqueado");
+    expect(situacaoMotor("NAO_CALCULADO")).toBe("Ainda não calculado");
   });
   it("apresenta códigos conhecidos em linguagem de domínio e não expõe códigos desconhecidos", () => {
     expect(textoBloqueio("MOTORES_PENDENTES")).toBe("Alguns cálculos ainda precisam de dados ou de resultados de outros cálculos. Confira as pendências indicadas.");
@@ -88,6 +116,12 @@ describe("resultados de Carbono do Ciclo", () => {
     const lucZeroHtml = renderToStaticMarkup(createElement(ResultadoMotor, { motor: "LUC_BRLUC", resultado: lucZeroSemMetadados }));
     expect(fossilHtml).toContain("CO₂ fóssil das aplicações");
     expect(fossilHtml).toContain("146,67 kg CO₂");
+    const legado = { ...fossil };
+    Reflect.deleteProperty(legado, "componentes");
+    const semComponentes = renderToStaticMarkup(createElement(ResultadoMotor, { motor: "CO2_FOSSIL", resultado: legado }));
+    expect(semComponentes).not.toContain("200,00 kg CO₂");
+    expect(semComponentes).toContain("<dt>Ureia</dt><dd>Não disponível</dd>");
+    expect(semComponentes).toContain("146,67 kg CO₂");
     expect(lucHtml).toContain("0,00 kg CO₂/ano");
     expect(lucHtml).toContain("Base anual explícita");
     expect(lucHtml).not.toMatch(/BRLUC 2025|Período BRLUC|Produto agrícola|Geografia/);
@@ -96,6 +130,57 @@ describe("resultados de Carbono do Ciclo", () => {
     expect(lucZeroHtml).toContain("Taxa zero informada explicitamente.");
     expect(lucZeroHtml).not.toContain("D227");
   });
+});
+
+it("formata parâmetros de metais por elemento e mantém ausências distintas de zero", () => {
+  const valores = { cd: 2.5, cu: 0, pb: null, cr: null, hg: null, as: null };
+  const resultado: MetaisPesadosResultado = { versaoMotor: "v1", origemSoloErodido: "MEDIDO", soloErodidoKgHaAno: 2, alertas: [],
+    fatorAcumulacao: 1, origemFatorAcumulacao: "PADRAO_WFLDB_BR", fatorErosaoAteAgua: 0.2, origemFatorErosaoAteAgua: "PADRAO_WFLDB_BR",
+    fatorPraticaConservacionista: 0.5, rErosividade: 1, kErodibilidade: 1, lsDeclividade: 1, c1FatorCultura: 1, c2FatorPreparoSolo: 1,
+    teorSoloMgKg: valores, erosaoAguaSuperficialMgHaAno: valores, erosaoAguaSuperficialKgHaAno: valores,
+    erosaoAguaSuperficialKgTalhaoAno: valores, erosaoAguaSuperficialPorToneladaKg: valores,
+    entradaMineralMgHaAno: valores, entradaManureMgHaAno: valores, rendimentoMateriaSecaKgHaAno: 100,
+    teorCropMgKgMateriaSeca: valores, retiradaColheitaMgHaAno: valores, soloAgricolaMgHaAno: valores,
+    soloAgricolaKgHaAno: valores, soloAgricolaKgTalhaoAno: valores, soloAgricolaPorToneladaKg: valores,
+    detalhes: [{ nome: "soloAgricolaKgHaAno", resultadoKgHaAno: valores, parametros: { entradaMineralMgHaAno: valores } }],
+  };
+  const html = renderToStaticMarkup(createElement(ResultadoMetaisPesados, { resultado }));
+  expect(html).toContain("Entradas minerais");
+  expect(html).toContain("2,50 mg/ha/ano");
+  expect(html).toContain("0,00 mg/ha/ano");
+  expect(html).toContain("<dt>Pb</dt><dd>Não disponível</dd>");
+  expect(html).not.toMatch(/\[object Object\]|entradaMineralMgHaAno|MEDIDO/);
+});
+
+it("separa contribuições provisórias e evita mostrar resultados de filtros anteriores após falha", async () => {
+  const dados: PreviaRevisao = {
+    revisaoId: "r", revisaoVersao: 1, capacidadesNaoIntegradas: [], bloqueiosPublicacao: ["MOTORES_PENDENTES"],
+    resumoCiclos: [{ id: "c", numero: 1, nome: "Milho", estado: "CONCLUIDO" }],
+    motores: [{ cicloId: "c", cicloNome: "Milho", cicloNumero: 1, motor: "BIOMASSA_QUEIMADA", situacao: "ATUAL",
+      snapshotAtual: { ...snapshot, motor: "BIOMASSA_QUEIMADA", resultado: resultadoBiomassa } }],
+    contribuicoes: [{ id: "c1", cicloId: "c", snapshotId: snapshot.id, codigoFluxo: "CO_AR", quantidadeAbsoluta: 999,
+      unidade: "kg", mapeamento: "PROVISORIO", baseTemporal: "CICLO", substancia: "CO", compartimento: "AR" }],
+    subtotalValidado: [],
+  };
+  const previa = vi.spyOn(ciclosApi, "previa").mockResolvedValueOnce(dados).mockRejectedValueOnce(new Error("Falha na consulta"))
+    .mockResolvedValueOnce({ ...dados, motores: [], contribuicoes: [] });
+  let tela!: ReactTestRenderer;
+  try {
+    await act(async () => { tela = create(createElement(PreviaCiclos, { token: "teste", revisaoId: "r", onVoltar: () => undefined })); });
+    const conteudo = () => JSON.stringify(tela.toJSON());
+    expect(conteudo()).not.toContain("999,00");
+    expect(conteudo()).not.toMatch(/Cálculos ainda não disponíveis|Operações agrícolas|Declarações/);
+    expect(conteudo()).toContain("Tipo de biomassa");
+    await act(async () => { tela.root.findAllByType("select")[0].props.onChange({ target: { value: "c" } }); });
+    expect(conteudo()).toContain("Falha na consulta");
+    expect(conteudo()).not.toContain("Tipo de biomassa");
+    await act(async () => { tela.root.findAllByType("button").find(b => b.children.includes("Recarregar prévia"))!.props.onClick(); });
+    expect(conteudo()).toContain("Ajuste ou limpe os filtros");
+    expect(conteudo()).toContain("abrangem toda a Revisão");
+  } finally {
+    previa.mockRestore();
+    act(() => tela?.unmount());
+  }
 });
 
 const resultadoBiomassa: BiomassaQueimadaResultado = {

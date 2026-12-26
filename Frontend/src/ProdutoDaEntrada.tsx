@@ -10,6 +10,7 @@ import { Dialogo } from "./Organizacao";
 import { fonteIcv, produtoIcv, produtosIcv, rotuloIcv, unidadesIcv, type ProdutoIcv } from "./catalogoInsumosIcv";
 import { unidadesAplicacao } from "./AplicacoesAgricolas";
 import { SeletorDefensivo } from "./SeletorDefensivo";
+import { normalizarBusca } from "./formatacaoTrabalho";
 
 const tiposCorretivo = {
   CALCARIO_DOLOMITICO: "Calcário dolomítico",
@@ -36,6 +37,15 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
   const [manual, setManual] = useState(!!item.produto && !nomeCatalogado);
   const [confirmacao, setConfirmacao] = useState<{ entrada: EntradaAgricola; mudandoClasse: boolean } | null>(null);
   const troca = confirmacao?.entrada;
+  const dadosRetirados = troca ? [
+    item.mineral && item.mineral !== troca.mineral && "dados do fertilizante",
+    item.esterco && item.esterco !== troca.esterco && "dados do esterco",
+    item.vinhaca && item.vinhaca !== troca.vinhaca && "dados da vinhaça",
+    item.metais && item.metais !== troca.metais && "teores de metais",
+    item.co2Fossil && item.co2Fossil !== troca.co2Fossil && "classificação de CO₂ fóssil",
+    item.pestLci?.length && item.pestLci !== troca.pestLci && "resultados PestLCI",
+    item.composicaoResiduo && item.composicaoResiduo !== troca.composicaoResiduo && "composição do resíduo",
+  ].filter(Boolean) : [];
   const buscaRef = useRef<HTMLInputElement>(null), manualRef = useRef<HTMLInputElement>(null), trocarRef = useRef<HTMLButtonElement>(null);
   const focoPendente = useRef<"quantidade" | "busca" | "produto" | "manual" | null>(null);
   const origemTroca = useRef<HTMLElement | null>(null), trocaConfirmada = useRef(false);
@@ -86,7 +96,6 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     alterar(proxima);
     setBusca(""); setEscolhendo(!produto); setManual(!!produto);
   }
-  const normalizar = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
   const opcoesMinerais = mineral ? [
     ...catalogo.map(p => ({
       nome: p.nome, rotulo: rotuloFertilizante(p.nome),
@@ -95,7 +104,8 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     ...referencias.filter(r => !encontrarComposicaoCatalogada(catalogo, r.nome))
       .map(r => ({ nome: r.nome, rotulo: rotuloIcv(r), referencia: r })),
   ] : [];
-  const encontrados = opcoesMinerais.filter(p => normalizar(`${p.rotulo} ${p.nome}`).includes(normalizar(busca)));
+  const termo = normalizarBusca(busca);
+  const encontrados = opcoesMinerais.filter(p => normalizarBusca(`${p.rotulo} ${p.nome}`).includes(termo));
   function escolher(produto: string, acionador: HTMLElement, escolhida?: ProdutoIcv) {
     if (mineral && escolhida && produto === item.produto && (!item.referenciaIcv || item.referenciaIcv === escolhida.codigo)) {
       const grupo = !item.mineral?.grupo && escolhida.grupoMineral;
@@ -139,7 +149,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
   const tipoSelecionado = tiposSugeridos?.some(tipo => tipo === item.tipo);
   const seletorTipo = <label><span id={tipoId}>Tipo de entrada</span><SelectAgricola aria-labelledby={tipoId} value={legado || tipoSelecionado ? "" : item.tipo}
     onChange={e => { if (e.target.value) mudarTipo(e.target.value as TipoInsumo, e.currentTarget); }}>
-    {(tiposSugeridos || legado) && <option value="" disabled>{legado ? "Manter registro anterior" : "Selecione"}</option>}
+    {(tiposSugeridos || legado) && <option value="" disabled>{legado ? `Manter registro anterior · ${tiposEntrada[item.tipo]}` : "Selecione"}</option>}
     {Object.entries(tiposInsumo).filter(([tipo]) => !tiposSugeridos?.some(sugerido => sugerido === tipo))
       .map(([tipo, nome]) => <option key={tipo} value={tipo}>{nome}</option>)}
   </SelectAgricola></label>;
@@ -216,12 +226,16 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     {confirmacao && troca && <Dialogo titulo="Trocar produto da aplicação" ocupado={false} onFechar={() => setConfirmacao(null)}
       retornarFoco={() => trocaConfirmada.current && !confirmacao.mudandoClasse ? troca.produto ? focoQuantidade() : manualRef.current : origemTroca.current}>
       {confirmacao.mudandoClasse
-        ? <p>A mudança de classe vai remover o produto atual e os resultados PestLCI associados. Escolha outro defensivo após confirmar.</p>
+        ? <p>A mudança de classe remove o produto atual{item.pestLci?.length ? " e os resultados PestLCI associados" : ""}. Escolha outro defensivo após confirmar.</p>
         : troca.tipo === item.tipo
         ? <p>O produto passará de “{rotuloProdutoEntrada(item) || "Não informado"}” para “{rotuloProdutoEntrada(troca) || "Produto manual"}”.</p>
         : <p>O tipo passará de “{tiposEntrada[item.tipo]}” para “{tiposEntrada[troca.tipo]}”.</p>}
-      <p>Os dados específicos da aplicação serão atualizados para o produto selecionado. Quantidade e situação serão preservadas.
-        {troca.quantidade.unidade !== item.quantidade.unidade && ` Unidade sugerida ${troca.quantidade.unidade} para a dose ainda em branco.`}</p>
+      {!confirmacao.mudandoClasse && dadosRetirados.length > 0 && <p>A troca remove dados do produto anterior ({dadosRetirados.join(", ")}).</p>}
+      <p>{troca.quantidade.unidade !== item.quantidade.unidade
+        ? `Como a dose está em branco, a unidade sugerida passará a ser ${troca.quantidade.unidade.replace("m3", "m³")}.`
+        : item.declaracao === "INFORMADO" ? "Quantidade, unidade e situação serão preservadas." : "Quantidade e unidade serão preservadas."}</p>
+      {!unidadesAplicacao(troca.tipo, troca.materialPlantio, troca.referenciaIcv).includes(troca.quantidade.unidade) &&
+        <p>Escolha uma unidade compatível com o novo produto e confira a dose. O sistema mantém o número digitado sem convertê-lo.</p>}
       <div className="mt-actions"><BotaoAgricola onClick={() => setConfirmacao(null)}>Manter produto atual</BotaoAgricola><BotaoAgricola className="mt-primary" onClick={() => { trocaConfirmada.current = true; alterar(troca); setConfirmacao(null); setEscolhendo(!troca.produto); setManual(!confirmacao.mudandoClasse && !troca.produto && item.tipo === troca.tipo); }}>Confirmar troca de produto</BotaoAgricola></div>
     </Dialogo>}
   </section>;

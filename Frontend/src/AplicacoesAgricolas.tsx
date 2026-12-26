@@ -17,6 +17,10 @@ export function EscolhaAgricola({ nome, valor, opcoes, alterar, campo, ajuda }: 
   </SelectAgricola></div>;
 }
 export const DecimalAgricola = CampoDecimal;
+export function percentualAgricola(valor?: string | number | null, ausente = "não informado") {
+  const numero = formatarDecimal(valor);
+  return numero ? `${numero}%` : ausente;
+}
 export const grupos = { UREA: "Ureia e soluções UAN/UAS", AMMONIUM_NITRATE_AN: "Nitrato de amônio", AMMONIUM_SULPHATE_AS: "Sulfato de amônio",
   CALCIUM_AMMONIUM_NITRATE_CAN: "Nitrato de cálcio e amônio", AMMONIUM_PHOSPHATE_AP: "Fosfatos de amônio (MAP/DAP)",
   ANHYDROUS_AMMONIA: "Amônia anidra ou aquosa", N_SOLUTIONS: "Soluções nitrogenadas", NK_FERTILIZER: "Fertilizante NK",
@@ -60,7 +64,7 @@ function ClassificacaoCo2Fossil({ item, alterar }: { item: EntradaAgricola; alte
     alterar({ ...item, co2Fossil: { tipo, fonte: classificacao?.fonte || "" } });
   }
   return <section className="mt-co2-classification" aria-label="Classificação de CO₂ fóssil">
-    <div className="mt-factor-heading"><h4>Classificação de CO₂ fóssil</h4><AjudaContextual sobre="Classificação de CO₂ fóssil">Identifica o tipo de produto usado no cálculo de CO₂ fóssil, como calcário ou ureia. Quando não houver classificação automática, selecione a opção correspondente à composição do produto; use “Não é fonte de CO₂ fóssil” apenas quando isso for confirmado. Registre cada aplicação uma única vez.</AjudaContextual></div>
+    <div className="mt-factor-heading"><h4>Classificação de CO₂ fóssil</h4><AjudaContextual sobre="Classificação de CO₂ fóssil">Identifica o tipo de produto usado no cálculo de CO₂ fóssil, como calcário ou ureia. Quando não houver classificação automática, selecione a opção correspondente à composição do produto. Use “Não é fonte de CO₂ fóssil” apenas quando isso for confirmado. Registre cada aplicação uma única vez.</AjudaContextual></div>
     <div className="mt-form-grid">
       <EscolhaAgricola campo="co2Fossil.tipo" nome="Fonte de CO₂ fóssil da aplicação" valor={classificacao?.tipo} opcoes={opcoes} alterar={mudarTipo} />
     </div>
@@ -72,29 +76,30 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
     const mineral = item.mineral || {}, catalogo = contexto.catalogos.fertilizantes?.dados || [];
     const conhecida = encontrarComposicaoCatalogada(catalogo, item.produto);
     const manual = mineral.composicaoManual || { percentualN: "", percentualP2o5: "", percentualK2o: "", fonte: "" };
-    return <div className="mt-application"><div className="mt-factor-heading"><h4>Composição do fertilizante</h4><AjudaContextual sobre="Composição do fertilizante">A composição indica a porcentagem em massa de nitrogênio (N), fósforo expresso como P₂O₅ e potássio expresso como K₂O no produto. Por exemplo, N de 10% significa 10 kg de N em 100 kg de fertilizante. Produtos do catálogo já têm composição; nos demais, use o rótulo ou laudo e informe zero para nutrientes ausentes. O grupo identifica a família do fertilizante. A densidade, em kg/m³, converte o volume aplicado em massa.</AjudaContextual></div><div className="mt-form-grid">
+    return <div className="mt-application"><div className="mt-factor-heading"><h4>Composição do fertilizante</h4><AjudaContextual sobre="Composição do fertilizante">A composição indica a porcentagem em massa de nitrogênio (N), fósforo expresso como P₂O₅ e potássio expresso como K₂O no produto. Por exemplo, N de 10% significa 10 kg de N em 100 kg de fertilizante. Se a composição não estiver no catálogo desta Revisão, consulte o rótulo ou o laudo. Informe zero apenas para nutrientes cuja ausência esteja confirmada. O grupo identifica a família do fertilizante. A densidade, em kg/m³, converte o volume aplicado em massa.</AjudaContextual></div><div className="mt-form-grid">
       {!produtoSelecionado && <EscolhaAgricola campo="produtoCatalogo" nome="Produto do catálogo" valor={conhecida?.nome || (item.produto ? "MANUAL" : "")} opcoes={{ ...Object.fromEntries(catalogo.map(c => [c.nome, rotuloFertilizante(c.nome)])), MANUAL: "Outro produto · composição manual" }} alterar={nome => alterar({ ...item, produto: nome === "MANUAL" ? "Produto manual" : nome })} />}
       <EscolhaAgricola campo="mineral.grupo" nome="Grupo do fertilizante" valor={mineral.grupo} opcoes={grupos} alterar={grupo => alterar({ ...item, mineral: { ...mineral, grupo } })} />
       {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
       {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola pendente recolherInstrucao maximo={100} key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
         </>}
-    </div>{conhecida && <details><summary>Composição do catálogo congelado</summary><p>Composição preservada nesta Revisão: N {formatarDecimal(conhecida.fracaoNitrogenio * 100)}% · P₂O₅ {formatarDecimal(conhecida.fracaoP2o5 * 100)}% · K₂O {formatarDecimal(conhecida.fracaoK2o * 100)}% · {conhecida.fonte}.</p></details>}
+    </div>{conhecida && <details><summary>Composição do catálogo congelado</summary><p>N {percentualAgricola(conhecida.fracaoNitrogenio * 100)} · P₂O₅ {percentualAgricola(conhecida.fracaoP2o5 * 100)} · K₂O {percentualAgricola(conhecida.fracaoK2o * 100)}{conhecida.fonte && ` · ${conhecida.fonte}`}</p></details>}
     {conhecida && !item.co2Fossil ? <details className="mt-co2-classification"><summary>Classificação de CO₂ fóssil · referência do catálogo</summary>
       <p>Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta aplicação. Para os demais produtos do catálogo, a classificação manual só é necessária se houver outra fonte de CO₂ fóssil a declarar.</p>
       <ClassificacaoCo2Fossil item={item} alterar={alterar} /></details> : <ClassificacaoCo2Fossil item={item} alterar={alterar} />}
-    {mineral.composicaoManual && <details><summary>Composição guardada e origem</summary><p>N {formatarDecimal(manual.percentualN) || "não informado"}% · P₂O₅ {formatarDecimal(manual.percentualP2o5) || "não informado"}% · K₂O {formatarDecimal(manual.percentualK2o) || "não informado"}%.</p>{manual.fonte && <p>Registro histórico: {manual.fonte}</p>}</details>}</div>;
+    {mineral.composicaoManual && (conhecida || manual.fonte) && <details><summary>{conhecida ? "Composição manual guardada" : "Origem da composição manual"}</summary>
+      {conhecida && <p>O cálculo usa a composição do catálogo. Valores manuais guardados nesta Revisão: N {percentualAgricola(manual.percentualN)} · P₂O₅ {percentualAgricola(manual.percentualP2o5)} · K₂O {percentualAgricola(manual.percentualK2o)}.</p>}{manual.fonte && <p>Registro histórico: {manual.fonte}</p>}</details>}</div>;
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
     const tipos = tiposEsterco[esterco.grupoAnimal || ""] || {};
     const produtoDoTipo = nomearEstercoPeloTipo && (!item.produto || item.produto === tipos[esterco.tipo || ""]);
-    return <div className="mt-application"><div className="mt-factor-heading"><h4>Origem do esterco</h4><AjudaContextual sobre="Origem do esterco">O grupo animal e o tipo identificam a origem e a forma do esterco usadas nas referências de amônia. O fator sazonal ajusta essa emissão à época da aplicação e deve ser informado de 0 a 100%. A densidade é a massa de um metro cúbico de esterco, necessária para líquidos ou doses em volume. N total é a porcentagem de todo o nitrogênio do esterco; TAN é apenas o nitrogênio amoniacal, usado no cálculo de amônia.</AjudaContextual></div><div className="mt-form-grid">
+    return <div className="mt-application"><div className="mt-factor-heading"><h4>Origem do esterco</h4><AjudaContextual sobre="Origem do esterco">O grupo animal e o tipo identificam a origem e a forma do esterco usadas nas referências de amônia. O fator sazonal ajusta essa emissão à época da aplicação. Informe de 0 a 100%, exceto para chorume bovino. A densidade indica a massa de um metro cúbico de esterco. N total inclui todas as formas de nitrogênio. O cálculo de amônia usa apenas o nitrogênio amoniacal (TAN).</AjudaContextual></div><div className="mt-form-grid">
       <EscolhaAgricola campo="esterco.grupoAnimal" nome="Grupo animal" valor={esterco.grupoAnimal} opcoes={nomesGruposAnimais} alterar={grupoAnimal => alterar({ ...item, produto: produtoDoTipo ? "" : item.produto, esterco: { ...esterco, grupoAnimal, tipo: "" } })} />
       <EscolhaAgricola campo="esterco.tipo" nome="Tipo de esterco" valor={esterco.tipo} opcoes={tipos} alterar={tipo => alterar({ ...item, produto: produtoDoTipo ? tipos[tipo] ?? "" : item.produto, esterco: { ...esterco, tipo } })} />
       {(item.quantidade.unidade === "L/ha" || item.quantidade.unidade === "m3/ha" || ["LIQUID_MANURE", "LOW_EXCREMENT_LIQUID_MANURE"].includes(esterco.tipo || "") || !!esterco.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="esterco.densidadeKgM3" nome="Densidade do esterco (kg/m³)" valor={esterco.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, esterco: { ...esterco, densidadeKgM3 } })} />}
       {esterco.tipo !== "CATTLE_SLURRY" && <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />}
       <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
-    </div>{esterco.tipo === "CATTLE_SLURRY" && <p>A planilha inclui o chorume bovino nos cálculos de nitrogênio total. A fórmula de amônia da planilha não inclui essa aplicação.</p>}
+    </div>{esterco.tipo === "CATTLE_SLURRY" && <p>O chorume bovino entra no cálculo de nitrogênio total. A estimativa de amônia exclui essa aplicação.</p>}
     {esterco.fonte && <details><summary>Origem registrada do N total</summary><p>{esterco.fonte}</p></details>}</div>;
 
   }

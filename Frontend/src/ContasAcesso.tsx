@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { normalizarBusca } from "./formatacaoTrabalho";
 import { Dialogo } from "./Organizacao";
 import type { PapelUsuario, StatusUsuario, Usuario } from "./types";
 import "./contasAcesso.css";
 
 const perfis: Record<PapelUsuario, string> = { USUARIO: "Assistente técnico", ADMINISTRADOR: "Administrador" };
+const permissoes: Record<PapelUsuario, string> = {
+  USUARIO: "Cadastra Fazendas e preenche Inventários nos Projetos sob sua responsabilidade.",
+  ADMINISTRADOR: "Gerencia contas e consulta todos os Projetos em somente leitura.",
+};
 const mensagem = (erro: unknown) => erro instanceof Error ? erro.message : "Não foi possível carregar as contas. Tente novamente.";
 const ordenar = (contas: Usuario[]) => [...contas].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR") || a.email.localeCompare(b.email));
-const buscar = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 
 export function ContasAcesso({ token, usuarioId }: { token: string; usuarioId: string }) {
   const [contas, setContas] = useState<Usuario[]>([]);
@@ -30,10 +34,10 @@ export function ContasAcesso({ token, usuarioId }: { token: string; usuarioId: s
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
   }, [token, tentativa]);
-  const termo = buscar(busca);
+  const termo = normalizarBusca(busca);
   const visiveis = contas.filter(conta => (!perfil || conta.papel === perfil) && (!situacao || conta.status === situacao)
-    && buscar(`${conta.nome} ${conta.email}`).includes(termo));
-  const filtrosAtivos = Boolean(busca || perfil || situacao);
+    && normalizarBusca(`${conta.nome} ${conta.email}`).includes(termo));
+  const filtrosAtivos = Boolean(termo || perfil || situacao);
   function limpar() { setBusca(""); setPerfil(""); setSituacao(""); }
   function criada(conta: Usuario) {
     setContas(atuais => ordenar([...atuais.filter(item => item.id !== conta.id), conta]));
@@ -54,15 +58,15 @@ export function ContasAcesso({ token, usuarioId }: { token: string; usuarioId: s
         <label>Situação<select aria-label="Situação" value={situacao} onChange={e => setSituacao(e.target.value as StatusUsuario | "")}><option value="">Todas as situações</option><option value="ATIVO">Ativa</option><option value="INATIVO">Inativa</option></select></label>
       </div></div>
     </div>
-    <div className="mt-access-results"><p role="status">{carregando ? "Carregando contas…" : erro ? "Consulta de contas indisponível." : filtrosAtivos ? `${visiveis.length} de ${contas.length} contas` : `${contas.length} ${contas.length === 1 ? "conta cadastrada" : "contas cadastradas"}`}</p>
-      {filtrosAtivos && <button className="mt-text" onClick={limpar}>Limpar filtros</button>}</div>
+    {!erro && <div className="mt-access-results"><p role="status">{carregando ? "Carregando contas…" : filtrosAtivos ? `${visiveis.length} de ${contas.length} ${contas.length === 1 ? "conta" : "contas"}` : `${contas.length} ${contas.length === 1 ? "conta cadastrada" : "contas cadastradas"}`}</p>
+      {filtrosAtivos && <button className="mt-text" onClick={limpar}>Limpar busca e filtros</button>}</div>}
     {erro ? <div role="alert" className="mt-access-error"><p>{erro}</p><button onClick={() => setTentativa(v => v + 1)}>Tentar novamente</button></div>
-      : <div className="mt-access-table-wrap" aria-busy={carregando}><table className="mt-access-table"><caption>Contas de acesso ao Agricycle</caption><thead><tr><th scope="col">Conta</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col">Primeiro acesso</th><th scope="col">Ações</th></tr></thead>
+      : <div className="mt-access-table-wrap" aria-busy={carregando}><table className="mt-access-table"><caption>Contas de acesso ao AgriCycle</caption><thead><tr><th scope="col">Conta</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col">Senha</th><th scope="col">Ações</th></tr></thead>
         <tbody>{visiveis.map(conta => <tr key={conta.id} data-conta-id={conta.id}><th scope="row"><strong>{conta.nome}</strong><span>{conta.email}</span></th><td data-label="Perfil">{perfis[conta.papel]}</td>
           <td data-label="Situação"><span className={`mt-access-status${conta.status === "INATIVO" ? " mt-access-inactive" : ""}`}>{conta.status === "ATIVO" ? "Ativa" : "Inativa"}</span></td>
-          <td data-label="Primeiro acesso">{conta.senhaTemporaria ? "Troca de senha pendente" : "Senha definida"}</td>
+          <td data-label="Senha">{conta.senhaTemporaria ? "Troca de senha pendente" : "Senha definida"}</td>
           <td className="mt-access-row-actions"><button aria-label={`Editar acesso de ${conta.nome}`} onClick={() => { setAviso(""); setEditando(conta); }}>Editar</button></td></tr>)}</tbody></table>
-        {!carregando && !visiveis.length && <div className="mt-access-empty"><h3>{contas.length ? "Nenhuma conta encontrada" : "Nenhuma conta cadastrada"}</h3><p>{contas.length ? "Confira o nome, o e-mail ou os filtros selecionados." : "Crie a primeira conta para liberar o acesso ao sistema."}</p>{filtrosAtivos && <button onClick={limpar}>Limpar busca e filtros</button>}</div>}
+        {!carregando && !visiveis.length && <div className="mt-access-empty"><h3>{contas.length ? "Nenhuma conta encontrada" : "Nenhuma conta cadastrada"}</h3><p>{contas.length ? "Confira o nome, o e-mail ou os filtros selecionados." : "Crie a primeira conta para liberar o acesso ao sistema."}</p></div>}
       </div>}
     <p className="mt-access-scope">O Administrador gerencia contas e supervisiona os dados. Cada Assistente técnico mantém a responsabilidade por seus Projetos.</p>
     {criando && <NovaConta token={token} onFechar={() => setCriando(false)} onCriada={criada} />}
@@ -91,10 +95,10 @@ function EditarAcesso({ token, conta, propria, onFechar, onSalva, retornarFoco }
   }
   return <Dialogo titulo="Editar acesso" ocupado={ocupado} onFechar={onFechar} retornarFoco={retornarFoco}><form className="mt-access-form" onSubmit={salvar}>
     <div className="mt-access-edit-identity"><strong>{conta.nome}</strong><span>{conta.email}</span></div>
-    {propria && <p className="mt-access-edit-notice">Esta é sua própria conta. Para alterar seu perfil ou desativar seu acesso, entre com outra conta de Administrador. Assim você mantém um acesso administrativo disponível.</p>}
+    {propria && <p className="mt-access-edit-notice">Esta é sua própria conta. Para alterar seu perfil ou desativar seu acesso, peça a outro Administrador.</p>}
     <fieldset disabled={ocupado || propria}><legend>Permissões da conta</legend>
       <label>Perfil de acesso<select ref={perfilInicial} aria-label="Perfil de acesso" value={perfil} onChange={e => setPerfil(e.target.value as PapelUsuario)}><option value="USUARIO">Assistente técnico</option><option value="ADMINISTRADOR">Administrador</option></select></label>
-      <p className="mt-access-role-help">{perfil === "USUARIO" ? "Cadastra Fazendas, preenche Inventários e cuida dos próprios Projetos." : "Gerencia contas e consulta todos os Projetos em somente leitura."}</p>
+      <p className="mt-access-role-help">{permissoes[perfil]}{conta.papel === "USUARIO" && perfil === "ADMINISTRADOR" && " Os Projetos desta pessoa continuam sob sua responsabilidade, mas ela perde a permissão de editá-los."}</p>
       <label>Situação da conta<select aria-label="Situação da conta" value={situacao} onChange={e => setSituacao(e.target.value as StatusUsuario)}><option value="ATIVO">Ativa</option><option value="INATIVO">Inativa</option></select></label>
       <p className="mt-access-role-help">{situacao === "INATIVO" ? "A conta fica sem acesso ao sistema. Seus Projetos e históricos permanecem preservados, sem transferência de responsabilidade." : "A conta pode entrar no sistema com as permissões do perfil escolhido. A ativação mantém a senha cadastrada."}</p>
     </fieldset>
@@ -129,7 +133,7 @@ function NovaConta({ token, onFechar, onCriada }: { token: string; onFechar: () 
       <div className="mt-access-password"><label htmlFor="nova-conta-senha">Senha temporária</label><div><input id="nova-conta-senha" type={mostrarSenha ? "text" : "password"} required minLength={8} autoComplete="new-password" aria-describedby="nova-conta-senha-ajuda" value={senha} onChange={e => setSenha(e.target.value)} />
         <button type="button" aria-pressed={mostrarSenha} onClick={() => setMostrarSenha(v => !v)}>{mostrarSenha ? "Ocultar" : "Mostrar"} senha</button></div><p id="nova-conta-senha-ajuda">Pelo menos 8 caracteres. A troca será obrigatória no primeiro acesso.</p></div>
       <label>Perfil de acesso<select aria-label="Perfil de acesso" value={perfil} onChange={e => setPerfil(e.target.value as PapelUsuario)}><option value="USUARIO">Assistente técnico</option><option value="ADMINISTRADOR">Administrador</option></select></label>
-      <p className="mt-access-role-help">{perfil === "USUARIO" ? "Cadastra Fazendas, preenche Inventários e cuida dos próprios Projetos." : "Gerencia contas e consulta todos os Projetos em somente leitura."}</p>
+      <p className="mt-access-role-help">{permissoes[perfil]}</p>
     </fieldset>
     {erro && <p role="alert" className="mt-access-error">{erro}</p>}
     <div className="mt-actions"><button type="button" onClick={onFechar} disabled={ocupado}>Cancelar</button><button className="mt-primary" disabled={ocupado}>{ocupado ? "Criando conta…" : "Criar conta"}</button></div>

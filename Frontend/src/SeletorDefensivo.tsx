@@ -3,8 +3,7 @@ import { produtosIcv, rotuloIcv, type ProdutoIcv } from "./catalogoInsumosIcv";
 import { classeDaSubstancia, defensivoPorNome, defensivos } from "./defensivosCatalogo";
 import { BotaoAgricola, InputAgricola } from "./ControlesAgricolas";
 import { IconeInventario } from "./IconeInventario";
-
-const normalizar = (texto: string) => texto.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+import { normalizarBusca as normalizar } from "./formatacaoTrabalho";
 
 const referencias = produtosIcv("DEFENSIVO").map(referencia => ({
   nome: referencia.produto ?? referencia.nome,

@@ -50,7 +50,7 @@ for (const origem of ["personalizado", "regional"] as const) test(`insumos herda
   }
   await abrir();
   const herdado = page.getByRole("region", { name: "pH utilizado nos insumos", exact: true });
-  await expect(herdado).toContainText(origem === "regional" ? "Referência regional" : "pH 7,1 · Ajuste da Revisão");
+  await expect(herdado).toContainText(origem === "regional" ? "Referência regional" : "pH 7,10 · Ajuste da Revisão");
   await expect(page.getByRole("region", { name: "Fatores da etapa", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Personalizar pH", exact: true })).toHaveCount(0);
@@ -102,7 +102,7 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  await expect(page.getByText("18,900000 kg NH₃", { exact: true })).toBeVisible();
+  await expect(page.getByText("18,90 kg NH₃", { exact: true })).toBeVisible();
   const hist = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
   expect(hist).toHaveLength(1);
   expect(hist[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA").adaptacao.entrada.contexto.phSolo).toBe(7.1);

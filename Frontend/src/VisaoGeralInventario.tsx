@@ -17,18 +17,22 @@ type Props = {
 
 const orientacoes: Record<string, string> = {
   CICLOS_EM_RASCUNHO: "Concluir os ciclos em preenchimento.",
-  DADOS_AGRICOLAS_PENDENTES: "Conferir os dados agrícolas e a distribuição por área.",
-  MOTORES_NAO_ATUAIS: "Verificar os cálculos pendentes ou desatualizados em Resultados.",
-  SEM_CONTRIBUICOES_NUMERICAS: "Obter pelo menos um resultado numérico válido.",
-  PUBLICACAO_BLOQUEADA: "Resolver os impedimentos de publicação.",
-  CAPACIDADES_NAO_INTEGRADAS: "Verificar quais cálculos necessários estão indisponíveis.",
+  DADOS_AGRICOLAS_PENDENTES: "Confira os dados agrícolas e a distribuição por área em Ciclos produtivos.",
+  MOTORES_NAO_ATUAIS: "Confira em Resultados os cálculos pendentes, desatualizados, bloqueados ou com erro.",
+  SEM_CONTRIBUICOES_NUMERICAS: "É preciso ter pelo menos um resultado numérico válido. Um zero calculado também conta.",
+  PUBLICACAO_BLOQUEADA: "Confira em Resultados o que impede a finalização.",
+  CAPACIDADES_NAO_INTEGRADAS: "Consulte em Resultados quais cálculos estão indisponíveis.",
 };
 
 function Pendencias({ dados }: { dados: Prontidao }) {
   const codigos = new Set(dados.bloqueios.map(b => b.codigo));
-  const motivos = [...new Set(dados.motivosPublicacao.filter(m => !codigos.has(m)).map(textoBloqueio))];
-  const itens = dados.bloqueios.flatMap(b => b.codigo === "PUBLICACAO_BLOQUEADA" && dados.motivosPublicacao.length
-    ? motivos : [orientacoes[b.codigo] ?? b.mensagem]);
+  const motivos = dados.motivosPublicacao.filter(m => !codigos.has(m));
+  const itens = [...new Set(dados.bloqueios.flatMap(b => {
+    if (b.codigo === "PUBLICACAO_BLOQUEADA" && dados.motivosPublicacao.length) return motivos.map(textoBloqueio);
+    if (b.codigo === "MOTORES_NAO_ATUAIS" && motivos.some(m => ["MOTORES_PENDENTES", "MOTORES_DESATUALIZADOS", "MOTOR_COM_ERRO"].includes(m))) return [];
+    return [orientacoes[b.codigo] ?? b.mensagem];
+  }))];
+  if (!itens.length) return <p>Confira a situação desta revisão antes de finalizar.</p>;
   return <details className="vg-pendencias">
     <summary>{itens.length === 1 ? "1 pendência para finalizar" : `${itens.length} pendências para finalizar`}</summary>
     <ul>{itens.map(item => <li key={item}>{item}</li>)}</ul>
@@ -68,7 +72,7 @@ function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[]
       {!talhoes.length && <p>Nenhum talhão selecionado nesta revisão.</p>}
     </section>}
     {avulsos.length > 0 && <section aria-label="Culturas do Inventário">
-      <h3>{porTalhao ? "Ciclos anteriores" : "Culturas da fazenda"}</h3>
+      <h3>{porTalhao ? "Ciclos sem estação definida" : "Culturas da fazenda"}</h3>
       <table className="vg-tabela">
         <thead><tr><th>Ciclo</th><th>Cultura</th><th className="vg-area">Área</th></tr></thead>
         <tbody>{avulsos.map(c => {
@@ -124,7 +128,7 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
         <span>Ciclos concluídos</span>
         <strong>{concluidos} <span>de {ativos.length}</span></strong>
         <progress aria-label="Ciclos ativos concluídos" max={ativos.length || 1} value={concluidos}
-          aria-valuetext={`${concluidos} de ${ativos.length} ciclos ativos`} />
+          aria-valuetext={`${concluidos} de ${ativos.length} ${ativos.length === 1 ? "ciclo ativo" : "ciclos ativos"}`} />
       </div>
       <div><span>Em preenchimento</span><strong>{pendentes}</strong></div>
       <div><span>Descartados</span><strong>{ciclos.length - ativos.length}</strong></div>
@@ -134,14 +138,14 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
         <h3>{finalizada ? "Revisão finalizada" : !rascunho ? "Revisão descartada" : !ativos.length ? "Nenhum ciclo ativo"
           : completos ? "Todos os ciclos ativos foram concluídos" : pendentes === 1 ? "Falta concluir 1 ciclo" : `Faltam concluir ${pendentes} ciclos`}</h3>
         {!rascunho ? <p>Os dados e o histórico desta revisão estão preservados.</p>
-          : !ativos.length ? <p>{onFinalizar ? "Acesse Ciclos produtivos para iniciar o preenchimento." : "Esta revisão ainda não tem ciclos ativos."}</p>
+          : !ativos.length ? <p>{onFinalizar ? "Acesse Ciclos produtivos para iniciar o preenchimento." : "Você pode consultar o histórico desta revisão."}</p>
           : !prontidao ? <div role="alert">Não foi possível conferir as pendências desta revisão. {recarregar}</div>
-          : prontidao.pronta ? <p>{onFinalizar ? "Finalize a revisão para liberar as exportações em PDF e ICV." : "A revisão aguarda finalização."}</p>
+          : prontidao.pronta ? <p>{onFinalizar ? "Finalize o inventário para liberar as exportações em PDF e ICV." : "O inventário aguarda finalização."}</p>
           : <Pendencias dados={prontidao} />}
       </div>
       <div className="mt-actions">
         {(ativos.length > 0 || finalizada) && <button className="mt-text" onClick={onResultados}>{finalizada ? "Consultar resultado finalizado" : "Ver prévia"}</button>}
-        {finalizar ? <button className="mt-primary" aria-haspopup="dialog" onClick={finalizar}>Finalizar inventário</button> : irCiclos}
+        {finalizar ? <button className="mt-primary" aria-haspopup="dialog" onClick={finalizar}>{prontidao?.pronta ? "Finalizar inventário" : "Conferir pendências"}</button> : irCiclos}
       </div>
     </div>
     <ResumoCulturas revisao={revisao} ativos={ativos} />

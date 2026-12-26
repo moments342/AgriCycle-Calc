@@ -1,4 +1,5 @@
 import { SelectAgricola, BotaoAgricola } from "./ControlesAgricolas";
+import { dataCivil, formatarDuasCasas } from "./formatacaoTrabalho";
 import { AjudaContextual } from "./AjudaContextual";
 import { useEffect, useState } from "react";
 import { ciclosApi, type Ciclo, type DocumentoAgricola, type Ocupacao, type TipoOcupacao } from "./ciclosApi";
@@ -21,7 +22,10 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
   useEffect(() => { void carregar(); }, [token, inventario.revisao.id, cicloId]);
   const semTalhoes = inventario.revisao.modoTerritorial === "SEM_TALHOES";
   const nomeEscopo = (id: string | null) => id === null ? "Fazenda" : inventario.revisao.contexto.talhoes.find(t => t.id === id)?.nome ?? `Talhão fora do contexto (${id})`;
-  const compartilhados = ciclos.filter(c => c.id !== cicloId && c.estado !== "DESCARTADO" && periodoValido(documento) && periodoValido(c.documento)
+  const periodoInformado = periodoValido(documento);
+  const areaSelecionada = semTalhoes || documento.talhaoIds.length > 0;
+  const podeConferir = !carregando && !erro && periodoInformado && areaSelecionada;
+  const compartilhados = (podeConferir ? ciclos : []).filter(c => c.id !== cicloId && c.estado !== "DESCARTADO" && periodoValido(c.documento)
     && documento.dataInicial <= c.documento.dataFinal && c.documento.dataInicial <= documento.dataFinal)
     .flatMap(ciclo => (semTalhoes ? [null] : documento.talhaoIds.filter(id => ciclo.documento.talhaoIds.includes(id))).map(talhaoId => ({ ciclo, talhaoId })));
   const ocupacoes = documento.ocupacoes ?? [];
@@ -34,13 +38,13 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
     <button disabled={carregando} onClick={() => void carregar()}>Atualizar Ciclos para conferência</button>
     {carregando && <p role="status">Consultando os Ciclos da Revisão…</p>}
     {erro && <p role="alert" className="mt-error">{erro}</p>}
-    {!carregando && !erro && !compartilhados.length && <p>Nenhum outro Ciclo compartilha o período e a área selecionados.</p>}
+    {!carregando && !erro && !compartilhados.length && <p>{!periodoInformado ? "Informe um período válido para conferir a ocupação." : !areaSelecionada ? "Selecione os Talhões para conferir a ocupação." : "Nenhum outro Ciclo compartilha o período e a área selecionados."}</p>}
     <div className="mt-form-grid">{compartilhados.map(({ ciclo, talhaoId }) => {
       const local = ocupacoes.find(o => chave(o) === chave({ cicloId: ciclo.id, talhaoId }));
       const outro = ciclo.documento.ocupacoes?.find(o => o.cicloId === cicloId && o.talhaoId === talhaoId);
       const area = talhaoId === null ? ciclo.documento.area.valor : ciclo.documento.areasTalhoes?.find(a => a.talhaoId === talhaoId)?.area.valor;
       return <section className="mt-area-parcel" key={chave({ cicloId: ciclo.id, talhaoId })}><h4>Ciclo {ciclo.numero} · {ciclo.documento.nome || "Sem nome"}</h4>
-        <p>{nomeEscopo(talhaoId)} · {area || "Área pendente"}{area ? " ha" : ""} · {ciclo.documento.dataInicial} a {ciclo.documento.dataFinal}</p>
+        <p>{nomeEscopo(talhaoId)} · {area ? `${formatarDuasCasas(area)} ha` : "Área pendente"} · {dataCivil(ciclo.documento.dataInicial)} a {dataCivil(ciclo.documento.dataFinal)}</p>
         <label>Ocupação com Ciclo {ciclo.numero} em {nomeEscopo(talhaoId)}<SelectAgricola aria-label={`Ocupação com Ciclo ${ciclo.numero} em ${nomeEscopo(talhaoId)}`} value={local?.tipo ?? ""} onChange={e => classificar(ciclo, talhaoId, e.target.value)}>
           <option value="">{outro ? "Usar declaração do outro Ciclo" : "Selecione a ocupação"}</option>
           {Object.entries(tiposOcupacao).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
@@ -49,7 +53,7 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
         {local && outro && local.tipo !== outro.tipo && <p>As declarações divergem. Confira os dois Ciclos antes de concluir.</p>}
       </section>;
     })}</div>
-    {!!inativas.length && <details><summary>Relações fora do período ou participação atual</summary><p>Estas declarações permanecem no Documento; confira se ainda devem ser mantidas.</p>
+    {podeConferir && !!inativas.length && <details><summary>Declarações fora do período ou da área selecionada</summary><p>Confira se ainda precisa manter estas declarações.</p>
       <ul>{inativas.map(o => <li key={chave(o)}>Ciclo {ciclos.find(c => c.id === o.cicloId)?.numero ?? o.cicloId} · {nomeEscopo(o.talhaoId)} · {tiposOcupacao[o.tipo]}
         <BotaoAgricola onClick={() => alterar({ ...documento, ocupacoes: ocupacoes.filter(atual => chave(atual) !== chave(o)) })}>Retirar esta classificação</BotaoAgricola></li>)}</ul>
     </details>}

@@ -89,8 +89,8 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
           <img src={agricycleLogo} alt="AgriCycle" />
         </div>
         <div className="login-intro">
-          <h1>Entre para acompanhar sua operação.</h1>
-          <p>Dados do campo, cálculos ambientais e indicadores reunidos em um só lugar.</p>
+          <h1>Entre no AgriCycle</h1>
+          <p>Acesse seus projetos, inventários e cálculos ambientais.</p>
         </div>
         <form className="form-grid" onSubmit={submit}>
           <label>
@@ -104,7 +104,7 @@ function LoginView({ erro, onErro, onLogin }: { erro: string; onErro: (erro: str
           {erro && <p role="alert" className="error">{erro}</p>}
           <button className="primary-button" disabled={carregando}>{carregando ? "Entrando..." : "Entrar"}</button>
         </form>
-        <p className="login-footnote">O acesso é criado pela administração da sua operação.</p>
+        <p className="login-footnote">Para solicitar acesso, fale com o administrador da sua organização.</p>
       </section>
     </main>
   );
@@ -127,23 +127,18 @@ function TrocarSenhaView({ token, onUsuario, onLogout }: { token: string; onUsua
 
   return (
     <main className="login-page">
-      <div className="login-landscape" aria-hidden="true">
-        <span>acesso</span>
-        <span>segurança</span>
-        <span>continuidade</span>
-      </div>
+      <div className="login-landscape" aria-hidden="true" />
       <section className="login-panel">
         <div className="login-brand">
           <img src={agricycleLogo} alt="AgriCycle" />
-          <span>Primeiro acesso</span>
         </div>
         <div className="login-intro">
-          <h1>Proteja seu acesso.</h1>
-          <p>Defina uma senha pessoal para acessar Meus projetos.</p>
+          <h1>Troque a senha temporária</h1>
+          <p>Para continuar, escolha uma senha pessoal com pelo menos 8 caracteres.</p>
         </div>
         <form className="form-grid" onSubmit={submit}>
           <label>
-            <span>Senha temporaria</span>
+            <span>Senha temporária</span>
             <input value={senhaAtual} onChange={(event) => setSenhaAtual(event.target.value)} type="password" required />
           </label>
           <label>
@@ -195,11 +190,11 @@ function Shell({ token, usuario, onLogout }: { token: string; usuario: Usuario; 
   }, [token, isAdmin]);
 
   const nav = isAdmin
-    ? [{ id: "admin" as View, label: "Administracao" }]
+    ? [{ id: "admin" as View, label: "Administração" }]
     : [
         { id: "painel" as View, label: "Painel" },
         { id: "fazendas" as View, label: "Fazendas" },
-        { id: "emissoes" as View, label: "Emissoes" },
+        { id: "emissoes" as View, label: "Emissões" },
         { id: "dashboards" as View, label: "Dashboards" },
       ];
 
@@ -330,7 +325,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
 
   return (
     <section>
-      <Header title="Fazendas" subtitle="Cadastre fazendas e pelo menos um talhao por fazenda." />
+      <Header title="Fazendas" subtitle="Cadastre fazendas e pelo menos um talhão por fazenda." />
       {erro && <p role="alert" className="error">{erro}</p>}
       <div className="two-columns">
         <form className="panel form-grid" onSubmit={criarFazenda}>
@@ -339,11 +334,11 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
           <NumberInput label="Hectares totais" value={fazendaForm.hectaresTotais} onChange={(hectaresTotais) => setFazendaForm({ ...fazendaForm, hectaresTotais })} />
           <NumberInput label="Hectares produtivos" value={fazendaForm.hectaresProdutivos} onChange={(hectaresProdutivos) => setFazendaForm({ ...fazendaForm, hectaresProdutivos })} />
           <NumberInput label="Produtividade (t/ha)" value={fazendaForm.produtividadeTonHa} onChange={(produtividadeTonHa) => setFazendaForm({ ...fazendaForm, produtividadeTonHa })} />
-          <Input label="Localizacao" value={fazendaForm.localizacao} onChange={(localizacao) => setFazendaForm({ ...fazendaForm, localizacao })} />
+          <Input label="Localização" value={fazendaForm.localizacao} onChange={(localizacao) => setFazendaForm({ ...fazendaForm, localizacao })} />
           <button className="primary-button">Salvar fazenda</button>
         </form>
         <form className="panel form-grid" onSubmit={criarTalhao}>
-          <h2>Novo talhao</h2>
+          <h2>Novo talhão</h2>
           <label>
             <span>Fazenda</span>
             <select value={fazendaId} onChange={(event) => setFazendaId(event.target.value)} required>
@@ -359,7 +354,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
               {culturas.map((cultura) => <option key={cultura.id} value={cultura.id}>{cultura.nome}</option>)}
             </select>
           </label>
-          <button className="primary-button" disabled={!fazendaId}>Salvar talhao</button>
+          <button className="primary-button" disabled={!fazendaId}>Salvar talhão</button>
         </form>
       </div>
       <div className="panel">
@@ -369,7 +364,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
             <article key={fazenda.id}>
               <strong>{fazenda.nome}</strong>
               <span>{formatNumber(fazenda.hectaresProdutivos)} ha produtivos | {formatNumber(fazenda.produtividadeTonHa)} t/ha</span>
-              <small>{talhoes.filter((talhao) => talhao.fazendaId === fazenda.id).map((talhao) => talhao.nome).join(", ") || "Sem talhoes"}</small>
+              <small>{talhoes.filter((talhao) => talhao.fazendaId === fazenda.id).map((talhao) => talhao.nome).join(", ") || "Sem talhões"}</small>
             </article>
           ))}
         </div>
@@ -381,7 +376,7 @@ function FazendasView({ token, fazendas, talhoes, culturas, onChange }: { token:
 function DashboardsView({ semestral, anual }: { semestral: IndicadorPeriodo[]; anual: IndicadorPeriodo[] }) {
   return (
     <section>
-      <Header title="Dashboards" subtitle="Comparacao por semestre e por ano." />
+      <Header title="Dashboards" subtitle="Comparação por semestre e por ano." />
       <div className="two-columns">
         <DashboardList title="Semestre a semestre" data={semestral} />
         <DashboardList title="Ano a ano" data={anual} />

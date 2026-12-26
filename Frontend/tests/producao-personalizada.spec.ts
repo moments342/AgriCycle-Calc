@@ -157,7 +157,7 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   await seca.fill("0"); await expect(seca).toHaveAttribute("aria-invalid", "true");
   await fatores.getByRole("combobox", { name: "Unidade da fração de matéria seca", exact: true }).selectOption("%");
   await seca.fill("101"); await expect(seca).toHaveAttribute("aria-invalid", "true");
-  await seca.fill("20"); await expect(fatores).toContainText("Matéria seca efetiva: 0,2 fração · Dado necessário");
+  await seca.fill("20"); await expect(fatores).toContainText("Matéria seca efetiva: 0,20 fração · Dado necessário");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.reload(); await abrir(); await expect(seca).toHaveValue("20,00"); await expect(modo).not.toBeChecked();
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();

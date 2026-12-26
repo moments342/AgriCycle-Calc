@@ -180,7 +180,7 @@ test("erro de consulta permite tentar novamente e conflito preserva o cadastro",
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token);
   await page.goto("/"); await page.getByRole("button", { name: "Contas de acesso", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Contas indisponíveis");
-  await expect(page.getByRole("status")).toHaveText("Consulta de contas indisponível.");
+  await expect(page.getByText("Consulta de contas indisponível.", { exact: true })).toHaveCount(0);
   await page.unroute("**/api/admin/usuarios");
   await page.getByRole("button", { name: "Tentar novamente", exact: true }).click();
   await expect(page.locator(".mt-access-table")).toContainText("admin@agricycle.local");

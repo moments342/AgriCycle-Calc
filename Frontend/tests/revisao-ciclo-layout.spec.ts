@@ -36,10 +36,10 @@ for (const distribuida of [false, true]) test(`[fluxo] revisão ${distribuida ? 
   await page.goto('/'); await abrir(page, f.nome); await revisar(page);
   const resumo = page.getByRole('region', { name: 'Dados deste Ciclo', exact: true });
   const perfil = resumo.getByRole('region', { name: 'Perfil produtivo na revisão', exact: true });
-  await expect(perfil).toContainText('Milho'); await expect(perfil).toContainText('2 ha');
-  await expect(perfil).toContainText(distribuida ? 'Distribuída nos Talhões' : '6 t');
+  await expect(perfil).toContainText('Milho'); await expect(perfil).toContainText('2,00 ha');
+  await expect(perfil).toContainText(distribuida ? 'Distribuída nos Talhões' : '6,00 t');
   const primeira = resumo.getByRole('article', { name: 'Revisão da aplicação Ureia e nitrato de amônio (UAN)', exact: true });
-  await expect(primeira).toContainText('100 kg/ha'); await expect(primeira).toContainText(distribuida ? 'Norte' : 'Ciclo consolidado');
+  await expect(primeira).toContainText('100,00 kg/ha'); await expect(primeira).toContainText(distribuida ? 'Norte' : 'Ciclo consolidado');
   await primeira.getByText('Composição e fontes da aplicação', { exact: true }).click();
   await expect(primeira).toContainText('Grupo mineral: Ureia e soluções UAN/UAS');
   const acao = resumo.locator(`[data-revisao-editar="${f.entradas[0].id}"]`);
@@ -47,7 +47,7 @@ for (const distribuida of [false, true]) test(`[fluxo] revisão ${distribuida ? 
   const quantidade = page.locator(`[data-entrada-id="${f.entradas[0].id}"]`).getByLabel('Quantidade', { exact: true });
   await expect(quantidade).toBeFocused(); await quantidade.fill('120');
   await page.getByRole('button', { name: 'Salvar e voltar à revisão', exact: true }).click();
-  await expect(acao).toBeFocused(); await expect(primeira).toContainText('120 kg/ha');
+  await expect(acao).toBeFocused(); await expect(primeira).toContainText('120,00 kg/ha');
   const salvo = await f.ler(), itens = distribuida ? salvo.documento.etapas[0].recortes[0].entradas : salvo.documento.etapas[0].entradas;
   expect(itens[0]).toMatchObject({ id: f.entradas[0].id, quantidade: { valor: '120', unidade: 'kg/ha' }, mineral: { grupo: 'UREA' } });
   expect(itens[1]).toEqual(f.entradas[1]);
@@ -72,7 +72,8 @@ test('[consulta] revisão abre detalhes e preserva o documento sem ações de ed
   await resumo.getByText('Composição e fontes da aplicação', { exact: true }).first().click();
   await expect(resumo).toContainText('Grupo mineral: Ureia e soluções UAN/UAS');
   await resumo.getByText('Ver dados e fontes de produção e carbono', { exact: true }).click();
-  await expect(resumo).toContainText('Base da produção: massa fresca colhida');
+  await expect(resumo.getByText('Base da produção: massa fresca colhida', { exact: true })).toHaveCount(1);
+  await expect(resumo.getByText(/^Fração da área renovada por ano:/)).toHaveCount(1);
   const depois = await f.ler(); expect(depois.documento).toEqual(antes.documento); expect(depois.versao).toBe(antes.versao);
 });
 

@@ -33,6 +33,20 @@ it("apresenta declarações de carbono e confirmação regional com rótulos nat
   expect(html).toContain("<b>Confirmado</b>");
   expect(html).not.toContain("<b>NAO_OCORREU</b>");
   expect(html).not.toContain("<b>true</b>");
+  expect(html).not.toContain("Declarações de resíduos sólidos");
+  expect(html).not.toContain("seção própria");
+});
+
+it("apresenta uma única vez a condição compartilhada com a finalidade e preserva zero", () => {
+  const props = dadosDaConsulta();
+  const calculo = props.consulta.dados.calculos[0];
+  const texto = "Fração efetiva para o cálculo.";
+  calculo.requisitos = [{ ...calculo.requisitos[0], codigo: "CARBONO_EFETIVO", finalidade: texto, condicao: texto, motivo: texto,
+    origem: { tipo: "MANUAL", valor: "0", fonte: "Dados de campo" } }];
+  const html = renderToStaticMarkup(createElement(CalculosDoCiclo, props));
+  expect(html.split(texto)).toHaveLength(2);
+  expect(html.split("Dados de campo")).toHaveLength(2);
+  expect(html).toContain("<b>0,00</b>");
 });
 
 it.each(["2026", "2025/2026"])("preserva a referência %s dos metais com a exibição de duas casas decimais", ano => {

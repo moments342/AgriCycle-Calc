@@ -56,7 +56,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos pendentes para este cálculo", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("pendencias.png") });
-  await consulta.getByRole("button", { name: "Preencher Preenchimento agrícola", exact: true }).first().click();
+  await consulta.getByRole("button", { name: "Corrigir dados agrícolas", exact: true }).first().click();
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeFocused();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   const preencher = consulta.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Quantidade aplicada", exact: true }).first();
@@ -75,8 +75,8 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await consulta.screenshot({ path: info.outputPath("suficientes.png") });
   await expect(consulta.locator("[data-calculo]")).toHaveCount(11);
   await expect(consulta.locator('[data-calculo="OPERACOES_AGRICOLAS"]')).toHaveCount(0);
-  await expect(consulta.getByRole("region", { name: "Orientação das declarações de resíduos", exact: true })).toBeVisible();
-  await expect(consulta.getByText("Os 11 cálculos têm orientação para o documento salvo. As declarações de resíduos estão em seção própria.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("region", { name: "Orientação das declarações de resíduos", exact: true })).toHaveCount(0);
+  await expect(consulta.getByText("Os 11 cálculos têm orientação para o documento salvo.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("diagnostico.png"), fullPage: true });
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();

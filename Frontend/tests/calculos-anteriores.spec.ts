@@ -37,6 +37,9 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await page.getByRole("combobox", { name: "Tipo de registro", exact: true }).selectOption("AMONIA_BR");
   await expect(page.getByRole("button", { name: "Consultar Horizonte", exact: true })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Tipo de registro", exact: true }).selectOption("");
+  await page.getByLabel("Buscar Fazenda, Talhão ou data").fill("01/05/2024");
+  await expect(page.getByRole("button", { name: "Consultar Boa Vista", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Consultar Horizonte", exact: true })).toHaveCount(0);
   await page.getByLabel("Buscar Fazenda, Talhão ou data").fill("inexistente");
   await expect(page.getByRole("heading", { name: "Nenhum registro corresponde à busca" })).toBeVisible();
   await page.getByLabel("Buscar Fazenda, Talhão ou data").fill("");
@@ -44,7 +47,7 @@ test("seleciona o registro, preserva histórico e executa com contexto confirmad
   await expect(page.getByRole("button", { name: "Preparar nova execução" })).toHaveCount(0);
   await page.getByRole("button", { name: "Consultar Boa Vista", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Boa Vista · Talhão Boa Vista" })).toBeFocused();
-  await expect(page.getByText("120", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("120,00", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Voltar à lista" }).click();
   const abrir = page.getByRole("button", { name: "Consultar Horizonte", exact: true });
   await abrir.focus(); await page.keyboard.press("Enter");

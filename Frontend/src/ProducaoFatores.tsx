@@ -4,7 +4,7 @@ import type { ContextoAmbientalCiclo, ContextoCarbonoCiclo, DocumentoAgricola, M
 import type { ContextoInventario, PersonalizacaoFatores } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
-import { ContextoEditorParametros } from "./EditorParametros";
+import { ContextoEditorParametros, valorParametro } from "./EditorParametros";
 
 export const camposProducao = ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] as const;
 type Campo = typeof camposProducao[number];
@@ -35,13 +35,15 @@ export function fracaoEfetivaProducao(campo: Campo, ambiente: ContextoAmbientalC
   if (!selecionado && campo === "fracaoMateriaSecaManual" && !referencia) medida = ambiente.fracaoMateriaSecaNecessaria;
   const erro = erroDecimal(medida?.valor ?? "", { escala: medida?.escala ?? 6, maximo: medida?.unidade === "%" ? 100 : 1, pendente: true });
   if (erro) return { valor: medida?.valor ?? "", origem: selecionado ? "Ajuste do Ciclo" : "Dado necessário", erro };
-  if (Number(medida?.valor) === 0) return { valor: referencia, origem: "Zero usa a referência", erro: referencia ? "" : "A cultura não tem referência válida; informe matéria seca maior que zero." };
+  if (Number(medida?.valor) === 0) return referencia
+    ? { valor: referencia, origem: "Zero usa a referência", erro: "" }
+    : { valor: "", origem: "Dado necessário", erro: "Sem referência para esta cultura, informe matéria seca maior que zero." };
   return { valor: fracaoDecimal(medida?.valor ?? "", medida?.unidade === "%"), origem: selecionado ? "Ajuste do Ciclo" : "Dado necessário", erro: "" };
 }
-export function ResumoFracoesProducao({ ambiente = {}, carbono = {}, contexto, culturaCodigo, somenteMateriaSeca = false }: { somenteMateriaSeca?: boolean; ambiente?: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string }) {
-  const seca = fracaoEfetivaProducao("fracaoMateriaSecaManual", ambiente, carbono, referenciaMateriaSeca(contexto, culturaCodigo));
+export function ResumoFracoesProducao({ ambiente = {}, carbono = {}, contexto, culturaCodigo, somenteMateriaSeca = false, semReferencia = false }: { somenteMateriaSeca?: boolean; semReferencia?: boolean; ambiente?: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string }) {
+  const seca = fracaoEfetivaProducao("fracaoMateriaSecaManual", ambiente, carbono, semReferencia ? "" : referenciaMateriaSeca(contexto, culturaCodigo));
   const c = fracaoEfetivaProducao("fracaoCarbonoMateriaSeca", ambiente, carbono, "0.475");
-  return <><p>Matéria seca efetiva: {seca.erro ? "pendente" : formatarDecimal(seca.valor)} fração · {seca.origem}{seca.erro && ` · ${seca.erro}`}</p>{!somenteMateriaSeca && <p>Carbono efetivo: {c.erro ? "pendente" : formatarDecimal(c.valor)} fração · {c.origem}{c.erro && ` · ${c.erro}`}</p>}</>;
+  return <><p>Matéria seca efetiva: {seca.erro ? "pendente" : `${formatarDecimal(seca.valor)} fração`} · {seca.origem}{seca.erro && ` · ${seca.erro}`}</p>{!somenteMateriaSeca && <p>Carbono efetivo: {c.erro ? "pendente" : `${formatarDecimal(c.valor)} fração`} · {c.origem}{c.erro && ` · ${c.erro}`}</p>}</>;
 }
 export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodigo, alterar, alterarCarbono }: { ambiente: ContextoAmbientalCiclo; carbono?: ContextoCarbonoCiclo; contexto?: ContextoInventario; culturaCodigo?: string; alterar: (a: ContextoAmbientalCiclo) => void; alterarCarbono?: (c: ContextoCarbonoCiclo) => void }) {
   const { somenteLeitura, orientacao } = useContext(ContextoEditorParametros);
@@ -49,6 +51,7 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
   const secaCatalogo = referenciaMateriaSeca(contexto, culturaCodigo);
   const referenciaInvalida = orientacao?.destino.campo.includes("fracaoMateriaSecaManual") && /catálogo|referência.*incompleta|incompatível|não tem referência válida/.test(orientacao.motivo);
   const semReferencia = !secaCatalogo || !!referenciaInvalida;
+  const fontes = [...new Set([ambiente.origens?.baseProducao, ambiente.origens?.fracaoMateriaSecaManual, carbono.fonteFracaoCarbono].filter(Boolean))];
   function mudar(patch: Partial<PersonalizacaoFatores>) { alterar({ ...ambiente, personalizacaoProducao: { ...modo, camposConvertidos: modo.camposConvertidos ?? [...camposProducao], ...patch } }); }
   function selecionar(campo: Campo, valor: boolean) { mudar({ campos: valor ? [...new Set([...modo.campos, campo])] : modo.campos.filter(c => c !== campo) }); }
   function medida(campo: Campo | "fracaoMateriaSecaNecessaria"): Medida { return (campo !== "fracaoCarbonoMateriaSeca" ? ambiente[campo] : carbono[campo]) ?? { valor: "", unidade: "fracao", escala: 6 }; }
@@ -64,7 +67,7 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
         const seca = campo === "fracaoMateriaSecaManual", nome = seca ? "matéria seca" : "carbono", selecionado = modo.campos.includes(campo), campoEfetivo = seca && semReferencia && !(modo.ativo && selecionado) ? "fracaoMateriaSecaNecessaria" : campo, valor = medida(campoEfetivo), visivel = modo.ativo && selecionado || seca && semReferencia;
         return <div key={campo} className="mt-cycle-context-field">
           {modo.ativo && <label className="mt-check"><input ref={e => { selecoes.current[campo] = e; }} type="checkbox" checked={selecionado} onChange={e => selecionar(campo, e.target.checked)} />Personalizar {nome}</label>}
-          {seca && semReferencia && <p role="status">A cultura não tem referência válida de matéria seca. Informe este dado necessário, mesmo no modo automático.</p>}
+          {seca && semReferencia && !valor.valor && <p role="status">{culturaCodigo ? "A cultura não tem referência válida de matéria seca. Informe um valor maior que zero." : "Escolha uma cultura no Perfil produtivo para consultar a referência de matéria seca."}</p>}
           {visivel && <><CampoDecimal campo={campoEfetivo} nome={seca ? "Fração de matéria seca" : "Fração de carbono da matéria seca"} valor={valor.valor} escala={valor.escala} unidade={valor.unidade === "%" ? "%" : "fração (adimensional)"} maximo={valor.unidade === "%" ? 100 : 1} positivo={seca && semReferencia} pendente recolherInstrucao mensagemAusente={`Informe ${nome}${seca && semReferencia ? "; não há referência válida." : " ou use Voltar ao valor default."}`} alterar={v => informar(campoEfetivo, { ...valor, valor: v })} />
             <label>Unidade da fração de {nome}<select data-requisito-campo={`${campoEfetivo}.unidade`} value={valor.unidade} onChange={e => informar(campoEfetivo, { ...valor, unidade: e.target.value })}><option value="fracao">fração</option><option value="%">%</option></select></label>
             {modo.ativo && selecionado && <button type="button" aria-label={`Voltar ao valor default: ${nome}`} onClick={() => { selecionar(campo, false); selecoes.current[campo]?.focus(); }}>Voltar ao valor default</button>}
@@ -72,7 +75,11 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
         </div>;
       })}
     </fieldset>
-    <ResumoFracoesProducao ambiente={ambiente} carbono={carbono} contexto={contexto} culturaCodigo={culturaCodigo} />
-    {(ambiente.fracaoMateriaSecaManual || carbono.fracaoCarbonoMateriaSeca || ambiente.origens?.baseProducao) && <details><summary>Ajustes guardados e origem</summary><p>Matéria seca guardada: {formatarDecimal(ambiente.fracaoMateriaSecaManual?.valor) || "não informada"} {ambiente.fracaoMateriaSecaManual?.unidade}. Carbono guardado: {formatarDecimal(carbono.fracaoCarbonoMateriaSeca?.valor) || "não informado"} {carbono.fracaoCarbonoMateriaSeca?.unidade}.</p>{[ambiente.origens?.baseProducao, ambiente.origens?.fracaoMateriaSecaManual, carbono.fonteFracaoCarbono].filter(Boolean).map((fonte, i) => <p key={i}>Registro histórico: {fonte}</p>)}</details>}
+    <ResumoFracoesProducao semReferencia={semReferencia} ambiente={ambiente} carbono={carbono} contexto={contexto} culturaCodigo={culturaCodigo} />
+    {(ambiente.fracaoMateriaSecaManual || carbono.fracaoCarbonoMateriaSeca || fontes.length > 0) && <details><summary>Ajustes guardados e origem</summary>
+      {ambiente.fracaoMateriaSecaManual && <p>Matéria seca guardada: {valorParametro(ambiente.fracaoMateriaSecaManual, "fração")}.</p>}
+      {carbono.fracaoCarbonoMateriaSeca && <p>Carbono guardado: {valorParametro(carbono.fracaoCarbonoMateriaSeca, "fração")}.</p>}
+      {fontes.map(fonte => <p key={fonte}>Registro histórico: {fonte}</p>)}
+    </details>}
   </section>;
 }

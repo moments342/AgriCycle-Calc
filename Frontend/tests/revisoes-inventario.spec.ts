@@ -95,7 +95,7 @@ test("corrige a dose em nova revisão e preserva as entregas após alteração c
     await botao(page, "Gerar exportação").click();
     await expect(page.getByText("Exportação gerada. Os arquivos estão disponíveis no histórico abaixo.")).toBeVisible({ timeout: 30_000 });
   }
-  await finalizarEExportar("18,900000");
+  await finalizarEExportar("18,90");
   const original = await oficial();
   const arquivos = await baixarArquivos(page, 1);
   const caminho = `/api/trabalho/fazendas/${f.fazenda.id}`;
@@ -122,7 +122,7 @@ test("corrige a dose em nova revisão e preserva as entregas após alteração c
   await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
   expect(await oficial()).toEqual(original);
   await botao(page, "Voltar aos Ciclos").click();
-  await finalizarEExportar("37,800000");
+  await finalizarEExportar("37,80");
   const corrigido = await oficial();
   type Contribuicao = { motor: string; quantidadeAbsoluta: number };
   const valores = (dados: { resultados: { contribuicoes: Contribuicao[] } }, motor: string) => dados.resultados.contribuicoes
@@ -236,11 +236,11 @@ test("a visão geral mantém os ciclos visíveis se a conferência falhar e perm
   await page.route("**/prontidao", route => route.abort());
   await botao(page, "Visão geral").click();
   await expect(page.getByRole("alert")).toContainText("Não foi possível conferir as pendências");
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 de 1 ciclos ativos");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 de 1 ciclo ativo");
   await expect(page.getByRole("row").filter({ hasText: "Milho anual" })).toBeVisible();
   await page.unroute("**/prontidao");
   await botao(page, "Atualizar visão geral").click();
-  await expect(page.getByText("Finalize a revisão para liberar as exportações em PDF e ICV.")).toBeVisible();
+  await expect(page.getByText("Finalize o inventário para liberar as exportações em PDF e ICV.")).toBeVisible();
   await botao(page, "Ver prévia").click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 });
@@ -267,7 +267,7 @@ test("a visão geral oferece a finalização quando todos os ciclos ativos estã
   await botao(page, "Confirmar descarte").click();
   await expect(botao(page, "Restaurar Ciclo 2")).toBeVisible();
   await botao(page, "Visão geral").click();
-  await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 1 ciclos ativos");
+  await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 1 ciclo ativo");
   await expect(page.getByText("Todos os ciclos ativos foram concluídos")).toBeVisible();
   await expect(orientacao).toHaveCount(0);
   await expect(botao(page, "Ver prévia")).toBeVisible();
@@ -297,14 +297,14 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await executarAcaoInventario(page, "Conferir finalização");
   await expect(page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toContainText("sem recalcular");
-  await expect(page.getByRole("dialog")).toContainText("PDF e ICV podem ser gerados em Exportações");
+  await expect(page.getByRole("dialog")).toContainText("será preservada como Resultado oficial");
+  await expect(page.getByRole("dialog")).toContainText("Após a finalização, acesse Exportações para gerar o PDF e o pacote ICV.");
   await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled();
   await page.getByRole("dialog").screenshot({ path: info.outputPath("prontidao-completa.png") });
   await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   await expect(page.getByText(/Revisão 1 · Finalizada em/)).toBeVisible();
-  await expect(page.getByText("18,900000 kg NH₃", { exact: true })).toBeVisible();
+  await expect(page.getByText("18,90 kg NH₃", { exact: true })).toBeVisible();
   const oficialPath = `/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`;
   const oficial = await get(request, oficialPath, f.token);
   expect(oficial.preparacaoEntrega.dados.metadados.fonte).toBe("Fonte original histórica");

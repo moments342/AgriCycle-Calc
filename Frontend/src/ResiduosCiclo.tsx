@@ -30,7 +30,7 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
         <label>Natureza do resíduo<SelectAgricola data-requisito-campo="natureza" aria-label="Natureza do resíduo" value={r.natureza ?? ""} onChange={e => editar(r.id, { natureza: e.target.value as ResiduoSolido["natureza"] || null })}>
           <option value="">Selecione a natureza</option>{Object.entries(naturezas).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
         </SelectAgricola></label>
-        <DecimalAgricola campo="quantidade.valor" nome="Quantidade (kg/ha)" escala={r.quantidade.escala} valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
+        <DecimalAgricola positivo campo="quantidade.valor" nome="Quantidade (kg/ha)" escala={r.quantidade.escala} valor={r.quantidade.valor} alterar={valor => editar(r.id, { quantidade: { ...r.quantidade, valor } })} />
         <label>Tratamento ou destino<InputAgricola data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
         <label className="mt-wide">Observação<TextareaAgricola data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
       </div>
@@ -50,7 +50,7 @@ export function ResumoResiduos({ residuos, nivel = 4 }: { residuos?: ResiduoSoli
   if (!residuos?.length) return null;
   const Titulo = nivel === 4 ? "h4" : "h5";
   return <section className="mt-residuos" aria-label="Resumo dos resíduos"><Titulo className="mt-summary-subtitle">Resíduos sólidos</Titulo><ul>{residuos.map(r => <li key={r.id}>
-    {r.tipoResiduo || "Tipo não informado"}: {formatarDecimal(r.quantidade.valor) || "Quantidade não informada"} {r.quantidade.unidade}
+    {r.tipoResiduo || "Tipo não informado"}: {r.quantidade.valor ? `${formatarDecimal(r.quantidade.valor)} ${r.quantidade.unidade}` : "Quantidade não informada"}
     {r.natureza ? ` · ${naturezas[r.natureza]}` : " · Natureza pendente"} · {r.destino || "Destino pendente"}
     {r.observacao && <p>{r.observacao}</p>}
   </li>)}</ul></section>;
@@ -60,18 +60,20 @@ export function PreviaResiduos({ dados }: { dados: PreviaRevisao }) {
   const contrib = dados.contribuicoes.filter(c => c.tipo === "RESIDUO_SOLIDO");
   const semProjecao = dados.declaracoesSemProjecao ?? [];
   const legado = dados.projecaoLegadaResiduos;
+  const ciclos = new Map(dados.resumoCiclos.map(c => [c.id, `Ciclo ${c.numero}${c.nome ? " · " + c.nome : ""}`]));
   return <>
     {!!contrib.length && <section className="mt-form-panel mt-residuos" aria-label="Resíduos com projeção"><h3>Resíduos com projeção</h3>
       <p>Quantidades declaradas diretamente em solo agrícola.</p><ul>{contrib.map(c => <li key={c.id}>
-        <strong>{c.substancia}</strong>: {numero(c.quantidadePorHa!)} kg/ha · {numero(c.quantidadeAbsoluta)} kg no Ciclo
+        {ciclos.has(c.cicloId) && <span>{ciclos.get(c.cicloId)} · </span>}
+        <strong>{c.substancia}</strong>: {c.quantidadePorHa != null && `${numero(c.quantidadePorHa)} kg/ha · `}{numero(c.quantidadeAbsoluta)} kg no Ciclo
         {c.quantidadePorKgProduto != null && <> · {numero(c.quantidadePorKgProduto)} kg/kg de produto</>}
       </li>)}</ul></section>}
     {!!semProjecao.length && <section className="mt-form-panel mt-residuos" aria-label="Resíduos sem projeção"><h3>Resíduos sem projeção ambiental</h3>
       <p>Declarações preservadas fora dos totais ambientais.</p>{semProjecao.map(d => <div key={`${d.cicloId}/${d.id}`}>
-        <p>{d.cicloNome}</p><ResumoResiduos residuos={[d.declaracao]} /></div>)}
+        <p>{ciclos.get(d.cicloId) ?? d.cicloNome}</p><ResumoResiduos residuos={[d.declaracao]} /></div>)}
     </section>}
     {!!legado?.bloqueios.length && <section className="mt-cycle-pending mt-residuos" aria-label="Limite do perfil legado"><h3>Limite do perfil legado</h3>
-      <p>Há {legado.quantidadeFluxos} fluxos de resíduos para um perfil com cinco posições. Somente essa projeção está bloqueada; todas as declarações permanecem disponíveis.</p>
+      <p>O perfil legado comporta cinco fluxos de resíduos e esta Revisão tem {legado.quantidadeFluxos}. O bloqueio afeta apenas a projeção nesse perfil. Todas as declarações permanecem disponíveis.</p>
       <ul>{legado.fluxos.map(f => <li key={f.codigoFluxo}>{f.nome}</li>)}</ul>
     </section>}
   </>;

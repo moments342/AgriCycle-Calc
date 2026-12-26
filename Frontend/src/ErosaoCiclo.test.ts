@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ErosaoCiclo, ResumoErosaoCiclo } from "./ErosaoCiclo";
+import { QueimaCicloForm } from "./QueimaCiclo";
 import { MetaisCiclo, ResumoMetaisCiclo, TeoresMetaisAplicacao } from "./MetaisCiclo";
 import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
 import { ResultadoMotor } from "./ResultadosCiclo";
@@ -35,7 +36,19 @@ const documento: DocumentoAgricola = {
   }, recortes: [] },
 };
 
-describe("formulário público de erosão e fósforo", () => {
+describe("formulários de queima, erosão e fósforo", () => {
+  it("não sugere inserir dados de queima ao corrigir uma declaração de não ocorrência", () => {
+    const html = renderToStaticMarkup(createElement(QueimaCicloForm, {
+      documento: { ...documento, queima: { modo: "CONSOLIDADA", consolidada: {
+        id: "queima", declaracao: "NAO_OCORREU", areaQueimadaHa: { valor: "0", unidade: "ha", escala: 6 },
+      }, recortes: [] } },
+      inventario, alterar: () => undefined,
+    }));
+    expect(html).toContain("Retirar dados da ocorrência");
+    expect(html).not.toContain("Informe a massa seca disponível");
+    expect(html).not.toContain("Informe um número maior que zero");
+  });
+
   it("retoma a medição e mantém valor, unidade e fonte no formulário e no resumo", () => {
     const html = renderToStaticMarkup(createElement(ErosaoCiclo, { documento, inventario, alterar: () => undefined }));
     const resumo = renderToStaticMarkup(createElement(ResumoErosaoCiclo, { documento, inventario }));

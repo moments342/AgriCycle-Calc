@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import type { ContextoInventario, Solo } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
@@ -27,7 +27,7 @@ export function PhResumo({ contexto, soloTalhao }: { contexto: ContextoInventari
 export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, escopo, iniciado = false, somenteLeitura = false, personalizacaoAberta }: {
   solo?: Solo | null; alterar: (solo: Solo) => void; referencia: ReturnType<typeof resolverPh>; referencias?: (ReturnType<typeof resolverPh> & { nome: string })[]; nome: string; escopo: string; iniciado?: boolean; somenteLeitura?: boolean; personalizacaoAberta?: boolean;
 }) {
-  const id = useId(), selecao = useRef<HTMLInputElement>(null);
+  const selecao = useRef<HTMLInputElement>(null);
   const modo = modoPh(solo, iniciado), selecionado = modo.campos.includes("ph");
   const herdadas = referencias?.length ? referencias : [{ ...referencia, nome: "" }];
   const indisponivel = (ph: ReturnType<typeof resolverPh>) => !!erroDecimal(ph.valor, { escala: ph.origem === "Referência regional" ? 18 : 6, maximo: 14, pendente: true });
@@ -39,16 +39,15 @@ export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, 
   function selecionar(valor: boolean) { mudar({ ...(personalizacaoAberta !== undefined && valor ? { ativo: true } : {}), campos: valor ? [...new Set([...modo.campos, "ph"])] : modo.campos.filter(c => c !== "ph") }); }
   if (personalizacaoAberta === false && !necessario) return null;
   return <section className="mt-area-distribution mt-factor-block" role="region" aria-label={`Fatores ${escopo}`}>
-    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}><span>O pH indica a acidez ou alcalinidade do solo: abaixo de 7 é ácido, 7 é neutro e acima de 7 é alcalino. Informe de 0 a 14 conforme a análise do solo; esse dado influencia a estimativa de perda de nitrogênio como amônia. O valor mais específico tem prioridade: Talhão, Revisão e referência regional. Os insumos agrícolas usam esse valor automaticamente. Desligar a personalização guarda seu ajuste.</span><span>Origem: {referencia.origem}.{referencia.fonte && ` Referência: ${referencia.fonte}.`}</span></AjudaContextual></div>
-    {somenteLeitura ? <p>{modo.ativo && selecionado ? `pH personalizado: ${formatarDecimal(solo?.ph) || "pendente"}.` : "Consulta dos fatores preservados."}</p> : personalizacaoAberta === undefined && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
+    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}><span>O pH indica a acidez ou alcalinidade do solo: abaixo de 7 é ácido, 7 é neutro e acima de 7 é alcalino. Informe de 0 a 14 conforme a análise do solo; esse dado influencia a estimativa de perda de nitrogênio como amônia. O valor mais específico tem prioridade: Talhão, Revisão e referência regional. Os insumos agrícolas usam esse valor automaticamente. Desligar a personalização guarda seu ajuste.</span><span>{ajuste ? `Ajuste ativo ${escopo}.` : necessario ? `Dado necessário ${escopo}.` : `Origem: ${referencia.origem}.`}{!ajuste && !necessario && referencia.fonte && ` Referência: ${referencia.fonte}.`}</span></AjudaContextual></div>
+    {!somenteLeitura && personalizacaoAberta === undefined && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {!somenteLeitura && (personalizacaoAberta ?? modo.ativo) && <label className="mt-check"><input ref={selecao} type="checkbox" checked={personalizacaoAberta === undefined ? selecionado : ajuste} onChange={e => selecionar(e.target.checked)} />Personalizar pH</label>}
     {(ajuste || necessario) && <>
-      {semReferencia && !(modo.ativo && selecionado) && <p role="status">Não há referência válida de pH. Informe o dado necessário para as aplicações minerais.</p>}
+      {necessario && !solo?.phNecessario && <p role="status">Não há referência válida de pH. Informe o dado necessário para as aplicações minerais.</p>}
       <CampoDecimal nome={nome} campo="ph" valor={necessario ? solo?.phNecessario ?? "" : solo?.ph ?? ""} unidade="pH (adimensional)" maximo={14} pendente recolherInstrucao somenteLeitura={somenteLeitura} mensagemAusente={necessario ? "Informe o pH necessário; não há referência regional válida." : "Informe o pH ou use Voltar ao valor default."} alterar={ph => alterar({ ...solo, ...(necessario ? { phNecessario: ph } : { ph }), personalizacao: { ...modo, camposConvertidos: modo.camposConvertidos ?? ["ph"] } })} />
       {ajuste && !somenteLeitura && <button type="button" onClick={() => { selecionar(false); selecao.current?.focus(); }}>Voltar ao valor default</button>}
     </>}
-    {!(modo.ativo && selecionado) && herdadas.map(ph => <p key={ph.nome}>pH herdado{ph.nome && ` em ${ph.nome}`}: {indisponivel(ph) ? "não disponível" : formatarDecimal(ph.valor)} · {ph.origem}</p>)}
-    {solo && <details><summary>Ajustes guardados e origem</summary><p>pH guardado: {formatarDecimal(solo.ph) || "não informado"}. {modo.ativo && selecionado ? "Ajuste em uso." : "Ajuste sem prioridade local."}</p>{solo.fonte && <p>Registro histórico: {solo.fonte}</p>}</details>}
-    <span id={id} className="mt-factor-unit">Unidade do pH: adimensional.</span>
+    {!ajuste && !necessario && herdadas.map(ph => <p key={ph.nome}>pH herdado{ph.nome && ` em ${ph.nome}`}: {indisponivel(ph) ? "não disponível" : formatarDecimal(ph.valor)} · {ph.origem}</p>)}
+    {(solo?.fonte || (!ajuste && solo?.ph)) && <details><summary>Ajustes guardados e origem</summary>{!ajuste && solo.ph && <p>pH guardado e fora do cálculo: {formatarDecimal(solo.ph)}.</p>}{solo.fonte && <p>Registro histórico: {solo.fonte}</p>}</details>}
   </section>;
 }

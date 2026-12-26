@@ -16,18 +16,25 @@ it("apresenta somente a orientação recebida ao recusar o login", async () => {
 it("orienta a recuperar uma confirmação quando a conexão falha durante o salvamento", async () => {
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
   await expect(trabalhoApi.criarProjeto("sessao", { nome: "Projeto", versaoEsperada: 0, chaveIdempotente: "tentativa" }))
-    .rejects.toMatchObject({ message: "Não conseguimos receber a resposta. Confira sua conexão e tente novamente. Se você estava salvando, mantenha esta tela aberta para confirmar a mesma tentativa." });
+    .rejects.toMatchObject({ message: "Não recebemos a confirmação. Mantenha esta tela aberta. Confira sua conexão e tente novamente sem alterar os dados." });
+});
+
+it("não sugere salvamento quando a falha está no acesso ou na leitura da lista", async () => {
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+  const mensagem = "O serviço não respondeu. Confira sua conexão e tente novamente.";
+  await expect(api.entrar("pessoa@exemplo.com", "senha")).rejects.toThrow(mensagem);
+  await expect(trabalhoApi.projetos("sessao")).rejects.toThrow(mensagem);
 });
 
 it("oculta uma página técnica de indisponibilidade e preserva o status da resposta", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<html>Bad Gateway</html>", { status: 502 }));
   await expect(trabalhoApi.projetos("sessao")).rejects.toMatchObject({
-    status: 502, message: "O serviço está indisponível no momento. Aguarde um pouco e tente novamente. Se você estava salvando, mantenha esta tela aberta até confirmar o resultado.",
+    status: 502, message: "O serviço está indisponível no momento. Mantenha esta tela aberta e tente novamente em instantes.",
   });
 });
 
 it("explica que uma resposta incompleta ainda não confirma o salvamento", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{", { status: 200 }));
   await expect(trabalhoApi.criarProjeto("sessao", { nome: "Projeto", versaoEsperada: 0, chaveIdempotente: "tentativa" }))
-    .rejects.toMatchObject({ message: "A resposta chegou incompleta e não conseguimos confirmar o resultado. Mantenha esta tela aberta e tente novamente para conferir a mesma tentativa." });
+    .rejects.toMatchObject({ message: "A resposta chegou incompleta e não conseguimos confirmar o resultado. Mantenha esta tela aberta e tente novamente sem alterar os dados." });
 });

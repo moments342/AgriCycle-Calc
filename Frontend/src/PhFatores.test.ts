@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { resolverPh } from "./PhFatores";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PhPersonalizado, resolverPh } from "./PhFatores";
 
 const controle = { ativo: true, campos: ["ph"] };
 const contexto = { fatoresRegionais: { soilPh: "5.2" }, origemFatores: "Referência congelada", solo: { ph: "7.1", personalizacao: controle } };
@@ -18,5 +20,16 @@ describe("pH herdado pelos insumos", () => {
   });
   it("busca o dado necessário fora da etapa quando falta referência regional", () => {
     expect(resolverPh({ fatoresRegionais: {}, origemFatores: "", solo: { phNecessario: "6.8" } })).toMatchObject({ valor: "6.8", origem: "Dado necessário da Revisão" });
+  });
+  it("mostra o pH necessário do Talhão sem apresentar outro valor como herdado", () => {
+    const html = renderToStaticMarkup(createElement(PhPersonalizado, {
+      solo: { phNecessario: "8", ph: "5", personalizacao: { ativo: false, campos: ["ph"] } },
+      referencia: resolverPh({ fatoresRegionais: {}, origemFatores: "", solo: { phNecessario: "6.8" } }),
+      nome: "pH do solo em Norte", escopo: "do Talhão Norte", alterar: () => undefined, personalizacaoAberta: false,
+    }));
+    expect(html).toContain('value="8,00"');
+    expect(html).not.toContain("pH herdado");
+    expect(html).not.toContain("Informe o dado necessário");
+    expect(html).toContain("pH guardado e fora do cálculo: 5,00");
   });
 });

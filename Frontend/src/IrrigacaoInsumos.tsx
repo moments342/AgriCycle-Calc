@@ -24,12 +24,12 @@ export function parametroIrrigacao(agua: NonNullable<Irrigacao>, manual?: string
   const disponivel = agua.disponibilidade === "DISPONIVEL";
   return {
     id: "irrigacaoMmAno", rotulo: "Irrigação anual", fonte: agua.fonte,
-    valor: disponivel ? laminaAnual(agua) : "Pendente",
+    valor: disponivel ? laminaAnual(agua) : agua.disponibilidade === "SALVANDO" ? "Aguardando salvamento" : "Pendente",
     erro: agua.disponibilidade === "INVALIDO" ? agua.motivo : undefined,
     editor: <div className="mt-cycle-context-field" tabIndex={-1} data-requisito-campo="irrigacaoMmAno">
       <output aria-label="Irrigação anual dos insumos"><strong>{laminaAnual(agua)}</strong></output>
-      <p>O sistema soma a água lançada em Insumos agrícolas → Irrigação e considera a área de cada aplicação.</p>
-      <small>1 mm equivale a 10 m³/ha. Para água em massa, 1 kg equivale a 1 L.</small>
+      <p>A lâmina considera a água registrada em Insumos agrícolas → Irrigação e a área de cada aplicação. O cálculo usa o total do Ciclo em mm/ano, sem extrapolar pela duração do cultivo nem incluir chuva.</p>
+      <small>1 mm equivale a 10 m³/ha. Para a água informada em massa, o cálculo considera 1 kg equivalente a 1 L.</small>
       {manual && <p>O valor manual de {formatarDuasCasas(manual)} mm/ano fica guardado enquanto houver uma declaração de irrigação nos insumos.</p>}
       {abrir && <div className="mt-actions"><button type="button" onClick={abrir}>Ver irrigação nos insumos</button></div>}
     </div>,

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Dialogo } from "./Organizacao";
 import { ErroTrabalho, trabalhoApi, type Inventario, type ContextoInventario } from "./trabalhoApi";
 import { estadosRevisao, revisoesApi, type Prontidao, type PreparacaoNovaRevisao, type Revisao } from "./revisoesApi";
+import { dataCivil } from "./formatacaoTrabalho";
 import { useComando } from "./useComando";
 import { textoBloqueio } from "./ResultadosCiclo";
 import "./revisoes.css";
@@ -47,7 +48,7 @@ export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecio
     {historico && <Dialogo titulo="Histórico de Revisões" ocupado={ocupado} onFechar={() => setHistorico(null)}>
       {erro && <p role="alert" className="mt-error">{erro}</p>}
       <ul className="mt-revision-history">{historico.map(r => <li key={r.id}>
-      <div><strong>Revisão {r.numero}</strong><p>{r.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[r.estado]} · {r.dataInicial.split("-").reverse().join("/")} a {r.dataFinal.split("-").reverse().join("/")}</p></div>
+      <div><strong>Revisão {r.numero}</strong><p>{r.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[r.estado]} · {dataCivil(r.dataInicial)} a {dataCivil(r.dataFinal)}</p></div>
       <div className="mt-actions"><button disabled={ocupado} onClick={() => void selecionar(r.id)}>Consultar Revisão {r.numero}</button>
         {!bloqueado && r.estado === "DESCARTADA" && !item.rascunhoAtivoId && <button onClick={() => void abrir("restaurar", r.id)}>Restaurar Revisão {r.numero}</button>}</div>
     </li>)}</ul></Dialogo>}
@@ -65,7 +66,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState(""), [conflito, setConflito] = useState(false), [incerta, setIncerta] = useState(false);
   const comando = useComando();
   async function carregar() {
-    setOcupado(true); setErro(""); setAtual(null);
+    setOcupado(true); setErro(""); setAtual(null); setPronta(null); setRevisao(null); setContexto(null);
     try {
       const [i, r] = await Promise.all([trabalhoApi.inventario(token, item.id), revisoesApi.obter(token, alvo)]);
       if (acao === "finalizar") setPronta(await revisoesApi.prontidao(token, alvo));
@@ -75,7 +76,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
   }
   useEffect(() => { void carregar(); }, []);
   async function confirmar(e: React.FormEvent) {
-    e.preventDefault(); if (!atual || !revisao || conflito) return;
+    e.preventDefault(); if (!atual || !revisao || conflito || ocupado || (acao === "finalizar" && !pronta?.pronta)) return;
     setOcupado(true); setErro("");
     try {
       let resultado: Inventario;
@@ -94,19 +95,22 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       setIncerta(!rejeitada); setConflito(rejeitada);
     } finally { setOcupado(false); }
   }
+  const detalhes = [...new Set(pronta?.motivosPublicacao.filter(m => !pronta.bloqueios.some(b => b.codigo === m)).map(textoBloqueio))];
   return <Dialogo titulo={titulos[acao]} ocupado={ocupado || incerta} onFechar={onFechar}>
     <form onSubmit={confirmar}>
       {ocupado && <p role="status">Conferindo a Revisão…</p>}
       {acao === "finalizar" && pronta && <>
-        <p>A Revisão {revisao?.numero} será preservada como Resultado oficial, sem recalcular. Correções posteriores serão feitas em outro rascunho.</p>
-        <p>PDF e ICV podem ser gerados em Exportações após a finalização, com a produção de referência obtida dos Ciclos.</p>
+        {pronta.pronta ? <>
+          <p>A Revisão {revisao?.numero} será preservada como Resultado oficial. Correções posteriores serão feitas em outro rascunho.</p>
+          <p>Após a finalização, acesse Exportações para gerar o PDF e o pacote ICV.</p>
+        </> : <p role="status">Resolva as pendências da Revisão {revisao?.numero} antes de finalizar o Inventário.</p>}
         <ul className="mt-readiness">{pronta.checklist.map(c => <li key={c.codigo}><span className={c.atendido ? "mt-ready" : "mt-pending"}>{c.atendido ? "Conferido" : "Pendente"}</span><span>{c.mensagem}</span></li>)}</ul>
-        {!!pronta.motivosPublicacao.length && <details><summary>Detalhar pendências</summary><ul>{pronta.motivosPublicacao.map(m => <li key={m}>{textoBloqueio(m)}</li>)}</ul></details>}
+        {detalhes.length > 0 && <details><summary>Detalhar pendências</summary><ul>{detalhes.map(m => <li key={m}>{m}</li>)}</ul></details>}
       </>}
-      {acao === "descartar" && <p>A Revisão {revisao?.numero} sairá do trabalho corrente. Seus Ciclos e histórico serão preservados para restauração.</p>}
-      {acao === "restaurar" && <p>A Revisão {revisao?.numero} voltará ao trabalho corrente com o mesmo conteúdo e número.</p>}
-      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente, incluindo as personalizações, com o contexto e os catálogos preservados na original. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><p>Para adotar cadastros ou referências atuais, use Escopo e contexto.</p></>}
-      {acao === "novo" && <><p>Como ainda não há uma Revisão oficial, a nova Revisão começará vazia. Preencha os dados para prepará-la.</p>
+      {acao === "descartar" && revisao && <p>A Revisão {revisao.numero} deixará de ser o rascunho ativo. Seus Ciclos e histórico serão preservados para restauração.</p>}
+      {acao === "restaurar" && revisao && <p>A Revisão {revisao.numero} voltará a ser o rascunho ativo, com o mesmo conteúdo e número.</p>}
+      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente, incluindo as personalizações, o contexto e os catálogos. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><p>Para adotar cadastros ou referências atuais, use Escopo e contexto. A nova Revisão só se torna oficial quando você finalizar o Inventário.</p></>}
+      {acao === "novo" && contexto && <><p>O novo rascunho começará sem Ciclos. Escolha o período e a organização territorial.</p>
         <fieldset disabled={ocupado || incerta} className="mt-new-revision"><label>Data inicial da nova Revisão<input type="date" required value={preparacao.dataInicial} onChange={e => setPreparacao(p => ({ ...p, dataInicial: e.target.value }))} /></label>
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>
           <label>Organização territorial<select value={preparacao.modoTerritorial} onChange={e => setPreparacao(p => ({ ...p, modoTerritorial: e.target.value as PreparacaoNovaRevisao["modoTerritorial"], talhaoIds: [] }))}><option value="SEM_TALHOES">Sem Talhões</option><option value="COM_TALHOES">Com Talhões</option></select></label>

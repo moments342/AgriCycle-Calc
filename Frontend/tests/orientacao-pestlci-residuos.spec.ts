@@ -86,7 +86,7 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   const ajuda = calculo.getByRole("button", { name: "Ajuda sobre orientação PestLCI", exact: true });
   await expect(ajuda).toHaveAttribute("aria-expanded", "false");
   await ajuda.click();
-  await expect(calculo).toContainText("os membros não se misturam");
+  await expect(calculo).toContainText("Use os dois valores do mesmo par, sem combinar valores iniciais e secundários.");
   await calculo.getByRole("region", { name: "Ajuda: orientação PestLCI", exact: true }).getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await calculo.getByRole("button", { name: "Preencher Fora do campo inicial", exact: true }).click();
   await expect(segunda.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toBeFocused();

@@ -51,7 +51,7 @@ test("arquiva e restaura cadastros preservando descendentes", async ({ page, req
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Já existe");
   await expect(page.getByRole("button", { name: "Confirmar restauração", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Recarregar cadastro mantendo o nome", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregado");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("recarregado");
   await page.getByLabel("Nome ao desarquivar", { exact: true }).fill("Organização retomada");
   await page.getByRole("dialog").getByRole("button", { name: "Confirmar restauração", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Organização retomada", exact: true })).toBeVisible();
@@ -89,7 +89,7 @@ test("move Fazenda mantendo Inventário e contexto histórico", async ({ page, r
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("alterado");
   await expect(page.getByRole("button", { name: "Confirmar movimentação", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Recarregar Fazenda e Projetos", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("recarregados");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("recarregados");
   await page.screenshot({ path: testInfo.outputPath("mover-fazenda.png"), fullPage: true });
   await page.getByRole("button", { name: "Confirmar movimentação", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Localização", exact: true })).toContainText("Destino organizado");
@@ -111,7 +111,7 @@ test("concilia edição concorrente de Talhão preservando campos", async ({ pag
   await expect(page.getByRole("alert")).toContainText("mudou");
   await expect(page.getByRole("button", { name: "Salvar Talhão", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Recarregar cadastro mantendo os campos", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("recarregado");
+  await expect(page.getByRole("status")).toContainText("recarregado");
   await expect(page.getByLabel("Nome do Talhão", { exact: true })).toHaveValue("Histórico atualizado");
   await page.getByRole("button", { name: "Salvar Talhão", exact: true }).click();
   await expect(page.getByRole("button", { name: "Editar Talhão Histórico atualizado", exact: true })).toBeVisible();
@@ -339,7 +339,7 @@ test("prepara Inventários independentes e reabre a Revisão por Meus projetos e
   await expect(page.getByRole("heading", { name: "Safra detalhada", exact: true })).toBeVisible();
   await expect(page.getByText("Revisão 1 · Rascunho", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(page.getByRole("definition").filter({ hasText: /^Quente \(Warm\)$/ })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^Quente$/ })).toBeVisible();
   await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
   await page.getByLabel("Nome do inventário", { exact: true }).fill("Safra consolidada");
@@ -422,7 +422,7 @@ test("carregamento, falha de resposta, conflito e expiração preservam o trabal
   await expect(page.getByLabel("Nome do projeto", { exact: true })).toHaveValue("Nome revisado");
   await page.screenshot({ path: testInfo.outputPath("projeto-conflito.png"), fullPage: true });
   await page.getByRole("button", { name: "Recarregar versão mantendo o nome digitado", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Versão atualizada");
+  await expect(page.getByRole("status")).toContainText("Versão atualizada");
   await page.getByRole("button", { name: "Salvar nome", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nome revisado", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -444,7 +444,7 @@ test("cria Projeto e Fazenda com Talhões, preserva quantidade e reabre após sa
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("Temporaria123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await page.getByLabel("Senha temporaria", { exact: true }).fill("Temporaria123!");
+  await page.getByLabel("Senha temporária", { exact: true }).fill("Temporaria123!");
   await page.getByLabel("Nova senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Salvar senha" }).click();
   await expect(page.getByRole("heading", { name: "Meus projetos", exact: true })).toBeVisible();
