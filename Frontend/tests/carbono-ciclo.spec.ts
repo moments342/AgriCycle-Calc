@@ -66,7 +66,7 @@ async function ureia(page: Page) {
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
   await entrada.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await entrada.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await entrada.getByRole("button", { name: "Ureia", exact: true }).click();
+  await entrada.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   await abrirDetalheInsumo(entrada, "Composição do produto");
   await entrada.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
@@ -92,9 +92,13 @@ test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhã
   const fossil = page.getByRole("article", { name: /^CO₂ fóssil · Ciclo 1 · Atual$/ });
   await expect(fossil.locator(".mt-result-number")).toHaveText("146,67 kg CO₂");
   await fossil.getByText("Origem e aplicações do resultado", { exact: true }).click();
-  await expect(fossil).toContainText("Quantidade original: 100,00 kg/ha");
-  await expect(fossil).toContainText("200,00 kg produto");
-  await expect(remocao).toContainText(/remoção/i);
+  const ureiaAplicada = fossil.getByRole("region", { name: "Aplicação consolidada normalizada", exact: true })
+    .filter({ has: page.getByRole("heading", { name: "Ureia", exact: true }) });
+  await expect(ureiaAplicada.getByText("Quantidade original: 100,00 kg/ha", { exact: true })).toBeVisible();
+  const massa = ureiaAplicada.locator("dl > div").filter({ has: page.getByText("Massa do produto aplicada (kg)", { exact: true }) });
+  await expect(massa.locator("dd")).toHaveText("200,00");
+  await expect(remocao.getByText(/Direção: remoção do ar/)).toBeVisible();
+  await expect(fossil.getByText(/Direção: saída para o ar/)).toBeVisible();
   const lucPendente = page.getByRole("article", { name: /^Mudança de uso da terra · Ciclo 1 · Pendente$/ });
   await expect(lucPendente).toContainText("Informe uma taxa externa BRLUC");
   await expect(lucPendente.locator(".mt-result-number")).toHaveCount(0);

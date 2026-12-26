@@ -1,0 +1,20 @@
+.mt-unit-options {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-dialog .mt-unit-options button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding-block: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mt-unit-options button span {
+  font-weight: 400;
+}

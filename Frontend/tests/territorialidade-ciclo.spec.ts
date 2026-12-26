@@ -57,6 +57,52 @@ async function preencherCiclo(page: Page, request: APIRequestContext, ajustesSol
   return { token, inventario };
 }
 
+test("troca de unidade da produtividade confirma antes de salvar e preserva a produção ao converter", async ({ page, request }, info) => {
+  const { token, inventario } = await preparar(request);
+  await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
+  await page.goto("/");
+  await abrirInventarioPelaFazenda(page, "Safra territorial");
+  await page.getByRole("article", { name: "Norte", exact: true }).getByRole("button", { name: "Iniciar ciclo de verão", exact: true }).click();
+  const produtividade = page.getByLabel("Produtividade do Talhão", { exact: true });
+  const unidade = page.getByLabel("Unidade de produtividade do talhão", { exact: true });
+  const dialogo = page.getByRole("dialog", { name: "Trocar unidade", exact: true });
+  const ler = async () => {
+    const r = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers: { Authorization: `Bearer ${token}` } });
+    return (await r.json()).ciclos[0];
+  };
+  await unidade.selectOption("kg/ha");
+  await expect(dialogo).toHaveCount(0);
+  await produtividade.fill("6500");
+  await expect.poll(async () => (await ler()).producaoTotal?.valor).toBe("19.5");
+  const original = await ler();
+  await unidade.focus();
+  await unidade.selectOption("t/ha");
+  await expect(dialogo).toContainText("Produção de 19,5 t");
+  await expect(dialogo).toContainText("Produção de 19.500 t");
+  await page.screenshot({ path: info.outputPath("troca-unidade.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toHaveCount(0);
+  await expect(unidade).toBeFocused();
+  await expect(unidade).toHaveValue("kg/ha");
+  await expect(produtividade).toHaveValue("6500,00");
+  expect((await ler()).versao).toBe(original.versao);
+
+  await unidade.selectOption("t/ha");
+  await dialogo.getByRole("button", { name: /^Converter para 6,5 t\/ha/ }).click();
+  await expect(produtividade).toHaveValue("6,50");
+  await expect.poll(ler).toMatchObject({
+    documento: { safra: { produtividade: { valor: "6.5", unidade: "t/ha" } } }, producaoTotal: { valor: "19.5" },
+  });
+  await unidade.selectOption("kg/ha");
+  await dialogo.getByRole("button", { name: /^Manter 6,5 kg\/ha/ }).click();
+  await expect.poll(async () => (await ler()).producaoTotal.valor).toBe("0.0195");
+  await unidade.selectOption("t/ha");
+  await expect(dialogo).toContainText("0,0065 t/ha");
+  await expect(dialogo.getByRole("button", { name: /Converter para/ })).toHaveCount(0);
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(unidade).toHaveValue("kg/ha");
+});
+
 test("irrigação da safra usa a área do Talhão e permite voltar ao lançamento", async ({ page, request }) => {
   const { token } = await preparar(request);
   await page.addInitScript(valor => localStorage.setItem("agricycle-p03-token", valor), token);
@@ -111,16 +157,18 @@ test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, 
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(page.getByText(/Carbono efetivo: 0,48 fração/)).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await expect(norte.getByText("Dados preenchidos · 4,20 t/ha")).toBeVisible();
+  await expect(norte.getByText("Milho · 4,20 t/ha")).toBeVisible();
+  await expect(norte.getByText("Dados preenchidos", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("ciclos-produtivos.png"), fullPage: true });
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   const resumo = page.getByRole("region", { name: "Talhões do Inventário" });
   await expect(resumo.getByRole("row").filter({ hasText: "Norte" })).toContainText("Milho");
   await expect(resumo.getByText("Sem ciclo")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: /Retomar Ciclo|Iniciar ciclo/ })).toHaveCount(0);
+  await expect(resumo.getByRole("button", { name: /Retomar Ciclo 1/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Iniciar ciclo/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("painel-talhoes.png"), fullPage: true });
-  await page.getByRole("button", { name: "Ver ciclos produtivos" }).click();
+  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await expect(sul.getByRole("button", { name: "Iniciar ciclo de verão", exact: true })).toBeVisible();
   await norte.getByRole("button", { name: "Iniciar ciclo de inverno", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ciclo de inverno Norte", exact: true })).toBeVisible();
@@ -265,7 +313,7 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
     await expect(adubo.getByRole("radio", { name: tipo, exact: true })).toBeVisible();
   }
   await adubo.getByLabel("Buscar produto no catálogo", { exact: true }).fill("sulfato de amônio");
-  await adubo.getByRole("button", { name: "Sulfato de amônio (AS)", exact: true }).click();
+  await adubo.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Sulfato de amônio (AS)", exact: true }).click();
   await adubo.getByLabel("Quantidade", { exact: true }).fill("75,5");
   await page.getByRole("button", { name: "Adicionar outro insumo", exact: true }).click();
   const outroAdubo = page.getByRole("region", { name: "Entrada 2", exact: true });
@@ -566,7 +614,7 @@ test("distribui aplicações com declaração explícita em cada Talhão", async
   await norte.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await norte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await norte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await norte.getByRole("button", { name: "Ureia", exact: true }).click();
+  await norte.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   await norte.getByLabel("Quantidade", { exact: true }).fill("100");
   await sul.getByLabel("Situação do recorte", { exact: true }).selectOption("NAO_OCORREU");
   await expect(page.getByLabel("pH específico da etapa", { exact: true })).toHaveCount(0);
@@ -637,7 +685,7 @@ for (const misto of [false, true]) test(`calcula Amônia ${misto ? "com blocos m
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await page.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await page.getByRole("button", { name: "Ureia", exact: true }).click();
+  await page.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   await abrirDetalheInsumo(page, "Composição do produto");
   await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");
@@ -653,7 +701,7 @@ for (const misto of [false, true]) test(`calcula Amônia ${misto ? "com blocos m
   await recorte.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
       await recorte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
       await recorte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await recorte.getByRole("button", { name: "Ureia", exact: true }).click();
+  await recorte.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
       await abrirDetalheInsumo(recorte, "Composição do produto");
       await recorte.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
       await recorte.getByLabel("Quantidade", { exact: true }).fill("100");
@@ -688,7 +736,7 @@ test("calcula Amônia distribuída com fatores distintos e consulta cada recorte
   await recorte.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
     await recorte.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
     await recorte.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await recorte.getByRole("button", { name: "Ureia", exact: true }).click();
+  await recorte.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
     await abrirDetalheInsumo(recorte, "Composição do produto");
     await recorte.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
     await recorte.getByLabel("Quantidade", { exact: true }).fill("100");

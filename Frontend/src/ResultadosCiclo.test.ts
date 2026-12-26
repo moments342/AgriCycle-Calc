@@ -6,6 +6,8 @@ import { MotorPreviaCard, OrigemResultado, PreviaCiclos, ResultadoMotor, textoBl
 import type { BiomassaQueimadaResultado, CarbonUptakeResultado, Co2FossilResultado, LucBrlucResultado } from "./types";
 import { ciclosApi, type ComposicoesLegadasSnapshot, type PreviaRevisao, type SnapshotCiclo } from "./ciclosApi";
 import { ResultadoMetaisPesados } from "./ErosaoResultados";
+import { ResumoPrevia } from "./ResumoPrevia";
+import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { MetaisPesadosResultado } from "./types";
 
 const snapshot: SnapshotCiclo = {
@@ -26,6 +28,108 @@ const snapshot: SnapshotCiclo = {
   aplicacoesNormalizadas: [],
   origensAmbientais: [{ tipo: "AMBIENTAL", campo: "irrigacaoMmAno", valor: 0, unidade: "mm/ano", fonte: "Registro de irrigação" }],
 };
+
+describe("consulta de resultados do inventário", () => {
+  const completa: PreviaRevisao = {
+    revisaoId: "r", revisaoVersao: 4, capacidadesNaoIntegradas: [], bloqueiosPublicacao: ["MOTORES_PENDENTES"],
+    resumoCiclos: [{ id: "c1", numero: 1, nome: "Norte", estado: "RASCUNHO" }, { id: "c2", numero: 2, nome: "Sul", estado: "CONCLUIDO" }],
+    motores: [
+      { cicloId: "c1", cicloNumero: 1, cicloNome: "Norte", motor: "AMONIA", situacao: "PENDENTE", motivo: "Falta informar a dose." },
+      { cicloId: "c1", cicloNumero: 1, cicloNome: "Norte", motor: "NO2", situacao: "PENDENTE", motivo: "Falta informar a dose." },
+      { cicloId: "c2", cicloNumero: 2, cicloNome: "Sul", motor: "NO2", situacao: "ATUAL" },
+      { cicloId: "c2", cicloNumero: 2, cicloNome: "Sul", motor: "N2O_AR", situacao: "BLOQUEADO" },
+      { cicloId: "c2", cicloNumero: 2, cicloNome: "Sul", motor: "LUC_BRLUC", situacao: "DESATUALIZADO" },
+      { cicloId: "c2", cicloNumero: 2, cicloNome: "Sul", motor: "METAIS_PESADOS", situacao: "COM_ERRO" },
+      { cicloId: "c2", cicloNumero: 2, cicloNome: "Sul", motor: "BIOMASSA_QUEIMADA", situacao: "NAO_APLICAVEL" },
+    ],
+    contribuicoes: [{ id: "co", cicloId: "c2", codigoFluxo: "CO_AR", quantidadeAbsoluta: 3, unidade: "kg",
+      produtoReferencia: "maize", mapeamento: "VALIDADO", baseTemporal: "CICLO" }],
+  };
+  const props = { token: "teste", revisaoId: "r", onVoltar: () => undefined };
+  const doNorte = { ...completa, motores: completa.motores.slice(0, 2), contribuicoes: [] };
+
+  it("abre o ciclo selecionado com todas as opções, agrupa a causa comum e limpa os filtros juntos", async () => {
+    const previa = vi.spyOn(ciclosApi, "previa").mockImplementation(async (_, __, f) => f?.cicloId ? doNorte : completa);
+    const corrigir = vi.fn();
+    let tela!: ReactTestRenderer;
+    try {
+      await act(async () => { tela = create(createElement(PreviaCiclos, { ...props, cicloInicialId: "c1", apenasPendenciasInicial: true, onCorrigirCiclo: corrigir })); });
+      const titulos = () => tela.root.findAllByType("article").map(a => a.props["aria-label"]);
+      const seletores = tela.root.findAllByType("select");
+      expect(seletores[0].props.value).toBe("c1");
+      expect(seletores[1].findAllByType("option").map(o => o.props.value)).toContain("N2O_AR");
+      expect(seletores[2].findAllByType("option").map(o => o.props.value)).toContain("maize");
+      expect(titulos()).toEqual(["Ciclo 1 · 2 cálculos pendentes"]);
+      expect(JSON.stringify(tela.toJSON()).match(/Falta informar a dose/g)).toHaveLength(1);
+      act(() => tela.root.findByProps({ "aria-label": "Corrigir Ciclo 1" }).props.onClick());
+      expect(corrigir).toHaveBeenCalledWith("c1");
+      await act(async () => { tela.root.findAllByType("button").find(b => b.children.includes("Ver inventário inteiro"))!.props.onClick(); });
+      expect(tela.root.findByType("input").props.checked).toBe(false);
+      expect(tela.root.findAllByType("select")[0].props.value).toBe("");
+      expect(titulos()).toContain("NO₂ · Ciclo 2 · Atual");
+      const consultas = previa.mock.calls.length;
+      act(() => tela.root.findByType("input").props.onChange({ target: { checked: true } }));
+      expect(previa).toHaveBeenCalledTimes(consultas);
+      expect(titulos()).toEqual(["Ciclo 1 · 2 cálculos pendentes", "N₂O · Ciclo 2 · Bloqueado",
+        "Mudança de uso da terra · Ciclo 2 · Desatualizado", "Metais pesados · Ciclo 2 · Com erro"]);
+      act(() => tela.root.findByProps({ "aria-label": "Corrigir N₂O do Ciclo 2" }).props.onClick());
+      expect(corrigir).toHaveBeenCalledWith("c2", "N2O_AR");
+    } finally {
+      previa.mockRestore();
+      act(() => tela?.unmount());
+    }
+  });
+
+  it("descarta o retorno atrasado do ciclo depois de abrir o inventário inteiro", async () => {
+    let concluir!: (d: PreviaRevisao) => void;
+    const atrasada = new Promise<PreviaRevisao>(resolve => { concluir = resolve; });
+    const previa = vi.spyOn(ciclosApi, "previa").mockImplementation(async (_, __, f) => f?.cicloId ? atrasada : completa);
+    let tela!: ReactTestRenderer;
+    try {
+      await act(async () => { tela = create(createElement(PreviaCiclos, { ...props, cicloInicialId: "c1", somenteLeitura: true, onCorrigirCiclo: vi.fn() })); });
+      await act(async () => { tela.root.findAllByType("button").find(b => b.children.includes("Ver inventário inteiro"))!.props.onClick(); });
+      await act(async () => { concluir(doNorte); });
+      expect(tela.root.findAllByType("select")[0].props.value).toBe("");
+      expect(JSON.stringify(tela.toJSON())).toContain("NO₂ · Ciclo 2 · Atual");
+      expect(tela.root.findAllByType("button").some(b => b.children.includes("Corrigir"))).toBe(false);
+    } finally {
+      previa.mockRestore();
+      act(() => tela?.unmount());
+    }
+  });
+
+  it("mantém o resultado oficial inteiro, sem chamar a prévia nem oferecer edição", async () => {
+    const previa = vi.spyOn(ciclosApi, "previa");
+    const oficial = vi.spyOn(revisoesApi, "resultado").mockResolvedValue({
+      revisao: { numero: 1 }, resultados: completa, finalizadaEm: "2026-11-01", autorNome: "Assistente",
+    } as ResultadoFinalizado);
+    let tela!: ReactTestRenderer;
+    try {
+      await act(async () => { tela = create(createElement(PreviaCiclos, { ...props, oficial: true, finalizada: true,
+        apenasPendenciasInicial: true, cicloInicialId: "c1", onCorrigirCiclo: vi.fn() })); });
+      expect(previa).not.toHaveBeenCalled();
+      expect(oficial).toHaveBeenCalledWith("teste", "r");
+      expect(JSON.stringify(tela.toJSON())).toContain("NO₂ · Ciclo 2 · Atual");
+      expect(JSON.stringify(tela.toJSON())).not.toMatch(/Corrigir|Mostrar apenas pendências|Filtrar por Ciclo/);
+    } finally {
+      previa.mockRestore();
+      oficial.mockRestore();
+      act(() => tela?.unmount());
+    }
+  });
+
+  it("separa o CO₂ removido do emitido, com base e quantidade visíveis nas linhas recolhidas", () => {
+    const html = renderToStaticMarkup(createElement(ResumoPrevia, { nomesMotor: {}, dados: { ...completa,
+      subtotalValidado: ["REMOCAO_DO_AR", "SAIDA"].map((direcao, i) => ({
+        codigoFluxo: "CO2_AR", substancia: "CO2", compartimento: "AR", direcao, unidade: "kg",
+        quantidadeAbsoluta: i ? 146.67 : 9509.50, baseTemporal: "CICLO", contribuicaoIds: [String(i)], normalizacoes: [],
+      })),
+    } }));
+    expect(html).toMatch(/<summary>[^]*?CO₂ removido do ar[^]*?Ciclo · Remoção do ar[^]*?9\.509,50 kg[^]*?<\/summary>/);
+    expect(html).toMatch(/<summary>[^]*?CO₂ emitido para o ar[^]*?Ciclo · Saída[^]*?146,67 kg[^]*?<\/summary>/);
+    expect(html).not.toContain("<details open");
+  });
+});
 
 describe("proveniência do snapshot de Ciclo", () => {
   it("apresenta origens ambientais publicadas em coleção separada", () => {

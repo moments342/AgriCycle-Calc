@@ -4,8 +4,7 @@ import type { ConsultaRequisitosCalculo } from "./useRequisitosCalculo";
 import { resultados, rotuloRequisito } from "./CalculosDoCiclo";
 import { rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { AjudaContextual } from "./AjudaContextual";
-
-const precisaAtencao = (r: RequisitoCalculo) => ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE", "FORNECEDOR_SEM_ESCOPO", "RESULTADO_INVALIDO", "DESATUALIZADO"].includes(r.situacao);
+import { correcoesPorCampo, precisaAtencao } from "./pendenciasCiclo";
 
 export function ResumoRequisitosCiclo({ ciclo, contexto, consulta, confirmado, somenteLeitura, onDestino, onConsulta }: {
   ciclo: Ciclo; contexto: ContextoInventario; consulta: ConsultaRequisitosCalculo; confirmado: boolean; somenteLeitura: boolean;
@@ -16,6 +15,7 @@ export function ResumoRequisitosCiclo({ ciclo, contexto, consulta, confirmado, s
   const orientados = atual ? dados.calculos.filter(c => c.cobertura === "DISPONIVEL") : [];
   const semOrientacao = atual ? dados.calculos.filter(c => c.cobertura !== "DISPONIVEL") : [];
   const podeEditar = !somenteLeitura && !dados?.somenteLeitura;
+  const compartilhados = podeEditar ? correcoesPorCampo(orientados).filter(item => item.calculos.length > 1) : [];
   function local(r: RequisitoCalculo) {
     const etapa = ciclo.documento.etapas.find(e => e.id === r.destino.etapaId);
     const entrada = etapa && [...etapa.entradas, ...(etapa.recortes?.flatMap(p => p.entradas) ?? [])].find(e => e.id === r.destino.entradaId);
@@ -29,10 +29,18 @@ export function ResumoRequisitosCiclo({ ciclo, contexto, consulta, confirmado, s
     {atual && <>
       <p className="mt-requirements-document">Documento considerado: Ciclo {ciclo.numero} · {ciclo.documento.nome || "Sem nome"} · versão salva {dados.cicloVersao}. Referências da Revisão na versão {dados.revisaoVersao}.</p>
       {dados.somenteLeitura && <p>{dados.aviso}</p>}
+      {compartilhados.length > 0 && <details className="mt-shared-pending">
+        <summary>Dados pendentes que afetam mais de um cálculo ({compartilhados.length})</summary>
+        <ul className="mt-validation-list">{compartilhados.map(({ requisito, calculos }) => {
+          const rotulo = [rotuloRequisito(requisito, ciclo), local(requisito)].filter(Boolean).join(" · ");
+          return <li key={requisito.id}><div><strong>{rotulo}</strong><p>{calculos.join(" · ")}</p></div>
+            <button aria-label={`Corrigir ${rotulo} para ${calculos.length} cálculos`} onClick={() => onDestino(requisito.destino)}>Corrigir</button></li>;
+        })}</ul>
+      </details>}
       <ul className="mt-requirements-calculations">{orientados.map(c => {
         const faltantes = c.requisitos.filter(precisaAtencao);
         const semEscopo = c.requisitos.some(r => r.situacao === "FORNECEDOR_SEM_ESCOPO");
-        return <li key={c.motor} data-resumo-calculo={c.motor}>
+        return <li key={c.motor} data-resumo-calculo={c.motor} tabIndex={-1}>
           <h4>{c.nome}</h4>
           <p><strong>Dados:</strong> {c.aplicabilidade === "NAO_APLICAVEL" ? "não aplicável ao documento salvo." : c.situacaoDados === "SUFICIENTES" ? "requisitos de dados atendidos." : "requisitos pendentes."} <strong>Resultado:</strong> {resultados[c.situacaoResultado] || "situação indisponível"}.</p>
           {semEscopo && <p>Falta um resultado de origem para esta área. O cálculo exige esse resultado e não presume valor zero.</p>}

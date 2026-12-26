@@ -34,6 +34,14 @@ async function preparar(request: APIRequestContext, page: Page, comTalhoes = fal
     talhoes: comTalhoes ? [{ nome: "Norte", area: "40" }, { nome: "Sul", area: "40" }] : [], versaoEsperada: 1 });
   const inv = await post(`/fazendas/${fazenda.id}/inventarios`, { nome: "Safra 2026", dataInicial: "2026-01-01", dataFinal: "2026-12-31", modoTerritorial: comTalhoes ? "COM_TALHOES" : "SEM_TALHOES",
     talhaoIds: fazenda.talhoes.map((t: { id: string }) => t.id), condicaoClimatica: "WARM", solo: { ph: "7.1", fonte: "Laudo do cenário de teste" }, versaoEsperada: 1 });
+  // Os novos cartões criam uma safra por Talhão. A produção distribuída é de Ciclos anteriores sem estação.
+  if (comTalhoes) {
+    const caminho = `/revisoes/${inv.revisao.id}/ciclos`;
+    for (let i = 0; i < 2; i++) {
+      const { revisaoVersao } = await (await request.get(`${backend}/api/trabalho${caminho}`, { headers })).json();
+      await post(caminho, { versaoEsperada: revisaoVersao });
+    }
+  }
   await page.addInitScript(value => localStorage.setItem("agricycle-p03-token", value), token);
   await page.goto("/");
   await abrirInventarioPelaFazenda(page, "Safra 2026");
@@ -89,8 +97,9 @@ test("ficha A reúne cultura, período, área e produção sem misturar parâmet
 for (const comTalhoes of [false, true]) {
   test(`preenche dois Ciclos completos ${comTalhoes ? "com" : "sem"} Talhões e consulta a prévia real`, async ({ page, request }, testInfo) => {
     const { headers, inv } = await preparar(request, page, comTalhoes);
-    await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+    if (!comTalhoes) await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
     for (const numero of [1, 2]) {
+      if (comTalhoes) await page.getByRole("button", { name: `Retomar preenchimento do Ciclo ${numero}`, exact: true }).click();
       await page.getByLabel("Nome do Ciclo", { exact: true }).fill(numero === 1 ? "Milho verão" : "Trigo inverno");
       await page.getByLabel("Cultura", { exact: true }).selectOption({ label: numero === 1 ? "Milho" : "Trigo de inverno" });
       await page.getByLabel("Início do Ciclo", { exact: true }).fill(numero === 1 ? "2026-01-01" : "2026-07-01");
@@ -112,10 +121,10 @@ for (const comTalhoes of [false, true]) {
       await page.getByRole("button", { name: "Salvar e continuar", exact: true }).click();
       await adicionarEtapa(page, "FERTILIZACAO_BASE");
       await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
+      await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
       await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
       await page.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await page.getByRole("button", { name: "Ureia", exact: true }).click();
+      await page.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
       await expect(page.locator(".mt-product-selected")).toContainText("Ureia");
       await abrirDetalheInsumo(page, "Composição do produto");
       await page.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
@@ -141,7 +150,7 @@ for (const comTalhoes of [false, true]) {
       await evidenciar(page, testInfo, `conclusao-${comTalhoes}-${numero}`);
       await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-      if (numero === 1) await page.getByRole("button", { name: "Adicionar outro Ciclo", exact: true }).click();
+      if (numero === 1) await page.getByRole("button", { name: comTalhoes ? "Voltar aos Talhões" : "Adicionar outro Ciclo", exact: true }).click();
     }
     const lista = await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/ciclos`, { headers })).json();
     expect(lista.ciclos.map((c: { estado: string }) => c.estado)).toEqual(["CONCLUIDO", "CONCLUIDO"]);

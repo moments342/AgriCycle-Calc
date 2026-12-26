@@ -10,7 +10,7 @@ test('geometria e separação de duas aplicações em 320, 390, 768 e 1440 px', 
   for (const [i, produto] of ['Ureia e nitrato de amônio (UAN)', 'Superfosfato triplo (TSP)'].entries()) {
     await page.getByRole('button', { name: 'Adicionar entrada', exact: true }).click();
     const item = page.getByRole('region', { name: `Entrada ${i + 1}`, exact: true });
-    await item.getByRole('button', { name: produto, exact: true }).click();
+    await item.getByRole('listbox', { name: 'Fertilizantes do catálogo' }).getByRole('option', { name: produto, exact: true }).click();
     await item.getByLabel('Quantidade', { exact: true }).fill(i ? '80' : '100');
   }
   await expect(page.getByText('Salvo no servidor', { exact: true })).toBeVisible();

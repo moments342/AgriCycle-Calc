@@ -10,7 +10,7 @@ import { Dialogo } from "./Organizacao";
 import { fonteIcv, produtoIcv, produtosIcv, rotuloIcv, unidadesIcv, type ProdutoIcv } from "./catalogoInsumosIcv";
 import { unidadesAplicacao } from "./AplicacoesAgricolas";
 import { SeletorDefensivo } from "./SeletorDefensivo";
-import { normalizarBusca } from "./formatacaoTrabalho";
+import { BuscaProdutoCatalogo } from "./BuscaProdutoCatalogo";
 
 const tiposCorretivo = {
   CALCARIO_DOLOMITICO: "Calcário dolomítico",
@@ -33,7 +33,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
   const permiteCatalogo = mineral || buscaDefensivo;
   const conhecido = mineral ? encontrarComposicaoCatalogada(catalogo, item.produto) : undefined;
   const nomeCatalogado = conhecido?.nome ?? referencia?.nome ?? (buscaDefensivo && defensivos.find(d => d.nome === item.produto)?.nome) ?? "";
-  const [busca, setBusca] = useState(""), [escolhendo, setEscolhendo] = useState(!item.produto);
+  const [escolhendo, setEscolhendo] = useState(!item.produto);
   const [manual, setManual] = useState(!!item.produto && !nomeCatalogado);
   const [confirmacao, setConfirmacao] = useState<{ entrada: EntradaAgricola; mudandoClasse: boolean } | null>(null);
   const troca = confirmacao?.entrada;
@@ -69,6 +69,10 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     if (nomeCatalogado) solicitarTroca({ id: item.id, produto: "", tipo: item.tipo, classeDefensivo: buscaDefensivo ? classe : undefined, quantidade: item.quantidade, declaracao: item.declaracao }, acionador);
     else { focoPendente.current = "manual"; setManual(true); }
   }
+  function manterProduto() {
+    focoPendente.current = "produto";
+    setEscolhendo(false);
+  }
   function mudarTipo(tipo: TipoInsumo, acionador: HTMLElement) {
     if (tipo === item.tipo) return;
     const tipoResiduo = tipo === "CINZAS_CANA" || tipo === "TORTA_FILTRO" || (!!tiposSugeridos && tipo === "VINHACA");
@@ -94,7 +98,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
       return;
     }
     alterar(proxima);
-    setBusca(""); setEscolhendo(!produto); setManual(!!produto);
+    setEscolhendo(!produto); setManual(!!produto);
   }
   const opcoesMinerais = mineral ? [
     ...catalogo.map(p => ({
@@ -104,8 +108,6 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     ...referencias.filter(r => !encontrarComposicaoCatalogada(catalogo, r.nome))
       .map(r => ({ nome: r.nome, rotulo: rotuloIcv(r), referencia: r })),
   ] : [];
-  const termo = normalizarBusca(busca);
-  const encontrados = opcoesMinerais.filter(p => normalizarBusca(`${p.rotulo} ${p.nome}`).includes(termo));
   function escolher(produto: string, acionador: HTMLElement, escolhida?: ProdutoIcv) {
     if (mineral && escolhida && produto === item.produto && (!item.referenciaIcv || item.referenciaIcv === escolhida.codigo)) {
       const grupo = !item.mineral?.grupo && escolhida.grupoMineral;
@@ -204,11 +206,11 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     </div> : mineral && nomeCatalogado && !escolhendo && !manual ? <><span className="mt-product-label">Produto</span><div className="mt-product-selected"><div><strong>{rotuloProdutoEntrada(item)}</strong><p>{tiposEntrada[item.tipo]} · {conhecido ? "catálogo da Revisão" : "referência ICVCalc"}</p></div>
       <BotaoAgricola ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</BotaoAgricola></div></>
       : <>
-        {!mostrarManual && <><label>Buscar produto no catálogo<InputAgricola ref={buscaRef} type="search" data-catalogo-inicial={tiposSugeridos ? "" : undefined} data-requisito-campo="produtoCatalogo" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do fertilizante" /></label>
-          <ul className="mt-product-options" aria-label="Produtos do catálogo">{encontrados.map(p => <li key={p.referencia?.codigo ?? p.nome}><BotaoAgricola onClick={e => escolher(p.nome, e.currentTarget, p.referencia)}>{p.rotulo}</BotaoAgricola></li>)}</ul>
-          {!encontrados.length && <p>Nenhum fertilizante encontrado para esta busca.</p>}
-          <div className="mt-actions mt-content-actions"><BotaoAgricola onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</BotaoAgricola>
-          {item.produto && <BotaoAgricola className="mt-text" onClick={() => { focoPendente.current = "produto"; setEscolhendo(false); }}>Manter produto atual</BotaoAgricola>}</div>
+        {!mostrarManual && <><BuscaProdutoCatalogo buscaRef={buscaRef} inicial={!!tiposSugeridos} opcoes={opcoesMinerais}
+          selecionado={item.referenciaIcv ?? item.produto} selecionar={(p, campo) => escolher(p.nome, campo, p.referencia)}
+          cancelar={item.produto ? manterProduto : undefined} />
+          <div className="mt-actions mt-content-actions"><BotaoAgricola type="button" className="mt-product-manual" onClick={e => informarManual(e.currentTarget)}>Produto não encontrado · informar manualmente</BotaoAgricola>
+          {item.produto && <BotaoAgricola type="button" className="mt-text" onClick={manterProduto}>Manter produto atual</BotaoAgricola>}</div>
         </>}
         {mostrarManual && <><div className="mt-form-grid">
           {!permiteCatalogo && seletorIcv}

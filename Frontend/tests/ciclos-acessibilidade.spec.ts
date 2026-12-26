@@ -175,8 +175,7 @@ test("localiza a entrada pendente dentro da etapa e do Talhão corretos", async 
   const norte = page.getByRole("region", { name: "Recorte Norte", exact: true });
   const entrada = norte.getByRole("region", { name: "Entrada 1", exact: true });
   await expect(norte).toBeVisible();
-  // A pendência identifica a entrada completa. O foco vai ao primeiro campo editável dela.
-  await expect(entrada.getByRole("combobox", { name: "Tipo de entrada", exact: true })).toBeFocused();
+  await expect(entrada.getByLabel("Quantidade", { exact: true })).toBeFocused();
   await expect(entrada.getByLabel("Nome do produto", { exact: true })).toHaveValue("Calcário");
   await expect(entrada.getByLabel("Quantidade", { exact: true })).toHaveAttribute("aria-invalid", "true");
 });

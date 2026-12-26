@@ -6,6 +6,7 @@ import { useComando } from "./useComando";
 import { useMenuHorizontal } from "./useMenuHorizontal";
 import { dataCivil, normalizarBusca, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import type { DestinoRequisito } from "./ciclosApi";
+import type { CorrecaoSolicitada, PendenciaDocumento } from "./pendenciasCiclo";
 import { Ciclos, type GuardarSaida } from "./Ciclos";
 import { VisaoGeralInventario } from "./VisaoGeralInventario";
 
@@ -106,9 +107,21 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   }, [token, revisao.id, revisao.versao, somenteLeitura, sincronizada, tentativa, emContexto, contextoConferido]);
   const contexto = revisao.contexto;
   function setSecao(area: AreaInventario) {
-    if (area !== secao) atualizarRota({ area, cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined });
+    if (area !== secao || rota.apenasPendencias) atualizarRota({ area, cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined, cicloPreviaId: undefined, apenasPendencias: undefined });
   }
   const [editorAberto, setEditorAberto] = useState(false);
+  const [correcao, setCorrecao] = useState<CorrecaoSolicitada>();
+  useEffect(() => { if (correcao && correcao.cicloId !== rota.cicloId) setCorrecao(undefined); }, [rota.cicloId, correcao]);
+  function abrirCiclo(cicloId: string, pendencia?: PendenciaDocumento, corrigir?: { motor?: string }) {
+    setCorrecao(!somenteLeitura && (pendencia || corrigir) ? { cicloId, pendencia, motor: corrigir?.motor } : undefined);
+    atualizarRota({ area: "Ciclos produtivos", cicloId, secao: undefined, previa: undefined, consulta: undefined,
+      cicloPreviaId: undefined, apenasPendencias: undefined });
+  }
+  function verPendencias() {
+    atualizarRota({ area: "Resultados", apenasPendencias: true, cicloId: undefined, secao: undefined,
+      previa: undefined, cicloPreviaId: undefined, consulta: undefined });
+  }
+  const corrigirCiclo = somenteLeitura ? undefined : (id: string, motor?: string) => abrirCiclo(id, undefined, { motor });
   const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
   const painelContexto = useRef<HTMLDivElement>(null);
   const conferindo = !somenteLeitura && (sincronizada !== revisao.id || emContexto && !contextoConferido);
@@ -144,7 +157,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   }
   function selecionar(novo: Inventario, resultados: boolean) {
     guardar(null); setRetornoCalculos(null); setItem(novo);
-    atualizarRota({ revisaoId: novo.revisao.id, area: resultados ? "Resultados" : "Ciclos produtivos", cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined });
+    atualizarRota({ revisaoId: novo.revisao.id, area: resultados ? "Resultados" : "Ciclos produtivos", cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined, cicloPreviaId: undefined, apenasPendencias: undefined });
   }
   const estado = revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[revisao.estado];
   if (conferindo) return erroCalculo
@@ -153,6 +166,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       <button onClick={onVoltar}>Voltar aos inventários</button></section>
     : <p role="status">{emContexto ? "Conferindo o contexto…" : "Conferindo os cálculos do inventário…"}</p>;
   return <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
+    onVerPendencias={verPendencias}
     onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }}>
     {({ acoes, conferirFinalizacao, historico, descarte, erro, possuiAcoes }) => <div className={`mt-inventory-workspace${editorAberto ? " mt-inventory-editing" : ""}`}>
       <details className={`mt-inventory-tools mt-inventory-sidebar${editorAberto ? " mt-inventory-tools-compact" : ""}`} open={!editorAberto}>
@@ -174,7 +188,9 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
         {revisao.id === item.rascunhoAtivoId && item.revisaoOficialId && <p className="mt-inventory-notice">Correção em andamento. O Resultado oficial permanece preservado.</p>}
         {erro}
     {secao === "Exportações" ? <Exportacoes key={revisao.id} token={token} item={item} bloqueado={bloqueado} />
-      : secao === "Resultados" ? <PreviaCiclos key={revisao.id} token={token} revisaoId={revisao.id} finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} podeExportar={!bloqueado} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
+      : secao === "Resultados" ? <PreviaCiclos key={`${revisao.id}:${!!rota.apenasPendencias}`} token={token} revisaoId={revisao.id}
+        apenasPendenciasInicial={rota.apenasPendencias} onCorrigirCiclo={corrigirCiclo}
+        finalizada={revisao.estado === "FINALIZADA"} oficial={revisao.id === item.revisaoOficialId} podeExportar={!bloqueado} somenteLeitura={somenteLeitura} guardarSaida={guardar} onVoltar={() => void navegar("Ciclos produtivos")} /> : secao === "Escopo e contexto" ? <div ref={painelContexto}>
     {retornoCalculos && <div className="mt-actions mt-content-actions"><button onClick={() => void navegar("Ciclos produtivos", true)}>Voltar a Cálculos deste Ciclo</button></div>}
     <div className="mt-inventory-detail">
       <section className="mt-form-panel"><div className="mt-factor-heading"><h2>Preparação salva</h2><AjudaContextual sobre="preparação salva">É o conjunto de dados escolhido para esta Revisão: período, organização territorial e contexto da Fazenda. Ele fica preservado para que a avaliação continue usando a mesma base, mesmo se o cadastro da Fazenda mudar depois.</AjudaContextual></div>
@@ -193,8 +209,10 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
       <SoloNitrogenioResumo contexto={contexto} soloTalhao={t.solo} />
     </div><span>{formatarDecimal(t.area)} ha</span></li>)}</ul></section>}
     </div> : secao === "Visão geral" ? <VisaoGeralInventario key={`${revisao.id}:${revisao.versao}`} token={token} revisao={revisao}
+      onAbrirCiclo={abrirCiclo} onVerPendencias={verPendencias}
       onCiclos={() => void navegar("Ciclos produtivos")} onResultados={() => void navegar("Resultados")} onFinalizar={conferirFinalizacao} />
       : <Ciclos key={`${revisao.id}:${revisao.versao}`} token={token} inventario={item} podeExportar={!bloqueado} somenteLeitura={somenteLeitura} guardarSaida={guardar}
+      correcao={correcao} onCorrigirCiclo={corrigirCiclo} onAbrirCiclo={abrirCiclo}
       onEditorAberto={setEditorAberto} onContexto={(cicloId, destino) => { guardar(null); setRetornoCalculos({ cicloId, destino }); setSecao("Escopo e contexto"); }} />}
       </div>
     </div>}

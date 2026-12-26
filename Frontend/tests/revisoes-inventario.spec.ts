@@ -255,9 +255,12 @@ test("a visão geral oferece a finalização quando todos os ciclos ativos têm 
   await expect(botao(page, "Descartar Ciclo 2")).toHaveCount(0);
   await expect(finalizar).toHaveCount(0);
   await page.getByText(/pendências? para finalizar/).click();
-  await expect(page.getByText("Complete os dados dos ciclos em preenchimento.")).toBeVisible();
+  const pendencias = page.getByRole("region", { name: "Pendências do Ciclo 2" });
+  await expect(pendencias.getByRole("button", { name: "Corrigir Cultura", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("pendencias.png"), fullPage: true });
-  await botao(page, "Ver ciclos produtivos").click();
+  await botao(page, "Continuar Ciclo 2").click();
+  await expect(page.getByLabel("Cultura", { exact: true })).toBeVisible();
+  await botao(page, "Voltar aos Ciclos").click();
   await expect(progresso).toHaveCount(0);
   await botao(page, "Descartar Ciclo 2").click();
   await botao(page, "Confirmar descarte").click();

@@ -44,7 +44,7 @@ test("login até prévia real de Amônia com retomada e salvamento idempotente",
   const mineral = page.getByRole("region", { name: "Entrada 1", exact: true });
   await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await mineral.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await mineral.getByRole("button", { name: "Ureia", exact: true }).click();
+  await mineral.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   await expect(mineral.locator(".mt-product-selected")).toContainText("Ureia");
   await abrirDetalheInsumo(mineral, "Composição do produto");
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
@@ -115,6 +115,7 @@ test("login até prévia real de Amônia com retomada e salvamento idempotente",
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await expect(page.getByText("53,49 kg NH₃", { exact: true })).toBeVisible();
+  await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Detalhes técnicos", { exact: true }).click();
   await expect(page.getByText("9,45 kg NH₃/ha", { exact: true })).toBeVisible();
   await expect(page.getByText("0,68 kg NH₃/ha", { exact: true })).toBeVisible();
   await expect(page.getByText("16,61 kg NH₃/ha", { exact: true })).toBeVisible();

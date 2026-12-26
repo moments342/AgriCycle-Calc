@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { ciclosApi, estadosCiclo, type Ciclo } from "./ciclosApi";
+import { cicloEditavel, ciclosApi, estadosCiclo, type Ciclo } from "./ciclosApi";
+import { PendenciasPreenchimento } from "./PendenciasPreenchimento";
+import type { PendenciaDocumento } from "./pendenciasCiclo";
 import { dataCivil, formatarDuasCasas } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
 import { revisoesApi, type Prontidao, type Revisao } from "./revisoesApi";
@@ -13,6 +15,8 @@ type Props = {
   onCiclos: () => void;
   onResultados: () => void;
   onFinalizar?: () => void;
+  onAbrirCiclo?: (cicloId: string, pendencia?: PendenciaDocumento) => void;
+  onVerPendencias?: () => void;
 };
 
 const orientacoes: Record<string, string> = {
@@ -24,22 +28,34 @@ const orientacoes: Record<string, string> = {
   CAPACIDADES_NAO_INTEGRADAS: "Consulte em Resultados quais cálculos estão indisponíveis.",
 };
 
-function Pendencias({ dados }: { dados: Prontidao }) {
+function Pendencias({ dados, ativos, onCorrigir, onVerPendencias }: {
+  dados: Prontidao; ativos: Ciclo[]; onCorrigir?: Props["onAbrirCiclo"]; onVerPendencias?: () => void;
+}) {
+  const incompletos = ativos.filter(c => c.pendencias.length > 0);
   const codigos = new Set(dados.bloqueios.map(b => b.codigo));
   const motivos = dados.motivosPublicacao.filter(m => !codigos.has(m));
   const itens = [...new Set(dados.bloqueios.flatMap(b => {
+    if (incompletos.length && ["CICLOS_EM_RASCUNHO", "DADOS_AGRICOLAS_PENDENTES"].includes(b.codigo)) return [];
     if (b.codigo === "PUBLICACAO_BLOQUEADA" && dados.motivosPublicacao.length) return motivos.map(textoBloqueio);
     if (b.codigo === "MOTORES_NAO_ATUAIS" && motivos.some(m => ["MOTORES_PENDENTES", "MOTORES_DESATUALIZADOS", "MOTOR_COM_ERRO"].includes(m))) return [];
     return [orientacoes[b.codigo] ?? b.mensagem];
   }))];
-  if (!itens.length) return <p>Confira a situação desta revisão antes de finalizar.</p>;
+  const total = itens.length + incompletos.reduce((n, c) => n + c.pendencias.length, 0);
+  if (!total) return <p>Confira a situação desta revisão antes de finalizar.</p>;
   return <details className="vg-pendencias">
-    <summary>{itens.length === 1 ? "1 pendência para finalizar" : `${itens.length} pendências para finalizar`}</summary>
-    <ul>{itens.map(item => <li key={item}>{item}</li>)}</ul>
+    <summary>{total === 1 ? "1 pendência para finalizar" : `${total} pendências para finalizar`}</summary>
+    {incompletos.map(c => <section key={c.id} aria-label={`Pendências do Ciclo ${c.numero}`}>
+      <h4>{c.documento.nome || `Ciclo ${c.numero}`}{c.documento.culturaCodigo && ` · ${rotuloCultura(c.documento.culturaCodigo, c.documento.culturaCodigo)}`}</h4>
+      <PendenciasPreenchimento ciclo={c} onCorrigir={onCorrigir && cicloEditavel(c) ? p => onCorrigir(c.id, p) : undefined} />
+    </section>)}
+    {!!itens.length && <ul>{itens.map(item => <li key={item}>{item}</li>)}</ul>}
+    {onVerPendencias && codigos.has("MOTORES_NAO_ATUAIS") && <button className="mt-text" onClick={onVerPendencias}>Ver cálculos pendentes</button>}
   </details>;
 }
 
-function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[] }) {
+function ResumoCulturas({ revisao, ativos, onAbrirCiclo, editavel }: {
+  revisao: Revisao; ativos: Ciclo[]; onAbrirCiclo?: Props["onAbrirCiclo"]; editavel: boolean;
+}) {
   const { talhoes, catalogos } = revisao.contexto;
   const porTalhao = revisao.modoTerritorial === "COM_TALHOES";
   const culturas = new Map(catalogos.culturas.dados.map(c => [c.codigo, rotuloCultura(c.codigo, c.nome)]));
@@ -55,8 +71,13 @@ function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[]
   function situacao(c: Ciclo) {
     return <small className="vg-status" data-preenchido={c.estado === "CONCLUIDO"}>{estadosCiclo[c.estado]}</small>;
   }
+  function acesso(c: Ciclo, titulo: string) {
+    const acao = editavel && cicloEditavel(c) ? "Retomar" : "Consultar";
+    return onAbrirCiclo ? <button className="vg-abrir-ciclo" onClick={() => onAbrirCiclo(c.id)}
+      aria-label={`${acao} Ciclo ${c.numero} · ${c.documento.nome || cultura(c)}`}>{titulo}<IconeInventario nome="arrow" /></button> : titulo;
+  }
   function safra(c?: Ciclo) {
-    return c ? <>{cultura(c)}{situacao(c)}</> : <span className="vg-ausente">Sem ciclo</span>;
+    return c ? <>{acesso(c, cultura(c))}{situacao(c)}</> : <span className="vg-ausente">Sem ciclo</span>;
   }
   return <>
     {porTalhao && <section aria-label="Talhões do Inventário">
@@ -79,7 +100,7 @@ function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[]
           const { nome, talhaoIds, area } = c.documento;
           const nomes = talhoes.filter(t => talhaoIds.includes(t.id)).map(t => t.nome);
           return <tr key={c.id}>
-            <th scope="row">{nome || `Ciclo ${c.numero}`}{porTalhao && <small>{nomes.join(", ") || "Sem talhão definido"}</small>}</th>
+            <th scope="row">{acesso(c, nome || `Ciclo ${c.numero}`)}{porTalhao && <small>{nomes.join(", ") || "Sem talhão definido"}</small>}</th>
             <td>{cultura(c)}{situacao(c)}</td>
             <td className="vg-area">{area.valor ? formatarDuasCasas(area.valor) + " ha" : "—"}</td>
           </tr>;
@@ -89,7 +110,7 @@ function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[]
   </>;
 }
 
-export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, onFinalizar }: Props) {
+export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, onFinalizar, onAbrirCiclo, onVerPendencias }: Props) {
   const [dados, setDados] = useState<{ ciclos: Ciclo[]; prontidao: Prontidao | null } | null>(null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -115,6 +136,7 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
   const ativos = ciclos.filter(c => c.estado !== "DESCARTADO");
   const preenchidos = ativos.filter(c => c.estado === "CONCLUIDO").length;
   const pendentes = ativos.length - preenchidos;
+  const proximo = pendentes === 1 && onFinalizar && ativos.find(c => c.estado === "RASCUNHO" && cicloEditavel(c));
   const completos = ativos.length > 0 && pendentes === 0;
   const finalizar = rascunho && completos && onFinalizar;
   const irCiclos = <button className="mt-inventory-inline-action" onClick={onCiclos}>Ver ciclos produtivos<IconeInventario nome="arrow" /></button>;
@@ -141,13 +163,15 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
           : !ativos.length ? <p>{onFinalizar ? "Acesse Ciclos produtivos para iniciar o preenchimento." : "Você pode consultar o histórico desta revisão."}</p>
           : !prontidao ? <div role="alert">Não foi possível conferir as pendências desta revisão. {recarregar}</div>
           : prontidao.pronta ? <p>{onFinalizar ? "Finalize o inventário para liberar as exportações em PDF e ICV." : "O inventário aguarda finalização."}</p>
-          : <Pendencias dados={prontidao} />}
+          : <Pendencias dados={prontidao} ativos={ativos} onCorrigir={onFinalizar ? onAbrirCiclo : undefined} onVerPendencias={onVerPendencias} />}
       </div>
       <div className="mt-actions">
         {(ativos.length > 0 || finalizada) && <button className="mt-text" onClick={onResultados}>{finalizada ? "Consultar resultado finalizado" : "Ver prévia"}</button>}
-        {finalizar ? <button className="mt-primary" aria-haspopup="dialog" onClick={finalizar}>{prontidao?.pronta ? "Finalizar inventário" : "Conferir pendências"}</button> : irCiclos}
+        {finalizar ? <button className="mt-primary" aria-haspopup="dialog" onClick={finalizar}>{prontidao?.pronta ? "Finalizar inventário" : "Conferir pendências"}</button>
+          : proximo && onAbrirCiclo ? <button className="mt-primary mt-inventory-inline-action" onClick={() => onAbrirCiclo(proximo.id)}>
+            Continuar {proximo.documento.nome || `Ciclo ${proximo.numero}`}<IconeInventario nome="arrow" /></button> : irCiclos}
       </div>
     </div>
-    <ResumoCulturas revisao={revisao} ativos={ativos} />
+    <ResumoCulturas revisao={revisao} ativos={ativos} onAbrirCiclo={onAbrirCiclo} editavel={!!onFinalizar} />
   </section>;
 }

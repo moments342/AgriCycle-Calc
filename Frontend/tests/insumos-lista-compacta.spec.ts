@@ -17,7 +17,7 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   const primeira = entrada(page, 1);
   await expect(primeira.getByLabel("Buscar produto no catálogo", { exact: true })).toBeFocused();
-  await primeira.getByRole("button", { name: "Ureia", exact: true }).click();
+  await primeira.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   const quantidade = primeira.getByLabel("Quantidade", { exact: true });
   await expect(quantidade).toBeFocused();
   await quantidade.fill("0"); await expect(cabecalho(primeira)).toContainText("0,00 kg/ha");
@@ -29,11 +29,14 @@ for (const distribuida of [false, true]) test(`lista compacta preserva identidad
   await primeira.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   const segunda = entrada(page, 2);
-  await segunda.getByRole("button", { name: "Superfosfato triplo (TSP)", exact: true }).click();
+  await segunda.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Superfosfato triplo (TSP)", exact: true }).click();
   await segunda.getByLabel("Quantidade", { exact: true }).fill("80");
   await segunda.getByLabel("Unidade de quantidade", { exact: true }).selectOption("L/ha");
+  await expect(page.getByRole("dialog", { name: "Trocar unidade" })).toContainText("não têm conversão direta");
+  await page.getByRole("button", { name: "Manter 80 L/ha", exact: true }).click();
   await expect(cabecalho(segunda)).toContainText("80,00 L/ha");
   await segunda.getByLabel("Unidade de quantidade", { exact: true }).selectOption("kg/ha");
+  await page.getByRole("button", { name: "Manter 80 kg/ha", exact: true }).click();
   await expect(etapa).toContainText("2 aplicações");
   const ids = await page.locator(".mt-entry").evaluateAll(itens => itens.map(i => i.getAttribute("data-entrada-id")));
   await cabecalho(primeira).focus(); await cabecalho(primeira).press("Enter");
@@ -113,6 +116,7 @@ test("complementos reais de mineral manual, orgânico, vinhaça e defensivo pers
       await item.getByLabel('N total do esterco (%)', { exact: true }).fill('2');
     } else if (i === 2) {
       await item.getByLabel('Unidade de quantidade', { exact: true }).selectOption('m3/ha');
+      await page.getByRole("button", { name: "Manter 100 m3/ha", exact: true }).click();
       await item.getByRole('checkbox', { name: 'Usar fatores personalizados', exact: true }).check();
       await item.getByRole('checkbox', { name: 'Personalizar teor de N', exact: true }).check();
       await item.getByLabel('Teor de N da vinhaça (kg N/m³)', { exact: true }).fill('0,6');
@@ -164,7 +168,7 @@ test('troca de produto cancela ou confirma a substituição dos complementos', a
   await page.getByRole('button', { name: '3. Fertilização de base', exact: true }).click();
   await page.getByRole('button', { name: 'Adicionar entrada', exact: true }).click();
   const item = entrada(page, 1), quantidade = item.getByLabel('Quantidade', { exact: true });
-  await item.getByRole('button', { name: 'Ureia', exact: true }).click(); await quantidade.fill('50');
+  await item.getByRole('listbox', { name: 'Fertilizantes do catálogo' }).getByRole('option', { name: 'Ureia', exact: true }).click(); await quantidade.fill('50');
   await abrirDetalheInsumo(item, 'Composição do produto');
   await item.getByLabel('Grupo do fertilizante', { exact: true }).selectOption('UREA');
   await abrirDetalheInsumo(item, 'Teores de metais');
@@ -173,10 +177,12 @@ test('troca de produto cancela ou confirma a substituição dos complementos', a
   await salvo(page); const antes = (await f.ler()).documento.etapas[2].entradas[0];
   await item.getByRole('button', { name: 'Trocar produto', exact: true }).click();
   await expect(item.getByLabel('Buscar produto no catálogo', { exact: true })).toBeFocused();
-  const tsp = item.getByRole('button', { name: 'Superfosfato triplo (TSP)', exact: true });
+  const tsp = item.getByRole('listbox', { name: 'Fertilizantes do catálogo' }).getByRole('option', { name: 'Superfosfato triplo (TSP)', exact: true });
   await tsp.click(); await expect(page.getByRole('dialog')).toContainText('Quantidade, unidade e situação serão preservadas');
   await page.getByRole('button', { name: 'Manter produto atual', exact: true }).last().click();
-  await expect(tsp).toBeFocused();
+  const busca = item.getByLabel('Buscar produto no catálogo', { exact: true });
+  await expect(busca).toBeFocused();
+  await expect(busca).toHaveAttribute('aria-activedescendant', (await tsp.getAttribute('id'))!);
   expect((await f.ler()).documento.etapas[2].entradas[0]).toEqual(antes);
   await tsp.click(); await page.getByRole('button', { name: 'Confirmar troca de produto', exact: true }).click();
   await expect(quantidade).toBeFocused();

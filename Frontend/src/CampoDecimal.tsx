@@ -1,19 +1,36 @@
 import { InputAgricola } from "./ControlesAgricolas";
-import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { formatarDuasCasas } from "./formatacaoTrabalho";
+
+const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+// O foco também pode vir de “Corrigir” ou da escolha de parâmetro durante a renderização.
+// Só selecione o texto depois que o valor original substituir o valor formatado.
+function useEdicaoDecimal() {
+  const [editando, setEditando] = useState(false);
+  const selecao = useRef<HTMLInputElement | null>(null);
+  useClientLayoutEffect(() => {
+    const alvo = selecao.current;
+    selecao.current = null;
+    if (editando && alvo && alvo === document.activeElement) alvo.select();
+  }, [editando]);
+  function iniciarEdicao(selecionar: HTMLInputElement | null) {
+    selecao.current = selecionar;
+    setEditando(true);
+  }
+  return { editando, iniciarEdicao, setEditando };
+}
 
 /** Os formulários nativos validam o valor original, inclusive os limites de área e pH. */
 export function InputNumerico({ value, type = "number", ...props }: ComponentPropsWithoutRef<"input">) {
-  const [editando, setEditando] = useState(false);
+  const { editando, iniciarEdicao, setEditando } = useEdicaoDecimal();
   if (type !== "number") return <input {...props} type={type} value={value} />;
   const mostrar = !editando && value != null && value !== "";
   return <input {...props} inputMode="decimal" type={mostrar ? "text" : "number"}
     value={mostrar ? formatarDuasCasas(String(value)) : value}
     onFocus={event => {
       if (props.readOnly) return;
-      flushSync(() => setEditando(true));
-      event.currentTarget.select();
+      iniciarEdicao(event.currentTarget);
     }}
     onBlur={event => setEditando(!event.currentTarget.validity.valid)} />;
 }
@@ -38,7 +55,7 @@ export function CampoDecimal({ nome, valor: informado, alterar, campo, escala = 
   nome: string; valor?: string | null; alterar: (valor: string) => void; campo?: string; obrigatorio?: boolean; unidade?: string; descricaoId?: string; recolherInstrucao?: boolean; mensagemAusente?: string; somenteLeitura?: boolean; ajuda?: ReactNode;
 }) {
   const id = useId();
-  const [editando, setEditando] = useState(false);
+  const { editando, iniciarEdicao, setEditando } = useEdicaoDecimal();
   const valor = informado ?? "";
   const textoOriginal = valor.replace(".", ",");
   const textoFormatado = formatarDuasCasas(valor);
@@ -48,12 +65,8 @@ export function CampoDecimal({ nome, valor: informado, alterar, campo, escala = 
     <InputAgricola id={id} data-requisito-campo={campo} inputMode="decimal" maxLength={80} required={obrigatorio} disabled={somenteLeitura}
       value={editando || erro ? textoOriginal : textoFormatado} aria-invalid={!!erro || undefined}
       aria-describedby={`${descricaoId ? `${descricaoId} ` : ""}${id}-ajuda${erro ? ` ${id}-erro` : ""}`}
-      onFocus={event => {
-        if (!erro && textoOriginal !== textoFormatado) {
-          flushSync(() => setEditando(true));
-          event.currentTarget.select();
-        } else setEditando(true);
-      }} onBlur={() => setEditando(false)}
+      onFocus={event => iniciarEdicao(!erro && textoOriginal !== textoFormatado ? event.currentTarget : null)}
+      onBlur={() => setEditando(false)}
       onChange={event => alterar(event.target.value.replace(",", "."))} />
     <div className="mt-field-messages">
       <small id={`${id}-ajuda`}>{unidade && `Unidade: ${unidade}. `}{!recolherInstrucao && <>Use vírgula ou ponto, sem separador de milhares. Até {escala} casas decimais.</>}</small>

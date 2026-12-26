@@ -1,5 +1,5 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
-import { abrirGruposAmbientais, personalizarPh, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { abrirDetalheInsumo, abrirGruposAmbientais, abrirInventarioPelaFazenda, adicionarEtapa, personalizarPh,
+  selecionarGrupoAmbiental, selecionarParametroAmbiental, snapshotDoUltimoLote } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -53,6 +53,7 @@ async function preencherContextoCiclo(page: Page) {
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await expect(page.getByRole("checkbox", { name: "A produção informada corresponde à massa fresca colhida", exact: true })).toHaveCount(0);
   await selecionarGrupoAmbiental(page, "Água, raízes e nitrogênio");
+  await selecionarParametroAmbiental(page, "irrigacaoMmAno");
   await contexto.getByLabel("Irrigação anual (mm/ano)", { exact: true }).fill("0");
   await selecionarParametroAmbiental(page, "profundidadeRaizM");
   await contexto.getByLabel("Profundidade efetiva de raiz (m)", { exact: true }).fill("1");
@@ -69,17 +70,16 @@ async function preencherContextoCiclo(page: Page) {
   await expect(contexto.getByLabel("Tipo de solo orgânico", { exact: true })).toHaveCount(0);
   await selecionarParametroAmbiental(page, "relacaoCnMateriaOrganicaSolo");
   await contexto.getByLabel("Relação C/N da matéria orgânica (C/N)", { exact: true }).fill("12");
-  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByRole("button", { name: "Queima de biomassa", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Queima de biomassa");
   await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
-  await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
+  await selecionarGrupoAmbiental(page, "Resíduos e solo");
+  await selecionarParametroAmbiental(page, "relacaoCnMateriaOrganicaSolo");
   return contexto;
 }
 
 async function preencherAplicacao(page: Page, territorial = false) {
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
-  await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("FERTILIZACAO_BASE");
-  await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await adicionarEtapa(page, "FERTILIZACAO_BASE");
   if (territorial) {
     await page.getByLabel("Fonte territorial", { exact: true }).selectOption("DISTRIBUIDA");
     await page.getByRole("button", { name: "Confirmar troca de fonte", exact: true }).click();
@@ -91,7 +91,8 @@ async function preencherAplicacao(page: Page, territorial = false) {
   const mineral = area.getByRole("region", { name: "Entrada 1", exact: true });
   await mineral.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_MINERAL");
   await mineral.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
-  await mineral.getByRole("button", { name: "Ureia", exact: true }).click();
+  await mineral.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
+  await abrirDetalheInsumo(mineral, "Composição do produto");
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await mineral.getByLabel("Quantidade", { exact: true }).fill("100");
   await area.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -172,12 +173,15 @@ test("salva o Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   page.on("pageerror", erro => errosPagina.push(erro.message));
   const { email, token, fazenda } = await preparar(request, true);
   const inventario = await criarInventario(request, token, fazenda, true);
+  // A distribuição manual por recorte pertence ao fluxo de Ciclos avulsos existentes.
+  const ciclo = await post(request, `/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`,
+    { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
 
   await entrar(page, email);
   await abrirInventarioPelaFazenda(page, "Safra do Nitrogênio");
-  await page.getByRole("button", { name: "Iniciar Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByLabel("Nome do Ciclo", { exact: true }).fill("Ciclo integrado de nitrogênio");
-  await page.getByLabel("Cultura", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Cultura", { exact: true }).selectOption("maize");
   await page.getByLabel("Área do Ciclo", { exact: true }).fill("2");
   await page.getByLabel("Início do Ciclo", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Fim do Ciclo", { exact: true }).fill("2026-12-31");
@@ -205,10 +209,18 @@ test("salva o Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   }
   const nitrate = page.getByRole("article", { name: /^Lixiviação de nitrato · Ciclo 1 · Atual$/ });
   const n2o = page.getByRole("article", { name: /^N₂O · Ciclo 1 · Atual$/ });
+  await n2o.getByText("Detalhes técnicos", { exact: true }).click();
   await n2o.getByText("Origem e aplicações do resultado", { exact: true }).click();
   for (const valores of await n2o.getByText("Valores considerados", { exact: true }).all()) await valores.click();
-  await expect(n2o.getByText("Fator de emissão de NOx-N: 0,012000 kg NOx-N/kg N", { exact: true })).toBeVisible();
-  await expect(n2o.getByText("Fator de lixiviação (EF5): 0,011000 kg N₂O-N/kg N", { exact: true })).toBeVisible();
+  // Os fatores têm a mesma exibição a duas casas. Confira também a precisão do cálculo publicado.
+  const historico = await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(historico.ok()).toBeTruthy();
+  const calculo = snapshotDoUltimoLote(await historico.json(), "N2O_AR");
+  expect(calculo.resultado.detalhes).toContainEqual(expect.objectContaining({
+    item: "n2oIndiretoKg", valores: expect.objectContaining({ fatorNoxN: 0.012, fatorLixiviacaoEf5: 0.011 }),
+  }));
+  await expect(n2o.getByText("Fator de emissão de NOx-N: 0,01 kg NOx-N/kg N", { exact: true })).toBeVisible();
+  await expect(n2o.getByText("Fator de lixiviação (EF5): 0,01 kg N₂O-N/kg N", { exact: true })).toBeVisible();
   await expect(n2o.getByText(/N volatilizado de fertilizantes minerais:/)).toBeVisible();
   await n2o.screenshot({ path: testInfo.outputPath(`n2o-volatilizacao-${testInfo.project.name}.png`) });
   await n2o.getByText("Origem e aplicações do resultado", { exact: true }).click();

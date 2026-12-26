@@ -18,8 +18,17 @@ const contexto: ContextoInventario = {
 function montar(tipo: EntradaAgricola["tipo"], produto = "", dados: Partial<EntradaAgricola> = {}) {
   let item: EntradaAgricola = { id: "entrada-1", produto, tipo, quantidade: { valor: "100", unidade: "kg/ha", escala: 6 }, declaracao: "INFORMADO", ...dados };
   const props = () => ({ item, contexto, alterar: (proxima: EntradaAgricola) => { item = proxima; tela.update(createElement(ProdutoDaEntrada, props())); }, focoQuantidade: () => null });
-  const tela = create(createElement(ProdutoDaEntrada, props()));
-  return { tela, item: () => item };
+  const tela = create(createElement(ProdutoDaEntrada, props()), {
+    // A busca usa o próprio campo como destino de foco ao cancelar uma troca.
+    createNodeMock: node => node.type === "input" ? { focus() {} } : null,
+  });
+  const escolherFertilizante = (nome: string) => {
+    const lista = tela.root.findByProps({ role: "listbox", "aria-label": "Fertilizantes do catálogo" });
+    const opcao = lista.findAllByProps({ role: "option" }).find(o => o.children.includes(nome));
+    expect(opcao).toBeDefined();
+    act(() => opcao!.props.onClick());
+  };
+  return { tela, item: () => item, escolherFertilizante };
 }
 
 describe("produto conforme o tipo de entrada", () => {
@@ -37,7 +46,7 @@ describe("produto conforme o tipo de entrada", () => {
 
   it.each(Object.keys(tiposEntrada).filter(tipo => tipo !== "FERTILIZANTE_MINERAL") as EntradaAgricola["tipo"][])("abre %s sem oferecer fertilizantes", tipo => {
     const { tela } = montar(tipo);
-    expect(tela.root.findAllByProps({ type: "search" })).toHaveLength(0);
+    expect(tela.root.findAllByProps({ role: "combobox" })).toHaveLength(0);
     expect(tela.root.findAllByProps({ "data-requisito-campo": "produto" }).length > 0).toBe(!["AGUA", "DEFENSIVO"].includes(tipo));
     expect(JSON.stringify(tela.toJSON())).not.toContain("Buscar no catálogo de fertilizantes");
     tela.unmount();
@@ -53,10 +62,9 @@ describe("produto conforme o tipo de entrada", () => {
     [415, "UREA"], [425, "UREA"], [435, "UREA"], [445, "OTHER_STRAIGHT_COMPOUNDS"],
     [352, undefined], [384, undefined], [332, undefined],
   ] as const)("seleciona C%i e preenche apenas o grupo inequívoco do produto", (linha, grupo) => {
-    const { tela, item } = montar("FERTILIZANTE_MINERAL");
+    const { tela, item, escolherFertilizante } = montar("FERTILIZANTE_MINERAL");
     const referencia = produtoIcv(`ICV25-C${linha}`)!;
-    const opcao = tela.root.findAllByType("button").find(b => b.children.includes(referencia.rotulo!));
-    act(() => opcao!.props.onClick({ currentTarget: null }));
+    escolherFertilizante(referencia.rotulo!);
     expect(item()).toMatchObject({ produto: referencia.nome, referenciaIcv: referencia.codigo, tipo: "FERTILIZANTE_MINERAL" });
     expect(item().mineral?.grupo).toBe(grupo);
     tela.unmount();
@@ -64,21 +72,18 @@ describe("produto conforme o tipo de entrada", () => {
 
   it.each([undefined, "ICV25-C415"])("ao selecionar novamente a ureia, completa o grupo vazio e preserva a densidade e a escolha manual (%s)", referenciaIcv => {
     for (const grupo of ["", "N_SOLUTIONS"]) {
-      const { tela, item } = montar("FERTILIZANTE_MINERAL", "Urea", { referenciaIcv, mineral: { grupo, densidadeKgM3: "900" } });
-      for (const rotulo of ["Trocar produto", "Ureia"]) {
-        const botao = tela.root.findAllByType("button").find(b => b.children.includes(rotulo));
-        act(() => botao!.props.onClick({ currentTarget: null }));
-      }
+      const { tela, item, escolherFertilizante } = montar("FERTILIZANTE_MINERAL", "Urea", { referenciaIcv, mineral: { grupo, densidadeKgM3: "900" } });
+      const botao = tela.root.findAllByType("button").find(b => b.children.includes("Trocar produto"));
+      act(() => botao!.props.onClick());
+      escolherFertilizante("Ureia");
       expect(item()).toMatchObject({ referenciaIcv: "ICV25-C415", mineral: { grupo: grupo || "UREA", densidadeKgM3: "900" } });
       tela.unmount();
     }
   });
 
   it("seleciona mineral da ICVCalc mesmo sem composição congelada na Revisão", () => {
-    const { tela, item } = montar("FERTILIZANTE_MINERAL");
-    const opcao = tela.root.findAllByType("button").find(b => b.children.includes("Termofosfato magnesiano"));
-    expect(opcao).toBeDefined();
-    act(() => opcao!.props.onClick({ currentTarget: null }));
+    const { tela, item, escolherFertilizante } = montar("FERTILIZANTE_MINERAL");
+    escolherFertilizante("Termofosfato magnesiano");
     expect(item()).toMatchObject({ produto: "Magnesium Thermophosphate", referenciaIcv: "ICV25-C256" });
     expect(item().mineral?.composicaoManual).toBeUndefined();
     tela.unmount();
@@ -168,9 +173,9 @@ describe("produto conforme o tipo de entrada", () => {
     const { tela, item } = montar("CORRETIVO");
     const trocarTipo = (tipo: EntradaAgricola["tipo"]) => act(() => tela.root.findAllByType("select")[0].props.onChange({ target: { value: tipo } }));
     trocarTipo("FERTILIZANTE_MINERAL");
-    expect(tela.root.findAllByType("input").some(input => input.props.type === "search")).toBe(true);
+    expect(tela.root.findAllByType("input").some(input => input.props.role === "combobox")).toBe(true);
     trocarTipo("CORRETIVO");
-    expect(tela.root.findAllByType("input").some(input => input.props.type === "search")).toBe(false);
+    expect(tela.root.findAllByType("input").some(input => input.props.role === "combobox")).toBe(false);
     expect(item().tipo).toBe("CORRETIVO");
     tela.unmount();
   });

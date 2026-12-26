@@ -6,11 +6,14 @@ export type RotaTrabalho = {
   pagina: "inicio" | "projeto" | "fazenda" | "nova-fazenda" | "novo-inventario" | "inventario" | "admin" | "anteriores" | "auditoria" | "novo-talhao" | "editar-talhao";
   projetoId?: string; fazendaId?: string; inventarioId?: string; revisaoId?: string; talhaoId?: string;
   area?: AreaInventario; cicloId?: string; secao?: string; consulta?: boolean; previa?: boolean; calculoAnteriorId?: string;
+  cicloPreviaId?: string; apenasPendencias?: boolean;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idValido = (valor: string | null | undefined) => valor && uuid.test(valor) ? valor : undefined;
 export function secaoCicloValida(valor: string | null | undefined): string | undefined {
   if (!valor) return undefined;
+  // O grupo de pastejo foi desativado. Retome o percurso no primeiro grupo ambiental.
+  if (valor === "PARAMETROS:PASTEJO") return "PARAMETROS:PRODUCAO";
   if (["CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "PARAMETROS", "CONCLUSAO"].includes(valor)) return valor;
   if (/^PARAMETROS:(PRODUCAO|AGUA|SOLO|EROSAO|METAIS|LUC)$/.test(valor)) return valor;
   return valor.startsWith("ETAPA:") && idValido(valor.slice(6)) ? valor : undefined;
@@ -44,7 +47,8 @@ export function lerRotaTrabalho(hash: string): RotaTrabalho {
     area: cicloId || previa ? "Ciclos produtivos" : area,
     cicloId, secao: cicloId ? secaoCicloValida(parametros.get("secao")) : undefined,
     consulta: cicloId && parametros.get("consulta") === "calculos" ? true : undefined,
-    previa };
+    previa, cicloPreviaId: previa ? idValido(parametros.get("origem")) : undefined,
+    apenasPendencias: area === "Resultados" && parametros.get("pendencias") === "1" ? true : undefined };
 }
 
 export function enderecoTrabalho(rota: RotaTrabalho): string {
@@ -67,6 +71,10 @@ export function enderecoTrabalho(rota: RotaTrabalho): string {
     parametros.set("ciclo", rota.cicloId);
     if (rota.secao) parametros.set("secao", rota.secao);
     if (rota.consulta) parametros.set("consulta", "calculos");
-  } else if (rota.previa) parametros.set("previa", "1");
+  } else if (rota.previa) {
+    parametros.set("previa", "1");
+    if (rota.cicloPreviaId) parametros.set("origem", rota.cicloPreviaId);
+  }
+  if (rota.area === "Resultados" && rota.apenasPendencias) parametros.set("pendencias", "1");
   return `${fazenda}/inventarios/${rota.inventarioId}?${parametros}`;
 }

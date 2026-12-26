@@ -203,6 +203,11 @@ test("prévia reflete a versão mais recente quando outra aba acrescenta um cicl
   expect(novo.ok(), await novo.text()).toBeTruthy();
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("region", { name: "Consolidação da prévia" })).toContainText(`Versão ${revisaoVersao + 1}`);
+  await expect(page.getByLabel("Filtrar por Ciclo")).toHaveValue(ciclo.id);
+  await expect(page.getByLabel("Filtrar por Ciclo").locator("option")).toHaveCount(3);
+  await expect(page.getByText("Ciclos desta Revisão", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ver inventário inteiro", exact: true }).click();
+  await page.getByText("Ciclos desta Revisão", { exact: true }).click();
   await expect(page.getByText("Ciclos desta Revisão", { exact: true }).locator("..")).toContainText("Ciclo 2");
   expect((await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json()).versao).toBe(ciclo.versao);
 });
@@ -287,7 +292,7 @@ test("preenche e salva o grupo do fertilizante escolhido e libera a escolha para
     ["Nitrato de potássio", "ICV25-C352", ""],
   ]) {
     await entrada.getByRole("button", { name: "Trocar produto" }).click();
-    await entrada.getByRole("button", { name: produto, exact: true }).click();
+    await entrada.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: produto, exact: true }).click();
     await page.getByRole("button", { name: "Confirmar troca de produto" }).click();
     await expect(grupo).toHaveValue(esperado);
     await expect.poll(async () => (await salvo()).referenciaIcv).toBe(codigo);
@@ -303,7 +308,7 @@ test("troca e remoção usam nomes humanos preservando identidade e nomes persis
   await page.locator(".mt-entry > details > summary").click();
   await page.getByRole("button", { name: "Trocar produto", exact: true }).click();
   await page.getByLabel("Buscar produto no catálogo", { exact: true }).fill("ureia");
-  await page.getByRole("button", { name: "Ureia", exact: true }).click();
+  await page.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   const troca = page.getByRole("dialog", { name: "Trocar produto da aplicação", exact: true });
   await expect(troca.getByText('O produto passará de “Fosfato monoamônico (MAP)” para “Ureia”.', { exact: true })).toBeVisible();
   await troca.screenshot({ path: info.outputPath("troca-produto.png") });
@@ -317,7 +322,7 @@ test("troca e remoção usam nomes humanos preservando identidade e nomes persis
   await page.keyboard.press("Escape"); await expect(page.getByRole("button", { name: "Remover entrada", exact: true })).toBeFocused();
   expect((await ler()).documento.etapas[0].entradas[0].produto).toBe("Mono-ammonium phosphate (MAP)");
   await page.getByRole("button", { name: "Trocar produto", exact: true }).click();
-  await page.getByRole("button", { name: "Ureia", exact: true }).click();
+  await page.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
   await troca.getByRole("button", { name: "Confirmar troca de produto", exact: true }).click();
   await expect(page.getByLabel("Quantidade", { exact: true })).toBeFocused();
   await expect.poll(async () => (await ler()).documento.etapas[0].entradas[0].produto).toBe("Urea");

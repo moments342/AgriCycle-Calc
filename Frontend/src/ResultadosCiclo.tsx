@@ -99,14 +99,42 @@ function contribuicoesValidadas(dados: PreviaRevisao) {
   return dados.contribuicoes.filter(c => ids.has(c.id));
 }
 
-export function PreviaCiclos({ token, revisaoId, onVoltar, voltarAosTalhoes = false, finalizada = false, oficial = false, podeExportar = false }: { token: string; revisaoId: string; onVoltar: () => void; voltarAosTalhoes?: boolean; somenteLeitura?: boolean; guardarSaida?: GuardarSaida; finalizada?: boolean; oficial?: boolean; podeExportar?: boolean }) {
+type PropsPrevia = {
+  token: string;
+  revisaoId: string;
+  onVoltar: () => void;
+  voltarAosTalhoes?: boolean;
+  somenteLeitura?: boolean;
+  guardarSaida?: GuardarSaida;
+  finalizada?: boolean;
+  oficial?: boolean;
+  podeExportar?: boolean;
+  cicloInicialId?: string;
+  apenasPendenciasInicial?: boolean;
+  onCorrigirCiclo?: (cicloId: string, motor?: string) => void;
+};
+
+export function PreviaCiclos(props: PropsPrevia) {
+  const { revisaoId, cicloInicialId, apenasPendenciasInicial, finalizada } = props;
+  return <ConsultaPrevia key={`${revisaoId}/${cicloInicialId}/${apenasPendenciasInicial}/${finalizada}`} {...props} />;
+}
+
+function ConsultaPrevia({ token, revisaoId, onVoltar, voltarAosTalhoes = false, finalizada = false, oficial = false, podeExportar = false,
+  cicloInicialId, apenasPendenciasInicial, somenteLeitura, onCorrigirCiclo }: PropsPrevia) {
   const [dados, setDados] = useState<PreviaRevisao | null>(null), [erro, setErro] = useState("");
   const [registro, setRegistro] = useState<ResultadoFinalizado | null>(null);
   const titulo = finalizada ? (oficial ? "Resultado oficial" : "Resultado finalizado") : "Prévia da Revisão";
-  const [filtros, setFiltros] = useState(semFiltros);
+  const cabecalho = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!cabecalho.current || !window.matchMedia("(max-width: 600px)").matches) return;
+    cabecalho.current.focus({ preventScroll: true });
+    cabecalho.current.scrollIntoView({ block: "start" });
+  }, []);
+  const [filtros, setFiltros] = useState(() => !finalizada && cicloInicialId ? { ...semFiltros, cicloId: cicloInicialId } : semFiltros);
+  const [apenasPendencias, setApenasPendencias] = useState(!finalizada && !!apenasPendenciasInicial);
   const [opcoes, setOpcoes] = useState<ReturnType<typeof opcoesPrevia> | null>(null);
   const filtrada = !finalizada && Object.values(filtros).some(Boolean);
-  const validadas = dados ? contribuicoesValidadas(dados) : [];
+  const corrigir = !finalizada && !somenteLeitura ? onCorrigirCiclo : undefined;
   const sequencia = useRef(0);
   async function carregar() {
     const pedido = ++sequencia.current;
@@ -115,72 +143,153 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, voltarAosTalhoes = fa
     setRegistro(null);
     try {
       const preservado = finalizada ? await revisoesApi.resultado(token, revisaoId) : null;
-      const resposta = preservado?.resultados ?? await ciclosApi.previa(token, revisaoId, filtros); if (pedido !== sequencia.current) return;
+      // A prévia filtrada traz somente as origens e culturas selecionadas.
+      // A consulta completa serve apenas aos seletores, nunca aos totais do recorte.
+      const [resposta, completa] = preservado ? [preservado.resultados, null] : await Promise.all([
+        ciclosApi.previa(token, revisaoId, filtros),
+        filtrada && !opcoes ? ciclosApi.previa(token, revisaoId) : null,
+      ]);
+      if (pedido !== sequencia.current) return;
       setRegistro(preservado);
       setDados(resposta);
       if (!filtrada && !finalizada) setOpcoes(opcoesPrevia(resposta));
+      else if (completa) setOpcoes(opcoesPrevia(completa));
     } catch (e) { if (pedido === sequencia.current) setErro(mensagem(e)); }
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
-  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Estes resultados preservam os dados e as referências da data de finalização desta Revisão." : "A prévia reúne os resultados atuais dos Ciclos desta Revisão. Ao salvar dados válidos, o sistema atualiza os cálculos automaticamente. Confira as quantidades, unidades e pendências antes de finalizar."}</AjudaContextual></div></div><button onClick={onVoltar}>{voltarAosTalhoes ? "Voltar aos Talhões" : "Voltar aos Ciclos"}</button></div>
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2 ref={cabecalho} tabIndex={-1}>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Estes resultados preservam os dados e as referências da data de finalização desta Revisão." : "A prévia reúne os resultados atuais dos Ciclos desta Revisão. Ao salvar dados válidos, o sistema atualiza os cálculos automaticamente. Confira as quantidades, unidades e pendências antes de finalizar."}</AjudaContextual></div></div><button onClick={onVoltar}>{voltarAosTalhoes ? "Voltar aos Talhões" : "Voltar aos Ciclos"}</button></div>
     {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p>
       {!oficial ? <p>Esta é uma Revisão anterior. Somente a Revisão oficial atual permite gerar novas exportações.</p> : podeExportar && <p>Gere PDF e ICV na área Exportações.</p>}</div>}
     {!finalizada && opcoes && opcoes.ciclos.length > 0 && <div className="mt-preview-filters">
       <label>Filtrar por Ciclo<select value={filtros.cicloId} onChange={e => setFiltros(f => ({ ...f, cicloId: e.target.value }))}><option value="">Todos os Ciclos</option>{opcoes.ciclos.map(c => <option key={c.id} value={c.id}>Ciclo {c.numero}{c.nome && ` · ${c.nome}`}</option>)}</select></label>
       <label>Filtrar por origem<select value={filtros.motor} onChange={e => setFiltros(f => ({ ...f, motor: e.target.value }))}><option value="">Todas as origens</option>{opcoes.motores.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label>Filtrar por cultura<select value={filtros.produto} onChange={e => setFiltros(f => ({ ...f, produto: e.target.value }))}><option value="">Todas as culturas</option>{opcoes.produtos.map(p => <option key={p.codigo} value={p.codigo}>{p.nome}</option>)}</select></label>
-      {filtrada && <button className="mt-text" onClick={() => setFiltros(semFiltros)}>Limpar filtros</button>}
+    </div>}
+    {!finalizada && (opcoes || filtrada || apenasPendencias) && <div className="mt-preview-tools">
+      <label><input type="checkbox" checked={apenasPendencias} onChange={e => setApenasPendencias(e.target.checked)} />Mostrar apenas pendências</label>
+      {(filtrada || apenasPendencias) && <button type="button" className="mt-text" onClick={() => {
+        if (filtrada) setFiltros(semFiltros);
+        setApenasPendencias(false);
+      }}>Ver inventário inteiro</button>}
     </div>}
     {erro && <div role="alert" className="mt-error">{erro}<button onClick={() => void carregar()}>{finalizada ? "Recarregar resultados" : "Recarregar prévia"}</button></div>}
     {!dados && !erro && <p role="status">{finalizada ? "Carregando resultados…" : "Carregando prévia…"}</p>}
-    {dados && <>{!validadas.length && <p>{filtrada ? "Nenhuma contribuição validada corresponde aos filtros selecionados. Ajuste ou limpe os filtros." : "Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo."}</p>}
-      <ResumoPrevia dados={dados} nomesMotor={nomesMotor} />
-      {!filtrada && !!dados.resumoCiclos.length && <section className="mt-form-panel"><h3>Ciclos desta Revisão</h3><ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul></section>}
-      {dados.motores.map(motor => <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} contribuicoes={validadas} />)}
-      {(!!dados.capacidadesNaoIntegradas.length || !!dados.bloqueiosPublicacao.length) && <div className="mt-preview-warnings">
-        {!!dados.capacidadesNaoIntegradas.length && <section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></section>}
-        {!!dados.bloqueiosPublicacao.length && <section className="mt-cycle-pending" aria-label="Bloqueios da publicação"><h3>Pendências para finalizar o Inventário</h3>
-          {filtrada && <p>As pendências abrangem toda a Revisão, inclusive os Ciclos e cálculos fora dos filtros.</p>}
-          <ul>{[...new Set(dados.bloqueiosPublicacao.map(textoBloqueio))].map(motivo => <li key={motivo}>{motivo}</li>)}</ul></section>}
-      </div>}
-    </>}
+    {dados && <ResultadosPrevia dados={dados} filtrada={filtrada} apenasPendencias={apenasPendencias} corrigir={corrigir} />}
   </section>;
 }
 
-export function MotorPreviaCard({ motor, contribuicoes }: { motor: MotorPrevia; contribuicoes: ContribuicaoCiclo[] }) {
+function AvisosPrevia({ dados, filtrada }: { dados: PreviaRevisao; filtrada: boolean }) {
+  const motivos = [...new Set(dados.bloqueiosPublicacao.map(textoBloqueio))];
+  if (!motivos.length && !dados.capacidadesNaoIntegradas.length) return null;
+  return <div className="mt-preview-warnings">
+    {!!dados.capacidadesNaoIntegradas.length && <section className="mt-cycle-pending"><h3>Cálculos ainda não disponíveis</h3><ul>{dados.capacidadesNaoIntegradas.map(c => <li key={c}>{c}</li>)}</ul></section>}
+    {!!motivos.length && <section className="mt-cycle-pending" aria-label="Bloqueios da publicação">
+      <details>
+        <summary>Pendências para finalizar o Inventário{filtrada && " · Toda a Revisão"}</summary>
+        {filtrada && <p>As pendências abrangem toda a Revisão, inclusive os Ciclos e cálculos fora dos filtros.</p>}
+        <ul>{motivos.map(motivo => <li key={motivo}>{motivo}</li>)}</ul>
+      </details>
+    </section>}
+  </div>;
+}
+
+function pendente(motor: MotorPrevia) {
+  return motor.situacao !== "ATUAL" && motor.situacao !== "NAO_APLICAVEL";
+}
+
+// Um único dado ausente no rascunho pode impedir todos os cálculos.
+// Não juntar resultados com versões, erros ou dependências próprias.
+function agruparPendencias(motores: MotorPrevia[]) {
+  const grupos = new Map<string, MotorPrevia[]>();
+  for (const m of motores) {
+    const agrupavel = m.situacao === "PENDENTE" && m.motivo && !m.snapshotAtual && !m.dependencias?.length;
+    const chave = agrupavel ? JSON.stringify([m.cicloId, m.motivo, m.orientacao]) : `${m.cicloId}-${m.motor}`;
+    const grupo = grupos.get(chave);
+    if (grupo) grupo.push(m);
+    else grupos.set(chave, [m]);
+  }
+  return [...grupos.values()];
+}
+
+function ResultadosPrevia({ dados, filtrada, apenasPendencias, corrigir }: {
+  dados: PreviaRevisao; filtrada: boolean; apenasPendencias: boolean; corrigir?: PropsPrevia["onCorrigirCiclo"];
+}) {
+  const validadas = contribuicoesValidadas(dados);
+  const excluidas = [...(dados.contribuicoesExcluidas ?? []), ...(dados.estimativaProvisoria ?? [])];
+  const comPendencia = new Set(excluidas.map(c => c.snapshotId).filter(Boolean));
+  const basesPendentes = new Set(dados.subtotalValidado?.filter(t => t.normalizacoes.some(n => n.pendencia)).flatMap(t => t.contribuicaoIds));
+  for (const c of validadas) if (c.snapshotId && basesPendentes.has(c.id)) comPendencia.add(c.snapshotId);
+  const exigeConferencia = (m: MotorPrevia) => pendente(m) || (!!m.snapshotAtual && comPendencia.has(m.snapshotAtual.id));
+  const grupos = agruparPendencias(apenasPendencias ? dados.motores.filter(exigeConferencia) : dados.motores);
+  return <>
+    <ResumoPrevia dados={dados} nomesMotor={nomesMotor} apenasPendencias={apenasPendencias}
+      avisos={<AvisosPrevia dados={dados} filtrada={filtrada} />} />
+    {!apenasPendencias && !validadas.length && <p>{filtrada && !dados.motores.length
+      ? "Nenhuma contribuição validada corresponde aos filtros selecionados. Ajuste ou limpe os filtros."
+      : "Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo."}</p>}
+    {!filtrada && !apenasPendencias && !!dados.resumoCiclos.length && <details className="mt-preview-cycles">
+      <summary>Ciclos desta Revisão</summary>
+      <ul>{dados.resumoCiclos.map(c => <li key={c.id}>Ciclo {c.numero}{c.nome ? ` · ${c.nome}` : ""} · {estadosCiclo[c.estado]}</li>)}</ul>
+    </details>}
+    {apenasPendencias && !grupos.length && <p role="status">{filtrada ? "Nenhum cálculo pendente nos filtros selecionados." : "Não há cálculos pendentes nesta Revisão."}</p>}
+    {grupos.map(([motor, ...outros]) =>
+      <MotorPreviaCard key={`${motor.cicloId}-${motor.motor}`} motor={motor} outros={outros} contribuicoes={validadas}
+        corrigir={exigeConferencia(motor) ? corrigir : undefined} />)}
+  </>;
+}
+
+export function MotorPreviaCard({ motor, outros = [], contribuicoes, corrigir }: {
+  motor: MotorPrevia; outros?: MotorPrevia[]; contribuicoes: ContribuicaoCiclo[]; corrigir?: PropsPrevia["onCorrigirCiclo"];
+}) {
   const snapshot = motor.snapshotAtual;
   const resultado = snapshot?.resultado;
   const contribuicoesMotor = snapshot ? contribuicoes.filter(c => c.snapshotId === snapshot.id) : [];
-  const titulo = `${nomesMotor[motor.motor]} · Ciclo ${motor.cicloNumero} · ${situacaoMotor(motor.situacao)}`;
+  const titulo = outros.length ? `Ciclo ${motor.cicloNumero} · ${outros.length + 1} cálculos pendentes`
+    : `${nomesMotor[motor.motor]} · Ciclo ${motor.cicloNumero} · ${situacaoMotor(motor.situacao)}`;
   const explicacao = motor.situacao === "NAO_APLICAVEL" ? motivoNaoAplicavel(motor.motor, motor.motivo)
     : [...new Set([motor.motivo, motor.orientacao].filter(texto => texto && texto !== snapshot?.erro?.mensagem &&
         texto !== "Confira os dados e as fontes indicados para este cálculo." && texto !== "Cálculo concluído com as entradas e dependências desta versão do Ciclo."))].join(" ");
-  return <article className="mt-form-panel" id={snapshot ? `resultado-${snapshot.id}` : undefined} aria-label={titulo}><h3>{titulo}</h3>
-    {motor.cicloNome && <p>{motor.cicloNome}</p>}
+  return <article className="mt-preview-calculation" id={snapshot ? `resultado-${snapshot.id}` : undefined} tabIndex={-1} aria-label={titulo}>
+    <div className="mt-preview-calculation-head">
+      <div><h3>{titulo}</h3>{motor.cicloNome && <span>{motor.cicloNome}</span>}</div>
+      {corrigir && <button type="button" aria-label={outros.length ? `Corrigir Ciclo ${motor.cicloNumero}` : `Corrigir ${nomesMotor[motor.motor]} do Ciclo ${motor.cicloNumero}`}
+        onClick={() => outros.length ? corrigir(motor.cicloId) : corrigir(motor.cicloId, motor.motor)}>Corrigir</button>}
+    </div>
     {explicacao && <p>{explicacao}</p>}
-    {motor.dependencias?.length ? <Dependencias dependencias={motor.dependencias} /> : null}
+    {!!outros.length && <details><summary>Cálculos afetados</summary>
+      <ul>{[motor, ...outros].map(m => <li key={m.motor}>{nomesMotor[m.motor]}</li>)}</ul>
+    </details>}
+    {!!motor.dependencias?.length && (pendente(motor) ? <Dependencias dependencias={motor.dependencias} />
+      : <details><summary>Dependências do cálculo</summary><Dependencias dependencias={motor.dependencias} semTitulo /></details>)}
     {snapshot?.erro && <p role="alert" className="mt-error">{snapshot.erro.mensagem} Este cálculo ficou fora dos totais.</p>}
-    {resultado && <ResultadoMotor motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={motor.composicoesLegadas ?? snapshot?.adaptacao?.composicoesLegadas} />}
+    {resultado && <ResultadoMotor compacto motor={motor.motor} resultado={resultado} contribuicoes={contribuicoesMotor} composicoesLegadas={motor.composicoesLegadas ?? snapshot?.adaptacao?.composicoesLegadas} />}
     {snapshot && <ResultadosPorRecorte snapshot={snapshot} />}
     {snapshot && <OrigemResultado snapshot={snapshot} />}
     {snapshot && motor.motor === "OPERACOES_AGRICOLAS" && <OrigemOperacoes snapshot={snapshot} />}
   </article>;
 }
 
-function Dependencias({ dependencias }: { dependencias: DependenciaMotor[] }) {
-  return <div className="mt-result-dependencies"><h4>Dependências do cálculo</h4><ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
+function Dependencias({ dependencias, semTitulo }: { dependencias: DependenciaMotor[]; semTitulo?: boolean }) {
+  return <div className="mt-result-dependencies">{!semTitulo && <h4>Dependências do cálculo</h4>}<ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
     <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoMotor(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${dependencia.versaoMotor}` : ""}{dependencia.motivo ? ` · ${dependencia.motivo}` : ""}
   </li>)}</ul></div>;
 }
 
-export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, composicoesLegadas }: { motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[]; composicoesLegadas?: ComposicoesLegadasSnapshot }) {
+export function ResultadoMotor({ motor, resultado: original, contribuicao, contribuicoes, composicoesLegadas, compacto = false }: {
+  motor: MotorCiclo; resultado: ResultadoMotorCiclo; contribuicao?: ContribuicaoCiclo; contribuicoes?: ContribuicaoCiclo[];
+  composicoesLegadas?: ComposicoesLegadasSnapshot; compacto?: boolean;
+}) {
   const linhas = (contribuicoes?.length ? contribuicoes : contribuicao ? [contribuicao] : []).filter(c => !ehProjecao(c));
   const mostrarTotal = !linhas.length;
-  return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
-    {motor !== "OPERACOES_AGRICOLAS" && motor !== "PESTICIDAS_PESTLCI" && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} /> : motor !== "BIOMASSA_QUEIMADA" && <p className="mt-result-pending">Os valores abaixo servem para conferência e estão fora dos totais.</p>)}
+  const individual = motor === "OPERACOES_AGRICOLAS" || motor === "PESTICIDAS_PESTLCI";
+  // O fechamento dos parâmetros nunca deve esconder uma ressalva do cálculo.
+  const recolher = compacto && !individual;
+  const avisos = recolher && "alertas" in original ? original.alertas ?? [] : [];
+  const resultado = avisos.length ? { ...original, alertas: [] } : original;
+  const detalhes = <>
     {motor === "OPERACOES_AGRICOLAS" && <ResultadoOperacoes resultado={resultado as OperacoesAgricolasResultado} contribuicoes={linhas} />}
     {motor === "PESTICIDAS_PESTLCI" && <ResultadoPestLci resultado={resultado as PestLciResultadoCiclo} />}
-    {motor === "AMONIA" && <ResumoAmonia resultado={resultado as AmoniaResultadoCiclo} />}
+    {motor === "AMONIA" && <ComponentesAmonia resultado={resultado as AmoniaResultadoCiclo} />}
     {motor === "NITRATE_LEACHING" && <ResumoNitrate resultado={resultado} />}
     {motor === "NO2" && <ResumoNo2 resultado={resultado} mostrarTotal={mostrarTotal} />}
     {motor === "N2O_AR" && <ResumoN2O resultado={resultado} mostrarTotal={mostrarTotal} />}
@@ -190,15 +299,24 @@ export function ResultadoMotor({ motor, resultado, contribuicao, contribuicoes, 
     {motor === "LUC_BRLUC" && isLucBrluc(resultado) && <ResumoLucBrluc resultado={resultado} mostrarTotal={mostrarTotal} />}
     {motor === "FOSFORO_AGUA" && isFosforo(resultado) && <ResultadoFosforoAgua resultado={resultado} mostrarTotal={mostrarTotal} />}
     {motor === "METAIS_PESADOS" && isMetais(resultado) && <ResultadoMetaisPesados resultado={resultado} />}
+  </>;
+  return <section className="mt-result-body" aria-label={`Resultado de ${nomesMotor[motor]}`}>
+    {!individual && (linhas.length ? <ContribuicoesResultado motor={motor} contribuicoes={linhas} />
+      : <p className="mt-result-pending">Os valores abaixo servem para conferência e estão fora dos totais.</p>)}
+    {motor === "AMONIA" && "totalKgNh3Ha" in resultado && <p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha{resultado.porToneladaKgNh3 != null && ` · ${numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto`}</p>}
+    {avisos.map((aviso, i) => <p key={i}>{motor === "BIOMASSA_QUEIMADA" ? textoAlertaBiomassa(aviso)
+      : motor === "LUC_BRLUC" && isLucBrluc(resultado) && resultado.emissaoLucTco2HaAno === 0 && /sem taxa informada.*zero/i.test(aviso)
+        ? "Taxa zero informada explicitamente." : aviso.replace("fatores de erosao", "fatores de erosão")}</p>)}
+    {recolher ? <details className="mt-preview-tech"><summary>Detalhes técnicos</summary>{detalhes}</details> : detalhes}
   </section>;
 }
 
 function ContribuicoesResultado({ motor, contribuicoes }: { motor: MotorCiclo; contribuicoes: ContribuicaoCiclo[] }) {
   const umaContribuicao = contribuicoes.length === 1 && !["METAIS_PESADOS", "BIOMASSA_QUEIMADA"].includes(motor) ? contribuicoes[0] : null;
   if (umaContribuicao) {
-    return <><p className="mt-result-number">{numero(umaContribuicao.quantidadeAbsoluta)} {unidadeContribuicao(motor, umaContribuicao.unidade)}</p>
+    return <div className="mt-preview-amount"><p className="mt-result-number">{numero(umaContribuicao.quantidadeAbsoluta)} {unidadeContribuicao(motor, umaContribuicao.unidade)}</p>
       <p>{rotuloContribuicao(motor)}</p>
-      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}{periodoContribuicao(umaContribuicao.anoReferencia)}.</p></>;
+      <p className="mt-result-basis">{rotuloDirecao(umaContribuicao.direcao, umaContribuicao.compartimento, umaContribuicao.subcompartimento)} · {rotuloBaseTemporal(umaContribuicao.baseTemporal)}{periodoContribuicao(umaContribuicao.anoReferencia)}.</p></div>;
   }
   const lista = <dl className="mt-result-components">{contribuicoes.map((item, index) => <LinhaContribuicao key={item.id || `${item.codigoFluxo}-${index}`} contribuicao={item} />)}</dl>;
   return <section aria-label="Contribuições por substância e compartimento">
@@ -255,9 +373,8 @@ function humanizarCodigo(valor: string) {
   return valor.toLowerCase().replace(/[_-]+/g, " ").replace(/\b\w/g, letra => letra.toUpperCase());
 }
 
-function ResumoAmonia({ resultado }: { resultado: AmoniaResultadoCiclo }) {
-  return <><p>{numero(resultado.totalKgNh3Ha)} kg NH₃/ha{resultado.porToneladaKgNh3 != null && ` · ${numero(resultado.porToneladaKgNh3)} kg NH₃/t de produto`}</p>
-    <h4>Componentes de diagnóstico</h4><dl className="mt-result-components">
+function ComponentesAmonia({ resultado }: { resultado: AmoniaResultadoCiclo }) {
+  return <><h4>Componentes de diagnóstico</h4><dl className="mt-result-components">
       <div><dt>Fertilizantes minerais</dt><dd>{numero(resultado.componentes.fertilizantesMineraisKgNh3Ha)} kg NH₃/ha</dd></div>
       <div><dt>Esterco</dt><dd>{numero(resultado.componentes.manureKgNh3Ha)} kg NH₃/ha</dd></div>
       <div><dt>Vinhaça</dt><dd>{numero(resultado.componentes.vinhacaKgNh3Ha)} kg NH₃/ha</dd></div>

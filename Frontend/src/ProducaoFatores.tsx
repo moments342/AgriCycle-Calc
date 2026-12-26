@@ -3,6 +3,7 @@ import { useContext, useRef } from "react";
 import type { ContextoAmbientalCiclo, ContextoCarbonoCiclo, DocumentoAgricola, Medida } from "./ciclosApi";
 import type { ContextoInventario, PersonalizacaoFatores } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
+import { SeletorUnidade } from "./SeletorUnidade";
 import { AjudaContextual } from "./AjudaContextual";
 import { ContextoEditorParametros, valorParametro } from "./EditorParametros";
 
@@ -69,7 +70,7 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
           {modo.ativo && <label className="mt-check"><input ref={e => { selecoes.current[campo] = e; }} type="checkbox" checked={selecionado} onChange={e => selecionar(campo, e.target.checked)} />Personalizar {nome}</label>}
           {seca && semReferencia && !valor.valor && <p role="status">{culturaCodigo ? "A cultura não tem referência válida de matéria seca. Informe um valor maior que zero." : "Escolha uma cultura no Perfil produtivo para consultar a referência de matéria seca."}</p>}
           {visivel && <><CampoDecimal campo={campoEfetivo} nome={seca ? "Fração de matéria seca" : "Fração de carbono da matéria seca"} valor={valor.valor} escala={valor.escala} unidade={valor.unidade === "%" ? "%" : "fração (adimensional)"} maximo={valor.unidade === "%" ? 100 : 1} positivo={seca && semReferencia} pendente recolherInstrucao mensagemAusente={`Informe ${nome}${seca && semReferencia ? "; não há referência válida." : " ou use Voltar ao valor default."}`} alterar={v => informar(campoEfetivo, { ...valor, valor: v })} />
-            <label>Unidade da fração de {nome}<select data-requisito-campo={`${campoEfetivo}.unidade`} value={valor.unidade} onChange={e => informar(campoEfetivo, { ...valor, unidade: e.target.value })}><option value="fracao">fração</option><option value="%">%</option></select></label>
+            <SeletorUnidade rotulo={`Unidade da fração de ${nome}`} campo={`${campoEfetivo}.unidade`} medida={valor} onChange={v => informar(campoEfetivo, v)} />
             {modo.ativo && selecionado && <button type="button" aria-label={`Voltar ao valor default: ${nome}`} onClick={() => { selecionar(campo, false); selecoes.current[campo]?.focus(); }}>Voltar ao valor default</button>}
           </>}
         </div>;

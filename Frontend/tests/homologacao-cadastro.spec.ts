@@ -182,9 +182,10 @@ async function incluir(page: Page, etapa: string, produto: string, valor: string
     const busca = campo(page, "Buscar produto no catálogo");
     await expect(busca).toBeFocused();
     await busca.fill(produto);
-    await busca.press("Tab");
-    await expect(botao(page, produto)).toBeFocused();
-    await page.keyboard.press("Enter");
+    await busca.press("ArrowDown");
+    const opcao = page.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: produto, exact: true });
+    await expect(busca).toHaveAttribute("aria-activedescendant", (await opcao.getAttribute("id"))!);
+    await busca.press("Enter");
   }
   await expect(campo(page, "Quantidade")).toBeFocused();
   await campo(page, "Quantidade").fill(valor);

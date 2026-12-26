@@ -15,7 +15,8 @@ import { ProdutoDaEntrada } from "./ProdutoDaEntrada";
 import { fonteIcv, produtoIcv, rotuloIcv } from "./catalogoInsumosIcv";
 import { classesDefensivo, materiaisPlantio } from "./ciclosApi";
 import { ConfirmarRemocao } from "./ConfirmarRemocao";
-import { localizarPendencia } from "./pendenciasCiclo";
+import { correcoesPorCampo, localizarPendencia, type CorrecaoSolicitada, type PendenciaDocumento } from "./pendenciasCiclo";
+import { PendenciasPreenchimento } from "./PendenciasPreenchimento";
 import { ordenarCulturas, rotuloCultura, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
@@ -24,6 +25,7 @@ import { CorrecaoCiclo } from "./CorrecaoCiclo";
 import { PhResumo } from "./PhFatores";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
+import { SeletorUnidade, unidadeHumana } from "./SeletorUnidade";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
@@ -70,7 +72,9 @@ const manejos = [["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa
 const grupoSecao = (secao: string, comTalhoes = false) => secao === "PRODUCAO" ? "CULTURA"
   : secao.startsWith("PARAMETROS") || (comTalhoes && secao === "QUEIMA") ? "PARAMETROS"
     : secao.startsWith("ETAPA") || secao === "QUEIMA" ? "ETAPAS" : secao;
-export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guardarSaida, onContexto, onEditorAberto }: {
+export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guardarSaida, onContexto, onEditorAberto, correcao, onCorrigirCiclo, onAbrirCiclo }: {
+  correcao?: CorrecaoSolicitada; onCorrigirCiclo?: (id: string, motor?: string) => void;
+  onAbrirCiclo: (id: string, pendencia: PendenciaDocumento) => void;
   token: string; inventario: Inventario; podeExportar?: boolean; somenteLeitura: boolean; guardarSaida: GuardarSaida; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onEditorAberto?: (aberto: boolean) => void;
 }) {
   const [lista, setLista] = useState<Ciclo[]>([]), [versao, setVersao] = useState(inventario.revisao.versao);
@@ -80,10 +84,9 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
   const [ocupado, setOcupado] = useState(false), [carregando, setCarregando] = useState(true);
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const previa = !!rota.previa;
-  const [origemPrevia, setOrigemPrevia] = useState<string>();
+  const origemPrevia = rota.cicloPreviaId;
   function setPrevia(valor: boolean) {
-    setOrigemPrevia(valor ? rota.cicloId : undefined);
-    atualizarRota({ previa: valor || undefined, cicloId: undefined, secao: undefined, consulta: undefined });
+    atualizarRota({ previa: valor || undefined, cicloPreviaId: valor ? rota.cicloId : undefined, cicloId: undefined, secao: undefined, consulta: undefined });
   }
   const [tentativaAbertura, setTentativaAbertura] = useState(0);
   const [erroAbertura, setErroAbertura] = useState("");
@@ -119,7 +122,7 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
   }, [token, rota.cicloId, inventario.revisao.id, tentativaAbertura]);
   function selecionar(ciclo: Ciclo, perfil = false) {
     setAtivo(ciclo); setErro("");
-    atualizarRota({ cicloId: ciclo.id, secao: secaoDisponivel(perfil ? "CULTURA" : ciclo.pontoRetomada.subsecao, ciclo.documento), previa: undefined, consulta: undefined });
+    atualizarRota({ cicloId: ciclo.id, secao: secaoDisponivel(perfil ? "CULTURA" : ciclo.pontoRetomada.subsecao, ciclo.documento), previa: undefined, cicloPreviaId: undefined, consulta: undefined });
   }
   function iniciarSafra(talhao: { id: string; nome: string }, estacao: EstacaoCiclo) {
     const safra = { talhaoId: talhao.id, estacao };
@@ -151,8 +154,11 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
       </>}
       {!comTalhoes && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Adicionar outro Ciclo</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
-    <PreviaCiclos token={token} voltarAosTalhoes={comTalhoes} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} podeExportar={podeExportar} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => setPrevia(false)} /></>;
+    <PreviaCiclos token={token} voltarAosTalhoes={comTalhoes} revisaoId={inventario.revisao.id}
+      cicloInicialId={origemPrevia} onCorrigirCiclo={onCorrigirCiclo}
+      finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} podeExportar={podeExportar} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => setPrevia(false)} /></>;
   if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura}
+    correcao={!somenteLeitura && cicloEditavel(ativo) && correcao?.cicloId === ativo.id ? correcao : undefined}
     guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => setPrevia(false)} onResultados={() => setPrevia(true)} />;
   if (rota.cicloId) return <section className="mt-section">{erroAbertura ? <div role="alert" className="mt-error"><p>{erroAbertura}</p><button onClick={() => setTentativaAbertura(v => v + 1)}>Tentar abrir Ciclo novamente</button></div> : <p role="status">Abrindo Ciclo…</p>}<button onClick={() => setPrevia(false)}>Voltar aos Ciclos</button></section>;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>{comTalhoes ? "Acompanhe os ciclos de verão e inverno de cada Talhão." : "Registre um Ciclo para cada cultura e período de produção."}</p></div>
@@ -165,10 +171,14 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
           const ciclo = lista.find(c => c.documento.talhaoIds[0] === talhao.id && c.documento.safra?.estacao === estacao);
           const nome = `ciclo de ${estacoesCiclo[estacao]}`;
           const produtividade = ciclo?.documento.safra?.produtividade;
+          const codigo = ciclo?.documento.culturaCodigo;
+          const cultura = codigo && rotuloCultura(codigo, inventario.revisao.contexto.catalogos.culturas.dados.find(c => c.codigo === codigo)?.nome ?? codigo);
           const retomar = !somenteLeitura && ciclo && cicloEditavel(ciclo);
           return <div className="mt-plot-season" key={estacao}>
             {ciclo ? <>
-              <div className="mt-plot-season-info"><strong>{ciclo.documento.nome}</strong><small>{estadosCiclo[ciclo.estado]}{produtividade?.valor && ` · ${formatarDecimal(produtividade.valor)} ${produtividade.unidade}`}</small></div>
+              <div className="mt-plot-season-info"><strong>{ciclo.documento.nome}</strong>
+                <span>{cultura || "Cultura a informar"}{produtividade?.valor && ` · ${formatarDecimal(produtividade.valor)} ${produtividade.unidade}`}</span>
+                <small data-preenchido={ciclo.estado === "CONCLUIDO"}>{estadosCiclo[ciclo.estado]}</small></div>
               <div className="mt-plot-season-actions"><button disabled={ocupado} aria-label={`${retomar ? "Retomar" : "Consultar"} ${ciclo.documento.nome}`} onClick={() => void abrir(ciclo)}>{retomar ? "Retomar" : "Consultar"}<IconeInventario nome="arrow" /></button>
                 {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} onSalvo={() => void carregar()} />}
               </div>
@@ -193,7 +203,9 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
         <p>{ciclo.documento.dataInicial && ciclo.documento.dataFinal ? `${dataCivil(ciclo.documento.dataInicial)} a ${dataCivil(ciclo.documento.dataFinal)}` : "Período a preencher"}</p>
         <small>{ciclo.documento.nome && `Ciclo ${ciclo.numero} · `}{estadosCiclo[ciclo.estado]}</small>
         {retomar && ciclo.estado === "RASCUNHO" && <p className="mt-inventory-resume">Retomar em {percurso.find(p => p.id === grupoSecao(ciclo.pontoRetomada.subsecao, comTalhoes))?.nome ?? "Perfil produtivo"}</p>}
-        <details className="mt-inventory-cycle-pending"><summary>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</summary><small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></details>
+        <details className="mt-inventory-cycle-pending"><summary>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</summary>
+          <PendenciasPreenchimento ciclo={ciclo} onCorrigir={retomar ? p => onAbrirCiclo(ciclo.id, p) : undefined} />
+          <small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></details>
       </div>
       <div className="mt-actions mt-cycle-row-actions"><button className="mt-cycle-row-open" disabled={ocupado} aria-label={`${retomar ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}><span>{retomar ? "Retomar" : "Consultar Ciclo"}</span><IconeInventario nome="arrow" /></button>
       {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} onSalvo={() => void carregar()} />}</div></article>;
@@ -224,12 +236,25 @@ function DialogoReutilizarSafra({ origem, destino, estacao, ocupado, onFechar, o
   </Dialogo>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onResultados, onContexto }: {
+function secaoDoDestino(destino: DestinoRequisito) {
+  return destino.secao === "PARAMETROS" ? secaoAmbiental(grupoAmbientalDoCampo(destino.campo)) : destino.secao;
+}
+
+function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onResultados, onContexto, correcao }: {
+  correcao?: CorrecaoSolicitada;
   token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onVoltar: () => void; onResultados: () => void;
 }) {
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const comTalhoes = inventario.revisao.modoTerritorial === "COM_TALHOES";
-  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, inicioConsulta: inicioConsulta ?? inicial.pontoRetomada.subsecao,
+  // A lista pode ter mudado desde a visão geral. Localize o campo no documento recém-carregado.
+  const [destinoInicial] = useState(() => {
+    if (!correcao) return null;
+    const pedido = correcao.pendencia;
+    const pendencia = pedido ? inicial.pendencias.find(p => p.campo === pedido.campo && p.mensagem === pedido.mensagem) : inicial.pendencias[0];
+    return pendencia ? localizarPendencia(pendencia, inicial).destino : null;
+  });
+  const primeiraSecao = inicioConsulta ?? (destinoInicial ? secaoDoDestino(destinoInicial) : correcao ? "CONCLUSAO" : inicial.pontoRetomada.subsecao);
+  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, inicioConsulta: primeiraSecao,
     onSecao: secao => atualizarRota({ secao, consulta: undefined }),
     comTalhoes });
   const { documento, confirmado, documentoConfirmado, somenteLeitura, alterar, rascunho, secao, navegar, erroRetomada } = fluxo;
@@ -237,7 +262,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   const etapasAtivas = documento.etapas.filter(etapaAtiva);
   const [criandoEtapa, setCriandoEtapa] = useState(!documento.safra && !etapasAtivas.length);
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
-  const [etapaId, setEtapaId] = useState(inicial.pontoRetomada.subsecao.startsWith("ETAPA:") ? inicial.pontoRetomada.subsecao.slice(6) : etapasAtivas[0]?.id);
+  const [etapaId, setEtapaId] = useState(primeiraSecao.startsWith("ETAPA:") ? primeiraSecao.slice(6) : etapasAtivas[0]?.id);
   const etapa = etapasAtivas.find(e => e.id === etapaId) ?? etapasAtivas[0];
   const agua = documentoConfirmado ? confirmado.irrigacaoInsumos : irrigacaoAtual(documento, confirmado);
   const irrigacao = documento.etapas.find(e => e.tipo === "IRRIGACAO" && e.declaracao === "INFORMADO")
@@ -259,7 +284,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
     }
   }, [secao, documento.etapas, atualizarRota]);
   const consultaRequisitos = useRequisitosCalculo(token, confirmado, contexto, documentoConfirmado, consultaAberta || grupo === "PARAMETROS" || secao === "CONCLUSAO");
-  const [foco, setFoco] = useState<DestinoRequisito | null>(null);
+  const [foco, setFoco] = useState<DestinoRequisito | null>(destinoInicial);
   const [retornoRevisao, setRetornoRevisao] = useState<string | null>(null), [focoRevisao, setFocoRevisao] = useState<string | null>(null);
   const ambiental = grupoAmbientalDaSecao(secao);
   const ultimoGrupoAmbiental = useRef(ambiental === "QUEIMA" && !comTalhoes ? "PRODUCAO" : ambiental);
@@ -299,7 +324,9 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
       // Revelar o grupo orienta essa escolha sem alterar os dados durante a navegação.
       ?? (foco.entradaId && foco.campo.startsWith("metais.teores.") ? container?.querySelector<HTMLElement>('[data-requisito-campo="metais.teores"]') : null)
       ?? ((foco.secao === "PARAMETROS" || foco.campo === "ph" || foco.campo === "solo.fonte") ? editor.current?.querySelector<HTMLElement>(seletor) : null);
-    const destino = (campo?.matches(":disabled") ? editor.current?.querySelector<HTMLElement>(".mt-parameter-editor h4") : campo) ?? (foco.etapaId ? container?.querySelector<HTMLElement>("input:not(:disabled),select:not(:disabled)") ?? container?.querySelector<HTMLElement>("summary") : null)
+    const destino = (campo?.matches(":disabled") ? editor.current?.querySelector<HTMLElement>(".mt-parameter-editor h4") : campo)
+      ?? (foco.etapaId ? container?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+        ?? container?.querySelector<HTMLElement>("[data-catalogo-inicial],input:not(:disabled),select:not(:disabled)") ?? container?.querySelector<HTMLElement>("summary") : null)
       ?? (grupo === "PARAMETROS" ? editor.current?.querySelector<HTMLElement>(".mt-environment-active h3") : null) ?? tituloSecao.current;
     for (let pai = destino?.parentElement; pai; pai = pai.parentElement) if (pai instanceof HTMLDetailsElement) pai.open = true;
     destino?.focus(); destino?.scrollIntoView({ block: "center" }); setFoco(null);
@@ -308,8 +335,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
     if (!await fluxo.guardarSaida()) return;
     if (destino.secao === "CONTEXTO") { onContexto?.(inicial.id, destino); return; }
     if (destino.etapaId) setEtapaId(destino.etapaId);
-    const proxima = destino.secao === "PARAMETROS" ? secaoAmbiental(grupoAmbientalDoCampo(destino.campo)) : destino.secao;
-    await navegar(proxima); setConsultaAberta(false); setRetornoConsulta(retornarAosCalculos); setFoco(destino);
+    await navegar(secaoDoDestino(destino)); setConsultaAberta(false); setRetornoConsulta(retornarAosCalculos); setFoco(destino);
   }
   async function editarRevisao(destino: DestinoRequisito, chave: string) {
     setRetornoRevisao(chave); await irAoRequisito(destino, false);
@@ -317,6 +343,28 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   function completarRequisito(destino: DestinoRequisito) {
     setRetornoRevisao("requisitos"); void irAoRequisito(destino, false);
   }
+  // Só conduzir a primeira abertura, nunca uma edição iniciada durante a consulta.
+  const correcaoInicial = useRef(!destinoInicial && !!correcao);
+  useEffect(() => {
+    if (!correcaoInicial.current) return;
+    if (secao !== "CONCLUSAO" || consultaAberta || !documentoConfirmado || somenteLeitura) {
+      correcaoInicial.current = false;
+      return;
+    }
+    const dados = consultaRequisitos.dados;
+    if (!dados || dados.somenteLeitura) return;
+    correcaoInicial.current = false;
+    const motor = correcao?.motor;
+    const calculos = motor ? dados.calculos.filter(c => c.motor === motor) : dados.calculos;
+    const [primeiro] = correcoesPorCampo(calculos);
+    if (primeiro) completarRequisito(primeiro.requisito.destino);
+    else if (motor) {
+      const resumo = editor.current?.querySelector<HTMLElement>(`[data-resumo-calculo="${CSS.escape(motor)}"]`);
+      const detalhes = resumo?.querySelector("details");
+      if (detalhes) detalhes.open = true;
+      mostrarControle(resumo);
+    }
+  }, [secao, consultaAberta, documentoConfirmado, somenteLeitura, consultaRequisitos.dados, correcao]);
   async function voltarRevisao() {
     if (!await fluxo.guardarSaida()) return;
     await navegar("CONCLUSAO"); setFocoRevisao(retornoRevisao); setRetornoRevisao(null);
@@ -333,6 +381,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
     if (!foco && !consultaAberta && !document.activeElement?.matches("[data-catalogo-inicial]")) {
       const titulo = grupo === "PARAMETROS" ? editor.current?.querySelector<HTMLElement>(".mt-environment-active h3") : tituloSecao.current;
       titulo?.focus();
+      if (window.matchMedia("(max-width: 600px)").matches) {
+        const topo = grupo === "CULTURA" && window.innerHeight >= 740 ? editor.current : titulo;
+        topo?.scrollIntoView({ block: "start" });
+      }
     }
   }, [secao]);
   useEffect(() => { guardarSaida(fluxo.guardarSaida); return () => guardarSaida(null); }, [guardarSaida, fluxo.guardarSaida]);
@@ -353,6 +405,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
         <button onClick={() => void sairDoEditor(onVoltar)}>Voltar aos Ciclos</button></div></header>
     <div className="mt-cycle-savebar" aria-label="Salvamento e navegação do Ciclo" role="region">
       <p role="status" aria-atomic="true" data-situacao={somenteLeitura ? "consulta" : rascunho.erro ? "erro" : documentoConfirmado ? "salvo" : "aguardando"}>{somenteLeitura ? "Somente leitura" : rascunho.estado}</p>
+      {!somenteLeitura && documentoConfirmado && confirmado.pendencias.length > 0 && <button className="mt-cycle-correct"
+        onClick={() => void irAoRequisito(localizarPendencia(confirmado.pendencias[0], confirmado).destino, false)}>
+        Corrigir {confirmado.pendencias.length} {confirmado.pendencias.length === 1 ? "pendência" : "pendências"}
+      </button>}
       {(rascunho.erro || erroRetomada) && <button className="mt-cycle-save-issue" onClick={() => mostrarControle(rascunho.erro ? avisoSalvamento.current : avisoRetomada.current)}>{rascunho.erro ? "Ver falha no salvamento" : "Ver falha na retomada"}</button>}
       <button className="mt-text" onClick={() => mostrarControle(editor.current?.querySelector<HTMLButtonElement>('.mt-cycle-guide button[aria-current]'))}>Ir ao percurso</button>
       {!somenteLeitura && <button className="mt-primary" onClick={() => void sairDoEditor(onResultados)}>Ver resultados</button>}
@@ -393,7 +449,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
         {!safra && <h3>1. Cultura e período</h3>}<div className="mt-form-grid">
         {!safra && <label>Nome do Ciclo<InputAgricola maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>}
         <Selecao campo="culturaCodigo" rotulo="Cultura" valor={documento.culturaCodigo} onChange={valor => alterar({ ...documento, culturaCodigo: valor })} opcoes={{ "": "Selecione quando souber", ...Object.fromEntries(ordenarCulturas(contexto.catalogos.culturas.dados).map(c => [c.codigo, rotuloCultura(c.codigo, c.nome)])) }} />
-        {safra && <CampoMedida positivo campo="producao" rotulo="Produtividade do Talhão" medida={safra.produtividade} unidadesPermitidas={["t/ha", "kg/ha"]} unidadeCompacta
+        {safra && <CampoMedida positivo campo="producao" rotulo="Produtividade do Talhão" medida={safra.produtividade} unidadesPermitidas={["t/ha", "kg/ha"]} unidadeCompacta areaSafraHa={documento.area.valor}
           onChange={produtividade => alterar({ ...documento, safra: { ...safra, produtividade } })} />}
         <label>Início do Ciclo<InputAgricola data-requisito-campo="periodo" type="date" value={documento.dataInicial} onChange={e => alterar({ ...documento, dataInicial: e.target.value })} /></label>
         <label>Fim do Ciclo<InputAgricola type="date" value={documento.dataFinal} onChange={e => alterar({ ...documento, dataFinal: e.target.value })} /></label>
@@ -481,11 +537,9 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
       <details><summary>Pendências de preenchimento{documentoConfirmado ? ` (${confirmado.pendencias.length})` : " · Aguardando confirmação"}</summary>
         {documentoConfirmado && <>
         <p>A verificação considera o último salvamento. Os cálculos são atualizados automaticamente assim que os dados necessários estão preenchidos.</p>
-        {confirmado.pendencias.length ? <ul className="mt-validation-list">{confirmado.pendencias.map((p, i) => {
-          const localizada = localizarPendencia(p, confirmado);
-          return <li key={`${p.campo}-${i}`}><strong>{localizada.rotulo}</strong><p>{localizada.mensagem}</p>
-            {!somenteLeitura && <button onClick={() => void irAoRequisito(localizada.destino, false)}>Corrigir {localizada.rotulo}</button>}</li>;
-        })}</ul> : <p>Nenhuma pendência de preenchimento no documento salvo.</p>}</>}
+        {confirmado.pendencias.length ? <PendenciasPreenchimento ciclo={confirmado} onCorrigir={somenteLeitura ? undefined
+          : p => void irAoRequisito(localizarPendencia(p, confirmado).destino, false)} />
+          : <p>Nenhuma pendência de preenchimento no documento salvo.</p>}</>}
       </details>
       {!documentoConfirmado && <p role="status">Aguardando confirmação do salvamento para atualizar as pendências de preenchimento.</p>}
       <p>Esta contagem não inclui todos os requisitos dos cálculos. Mesmo sem pendências de preenchimento, alguns resultados podem continuar pendentes.</p>
@@ -500,10 +554,6 @@ function Selecao({ rotulo, valor, opcoes, onChange, rotuloVisivel, campo, ajuda 
   if (ajuda) return <div className="mt-select-field"><div className="mt-factor-heading"><label id={id.current} htmlFor={`${id.current}-select`}>{rotuloVisivel ?? rotulo}</label>{ajuda}</div><SelectAgricola id={`${id.current}-select`} data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</SelectAgricola></div>;
   return <label><span id={id.current}>{rotuloVisivel ?? rotulo}</span><SelectAgricola data-requisito-campo={campo} aria-label={rotuloVisivel ? rotulo : undefined} aria-labelledby={rotuloVisivel ? undefined : id.current} value={valor} onChange={e => onChange(e.target.value)}>{Object.entries(opcoes).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}</SelectAgricola></label>;
 }
-function unidadeHumana(unidade: string) {
-  return (({ fracao: "fração", razao: "razão", un: "peças", "un/ha": "peças/ha" } as Record<string, string>)[unidade] || unidade)
-    .replace(/CO2/g, "CO₂").replace(/NO3/g, "NO₃").replace(/N2O/g, "N₂O");
-}
 function medidaResumida(medida?: Medida, unidadePadrao = "") {
   const valor = formatarDecimal(medida?.valor);
   if (!valor) return "não informado";
@@ -511,10 +561,12 @@ function medidaResumida(medida?: Medida, unidadePadrao = "") {
   return unidade === "%" ? `${valor}%` : `${valor} ${unidade}`.trim();
 }
 
-function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta, campo, positivo = false, maximo, pendente, descricaoId }: { campo?: string; rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean; positivo?: boolean; maximo?: number; pendente?: boolean; descricaoId?: string }) {
+function CampoMedida({ rotulo, medida, onChange, unidadesPermitidas, unidadeCompacta, campo, positivo = false, maximo, pendente, descricaoId, areaSafraHa }: { campo?: string; rotulo: string; medida: Medida; onChange: (v: Medida) => void; unidadesPermitidas?: string[]; unidadeCompacta?: boolean; positivo?: boolean; maximo?: number; pendente?: boolean; descricaoId?: string; areaSafraHa?: string }) {
   return <div className="mt-measure"><CampoDecimal nome={rotulo} campo={campo} valor={medida.valor} escala={medida.escala}
     positivo={positivo} maximo={maximo} pendente={pendente} descricaoId={descricaoId} unidade={unidadeHumana(medida.unidade)} alterar={valor => onChange({ ...medida, valor })} />
-    {unidadesPermitidas ? <Selecao campo={campo?.endsWith(".valor") ? campo.replace(/\.valor$/, ".unidade") : campo ? `${campo}.unidade` : undefined} rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} rotuloVisivel={unidadeCompacta ? "Unidade" : undefined} valor={medida.unidade} opcoes={Object.fromEntries(unidadesPermitidas.map(u => [u, unidadeHumana(u)]))} onChange={unidade => onChange({ ...medida, unidade })} /> : <span>{unidadeHumana(medida.unidade)}</span>}
+    {unidadesPermitidas ? <SeletorUnidade campo={campo ? `${campo.replace(/\.valor$/, "")}.unidade` : undefined}
+      rotulo={`Unidade de ${rotulo.toLocaleLowerCase()}`} compacto={unidadeCompacta} medida={medida} opcoes={unidadesPermitidas}
+      areaSafraHa={areaSafraHa} onChange={onChange} /> : <span>{unidadeHumana(medida.unidade)}</span>}
     </div>;
 }
 type CampoMedidaContexto = "irrigacaoMmAno" | "profundidadeRaizM" | "nitrogenioAbsorvidoCulturaKgNHa"

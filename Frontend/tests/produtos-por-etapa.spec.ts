@@ -164,7 +164,7 @@ for (const distribuida of [false, true]) {
         await expect(entrada.getByLabel("Nome do produto", { exact: true })).toBeVisible();
         await tipoEntrada.selectOption("FERTILIZANTE_MINERAL");
         await expect(busca).toBeVisible();
-        await entrada.getByRole("button", { name: "Ureia", exact: true }).click();
+        await entrada.getByRole("listbox", { name: "Fertilizantes do catálogo" }).getByRole("option", { name: "Ureia", exact: true }).click();
         await expect(entrada.locator(".mt-product-selected")).toContainText("Ureia");
       } else {
         await expect(busca).toHaveCount(0);

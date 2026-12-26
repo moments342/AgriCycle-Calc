@@ -76,6 +76,7 @@ for (const cenario of ["anual", "curto", "incompleto"] as const) {
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await abrirInventarioPelaFazenda(page, "Safra da Conferência");
     await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
+    await page.getByRole("article", { name: "Queima de biomassa · Ciclo 1 · Atual", exact: true }).getByText("Detalhes técnicos", { exact: true }).click();
     const nox = page.getByRole("region", { name: "Composição legada de óxidos de nitrogênio", exact: true });
     const n2o = page.getByRole("region", { name: "Composição legada de N₂O", exact: true });
     if (cenario === "incompleto") {

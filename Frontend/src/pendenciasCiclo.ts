@@ -1,9 +1,34 @@
-import type { Ciclo, DestinoRequisito } from "./ciclosApi";
+import type { Ciclo, DestinoRequisito, DiagnosticoCalculo, RequisitoCalculo } from "./ciclosApi";
 import { etapasAgricolas } from "./ciclosApi";
 import { rotuloProdutoEntrada } from "./rotulosCatalogos";
 
+export type PendenciaDocumento = Ciclo["pendencias"][number];
+export type CorrecaoSolicitada = { cicloId: string; pendencia?: PendenciaDocumento; motor?: string };
+
+export function precisaAtencao(r: RequisitoCalculo) {
+  return ["AUSENTE", "INVALIDO", "FORNECEDOR_PENDENTE", "FORNECEDOR_SEM_ESCOPO", "RESULTADO_INVALIDO", "DESATUALIZADO"].includes(r.situacao);
+}
+
+/** Um campo pode afetar vários cálculos. Entradas e recortes distintos continuam independentes. */
+export function correcoesPorCampo(calculos: DiagnosticoCalculo[]) {
+  const campos = new Map<string, { requisito: RequisitoCalculo; calculos: string[] }>();
+  for (const calculo of calculos) {
+    if (calculo.cobertura !== "DISPONIVEL" || calculo.aplicabilidade === "NAO_APLICAVEL") continue;
+    for (const requisito of calculo.requisitos) {
+      const { secao, campo, etapaId, entradaId, talhaoId } = requisito.destino;
+      if (!precisaAtencao(requisito) || !campo || secao.startsWith("CALCULOS:") || requisito.codigo === "VALIDADE_AGRICOLA") continue;
+      const chave = JSON.stringify([secao, campo, etapaId, entradaId, talhaoId]);
+      const item = campos.get(chave) ?? { requisito, calculos: [] as string[] };
+      if (!item.calculos.includes(calculo.nome)) item.calculos.push(calculo.nome);
+      campos.set(chave, item);
+    }
+  }
+  return [...campos.values()];
+}
+
 /** Usa as pendências do documento salvo; não executa nem antecipa os motores. */
 export function localizarPendencia(pendencia: Ciclo["pendencias"][number], ciclo: Ciclo) {
+  let mensagem = pendencia.mensagem;
   const destino: DestinoRequisito = { secao: "CULTURA", campo: pendencia.campo, etapaId: null, entradaId: null, talhaoId: null };
   const rotulos: Record<string, string> = { area: ciclo.documento.safra ? "Área cultivada" : "Área do Ciclo",
     producao: ciclo.documento.safra ? "Produtividade do Talhão" : "Produção total colhida", culturaCodigo: "Cultura", periodo: "Período do Ciclo",
@@ -24,8 +49,15 @@ export function localizarPendencia(pendencia: Ciclo["pendencias"][number], ciclo
       const nomeEtapa = etapa.nome || etapasAgricolas[etapa.tipo];
       rotulo = entrada ? `${nomeEtapa} · ${rotuloProdutoEntrada(entrada) || `Entrada ${entradas.indexOf(entrada) + 1}`}` : nomeEtapa;
       destino.secao = `ETAPA:${etapa.id}`;
-      // A API identifica alguns erros pelo grupo, sem apontar um input específico.
-      destino.campo = "";
+      // Algumas validações identificam só a entrada. Nela, a medida principal é a quantidade.
+      destino.campo = pendencia.campo.split("/").find(item => item.startsWith("quantidade.")) ?? "";
+      if (entrada && pendencia.campo === "entrada:" + entrada.id) {
+        if (mensagem.startsWith("Confira o número:")) {
+          destino.campo = "quantidade.valor";
+          mensagem = entrada.quantidade.valor.trim() ? "Confira a quantidade informada. " + mensagem
+            : "Informe a quantidade em " + entrada.quantidade.unidade + ".";
+        } else if (mensagem === "Informe o nome do produto.") destino.campo = "produto";
+      }
     } else if (pendencia.campo.startsWith("operacoes")) { rotulo = "Operações e combustíveis"; destino.secao = "OPERACOES"; }
     else if (pendencia.campo.startsWith("residuo")) { rotulo = "Resíduos sólidos"; destino.secao = "RESIDUOS"; }
     else if (pendencia.campo.startsWith("queima")) { rotulo = "Queima de biomassa"; destino.secao = "QUEIMA"; }
@@ -33,7 +65,6 @@ export function localizarPendencia(pendencia: Ciclo["pendencias"][number], ciclo
     else if (/^(contexto|erosao|metais)/.test(pendencia.campo)) { rotulo = "Parâmetros ambientais"; destino.secao = "PARAMETROS"; }
     else { rotulo = "Revisão do Ciclo"; destino.secao = "CONCLUSAO"; }
   }
-  let mensagem = pendencia.mensagem;
   // Só especifica a mensagem numérica genérica; os demais motivos continuam vindo do servidor.
   if (mensagem.startsWith("Confira o número:") && pendencia.campo === "producao")
     mensagem = ciclo.documento.safra

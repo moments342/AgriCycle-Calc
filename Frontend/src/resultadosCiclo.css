@@ -1,0 +1,119 @@
+.mt-preview {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mt-preview .mt-preview-filters { margin-block: 12px 4px; }
+.mt-preview .mt-section-head h2 { scroll-margin-top: 14px; }
+.mt-cycle-preview-actions + .mt-preview .mt-section-head h2 { scroll-margin-top: 72px; }
+.mt-preview-tools, .mt-preview-calculation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.mt-preview-tools { margin-bottom: 8px; }
+.mt-preview .mt-preview-tools label {
+  min-height: 46px;
+  flex-direction: row;
+  align-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.mt-preview-tools input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--mt-green);
+  cursor: pointer;
+}
+
+.mt-preview-counts {
+  padding: 12px 16px;
+  background: var(--mt-soft);
+  border-radius: 8px;
+}
+.mt-preview-counts .mt-factor-heading { flex-wrap: wrap; margin: 0; }
+.mt-preview .mt-preview-counts h3, .mt-preview .mt-preview-calculation-head h3 { font-size: 16px; margin: 0; }
+.mt-preview .mt-preview-counts p, .mt-preview .mt-preview-calculation > p { margin: 4px 0; font-size: 14px; }
+.mt-preview-version, .mt-preview-calculation-head span {
+  color: var(--mt-muted);
+  font-size: 13px;
+}
+.mt-preview-version { margin-left: auto; }
+.mt-preview-overview .mt-preview-warnings { margin-block: 8px; gap: 8px; }
+.mt-preview-warnings .mt-cycle-pending { padding: 0 16px; font-size: 14px; }
+.mt-preview-warnings .mt-cycle-pending > h3 { margin: 10px 0 0; font-size: 15px; }
+.mt-preview-overview, .mt-preview-cycles { margin-bottom: 12px; }
+
+/* Cada linha representa um total compatível. Período e direção permanecem visíveis. */
+.mt-preview-flow.mt-preview-total { padding: 0; }
+.mt-preview-flow > details > summary { padding-inline: 8px; }
+.mt-preview-flow > details > summary:hover { background: var(--mt-soft); }
+.mt-preview-flow-line {
+  display: inline-grid;
+  vertical-align: middle;
+  width: calc(100% - 24px);
+  grid-template-columns: 1fr 1.25fr 1fr auto;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.mt-preview-flow-line > span { color: var(--mt-muted); }
+.mt-preview-flow-line .mt-preview-trace { color: var(--mt-green); font-weight: 600; }
+.mt-preview-quantity { text-align: right; font-size: 16px; }
+.mt-preview-flow details[open] > summary { background: var(--mt-soft); }
+.mt-preview-flow details[open] > :not(summary) { padding-inline: 20px; font-size: 14px; }
+.mt-preview-flow h5 { font-size: 14px; margin: 12px 0 4px; }
+.mt-preview-flow a { color: var(--mt-green); text-underline-offset: 3px; }
+
+.mt-preview-calculation {
+  padding: 16px 0;
+  border-top: 1px solid var(--mt-line);
+  scroll-margin-block-start: 24px;
+}
+.mt-preview-calculation:focus-visible { outline: 3px solid var(--mt-focus); outline-offset: 3px; }
+.mt-preview-calculation .mt-result-origin,
+.mt-preview-calculation .mt-result-body,
+.mt-preview-calculation .mt-result-dependencies {
+  margin-top: 0;
+  border: 0;
+  padding-top: 0;
+}
+.mt-preview-calculation summary, .mt-preview-cycles summary {
+  color: var(--mt-green);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mt-preview-amount {
+  margin: 8px 0 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: center;
+}
+.mt-preview .mt-preview-amount p { margin: 0; font-size: 14px; }
+.mt-preview-amount .mt-result-number {
+  grid-area: 1 / 2 / 3;
+  color: var(--mt-dark);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+@media (max-width: 860px) {
+  .mt-preview-flow-line { grid-template-columns: 1fr 1fr; }
+  .mt-preview-quantity { grid-area: 1 / 2; }
+  .mt-preview-trace { text-align: right; }
+  .mt-preview-amount { display: block; }
+}
+@media (max-width: 520px) {
+  .mt-preview .mt-preview-filters { gap: 8px; }
+  .mt-preview .mt-preview-filters label { flex-basis: 100%; gap: 2px; }
+  .mt-preview-flow-line { grid-template-columns: 1fr; gap: 2px; }
+  .mt-preview-quantity { grid-area: auto; }
+  .mt-preview-quantity, .mt-preview-trace { text-align: left; }
+}

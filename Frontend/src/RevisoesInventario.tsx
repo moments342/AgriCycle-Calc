@@ -13,7 +13,8 @@ const titulos: Record<Acao, string> = { finalizar: "Finalizar inventário", desc
 const confirmacoes: Record<Acao, string> = { finalizar: "Confirmar finalização", descartar: "Confirmar descarte", restaurar: "Confirmar restauração", corrigir: "Criar revisão corretiva", novo: "Criar novo rascunho" };
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Não recebemos a confirmação desta ação. Mantenha esta tela aberta e tente novamente.";
 
-export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado, children }: {
+export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecionar, onAtualizado, onVerPendencias, children }: {
+  onVerPendencias?: () => void;
   token: string; item: Inventario; bloqueado: boolean; antesDeAbrir: () => Promise<boolean>;
   onSelecionar: (item: Inventario, resultados: boolean) => void; onAtualizado: (item: Inventario, resultados: boolean) => void;
   children: (controles: { acoes: ReactNode; historico: ReactNode; descarte: ReactNode; erro: ReactNode; possuiAcoes: boolean; conferirFinalizacao?: () => void }) => ReactNode;
@@ -53,11 +54,13 @@ export function GestaoRevisoes({ token, item, bloqueado, antesDeAbrir, onSelecio
         {!bloqueado && r.estado === "DESCARTADA" && !item.rascunhoAtivoId && <button onClick={() => void abrir("restaurar", r.id)}>Restaurar Revisão {r.numero}</button>}</div>
     </li>)}</ul></Dialogo>}
     {acao && <ComandoRevisao key={`${acao.tipo}:${acao.alvo}`} token={token} item={item} acao={acao.tipo} alvo={acao.alvo} onFechar={() => setAcao(null)}
+      onVerPendencias={onVerPendencias && (() => { setAcao(null); onVerPendencias(); })}
       onSalvo={atual => { setAcao(null); setHistorico(null); onAtualizado(atual, acao.tipo === "finalizar"); }} />}
   </>;
 }
 
-function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
+function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo, onVerPendencias }: {
+  onVerPendencias?: () => void;
   token: string; item: Inventario; acao: Acao; alvo: string; onFechar: () => void; onSalvo: (item: Inventario) => void;
 }) {
   const [atual, setAtual] = useState<Inventario | null>(null), [revisao, setRevisao] = useState<Revisao | null>(null);
@@ -106,6 +109,8 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
         </> : <p role="status">Resolva as pendências da Revisão {revisao?.numero} antes de finalizar o Inventário.</p>}
         <ul className="mt-readiness">{pronta.checklist.map(c => <li key={c.codigo}><span className={c.atendido ? "mt-ready" : "mt-pending"}>{c.atendido ? "Conferido" : "Pendente"}</span><span>{c.mensagem}</span></li>)}</ul>
         {detalhes.length > 0 && <details><summary>Detalhar pendências</summary><ul>{detalhes.map(m => <li key={m}>{m}</li>)}</ul></details>}
+        {!pronta.pronta && pronta.bloqueios.some(b => b.codigo === "MOTORES_NAO_ATUAIS") && onVerPendencias &&
+          <button type="button" disabled={ocupado || incerta} onClick={onVerPendencias}>Ver cálculos pendentes</button>}
       </>}
       {acao === "descartar" && revisao && <p>A Revisão {revisao.numero} deixará de ser o rascunho ativo. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && revisao && <p>A Revisão {revisao.numero} voltará a ser o rascunho ativo, com o mesmo conteúdo e número.</p>}

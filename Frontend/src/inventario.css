@@ -74,6 +74,9 @@
 .mt-plot-season:last-child { padding-bottom: 0; }
 .mt-plot-season-info { display: grid; gap: 3px; padding: 4px 0; overflow-wrap: anywhere; }
 .mt-plot-season-info small, .mt-plot-season p { margin: 0; color: var(--mt-muted); }
+.mt-plot-season-info > span { font-size: 14px; font-variant-numeric: tabular-nums; }
+.mt-plot-season-info small[data-preenchido="true"] { color: var(--mt-green); }
+.mt-plot-season-info small[data-preenchido="false"] { color: var(--mt-pending-text, #83530e); }
 .mt-plot-season-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .mt-app .mt-plot-season-actions button, .mt-app .mt-plot-season-start { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .mt-app .mt-plot-season-start { width: 100%; text-align: left; background: var(--mt-selection); color: var(--mt-green); border-color: transparent; }
@@ -129,5 +132,15 @@
   .mt-inventory-content .mt-inventory-cycles article { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; }
   .mt-inventory-cycles .mt-inventory-cycle-mark { width: 36px; height: 36px; }
   .mt-inventory-cycles article > .mt-actions { grid-column: 2; justify-content: flex-start; max-width: none; }
-  .mt-inventory-editing .mt-inventory-content { padding-inline: 12px; }
+  .mt-app:has(.mt-cycle-editor) .mt-header-inner { padding: 6px 16px; gap: 0 12px; }
+  .mt-workspace:has(.mt-cycle-editor) { padding: 6px 10px 32px; }
+  .mt-workspace:has(.mt-cycle-editor) > .mt-crumbs { margin: 0; }
+  .mt-inventory-editing .mt-inventory-content { padding: 12px; }
+  .mt-inventory-editing .mt-inventory-tools > summary { padding: 12px; }
+  .mt-inventory-editing .mt-inventory-heading { align-items: center; gap: 8px; margin-bottom: 10px; }
+  .mt-app .mt-inventory-editing .mt-inventory-heading h1 { font-size: 20px; }
+  .mt-inventory-editing .mt-inventory-title-meta { margin-top: 4px; gap: 2px 8px; }
+  .mt-inventory-sidebar-inner { padding: 6px; }
+  .mt-app .mt-inventory-side-nav { flex-wrap: wrap; gap: 2px; padding: 0; }
+  .mt-app .mt-inventory-side-nav button { justify-content: center; flex: 1 0 auto; padding-inline: 7px; }
 }

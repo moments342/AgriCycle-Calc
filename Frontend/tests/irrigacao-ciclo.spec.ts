@@ -32,6 +32,7 @@ test("água de irrigação atualiza a lâmina anual e preserva o valor manual ao
   await insumos();
   if (!await quantidade.isVisible()) await entrada.locator(":scope > details > summary").click();
   await entrada.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3");
+  await page.getByRole("button", { name: "Manter 120 m3", exact: true }).click();
   await quantidade.fill("400");
   await parametros();
   await expect(automatico).toContainText("20,00 mm/ano");

@@ -29,6 +29,14 @@ describe("endereços de Meu trabalho", () => {
   it("preserva o grupo ambiental e a prévia interna dos Ciclos", () => {
     expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, cicloId: id(5), secao: "PARAMETROS:AGUA" })).secao).toBe("PARAMETROS:AGUA");
     expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, previa: true })).previa).toBe(true);
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, previa: true, cicloPreviaId: id(5) })).cicloPreviaId).toBe(id(5));
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, cicloPreviaId: id(5) })).cicloPreviaId).toBeUndefined();
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, area: "Resultados", apenasPendencias: true })).apenasPendencias).toBe(true);
+    expect(lerRotaTrabalho(enderecoTrabalho({ ...inventario, area: "Visão geral", apenasPendencias: true })).apenasPendencias).toBeUndefined();
+  });
+  it("reabre pontos de retomada antigos de pastejo nos parâmetros de produção", () => {
+    const antiga = enderecoTrabalho({ ...inventario, cicloId: id(5), secao: "PARAMETROS:PASTEJO" });
+    expect(lerRotaTrabalho(antiga)).toMatchObject({ cicloId: id(5), secao: "PARAMETROS:PRODUCAO" });
   });
   it("mantém os endereços existentes de Cálculos anteriores", () => {
     expect(lerRotaTrabalho(`#calculos-anteriores/${id(5)}`)).toEqual({ pagina: "anteriores", calculoAnteriorId: id(5) });

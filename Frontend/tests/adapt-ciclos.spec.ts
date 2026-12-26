@@ -33,7 +33,12 @@ async function conferirLargura(page: Page) {
     .filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; }).map(e => e.outerHTML));
   expect(cortados).toEqual([]);
   const pequenos = await page.locator(".mt-cycle-editor button, .mt-cycle-editor summary").evaluateAll(elements => elements
-    .filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).map(e => e.textContent));
+    .filter(e => e.getClientRects().length).filter(e => {
+      const r = e.getBoundingClientRect();
+      // A ajuda inline tem alvo próprio, verificado também em ajudas-layout.ts.
+      if (e.matches(".mt-context-help-trigger")) return r.width !== 24 || r.height !== 24;
+      return r.width < 44 || r.height < 44;
+    }).map(e => e.textContent));
   expect(pequenos).toEqual([]);
 }
 async function conferirFocoVisivel(campo: Locator) {
