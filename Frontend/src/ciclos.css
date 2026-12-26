@@ -400,7 +400,7 @@
 .mt-app .mt-summary-subtitle { font-size: .83em; margin-block: 1.67em; }
 
 /* Um único estado de salvamento, acessível também nos formulários longos. */
-.mt-cycle-savebar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; background: var(--mt-soft); border-bottom: 1px solid var(--mt-line); }
+.mt-cycle-savebar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; padding: 8px 24px; background: var(--mt-soft); border-bottom: 1px solid var(--mt-line); }
 .mt-app .mt-cycle-savebar p { flex: 1 1 100px; min-width: 0; margin: 0; font-size: 13px; color: var(--mt-muted); }
 .mt-app .mt-cycle-savebar p[data-situacao] { font-weight: 600; }
 .mt-app .mt-cycle-savebar p[data-situacao="salvo"] { color: var(--mt-green); }
@@ -458,7 +458,7 @@
   .mt-app .mt-cycle-screen-head h2 { font-size: 23px; }
   .mt-app .mt-form-grid > * { grid-row: auto; grid-template-rows: none; }
   .mt-app .mt-form-grid > .mt-measure { grid-template-rows: auto auto auto; }
-  .mt-cycle-savebar { padding-inline: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .mt-cycle-savebar { padding-inline: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
   .mt-cycle-savebar:has(.mt-primary) p { grid-column: 1 / -1; }
   .mt-cycle-savebar:has(.mt-cycle-correct) p { grid-column: 1; }
   .mt-app .mt-cycle-savebar .mt-cycle-correct { padding: 4px; font-size: 13px; }
