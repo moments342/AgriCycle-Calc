@@ -148,7 +148,7 @@ test("catálogo, resumos e revisão mantêm identidade e complementos da aplica�
   await entrada.locator("details > summary").first().click();
   await expect(entrada.getByLabel("Quantidade", { exact: true })).not.toBeVisible();
   await expect(entrada).toContainText("100 kg/ha");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Editar esta aplicação", exact: true }).click();
   await expect(entrada.getByLabel("Quantidade", { exact: true })).toBeFocused();
   await entrada.getByLabel("Quantidade", { exact: true }).fill("125");

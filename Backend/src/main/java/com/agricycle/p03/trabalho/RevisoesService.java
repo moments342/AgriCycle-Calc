@@ -36,7 +36,7 @@ public class RevisoesService {
         var ativos = lista.stream().filter(c -> !"DESCARTADO".equals(c.estado())).toList();
         List<ItemProntidao> checklist = new ArrayList<>();
         checklist.add(new ItemProntidao("SEM_CICLOS_ATIVOS", "Ao menos um Ciclo ativo", !ativos.isEmpty()));
-        checklist.add(new ItemProntidao("CICLOS_EM_RASCUNHO", "Todos os Ciclos ativos concluídos", !ativos.isEmpty() && ativos.stream().allMatch(c -> "CONCLUIDO".equals(c.estado()))));
+        checklist.add(new ItemProntidao("CICLOS_EM_RASCUNHO", "Preenchimento dos Ciclos ativos completo", !ativos.isEmpty() && ativos.stream().allMatch(c -> "CONCLUIDO".equals(c.estado()))));
         checklist.add(new ItemProntidao("DADOS_AGRICOLAS_PENDENTES", "Dados agrícolas e distribuição conferidos", ativos.stream().allMatch(c -> c.pendencias().isEmpty())));
         checklist.add(new ItemProntidao("MOTORES_NAO_ATUAIS", "Todos os cálculos aplicáveis atuais", !ativos.isEmpty() && previa.motores().stream().allMatch(m -> Set.of("ATUAL", "NAO_APLICAVEL").contains(m.path("situacao").asText()))));
         checklist.add(new ItemProntidao("SEM_CONTRIBUICOES_NUMERICAS", "Contribuição numérica válida, incluindo zero calculado", !previa.subtotalValidado().isEmpty()));
@@ -75,7 +75,7 @@ public class RevisoesService {
     @Transactional
     public JsonNode oficial(UsuarioAutenticado usuario, UUID id) {
         var inventario = inventarios.autorizarInventario(usuario, id);
-        if (inventario.revisaoOficialId() == null) throw new ApiException(HttpStatus.NOT_FOUND, "Este Inventário ainda não tem resultado oficial. Conclua os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.");
+        if (inventario.revisaoOficialId() == null) throw new ApiException(HttpStatus.NOT_FOUND, "Este Inventário ainda não tem resultado oficial. Preencha os Ciclos e finalize a Revisão quando as pendências estiverem resolvidas.");
         return finalizado(usuario, inventario.revisaoOficialId());
     }
     @Transactional
@@ -106,6 +106,7 @@ public class RevisoesService {
             if (origem != null && !"FINALIZADA".equals(origem.estado())) throw new ApiException(HttpStatus.CONFLICT, "Selecione uma Revisão finalizada para iniciar a correção.");
             UUID nova = copia.criar(usuario, inventario, origem, comando);
             jdbc.update("update inventarios set rascunho_ativo_id = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", nova, id);
+            if (origem != null) ciclos.atualizarRevisaoEditavel(usuario, ciclos.autorizarRevisao(usuario, nova, true), comando.chaveIdempotente(), true);
             comandos.auditar(id, "CRIAR_REVISAO", usuario.id(), inventario.versao(), inventario.versao() + 1,
                     Map.of("revisaoId", nova, "origem", origem == null ? "SEM_OFICIAL" : origem.id().toString()));
             return inventarios.obter(usuario, id);
@@ -126,6 +127,7 @@ public class RevisoesService {
             jdbc.update("update revisoes set estado = ?, rascunho_do_inventario = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?",
                     restaurar ? "RASCUNHO" : "DESCARTADA", restaurar ? inventario.id() : null, id);
             jdbc.update("update inventarios set rascunho_ativo_id = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", restaurar ? id : null, inventario.id());
+            if (restaurar) ciclos.atualizarRevisaoEditavel(usuario, ciclos.autorizarRevisao(usuario, id, true), comando.chaveIdempotente(), false);
             comandos.auditar(id, acao, usuario.id(), revisao.versao(), revisao.versao() + 1, Map.of("inventarioId", inventario.id(), "estadoAnterior", revisao.estado(), "estadoPosterior", restaurar ? "RASCUNHO" : "DESCARTADA"));
             return inventarios.obter(usuario, inventario.id());
         });

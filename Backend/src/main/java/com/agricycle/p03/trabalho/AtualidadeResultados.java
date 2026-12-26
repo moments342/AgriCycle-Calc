@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
+import java.math.BigDecimal;
 import java.util.*;
 
 /** Entradas e arestas consumidas por motor. A assinatura é persistida com a avaliação, nunca no formulário. */
@@ -115,7 +116,25 @@ class AtualidadeResultados {
             }
             anterior = normalizar(compativel);
         }
-        return anterior.equals(assinatura(motor, documento, contexto));
+        var atual = assinatura(motor, documento, contexto);
+        if (anterior.equals(atual)) return true;
+        if (!anterior.isObject()) return false;
+        // Compara também as assinaturas já gravadas, sem reescrever o documento ou o histórico.
+        var comparavel = anterior.deepCopy();
+        normalizarMedidasComuns(comparavel);
+        normalizarMedidasComuns(atual);
+        return comparavel.equals(atual);
+    }
+
+    private void normalizarMedidasComuns(JsonNode assinatura) {
+        for (var campo : List.of("area", "producao")) {
+            if (assinatura.path("entrada").path(campo) instanceof ObjectNode medida) {
+                var valor = medida.path("valor").asText();
+                if (valor.matches("[0-9]+(?:[.][0-9]{1,6})?"))
+                    medida.put("valor", new BigDecimal(valor).stripTrailingZeros().toPlainString());
+            }
+        }
+        assinatura.path("dependencias").forEach(this::normalizarMedidasComuns);
     }
 
     private void normalizarPestLci(JsonNode entradas, JsonNode contexto) {

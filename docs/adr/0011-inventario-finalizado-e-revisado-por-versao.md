@@ -1,5 +1,7 @@
 # Inventario finalizado e revisado por versao
 
+> A [ADR 0031](0031-calculo-automatico-em-revisao-editavel.md) substitui os passos manuais de conclusão, reabertura e recálculo dos ciclos. A finalização continua manual no inventário.
+
 Um Inventario finalizado nao pode ser editado diretamente. Quando uma correcao for necessaria, a acao Corrigir inventario cria uma nova Revisao completa em estado de rascunho, sempre baseada na Revisao oficial finalizada mais recente; versoes historicas permanecem consultaveis, mas nao podem originar ramos alternativos. Cada Ciclo copiado possui identidade propria, preserva a referencia ao Ciclo de origem e inicia em `RASCUNHO` com seus documentos agricolas, areas, distribuicoes e demais referencias, sem herdar resultados atuais nem snapshots.
 
 Criar um Inventario cria automaticamente sua Revisao numero um em `RASCUNHO`. A numeracao e crescente e nunca reutilizada: descartar uma Revisao preserva seu numero, e a proxima Revisao recebe o seguinte.

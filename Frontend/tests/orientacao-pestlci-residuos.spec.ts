@@ -42,9 +42,8 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("DEFENSIVO");
 }
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
@@ -96,7 +95,7 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(calculo).toContainText("Requisitos de dados atendidos");
-  await expect(calculo).toContainText("ainda não calculado");
+  await expect(calculo).toContainText("calculado e atual");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await calculo.screenshot({ path: info.outputPath("pestlci-orientacao.png") });
   await page.screenshot({ path: info.outputPath("pestlci-orientacao-viewport.png") });
@@ -104,7 +103,7 @@ test("corrige o par inicial na segunda substância, preserva zero e consulta des
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(segunda.getByLabel("Fora do campo inicial (kg/ha)", { exact: true })).toHaveValue("5,62 × 10^-3");
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true });
   await expect(resultado).toContainText("0,95 kg/ha");
   await expect(resultado).toContainText("3,55 × 10^-3 kg/ha");
@@ -157,7 +156,7 @@ test("orienta a segunda declaração livre e mantém destino sem projeção sepa
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(segunda.getByLabel("Tratamento ou destino", { exact: true })).toHaveValue("Incorporação declarada");
-  await concluir(page);
+  await verResultados(page);
   await expect(page.getByRole("region", { name: "Resíduos com projeção", exact: true })).toContainText("25 kg");
   await expect(page.getByRole("region", { name: "Resíduos sem projeção", exact: true })).toContainText("3 kg/ha");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

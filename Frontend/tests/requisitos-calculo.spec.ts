@@ -50,7 +50,7 @@ async function rascunho(request: APIRequestContext, page: Page, comTalhoes = fal
   return { ...fixture, ciclo: await salvo.json() };
 }
 
-for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) test(`orientação ${modo} leva da pendência à aplicação, salva, retoma e conclui`, async ({ page, request }, info) => {
+for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) test(`orientação ${modo} leva da pendência à aplicação, salva, retoma e consulta o resultado`, async ({ page, request }, info) => {
   const { ciclo, headers, inv } = await rascunho(request, page, modo !== "sem Talhões", modo === "distribuída");
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
@@ -71,7 +71,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
     await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   }
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
-  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Resultado: calculado e atual.", { exact: true })).toBeVisible();
   await consulta.screenshot({ path: info.outputPath("suficientes.png") });
   await expect(consulta.locator("[data-calculo]")).toHaveCount(11);
   await expect(consulta.locator('[data-calculo="OPERACOES_AGRICOLAS"]')).toHaveCount(0);
@@ -83,21 +83,19 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Quantidade", { exact: true }).first()).toHaveValue("100,00");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(consulta.getByRole("article", { name: "Amônia", exact: true }).getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const previa = await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}/previa`, { headers })).json();
   expect(previa.motores.find((m: { motor: string; cicloId: string }) => m.motor === "AMONIA" && m.cicloId === ciclo.id).snapshotAtual.resultado.totalKgNh3Ha).toBe(9.45);
   const historico = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
-  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
+  await page.getByRole("button", { name: "Editar Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
-  await expect(consulta.getByText(/Histórico preservado/)).toBeVisible();
-  await expect(consulta.getByRole("button", { name: /Preencher|Conferir referência/ })).toHaveCount(0);
+  await expect(consulta.getByRole("article", { name: "Amônia", exact: true })).toContainText("Resultado: calculado e atual.");
+  await expect(consulta.getByRole("button", { name: /Preencher/ }).first()).toBeEnabled();
   expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual(historico);
 });
 

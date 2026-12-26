@@ -20,7 +20,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         luc.put("fonteLuc", "Cenário sintético BRLUC").put("periodoBrluc", "2000-2020")
                 .put("produtoAgricola", "Milho").put("geografiaBrluc", "Mato Grosso");
         salvar(caso);
-        verificarLucPendente(caso, concluir(caso));
+        verificarLucPendente(caso, loteSalvo(caso));
     }
 
     @Test
@@ -33,7 +33,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         luc.put("fonteLuc", "Cenário sintético BRLUC").put("periodoBrluc", "2000-2020")
                 .put("produtoAgricola", "Milho").put("geografiaBrluc", "Mato Grosso");
         salvar(caso);
-        var snapshots = concluir(caso).path("snapshots");
+        var snapshots = loteSalvo(caso).path("snapshots");
         var resultadoLuc = resultadoDoMotor(snapshots, "LUC_BRLUC").path("resultado");
         assertThat(resultadoLuc.path("co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("3750.000000");
         assertThat(resultadoLuc.path("porToneladaKgCo2").decimalValue()).isEqualByComparingTo("3750000000.000000");
@@ -49,7 +49,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         caso.documento().putObject("contextoCarbono").putObject("lucBrluc")
                 .set("taxa", objectMapper.valueToTree(medida("0", "tCO2/ha/ano")));
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "LUC_BRLUC");
         assertThat(snapshot.path("resultado").path("co2LucKgTalhaoAno").decimalValue()).isZero();
         var previa = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
@@ -62,7 +62,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
     void ausenciaDeTaxaPermanecePendenteSemContribuicaoZero() throws Exception {
         var caso = preparar();
         salvar(caso);
-        verificarLucPendente(caso, concluir(caso));
+        verificarLucPendente(caso, loteSalvo(caso));
     }
 
     @Test
@@ -71,7 +71,7 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         var luc = caso.documento().putObject("contextoCarbono").putObject("lucBrluc");
         luc.set("taxa", objectMapper.valueToTree(medida("1.25", "tCO2/ha/ano")));
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "LUC_BRLUC");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "LUC_BRLUC");
         assertThat(snapshot.at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500");
         var previa = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         var contribuicao = resultadoDoMotor(previa.path("contribuicoes"), "LUC_BRLUC");
@@ -97,12 +97,10 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
         caso.documento().putObject("contextoCarbono").putObject("lucBrluc")
                 .set("taxa", objectMapper.valueToTree(medida(valor, "tCO2/ha/ano")));
         salvar(caso);
-        verificarLucPendente(caso, concluir(caso));
+        verificarLucPendente(caso, loteSalvo(caso));
     }
 
-    private JsonNode concluir(Caso caso) throws Exception {
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+    private JsonNode loteSalvo(Caso caso) throws Exception {
         return getOk(caso.caminho() + "/resultados", caso.token()).get(0);
     }
 
@@ -116,20 +114,20 @@ class Issue28LucBrlucIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void retomaTaxaExternaEConcluiSemRatearOValorAnualPelosSeisMesesDoCiclo() throws Exception {
+    void retomaTaxaExternaECalculaSemRatearOValorAnualPelosSeisMesesDoCiclo() throws Exception {
         var caso = preparar();
         var luc = caso.documento().putObject("contextoCarbono").putObject("lucBrluc");
         luc.set("taxa", objectMapper.valueToTree(medida("1.25", "tCO2/ha/ano")));
         luc.put("fonteLuc", "Taxa sintética de regressão do contrato BRLUC")
                 .put("periodoBrluc", "2000-2020").put("produtoAgricola", "Milho")
                 .put("geografiaBrluc", "Mato Grosso, cenário de teste");
-        salvar(caso);
+        var comando = Map.of("documento", caso.documento(), "versaoEsperada", 1,
+                "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID());
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(salvo);
         var retomado = getOk(caso.caminho(), caso.token());
         assertThat(retomado.path("documento").path("contextoCarbono").path("lucBrluc")).isEqualTo(luc);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var primeira = postOk(caso.caminho() + "/conclusao", caso.token(), comando);
-        assertThat(postOk(caso.caminho() + "/conclusao", caso.token(), comando)).isEqualTo(primeira);
+        assertThat(retomado.path("estado").asText()).isEqualTo("CONCLUIDO");
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(historico).hasSize(1);
         var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "LUC_BRLUC");

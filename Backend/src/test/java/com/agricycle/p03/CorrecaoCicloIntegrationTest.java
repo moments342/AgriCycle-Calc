@@ -32,7 +32,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(requisitos.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(legado);
 
-        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
+        postOk(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of());
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "AMONIA").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "AMONIA").path("snapshotAtual").path("id"));
         assertThat(depois.path("motores")).noneMatch(m -> m.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
@@ -43,15 +43,13 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     void erroRecenteNaoRecuperaSucessoAntigoNosTotaisENemNoReuso() throws Exception {
         var caso = preparar();
         var sucesso = motor(getOk(caso.previa(), caso.token()), "AMONIA").path("snapshotAtual");
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         ObjectNode entrada = (ObjectNode) documento.at("/etapas/0/entradas/0");
         entrada.remove("mineral");
         entrada.put("produto", "Esterco incompatível").put("tipo", "FERTILIZANTE_ORGANICO");
         entrada.set("quantidade", objectMapper.valueToTree(medida("1", "t/ha")));
         entrada.set("esterco", objectMapper.valueToTree(Map.of("grupoAnimal", "CATTLE", "tipo", "PULLET_LITTER", "fatorSazonalPercentual", "100")));
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
-        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 2));
 
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         var previa = getOk(caso.previa(), caso.token());
@@ -65,13 +63,12 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(resultadoDoMotor(requisitos.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("COM_ERRO");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
 
-        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(6, 7));
+        postOk(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of());
         var repetido = motor(getOk(caso.previa(), caso.token()), "AMONIA");
-        assertThat(repetido.path("snapshotAtual").path("id")).isNotEqualTo(amonia.path("snapshotAtual").path("id"));
+        assertThat(repetido.path("snapshotAtual")).isEqualTo(amonia.path("snapshotAtual"));
         assertThat(repetido.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(repetido.path("ultimoSucessoConhecido")).isEqualTo(sucesso);
 
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(7));
         var reaberto = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         assertThat(resultadoDoMotor(reaberto.path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("COM_ERRO");
         assertThat(resultadoDoMotor(reaberto.path("calculos"), "N2O_AR").path("requisitos"))
@@ -107,7 +104,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) avaliacao.path("assinatura")).put("versaoAdaptador", "ciclo-carbono-anterior");
         banco.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = 'CARBON_UPTAKE'", avaliacao.toString(), lote);
         assertThat(motor(getOk(caso.previa(), caso.token()), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("DESATUALIZADO");
-        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
+        postOk(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of());
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "CARBON_UPTAKE").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "CARBON_UPTAKE").path("snapshotAtual").path("id"));
         assertThat(motor(depois, "AMONIA").path("snapshotAtual")).isEqualTo(motor(antes, "AMONIA").path("snapshotAtual"));
@@ -143,7 +140,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(postResponse(revisao + "/finalizacao", caso.token(), Map.of("versaoEsperada", prontidao.required("revisaoVersao").asLong(),
                 "versoesCiclos", prontidao.required("versoesCiclos"), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
 
-        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4));
+        postOk(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of());
         var depois = getOk(caso.previa(), caso.token());
         for (String nome : afetados) {
             assertThat(motor(depois, nome).path("situacao").asText()).as(nome).isEqualTo("ATUAL");
@@ -154,7 +151,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void rejeitaRecalculoSemMotorElegivel() throws Exception {
+    void sincronizacaoSemMudancaNaoCriaLote() throws Exception {
         var caso = preparar();
         // Avaliações de não aplicabilidade sem invocação são parte do estado persistente da revisão.
         var registros = banco.queryForList("select lote_id, motor, dados from avaliacoes_aplicabilidade");
@@ -166,7 +163,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
             }
         }
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        assertThat(postResponse(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4)).getStatusCode().value()).isEqualTo(409);
+        postOk(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of());
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
     }
 
@@ -176,21 +173,17 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var antes = getOk(caso.previa(), caso.token());
         var biomassa = motor(antes, "BIOMASSA_QUEIMADA").path("snapshotAtual");
         assertThat(biomassa.path("id").asText()).isNotBlank();
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         ((ObjectNode) documento.path("etapas").get(0).path("entradas").get(0).path("quantidade")).put("valor", "200");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
-        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 2));
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "BIOMASSA_QUEIMADA").path("snapshotAtual")).isEqualTo(biomassa);
         var composicao = motor(depois, "BIOMASSA_QUEIMADA").path("composicoesLegadas").path("D798");
         assertThat(composicao.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(composicao.path("componentes").get(0).path("snapshotId")).isEqualTo(motor(depois, "NO2").path("snapshotAtual").path("id"));
         assertThat(composicao).isNotEqualTo(biomassa.path("adaptacao").path("composicoesLegadas").path("D798"));
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(6));
         ((ObjectNode) documento.path("queima").path("consolidada").path("massaCombustivelKgHa")).put("valor", "2000");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 7));
-        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(8, 9));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 3));
         var finalizado = getOk(caso.previa(), caso.token());
         for (String independente : List.of("NO2", "NITRATE_LEACHING", "N2O_AR"))
             assertThat(motor(finalizado, independente).path("snapshotAtual")).as(independente).isEqualTo(motor(depois, independente).path("snapshotAtual"));
@@ -211,8 +204,8 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var comparacao = getOk(contexto, caso.token());
         assertThat(getOk(contexto, tokenAdmin()).path("comparacao")).isEqualTo(comparacao.path("comparacao"));
         assertThat(postResponse(contexto, caso.token(), adocao(comparacao)).getStatusCode().value()).isEqualTo(409);
-        assertThat(postResponse(caso.caminho() + "/recalculos", caso.token(), calculo(3, 4)).getStatusCode().value()).isEqualTo(409);
-        assertThat(postResponse(caso.caminho() + "/reabertura", caso.token(), comando(3)).getStatusCode().value()).isEqualTo(409);
+        assertThat(postResponse(caso.previa().replace("/previa", "/sincronizar-calculos"), caso.token(), Map.of()).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 2)).getStatusCode().value()).isEqualTo(409);
         assertThat(getOk(caso.previa(), caso.token())).isEqualTo(antes);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
     }
@@ -221,7 +214,6 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     void corrigirIrrigacaoPreservaAmoniaENo2ERefazDependentesDoNitrato(boolean pelosInsumos) throws Exception {
         var caso = preparar();
         var antes = getOk(caso.previa(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         if (pelosInsumos) {
             documento.withArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "IRRIGACAO",
@@ -231,8 +223,7 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         } else {
             ((ObjectNode) documento.at("/contextoAmbiental/irrigacaoMmAno")).put("valor", "100");
         }
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
-        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 2));
         var depois = getOk(caso.previa(), caso.token());
         for (String independente : List.of("AMONIA", "NO2", "CARBON_UPTAKE"))
             assertThat(motor(depois, independente).path("snapshotAtual")).as(independente).isEqualTo(motor(antes, independente).path("snapshotAtual"));
@@ -251,12 +242,6 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         String contexto = caso.previa().replace("/previa", "/atualizacoes-contexto");
         var comparacao = getOk(contexto, caso.token());
         postOk(contexto, caso.token(), adocao(comparacao));
-        var pendente = getOk(caso.previa(), caso.token());
-        assertThat(motor(pendente, "AMONIA").path("situacao").asText()).isEqualTo("ATUAL");
-        assertThat(motor(pendente, "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("DESATUALIZADO");
-        assertThat(motor(pendente, "N2O_AR").path("situacao").asText()).isEqualTo("DESATUALIZADO");
-        assertThat(pendente.path("contribuicoes")).noneSatisfy(c -> assertThat(c.path("motor").asText()).isEqualTo("CARBON_UPTAKE"));
-        postOk(caso.caminho() + "/recalculos", caso.token(), calculo(3, pendente.path("revisaoVersao").asLong()));
         var atual = getOk(caso.previa(), caso.token());
         assertThat(motor(atual, "AMONIA").path("snapshotAtual")).isEqualTo(motor(antes, "AMONIA").path("snapshotAtual"));
         assertThat(motor(atual, "CARBON_UPTAKE").path("snapshotAtual").path("id")).isNotEqualTo(motor(antes, "CARBON_UPTAKE").path("snapshotAtual").path("id"));
@@ -281,24 +266,16 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         var antes = getOk(caso.previa(), caso.token());
         var loteOriginal = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         var carbono = motor(antes, "CARBON_UPTAKE").path("snapshotAtual");
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
         var documento = caso.documento().deepCopy();
         ((ObjectNode) documento.path("etapas").get(0).path("entradas").get(0).path("quantidade")).put("valor", "200");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 4));
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(documento, 2));
 
         var afetados = List.of("AMONIA", "NO2", "NITRATE_LEACHING", "N2O_AR", "CO2_FOSSIL");
         var requisitos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
         for (String nome : afetados)
-            assertThat(resultadoDoMotor(requisitos, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("DESATUALIZADO");
-        // A dose também afeta a avaliação de metais, ainda pendente por falta dos dados de erosão.
-        assertThat(resultadoDoMotor(requisitos, "METAIS_PESADOS").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+            assertThat(resultadoDoMotor(requisitos, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("ATUAL");
+        assertThat(resultadoDoMotor(requisitos, "METAIS_PESADOS").path("situacaoResultado").asText()).isEqualTo("PENDENTE");
         assertThat(resultadoDoMotor(requisitos, "CARBON_UPTAKE").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        var emEdicao = getOk(caso.previa(), caso.token());
-        assertThat(emEdicao.path("contribuicoes")).isEmpty();
-        assertThat(emEdicao.path("subtotalValidado")).isEmpty();
-        assertThat(emEdicao.path("bloqueiosPublicacao")).anyMatch(b -> "MOTORES_DESATUALIZADOS".equals(b.asText()));
-
-        postOk(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6));
         var depois = getOk(caso.previa(), caso.token());
         assertThat(motor(depois, "CARBON_UPTAKE").path("snapshotAtual")).isEqualTo(carbono);
         for (String nome : afetados) {
@@ -330,18 +307,21 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     void recalculoTemRollbackIntegralERejeitaVersoesConcorrentes() throws Exception {
         var caso = preparar();
         var antes = getOk(caso.caminho() + "/resultados", caso.token());
-        assertThat(postResponse(caso.caminho() + "/recalculos", caso.token(), calculo(2, 4)).getStatusCode().value()).isEqualTo(409);
-        assertThat(postResponse(caso.caminho() + "/recalculos", tokenAdmin(), calculo(3, 4)).getStatusCode().value()).isEqualTo(403);
+        var documento = caso.documento().deepCopy();
+        ((ObjectNode) documento.at("/etapas/0/entradas/0/quantidade")).put("valor", "200");
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(documento, 1)).getStatusCode().value()).isEqualTo(409);
+        String sincronizar = caso.previa().replace("/previa", "/sincronizar-calculos");
+        assertThat(postResponse(sincronizar, tokenAdmin(), Map.of()).getStatusCode().value()).isEqualTo(403);
         var outro = tokenUsuario("outro-correcao-" + UUID.randomUUID() + "@agricycle.local");
-        assertThat(postResponse(caso.caminho() + "/recalculos", outro, calculo(3, 4)).getStatusCode().value()).isEqualTo(404);
-        var comando = calculo(3, 4);
+        assertThat(postResponse(sincronizar, outro, Map.of()).getStatusCode().value()).isEqualTo(404);
+        var comando = salvar(documento, 2);
         UUID cicloDaFixture = UUID.fromString(caso.caminho().substring(caso.caminho().lastIndexOf('/') + 1));
-        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_recalculo CHECK (acao <> 'RECALCULAR_CICLO' OR agregado_id <> '" + cicloDaFixture + "')");
-        try { assertThat(postResponse(caso.caminho() + "/recalculos", caso.token(), comando).getStatusCode().value()).isEqualTo(500); }
+        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_recalculo CHECK (acao <> 'CALCULO_AUTOMATICO' OR versao_posterior < 3 OR agregado_id <> '" + cicloDaFixture + "')");
+        try { assertThat(putResponse(caso.caminho() + "/documento", caso.token(), comando).getStatusCode().value()).isEqualTo(500); }
         finally { banco.execute("ALTER TABLE auditoria_trabalho DROP CONSTRAINT falha_recalculo"); }
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(antes);
-        assertThat(getOk(caso.caminho(), caso.token()).path("versao").asInt()).isEqualTo(3);
-        postOk(caso.caminho() + "/recalculos", caso.token(), comando);
+        assertThat(getOk(caso.caminho(), caso.token()).path("versao").asInt()).isEqualTo(2);
+        putOk(caso.caminho() + "/documento", caso.token(), comando);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(2);
     }
     @Test
@@ -353,11 +333,10 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         ambiente.put("tipoResiduoQueimado", "texto ainda não classificado");
         UUID id = UUID.fromString(caso.caminho().substring(caso.caminho().lastIndexOf('/') + 1));
         banco.update("update documentos_ciclo set schema_versao = 2, documento = ? where ciclo_id = ? and versao = 2", legado.toString(), id);
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
-        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando(4));
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando(2));
         assertThat(migrado.path("documento").path("queima").path("consolidada").path("areaQueimadaHa").path("valor").asText()).isEqualTo("-");
         assertThat(migrado.path("pendencias")).isNotEmpty();
-        assertThat(putOk(caso.caminho() + "/documento", caso.token(), salvar(migrado.path("documento"), 5)).path("versao").asInt()).isEqualTo(6);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), salvar(migrado.path("documento"), 3)).path("versao").asInt()).isEqualTo(4);
         assertThat(objectMapper.readTree(banco.queryForObject("select documento from documentos_ciclo where ciclo_id = ? and versao = 2", String.class, id))).isEqualTo(legado);
     }
 
@@ -371,19 +350,18 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) legado.path("contextoAmbiental")).put("tipoResiduoQueimado", "Maize residues");
         UUID id = UUID.fromString(caso.caminho().substring(caso.caminho().lastIndexOf('/') + 1));
         banco.update("update documentos_ciclo set schema_versao = 2, documento = ? where ciclo_id = ? and versao = 2", legado.toString(), id);
-        postOk(caso.caminho() + "/reabertura", caso.token(), comando(3));
-        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(legado, 4)).getStatusCode().value()).isEqualTo(409);
-        var comando = comando(4);
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(legado, 2)).getStatusCode().value()).isEqualTo(409);
+        var comando = comando(2);
         var migrado = postOk(caso.caminho() + "/migracao", caso.token(), comando);
         assertThat(migrado.path("documento").path("schemaVersao").asInt()).isEqualTo(11);
         assertThat(migrado.path("documento").path("etapas")).isEqualTo(legado.path("etapas"));
         assertThat(migrado.path("documento").path("queima").path("consolidada").path("areaQueimadaHa")).isEqualTo(legado.path("contextoAmbiental").path("areaQueimadaHa"));
         assertThat(migrado.path("documento").path("queima").path("consolidada").path("tipoResiduo").asText()).isEqualTo("MAIZE_RESIDUES");
         assertThat(migrado.path("pendencias")).anySatisfy(p -> assertThat(p.path("campo").asText()).contains("queima"));
-        assertThat(postResponse(caso.caminho() + "/conclusao", caso.token(), calculo(5, 6)).getStatusCode().value()).isEqualTo(422);
+        assertThat(migrado.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
-        assertThat(putOk(caso.caminho() + "/documento", caso.token(), salvar(migrado.path("documento"), 5)).path("versao").asInt()).isEqualTo(6);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), salvar(migrado.path("documento"), 3)).path("versao").asInt()).isEqualTo(4);
     }
     @Test
     void contextoExigeComparacaoAtualEPreservaSnapshotsNaAdocao() throws Exception {
@@ -412,37 +390,75 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
     void recalculoPreservaConcluidoESnapshotsIndependentesAtuais() throws Exception {
         var caso = preparar();
         var antes = getOk(caso.caminho() + "/resultados", caso.token());
-        var comando = calculo(3, 4);
-        var recalculado = postOk(caso.caminho() + "/recalculos", caso.token(), comando);
-        assertThat(recalculado.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
-        assertThat(postOk(caso.caminho() + "/recalculos", caso.token(), comando)).isEqualTo(recalculado);
-        var depois = getOk(caso.caminho() + "/resultados", caso.token());
-        assertThat(depois).hasSize(2);
-        assertThat(depois.get(0)).isEqualTo(antes.get(0));
-        assertThat(depois.get(1).path("snapshots")).isEmpty();
+        var documento = caso.documento().deepCopy();
+        documento.put("nome", "Outro nome");
+        var comando = salvar(documento, 2);
+        var recalculado = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(recalculado.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(recalculado);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(antes);
         var previa = getOk(caso.previa(), caso.token());
         assertThat(motor(previa, "AMONIA").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(motor(previa, "AMONIA").path("snapshotAtual").path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.450000");
         assertThat(previa.path("contribuicoes")).filteredOn(c -> "AMONIA".equals(c.path("motor").asText())).hasSize(1);
     }
     @Test
-    void reaberturaRetiraContribuicoesPreservaHistoricoEExigeVersao() throws Exception {
+    void edicaoIncompletaRetiraContribuicoesPreservaHistoricoEExigeVersao() throws Exception {
         var caso = preparar();
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(postResponse(caso.caminho() + "/descarte", caso.token(), comando(3)).getStatusCode().value()).isEqualTo(409);
-        var comando = comando(3);
-        var reaberto = postOk(caso.caminho() + "/reabertura", caso.token(), comando);
+        var incompleto = caso.documento().deepCopy();
+        ((ObjectNode) incompleto.at("/etapas/0/entradas/0/quantidade")).put("valor", "");
+        var comando = salvar(incompleto, 2);
+        var reaberto = putOk(caso.caminho() + "/documento", caso.token(), comando);
         assertThat(reaberto.path("estado").asText()).isEqualTo("RASCUNHO");
-        assertThat(postOk(caso.caminho() + "/reabertura", caso.token(), comando)).isEqualTo(reaberto);
-        assertThat(postResponse(caso.caminho() + "/reabertura", caso.token(), comando(3)).getStatusCode().value()).isEqualTo(409);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(reaberto);
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 2)).getStatusCode().value()).isEqualTo(409);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
         var previa = getOk(caso.previa(), caso.token());
         assertThat(previa.path("contribuicoes")).isEmpty();
         assertThat(motor(previa, "AMONIA").path("situacao").asText()).isEqualTo("DESATUALIZADO");
         assertThat(previa.path("historicoResultadosExcluidos")).isNotEmpty();
-        var descartado = postOk(caso.caminho() + "/descarte", caso.token(), comando(4));
+        var descartado = postOk(caso.caminho() + "/descarte", caso.token(), comando(3));
         assertThat(descartado.path("estado").asText()).isEqualTo("DESCARTADO");
-        assertThat(postOk(caso.caminho() + "/restauracao", caso.token(), comando(5)).path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(postOk(caso.caminho() + "/restauracao", caso.token(), comando(4)).path("estado").asText()).isEqualTo("RASCUNHO");
+        var restaurado = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 5));
+        assertThat(restaurado.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+        assertThat(getOk(caso.previa(), caso.token()).path("contribuicoes")).isNotEmpty();
+    }
+
+    @Test
+    void restauraApenasDescartadosEReutilizaResultadoAtual() throws Exception {
+        var caso = preparar();
+        var antes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(postResponse(caso.caminho() + "/restauracao", caso.token(), comando(2)).getStatusCode().value()).isEqualTo(409);
+        var descartado = postOk(caso.caminho() + "/descarte", caso.token(), comando(2));
+        assertThat(descartado.path("estado").asText()).isEqualTo("DESCARTADO");
+        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 3)).getStatusCode().value()).isEqualTo(409);
+        assertThat(getOk(caso.previa(), caso.token()).path("contribuicoes")).isEmpty();
+        var restaurado = postOk(caso.caminho() + "/restauracao", caso.token(), comando(3));
+        assertThat(restaurado.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk(caso.previa(), caso.token()).path("contribuicoes")).isNotEmpty();
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(antes);
+    }
+
+    @Test
+    void sincronizaRascunhoValidoLegadoUmaVezSemFinalizar() throws Exception {
+        var caso = preparar();
+        var id = UUID.fromString(getOk(caso.caminho(), caso.token()).path("id").asText());
+        var documento = caso.documento().deepCopy();
+        ((ObjectNode) documento.at("/etapas/0/entradas/0/quantidade")).put("valor", "200");
+        // Representa um rascunho válido que, no fluxo antigo, aguardava confirmação manual.
+        banco.update("update ciclos set estado = 'RASCUNHO' where id = ?", id);
+        banco.update("update documentos_ciclo set documento = ? where ciclo_id = ? and versao = 2", documento.toString(), id);
+        String sincronizar = caso.previa().replace("/previa", "/sincronizar-calculos");
+        var versao = postOk(sincronizar, caso.token(), Map.of());
+        assertThat(versao.asLong()).isEqualTo(4);
+        assertThat(postOk(sincronizar, caso.token(), Map.of())).isEqualTo(versao);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(2);
+        assertThat(motor(getOk(caso.previa(), caso.token()), "AMONIA").at("/snapshotAtual/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.9");
+        assertThat(getOk(caso.previa().replace("/previa", ""), caso.token()).path("estado").asText()).isEqualTo("RASCUNHO");
     }
 
     private Caso preparar() throws Exception { return preparar(false); }
@@ -481,13 +497,11 @@ class CorrecaoCicloIntegrationTest extends IntegrationTestSupport {
                             "massaCombustivelKgHa", medida("1000", "kg/ha"), "tipoResiduo", "MAIZE_RESIDUES", "categoriaFatorEmissao", "AGRICULTURAL_RESIDUES", "fonte", "Caderno de campo"))));
         }
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, calculo(2, 3));
         return new Caso(token, caminho, "/api/trabalho/revisoes/" + revisao + "/previa", inventario, documento);
     }
     private JsonNode motor(JsonNode previa, String motor) { for (var m : previa.path("motores")) if (motor.equals(m.path("motor").asText())) return m; throw new AssertionError(motor); }
     private Map<String, Object> medida(String valor, String unidade) { return Map.of("valor", valor, "unidade", unidade, "escala", 6); }
     private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
-    private Map<String, Object> calculo(long versao, long revisao) { return Map.of("versaoEsperada", versao, "revisaoVersaoEsperada", revisao, "chaveIdempotente", UUID.randomUUID()); }
     private Map<String, Object> salvar(JsonNode documento, long versao) { return Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private record Caso(String token, String caminho, String previa, JsonNode inventario, ObjectNode documento) { }
 }

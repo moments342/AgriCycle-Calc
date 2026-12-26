@@ -9,22 +9,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
     @Test
     void qualidadeLegadaPermaneceCompativelSemExigirCompletudeNoMvp() throws Exception {
-        var f = preparar(); var ciclo = concluir(f);
+        var f = preparar(); var ciclo = salvarCicloCompleto(f);
         var previa = getOk(f.path + "/previa", f.token);
         var resultados = getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token);
         String fluxo = previa.path("contribuicoes").get(0).path("id").asText();
         var qualidade = objectMapper.valueToTree(Map.of("confiabilidade", 1, "completude", 2, "diferencaTemporal", 3,
                 "diferencaGeografica", 4, "diferencaTecnologica", 5, "comentario", "Conferido na safra", "tipoDado", "Calculado",
                 "incertezaTipo", "Não quantificada", "incertezaParametros", "Sem estimativa disponível"));
-        var salvo = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
+        var salvo = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
         assertThat(salvo.path("pendencias")).noneMatch(p -> fluxo.equals(p.path("contribuicaoId").asText()));
         assertThat(salvo.at("/qualidades/0/dados/fonte").isMissingNode()).isTrue();
         ((ObjectNode) qualidade).put("fonte", "Fonte do fluxo anterior");
-        var antigo = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
+        var antigo = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
         assertThat(antigo.at("/qualidades/0/dados/fonte").asText()).isEqualTo("Fonte do fluxo anterior");
         ((ObjectNode) qualidade).remove("fonte");
         ((ObjectNode) qualidade).put("comentario", "Avaliação revista sem reenviar fonte");
-        var comando = Map.of("versaoEsperada", 6, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade);
+        var comando = Map.of("versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade);
         var atualizado = putOk(f.path + "/qualidade/" + fluxo, f.token, comando);
         assertThat(atualizado.at("/qualidades/0/dados/fonte").asText()).isEqualTo("Fonte do fluxo anterior");
         assertThat(atualizado.at("/qualidades/0/dados/comentario").asText()).isEqualTo("Avaliação revista sem reenviar fonte");
@@ -32,9 +32,9 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
         assertThat(putOk(f.path + "/qualidade/" + fluxo, f.token, comando)).isEqualTo(atualizado);
         assertThat(getOk(f.path + "/preparacao-entrega", f.token)).isEqualTo(atualizado);
         for (Object nota : List.of(0, 6, 1.5)) assertThat(putResponse(f.path + "/qualidade/" + fluxo, f.token,
-                Map.of("versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID(), "dados", Map.of("completude", nota))).getStatusCode().value()).isEqualTo(422);
+                Map.of("versaoEsperada", 6, "chaveIdempotente", UUID.randomUUID(), "dados", Map.of("completude", nota))).getStatusCode().value()).isEqualTo(422);
         ((ObjectNode) qualidade).put("incertezaParametros", "");
-        var incompleto = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
+        var incompleto = putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 6, "chaveIdempotente", UUID.randomUUID(), "dados", qualidade));
         assertThat(incompleto.path("pendencias")).noneMatch(p -> "qualidade".equals(p.path("grupo").asText()));
         assertThat(getOk(f.path + "/previa", f.token).path("subtotalValidado")).isEqualTo(previa.path("subtotalValidado"));
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(resultados);
@@ -42,15 +42,15 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void finalizaComPreparacaoIncompletaECopiaMetadadosAntigosSemCopiarQualidadeOuResultados() throws Exception {
-        var f = preparar(); var ciclo = concluir(f);
+        var f = preparar(); var ciclo = salvarCicloCompleto(f);
         var resultados = getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token);
         var dados = objectMapper.valueToTree(Map.of("metadados", Map.of("identificacao", "Safra original", "fonte", "Caderno preservado", "referencias", "Bibliografia preservada")));
-        salvar(f, 4, dados);
+        salvar(f, 3, dados);
         var ativa = objectMapper.valueToTree(Map.of("metadados", Map.of("identificacao", "Safra pronta")));
-        var salvo = salvar(f, 5, ativa);
+        var salvo = salvar(f, 4, ativa);
         var previa = getOk(f.path + "/previa", f.token);
         String fluxo = previa.path("contribuicoes").get(0).path("id").asText();
-        putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 6, "chaveIdempotente", UUID.randomUUID(), "dados", Map.of("fonte", "Fonte histórica do fluxo", "confiabilidade", 1)));
+        putOk(f.path + "/qualidade/" + fluxo, f.token, Map.of("versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID(), "dados", Map.of("fonte", "Fonte histórica do fluxo", "confiabilidade", 1)));
         var pronta = getOk(f.path + "/prontidao", f.token);
         assertThat(pronta.path("checklist")).hasSize(7).extracting(p -> p.path("codigo").asText()).containsExactly(
                 "SEM_CICLOS_ATIVOS", "CICLOS_EM_RASCUNHO", "DADOS_AGRICOLAS_PENDENTES", "MOTORES_NAO_ATUAIS",
@@ -68,22 +68,24 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
         assertThat(oficial.at("/preparacaoEntrega/dados/metadados")).isEqualTo(salvo.at("/dados/metadados"));
         assertThat(oficial.at("/preparacaoEntrega/qualidades/0/dados/fonte").asText()).isEqualTo("Fonte histórica do fluxo");
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(resultados);
-        assertThat(putResponse(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 8, "chaveIdempotente", UUID.randomUUID(), "dados", ativa)).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(f.path + "/preparacao-entrega", f.token, Map.of("versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID(), "dados", ativa)).getStatusCode().value()).isEqualTo(409);
         String inventario = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
         var corrigida = postOk(inventario + "/revisoes", f.token, Map.of("versaoEsperada", 2, "origemRevisaoId", f.inventario.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
         String copiaPath = "/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText();
         var copia = getOk(copiaPath + "/preparacao-entrega", f.token);
         assertThat(copia.path("dados")).isEqualTo(oficial.at("/preparacaoEntrega/dados"));
         assertThat(copia.path("qualidades")).isEmpty();
-        assertThat(getOk(copiaPath + "/previa", f.token).path("contribuicoes")).isEmpty();
+        assertThat(getOk(copiaPath + "/previa", f.token).path("contribuicoes")).isNotEmpty();
         var ciclos = getOk(copiaPath + "/ciclos", f.token).path("ciclos");
         assertThat(ciclos).hasSize(1);
-        assertThat(getOk("/api/trabalho/ciclos/" + ciclos.get(0).path("id").asText() + "/resultados", f.token)).isEmpty();
+        var resultadosCopiados = getOk("/api/trabalho/ciclos/" + ciclos.get(0).path("id").asText() + "/resultados", f.token);
+        assertThat(resultadosCopiados).hasSize(1);
+        assertThat(resultadosCopiados.get(0).path("id")).isNotEqualTo(resultados.get(0).path("id"));
         assertThat(getOk(inventario + "/resultado-oficial", f.token)).isEqualTo(oficial);
         assertThat(getOk(f.path + "/resultado-finalizado", f.token)).isEqualTo(oficial);
         var consulta = getOk(copiaPath + "/prontidao", f.token);
-        assertThat(consulta.path("pronta").asBoolean()).isFalse();
-        assertThat(consulta.path("bloqueios")).anyMatch(b -> "SEM_CONTRIBUICOES_NUMERICAS".equals(b.path("codigo").asText()));
+        assertThat(consulta.path("pronta").asBoolean()).isTrue();
+        assertThat(consulta.path("bloqueios")).isEmpty();
     }
 
     @Test
@@ -160,7 +162,7 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
     }
     private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private ObjectNode medida(String valor, String unidade) { return objectMapper.createObjectNode().put("valor", valor).put("unidade", unidade).put("escala", 6); }
-    private JsonNode concluir(Fixture f) throws Exception {
+    private JsonNode salvarCicloCompleto(Fixture f) throws Exception {
         var ciclo = postOk(f.path + "/ciclos", f.token, comando(1));
         var doc = (ObjectNode) ciclo.path("documento").deepCopy();
         doc.put("nome", "Milho anual").put("culturaCodigo", "maize").put("dataInicial", "2026-01-01").put("dataFinal", "2026-12-31");
@@ -191,9 +193,8 @@ class Issue65PreparacaoEntregaIntegrationTest extends IntegrationTestSupport {
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
         assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);
-        var concluido = postResponse(path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.getStatusCode().value()).as(concluido.getBody()).isEqualTo(200);
-        return body(concluido).path("ciclo");
+        assertThat(body(salvo).path("estado").asText()).isEqualTo("CONCLUIDO");
+        return body(salvo);
     }
     private JsonNode teores(String unidade, String valor) { return objectMapper.valueToTree(Map.of("unidade", unidade, "fonte", "Valores sintéticos declarados para teste", "valores", Map.of("cd", valor, "cu", valor, "pb", valor, "cr", valor, "hg", valor, "as", valor))); }
     private Fixture preparar() throws Exception {

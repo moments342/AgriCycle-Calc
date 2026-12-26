@@ -44,7 +44,6 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         var item = entrada("FERTILIZANTE_MINERAL".equals(tipo) ? "Urea" : caso, tipo, quantidade, unidade, detalhe, campos);
         adicionarEtapa(documento, item);
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         var snapshot = resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual");
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo(esperado);
@@ -70,7 +69,7 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void protegeConclusaoContraOutroResponsavelAdministradorEVersaoConcorrente() throws Exception {
+    void protegeCalculoAutomaticoContraOutroResponsavelAdministradorEVersaoConcorrente() throws Exception {
         String token = tokenUsuario("conclusao-protegida@agricycle.local"), outro = tokenUsuario("conclusao-outro@agricycle.local"), admin = tokenAdmin();
         JsonNode inventario = inventario(token, "Conclusão protegida");
         String revisao = inventario.path("revisao").path("id").asText();
@@ -78,19 +77,19 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = documento(ciclo, inventario);
         adicionarEtapa(documento, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        assertThat(postResponse(caminho + "/conclusao", outro, conclusao(2, 3)).getStatusCode().value()).isEqualTo(404);
-        assertThat(postResponse(caminho + "/conclusao", admin, conclusao(2, 3)).getStatusCode().value()).isEqualTo(403);
+        var comando = salvar(documento, 1);
+        assertThat(putResponse(caminho + "/documento", outro, comando).getStatusCode().value()).isEqualTo(404);
+        assertThat(putResponse(caminho + "/documento", admin, comando).getStatusCode().value()).isEqualTo(403);
         assertThat(getResponse(caminho + "/resultados", outro).getStatusCode().value()).isEqualTo(404);
         assertThat(getResponse("/api/trabalho/revisoes/" + revisao + "/previa", outro).getStatusCode().value()).isEqualTo(404);
-        assertThat(postResponse(caminho + "/conclusao", token, conclusao(1, 3)).getStatusCode().value()).isEqualTo(409);
-        assertThat(postResponse(caminho + "/conclusao", token, conclusao(2, 2)).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(caminho + "/documento", token, salvar(documento, 2)).getStatusCode().value()).isEqualTo(409);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
-        var comando = conclusao(2, 3);
-        postOk(caminho + "/conclusao", token, comando);
-        var modificado = new java.util.HashMap<>(comando); modificado.put("versaoEsperada", 3);
-        assertThat(postResponse(caminho + "/conclusao", token, modificado).getStatusCode().value()).isEqualTo(409);
-        assertThat(putResponse(caminho + "/documento", token, salvar(documento, 3)).getStatusCode().value()).isEqualTo(409);
+        var salvo = putOk(caminho + "/documento", token, comando);
+        assertThat(putOk(caminho + "/documento", token, comando)).isEqualTo(salvo);
+        var modificado = new java.util.HashMap<>(comando); modificado.put("versaoEsperada", 2);
+        assertThat(putResponse(caminho + "/documento", token, modificado).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(caminho + "/documento", token, salvar(documento, 1)).getStatusCode().value()).isEqualTo(409);
+        assertThat(putOk(caminho + "/documento", token, salvar(documento, 2)).path("versao").asInt()).isEqualTo(3);
         assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
     }
 
@@ -103,29 +102,28 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         ObjectNode documento = documento(ciclo, inventario);
         adicionarEtapa(documento, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
-        putOk(caminho + "/documento", token, salvar(documento, 1));
         // Falha real na borda do banco, compatível com H2 e PostgreSQL e restrita a este Ciclo.
         UUID cicloId = UUID.fromString(ciclo.path("id").asText());
-        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_conclusao CHECK (acao <> 'CONCLUIR_CICLO' OR agregado_id <> CAST('" + cicloId + "' AS UUID))");
-        var comando = conclusao(2, 3);
+        banco.execute("ALTER TABLE auditoria_trabalho ADD CONSTRAINT falha_conclusao CHECK (acao <> 'CALCULO_AUTOMATICO' OR agregado_id <> CAST('" + cicloId + "' AS UUID))");
+        var comando = salvar(documento, 1);
         try {
-            assertThat(postResponse(caminho + "/conclusao", token, comando).getStatusCode().value()).isEqualTo(500);
+            assertThat(putResponse(caminho + "/documento", token, comando).getStatusCode().value()).isEqualTo(500);
         } finally {
             banco.execute("ALTER TABLE auditoria_trabalho DROP CONSTRAINT falha_conclusao");
         }
         assertThat(getOk(caminho, token).path("estado").asText()).isEqualTo("RASCUNHO");
-        assertThat(getOk(caminho, token).path("versao").asInt()).isEqualTo(2);
+        assertThat(getOk(caminho, token).path("versao").asInt()).isEqualTo(1);
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
         assertThat(getOk("/api/trabalho/revisoes/" + revisao + "/previa", token).path("contribuicoes")).isEmpty();
-        var resposta = postOk(caminho + "/conclusao", token, comando);
-        assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(resposta);
+        var resposta = putOk(caminho + "/documento", token, comando);
+        assertThat(putOk(caminho + "/documento", token, comando)).isEqualTo(resposta);
         assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
         assertThat(getOk("/api/trabalho/projetos/" + inventario.path("projetoId").asText() + "/auditoria", token))
-                .filteredOn(a -> a.path("acao").asText().equals("CONCLUIR_CICLO")).hasSize(1);
+                .filteredOn(a -> a.path("acao").asText().equals("CALCULO_AUTOMATICO")).hasSize(1);
     }
 
     @Test
-    void rejeitaConclusaoSemContribuicaoCalculavelSemCriarSnapshot() throws Exception {
+    void salvaSemContribuicaoCalculavelSemInventarSnapshot() throws Exception {
         String token = tokenUsuario("conclusao-sem-motor@agricycle.local");
         JsonNode inventario = inventario(token, "Capacidade ainda não integrada");
         String revisao = inventario.path("revisao").path("id").asText();
@@ -138,9 +136,8 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         var erosao = documento.putObject("erosao").put("modo", "CONSOLIDADA"); erosao.putArray("recortes");
         erosao.putObject("consolidada").set("soloErodidoMedidoKgHaAno", objectMapper.valueToTree(medida("", "kg solo/ha/ano")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        assertThat(postResponse(caminho + "/conclusao", token, conclusao(2, 3)).getStatusCode().value()).isEqualTo(422);
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
-        assertThat(getOk(caminho, token).path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(caminho + "/resultados", token)).allSatisfy(l -> assertThat(l.path("snapshots")).isEmpty());
+        assertThat(getOk("/api/trabalho/revisoes/" + revisao + "/prontidao", token).path("pronta").asBoolean()).isFalse();
         var previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         assertThat(previa.path("contribuicoes")).isEmpty();
         assertThat(previa.path("motores")).filteredOn(m -> "AMONIA".equals(m.path("motor").asText())).hasSize(1);
@@ -159,11 +156,10 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = documento(ciclo, inventario);
         var item = entrada("Esterco incompatível", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco", Map.of("grupoAnimal", "CATTLE", "tipo", "PULLET_LITTER", "fatorSazonalPercentual", "100"));
         adicionarEtapa(documento, item);
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        var comando = conclusao(2, 3);
-        var resposta = postOk(caminho + "/conclusao", token, comando);
-        assertThat(resposta.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
-        assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(resposta);
+        var comando = salvar(documento, 1);
+        var resposta = putOk(caminho + "/documento", token, comando);
+        assertThat(resposta.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(putOk(caminho + "/documento", token, comando)).isEqualTo(resposta);
         var historico = getOk(caminho + "/resultados", token);
         assertThat(historico).hasSize(1);
         assertThat(historico.get(0).path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
@@ -205,7 +201,6 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         postResponse("/api/autenticacao/sair", token, Map.of());
         token = entrar("conclusao-combinada@agricycle.local", "SenhaFinalP03!").path("token").asText();
         assertThat(getOk(caminho, token).path("documento")).isEqualTo(documento);
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         JsonNode snapshot = resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual");
         var componentes = snapshot.path("resultado").path("componentes");
@@ -242,7 +237,6 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
         var documento = documento(ciclo, inventario);
         adicionarEtapa(documento, entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("5.383696842944581");
         assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).startsWith("REGIONAL:");
@@ -260,11 +254,11 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
                 "nome", "Adubação", "declaracao", "INFORMADO", "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()),
                 "entradas", List.of(Map.of("id", UUID.randomUUID(), "produto", "Urea", "tipo", "FERTILIZANTE_MINERAL",
                         "declaracao", "INFORMADO", "quantidade", medida("100", "kg/ha"), "mineral", Map.of("grupo", "UREA"))))));
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
-        JsonNode conclusao = postOk(caminho + "/conclusao", token, conclusao(2, 3));
-        assertThat(conclusao.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
-        assertThat(conclusao.path("lote").path("versoesCatalogos").path("fertilizantes")).isEqualTo(inventario.path("revisao").path("contexto").path("catalogos").path("fertilizantes").path("versao"));
+        JsonNode salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
+        var lotes = getOk(caminho + "/resultados", token);
+        assertThat(lotes).hasSize(1);
+        assertThat(lotes.get(0).path("versoesCatalogos").path("fertilizantes")).isEqualTo(inventario.path("revisao").path("contexto").path("catalogos").path("fertilizantes").path("versao"));
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisao + "/previa", token);
         assertThat(previa.path("contribuicoes")).filteredOn(c -> "AMONIA".equals(c.path("motor").asText())).hasSize(1);
         JsonNode fluxo = resultadoDoMotor(previa.path("contribuicoes"), "AMONIA");
@@ -295,7 +289,6 @@ class ConclusaoCicloIntegrationTest extends IntegrationTestSupport {
     }
     private Map<String, Object> medida(String valor, String unidade) { return Map.of("valor", valor, "unidade", unidade, "escala", 6); }
     private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
-    private Map<String, Object> conclusao(long ciclo, long revisao) { return Map.of("versaoEsperada", ciclo, "revisaoVersaoEsperada", revisao, "chaveIdempotente", UUID.randomUUID()); }
     private Map<String, Object> salvar(JsonNode documento, long versao) { return Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private JsonNode inventario(String token, String nome) throws Exception {
         return inventario(token, nome, true);

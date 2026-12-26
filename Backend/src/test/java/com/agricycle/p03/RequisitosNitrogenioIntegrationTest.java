@@ -10,7 +10,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
     private static final Set<String> MOTORES_NITROGENIO = Set.of("AMONIA", "NITRATE_LEACHING", "NO2", "N2O_AR");
 
     @Test
-    void dadosCompletosAguardamExecucaoDosFornecedoresSemPedirNh3OuNo3() throws Exception {
+    void dadosCompletosUsamResultadosDosFornecedoresSemPedirNh3OuNo3() throws Exception {
         String token = tokenUsuario("req-nitro-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
         var ciclo = ciclo(token, inventario);
@@ -22,19 +22,18 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
             var calculo = resultadoDoMotor(consulta.path("calculos"), motor);
             assertThat(calculo.path("cobertura").asText()).as(motor).isEqualTo("DISPONIVEL");
             assertThat(calculo.path("situacaoDados").asText()).as(calculo.toPrettyString()).isEqualTo("SUFICIENTES");
-            assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
+            assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("ATUAL");
         }
         var n2o = resultadoDoMotor(consulta.path("calculos"), "N2O_AR");
         assertThat(n2o.path("dependencias")).extracting(JsonNode::asText).containsExactly("AMONIA", "NITRATE_LEACHING");
         assertThat(n2o.path("requisitos")).filteredOn(r -> "RESULTADO_DERIVADO".equals(r.path("codigo").asText()))
             .hasSize(2).allSatisfy(r -> {
-                assertThat(r.path("situacao").asText()).isEqualTo("A_EXECUTAR");
+                assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
                 assertThat(r.path("origem").path("tipo").asText()).isEqualTo("DERIVADA");
             });
         assertThat(getOk(caminho, token)).isEqualTo(antes);
         assertThat(getOk("/api/trabalho/revisoes/" + ciclo.path("revisaoId").asText(), token)).isEqualTo(revisaoAntes);
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
         var snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "NO2").path("resultado").path("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("5.487066");
         assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").path("resultado").path("nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
@@ -82,13 +81,13 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
         putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
         var consulta = getOk(caminho + "/requisitos-calculo", token);
         assertThat(resultadoDoMotor(consulta.path("calculos"), "NITRATE_LEACHING").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho + "/resultados", token);
-        assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "NITRATE_LEACHING").hasNonNull("resultado")).isTrue();
-        var nh3 = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA").at("/resultado/componentes/manureKgNh3Ha");
+        assertThat(historico).hasSize(2);
+        assertThat(resultadoDoMotor(historico.get(1).path("snapshots"), "NITRATE_LEACHING").hasNonNull("resultado")).isTrue();
+        var nh3 = resultadoDoMotor(historico.get(1).path("snapshots"), "AMONIA").at("/resultado/componentes/manureKgNh3Ha");
         assertThat(nh3.isNumber()).isTrue();
         assertThat(nh3.decimalValue()).isEqualByComparingTo("0");
-        assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "NO2").at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue())
+        assertThat(resultadoDoMotor(historico.get(1).path("snapshots"), "NO2").at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue())
                 .isEqualByComparingTo("65.6"); // 20 do chorume e 45,6 da vinhaça já presente no Ciclo.
     }
 
@@ -158,7 +157,7 @@ class RequisitosNitrogenioIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("situacao").asText()).isEqualTo("FORNECEDOR_SEM_ESCOPO");
             assertThat(r.at("/destino/talhaoId")).isEqualTo(recorte.path("talhaoId"));
         });
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(2);
     }
 
     @Test

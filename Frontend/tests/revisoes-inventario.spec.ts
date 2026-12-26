@@ -54,11 +54,6 @@ async function prepararCiclo(request: APIRequestContext, token: string, revisaoI
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
   return salvo.json();
 }
-async function concluir(request: APIRequestContext, token: string, revisaoId: string) {
-  const ciclo = await prepararCiclo(request, token, revisaoId);
-  return post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: 3, chaveIdempotente: randomUUID() }, token);
-}
-
 const botao = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 async function abrirDose(page: Page) {
   await botao(page, "Retomar preenchimento do Ciclo 1").click();
@@ -83,7 +78,7 @@ async function baixarArquivos(page: Page, revisao: number) {
 test("corrige a dose em nova revisão e preserva as entregas após alteração cadastral", { tag: "@integridade" }, async ({ page, request }) => {
   test.setTimeout(120_000);
   const f = await preparar(request);
-  await concluir(request, f.token, f.inventario.revisao.id);
+  await prepararCiclo(request, f.token, f.inventario.revisao.id);
   await entrar(page, f.email);
   const oficial = () => get(request, `/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`, f.token);
   async function finalizarEExportar(amonia: string) {
@@ -116,9 +111,8 @@ test("corrige a dose em nova revisão e preserva as entregas após alteração c
   await expect(dose).toHaveValue("100,00");
   await dose.fill("200");
   await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
-  await botao(page, "Revisão e conclusão").click();
-  await botao(page, "Concluir Ciclo").click();
-  await botao(page, "Confirmar conclusão").click();
+  await botao(page, "Revisão do Ciclo").click();
+  await botao(page, "Ver resultados").click();
   await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
   expect(await oficial()).toEqual(original);
   await botao(page, "Voltar aos Ciclos").click();
@@ -214,13 +208,14 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
   expect(envios[1]).toEqual(envios[0]);
   expect((await ler()).versao).toBe(gravado.versao);
 
-  await botao(outra, "Revisão e conclusão").click();
-  await botao(outra, "Concluir Ciclo").click();
-  await botao(outra, "Confirmar conclusão").click();
-  await expect(outra.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  // Um ciclo com resultados continua editável até ser descartado ou o inventário ser finalizado.
+  await botao(outra, "Voltar aos Ciclos").click();
+  await botao(outra, "Descartar Ciclo 1").click();
+  await botao(outra, "Confirmar descarte").click();
+  await expect(botao(outra, "Restaurar Ciclo 1")).toBeVisible();
   await local.fill("250");
   await botao(page, "Comparar com o servidor").click();
-  await expect(page.getByText(/O Ciclo foi concluído e agora só permite consulta/)).toBeVisible();
+  await expect(page.getByText(/A versão do Ciclo no servidor agora só permite consulta/)).toBeVisible();
   await expect(local).toHaveValue("250,00");
   await expect(botao(page, "Usar meus campos após comparação")).toHaveCount(0);
   await botao(page, "Descartar meus campos e consultar os dados do servidor").click();
@@ -230,9 +225,10 @@ test("recupera recibo perdido sem ocultar a alteração feita em outra aba", { t
 
 test("a visão geral mantém os ciclos visíveis se a conferência falhar e permite tentar de novo", async ({ page, request }) => {
   const f = await preparar(request);
-  await concluir(request, f.token, f.inventario.revisao.id);
+  await prepararCiclo(request, f.token, f.inventario.revisao.id);
   await entrar(page, f.email);
-  await expect(botao(page, "Reabrir Ciclo 1")).toBeVisible();
+  await expect(botao(page, "Descartar Ciclo 1")).toBeVisible();
+  await expect(botao(page, "Reabrir Ciclo 1")).toHaveCount(0);
   await page.route("**/prontidao", route => route.abort());
   await botao(page, "Visão geral").click();
   await expect(page.getByRole("alert")).toContainText("Não foi possível conferir as pendências");
@@ -245,21 +241,21 @@ test("a visão geral mantém os ciclos visíveis se a conferência falhar e perm
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 });
 
-test("a visão geral oferece a finalização quando todos os ciclos ativos estão concluídos", async ({ page, request }, info) => {
+test("a visão geral oferece a finalização quando todos os ciclos ativos têm dados válidos", async ({ page, request }, info) => {
   const f = await preparar(request);
-  await concluir(request, f.token, f.inventario.revisao.id);
-  await post(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}/ciclos`, { versaoEsperada: 4, chaveIdempotente: randomUUID() }, f.token);
+  await prepararCiclo(request, f.token, f.inventario.revisao.id);
+  await post(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}/ciclos`, { versaoEsperada: (await get(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}`, f.token)).versao, chaveIdempotente: randomUUID() }, f.token);
   await entrar(page, f.email);
   await botao(page, "Visão geral").click();
   const finalizar = botao(page, "Finalizar inventário");
-  const orientacao = page.getByText("Falta concluir 1 ciclo", { exact: true });
+  const orientacao = page.getByText("1 ciclo em preenchimento", { exact: true });
   await expect(orientacao).toBeVisible();
-  const progresso = page.getByRole("progressbar", { name: "Ciclos ativos concluídos" });
+  const progresso = page.getByRole("progressbar", { name: "Ciclos ativos com dados preenchidos" });
   await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 2 ciclos ativos");
   await expect(botao(page, "Descartar Ciclo 2")).toHaveCount(0);
   await expect(finalizar).toHaveCount(0);
   await page.getByText(/pendências? para finalizar/).click();
-  await expect(page.getByText("Concluir os ciclos em preenchimento.")).toBeVisible();
+  await expect(page.getByText("Complete os dados dos ciclos em preenchimento.")).toBeVisible();
   await page.screenshot({ path: info.outputPath("pendencias.png"), fullPage: true });
   await botao(page, "Ver ciclos produtivos").click();
   await expect(progresso).toHaveCount(0);
@@ -268,7 +264,7 @@ test("a visão geral oferece a finalização quando todos os ciclos ativos estã
   await expect(botao(page, "Restaurar Ciclo 2")).toBeVisible();
   await botao(page, "Visão geral").click();
   await expect(progresso).toHaveAttribute("aria-valuetext", "1 de 1 ciclo ativo");
-  await expect(page.getByText("Todos os ciclos ativos foram concluídos")).toBeVisible();
+  await expect(page.getByText("Todos os ciclos ativos têm os dados preenchidos")).toBeVisible();
   await expect(orientacao).toHaveCount(0);
   await expect(botao(page, "Ver prévia")).toBeVisible();
   await expect(finalizar).toBeVisible();
@@ -281,13 +277,19 @@ test("a visão geral oferece a finalização quando todos os ciclos ativos estã
   await botao(page, "Visão geral").click();
   await expect(botao(page, "Consultar resultado finalizado")).toBeVisible();
   await expect(finalizar).toHaveCount(0);
+  await botao(page, "Ciclos produtivos").click();
+  await expect(botao(page, "Retomar preenchimento do Ciclo 1")).toHaveCount(0);
+  await botao(page, "Consultar Ciclo 1").click();
+  await expect(page.getByText("Somente leitura", { exact: true }).first()).toBeVisible();
+  await botao(page, "Perfil produtivo").click();
+  await expect(page.getByLabel("Área do Ciclo", { exact: true })).toBeDisabled();
 });
 
 test("finaliza, preserva resultado oficial e retoma correção independente", async ({ page, request }, info) => {
-  const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
+  const f = await preparar(request); await prepararCiclo(request, f.token, f.inventario.revisao.id);
   const caminhoPreparacao = `/api/trabalho/revisoes/${f.inventario.revisao.id}/preparacao-entrega`;
   const historico = await request.put(`${backend}${caminhoPreparacao}`, { headers: { Authorization: `Bearer ${f.token}` }, data: {
-    versaoEsperada: 4, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Fonte original histórica", referencias: "Referência original histórica" }, fluxoReferencia: { nome: "Produção original preservada" } },
+    versaoEsperada: (await get(request, `/api/trabalho/revisoes/${f.inventario.revisao.id}`, f.token)).versao, chaveIdempotente: randomUUID(), dados: { metadados: { fonte: "Fonte original histórica", referencias: "Referência original histórica" }, fluxoReferencia: { nome: "Produção original preservada" } },
   } });
   expect(historico.ok(), await historico.text()).toBeTruthy();
   await entrar(page, f.email);
@@ -326,7 +328,7 @@ test("finaliza, preserva resultado oficial e retoma correção independente", as
   const preparacaoCopiada = await get(request, `/api/trabalho/revisoes/${corrigido.revisao.id}/preparacao-entrega`, f.token);
   expect(preparacaoCopiada.dados).toEqual(oficial.preparacaoEntrega.dados);
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
-  await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("18,90");
   await executarAcaoInventario(page, "Ver Resultado oficial");
   await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   await executarAcaoInventario(page, "Retomar rascunho");

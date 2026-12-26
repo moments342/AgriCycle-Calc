@@ -57,8 +57,8 @@ class LeituraResultadosCiclo {
         Set<String> afetados = new LinkedHashSet<>();
         for (String motor : MotorCiclo.codigos()) {
             var avaliacao = avaliacoes.get(motor);
-            if (avaliacao == null || !Set.of("ATUAL", "NAO_APLICAVEL").contains(avaliacao.path("situacao").asText())
-                    || !atualidade.corresponde(avaliacao, motor, documento, contexto)) afetados.add(motor);
+            // Uma pendência ou falha de dados com a mesma entrada continuará igual.
+            if (!atualidade.corresponde(avaliacao, motor, documento, contexto)) afetados.add(motor);
         }
         return new Reuso(avaliacoes, afetados);
     }
@@ -94,7 +94,7 @@ class LeituraResultadosCiclo {
                 if (desatualizados.contains(motor)) {
                     snapshots.remove(motor);
                     ObjectNode exibida = avaliacao.deepCopy();
-                    exibida.put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto, dependências ou versão obrigatória mudaram. Recalcule o Ciclo.");
+                    exibida.put("situacao", "DESATUALIZADO").put("motivo", "Entradas, contexto, dependências ou versão obrigatória mudaram. O resultado anterior fica fora da prévia.");
                     avaliacoes.put(motor, exibida);
                 } else if (snapshots.containsKey(motor) && "ATUAL".equals(avaliacao.path("situacao").asText())) {
                     contribuicoes.addAll(jdbc.query("select dados from contribuicoes_resultado where snapshot_id = ?", (rs, n) -> ler(rs.getString(1)), snapshotId(avaliacao)));
@@ -161,7 +161,6 @@ class LeituraResultadosCiclo {
         }
 
         Set<String> motoresAfetados() { return motoresAfetados; }
-        boolean semAvaliacoes() { return avaliacoes.isEmpty(); }
         JsonNode avaliacao(String motor) { return avaliacoes.get(motor); }
         UUID snapshotId(String motor) { return LeituraResultadosCiclo.this.snapshotId(avaliacao(motor)); }
         JsonNode snapshot(String motor) { return LeituraResultadosCiclo.this.snapshot(snapshotId(motor)); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ciclosApi, type Ciclo, type DocumentoAgricola, type SalvarCiclo } from "./ciclosApi";
+import { cicloEditavel, ciclosApi, type Ciclo, type DocumentoAgricola, type SalvarCiclo } from "./ciclosApi";
 import { ErroTrabalho } from "./trabalhoApi";
 
 const estadosSalvamento = {
@@ -14,7 +14,7 @@ const mensagemConflito = "Outra aba alterou este Ciclo. Seus campos continuam ne
 export function useRascunhoCiclo(token: string, inicial: Ciclo, leituraInicial: boolean) {
   const [documento, setDocumento] = useState(inicial.documento);
   const [confirmado, setConfirmado] = useState(inicial);
-  const somenteLeitura = leituraInicial || confirmado.estado !== "RASCUNHO";
+  const somenteLeitura = leituraInicial || !cicloEditavel(confirmado);
   const [situacao, setSituacao] = useState<keyof typeof estadosSalvamento>("CONFIRMADO");
   const [erro, setErro] = useState("");
   const [servidor, setServidor] = useState<Ciclo | null>(null);
@@ -104,7 +104,7 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, leituraInicial: 
   }
   async function reconciliar(manterLocal: boolean) {
     if (!servidor || bloqueio.current !== "conflito") return;
-    if (manterLocal && servidor.estado !== "RASCUNHO") return;
+    if (manterLocal && (somenteLeitura || !cicloEditavel(servidor))) return;
     comparacao.current++;
     base.current = servidor; setConfirmado(servidor); tentativa.current = null;
     if (!manterLocal) { atual.current = servidor.documento; setDocumento(servidor.documento); }
@@ -115,6 +115,6 @@ export function useRascunhoCiclo(token: string, inicial: Ciclo, leituraInicial: 
   // Igualdade com uma versão antiga não resolve um envio ou recibo ainda pendente.
   const conflito = bloqueio.current === "conflito";
   const documentoConfirmado = somenteLeitura || (situacao === "CONFIRMADO" && !erro && aindaConfirmado(confirmado));
-  return { documento, confirmado, somenteLeitura, documentoConfirmado, aindaConfirmado, confirmadoAtual: () => base.current,
+  return { documento, confirmado, somenteLeitura, documentoConfirmado, confirmadoAtual: () => base.current,
     estado: estadosSalvamento[situacao], erro, conflito, servidor, alterar, salvar, comparar, reconciliar };
 }

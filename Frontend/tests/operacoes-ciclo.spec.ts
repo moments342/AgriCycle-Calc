@@ -43,9 +43,8 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Operações e combustíveis", exact: true }).click();
 }
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
@@ -88,7 +87,7 @@ test("resumo persiste, retoma e calcula diesel e biodiesel uma vez", async ({ pa
   await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("operacoes-resumo.png"), fullPage: true });
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "Operações agrícolas · Ciclo 1 · Atual", exact: true });
   await expect(resultado).toContainText("76,50 kg/ha");
   await expect(resultado).toContainText("8,80 kg/ha");
@@ -160,7 +159,7 @@ test("detalhe mantém identidade na edição e separa massa Tier 2 de consumo ho
   expect(salvo.resumo).toBeFalsy();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Registro de operações e combustíveis", exact: true }).screenshot({ path: testInfo.outputPath("operacoes-detalhadas.png") });
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "Operações agrícolas · Ciclo 1 · Atual", exact: true });
   await expect(resultado.getByRole("region", { name: "Consumo alocado 1", exact: true })).toContainText("45,00 kg/ha");
   await expect(resultado.getByRole("region", { name: "Consumo alocado 1", exact: true })).toContainText("5,00 kg/ha");
@@ -209,7 +208,7 @@ test("alocação avançada retoma Donate Neutral Receive e aplica período uma �
   await expect(page.getByRole("region", { name: "Cultura da alocação 1", exact: true }).getByLabel("Tratamento da carga", { exact: true })).toHaveValue("DONATE_LOADS");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Alocação entre culturas", exact: true }).screenshot({ path: testInfo.outputPath("alocacao-avancada.png") });
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "Operações agrícolas · Ciclo 1 · Atual", exact: true });
   await expect(resultado).toContainText("30,86 kg/ha");
   await expect(resultado).toContainText("0,36");
@@ -353,6 +352,6 @@ test("dias personalizados mantêm pendência, backup, retorno ao automático e a
   await cultura.screenshot({ path: testInfo.outputPath("dias-personalizados.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
-  await concluir(page);
+  await verResultados(page);
   await expect(page.getByRole("region", { name: "Origem das operações", exact: true })).toContainText("Dias personalizados: 80");
 });

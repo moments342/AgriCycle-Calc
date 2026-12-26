@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, snapshotsDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
@@ -39,23 +39,24 @@ async function abrir(page: Page) {
 async function entrar(page: Page, email: string) {
   await page.goto("/"); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!"); await page.getByRole("button", { name: "Entrar", exact: true }).click(); await abrir(page);
 }
-test("automático sem bloco, ajuda por toque e teclado e oráculo regional após concluir", async ({ page, request }, info) => {
+test("automático sem bloco, ajuda por toque e teclado e oráculo regional após salvar", async ({ page, request }, info) => {
   const f = await preparar(request); const erros: string[] = []; page.on("pageerror", e => erros.push(e.message));
   await entrar(page, f.email);
   const grupo = page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true });
   await expect(grupo.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).not.toBeChecked();
   await expect(grupo.getByLabel(/Fonte de/)).toHaveCount(0);
   await expect(grupo.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveCount(0);
+  const antesDaAjuda = await f.resultados();
   const ajuda = grupo.getByRole("button", { name: "Ajuda sobre erosão e fósforo", exact: true });
   await ajuda.tap(); await expect(grupo.getByRole("region", { name: "Ajuda: erosão e fósforo", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("erosao-ajuda.png"), fullPage: true });
   await ajuda.press("Escape"); await expect(ajuda).toBeFocused(); await ajuda.press("Enter"); await grupo.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
-  expect((await f.ler()).documento.erosao).toBeUndefined(); expect(await f.resultados()).toHaveLength(0);
+  expect((await f.ler()).documento.erosao).toBeUndefined(); expect(await f.resultados()).toEqual(antesDaAjuda);
   await page.screenshot({ path: info.outputPath("erosao-automatica.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "FOSFORO_AGUA");
+  const snapshot = snapshotDoUltimoLote(await f.resultados(), "FOSFORO_AGUA");
   expect(snapshot.resultado.soloErodidoKgHaAno).toBe(246.886241); expect(snapshot.resultado.fosforoAguaKgPHaAno).toBe(0.050513); expect(erros).toEqual([]);
 });
 
@@ -75,8 +76,8 @@ test("medição zero, apagar número, retorno ao automático e backups sobrevive
   await selecionarParametroAmbiental(page, "kErodibilidade"); await grupo.getByRole("checkbox", { name: "Personalizar K de erodibilidade", exact: true }).check();
   await expect(grupo.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect.poll(async () => { const diagnostico = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/requisitos-calculo`, { headers: f.headers })).json(); return diagnostico.calculos.find((c: { motor: string }) => c.motor === "FOSFORO_AGUA").situacaoDados; }).toBe("SUFICIENTES");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  expect((await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "FOSFORO_AGUA").resultado.soloErodidoKgHaAno).toBe(0);
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  expect(snapshotDoUltimoLote(await f.resultados(), "FOSFORO_AGUA").resultado.soloErodidoKgHaAno).toBe(0);
 });
 test("ajuste parcial por Talhão mantém os outros automáticos e não publica recorte inválido", async ({ page, request }) => {
   const f = await preparar(request, true); await entrar(page, f.email);
@@ -90,8 +91,8 @@ test("ajuste parcial por Talhão mantém os outros automáticos e não publica r
   await sul.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }).check(); await selecionarParametroAmbiental(page, "kErodibilidade"); await sul.getByRole("checkbox", { name: "Personalizar K de erodibilidade", exact: true }).check();
   await expect(sul.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect.poll(async () => (await f.ler()).documento.erosao?.recortes[1].dados?.personalizacao.campos).toEqual(["kErodibilidade"]);
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  const historico = await f.resultados(); expect(historico[0].snapshots.filter((s: { motor: string }) => s.motor === "FOSFORO_AGUA")).toHaveLength(0);
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const historico = await f.resultados(); expect(snapshotsDoUltimoLote(historico).filter((s: { motor: string }) => s.motor === "FOSFORO_AGUA")).toHaveLength(0);
   const previa = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/previa`, { headers: f.headers })).json(); expect(previa.contribuicoes.filter((c: { motor: string }) => c.motor === "FOSFORO_AGUA")).toHaveLength(0);
 });
 test("campo sem referência fica visível no automático e a entrada explícita preserva o modo", async ({ page, request }) => {
@@ -111,7 +112,7 @@ test("campo sem referência fica visível no automático e a entrada explícita 
   const modo = grupo.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true }); await expect(modo).not.toBeChecked();
   const k = grupo.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true }); await expect(k).toBeVisible(); await expect(k).toHaveValue(""); await expect(k).toHaveAttribute("aria-invalid", "true");
   await k.fill("0,02"); await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.camposNecessarios).toEqual(["kErodibilidade"]);
-  await expect(modo).not.toBeChecked(); await page.reload(); await abrir(page); await expect(k).toHaveValue("0,02"); await expect(modo).not.toBeChecked(); expect(await f.resultados()).toHaveLength(0);
+  await expect(modo).not.toBeChecked(); await page.reload(); await abrir(page); await expect(k).toHaveValue("0,02"); await expect(modo).not.toBeChecked(); expect(snapshotDoUltimoLote(await f.resultados(), "FOSFORO_AGUA").resultado).toBeTruthy();
 });
 test("dado necessário de erosão preserva ajuste inativo após recarga e reativação", async ({ page, request }, info) => {
   const f = await preparar(request), atual = await f.ler();
@@ -143,7 +144,7 @@ test("dado necessário de erosão preserva ajuste inativo após recarga e reativ
   await modo.uncheck(); await expect(k).toHaveValue("0,03"); restaurada = true; await page.reload(); await abrir(page); await expect(k).toHaveCount(0);
   const guardado = (await f.ler()).documento.erosao.consolidada;
   expect(guardado.kErodibilidade).toEqual(medida("0.02", "t h/MJ/mm")); expect(guardado.dadosNecessarios.kErodibilidade).toEqual(medida("0.03", "t h/MJ/mm")); expect(guardado.origens.kErodibilidade).toBe("Laudo antigo K");
-  expect(guardado.personalizacao.ativo).toBe(false); expect(guardado.personalizacao.campos).toEqual(["kErodibilidade"]); expect(await f.resultados()).toEqual([]);
+  expect(guardado.personalizacao.ativo).toBe(false); expect(guardado.personalizacao.campos).toEqual(["kErodibilidade"]); expect(snapshotDoUltimoLote(await f.resultados(), "FOSFORO_AGUA").resultado).toBeTruthy();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("erosao-backup-preservado.png"), fullPage: true });
 });
 
@@ -156,7 +157,7 @@ test("migração conjunta de erosão e produção no schema11 conserva objeto in
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
   await expect.poll(async () => (await f.ler()).documento.erosao?.consolidada?.personalizacao?.campos).toEqual(["soloErodidoMedidoKgHaAno"]);
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
-  await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveAttribute("aria-invalid", "true"); expect(await f.resultados()).toHaveLength(0);
+  await expect(page.getByLabel("Solo erodido medido (kg solo/ha/ano)", { exact: true })).toHaveAttribute("aria-invalid", "true"); expect(snapshotsDoUltimoLote(await f.resultados()).some(s => s.motor === "FOSFORO_AGUA")).toBe(false);
   expect((await f.ler()).documento.contextoCarbono).toEqual(atual.documento.contextoCarbono);
   const migrado = (await f.ler()).documento.contextoAmbiental;
   expect(migrado.personalizacaoProducao).toEqual({ ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] });

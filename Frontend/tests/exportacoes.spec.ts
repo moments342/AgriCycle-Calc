@@ -10,7 +10,7 @@ test.use({ hasTouch: true });
 test("Administrador consulta resultados e Revisões, baixa entregas e deixa auditoria", async ({ page, request }, info) => {
   const nome = `Entrega supervisionada ${randomUUID()}`;
   const f = await preparar(request, nome);
-  await concluir(request, f.token, f.inventario.revisao.id);
+  await prepararCiclo(request, f.token, f.inventario.revisao.id);
   const oficial = await prepararEntrega(request, f.token, f.inventario.revisao.id);
   await post(request, `/api/trabalho/inventarios/${f.inventario.id}/exportacoes`, { revisaoId: oficial.revisao.id, versaoEsperada: oficial.revisao.versao, chaveIdempotente: randomUUID() }, f.token);
   await page.goto("/");
@@ -67,7 +67,7 @@ async function get(request: APIRequestContext, path: string, token: string) {
   const r = await request.get(`${backend}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   expect(r.ok(), await r.text()).toBeTruthy(); return r.json();
 }
-async function concluir(request: APIRequestContext, token: string, revisaoId: string) {
+async function prepararCiclo(request: APIRequestContext, token: string, revisaoId: string) {
   const ciclo = await post(request, `/api/trabalho/revisoes/${revisaoId}/ciclos`, { versaoEsperada: 1, chaveIdempotente: randomUUID() }, token);
   const medida = (valor: string, unidade: string) => ({ valor, unidade, escala: 6 });
   const teores = (valor: string, unidade: string) => ({ unidade, fonte: "Fixture sintética", valores: Object.fromEntries(["cd", "cu", "pb", "cr", "hg", "as"].map(m => [m, valor])) });
@@ -88,7 +88,7 @@ async function concluir(request: APIRequestContext, token: string, revisaoId: st
   };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${token}` }, data: { documento, versaoEsperada: 1, chaveIdempotente: randomUUID(), sessaoEdicao: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  return post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: 3, chaveIdempotente: randomUUID() }, token);
+  return salvo.json();
 }
 
 async function prepararEntrega(request: APIRequestContext, token: string, revisaoId: string) {
@@ -100,7 +100,7 @@ async function prepararEntrega(request: APIRequestContext, token: string, revisa
 }
 
 test("gera dupla PDF e ICV, baixa arquivos reais e preserva histórico após recorte", async ({ page, request }, info) => {
-  const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
+  const f = await preparar(request); await prepararCiclo(request, f.token, f.inventario.revisao.id);
   await prepararEntrega(request, f.token, f.inventario.revisao.id);
   await entrar(page, f.email);
   await page.getByRole("button", { name: "Exportações", exact: true }).click();
@@ -156,7 +156,7 @@ test("rascunho dispensa os formulários de preparação manual da exportação",
 });
 
 test("histórico preserva downloads e orienta gerar somente na Revisão oficial atual", async ({ page, request }, info) => {
-  const f = await preparar(request); await concluir(request, f.token, f.inventario.revisao.id);
+  const f = await preparar(request); await prepararCiclo(request, f.token, f.inventario.revisao.id);
   const primeira = await prepararEntrega(request, f.token, f.inventario.revisao.id);
   const inventarioPath = `/api/trabalho/inventarios/${f.inventario.id}`;
   await post(request, `${inventarioPath}/exportacoes`, { revisaoId: primeira.revisao.id, versaoEsperada: primeira.revisao.versao, chaveIdempotente: randomUUID(), modulos: ["IDENTIFICACAO"] }, f.token);
@@ -164,8 +164,7 @@ test("histórico preserva downloads e orienta gerar somente na Revisão oficial 
   const nova = await post(request, `${inventarioPath}/revisoes`, { versaoEsperada: inventario.versao, origemRevisaoId: primeira.revisao.id, chaveIdempotente: randomUUID() }, f.token);
   const path = `/api/trabalho/revisoes/${nova.revisao.id}`;
   const { ciclos } = await get(request, `${path}/ciclos`, f.token);
-  const revisao = await get(request, path, f.token);
-  await post(request, `/api/trabalho/ciclos/${ciclos[0].id}/conclusao`, { versaoEsperada: ciclos[0].versao, revisaoVersaoEsperada: revisao.versao, chaveIdempotente: randomUUID() }, f.token);
+  expect(ciclos[0].estado).toBe("CONCLUIDO");
   await prepararEntrega(request, f.token, nova.revisao.id);
   await entrar(page, f.email);
   await executarAcaoInventario(page, "Histórico de Revisões");

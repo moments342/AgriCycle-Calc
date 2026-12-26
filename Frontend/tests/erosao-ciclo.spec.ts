@@ -95,9 +95,8 @@ async function dadosMetais(page: Page, negativo = false) {
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
 }
 
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
@@ -171,7 +170,7 @@ test("cenário bibliográfico CONTASOL e IPE556 preserva seis metais sem citaç�
   await expect(page.getByLabel("Fração de matéria seca", { exact: true })).toHaveValue("0,85");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "2. Fertilização de base", exact: true }).click();
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ });
   for (const [titulo, campo, unidade] of [
     ["Erosão para água superficial", "erosaoAguaSuperficialKgTalhaoAno", "kg/ano"],
@@ -220,7 +219,7 @@ for (const negativo of [false, true]) {
     await selecionarParametroAmbiental(page, "teoresColheita.valores.cd");
     await selecionarGrupoAmbiental(page, "Erosão e fósforo");
     await page.getByRole("region", { name: "Erosão e fósforo para água superficial", exact: true }).screenshot({ path: testInfo.outputPath(`erosao-${testInfo.project.name}.png`) });
-    await concluir(page);
+    await verResultados(page);
     const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
     await expect(p).toContainText("0,41 kg P/ano");
     await expect(p).toContainText("Direção: saída para água superficial");
@@ -266,7 +265,7 @@ test("troca a fonte de erosão sem rateio e consulta fósforo por Talhão", asyn
   }
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
   await expect(resultado).toContainText("0,61 kg P/ano");
   await resultado.getByText("Resultados por recorte", { exact: true }).click();
@@ -291,7 +290,7 @@ test("usa e retoma fatores regionais automaticamente com metais pendentes por fa
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(form).toContainText("Referências automáticas da Revisão");
-  await concluir(page);
+  await verResultados(page);
   const p = page.getByRole("article", { name: /^Fósforo para água superficial · Ciclo 1 · Atual$/ });
   await expect(p).toContainText("0,10 kg P/ano");
   await p.getByText("Origem e aplicações do resultado", { exact: true }).click();

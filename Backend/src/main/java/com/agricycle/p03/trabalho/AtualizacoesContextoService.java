@@ -64,11 +64,8 @@ public class AtualizacoesContextoService {
                 throw new ApiException(HttpStatus.CONFLICT, "A Revisão ou os dados da Fazenda foram atualizados. Faça uma nova comparação antes de confirmar quais dados deseja usar.");
             if (comparacao.diferencas().isEmpty()) throw new ApiException(HttpStatus.CONFLICT, "O contexto já corresponde aos cadastros e catálogos disponíveis.");
             jdbc.update("update revisoes set contexto = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", comparacao.proposto().toString(), id);
-            for (UUID cicloId : comparacao.ciclosReabertura()) {
-                var ciclo = ciclos.obter(usuario, cicloId);
-                ciclos.transicionar(usuario, cicloId, new CiclosController.Comando(ciclo.versao(), UUID.randomUUID()), "REABRIR_POR_CONTEXTO", "CONCLUIDO", "RASCUNHO");
-            }
             var atualizada = ciclos.autorizarRevisao(usuario, id, false);
+            ciclos.atualizarRevisaoEditavel(usuario, atualizada, comando.chaveIdempotente(), false);
             comandos.auditar(id, "ATUALIZAR_CONTEXTO", usuario.id(), revisao.versao(), atualizada.versao(), comparacao);
             return atualizada;
         });

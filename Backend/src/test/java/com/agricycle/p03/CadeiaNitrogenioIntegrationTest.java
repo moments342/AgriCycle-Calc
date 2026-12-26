@@ -14,11 +14,10 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
     private org.springframework.jdbc.core.JdbcTemplate banco;
 
     @Test
-    void versaoAnteriorDeN2oExigeRecalculoSemReescreverHistoricoOuDependencias() throws Exception {
+    void versaoAnteriorDeN2oSincronizaSemReescreverHistoricoOuDependencias() throws Exception {
         String token = tokenUsuario("n2o-versao-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
         String caminho = "/api/trabalho/ciclos/" + ciclo(token, inventario).path("id").asText();
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho + "/resultados", token);
         var lote = historico.get(0);
         String previa = "/api/trabalho/revisoes/" + inventario.path("revisao").path("id").asText() + "/previa";
@@ -31,7 +30,10 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         var desatualizada = getOk(previa, token);
         assertThat(resultadoDoMotor(desatualizada.path("motores"), "N2O_AR").path("situacao").asText()).isEqualTo("DESATUALIZADO");
         assertThat(desatualizada.path("contribuicoes")).noneSatisfy(c -> assertThat(c.path("motor").asText()).isEqualTo("N2O_AR"));
-        postOk(caminho + "/recalculos", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        String sincronizar = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/sincronizar-calculos";
+        var versao = postOk(sincronizar, token, null);
+        assertThat(versao.asLong()).isEqualTo(antes.path("revisaoVersao").asLong() + 1);
+        assertThat(postOk(sincronizar, token, null)).isEqualTo(versao);
         var depois = getOk(previa, token);
         assertThat(resultadoDoMotor(depois.path("contribuicoes"), "N2O_AR").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("5.367597");
         for (String motor : List.of("AMONIA", "NITRATE_LEACHING", "NO2")) {
@@ -54,9 +56,8 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         var inventario = inventario(token, true);
         var ciclo = ciclo(token, inventario);
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
-        var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var concluido = postOk(caminho + "/conclusao", token, comando);
-        assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(concluido);
+        assertThat(ciclo.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
         var lote = getOk(caminho + "/resultados", token).get(0);
         var snapshots = lote.path("snapshots");
         assertThat(snapshots).filteredOn(this::motorNitrogenio).hasSize(4);
@@ -96,7 +97,6 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         var inventario = inventario(token, false);
         var ciclo = ciclo(token, inventario);
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho + "/resultados", token).get(0);
         assertThat(lote.path("snapshots")).filteredOn(this::motorNitrogenio).hasSize(4);
         var nitrate = resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
@@ -120,8 +120,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = ciclo.path("documento").deepCopy();
         ((ObjectNode) documento.path("contextoAmbiental")).set("nitrogenioAbsorvidoCulturaKgNHa", medida("99999", "kg N/ha"));
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caminho + "/resultados", token).get(0);
+        var lote = getOk(caminho + "/resultados", token).get(1);
         var nitrate = resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrate.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(nitrate.hasNonNull("resultado")).isFalse();
@@ -137,8 +136,9 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         var inventario = inventario(token, true, true);
         var ciclo = ciclo(token, inventario);
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caminho + "/resultados", token).get(0);
+        var historico = getOk(caminho + "/resultados", token);
+        assertThat(historico).hasSize(1);
+        var lote = historico.get(0);
         var snapshots = lote.path("snapshots");
         assertThat(snapshots).withFailMessage("Avaliações: %s", lote.path("avaliacoes")).filteredOn(this::motorNitrogenio).hasSize(4);
         var nitrate = resultadoDoMotor(snapshots, "NITRATE_LEACHING");
@@ -162,8 +162,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         ObjectNode parcela = (ObjectNode) documento.path("producaoTerritorial").path("parcelas").get(1);
         parcela.put("declaracao", "NAO_OCORREU").set("quantidade", medida("", "t"));
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caminho + "/resultados", token).get(0);
+        var lote = getOk(caminho + "/resultados", token).get(1);
         var nitrate = resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrate.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(nitrate.hasNonNull("resultado")).isFalse();
@@ -186,8 +185,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = ciclo.path("documento").deepCopy();
         ((ObjectNode) documento.path("contextoAmbiental")).set("perdaCarbonoSoloTC", medida(valor, unidade));
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
+        var snapshots = getOk(caminho + "/resultados", token).get(1).path("snapshots");
         // 1000 kg C / 2 ha / C:N 15 = 33,333333 kg N/ha.
         assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").path("resultado").path("nitrogenioMineralizadoSoloKgNHa").decimalValue()).isEqualByComparingTo("33.333333");
         assertThat(resultadoDoMotor(snapshots, "N2O_AR").path("resultado").path("nitrogenioMineralizadoSoloKgN").decimalValue()).isEqualByComparingTo("66.666666");
@@ -205,8 +203,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         entrada.set("quantidade", medida("1", "t/ha"));
         entrada.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "STAPLE_MANURE").put("fatorSazonalPercentual", "100");
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caminho + "/resultados", token).get(0);
+        var lote = getOk(caminho + "/resultados", token).get(1);
         var no2 = resultadoDoMotor(lote.path("snapshots"), "NO2");
         assertThat(no2.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(no2.hasNonNull("resultado")).isFalse();
@@ -232,8 +229,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         entrada.set("quantidade", medida("100", "kg/ha"));
         entrada.putObject("mineral").put("grupo", "UREA");
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caminho + "/resultados", token).get(0);
+        var lote = getOk(caminho + "/resultados", token).get(1);
         var no2 = resultadoDoMotor(lote.path("snapshots"), "NO2");
         assertThat(no2.path("subexecucoes")).hasSize(3);
         assertThat(no2.path("resultado").path("emissaoNo2KgTalhao").decimalValue()).isEqualByComparingTo("8.457012");
@@ -261,8 +257,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
             assertThat(r.at("/origem/tipo").asText()).isEqualTo("DERIVADA");
             assertThat(r.at("/origem/valor").asText()).isEqualTo("14");
         });
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NITRATE_LEACHING");
+        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(1).path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrato.at("/resultado/irrigacaoMmAno").decimalValue()).isEqualByComparingTo("14");
         assertThat(nitrato.at("/resultado/aguaAnualMmAno").decimalValue()).isEqualByComparingTo("1014");
     }
@@ -297,8 +292,7 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
         recortes.addObject().put("talhaoId", doc.at("/talhaoIds/1").asText()).put("declaracao", "INFORMADO")
                 .putArray("entradas").add(insumo("AGUA", "30000", "kg"));
         assertThat(salvarIrrigacao(caminho, token, doc, 2).at("/irrigacaoInsumos/valor").asText()).isEqualTo("4");
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NITRATE_LEACHING");
+        var nitrato = resultadoDoMotor(getOk(caminho + "/resultados", token).get(1).path("snapshots"), "NITRATE_LEACHING");
         assertThat(nitrato.at("/resultado/irrigacaoMmAno").decimalValue()).isEqualByComparingTo("4");
         assertThat(nitrato.path("subexecucoes")).extracting(s -> s.at("/resultado/irrigacaoMmAno").decimalValue().stripTrailingZeros().toPlainString())
                 .containsExactlyInAnyOrder("10", "2");
@@ -378,8 +372,11 @@ class CadeiaNitrogenioIntegrationTest extends IntegrationTestSupport {
             plantio.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
             plantio.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("tipo", "SEMENTE").put("produto", "Milho").put("declaracao", "INFORMADO").set("quantidade", medida("20", "kg/ha"));
         }
-        return putOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", token,
-                Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        String destino = "/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento";
+        var comando = Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID());
+        var salvo = putOk(destino, token, comando);
+        assertThat(putOk(destino, token, comando)).isEqualTo(salvo);
+        return salvo;
     }
 
     private boolean motorNitrogenio(JsonNode node) {

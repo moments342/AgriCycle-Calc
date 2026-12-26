@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotsDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { selecionarParametroAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -86,7 +86,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(nitrato.locator('[data-requisito-id^="FONTE_profundidadeRaizM:"]')).toHaveCount(0);
   await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await expect(n2o.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
-  await expect(n2o.getByText("Os dados do fornecedor estão completos. Será executado automaticamente na conclusão.", { exact: true })).toHaveCount(2);
+  await expect(n2o.getByText("Resultado atual será reaproveitado automaticamente.", { exact: true })).toHaveCount(2);
   await nitrato.getByText(/Dados disponíveis e condições/).click();
   await expect(nitrato.getByText(/MASSA_FRESCA|CATALOGO_CONGELADO:|REGIONAL_FATOR_CONGELADO:|PADRAO_MODELO:|MAIZE_RESIDUES/)).toHaveCount(0);
   await expect(nitrato.getByText("Massa fresca", { exact: true })).toBeVisible();
@@ -123,14 +123,14 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(nitrato.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await nitrato.screenshot({ path: info.outputPath(`orientacao-${modo}.png`) });
-  expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);
+  const antesDaPrevia = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  const snapshots = lotes[0].snapshots as { motor: string; resultado: Record<string, number> }[];
+  expect(lotes).toEqual(antesDaPrevia);
+  const snapshots = snapshotsDoUltimoLote(lotes) as { motor: string; resultado: Record<string, number> }[];
   expect(snapshots.find(s => s.motor === "NO2")?.resultado.emissaoNo2KgTalhao).toBe(5.487066);
   expect(snapshots.find(s => s.motor === "NITRATE_LEACHING")?.resultado.nitratoTotalTecnicoKgNo3TalhaoAno).toBe(distribuido ? 310.761722 : 304.103985);
   expect(snapshots.find(s => s.motor === "N2O_AR")?.resultado.n2oTotalKg).toBe(distribuido ? 5.492018 : 5.367597);

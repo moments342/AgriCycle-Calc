@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirAplicacao, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -25,36 +25,78 @@ async function preparar(request: APIRequestContext) {
       entradas: [{ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("100", "kg/ha"), mineral: { grupo: "UREA" } }] }] };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${token}` }, data: { documento, versaoEsperada: 1, chaveIdempotente: randomUUID(), sessaoEdicao: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  await post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: 3, chaveIdempotente: randomUUID() }, token);
-  return { email, token, fazenda, ciclo };
+  return { email, token, fazenda, ciclo: await salvo.json() };
 }
 
-test("reabre, exclui da prévia, corrige e recupera resultados preservando o histórico", async ({ page, request }, info) => {
+test("recalcula ao salvar, retira dados inválidos da prévia e preserva o histórico", { tag: "@integridade" }, async ({ page, request }, info) => {
   const f = await preparar(request);
+  const headers = { Authorization: `Bearer ${f.token}` };
+  const caminho = `${backend}/api/trabalho/ciclos/${f.ciclo.id}`;
+  const historico = async () => (await request.get(caminho + "/resultados", { headers })).json();
+  const amonia = async () => {
+    const resposta = await request.get(`${backend}/api/trabalho/revisoes/${f.ciclo.revisaoId}/previa`, { headers });
+    expect(resposta.ok()).toBeTruthy();
+    return (await resposta.json()).motores.find((m: { motor: string }) => m.motor === "AMONIA").snapshotAtual;
+  };
+  const anterior = await historico();
+  expect(anterior).toHaveLength(1);
+  expect((await amonia()).resultado.totalKgNh3Ha).toBeCloseTo(9.45);
+  const comandosManuais: string[] = [];
+  page.on("request", r => {
+    if (/\/(conclusao|reabertura|recalculos|finalizacao)$/.test(r.url())) comandosManuais.push(r.url());
+  });
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra Correções");
-  await page.getByRole("button", { name: "Reabrir Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar reabertura", exact: true }).click();
-  await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
+  const retomar = page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true });
+  const manuais = page.getByRole("button", { name: /^(Concluir|Reabrir|Recalcular) Ciclo/ });
+  const abrirDose = async () => {
+    await expect(retomar).toBeVisible();
+    await expect(manuais).toHaveCount(0);
+    await retomar.click();
+    await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+    await page.getByRole("button", { name: "1. Adubação", exact: true }).click();
+    const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
+    await abrirAplicacao(entrada);
+    await expect(manuais).toHaveCount(0);
+    return entrada.getByLabel("Quantidade", { exact: true });
+  };
+  const dose = await abrirDose();
+  await dose.fill("");
+  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
+  expect(await amonia()).toBeFalsy();
+  expect(await historico()).toEqual(anterior);
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Resultados anteriores fora dos totais", exact: true })).toBeVisible();
   await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("correcao-excluidos.png"), fullPage: true });
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await page.getByRole("button", { name: "1. Adubação", exact: true }).click();
-  await page.getByRole("region", { name: "Entrada 1", exact: true }).locator("details > summary").first().click();
-  await page.getByLabel("Quantidade", { exact: true }).fill("200");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
-  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: "Recalcular Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar recálculo", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("37,80");
+  await (await abrirDose()).fill("200");
+  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
+  // O valor já deve estar no servidor antes de abrir qualquer tela de resultados.
+  expect((await amonia()).resultado.totalKgNh3Ha).toBeCloseTo(18.9);
+  expect((await historico())[0]).toEqual(anterior[0]);
+  await dose.fill("150");
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  const atual = page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true });
+  await expect(atual).toContainText("28,35");
+  expect((await amonia()).resultado.totalKgNh3Ha).toBeCloseTo(14.175);
+  expect(await historico()).toHaveLength(3);
+  expect(comandosManuais).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).screenshot({ path: info.outputPath("correcao-recuperada.png") });
+  await atual.screenshot({ path: info.outputPath("correcao-recuperada.png") });
+
+  // A edição avançou a versão da revisão. Deve ser possível trocar o pH sem recarregar o inventário.
+  await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
+  const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
+  await fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true }).uncheck();
+  await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
+  await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
+  expect((await amonia()).resultado.totalKgNh3Talhao).toBeCloseTo(26.73);
+  expect(await historico()).toHaveLength(4);
+  expect(comandosManuais).toEqual([]);
 });
 
 test("compara contexto, rejeita confirmação concorrente e adota a comparação renovada", async ({ page, request }, info) => {

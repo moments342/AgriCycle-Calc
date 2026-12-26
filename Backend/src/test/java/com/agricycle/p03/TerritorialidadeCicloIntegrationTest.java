@@ -66,7 +66,8 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var comando = Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID(), "talhaoId", sul, "estacao", "VERAO", "escolhaSafra", escolha);
         var copia = postOk(ciclos, token, comando);
         assertThat(postOk(ciclos, token, comando)).isEqualTo(copia);
-        assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copia.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", token)).hasSize(1);
         assertThat(copia.at("/producaoTotal/valor").asText()).isEqualTo("29.4");
         var doc = copia.path("documento");
         assertThat(doc.toString()).doesNotContain(norte);
@@ -209,7 +210,7 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + segundo.path("id").asText();
         var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(salvo.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("capacidade", "Norte"));
-        assertThat(postResponse(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 5, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
     }
 
@@ -229,7 +230,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(salvo.path("pendencias")).isEmpty();
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var subexecucao = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(subexecucao.path("adaptacao").path("producaoTon").decimalValue()).isEqualByComparingTo("1999999999999999998");
         assertThat(subexecucao.path("resultado").path("porToneladaKgNh3").isNumber()).isTrue();
@@ -287,7 +287,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var resultado = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA").path("resultado");
         assertThat(resultado.path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("26.73");
         assertThat(resultado.path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("26730000");
@@ -307,7 +306,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         entrada.put("id", UUID.randomUUID().toString()); consolidado.putArray("entradas").add(entrada);
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("90.72");
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.144");
@@ -428,9 +426,11 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         assertThat(primeiroAtual.path("pendencias")).isEmpty();
         long versaoRevisao = getOk(caminho, token).path("revisaoVersao").asLong();
         var alterado = (ObjectNode) primeiroAtual.path("documento").deepCopy(); alterado.put("dataFinal", "2026-05-31");
-        putOk(primeiro + "/documento", token, salvar(alterado, 2));
-        assertThat(postResponse(terceiro + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", versaoRevisao, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
-        assertThat(getOk(terceiro + "/resultados", token)).isEmpty();
+        var historico = getOk(terceiro + "/resultados", token);
+        assertThat(historico).hasSize(1);
+        putOk(primeiro + "/documento", token, salvar(alterado, primeiroAtual.path("versao").asLong()));
+        assertThat(postResponse(caminho, token, comando(versaoRevisao)).getStatusCode().value()).isEqualTo(409);
+        assertThat(getOk(terceiro + "/resultados", token)).isEqualTo(historico);
     }
 
     @Test
@@ -510,13 +510,12 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + segundo.path("id").asText();
         var excedido = putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(excedido.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("capacidade", "Norte"));
-        assertThat(postResponse(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 5, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(excedido.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk(caminho + "/resultados", token)).isEmpty();
         ((ObjectNode) ocupacoes.get(0)).put("tipo", "CONSORCIO");
         var permitido = putOk(caminho + "/documento", token, salvar(documento, 2));
         assertThat(permitido.path("pendencias")).isEmpty();
-        var concluido = postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 6, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(permitido.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA").path("documento").path("ocupacoes")).isEqualTo(ocupacoes);
     }
 
@@ -661,7 +660,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         etapa.putArray("entradas").add(entrada);
         etapa.putObject("solo").put("ph", "8").put("fonte", "Análise da aplicação");
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_REVISAO: Laudo geral");
         assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("6.2");
@@ -678,7 +676,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var documento = documentoDistribuido(ciclo, inventario);
         ((ObjectNode) documento.path("etapas").get(0)).putObject("solo").put("ph", "8").put("fonte", "Análise da aplicação");
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("46.17");
         assertThat(snapshot.path("subexecucoes")).hasSize(2).anySatisfy(s -> {
@@ -702,10 +699,9 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         sul.put("produto", "Esterco incompatível").put("tipo", "FERTILIZANTE_ORGANICO").remove("mineral");
         sul.set("quantidade", objectMapper.valueToTree(medida("1", "t/ha")));
         sul.putObject("esterco").put("grupoAnimal", "CATTLE").put("tipo", "PULLET_LITTER").put("fatorSazonalPercentual", "100");
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var primeira = postOk(caminho + "/conclusao", token, comando);
-        assertThat(postOk(caminho + "/conclusao", token, comando)).isEqualTo(primeira);
+        var comando = salvar(documento, 1);
+        var primeira = putOk(caminho + "/documento", token, comando);
+        assertThat(putOk(caminho + "/documento", token, comando)).isEqualTo(primeira);
         var historico = getOk(caminho + "/resultados", token);
         assertThat(historico).hasSize(1);
         var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA");
@@ -734,7 +730,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         sul.put("declaracao", "NAO_OCORREU");
         ((ObjectNode) sul.path("quantidade")).put("valor", "");
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("46.17");
         assertThat(snapshot.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("46.17");
@@ -753,7 +748,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         documento.remove("producaoTerritorial");
         ((ObjectNode) documento.path("producao")).put("valor", "10");
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("resultado").path("totalKgNh3Talhao").decimalValue()).isEqualByComparingTo("46.17");
         assertThat(snapshot.path("resultado").path("porToneladaKgNh3").decimalValue()).isEqualByComparingTo("4.617");
@@ -773,7 +767,6 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         String caminho = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var documento = documentoDistribuido(ciclo, inventario);
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho + "/resultados", token);
         assertThat(historico).hasSize(1);
         assertThat(historico.get(0).path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
@@ -824,9 +817,8 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var entrada = etapa.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("produto", "Ureia").put("tipo", "FERTILIZANTE_MINERAL").put("declaracao", "INFORMADO");
         entrada.set("quantidade", objectMapper.valueToTree(medida("100", "kg/ha")));
         entrada.putObject("mineral").put("grupo", "UREA");
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        var concluido = postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
+        var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "AMONIA");
         assertThat(snapshot.path("adaptacao").path("phOrigem").asText()).isEqualTo("AJUSTE_REVISAO: Laudo geral");
         assertThat(snapshot.path("adaptacao").path("entrada").path("contexto").path("phSolo").decimalValue()).isEqualByComparingTo("6.2");
@@ -890,7 +882,10 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         recortes.remove(1);
         var incompleto = putOk(caminho + "/documento", token, salvar(documento, 2));
         assertThat(incompleto.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("cada Talhão"));
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
+        assertThat(incompleto.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
+        var previa = getOk("/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/previa", token);
+        assertThat(previa.path("contribuicoes")).isEmpty();
     }
 
     @Test
@@ -926,7 +921,10 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
         var concorrente = putOk(caminho + "/documento", token, salvar(documento, 5));
         assertThat(concorrente.path("pendencias")).anySatisfy(p -> assertThat(p.path("mensagem").asText()).contains("Retire o total digitado para manter uma única fonte"));
         assertThat(concorrente.path("producaoTotal").path("valor").asText()).isEmpty();
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
+        assertThat(concorrente.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
+        var previa = getOk("/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/previa", token);
+        assertThat(previa.path("contribuicoes")).isEmpty();
     }
 
     @Test
@@ -964,7 +962,10 @@ class TerritorialidadeCicloIntegrationTest extends IntegrationTestSupport {
             assertThat(p.path("campo").asText()).isEqualTo("areasTalhoes");
             assertThat(p.path("mensagem").asText()).contains("exatamente");
         });
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
+        assertThat(divergente.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(caminho + "/resultados", token)).hasSize(1);
+        var previa = getOk("/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText() + "/previa", token);
+        assertThat(previa.path("contribuicoes")).isEmpty();
     }
 
     private JsonNode inventario(String token) throws Exception {

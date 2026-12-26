@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { CalculosDoCiclo } from "./CalculosDoCiclo";
+import { ResumoRequisitosCiclo } from "./ResumoRequisitosCiclo";
 import type { Ciclo, RequisitosCalculo } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 
@@ -47,6 +48,36 @@ it("apresenta uma única vez a condição compartilhada com a finalidade e prese
   expect(html.split(texto)).toHaveLength(2);
   expect(html.split("Dados de campo")).toHaveLength(2);
   expect(html).toContain("<b>0,00</b>");
+});
+
+it("separa dados preenchidos de um cálculo com erro e mostra a atualização automática", () => {
+  const props = dadosDaConsulta();
+  props.ciclo.estado = "CONCLUIDO";
+  props.consulta.dados.calculos[0].situacaoResultado = "COM_ERRO";
+  const consulta = renderToStaticMarkup(createElement(CalculosDoCiclo, props));
+  const resumo = renderToStaticMarkup(createElement(ResumoRequisitosCiclo, { ...props, onConsulta: () => undefined }));
+  expect(consulta).toContain("atualiza os cálculos automaticamente");
+  expect(resumo).toContain("requisitos de dados atendidos");
+  for (const html of [consulta, resumo]) {
+    expect(html).toContain("a última tentativa teve erro");
+    expect(html).not.toMatch(/conclu(ir|são)|reabrir|recalcular/i);
+  }
+});
+
+it("permite corrigir um requisito pendente com dados agrícolas válidos somente na revisão editável", () => {
+  const props = dadosDaConsulta();
+  props.ciclo.estado = "CONCLUIDO";
+  const calculo = props.consulta.dados.calculos[0];
+  calculo.situacaoDados = "PENDENTES";
+  calculo.situacaoResultado = "PENDENTE";
+  calculo.requisitos[0].situacao = "AUSENTE";
+  const resumo = () => renderToStaticMarkup(createElement(ResumoRequisitosCiclo, { ...props, onConsulta: () => undefined }));
+  expect(resumo()).toContain("Preencher dado");
+  props.consulta.dados.somenteLeitura = true;
+  expect(resumo()).not.toContain("Preencher dado");
+  expect(resumo()).not.toContain("finalizar o Inventário");
+  props.confirmado = false;
+  expect(resumo()).not.toContain("pendente de cálculo");
 });
 
 it.each(["2026", "2025/2026"])("preserva a referência %s dos metais com a exibição de duas casas decimais", ano => {

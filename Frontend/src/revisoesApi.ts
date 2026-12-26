@@ -14,6 +14,7 @@ export type ResultadoFinalizado = { revisao: Revisao; resultados: PreviaRevisao;
 export type PreparacaoNovaRevisao = { dataInicial: string; dataFinal: string; modoTerritorial: "SEM_TALHOES" | "COM_TALHOES"; talhaoIds: string[]; condicaoClimatica: Clima | null };
 export const estadosRevisao: Record<string, string> = { RASCUNHO: "Rascunho", FINALIZADA: "Finalizada", DESCARTADA: "Descartada" };
 export const revisoesApi = {
+  sincronizarCalculos: (token: string, id: string) => solicitar<number>(token, `/revisoes/${id}/sincronizar-calculos`, "POST"),
   obter: (token: string, id: string) => solicitar<Revisao>(token, `/revisoes/${id}`),
   listar: (token: string, id: string) => solicitar<Revisao[]>(token, `/inventarios/${id}/revisoes`),
   prontidao: (token: string, id: string) => solicitar<Prontidao>(token, `/revisoes/${id}/prontidao`),

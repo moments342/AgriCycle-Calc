@@ -42,9 +42,8 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
   await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("DEFENSIVO");
 }
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
@@ -77,7 +76,7 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await expect(page.getByRole("region", { name: "Resumo derivado da etapa" })).toContainText("Produto comercial não informado");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await registro.screenshot({ path: testInfo.outputPath("pestlci-formulario.png") });
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true });
   await expect(resultado).toContainText("0,05 kg/ha");
   await expect(resultado).toContainText("0,10 kg no escopo");
@@ -131,7 +130,7 @@ test("corrige valor rejeitado e preserva zero inicial entre várias substâncias
   await page.getByRole("button", { name: "Remover substância 3", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar remoção da substância", exact: true }).click();
   await expect(page.getByRole("region", { name: "Resultado PestLCI 3", exact: true })).toHaveCount(0);
-  await concluir(page);
+  await verResultados(page);
   const resultado = page.getByRole("article", { name: "PestLCI · Ciclo 1 · Atual", exact: true });
   await expect(resultado).toContainText("0,00 kg/ha");
   await expect(resultado).toContainText("0,25 kg/ha");

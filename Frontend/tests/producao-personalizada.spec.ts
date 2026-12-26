@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental } from "./percurso";
@@ -130,7 +130,8 @@ test("produção automática recupera ajustes, preserva vazio na recarga e ofere
   const real = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(real.documento.contextoAmbiental.origens.fracaoMateriaSecaManual).toBe("Laudo histórico");
   expect(real.documento.contextoCarbono.fonteFracaoCarbono).toBe("Análise anterior");
-  expect((await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json()).length).toBe(0);
+  const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
+  expect(snapshotDoUltimoLote(lotes, "CARBON_UPTAKE").resultado.co2CapturadoKgTalhao).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath("producao-personalizada.png"), fullPage: true });
   await ajuda.tap(); await page.screenshot({ path: testInfo.outputPath("producao-ajuda.png"), fullPage: true }); await ajuda.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -175,10 +176,10 @@ test("cultura sem referência pede dado necessário sem consumir backup inativo 
   expect(real.documento.contextoAmbiental.fracaoMateriaSecaManual.valor).toBe("50");
   expect(real.documento.contextoAmbiental.fracaoMateriaSecaNecessaria.valor).toBe("20");
   await page.screenshot({ path: info.outputPath("materia-seca-necessaria.png"), fullPage: true });
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
-  expect(lotes[0].snapshots.find((s: { motor: string }) => s.motor === "CARBON_UPTAKE").resultado.co2CapturadoKgTalhao).toBe(2090);
+  expect(snapshotDoUltimoLote(lotes, "CARBON_UPTAKE").resultado.co2CapturadoKgTalhao).toBe(2090);
 });
 
 test("documento11 legado atualiza família produção explicitamente preservando pH e fontes", async ({ page, request }) => {
@@ -197,5 +198,6 @@ test("documento11 legado atualiza família produção explicitamente preservando
   expect(real.documento.contextoAmbiental.personalizacaoProducao.camposConvertidos).toEqual(["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"]);
   expect(real.documento.etapas[0].solo.personalizacao.ativo).toBe(false);
   expect(real.documento.contextoAmbiental.origens.fracaoMateriaSecaManual).toBe("Laudo histórico");
-  expect((await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json()).length).toBe(0);
+  const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
+  expect(snapshotDoUltimoLote(lotes, "CARBON_UPTAKE").resultado.co2CapturadoKgTalhao).toBeGreaterThan(0);
 });

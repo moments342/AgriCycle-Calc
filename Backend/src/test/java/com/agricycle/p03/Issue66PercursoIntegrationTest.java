@@ -31,8 +31,7 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         assertThat(amonia.path("requisitos")).filteredOn(r -> "PH".equals(r.path("codigo").asText())).hasSize(2)
                 .allSatisfy(r -> assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO_REVISAO"));
         assertThat(getOk(path, token).path("documento")).isEqualTo(doc);
-        postOk(path + "/conclusao", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(path + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        var snapshot = resultadoDoMotor(getOk(path + "/resultados", token).get(1).path("snapshots"), "AMONIA");
         // Duas aplicações de ureia de 100 kg/ha, ambas com pH 7.1 herdado: 2 × 9.45 kg NH3/ha.
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("18.900000");
         assertThat(snapshot.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("7.1");
@@ -58,13 +57,10 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         assertThat(putOk(path + "/personalizacao", token, comando)).isEqualTo(salva);
         var ph = resultadoDoMotor(getOk(cicloPath + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("requisitos");
         assertThat(ph).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO_REVISAO"); assertThat(r.at("/origem/valor").asText()).isEqualTo("7.1"); });
-        assertThat(getOk(cicloPath + "/resultados", token)).isEmpty();
-        postOk(cicloPath + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(cicloPath + "/resultados", token);
-        assertThat(resultadoDoMotor(historico.get(0).path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.450000");
+        assertThat(resultadoDoMotor(historico.get(1).path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.450000");
         ObjectNode restaurado = salva.path("contexto").deepCopy(); ((ObjectNode) restaurado.path("fatoresRegionais")).put("soilPh", "5.383696842944581");
         banco.update("update revisoes set contexto = ? where id = ?", restaurado.toString(), UUID.fromString(revisao));
-        postOk(cicloPath + "/reabertura", token, Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertThat(resultadoDoMotor(getOk(cicloPath + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("REGIONAL_CONGELADO"); });
         assertThat(getOk(path, token).at("/contexto/solo/phNecessario").asText()).isEqualTo("7.1"); assertThat(getOk(cicloPath + "/resultados", token)).isEqualTo(historico);
     }
@@ -95,18 +91,17 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
                 assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
                 assertThat(r.at("/destino/secao").asText()).isEqualTo("CONTEXTO");
             });
-            assertThat(getOk(path + "/resultados", token)).isEmpty();
+            assertThat(diagnostico.path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
             return;
         }
-        postOk(path + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(path + "/resultados", token).get(0).path("snapshots"), "AMONIA");
-        assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo(semReferencia ? "9.450000" : "17.820000");
+        var snapshot = resultadoDoMotor(getOk(path + "/resultados", token).get(1).path("snapshots"), "AMONIA");
+        assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("17.820000");
         assertThat(snapshot.path("subexecucoes")).hasSize(1);
-        assertThat(snapshot.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo(semReferencia ? "7.1" : "5.383696842944581");
+        assertThat(snapshot.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("5.383696842944581");
     }
 
     @Test
-    void pendenciaPhDistribuidoEncaminhaAoAjusteQueProduzAPendenciaSemCalcular() throws Exception {
+    void pendenciaPhDistribuidoEncaminhaAoAjusteQueProduzAPendenciaEAtualizaAoCorrigir() throws Exception {
         String token = tokenUsuario("percurso66-" + UUID.randomUUID() + "@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Percurso", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token,
@@ -134,7 +129,7 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         putOk("/api/trabalho/revisoes/" + revisao + "/personalizacao", token, Map.of("schemaVersao", 2, "solosTalhoes", List.of(Map.of("talhaoId", talhao, "solo", Map.of("ph", "", "personalizacao", controle(true)))), "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertDestinoPh(caminho, token, "AJUSTE_TALHAO", talhao, null);
         etapa.set("solo", objectMapper.valueToTree(Map.of("ph", "", "personalizacao", controle(true))));
-        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
+        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", getOk(caminho, token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         assertDestinoPh(caminho, token, "AJUSTE_TALHAO", talhao, null);
         ObjectNode contextoSemRegional = getOk("/api/trabalho/revisoes/" + revisao, token).path("contexto").deepCopy();
         ((ObjectNode) contextoSemRegional.path("fatoresRegionais")).remove("soilPh");
@@ -144,14 +139,14 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         soloTalhao.set("personalizacao", objectMapper.valueToTree(controle(false))); soloTalhao.put("phNecessario", "8");
         banco.update("update revisoes set contexto = ? where id = ?", contextoSemRegional.toString(), UUID.fromString(revisao));
         etapa.withObject("/solo").set("personalizacao", objectMapper.valueToTree(controle(false)));
-        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", getOk(caminho, token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         assertThat(resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO_TALHAO"); assertThat(r.at("/origem/valor").asText()).isEqualTo("8"); assertThat(r.at("/destino/talhaoId").asText()).isEqualTo(talhao); });
         etapa.withObject("/solo").put("phNecessario", "9");
-        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        putOk(caminho + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", getOk(caminho, token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         assertThat(resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO_TALHAO"); assertThat(r.at("/origem/valor").asText()).isEqualTo("8"); assertThat(r.at("/destino/etapaId").isNull()).isTrue(); });
-        assertThat(getOk(caminho + "/resultados", token)).isEmpty();
+        assertThat(resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(getOk(caminho, token).path("documento")).isEqualTo(doc);
-        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
     }
     private void assertDestinoPh(String caminho, String token, String origem, String talhao, String etapa) throws Exception {
         var amonia = resultadoDoMotor(getOk(caminho + "/requisitos-calculo", token).path("calculos"), "AMONIA");
@@ -197,7 +192,7 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         solo.put("ph", ""); solo.set("personalizacao", objectMapper.valueToTree(controle(true)));
         putOk(path + "/documento", token, Map.of("documento", doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertThat(resultadoDoMotor(getOk(path + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("REGIONAL_CONGELADO"); });
-        assertThat(getOk(path + "/resultados", token)).isEmpty();
+        assertThat(resultadoDoMotor(getOk(path + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
 
     @Test
@@ -205,9 +200,8 @@ class Issue66PercursoIntegrationTest extends IntegrationTestSupport {
         String token = tokenUsuario("oficial-avulso66-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = prepararInventario(token); var ciclo = prepararCiclo(token, inventario.path("revisao"));
         String revisao = "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), atual = "/api/trabalho/inventarios/" + inventario.path("id").asText();
-        postOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         assertThat(getOk(revisao + "/prontidao", token).path("pronta").asBoolean()).isTrue();
-        postOk(revisao + "/finalizacao", token, Map.of("versaoEsperada", 4, "versoesCiclos", Map.of(ciclo.path("id").asText(), 3), "chaveIdempotente", UUID.randomUUID()));
+        postOk(revisao + "/finalizacao", token, Map.of("versaoEsperada", 3, "versoesCiclos", Map.of(ciclo.path("id").asText(), 2), "chaveIdempotente", UUID.randomUUID()));
         var oficial = getOk(atual + "/resultado-oficial", token); var previa = getOk(revisao + "/previa", token);
         var ciclos = getOk(revisao + "/ciclos", token); var antes = getOk(atual, token);
         var cultura = primeiraCultura(token); var fazenda = criarFazenda(token, "Legado", new java.math.BigDecimal("20"), new java.math.BigDecimal("20"), new java.math.BigDecimal("2"));

@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotsDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -88,19 +88,19 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuído"] as const) te
   await expect(captura.locator('[data-requisito-id^="CARBON_UPTAKE:CARBONO_EFETIVO:"]')).toContainText("0,48");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await consulta.screenshot({ path: info.outputPath(`carbono-${modo}.png`) });
-  expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);
+  const antesDaPrevia = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   for (const artigo of [captura, fossil, luc]) await expect(artigo.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  const snapshots = lotes[0].snapshots as { motor: string; resultado: Record<string, number> }[];
+  expect(lotes).toEqual(antesDaPrevia);
+  const snapshots = snapshotsDoUltimoLote(lotes) as { motor: string; resultado: Record<string, number> }[];
   expect(snapshots.find(s => s.motor === "CARBON_UPTAKE")?.resultado.co2CapturadoKgTalhao).toBe(9091.5);
   expect(snapshots.find(s => s.motor === "CO2_FOSSIL")?.resultado.co2FossilKg).toBe(146.666667);
   expect(snapshots.find(s => s.motor === "LUC_BRLUC")?.resultado.co2LucKgTalhaoAno).toBe(2500);

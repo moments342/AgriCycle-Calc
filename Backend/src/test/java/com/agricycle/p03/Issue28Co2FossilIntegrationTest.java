@@ -37,7 +37,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
             recortes.addObject().put("talhaoId", cenario.talhoes().get(1)).put("declaracao", "INFORMADO")
                     .putArray("entradas").add(ausente);
         } else etapa.putArray("entradas").add(desconhecida).add(ausente);
-        var lote = concluir(cenario);
+        var lote = salvarELerLote(cenario);
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "CO2_FOSSIL").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(lote.path("snapshots")).noneMatch(s -> "CO2_FOSSIL".equals(s.path("motor").asText()));
         assertThat(getOk("/api/trabalho/revisoes/" + cenario.revisao() + "/previa", cenario.token()).path("contribuicoes"))
@@ -50,7 +50,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         etapaConsolidada(cenario.documento(), "Ureia com classificação conflitante")
                 .putArray("entradas").add(entradaCo2("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha",
                         "UAS", "Declaração conflitante da regressão", "UREA"));
-        var lote = concluir(cenario);
+        var lote = salvarELerLote(cenario);
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "CO2_FOSSIL").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(lote.path("snapshots")).noneMatch(s -> "CO2_FOSSIL".equals(s.path("motor").asText()));
         assertThat(getOk("/api/trabalho/revisoes/" + cenario.revisao() + "/previa", cenario.token()).path("contribuicoes"))
@@ -78,7 +78,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         recortes.addObject().put("talhaoId", cenario.talhoes().get(1)).put("declaracao", "INFORMADO")
                 .putArray("entradas").add(entradaCo2("Calcário", "CORRETIVO", "100", "kg",
                         "CALCARIO_NAO_DOLOMITICO", "Ficha técnica do corretivo", null));
-        var snapshot = resultadoDoMotor(concluir(cenario).path("snapshots"), "CO2_FOSSIL");
+        var snapshot = resultadoDoMotor(salvarELerLote(cenario).path("snapshots"), "CO2_FOSSIL");
         assertThat(snapshot.path("resultado").path("co2FossilKg").decimalValue()).isEqualByComparingTo("117.333333");
         assertThat(snapshot.path("resultado").path("porToneladaKgCo2").decimalValue()).isEqualByComparingTo("19.555556");
         assertThat(snapshot.path("subexecucoes")).hasSize(2);
@@ -97,7 +97,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         etapa.putArray("entradas").add(entradaCo2ComDensidade("Urea", "FERTILIZANTE_MINERAL", "100", "L/ha",
                 "UREIA", "Laudo de densidade E28", "UREA", "1000"));
 
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
         JsonNode resultado = snapshot.path("resultado");
         assertThat(resultado.path("ureiaKg").decimalValue()).isEqualByComparingTo("200.000000");
@@ -124,7 +124,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         ausente.put("declaracao", "NAO_OCORREU");
         entradas.add(ausente);
 
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
         assertThat(snapshot.path("resultado").path("co2FossilKg").decimalValue()).isEqualByComparingTo("0.000000");
         assertThat(snapshot.path("adaptacao").path("origensAplicacoes")).hasSize(1);
@@ -145,7 +145,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         entradas.add(entradaCo2Manual("Urea experimental", "100", "kg/ha", "UREIA",
                 "Laudo manual de CO2 E28", "UREA", "45", "0", "0", "Laudo de composição Urea E28"));
 
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
         assertThat(snapshot.path("resultado").path("ureiaKg").decimalValue()).isEqualByComparingTo("200.000000");
         assertThat(snapshot.path("resultado").path("co2FossilKg").decimalValue()).isEqualByComparingTo("190.666667");
@@ -167,7 +167,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         entradas.add(entradaSemCo2ComComposicao("Mistura independente", "100", "kg/ha", "NPK_FERTILIZER",
                 "12", "10", "8", "Laudo de composição independente E28"));
 
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         assertThat(lote.path("snapshots")).noneSatisfy(item ->
                 assertThat(item.path("motor").asText()).isEqualTo("CO2_FOSSIL"));
         JsonNode avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "CO2_FOSSIL");
@@ -196,7 +196,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         var id = UUID.fromString(cenario.caminho().substring(cenario.caminho().lastIndexOf('/') + 1));
         banco.update("update documentos_ciclo set documento = ?, schema_versao = 10 where ciclo_id = ? and versao = 1",
                 cenario.documento().toString(), id);
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
         assertThat(snapshot.path("resultado").path("co2FossilKg").decimalValue()).isEqualByComparingTo("44.000000");
         assertThat(snapshot.path("adaptacao").path("origensAplicacoes")).hasSize(1);
@@ -227,7 +227,7 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
                 .putArray("entradas").add(entradaCo2("Corretivo sem classificação", "CORRETIVO", "100", "kg",
                         "", "", null));
 
-        JsonNode lote = concluir(cenario);
+        JsonNode lote = salvarELerLote(cenario);
         assertThat(lote.path("snapshots")).noneSatisfy(item ->
                 assertThat(item.path("motor").asText()).isEqualTo("CO2_FOSSIL"));
         JsonNode avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "CO2_FOSSIL");
@@ -268,10 +268,8 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         entradas.add(entradaCo2("Urea Ammonium Sulphate (UAS)", "FERTILIZANTE_MINERAL", "50", "kg/ha",
                 "UAS", "Catalogo fertilizante congelado", "UREA"));
 
-        putOk(caminho + "/documento", token, salvar(documento, 1));
-        var respostaConclusao = postResponse(caminho + "/conclusao", token, conclusao(2, 3));
-        assertThat(respostaConclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                respostaConclusao.getStatusCode(), respostaConclusao.getBody()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caminho + "/resultados", token).get(0);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL");
@@ -343,9 +341,8 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
         return etapa;
     }
 
-    private JsonNode concluir(Cenario cenario) throws Exception {
+    private JsonNode salvarELerLote(Cenario cenario) throws Exception {
         putOk(cenario.caminho() + "/documento", cenario.token(), salvar(cenario.documento(), 1));
-        postOk(cenario.caminho() + "/conclusao", cenario.token(), conclusao(2, 3));
         return getOk(cenario.caminho() + "/resultados", cenario.token()).get(0);
     }
 
@@ -440,11 +437,6 @@ class Issue28Co2FossilIntegrationTest extends IntegrationTestSupport {
 
     private Map<String, Object> comando(long versao) {
         return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID());
-    }
-
-    private Map<String, Object> conclusao(long ciclo, long revisao) {
-        return Map.of("versaoEsperada", ciclo, "revisaoVersaoEsperada", revisao,
-                "chaveIdempotente", UUID.randomUUID());
     }
 
     private Map<String, Object> salvar(JsonNode documento, long versao) {

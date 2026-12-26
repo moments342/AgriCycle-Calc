@@ -309,7 +309,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     }
 
     private void validarEstrutura() {
-        exigir(schemaVersao >= 1 && schemaVersao <= 11, "Este formulário usa uma versão que não está disponível no sistema. Reabra o Ciclo pelo preenchimento atual.");
+        exigir(schemaVersao >= 1 && schemaVersao <= 11, "Este formulário usa uma versão que não está disponível no sistema. Acesse o ciclo pela versão atual do formulário.");
         // Operações e resíduos sólidos congelados: dados legados são preservados sem validação ativa.
         if (erosao != null) {
             exigir(schemaVersao >= 7, "Atualize o formulário do Ciclo antes de informar os dados de erosão.");

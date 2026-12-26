@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { selecionarGrupoAmbiental } from "./percurso";
@@ -51,12 +51,14 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await taxa.blur();
   await expect(taxa).toHaveValue("1,25");
   await expect(taxa).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
+  const antesDaAjuda = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
   const ajuda = page.getByRole("button", { name: "Ajuda sobre Taxa externa de mudança de uso da terra", exact: true });
   await ajuda.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: Taxa externa de mudança de uso da terra", exact: true })).toContainText("Use zero");
   await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
   await ajuda.click(); await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
-  expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual([]);
+  expect(await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json()).toEqual(antesDaAjuda);
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(luc.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
@@ -71,26 +73,24 @@ test("taxa externa visível sem citação, pendência com foco, ajuda acessível
   await expect(taxa).toHaveValue("1,25");
   await page.getByRole("region", { name: "Dados de Carbono do Ciclo", exact: true }).screenshot({ path: info.outputPath("luc-formulario.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const resultado = page.getByRole("article", { name: /^Mudança de uso da terra · Ciclo 1 · Atual$/ });
   await expect(resultado.locator(".mt-result-number")).toHaveText("2.508,64 kg CO₂/ano");
   await expect(resultado).not.toContainText(/Fonte pendente|Período BRLUC|Produto agrícola|Geografia/);
   await resultado.screenshot({ path: info.outputPath("luc-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  expect(lotes[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(2508.642);
+  expect(snapshotDoUltimoLote(lotes, "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(2508.642);
   expect(erros).toEqual([]);
 });
 
 test("zero sem metadados conserva consulta e ajuda em somente leitura", async ({ page, request }, info) => {
   const erros: string[] = []; page.on("pageerror", erro => erros.push(erro.message));
-  const { token, admin, ciclo, inv, headers, nomeInv } = await preparar(request, true);
-  const revisao = await (await request.get(`${backend}/api/trabalho/revisoes/${inv.revisao.id}`, { headers })).json();
-  await post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: revisao.versao, chaveIdempotente: randomUUID() }, token);
+  const { admin, ciclo, headers, nomeInv } = await preparar(request, true);
   const antes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
   const historico = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  expect(historico[0].snapshots.find((s: { motor: string }) => s.motor === "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(0);
+  expect(snapshotDoUltimoLote(historico, "LUC_BRLUC").resultado.co2LucKgTalhaoAno).toBe(0);
   await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), admin);
   await page.goto("/");
   await abrirInventarioPelaFazenda(page, `${nomeInv}`);

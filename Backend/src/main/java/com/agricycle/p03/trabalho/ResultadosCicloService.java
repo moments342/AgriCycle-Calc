@@ -78,8 +78,8 @@ public class ResultadosCicloService {
                 if (avaliacao != null) {
                     motor.set("motivo", avaliacao.path("motivo")); motor.set("orientacao", avaliacao.path("orientacao"));
                     motor.set("dependencias", avaliacao.path("dependencias")); motor.set("avaliacao", avaliacao);
-                } else motor.put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Este cálculo ainda não foi avaliado com os dados atuais do Ciclo. Confira as pendências e conclua ou recalcule o Ciclo.")
-                        .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento e confirme a conclusão do Ciclo." : "Confira o histórico de resultados do Ciclo.");
+                } else motor.put("motivo", "RASCUNHO".equals(ciclo.estado()) ? "O Ciclo está em rascunho; seus resultados não entram na prévia." : "Este cálculo ainda não foi avaliado com os dados atuais do Ciclo. Confira as pendências do preenchimento.")
+                        .put("orientacao", "RASCUNHO".equals(ciclo.estado()) ? "Conclua o preenchimento dos dados necessários. Os resultados serão atualizados automaticamente." : "Confira o histórico de resultados do Ciclo.");
                 if (snapshot != null) {
                     motor.set("snapshotAtual", snapshot);
                     if ("BIOMASSA_QUEIMADA".equals(nome)) {
@@ -92,7 +92,7 @@ public class ResultadosCicloService {
                 if (ultimoSucesso != null) {
                     motor.set("ultimoSucessoConhecido", ultimoSucesso);
                     historicoExcluido.add(json.createObjectNode().put("cicloId", ciclo.id().toString()).put("motor", nome)
-                            .put("motivo", "O último resultado válido foi calculado com dados anteriores. Confira o histórico e recalcule para usar os dados atuais.").set("snapshot", ultimoSucesso));
+                            .put("motivo", "O último resultado válido foi calculado com dados anteriores. Ele permanece no histórico, fora dos totais atuais.").set("snapshot", ultimoSucesso));
                 }
                 motores.add(motor);
             }

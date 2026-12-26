@@ -29,9 +29,7 @@ public class ComandosTrabalho {
         this.json = json;
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public <T> T executar(UsuarioAutenticado usuario, UUID chave, String operacao,
-                         Object entrada, Class<T> tipo, Supplier<T> efeito) {
+    void bloquearResponsavel(UsuarioAutenticado usuario) {
         // Serializa comandos do mesmo responsável e a desativação concorrente da conta.
         var contas = jdbc.queryForList("select papel, status, senha_temporaria from usuarios where id = ? for update", usuario.id());
         if (contas.isEmpty() || !usuario.usuarioProduto()
@@ -40,6 +38,12 @@ public class ComandosTrabalho {
                 || Boolean.TRUE.equals(contas.get(0).get("senha_temporaria"))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Somente o Assistente técnico responsável, com a conta ativa, pode alterar estes dados. Se precisar, confira seu acesso com o administrador.");
         }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public <T> T executar(UsuarioAutenticado usuario, UUID chave, String operacao,
+                         Object entrada, Class<T> tipo, Supplier<T> efeito) {
+        bloquearResponsavel(usuario);
         String conteudo = escrever(entrada);
         var recibos = jdbc.queryForList("select operacao, conteudo, resposta from comandos_trabalho where ator_id = ? and chave = ?",
                 usuario.id(), chave);

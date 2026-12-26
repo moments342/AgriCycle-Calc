@@ -72,11 +72,10 @@ async function ureia(page: Page) {
   await entrada.getByLabel("Quantidade", { exact: true }).fill("100");
 }
 
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
 test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhão", async ({ page, request }, testInfo) => {
@@ -87,7 +86,7 @@ test("consulta remoção por FCR e CO₂ fóssil da mesma aplicação sem Talhã
   await page.getByRole("region", { name: "Fatores de produção", exact: true }).screenshot({ path: testInfo.outputPath("producao-automatica.png") });
   await producao(page);
   await ureia(page);
-  await concluir(page);
+  await verResultados(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });
   await expect(remocao.locator(".mt-result-number")).toHaveText("9.091,50 kg CO₂");
   const fossil = page.getByRole("article", { name: /^CO₂ fóssil · Ciclo 1 · Atual$/ });
@@ -120,7 +119,7 @@ test("calcula pela área ocupada do Talhão e admite LUC zero sem metadados", as
   await page.getByLabel("Situação da produção em Norte", { exact: true }).selectOption("INFORMADO");
   await page.getByLabel("Produção em Norte", { exact: true }).fill("6");
   await ureia(page);
-  await concluir(page);
+  await verResultados(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });
   await expect(remocao.locator(".mt-result-number")).toHaveText("9.091,50 kg CO₂");
   await remocao.getByText("Resultados por recorte", { exact: true }).click();
@@ -180,7 +179,7 @@ test("retoma matéria seca manual, calcário e taxa BRLUC e preserva a base anua
   await selecionarGrupoAmbiental(page, "Produção e carbono");
   await expect(page.getByLabel("Fração de carbono da matéria seca", { exact: true })).toHaveValue("0,40");
   await expect(page.getByLabel("Fonte da base de produção", { exact: true })).toHaveCount(0);
-  await concluir(page);
+  await verResultados(page);
   const remocao = page.getByRole("article", { name: /^Remoção pela produção · Ciclo 1 · Atual$/ });
   const fossil = page.getByRole("article", { name: /^CO₂ fóssil · Ciclo 1 · Atual$/ });
   const luc = page.getByRole("article", { name: /^Mudança de uso da terra · Ciclo 1 · Atual$/ });

@@ -31,13 +31,12 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) f.documento.at("/operacoes/resumo")).put("fracaoBiodiesel", "0.1").put("fonte", "Controle de abastecimento");
         salvar(f, 2);
         assertThat(consultar(f).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(consultar(f).path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(consultar(f).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         var snapshot = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "OPERACOES_AGRICOLAS");
         assertThat(snapshot.at("/adaptacao/mapeamentoDieselBx/massaKgHa").decimalValue()).isEqualByComparingTo("85.3");
         assertThat(snapshot.at("/adaptacao/mapeamentoDieselBx/massaKgCiclo").decimalValue()).isEqualByComparingTo("170.6");
         assertThat(snapshot.at("/adaptacao/mapeamentoDieselBx/massaKgPorKgProduto").decimalValue()).isEqualByComparingTo("0.028433333333");
-        assertThat(consultar(f).path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        assertThat(consultar(f).path("cobertura").asText()).isEqualTo("DISPONIVEL");
     }
 
     @Test
@@ -59,7 +58,6 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         salvar(f, 2);
         assertThat(consultar(f).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(consultar(f).path("requisitos")).noneSatisfy(item -> assertThat(item.path("codigo").asText()).isIn("CULTURA_ALVO", "ANOS_OPERACAO", "HORAS", "POTENCIA"));
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "OPERACOES_AGRICOLAS");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(snapshot.at("/adaptacao/mapeamentoDieselBx/projecaoLegada").asText()).isEqualTo("NAO_APLICAVEL");
@@ -88,9 +86,8 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(leitura.path("revisaoVersao").asInt()).isEqualTo(4);
         assertThat(resultadoDoMotor(leitura.path("calculos"), "OPERACOES_AGRICOLAS").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
-        // Receive com zero dias e duração positiva causa divisão por zero SOMENTE no comando de cálculo.
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
+        // O cálculo no salvamento identifica a divisão por zero, sem efeito adicional na consulta.
         var lote = getOk(f.path + "/resultados", f.token).get(0);
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "OPERACOES_AGRICOLAS").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(lote.path("snapshots")).noneMatch(s -> "OPERACOES_AGRICOLAS".equals(s.path("motor").asText()));
@@ -166,7 +163,6 @@ class RequisitosOperacoesIntegrationTest extends IntegrationTestSupport {
             assertThat(r.at("/origem/tipo").asText()).isEqualTo("DERIVADA");
             assertThat(r.at("/origem/valor").asText()).isEqualTo("1800000000000000000");
         });
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshot = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "OPERACOES_AGRICOLAS");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(snapshot.at("/adaptacao/producaoTon").decimalValue()).isEqualByComparingTo("1800000000000000000");

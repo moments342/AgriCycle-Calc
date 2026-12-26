@@ -11,7 +11,7 @@ import { VisaoGeralInventario } from "./VisaoGeralInventario";
 
 import { AtualizacaoContexto } from "./AtualizacaoContexto";
 import { GestaoRevisoes } from "./RevisoesInventario";
-import { estadosRevisao } from "./revisoesApi";
+import { estadosRevisao, revisoesApi } from "./revisoesApi";
 import { PhResumo } from "./PhFatores";
 import { SoloNitrogenioResumo, resolverChuva, resolverSolo } from "./SoloNitrogenioFatores";
 import { AjudaContextual } from "./AjudaContextual";
@@ -69,16 +69,50 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
   useEffect(() => setItem(inicial), [inicial]);
   const { revisao } = item;
   const somenteLeitura = bloqueado || revisao.estado !== "RASCUNHO" || revisao.id !== item.rascunhoAtivoId;
-  const contexto = revisao.contexto;
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const secao = rota.area ?? "Visão geral";
+  const emContexto = secao === "Escopo e contexto";
+  // Antes da primeira leitura editável, atualizar também os rascunhos salvos
+  // com versões anteriores dos cálculos. As próximas edições já fazem isso ao salvar.
+  const [sincronizada, setSincronizada] = useState("");
+  const [contextoConferido, setContextoConferido] = useState(false);
+  const [erroCalculo, setErroCalculo] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+  useEffect(() => {
+    if (somenteLeitura) { setSincronizada(""); return; }
+    if (!emContexto) setContextoConferido(false);
+    if (sincronizada === revisao.id && (!emContexto || contextoConferido)) return;
+    let cancelada = false;
+    setErroCalculo("");
+    async function atualizar() {
+      try {
+        // Edições nos ciclos avançam a versão da revisão. Ao entrar no contexto,
+        // carregamos a versão que deve acompanhar a próxima alteração dos fatores.
+        const versao = sincronizada === revisao.id ? null : await revisoesApi.sincronizarCalculos(token, revisao.id);
+        if (cancelada) return;
+        if (versao !== revisao.versao) {
+          const atual = await revisoesApi.obter(token, revisao.id);
+          if (cancelada) return;
+          setItem(anterior => ({ ...anterior, revisao: atual }));
+        }
+        setContextoConferido(emContexto);
+        setSincronizada(revisao.id);
+      } catch (erro) {
+        if (!cancelada) setErroCalculo(mensagem(erro));
+      }
+    }
+    void atualizar();
+    return () => { cancelada = true; };
+  }, [token, revisao.id, revisao.versao, somenteLeitura, sincronizada, tentativa, emContexto, contextoConferido]);
+  const contexto = revisao.contexto;
   function setSecao(area: AreaInventario) {
     if (area !== secao) atualizarRota({ area, cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined });
   }
   const [editorAberto, setEditorAberto] = useState(false);
   const [retornoCalculos, setRetornoCalculos] = useState<{ cicloId: string; destino: DestinoRequisito } | null>(null);
   const painelContexto = useRef<HTMLDivElement>(null);
-  const menuAreas = useMenuHorizontal(secao);
+  const conferindo = !somenteLeitura && (sincronizada !== revisao.id || emContexto && !contextoConferido);
+  const menuAreas = useMenuHorizontal(secao, conferindo ? "aguardando" : "pronto");
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function fecharFora(evento: MouseEvent) { if (!document.querySelector("dialog:modal") && evento.target instanceof Node && !menu.current?.contains(evento.target)) menu.current?.removeAttribute("open"); }
@@ -89,7 +123,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
     return () => { document.removeEventListener("click", fecharFora); document.removeEventListener("keydown", fecharTeclado); };
   }, []);
   useEffect(() => {
-    if (secao !== "Escopo e contexto" || !retornoCalculos) return;
+    if (conferindo || secao !== "Escopo e contexto" || !retornoCalculos) return;
     const { destino } = retornoCalculos;
     const talhao = ["ph", "teorArgilaPercentual", "carbonoOrganicoSolo"].includes(destino.campo) && destino.talhaoId
       ? painelContexto.current?.querySelector<HTMLElement>(`[data-talhao-id="${CSS.escape(destino.talhaoId)}"]`) : null;
@@ -97,7 +131,7 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
     const campo = talhao?.querySelector<HTMLElement>(`input${seletor}`) || painelContexto.current?.querySelector<HTMLElement>(`input${seletor}`)
       || talhao?.querySelector<HTMLElement>(seletor) || talhao || painelContexto.current?.querySelector<HTMLElement>(seletor);
     campo?.focus(); campo?.scrollIntoView({ block: "center" });
-  }, [secao, retornoCalculos]);
+  }, [secao, retornoCalculos, conferindo]);
   const saida = useRef<(() => Promise<boolean>) | null>(null);
   function guardar(salvar: (() => Promise<boolean>) | null) { saida.current = salvar; guardarSaida(salvar); }
   async function navegar(destino: AreaInventario, retornarAosCalculos = false) {
@@ -113,6 +147,11 @@ export function InventarioDetalhe({ item: inicial, token, somenteLeitura: bloque
     atualizarRota({ revisaoId: novo.revisao.id, area: resultados ? "Resultados" : "Ciclos produtivos", cicloId: undefined, secao: undefined, consulta: undefined, previa: undefined });
   }
   const estado = revisao.id === item.revisaoOficialId ? "Oficial" : estadosRevisao[revisao.estado];
+  if (conferindo) return erroCalculo
+    ? <section className="mt-section"><p role="alert" className="mt-error">{erroCalculo}</p>
+      <button onClick={() => setTentativa(n => n + 1)}>Tentar novamente</button>
+      <button onClick={onVoltar}>Voltar aos inventários</button></section>
+    : <p role="status">{emContexto ? "Conferindo o contexto…" : "Conferindo os cálculos do inventário…"}</p>;
   return <GestaoRevisoes token={token} item={item} bloqueado={bloqueado} antesDeAbrir={async () => !saida.current || await saida.current()}
     onSelecionar={selecionar} onAtualizado={(novo, resultados) => { selecionar(novo, resultados); onAtualizado(novo); }}>
     {({ acoes, conferirFinalizacao, historico, descarte, erro, possuiAcoes }) => <div className={`mt-inventory-workspace${editorAberto ? " mt-inventory-editing" : ""}`}>

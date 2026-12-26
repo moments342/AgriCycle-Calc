@@ -282,7 +282,7 @@ class AdaptadorNo2Ciclo {
                                                           AdaptadorAmoniaCiclo.OrigemAplicacao origem,
                                                           Escopo escopo) {
         if (origem == null || origem.entradaId() == null)
-            throw new IllegalArgumentException("Não encontramos a aplicação agrícola necessária para calcular NO2. Confira as aplicações do Ciclo antes de recalcular.");
+            throw new IllegalArgumentException("Não encontramos a aplicação agrícola necessária para calcular NO2. Confira as aplicações do Ciclo.");
         DocumentoAgricola.Entrada entrada = escopo.entradas().get(origem.entradaId());
         if (entrada == null)
             throw new IllegalArgumentException("Não encontramos a aplicação agrícola usada no cálculo de NO₂. Confira as aplicações e atualize o resultado de Amônia.");

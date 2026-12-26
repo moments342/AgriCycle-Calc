@@ -126,7 +126,7 @@ for (const comTalhoes of [false, true]) {
       await expect(page.getByLabel("Quantidade", { exact: true })).toHaveValue("100,00");
       await expect(page.getByRole("region", { name: "Resumo derivado da etapa", exact: true })).toContainText("Produtos informados · Ureia");
       await evidenciar(page, testInfo, `insumos-${comTalhoes}-${numero}`);
-      await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+      await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
       await expect(page.getByText("Pendências de preenchimento (0)", { exact: true })).toBeVisible();
       await expect(page.getByText(/Mesmo sem pendências de preenchimento, alguns resultados podem continuar pendentes/)).toBeVisible();
       const resumo = page.getByRole("region", { name: "Dados deste Ciclo", exact: true });
@@ -139,8 +139,7 @@ for (const comTalhoes of [false, true]) {
       await consulta.screenshot({ path: testInfo.outputPath(`requisitos-${numero}.png`) });
       await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
       await evidenciar(page, testInfo, `conclusao-${comTalhoes}-${numero}`);
-      await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-      await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+      await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
       if (numero === 1) await page.getByRole("button", { name: "Adicionar outro Ciclo", exact: true }).click();
     }

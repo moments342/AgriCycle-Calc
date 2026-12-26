@@ -17,11 +17,12 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var c = preparar(); var e = entrada(c, "Mistura original", "FERTILIZANTE_MINERAL", "100", "L/ha");
         var mineral = e.putObject("mineral").put("grupo", "UREA").put("densidadeKgM3", "1000");
         var npk = mineral.putObject("composicaoManual").put("percentualN", "45").put("percentualP2o5", "0").put("percentualK2o", "0");
-        e.putObject("co2Fossil").put("tipo", "UREIA"); salvar(c); concluir(c);
-        var salvo = getOk(c.caminho(), c.token()); postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        e.putObject("co2Fossil").put("tipo", "UREIA"); salvar(c);
+        var historico = getOk(c.caminho() + "/resultados", c.token());
         ((ObjectNode) e.path("quantidade")).put("valor", "100.0"); mineral.put("densidadeKgM3", "1000.0"); npk.put("percentualN", "45.0").put("percentualP2o5", "0.0").put("percentualK2o", "0.0"); salvar(c);
         var req = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
         for (var nome : List.of("AMONIA", "NO2", "CO2_FOSSIL")) assertThat(motor(req, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("ATUAL");
+        assertThat(getOk(c.caminho() + "/resultados", c.token())).isEqualTo(historico);
     }
 
     @Test
@@ -41,12 +42,12 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var npk = e.putObject("mineral").put("grupo", "UREA").putObject("composicaoManual").put("percentualN", "45").put("percentualP2o5", "0").put("percentualK2o", "0");
         e.putObject("co2Fossil").put("tipo", "NAO_FONTE_CO2_FOSSIL");
         entrada(c, "Calcário", "CORRETIVO", "1000", "kg").putObject("co2Fossil").put("tipo", "CALCARIO_NAO_DOLOMITICO");
-        salvar(c); concluir(c); var salvo = getOk(c.caminho(), c.token());
-        postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        salvar(c);
         npk.put("percentualN", "10"); ((ObjectNode) e.path("quantidade")).put("valor", "300"); salvar(c);
         var calculos = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
         assertThat(motor(calculos, "CO2_FOSSIL").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        assertThat(motor(calculos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(motor(calculos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(ultimoLote(c).path("snapshots")).extracting(s -> s.path("motor").asText()).contains("AMONIA").doesNotContain("CO2_FOSSIL");
     }
 
     @Test
@@ -73,7 +74,7 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var copiado = postOk("/api/trabalho/ciclos/" + destino.path("id").asText() + "/copiar-etapa", c.token(), Map.of("origemCicloId", salvo.path("id").asText(), "origemVersaoEsperada", salvo.path("versao").asLong(), "etapaId", c.documento().at("/etapas/0/id").asText(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         assertThat(copiado.at("/documento/etapas/0/entradas/0/vinhaca")).isEqualTo(salvo.at("/documento/etapas/0/entradas/0/vinhaca"));
         assertThat(copiado.at("/documento/etapas/0/entradas/0/id")).isNotEqualTo(e.path("id"));
-        assertThat(getOk(c.caminho() + "/resultados", c.token())).isEmpty();
+        assertThat(getOk(c.caminho() + "/resultados", c.token())).isNotEmpty();
         assertThat(getOk("/api/trabalho/ciclos/" + destino.path("id").asText() + "/resultados", c.token())).isEmpty();
     }
 
@@ -86,14 +87,14 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(motor(req, "AMONIA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(motor(req, "NO2").path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("N_TOTAL_ESTERCO"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
         esterco.put("percentualN", "5.2"); salvar(c);
-        var lote = concluir(c);
+        var lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "NO2").at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue()).isEqualByComparingTo("52.000000");
     }
 
     @Test
     void novaVinhacaSemBlocoUsaPadraoENaoExigeEscolhaOuRedigitacao() throws Exception {
         var c = preparar(); entrada(c, "Vinhaça", "VINHACA", "120", "m3/ha"); salvar(c);
-        var lote = concluir(c);
+        var lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("16.611429");
         assertThat(motor(lote.path("snapshots"), "NO2").at("/resultado/nitrogenioAplicadoTotalKgNHa").decimalValue()).isEqualByComparingTo("45.600000");
     }
@@ -105,7 +106,7 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         salvar(c);
         assertThat(motor(getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos"), "CO2_FOSSIL").path("aplicabilidade").asText()).isEqualTo("NAO_APLICAVEL");
         entrada(c, "Calcário", "CORRETIVO", "1000", "kg").putObject("co2Fossil").put("tipo", "CALCARIO_NAO_DOLOMITICO");
-        salvar(c); var lote = concluir(c);
+        salvar(c); var lote = ultimoLote(c);
         var fossil = motor(lote.path("snapshots"), "CO2_FOSSIL");
         assertThat(fossil.at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("440.000000");
         assertThat(fossil.at("/adaptacao/origensAplicacoes")).hasSize(1);
@@ -117,19 +118,18 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         v.put("nitrogenioTotalKgNM3", "0.6").put("fonte", "Registro histórico");
         var modo = v.putObject("personalizacao").put("ativo", false); modo.putArray("campos").add("nitrogenioTotalKgNM3"); modo.putArray("camposConvertidos").add("nitrogenioTotalKgNM3");
         entrada(c, "Calcário", "CORRETIVO", "1000", "kg").putObject("co2Fossil").put("tipo", "CALCARIO_NAO_DOLOMITICO");
-        salvar(c); concluir(c); var historico = getOk(c.caminho() + "/resultados", c.token());
-        var atual = getOk(c.caminho(), c.token());
-        postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        salvar(c); var historico = getOk(c.caminho() + "/resultados", c.token());
         v.put("nitrogenioTotalKgNM3", "").put("fonte", "Texto alterado sem efeito"); salvar(c);
         var req = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
         for (var nome : List.of("AMONIA", "NO2", "CO2_FOSSIL")) assertThat(motor(req, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("ATUAL");
         modo.put("ativo", true).putArray("campos"); salvar(c);
         assertThat(motor(getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(getOk(c.caminho() + "/resultados", c.token())).isEqualTo(historico);
         modo.putArray("campos").add("nitrogenioTotalKgNM3"); salvar(c);
         req = getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos");
-        for (var nome : List.of("AMONIA", "NO2")) assertThat(motor(req, nome).path("situacaoResultado").asText()).as(nome).isEqualTo("DESATUALIZADO");
+        for (var nome : List.of("AMONIA", "NO2")) assertThat(motor(req, nome).path("situacaoResultado").asText()).as(nome).isNotEqualTo("ATUAL");
         assertThat(motor(req, "CO2_FOSSIL").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        assertThat(getOk(c.caminho() + "/resultados", c.token())).isEqualTo(historico);
+        assertThat(getOk(c.caminho() + "/resultados", c.token()).get(0)).isEqualTo(historico.get(0));
     }
 
     @Test
@@ -142,14 +142,12 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var req = motor(getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos"), "AMONIA");
         assertThat(req.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(req.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("N_VINHACA"); assertThat(r.at("/origem/valor").asText()).isEqualTo("0.38"); });
-        var lote = concluir(c);
+        var lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("16.611429");
-        var ciclo = getOk(c.caminho(), c.token());
-        postOk(c.caminho() + "/reabertura", c.token(), Map.of("versaoEsperada", ciclo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         modo.put("ativo", true); salvar(c);
         req = motor(getOk(c.caminho() + "/requisitos-calculo", c.token()).path("calculos"), "AMONIA");
         assertThat(req.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("N_VINHACA"); assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE"); });
-        v.put("nitrogenioTotalKgNM3", "0"); salvar(c); lote = concluir(c);
+        v.put("nitrogenioTotalKgNM3", "0"); salvar(c); lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("0");
         assertThat(getOk(c.caminho(), c.token()).path("overviewEtapas").toString()).contains("\"valor\":\"0\"");
         assertThat(getOk(c.caminho(), c.token()).at("/documento/etapas/0/entradas/0/vinhaca/fonte").asText()).isEqualTo("Laudo incompleto guardado");
@@ -164,7 +162,7 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         salvar(c);
         var requisitos = getOk(c.caminho() + "/requisitos-calculo", c.token());
         assertThat(motor(requisitos.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        var lote = concluir(c);
+        var lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
         assertThat(motor(lote.path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("8.910000");
         assertThat(getOk(c.caminho(), c.token()).at("/documento/etapas/0/entradas/0/mineral/composicaoManual")).isEqualTo(backup);
@@ -181,10 +179,10 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var requisitos = getOk(c.caminho() + "/requisitos-calculo", c.token());
         assertThat(motor(requisitos.path("calculos"), "AMONIA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(motor(requisitos.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(getOk(c.caminho() + "/resultados", c.token())).isEmpty();
+        assertThat(getOk(c.caminho() + "/resultados", c.token())).hasSize(1);
         var overview = getOk(c.caminho(), c.token()).path("overviewEtapas");
         assertThat(overview.toString()).contains("N_MINERAL_PERCENTUAL").contains("\"valor\":\"45\"");
-        var lote = concluir(c);
+        var lote = ultimoLote(c);
         assertThat(motor(lote.path("snapshots"), "AMONIA").at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("8.910000");
         assertThat(motor(lote.path("snapshots"), "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
     }
@@ -214,9 +212,7 @@ class Issue57AplicacoesIntegrationTest extends IntegrationTestSupport {
         var atual = getOk(c.caminho(), c.token());
         return putOk(c.caminho() + "/documento", c.token(), Map.of("documento", c.documento(), "versaoEsperada", atual.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
     }
-    private JsonNode concluir(Caso c) throws Exception {
-        var ciclo = getOk(c.caminho(), c.token()); var revisao = getOk("/api/trabalho/revisoes/" + c.revisao(), c.token());
-        postOk(c.caminho() + "/conclusao", c.token(), Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+    private JsonNode ultimoLote(Caso c) throws Exception {
         var lotes = getOk(c.caminho() + "/resultados", c.token()); return lotes.get(lotes.size() - 1);
     }
     private JsonNode motor(JsonNode lista, String nome) {

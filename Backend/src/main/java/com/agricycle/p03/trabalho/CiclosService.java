@@ -18,7 +18,9 @@ public class CiclosService {
     private final ComandosTrabalho comandos;
     private final InventariosService inventarios;
     private final OcupacaoCiclos ocupacao;
-    public CiclosService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, InventariosService inventarios, OcupacaoCiclos ocupacao) {
+    private final LoteCalculo lotes;
+    public CiclosService(JdbcTemplate jdbc, ObjectMapper json, ComandosTrabalho comandos, InventariosService inventarios, OcupacaoCiclos ocupacao, LoteCalculo lotes) {
+        this.lotes = lotes;
         this.jdbc = jdbc; this.json = json; this.comandos = comandos; this.inventarios = inventarios; this.ocupacao = ocupacao;
     }
 
@@ -34,7 +36,7 @@ public class CiclosService {
             jdbc.update("insert into ciclos (id, revisao_id, numero, estado, versao, criado_em, atualizado_em) values (?, ?, ?, 'RASCUNHO', 1, ?, ?)", id, revisaoId, numero, agora, agora);
             registrarDocumento(usuario, id, 1, documento, comando.chaveIdempotente());
             atualizarRevisao(revisaoId);
-            Ciclo ciclo = ler(usuario, id, revisao);
+            Ciclo ciclo = atualizarAposEdicao(usuario, revisao, id, comando.chaveIdempotente(), documento.safra() != null);
             comandos.auditar(id, "CRIAR_CICLO", usuario.id(), 0, 1, ciclo);
             return ciclo;
         });
@@ -172,7 +174,7 @@ public class CiclosService {
                 comandos.auditar(id, "MIGRAR_DOCUMENTO", usuario.id(), anterior.versao(), anterior.versao() + 1,
                         Map.of("schemaAnterior", anterior.documento().schemaVersao(), "schemaPosterior", documento.schemaVersao()));
             persistir(usuario, anterior, documento, comando.sessaoEdicao(), "SALVAR_CICLO");
-            return ler(usuario, id, revisao);
+            return atualizarAposEdicao(usuario, revisao, id, comando.chaveIdempotente(), mudouOcupacao(anterior.documento(), documento));
         });
     }
 
@@ -206,7 +208,7 @@ public class CiclosService {
             var documento = new DocumentoAgricola(Math.max(11, atual.schemaVersao()), atual.nome(), atual.culturaCodigo(), atual.dataInicial(), atual.dataFinal(), atual.area(), atual.producao(), atual.talhaoIds(), etapas, atual.areasTalhoes(), atual.producaoTerritorial(), atual.ocupacoes(), atual.contextoAmbiental(), atual.contextoCarbono(), atual.queima(), atual.erosao(), atual.metais(), atual.operacoes(), atual.residuosSolidos(), atual.safra());
             DocumentoAgricola.ler(json, json.valueToTree(documento));
             persistir(usuario, destino, documento, comando.chaveIdempotente(), "COPIAR_ETAPA");
-            return ler(usuario, destinoId, destinoRevisao);
+            return atualizarAposEdicao(usuario, destinoRevisao, destinoId, comando.chaveIdempotente(), false);
         });
     }
 
@@ -215,7 +217,7 @@ public class CiclosService {
         return comandos.executar(usuario, comando.chaveIdempotente(), "RETOMAR_CICLO/" + id, comando, PontoRetomada.class, () -> {
             var revisao = revisaoDoCiclo(usuario, id, true);
             Ciclo ciclo = ler(usuario, id, revisao);
-            if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
+            if ("DESCARTADO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
             Set<String> secoes = new HashSet<>(List.of("CULTURA", "PRODUCAO", "ETAPAS", "QUEIMA", "OPERACOES", "RESIDUOS", "PARAMETROS", "CONCLUSAO"));
             List.of("PRODUCAO", "AGUA", "PASTEJO", "SOLO", "EROSAO", "METAIS", "LUC")
                     .forEach(grupo -> secoes.add("PARAMETROS:" + grupo));
@@ -304,26 +306,87 @@ public class CiclosService {
         } catch (java.io.IOException e) { throw new IllegalStateException("Não foi possível salvar o Documento", e); }
     }
     private void atualizarRevisao(UUID id) { jdbc.update("update revisoes set versao = versao + 1, atualizado_em = ? where id = ?", OffsetDateTime.now(ZoneOffset.UTC), id); }
-    Ciclo concluir(UsuarioAutenticado usuario, Ciclo ciclo, InventariosService.Revisao revisao) {
-        jdbc.update("update ciclos set estado = 'CONCLUIDO', versao = versao + 1, atualizado_em = ? where id = ?", OffsetDateTime.now(ZoneOffset.UTC), ciclo.id());
-        atualizarRevisao(ciclo.revisaoId());
-        return ler(usuario, ciclo.id(), revisao);
+    // Um documento salvo e seus cálculos compartilham versão, recibo e transação.
+    // Mudanças de área/ocupação podem invalidar ou liberar também outro ciclo.
+    private static boolean mudouOcupacao(DocumentoAgricola antes, DocumentoAgricola depois) {
+        return !Objects.equals(antes.dataInicial(), depois.dataInicial()) || !Objects.equals(antes.dataFinal(), depois.dataFinal())
+                || !Objects.equals(antes.area(), depois.area()) || !Objects.equals(antes.areasTalhoes(), depois.areasTalhoes())
+                || !Objects.equals(antes.talhaoIds(), depois.talhaoIds()) || !Objects.equals(antes.ocupacoes(), depois.ocupacoes());
     }
+
+    private Ciclo atualizarAposEdicao(UsuarioAutenticado usuario, InventariosService.Revisao revisao, UUID id,
+                                      UUID chave, boolean conferirPares) {
+        var salvo = ler(usuario, id, revisao);
+        boolean mudou = atualizarCalculos(usuario, revisao, salvo, chave, true);
+        if (conferirPares) {
+            for (var par : ativos(revisao.id())) {
+                if (par.equals(id)) continue;
+                var outro = ler(usuario, par, revisao);
+                if (outro.pendencias().isEmpty() != "CONCLUIDO".equals(outro.estado()))
+                    atualizarCalculos(usuario, revisao, outro, chave, false);
+            }
+        }
+        return mudou ? ler(usuario, id, revisao) : salvo;
+    }
+
+    private List<UUID> ativos(UUID revisaoId) {
+        return jdbc.query("select id from ciclos where revisao_id = ? and estado <> 'DESCARTADO' order by numero",
+                (rs, n) -> rs.getObject(1, UUID.class), revisaoId);
+    }
+
+    private boolean atualizarCalculos(UsuarioAutenticado usuario, InventariosService.Revisao revisao, Ciclo ciclo,
+                                      UUID chave, boolean jaVersionado) {
+        if ("DESCARTADO".equals(ciclo.estado()) || ciclo.documento().schemaVersao() < 10) return false;
+        long versao = jaVersionado ? ciclo.versao() : ciclo.versao() + 1;
+        boolean valido = ciclo.pendencias().isEmpty();
+        boolean calculou = valido && lotes.atualizar(usuario, ciclo, revisao, chave, versao);
+        String estado = valido ? "CONCLUIDO" : "RASCUNHO";
+        if (ciclo.estado().equals(estado) && !calculou) return false;
+        jdbc.update("update ciclos set estado = ?, versao = ?, atualizado_em = CURRENT_TIMESTAMP where id = ?",
+                estado, versao, ciclo.id());
+        if (!calculou && !jaVersionado)
+            comandos.auditar(ciclo.id(), "ATUALIZAR_SITUACAO_CICLO", usuario.id(), ciclo.versao(), versao,
+                    Map.of("estadoAnterior", ciclo.estado(), "estadoPosterior", estado));
+        return true;
+    }
+
+    /** Também cobre rascunhos anteriores à automação e versões novas dos motores. */
     @Transactional
-    public Ciclo transicionar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando, String acao, String origem, String destino) {
+    public long sincronizar(UsuarioAutenticado usuario, UUID id) {
+        comandos.bloquearResponsavel(usuario);
+        var revisao = autorizarRevisao(usuario, id, true);
+        if (!atualizarRevisaoEditavel(usuario, revisao, UUID.randomUUID(), false)) return revisao.versao();
+        atualizarRevisao(id);
+        return revisao.versao() + 1;
+    }
+
+    boolean atualizarRevisaoEditavel(UsuarioAutenticado usuario, InventariosService.Revisao revisao,
+                                      UUID chave, boolean novaCopia) {
+        if (!"RASCUNHO".equals(revisao.estado())) throw conflito("Esta Revisão já está encerrada.");
+        boolean mudou = false;
+        for (UUID id : ativos(revisao.id()))
+            mudou |= atualizarCalculos(usuario, revisao, ler(usuario, id, revisao), chave, novaCopia);
+        return mudou;
+    }
+
+    @Transactional
+    public Ciclo transicionar(UsuarioAutenticado usuario, UUID id, CiclosController.Comando comando, String acao, String destino) {
         return comandos.executar(usuario, comando.chaveIdempotente(), acao + "/" + id, comando, Ciclo.class, () -> {
             var revisao = revisaoDoCiclo(usuario, id, true);
             var ciclo = ler(usuario, id, revisao);
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
-            if (!origem.equals(ciclo.estado())) throw conflito("Este Ciclo não está aberto para edição. Se ele já foi concluído, use Reabrir antes de editar ou descartar.");
+            boolean descartado = "DESCARTADO".equals(ciclo.estado());
+            if (descartado == "DESCARTADO".equals(destino))
+                throw conflito("A situação do Ciclo mudou. Recarregue a lista antes de continuar.");
             jdbc.update("update ciclos set estado = ?, versao = versao + 1, atualizado_em = ? where id = ?", destino, OffsetDateTime.now(ZoneOffset.UTC), id);
             atualizarRevisao(ciclo.revisaoId());
-            comandos.auditar(id, acao, usuario.id(), ciclo.versao(), ciclo.versao() + 1, Map.of("estadoAnterior", origem, "estadoPosterior", destino));
-            return ler(usuario, id, revisao);
+            var atualizado = atualizarAposEdicao(usuario, revisao, id, comando.chaveIdempotente(), true);
+            comandos.auditar(id, acao, usuario.id(), ciclo.versao(), atualizado.versao(), Map.of("estadoAnterior", ciclo.estado(), "estadoPosterior", atualizado.estado()));
+            return atualizado;
         });
     }
     private void conferirEditavel(Ciclo ciclo, long esperada) {
-        if (!"RASCUNHO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
+        if ("DESCARTADO".equals(ciclo.estado())) throw conflito("Este Ciclo está disponível somente para consulta. Confira sua situação e seu acesso antes de editar.");
         conferirVersao(ciclo.versao(), esperada);
         if (ciclo.documento().schemaVersao() < 10) throw conflito("Este Ciclo usa um formulário anterior. Use Atualizar documento para editar os dados; a versão anterior ficará no histórico.");
     }
@@ -333,12 +396,12 @@ public class CiclosService {
             var revisao = revisaoDoCiclo(usuario, id, true);
             var ciclo = ler(usuario, id, revisao);
             conferirVersao(ciclo.versao(), comando.versaoEsperada());
-            if (!"RASCUNHO".equals(ciclo.estado()))
-                throw conflito("A atualização do formulário está disponível apenas para um Ciclo reaberto que ainda usa a versão anterior. Confira a situação do Ciclo.");
+            if ("DESCARTADO".equals(ciclo.estado()))
+                throw conflito("Restaure o Ciclo antes de atualizar o formulário.");
             var migrado = migrarDocumento(documentoOriginal(ciclo.id()));
             if (json.valueToTree(migrado).equals(json.valueToTree(ciclo.documento()))) return ciclo;
             persistir(usuario, ciclo, migrado, comando.chaveIdempotente(), "MIGRAR_DOCUMENTO");
-            return ler(usuario, id, revisao);
+            return atualizarAposEdicao(usuario, revisao, id, comando.chaveIdempotente(), true);
         });
     }
     DocumentoAgricola migrarDocumento(com.fasterxml.jackson.databind.JsonNode original) {

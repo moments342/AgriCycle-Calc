@@ -157,7 +157,7 @@ for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção con
   for (const nome of ["Operações e combustíveis", "Resíduos sólidos"])
     await expect(page.getByRole("button", { name: nome, exact: true })).toHaveCount(0);
   await page.locator(".mt-cycle-content").screenshot({ path: testInfo.outputPath(`familias-congeladas-${secao}.png`) });
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Operações e combustíveis|Resíduos sólidos/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("article", { name: /Operações agrícolas|Resíduos declarados/ })).toHaveCount(0);
@@ -166,7 +166,7 @@ for (const secao of ["OPERACOES", "RESIDUOS"] as const) test(`retoma seção con
   expect(atual.documento.residuosSolidos).toMatchObject(residuosSolidos);
 });
 
-test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", async ({ page, request }, testInfo) => {
+test("salva o Ciclo e captura a prévia dos quatro motores de nitrogênio", async ({ page, request }, testInfo) => {
   const errosConsole: string[] = [], errosPagina: string[] = [];
   page.on("console", mensagem => { if (mensagem.type() === "error") errosConsole.push(mensagem.text()); });
   page.on("pageerror", erro => errosPagina.push(erro.message));
@@ -192,11 +192,10 @@ test("conclui Ciclo e captura a prévia dos quatro motores de nitrogênio", asyn
   await page.getByLabel("Situação da produção em Norte", { exact: true }).selectOption("INFORMADO");
   await page.getByLabel("Produção em Norte", { exact: true }).fill("6");
   await preencherAplicacao(page, true);
-  await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver resultados", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath(`nitrogenio-ciclo-${testInfo.project.name}.png`), fullPage: true });
 
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   for (const nome of ["Amônia", "Lixiviação de nitrato", "NO₂", "N₂O"]) {
     const card = page.getByRole("article", { name: new RegExp(`^${nome} · Ciclo 1 · Atual$`) });

@@ -11,24 +11,23 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
     @Test
     void correcaoPreservaDadoNecessarioSeparadoEAjusteInativoDeErosao() throws Exception {
         var f = preparar(); var ciclo = concluir(f); String path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
-        var reaberto = postOk(path + "/reabertura", f.token, comando(ciclo.path("versao").asLong()));
-        ObjectNode doc = reaberto.path("documento").deepCopy(); doc.put("schemaVersao", 11);
+        ObjectNode doc = ciclo.path("documento").deepCopy(); doc.put("schemaVersao", 11);
         var erosao = doc.withObject("/erosao/consolidada"); erosao.set("kErodibilidade", medida("0.02", "t h/MJ/mm"));
         erosao.withObject("/origens").put("kErodibilidade", "Laudo antigo K");
         erosao.putObject("dadosNecessarios").set("kErodibilidade", medida("0.03", "t h/MJ/mm"));
         var controle = erosao.putObject("personalizacao").put("ativo", false); controle.putArray("campos").add("kErodibilidade");
         controle.set("camposConvertidos", objectMapper.valueToTree(List.of("soloErodidoMedidoKgHaAno", "kErodibilidade", "lsDeclividade", "c1FatorCultura", "c2FatorPreparoSolo", "rErosividade", "fatorPraticaConservacionista", "teorFosforoTopsoilKgPKgSolo", "fatorEnriquecimentoFosforo", "fracaoSoloErodidoChegaRio", "fatorAcumulacaoMetais", "fatorErosaoMetais")));
-        var salvo = putOk(path + "/documento", f.token, Map.of("documento", doc, "versaoEsperada", reaberto.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
-        postOk(path + "/conclusao", f.token, Map.of("versaoEsperada", salvo.path("versao").asLong(), "revisaoVersaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var salvo = putOk(path + "/documento", f.token, Map.of("documento", doc, "versaoEsperada", ciclo.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(getOk(f.path + "/prontidao", f.token)));
         var historico = getOk(path + "/resultados", f.token); var documentoOficial = getOk(path, f.token).path("documento");
         String invPath = "/api/trabalho/inventarios/" + f.inventario.path("id").asText(); var inventario = getOk(invPath, f.token);
         var corrigida = postOk(invPath + "/revisoes", f.token, Map.of("versaoEsperada", inventario.path("versao").asLong(), "origemRevisaoId", oficial.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
         var copia = getOk("/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText() + "/ciclos", f.token).path("ciclos").get(0);
         assertThat(copia.at("/documento/erosao/consolidada")).isEqualTo(erosao);
-        assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copia.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(corrigida.at("/revisao/contexto")).isEqualTo(oficial.at("/revisao/contexto"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).hasSize(1);
         assertThat(getOk(path + "/resultados", f.token)).isEqualTo(historico); assertThat(getOk(path, f.token).path("documento")).isEqualTo(documentoOficial);
     }
 
@@ -37,10 +36,8 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         var f = preparar();
         var ciclo = concluir(f);
         var ajuste = Map.of("schemaVersao", 2, "solo", Map.of("ph", "99", "fonte", "Laudo histórico guardado",
-                "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))), "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID());
+                "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))), "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
         var contexto = putOk(f.path + "/personalizacao", f.token, ajuste).path("contexto");
-        postOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/recalculos", f.token,
-                Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 5, "chaveIdempotente", UUID.randomUUID()));
         var pronta = getOk(f.path + "/prontidao", f.token);
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
         var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(pronta));
@@ -58,8 +55,8 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(copia.at("/revisao/contexto")).isEqualTo(contexto);
         var copiados = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", f.token).path("ciclos");
         assertThat(copiados).hasSize(1);
-        assertThat(copiados.get(0).path("estado").asText()).isEqualTo("RASCUNHO");
-        assertThat(getOk("/api/trabalho/ciclos/" + copiados.get(0).path("id").asText() + "/resultados", f.token)).isEmpty();
+        assertThat(copiados.get(0).path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk("/api/trabalho/ciclos/" + copiados.get(0).path("id").asText() + "/resultados", f.token)).hasSize(1);
         assertThat(getOk(path + "/resultado-oficial", f.token)).isEqualTo(oficial);
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(hist);
         String contextoCopia = "/api/trabalho/revisoes/" + copia.at("/revisao/id").asText();
@@ -118,22 +115,23 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(novaSegunda.at("/documento/schemaVersao").asInt()).isEqualTo(11);
         assertThat(novaSegunda.at("/documento/ocupacoes/0/cicloId")).isEqualTo(novaPrimeira.path("id"));
         assertThat(novaSegunda.path("origemId")).isEqualTo(segundo.path("id"));
-        assertThat(novaSegunda.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(novaSegunda.path("estado").asText()).isEqualTo("DESCARTADO");
         assertThat(getOk(segundoPath, f.token).at("/documento/schemaVersao").asInt()).isEqualTo(9);
         assertThat(getOk(f.path + "/resultado-finalizado", f.token)).isEqualTo(oficial);
     }
 
     @Test
-    void finalizacaoConcorrenteComReaberturaTemUmUnicoVencedor() throws Exception {
+    void finalizacaoConcorrenteComEdicaoTemUmUnicoVencedor() throws Exception {
         var f = preparar(); var ciclo = concluir(f); var pronta = getOk(f.path + "/prontidao", f.token);
         var largada = new java.util.concurrent.CountDownLatch(1);
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var publica = executor.submit(() -> { largada.await(); return postResponse(f.path + "/finalizacao", f.token, finalizar(pronta)); });
-            var reabre = executor.submit(() -> { largada.await(); return postResponse("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/reabertura", f.token, comando(ciclo.path("versao").asLong())); });
+            var edita = executor.submit(() -> { largada.await(); return putResponse("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", f.token,
+                    Map.of("versaoEsperada", ciclo.path("versao").asLong(), "documento", ciclo.path("documento"), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID())); });
             largada.countDown();
             var finalizacao = publica.get(20, java.util.concurrent.TimeUnit.SECONDS);
-            var reabertura = reabre.get(20, java.util.concurrent.TimeUnit.SECONDS);
-            assertThat(List.of(finalizacao.getStatusCode().value(), reabertura.getStatusCode().value())).containsExactlyInAnyOrder(200, 409);
+            var edicao = edita.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(List.of(finalizacao.getStatusCode().value(), edicao.getStatusCode().value())).containsExactlyInAnyOrder(200, 409);
             var inventario = getOk("/api/trabalho/inventarios/" + f.inventario.path("id").asText(), f.token);
             if (finalizacao.getStatusCode().is2xxSuccessful()) {
                 assertThat(inventario.path("rascunhoAtivoId").isNull()).isTrue();
@@ -158,7 +156,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(corrigida.at("/revisao/contexto/fazenda/nome").asText()).isEqualTo("Fazenda original");
         String revisao = "/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText();
         var copia = getOk(revisao + "/ciclos", f.token).path("ciclos").get(0);
-        postOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/conclusao", f.token, Map.of("versaoEsperada", 1, "revisaoVersaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(copia.path("estado").asText()).isEqualTo("CONCLUIDO");
         var novaOficial = postOk(revisao + "/finalizacao", f.token, finalizar(getOk(revisao + "/prontidao", f.token)));
         assertThat(getOk(path + "/resultado-oficial", f.token)).isEqualTo(novaOficial);
         assertThat(getOk(f.path + "/resultado-finalizado", f.token)).isEqualTo(oficial);
@@ -234,7 +232,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk(path + "/revisoes", f.token)).hasSize(2);
     }
     @Test
-    void correcaoCopiaDaOficialAtualSemResultadosEPreservaConsultaHistorica() throws Exception {
+    void correcaoCopiaDaOficialAtualComNovosResultadosEPreservaConsultaHistorica() throws Exception {
         var f = preparar(); var ciclo = concluir(f);
         var oficial = postOk(f.path + "/finalizacao", f.token, finalizar(getOk(f.path + "/prontidao", f.token)));
         String path = "/api/trabalho/inventarios/" + f.inventario.path("id").asText();
@@ -265,9 +263,11 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoCopiado.at("/contextoAmbiental/personalizacaoNitrogenio/campos")).extracting(JsonNode::asText).containsExactly("fracaoAreaRenovadaAnualmente");
         ((ObjectNode) documentoCopiado.path("contextoAmbiental")).remove("personalizacaoNitrogenio");
         assertThat(documentoCopiado).isEqualTo(ciclo.path("documento"));
-        assertThat(copia.path("estado").asText()).isEqualTo("RASCUNHO");
-        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).isEmpty();
-        assertThat(getOk("/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText() + "/previa", f.token).path("contribuicoes")).isEmpty();
+        assertThat(copia.path("estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(getOk("/api/trabalho/ciclos/" + copia.path("id").asText() + "/resultados", f.token)).hasSize(1);
+        var previa = getOk("/api/trabalho/revisoes/" + corrigida.at("/revisao/id").asText() + "/previa", f.token);
+        assertThat(previa.path("contribuicoes")).isNotEmpty();
+        assertThat(previa.path("contribuicoes")).allSatisfy(c -> assertThat(c.path("cicloId")).isEqualTo(copia.path("id")));
         assertThat(getOk(path + "/resultado-oficial", f.token)).isEqualTo(oficial);
         assertThat(getOk(f.path + "/resultado-finalizado", f.token)).isEqualTo(oficial);
         assertThat(getOk(f.path + "/ciclos", f.token).path("ciclos").get(0)).isEqualTo(ciclo);
@@ -288,7 +288,7 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         assertThat(oficial.at("/preparacaoEntrega/preparacaoCompleta").asBoolean()).isTrue();
         assertThat(oficial.path("exportacaoDisponivel").asBoolean()).isFalse();
         assertThat(getOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/resultados", f.token)).isEqualTo(historico);
-        assertThat(postResponse("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/reabertura", f.token, comando(ciclo.path("versao").asLong())).getStatusCode().value()).isEqualTo(409);
+        assertThat(postResponse(f.path + "/sincronizar-calculos", f.token, Map.of()).getStatusCode().value()).isEqualTo(409);
         var inventario = getOk("/api/trabalho/inventarios/" + f.inventario.path("id").asText(), f.token);
         assertThat(inventario.path("rascunhoAtivoId").isNull()).isTrue();
         assertThat(inventario.path("revisaoOficialId")).isEqualTo(f.inventario.at("/revisao/id"));
@@ -338,9 +338,8 @@ class Issue37RevisoesIntegrationTest extends IntegrationTestSupport {
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
         assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);
-        var concluido = postResponse(path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.getStatusCode().value()).as(concluido.getBody()).isEqualTo(200);
-        return body(concluido).path("ciclo");
+        assertThat(body(salvo).path("estado").asText()).isEqualTo("CONCLUIDO");
+        return body(salvo);
     }
     private JsonNode teores(String unidade, String valor) { return objectMapper.valueToTree(Map.of("unidade", unidade, "fonte", "Valores sintéticos declarados para teste", "valores", Map.of("cd", valor, "cu", valor, "pb", valor, "cr", valor, "hg", valor, "as", valor))); }
     private Fixture preparar() throws Exception {

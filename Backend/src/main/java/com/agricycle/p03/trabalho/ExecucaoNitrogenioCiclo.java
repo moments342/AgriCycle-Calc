@@ -83,7 +83,7 @@ class ExecucaoNitrogenioCiclo {
                        SnapshotIds snapshotIds, com.fasterxml.jackson.databind.JsonNode nitrateAtual, boolean calcularN2o) {
         if (plano == null) {
             MotorExecucao erro = erroNitrate("Ainda faltam dados para preparar os cálculos de nitrogênio. Confira as pendências do Ciclo.");
-            return new Resultado(erro, erroN2o("Ainda faltam dados de nitrogênio para calcular N2O. Confira as pendências do Ciclo antes de recalcular."));
+            return new Resultado(erro, erroN2o("Ainda faltam dados de nitrogênio para calcular N2O. Confira as pendências do Ciclo."));
         }
         SnapshotIds ids = snapshotIds == null ? SnapshotIds.vazios() : snapshotIds;
         List<NitrateRun> nitrateRuns = nitrateAtual == null ? executarNitrateRuns(plano) : restaurarNitrate(plano, nitrateAtual);
@@ -92,7 +92,7 @@ class ExecucaoNitrogenioCiclo {
         if (!calcularN2o) {
             n2o = erroN2o("Avaliação atual preservada, sem nova execução.");
         } else if (nitrateRuns.stream().anyMatch(run -> run.resultado() == null)) {
-            n2o = erroN2o("O cálculo de N2O depende de resultados válidos de lixiviação de nitrato em toda a área. Resolva as pendências desse cálculo antes de recalcular.");
+            n2o = erroN2o("O cálculo de N2O depende de resultados válidos de lixiviação de nitrato em toda a área. Resolva as pendências desse cálculo.");
         } else if (amonia == null || amonia.resultado() == null) {
             String detalhe = amonia == null || amonia.erro() == null ? "resultado de Amônia indisponível" : amonia.erro();
             n2o = erroN2o("O cálculo de N2O precisa de um resultado válido de Amônia. Confira o motivo: " + detalhe);
@@ -128,7 +128,7 @@ class ExecucaoNitrogenioCiclo {
                 resultado = motorNitrate.calcular(preparacao.entrada(), escopo.areaHa(), produtividade);
                 if (resultado.nitratoLixiviadoDiretoKgNo3HaAno().signum() < 0
                         || resultado.nitratoTotalTecnicoKgNo3HaAno().signum() < 0)
-                    throw new IllegalArgumentException("A lixiviação de nitrato resultou em quantidade negativa e ficou fora dos totais. Confira os dados de água, solo e nitrogênio antes de recalcular.");
+                    throw new IllegalArgumentException("A lixiviação de nitrato resultou em quantidade negativa e ficou fora dos totais. Confira os dados de água, solo e nitrogênio.");
             } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
                 resultado = null;
                 erro = mensagem(ex);
@@ -179,7 +179,7 @@ class ExecucaoNitrogenioCiclo {
                 invocacaoReal = true;
                 resultado = motorN2o.calcular(preparacao.entrada(), nitrateRun.escopo().areaHa(), produtividade(nitrateRun.escopo()));
                 if (resultado.n2oTotalKg().signum() < 0)
-                    throw new IllegalArgumentException("O cálculo de N2O resultou em quantidade negativa e ficou fora dos totais. Confira as entradas de nitrogênio e os resultados de Amônia e nitrato antes de recalcular.");
+                    throw new IllegalArgumentException("O cálculo de N2O resultou em quantidade negativa e ficou fora dos totais. Confira as entradas de nitrogênio e os resultados de Amônia e nitrato.");
             } catch (ApiException | IllegalArgumentException | ArithmeticException ex) {
                 resultado = null;
                 erro = mensagem(ex);

@@ -61,7 +61,7 @@ export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado 
   return <>
     <button onClick={async () => { if (await antesDeAbrir()) { setAberto(true); void comparar(); } }}>Comparar contexto</button>
     {aberto && <Dialogo titulo="Atualizar contexto da Revisão" ocupado={ocupado} onFechar={() => setAberto(false)}>
-      {!!comparacao?.diferencas.length && <p>Confira as alterações antes de confirmar. O sistema preserva o histórico e os ajustes personalizados. Os resultados afetados ficam fora da prévia até o recálculo.</p>}
+      {!!comparacao?.diferencas.length && <p>Confira as alterações antes de confirmar. O sistema preserva o histórico e os ajustes personalizados. Os cálculos são atualizados automaticamente quando os dados necessários estão disponíveis.</p>}
       {ocupado && <p role="status">{comparacao ? "Atualizando o contexto…" : "Comparando os dados…"}</p>}
       {erro && <p role="alert" className="mt-error">{erro}</p>}
       {comparacao && (comparacao.diferencas.length ? <>
@@ -69,7 +69,7 @@ export function AtualizacaoContexto({ token, revisaoId, antesDeAbrir, onAdotado 
           <h3>{d.campo.split(".").map(p => nomes[p] || p).join(" · ")}</h3>
           <dl><div><dt>Na Revisão</dt><dd>{valor(d.anterior, d.campo)}</dd></div><div><dt>Após a atualização</dt><dd>{valor(d.proposto, d.campo)}</dd></div></dl>
         </section>)}</div>
-        {!!comparacao.ciclosReabertura.length && <p>Com o novo contexto, {comparacao.ciclosReabertura.length === 1 ? "1 Ciclo voltará" : `${comparacao.ciclosReabertura.length} Ciclos voltarão`} à situação “Rascunho”. Corrija os dados incompatíveis em Ciclos produtivos antes de concluir novamente.</p>}
+        {!!comparacao.ciclosReabertura.length && <p>Com o novo contexto, {comparacao.ciclosReabertura.length === 1 ? "1 Ciclo voltará" : `${comparacao.ciclosReabertura.length} Ciclos voltarão`} à situação “Em preenchimento”. Confira as pendências em Ciclos produtivos.</p>}
       </> : <p>O contexto já está atualizado. Nenhum dado foi alterado.</p>)}
       <div className="mt-actions">
         {!!comparacao?.diferencas.length && <button className="mt-primary" disabled={ocupado || conflito} onClick={() => void adotar()}>Confirmar atualização</button>}

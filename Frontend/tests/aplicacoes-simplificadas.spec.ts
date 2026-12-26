@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const backend = "http://127.0.0.1:18081";
@@ -92,19 +92,19 @@ test("aplicações usam catálogo e padrão, recuperam ajuste e calculam sem cit
   await page.screenshot({ path: info.outputPath("aplicacoes.png"), fullPage: true });
   await ajuda.tap(); await page.screenshot({ path: info.outputPath("aplicacoes-ajuda.png"), fullPage: true }); await ajuda.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ciclo 1 concluído", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const card = page.getByRole("article", { name: "CO₂ fóssil · Ciclo 1 · Atual", exact: true });
   await expect(card).toContainText("733,33 kg CO₂"); await card.getByText("Origem e aplicações do resultado", { exact: true }).click();
   await expect(card).not.toContainText("Fonte pendente"); await card.screenshot({ path: info.outputPath("co2-resultado.png") });
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
-  const co2 = lotes[0].snapshots.find((s: { motor: string }) => s.motor === "CO2_FOSSIL"); expect(co2.resultado.co2FossilKg).toBe(733.333333);
+  const co2 = snapshotDoUltimoLote(lotes, "CO2_FOSSIL"); expect(co2.resultado.co2FossilKg).toBe(733.333333);
   const salvo = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(salvo.documento.etapas[0].entradas[2].vinhaca.fonte).toBe("Laudo histórico guardado"); expect(salvo.documento.etapas[0].entradas[2].vinhaca.nitrogenioTotalKgNM3).toBe("0");
   expect(erros).toEqual([]);
 });
 
-test("rascunho 11 migra vinhaça incompleta sem apagar fonte ou executar motores", async ({ page, request }, info) => {
+test("rascunho 11 migra vinhaça incompleta sem apagar a fonte nem publicar amônia com teor ausente", async ({ page, request }, info) => {
   const f = await preparar(request, true); await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token); await page.goto("/");
   await abrirInventarioPelaFazenda(page, "Safra aplicações");
   await page.getByRole("button", { name: "Atualizar documento Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Confirmar atualização do documento", exact: true }).click();
@@ -113,6 +113,7 @@ test("rascunho 11 migra vinhaça incompleta sem apagar fonte ou executar motores
   await expect(vin.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true })).toBeChecked();
   await expect(vin.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await vin.getByText("Ajuste guardado e origem", { exact: true }).click(); await expect(vin).toContainText("Laudo histórico guardado");
-  expect(await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json()).toEqual([]);
+  const previa = await (await request.get(`${backend}/api/trabalho/revisoes/${f.ciclo.revisaoId}/previa`, { headers: f.headers })).json();
+  expect(previa.contribuicoes.some((c: { motor: string }) => c.motor === "AMONIA")).toBe(false);
   await page.screenshot({ path: info.outputPath("aplicacoes-migradas.png"), fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

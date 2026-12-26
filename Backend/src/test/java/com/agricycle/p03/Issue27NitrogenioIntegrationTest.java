@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
 
     @Test
-    void concluiNo2ComAsAplicacoesCompartilhadasEExponeHistoricoEPrevia() throws Exception {
+    void calculaNo2ComAsAplicacoesCompartilhadasEExpoeHistoricoEPrevia() throws Exception {
         String token = tokenUsuario("issue27-no2-" + UUID.randomUUID() + "@agricycle.local");
         JsonNode inventario = inventario(token);
         String revisao = inventario.path("revisao").path("id").asText();
@@ -36,7 +36,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         entradas.add(entrada("Urea", "FERTILIZANTE_MINERAL", "100", "kg/ha", "mineral", Map.of("grupo", "UREA")));
         entradas.add(entrada("Vinhaça", "VINHACA", "120", "m3/ha", "vinhaca", Map.of("origemTeorN", "PADRAO_BR")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode historico = getOk(caminho + "/resultados", token);
         JsonNode no2 = null;
@@ -96,7 +95,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
                 Map.of("grupoAnimal", "POULTRY", "tipo", "PULLET_LITTER", "percentualN", "4", "fatorSazonalPercentual", "100")));
         var salvo = putOk(caminho + "/documento", token, salvar(documento, 1));
         assertThat(salvo.at("/documento/etapas/0/entradas/0/composicaoResiduo/percentualP2o5").asText()).isEqualTo("2");
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
         assertThat(snapshots).anySatisfy(snapshot -> {
@@ -131,7 +129,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         etapa.putArray("entradas").add(entrada("Esterco incompatível", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco",
                 Map.of("grupoAnimal", "PIGS", "tipo", "CATTLE_SLURRY", "fatorSazonalPercentual", "100")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode lote = getOk(caminho + "/resultados", token).get(0);
         assertThat(lote.path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
@@ -173,7 +170,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
         etapa.putArray("entradas").add(entrada("Esterco bovino", "FERTILIZANTE_ORGANICO", "1", "t/ha", "esterco",
                 Map.of("grupoAnimal", "CATTLE", "tipo", "STAPLE_MANURE", "fatorSazonalPercentual", "100")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode lote = getOk(caminho + "/resultados", token).get(0);
         assertThat(lote.path("snapshots")).filteredOn(s -> "AMONIA".equals(s.path("motor").asText())).hasSize(1);
@@ -208,7 +204,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
                 Map.of("grupoAnimal", "CATTLE", "tipo", "STAPLE_MANURE", "fatorSazonalPercentual", "100",
                         "percentualN", "2", "fonte", "Laudo de composição E477")));
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NO2");
         assertThat(snapshot.path("resultado").path("nitrogenioOrganicoKgNHa").decimalValue())
@@ -261,7 +256,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
                     Map.of("grupo", "UREA")));
         }
         putOk(caminho + "/documento", token, salvar(documento, 1));
-        postOk(caminho + "/conclusao", token, conclusao(2, 3));
 
         JsonNode snapshot = resultadoDoMotor(getOk(caminho + "/resultados", token).get(0).path("snapshots"), "NO2");
         assertThat(snapshot.path("resultado").path("emissaoNo2KgTalhao").decimalValue())
@@ -327,10 +321,6 @@ class Issue27NitrogenioIntegrationTest extends IntegrationTestSupport {
 
     private Map<String, Object> comando(long versao) {
         return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID());
-    }
-
-    private Map<String, Object> conclusao(long ciclo, long revisao) {
-        return Map.of("versaoEsperada", ciclo, "revisaoVersaoEsperada", revisao, "chaveIdempotente", UUID.randomUUID());
     }
 
     private Map<String, Object> salvar(JsonNode documento, long versao) {

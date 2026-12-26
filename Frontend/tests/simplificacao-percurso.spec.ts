@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -104,7 +104,7 @@ test("consulta apresenta ajustes do Ciclo e aplicação como dados informados le
     etapas: atual.documento.etapas.map((e: { entradas: unknown[] }) => ({ ...e, entradas: [...e.entradas, { id: randomUUID(), produto: "Vinhaça", tipo: "VINHACA", declaracao: "INFORMADO", quantidade: medida("10", "m3/ha"), vinhaca: { origemTeorN: "MANUAL", nitrogenioTotalKgNM3: "0.6", personalizacao: { ativo: true, campos: ["nitrogenioTotalKgNM3"], camposConvertidos: ["nitrogenioTotalKgNM3"] } } }] })) };
   const r = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(r.ok(), await r.text()).toBeTruthy();
   await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
-  const antes = await f.ler(); await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
+  const antes = await f.ler(), historico = await f.resultados(); await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   const carbono = consulta.locator('[data-calculo="CARBON_UPTAKE"]'), amonia = consulta.locator('[data-calculo="AMONIA"]');
   for (const calculo of [carbono, amonia]) await calculo.locator("summary").filter({ hasText: "Dados disponíveis e condições" }).click();
@@ -113,28 +113,26 @@ test("consulta apresenta ajustes do Ciclo e aplicação como dados informados le
   await expect(informadoCarbono).toContainText("Ajuste do Ciclo: 0.5");
   await expect(informadoAmonia).toContainText("Ajuste da aplicação: 0.6");
   await expect(consulta).not.toContainText("AJUSTE_CICLO"); await expect(consulta).not.toContainText("AJUSTE_APLICACAO");
-  expect(await f.ler()).toEqual(antes); expect(await f.resultados()).toEqual([]);
+  expect(await f.ler()).toEqual(antes); expect(await f.resultados()).toEqual(historico);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("origens-legiveis.png"), fullPage: true });
 });
 
 test("ajudas úteis e referências expansíveis são consultadas sem mutação", async ({ request, page }, info) => {
   const f = await preparar(request); await entrar(page, f.token); await abrir(page, false, f.inventario.nome);
-  const antes = await f.ler();
+  const antes = await f.ler(), historico = await f.resultados();
   await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
   await conferirAjuda(page, "Perfil produtivo"); await conferirAjuda(page, "produção total colhida");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Revisão e conclusão", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Revisão do Ciclo", exact: true })).toHaveCount(0);
   await conferirAjuda(page, "requisitos conhecidos dos cálculos");
   await expect(page.getByRole("button", { name: "Ajuda sobre conclusão do Ciclo", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Salvar o rascunho não executa cálculos");
-  await expect(page.getByRole("dialog")).toContainText("Concluir o Ciclo não finaliza o Inventário");
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ver resultados", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre consulta dos cálculos do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await abrirContextoInventario(page); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click(); await conferirAjuda(page, "preparação salva"); await conferirAjuda(page, "contexto ambiental preservado"); await expect(page.getByText("Ver fatores regionais PestLCI", { exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Resultados", exact: true }).click();
   await conferirAjuda(page, "resultados da Revisão"); await conferirAjuda(page, "contribuições consolidadas");
-  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual([]);
+  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(historico);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("previa-ajuda.png"), fullPage: true });
 });
 
@@ -158,8 +156,9 @@ test("pH necessário fica separado do backup e não ativa o modo ao preencher", 
   await campo.fill("7,1"); await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click(); await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
   const saved = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json();
   expect(saved.contexto.solo.ph).toBe("6.7"); expect(saved.contexto.solo.phNecessario).toBe("7.1"); expect(saved.contexto.solo.personalizacao.ativo).toBe(false); expect(saved.contexto.solo.fonte).toBe("Laudo antigo");
+  const historico = await f.resultados();
   restaurada = true; await page.reload(); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
-  await expect(campo).toHaveCount(0); await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false"); expect(await f.resultados()).toEqual([]);
+  await expect(campo).toHaveCount(0); await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false"); expect(await f.resultados()).toEqual(historico);
 });
 
 test("pH necessário do Talhão permanece visível ao herdar outro necessário da Revisão", async ({ request, page }, info) => {
@@ -175,11 +174,12 @@ test("pH necessário do Talhão permanece visível ao herdar outro necessário d
   await expect(page.getByRole("button", { name: "Usar fatores personalizados", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click();
   const sul = page.getByRole("region", { name: "Fatores do Talhão Sul", exact: true }); await expect(sul.getByRole("textbox")).toHaveCount(0); await expect(sul).toContainText("pH herdado: 7,1");
-  const antes = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json(); await conferirAjuda(page, "pH do solo em Norte"); expect(await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json()).toEqual(antes); expect(await f.resultados()).toEqual([]);
+  const historico = await f.resultados();
+  const antes = await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json(); await conferirAjuda(page, "pH do solo em Norte"); expect(await (await request.get(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}`, { headers: f.headers })).json()).toEqual(antes); expect(await f.resultados()).toEqual(historico);
   await page.screenshot({ path: info.outputPath("ph-necessario-talhao.png"), fullPage: true });
 });
 
-for (const territorial of [false, true]) test(`novo Inventário ${territorial ? "com" : "sem"} Talhões retoma conclui finaliza e copia sem citações`, async ({ request, page }, info) => {
+for (const territorial of [false, true]) test(`novo Inventário ${territorial ? "com" : "sem"} Talhões retoma, calcula, finaliza e copia sem citações`, async ({ request, page }, info) => {
   test.setTimeout(120_000);
   const f = await preparar(request, territorial); await entrar(page, f.token);
   await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await page.getByRole("button", { name: "Inventários da Fazenda", exact: true }).click(); await page.getByRole("button", { name: "Novo inventário", exact: true }).click();
@@ -201,11 +201,11 @@ for (const territorial of [false, true]) test(`novo Inventário ${territorial ? 
   if (territorial) await conferirAjuda(page, "áreas dos Talhões");
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Insumos agrícolas", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await expect(page.getByRole("button", { name: "Ajuda sobre Parâmetros ambientais", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click(); await expect(page.getByRole("region", { name: "Dados deste Ciclo", exact: true })).not.toContainText("Fonte pendente");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click(); await expect(page.getByRole("region", { name: "Dados deste Ciclo", exact: true })).not.toContainText("Fonte pendente");
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const resultados = await (await request.get(`${backend}${path}/resultados`, { headers: f.headers })).json();
-  expect(resultados).toHaveLength(1); const amonia = resultados[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA"); expect(amonia.resultado.totalKgNh3Ha).toBe(8.91);
-  const carbono = resultados[0].snapshots.find((s: { motor: string }) => s.motor === "CARBON_UPTAKE"); expect(carbono.resultado.co2CapturadoKgTalhao).toBe(9091.5);
+  expect(resultados).toHaveLength(1); const amonia = snapshotDoUltimoLote(resultados, "AMONIA"); expect(amonia.resultado.totalKgNh3Ha).toBe(8.91);
+  const carbono = snapshotDoUltimoLote(resultados, "CARBON_UPTAKE"); expect(carbono.resultado.co2CapturadoKgTalhao).toBe(9091.5);
   await conferirAjuda(page, "resultados da Revisão"); await abrirContextoInventario(page); await executarAcaoInventario(page, "Conferir finalização"); await expect(page.getByRole("button", { name: "Confirmar finalização", exact: true })).toBeEnabled(); await expect(page.getByRole("button", { name: "Ajuda sobre finalização do Inventário", exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   const oficial = await (await request.get(`${backend}/api/trabalho/inventarios/${novo.id}/resultado-oficial`, { headers: f.headers })).json();
   await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click(); await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Metais"); await selecionarParametroAmbiental(page, "teoresColheita.valores.hg"); await conferirAjuda(page, "teor de Hg na colheita"); await expect(page.getByLabel("Teor de Hg (mg/kg MS)", { exact: true })).toBeDisabled();
@@ -221,12 +221,12 @@ test("pendência distribuída de pH herdado abre o ajuste da Revisão sem ativar
   Object.assign(etapa, { recortes: doc.talhaoIds.map((talhaoId: string) => ({ talhaoId, declaracao: "INFORMADO", entradas: entradas.map((e: object) => ({ ...e, id: randomUUID() })) })) });
   const save = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento: doc, sessaoEdicao: randomUUID(), versaoEsperada: 2, chaveIdempotente: randomUUID() } }); expect(save.ok(), await save.text()).toBeTruthy();
   const ajuste = await request.put(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/personalizacao`, { headers: f.headers, data: { schemaVersao: 2, solo: { ph: "", personalizacao: controle(["ph"]) }, solosTalhoes: doc.talhaoIds.map((talhaoId: string) => ({ talhaoId, solo: { ph: "6.7", personalizacao: controle(["ph"], false) } })), versaoEsperada: 4, chaveIdempotente: randomUUID() } }); expect(ajuste.ok(), await ajuste.text()).toBeTruthy();
-  await entrar(page, f.token); await abrir(page, false, f.inventario.nome); const antes = await f.ler();
+  await entrar(page, f.token); await abrir(page, false, f.inventario.nome); const antes = await f.ler(), historico = await f.resultados();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher pH do solo", exact: true }).first().click();
   const revisao = page.getByRole("region", { name: "Fatores da Revisão", exact: true }); await expect(revisao.getByLabel("pH do solo", { exact: true })).toBeFocused(); await expect(revisao.getByLabel("pH do solo", { exact: true })).toHaveAttribute("aria-invalid", "true");
   for (const nome of ["Norte", "Sul"]) { const talhao = page.getByRole("region", { name: `Fatores do Talhão ${nome}`, exact: true }); await expect(talhao.getByRole("checkbox", { name: "Personalizar pH", exact: true })).not.toBeChecked(); await expect(talhao.getByRole("textbox")).toHaveCount(0); }
-  expect((await f.ler()).documento).toEqual(antes.documento); expect(await f.resultados()).toEqual([]);
+  expect((await f.ler()).documento).toEqual(antes.documento); expect(await f.resultados()).toEqual(historico);
 });
 
 test("erosão sem referência em consulta mantém necessário vazio bloqueado e ajuda acionável", async ({ request, page }, info) => {
@@ -237,9 +237,9 @@ test("erosão sem referência em consulta mantém necessário vazio bloqueado e 
     for (const item of Array.isArray(body) ? body : [body]) { if (item.id === f.inventario.id && item.revisao) delete item.revisao.contexto.fatoresRegionais.erodibilityFactor; if (item.id === f.inventario.revisao.id && item.contexto) delete item.contexto.fatoresRegionais.erodibilityFactor; }
     await route.fulfill({ response, json: body });
   });
-  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome); const antes = await f.ler(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
+  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome); const antes = await f.ler(), historico = await f.resultados(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   const campo = page.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true }); await expect(campo).toHaveValue(""); await expect(campo).toBeDisabled(); await expect(campo).toHaveAttribute("aria-invalid", "true"); await conferirAjuda(page, "K de erodibilidade");
-  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual([]); await page.screenshot({ path: info.outputPath("necessario-readonly.png"), fullPage: true });
+  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(historico); await page.screenshot({ path: info.outputPath("necessario-readonly.png"), fullPage: true });
 });
 
 test("rascunho migrado guarda citações antigas e ajustes mistos até finalização e adoção explícita", async ({ request, page }, info) => {
@@ -262,7 +262,7 @@ test("rascunho migrado guarda citações antigas e ajustes mistos até finaliza�
   const legadoPh = await (await request.get(`${backend}${path}`, { headers: f.headers })).json();
   expect(legadoPh.documento.etapas[0].solo.ph).toBe("7.1");
   expect(legadoPh.documento.etapas[0].solo.fonte).toBe("Laudo histórico da Etapa");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await page.reload(); await abrirInventarioPelaFazenda(page, `${f.inventario.nome}`); await executarAcaoInventario(page, "Conferir finalização"); await page.getByRole("button", { name: "Confirmar finalização", exact: true }).click(); await expect(page.getByRole("heading", { name: "Resultado oficial", exact: true })).toBeVisible();
   const oficial = await (await request.get(`${backend}/api/trabalho/inventarios/${f.inventario.id}/resultado-oficial`, { headers: f.headers })).json(); await executarAcaoInventario(page, "Corrigir inventário"); await page.getByRole("button", { name: "Criar revisão corretiva", exact: true }).click(); await expect(page.getByRole("heading", { name: "Revisão 2 · Rascunho", exact: true })).toBeVisible(); await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   await expect(page.getByRole("combobox", { name: /Condição climática/ })).toHaveCount(0); await page.getByRole("button", { name: "Comparar contexto", exact: true }).click(); await expect(page.getByRole("dialog")).toContainText("O contexto já está atualizado."); await page.getByRole("button", { name: "Fechar", exact: true }).click();

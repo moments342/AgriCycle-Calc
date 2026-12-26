@@ -3,7 +3,7 @@ import { ciclosApi, type Ciclo, type RequisitosCalculo } from "./ciclosApi";
 import type { ContextoInventario } from "./trabalhoApi";
 import { revisoesApi } from "./revisoesApi";
 
-/** Uma consulta compartilhada pela revisão, confirmação e orientação detalhada. Não salva nem calcula. */
+/** Uma consulta compartilhada pela revisão e pela orientação detalhada. Não salva nem calcula. */
 export function useRequisitosCalculo(token: string, ciclo: Ciclo, contexto: ContextoInventario, confirmado: boolean, ativo: boolean) {
   const [tentativa, setTentativa] = useState(0);
   const chave = JSON.stringify([token, ciclo.id, ciclo.versao, ciclo.revisaoId, ciclo.estado, ciclo.documento.schemaVersao, contexto, confirmado, tentativa]);
@@ -16,10 +16,10 @@ export function useRequisitosCalculo(token: string, ciclo: Ciclo, contexto: Cont
       try {
         const [base, revisao] = await Promise.all([ciclosApi.listar(token, ciclo.revisaoId), revisoesApi.obter(token, ciclo.revisaoId)]);
         if (!vigente) return;
-        if (JSON.stringify(revisao.contexto) !== JSON.stringify(contexto)) throw new Error("O contexto da Revisão mudou. Reabra o Inventário para conferir as referências atuais.");
+        if (JSON.stringify(revisao.contexto) !== JSON.stringify(contexto)) throw new Error("O contexto da Revisão mudou. Atualize a página para conferir as referências atuais.");
         if (base.revisaoVersao !== revisao.versao) throw new Error("A Revisão mudou durante a consulta. Atualize a consulta.");
         const salvo = base.ciclos.find(c => c.id === ciclo.id);
-        if (salvo?.versao !== ciclo.versao || salvo.estado !== ciclo.estado) throw new Error("O Ciclo mudou no servidor. Reabra o preenchimento para conferir a versão atual.");
+        if (salvo?.versao !== ciclo.versao || salvo.estado !== ciclo.estado) throw new Error("O Ciclo mudou no servidor. Atualize a página para conferir a versão atual.");
         const dados = await ciclosApi.requisitos(token, ciclo.id);
         if (!vigente) return;
         if (dados.cicloId !== ciclo.id || dados.revisaoId !== ciclo.revisaoId || dados.cicloVersao !== ciclo.versao

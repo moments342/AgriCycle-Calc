@@ -20,8 +20,7 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         assertThat(consulta.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(consulta.path("requisitos")).noneMatch(r -> r.path("codigo").asText().equals("FONTE_LUC"));
         assertThat(salvo.at("/documento/contextoCarbono/lucBrluc/fonteLuc").isMissingNode()).isTrue();
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        concluir(caso);
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         var snapshot = resultadoDoMotor(getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots"), "LUC_BRLUC");
         assertThat(snapshot.at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500");
         assertThat(snapshot.at("/resultado/porToneladaKgCo2").decimalValue()).isEqualByComparingTo("416.666667");
@@ -30,13 +29,11 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void citacaoDescritivaEGrafiaNumericaEquivalenteMantemAtualidadeMasTaxaEfetivaInvalida() throws Exception {
+    void citacaoDescritivaEGrafiaNumericaEquivalenteMantemAtualidadeMasTaxaEfetivaAtualizaLuc() throws Exception {
         var caso = preparar();
         caso.documento().withObject("/contextoCarbono/lucBrluc").put("fonteLuc", "Fonte histórica");
-        salvar(caso); concluir(caso);
+        salvar(caso);
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var luc = caso.documento().withObject("/contextoCarbono/lucBrluc");
         luc.remove(List.of("periodoBrluc", "produtoAgricola", "geografiaBrluc"));
         luc.put("fonteLuc", "Descrição revisada").withObject("taxa").put("valor", "1.250000");
@@ -45,23 +42,27 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         assertThat(consultaLuc(caso).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(getOk(caso.caminho(), caso.token()).at("/documento/area/valor").asText()).isEqualTo("2.000000");
-        luc.withObject("taxa").put("valor", "2"); salvar(caso);
-        assertThat(consultaLuc(caso).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+        luc.withObject("taxa").put("valor", "2"); salvar(caso);
+        assertThat(consultaLuc(caso).path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(0)).isEqualTo(historico.get(0));
+        assertThat(lotes.get(1).path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("LUC_BRLUC");
     }
     @Test
     void producaoMinimaRealNaoArredondaProdutividadeAntesDaNormalizacaoSemCitacao() throws Exception {
         var caso = preparar();
         caso.documento().set("area", objectMapper.valueToTree(medida("3", "ha")));
         caso.documento().set("producao", objectMapper.valueToTree(medida("0.000001", "t")));
-        salvar(caso); concluir(caso);
+        salvar(caso);
         var snapshot = resultadoDoMotor(getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots"), "LUC_BRLUC");
         assertThat(snapshot.at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("3750");
         assertThat(snapshot.at("/resultado/porToneladaKgCo2").decimalValue()).isEqualByComparingTo("3750000000");
     }
 
     @Test
-    void migracaoNoSchemaAtualPreservaTaxaIncompletaFontesEControlesSemExecutar() throws Exception {
+    void migracaoNoSchemaAtualPreservaTaxaIncompletaFontesEControlesSemPublicarLuc() throws Exception {
         var caso = preparar();
         var luc = caso.documento().withObject("/contextoCarbono/lucBrluc");
         luc.put("fonteLuc", "Referência histórica incompleta").withObject("taxa").put("valor", "");
@@ -78,14 +79,14 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
         assertThat(consultaLuc(caso).path("situacaoDados").asText()).isEqualTo("PENDENTES");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(consultaLuc(caso).path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
 
     @Test
     void copiaCorretivaPreservaTaxaEFontesSemReescreverOficialNemCopiarResultados() throws Exception {
         var caso = preparar(); completarParaFinalizacao(caso.documento());
         caso.documento().withObject("/contextoCarbono/lucBrluc").put("fonteLuc", "Registro histórico LUC");
-        salvar(caso); concluir(caso);
+        salvar(caso);
         String revisaoPath = "/api/trabalho/revisoes/" + caso.revisao();
         var pronta = getOk(revisaoPath + "/prontidao", caso.token());
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
@@ -96,10 +97,10 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         var inventario = getOk(inventarioPath, caso.token());
         var copia = postOk(inventarioPath + "/revisoes", caso.token(), Map.of("origemRevisaoId", caso.revisao(), "versaoEsperada", inventario.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", caso.token()).path("ciclos").get(0);
-        assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copiado.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(copiado.at("/documento/contextoCarbono/lucBrluc")).isEqualTo(caso.documento().at("/contextoCarbono/lucBrluc"));
         assertThat(copiado.at("/documento/contextoAmbiental/personalizacaoProducao")).isEqualTo(caso.documento().at("/contextoAmbiental/personalizacaoProducao"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).hasSize(1);
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
         assertThat(getOk(revisaoPath + "/resultado-finalizado", caso.token())).isEqualTo(oficial);
         assertThat(getOk(caso.caminho(), tokenAdmin()).path("documento")).isEqualTo(getOk(caso.caminho(), caso.token()).path("documento"));
@@ -169,11 +170,6 @@ class Issue60LucIntegrationTest extends IntegrationTestSupport {
         var resposta = putResponse(caso.caminho() + "/documento", caso.token(), Map.of("documento", caso.documento(), "versaoEsperada", atual.path("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
         assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(200);
         return body(resposta);
-    }
-    private JsonNode concluir(Caso caso) throws Exception {
-        var atual = getOk(caso.caminho(), caso.token());
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisao(), caso.token());
-        return postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
     }
     private Map<String, Object> medida(String valor, String unidade) { return Map.of("valor", valor, "unidade", unidade, "escala", 6); }
 }

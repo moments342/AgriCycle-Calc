@@ -11,7 +11,7 @@ import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 class RequisitosOperacoesCiclo {
     record Avaliacao(String aplicabilidade, List<Requisito> requisitos) {
         boolean suficiente() { return requisitos.stream().noneMatch(Requisito::pendente); }
-        String motivo() { return suficiente() ? "Dados suficientes; o consumo e a alocação serão calculados ao concluir. As guardas matemáticas continuam sendo verificadas na execução."
+        String motivo() { return suficiente() ? "Dados suficientes; o consumo e a alocação serão calculados automaticamente. As guardas matemáticas continuam sendo verificadas na execução."
                 : "Confira os dados do modo de operações escolhido. Campos ausentes não representam consumo zero nem não ocorrência."; }
     }
 
@@ -123,7 +123,7 @@ class RequisitosOperacoesCiclo {
             if (!dias.manual()) {
                 String nomeNormalizado = vazio(nome) ? "" : java.text.Normalizer.normalize(nome.trim(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
                 boolean pastagem = Set.of("pasture", "pastagem", "fallow", "pousio").contains(nomeNormalizado);
-                adicionar(itens, c.id(), "DIAS_PADRAO", "Dias padrão do método", "diasInformados", "dias", pastagem ? "240 × duração do sistema em anos" : "125", "Padrão existente quando ambos os campos de dias estão ausentes; calculado somente na conclusão.", "DISPONIVEL", "PADRAO_MODELO", "Método vigente de alocação de culturas");
+                adicionar(itens, c.id(), "DIAS_PADRAO", "Dias padrão do método", "diasInformados", "dias", pastagem ? "240 × duração do sistema em anos" : "125", "Padrão existente quando ambos os campos de dias estão ausentes; calculado automaticamente.", "DISPONIVEL", "PADRAO_MODELO", "Método vigente de alocação de culturas");
             }
             texto(itens, c.id(), "TRATAMENTO_CARGA", "Tratamento da carga", "tratamento", c.tratamento() == null ? null : switch (c.tratamento()) { case DONATE_LOADS -> "Doar carga"; case NEUTRAL -> "Manter carga"; case RECEIVE_LOADS -> "Receber carga"; }, "Doar redistribui aos receptores; manter conserva a carga; receber incorpora as cargas doadas e o período entre culturas.");
         }

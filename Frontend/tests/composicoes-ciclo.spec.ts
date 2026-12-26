@@ -61,7 +61,7 @@ async function preparar(request: APIRequestContext, cenario: "anual" | "curto" |
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${token}` },
     data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: 1, chaveIdempotente: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  await post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: 3, chaveIdempotente: randomUUID() }, token);
+  expect((await salvo.json()).estado).toBe("CONCLUIDO");
   return email;
 }
 

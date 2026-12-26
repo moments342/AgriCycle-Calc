@@ -29,7 +29,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         inicial.set("LEAF_SURFACE", medidaSc42("E325"));
         inicial.set("OFF_FIELD_SURFACE", medidaSc42("F325").put("escala", 12));
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var snapshot = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual");
         var aplicacao = snapshot.at("/resultado/aplicacoes/0");
@@ -75,7 +74,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         var salvo = putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         assertThat(salvo.at("/overviewEtapas/0/produtos/situacao").asText()).isEqualTo("NAO_INFORMADO");
         assertThat(salvo.at("/overviewEtapas/0/produtos/valores")).isEmpty();
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var snapshot = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual");
         var resultado = snapshot.at("/resultado/aplicacoes/0");
@@ -108,10 +106,10 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         }
         // Dose metadata deliberately unrelated to the supplied distributions.
         ((ObjectNode) f.documento.at("/etapas/0/entradas/0/quantidade")).put("valor", "999");
-        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var concluido = postOk(f.path + "/conclusao", f.token, comando);
-        assertThat(postOk(f.path + "/conclusao", f.token, comando)).isEqualTo(concluido);
+        var comando = salvar(f.documento, 1);
+        var salvo = putOk(f.path + "/documento", f.token, comando);
+        assertThat(putOk(f.path + "/documento", f.token, comando)).isEqualTo(salvo);
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var resultado = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").at("/snapshotAtual/resultado/aplicacoes/0");
         assertThat(resultado.at("/ar/quantidadeKgHa").decimalValue()).isEqualByComparingTo(usarInicial ? "0" : "2");
@@ -120,7 +118,7 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         assertThat(resultado.at("/destinos/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "2.7189884940625848"), within(new BigDecimal("1e-12")));
         assertThat(resultado.at("/destinos/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "1.2647326616141504"), within(new BigDecimal("1e-12")));
         assertThat(resultado.at("/destinos/2/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal(usarInicial ? "0" : "0.016278844323264742"), within(new BigDecimal("1e-12")));
-        assertThat(putResponse(f.path + "/documento", f.token, salvar(f.documento, 3)).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(f.path + "/documento", f.token, salvar(f.documento, 1)).getStatusCode().value()).isEqualTo(409);
     }
 
     @ParameterizedTest
@@ -133,7 +131,8 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
             ((ObjectNode) registro.path("secundaria")).set(campo, medida("2", "kg/ha"));
         var salvo = putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("informe o valor inicial"));
-        assertThat(postResponse(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
         ((ObjectNode) registro.path("inicial")).set("OFF_FIELD_SURFACE", medida("0", "kg/ha"));
         ((ObjectNode) registro.path("inicial")).set("FIELD_SOIL_SURFACE", medida("0", "kg/ha"));
         assertThat(putOk(f.path + "/documento", f.token, salvar(f.documento, 2)).path("pendencias")).isEmpty();
@@ -205,7 +204,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         }
         etapa.putArray("entradas");
         putOk(f.path + "/documento", f.token, salvar(documento, 1));
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var aplicacoes = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").at("/snapshotAtual/resultado/aplicacoes");
         assertThat(aplicacoes).hasSize(2);
@@ -257,11 +255,10 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
 
     @ParameterizedTest
     @ValueSource(strings = {"ilegivel", "ausente", "negativo", "maiorQueUm", "somaInvalida"})
-    void falhaDeFatorPersistidoNaoDesfazConclusaoNemMotorIndependente(String caso) throws Exception {
+    void falhaDeFatorPersistidoNaoDesfazSalvamentoNemMotorIndependente(String caso) throws Exception {
         var f = preparar();
         var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
-        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         // Fixture de dado histórico ilegível; não existe comando público para corromper catálogo congelado.
         var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));
         var fatores = (ObjectNode) contexto.path("fatoresRegionais");
@@ -273,8 +270,8 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
             default -> "ilegivel";
         });
         fixtureJdbc.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(f.revisao));
-        var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(conclusao.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
+        var salvo = putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(resultadoDoMotor(previa.path("motores"), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("ATUAL");
@@ -287,9 +284,9 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         var f = preparar();
         f.documento.put("schemaVersao", 10).putArray("etapas");
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var antes = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
-        var lote = (ObjectNode) conclusao.path("lote").deepCopy();
+        var lote = (ObjectNode) getOk(f.path + "/resultados", f.token).get(0);
+        lote.remove(List.of("snapshots", "avaliacoes"));
         lote.put("versaoGrafo", "mvp-operacoes-v1");
         for (String campo : List.of("versoesMotores", "versoesAdaptadores", "dependencias")) ((ObjectNode) lote.path(campo)).remove("PESTICIDAS_PESTLCI");
         UUID loteId = UUID.fromString(lote.path("id").asText());
@@ -315,13 +312,13 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         inicial.set("FIELD_SOIL_SURFACE", medida("0.667104385", "kg/ha").put("escala", 12));
         inicial.set("OFF_FIELD_SURFACE", medida("0.010527486", "kg/ha").put("escala", 12));
         inicial.set("LEAF_SURFACE", medida("0.222368128", "kg/ha").put("escala", 12));
-        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         // Fixture controlada: a API não permite substituir o catálogo por defaults DTU.
         var contexto = (ObjectNode) objectMapper.readTree(fixtureJdbc.queryForObject("select contexto from revisoes where id = ?", String.class, UUID.fromString(f.revisao)));
         ((ObjectNode) contexto.path("fatoresRegionais")).put("agriculturalSoilFactor", "0.4").put("naturalVegetationFactor", "0.58").put("waterFactor", "0.02").put("soilPh", "ilegivel");
         fixtureJdbc.update("update revisoes set contexto = ? where id = ?", contexto.toString(), UUID.fromString(f.revisao));
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
+        assertThat(resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("situacao").asText()).isEqualTo("ATUAL");
         var aplicacao = resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").at("/snapshotAtual/resultado/aplicacoes/0");
         assertThat(aplicacao.at("/destinos/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.6713153794"), within(new BigDecimal("1e-12")));
         assertThat(aplicacao.at("/destinos/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.00610594188"), within(new BigDecimal("1e-12")));
@@ -341,7 +338,6 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         var inicial = (ObjectNode) f.documento.at("/etapas/0/entradas/0/pestLci/0/inicial");
         for (String campo : List.of("AIR", "FIELD_SOIL_SURFACE", "OFF_FIELD_SURFACE")) inicial.set(campo, medida("0.1", "kg/ha"));
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        var conclusao = postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         var antigo = (ObjectNode) resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("snapshotAtual").deepCopy();
         String v1 = "pestlci-manual-workbook-v1";
@@ -349,7 +345,8 @@ class Issue33PestLciIntegrationTest extends IntegrationTestSupport {
         antigo.putObject("adaptacao").put("versaoAdaptador", v1).put("codigoBloqueio", "MAPEAMENTO_PESTLCI_PENDENTE");
         ((ObjectNode) antigo.at("/resultado/aplicacoes/0")).remove("destinos");
         ((ObjectNode) antigo.path("resultado")).put("aviso", "Destinos pendentes na versão original.");
-        var lote = (ObjectNode) conclusao.path("lote").deepCopy();
+        var lote = (ObjectNode) getOk(f.path + "/resultados", f.token).get(0);
+        lote.remove(List.of("snapshots", "avaliacoes"));
         for (String campo : List.of("versoesMotores", "versoesAdaptadores")) ((ObjectNode) lote.path(campo)).put("PESTICIDAS_PESTLCI", v1);
         // Fixture de formato v1, não mais produzido pela API. Consulta e asserções pela fronteira HTTP.
         UUID snapshotId = UUID.fromString(antigo.path("id").asText());

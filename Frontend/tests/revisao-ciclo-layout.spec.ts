@@ -26,7 +26,7 @@ async function prepararRevisao(request: APIRequestContext, distribuida = false) 
 }
 
 async function revisar(page: Page) {
-  await page.getByRole('button', { name: 'Revisão e conclusão', exact: true }).click();
+  await page.getByRole('button', { name: 'Revisão do Ciclo', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Dados deste Ciclo', exact: true })).toBeVisible();
 }
 

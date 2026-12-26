@@ -84,7 +84,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void estercoEVinhacaExplicamCondicoesEPreparamOsMesmosValoresDaConclusao() throws Exception {
+    void estercoEVinhacaExplicamCondicoesEPreparamOsMesmosValoresDoCalculoAutomatico() throws Exception {
         String token = tokenUsuario("requisitos-organicos@agricycle.local");
         var inventario = inventario(token, false, false);
         String revisao = inventario.path("revisao").path("id").asText();
@@ -103,20 +103,19 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         putOk(caminho(ciclo) + "/documento", token, salvar(corrigido, 2));
         amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
         assertThat(amonia.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(amonia.path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
+        assertThat(amonia.path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(amonia.path("requisitos")).noneSatisfy(r -> assertThat(r.path("codigo").asText()).isIn("CLIMA", "PH"));
         assertThat(amonia.path("requisitos")).anySatisfy(r -> {
             assertThat(r.path("codigo").asText()).isEqualTo("N_VINHACA");
             assertThat(r.path("origem").path("tipo").asText()).isEqualTo("PADRAO_MODELO");
             assertThat(r.path("origem").path("valor").asText()).isEqualTo("0.38");
         });
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        var snapshot = ultimoSnapshotAmonia(ciclo, token);
         assertThat(snapshot.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("17.295315");
         assertThat(snapshot.path("adaptacao").path("entrada").path("vinhacas").get(0).path("volume").decimalValue()).isEqualByComparingTo("120");
         var historico = getOk(caminho(ciclo) + "/resultados", token);
-        var consultaHistorica = getOk(caminho(ciclo) + "/requisitos-calculo", token);
-        assertThat(resultadoDoMotor(consultaHistorica.path("calculos"), "AMONIA").path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        var consultaAtual = getOk(caminho(ciclo) + "/requisitos-calculo", token);
+        assertThat(resultadoDoMotor(consultaAtual.path("calculos"), "AMONIA").path("cobertura").asText()).isEqualTo("DISPONIVEL");
         assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEqualTo(historico);
     }
 
@@ -137,7 +136,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         var leitura = getOk(caminho(ciclo) + "/requisitos-calculo", token);
         assertThat(leitura.path("revisaoVersao").asInt()).isEqualTo(3);
         assertThat(resultadoDoMotor(leitura.path("calculos"), "AMONIA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEmpty();
+        assertThat(getOk(caminho(ciclo) + "/resultados", token)).hasSize(1);
     }
 
     @Test
@@ -164,7 +163,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void distingueZeroAusenciaNaoOcorrenciaEInvalidosSemBloquearConclusaoAgricola() throws Exception {
+    void distingueZeroAusenciaNaoOcorrenciaEInvalidosSemBloquearPreenchimentoAgricola() throws Exception {
         String token = tokenUsuario("requisitos-zero@agricycle.local");
         var inv = inventario(token, true, true);
         String rev = inv.at("/revisao/id").asText();
@@ -178,20 +177,16 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         assertThat(requisito(requisitos, "DOSE").path("situacao").asText()).isEqualTo("DISPONIVEL");
         assertThat(requisito(requisitos, "DENSIDADE_MINERAL").path("situacao").asText()).isEqualTo("INVALIDO");
         // A falta do motor continua sendo uma tentativa com erro, não novo bloqueio agrícola.
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho(ciclo) + "/resultados", token).get(0);
         assertThat(lote.path("snapshots")).noneSatisfy(s -> assertThat(s.path("motor").asText()).isEqualTo("AMONIA"));
-        postOk(caminho(ciclo) + "/reabertura", token, comando(3));
         ((ObjectNode) doc.at("/etapas/0/entradas/0/mineral")).put("densidadeKgM3", "1000");
-        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 4));
+        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 2));
         assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(amonia(ciclo, token).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 5, "revisaoVersaoEsperada", 6, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(amonia(ciclo, token).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(1).path("snapshots"), "AMONIA");
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("0");
-        postOk(caminho(ciclo) + "/reabertura", token, comando(6));
         ((ObjectNode) doc.at("/etapas/0")).put("declaracao", "NAO_OCORREU").putArray("entradas");
-        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 7));
+        putOk(caminho(ciclo) + "/documento", token, salvar(doc, 3));
         assertThat(amonia(ciclo, token).path("aplicabilidade").asText()).isEqualTo("NAO_APLICAVEL");
     }
 
@@ -206,21 +201,21 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
                 "composicaoManual", Map.of("percentualN", "45", "percentualP2o5", "0", "percentualK2o", "0", "fonte", "Laudo da mistura"))));
         putOk(caminho(ciclo) + "/documento", token, salvar(doc, 1));
         assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caminho(ciclo) + "/resultados", token).get(0);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "AMONIA");
         // 100 L/ha * 1000 kg/m³ / 1000 * .45 kg N/kg * .21 = 9.45 kg NH3/ha.
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.45");
         assertThat(snapshot.at("/adaptacao/entrada/fertilizantesMinerais/0/percentualN").decimalValue()).isEqualByComparingTo("45");
         assertThat(snapshot.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("7.1");
-        var comando = Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID());
-        var recalculado = postOk(caminho(ciclo) + "/recalculos", token, comando);
-        assertThat(postOk(caminho(ciclo) + "/recalculos", token, comando)).isEqualTo(recalculado);
+        var comando = salvar(doc, 2);
+        var salvo = putOk(caminho(ciclo) + "/documento", token, comando);
+        assertThat(putOk(caminho(ciclo) + "/documento", token, comando)).isEqualTo(salvo);
         var depois = getOk(caminho(ciclo) + "/resultados", token);
-        assertThat(depois.get(0)).isEqualTo(lote); assertThat(depois.get(1).path("snapshots")).isEmpty();
+        assertThat(depois).hasSize(1);
+        assertThat(depois.get(0)).isEqualTo(lote);
         var previa = getOk("/api/trabalho/revisoes/" + rev + "/previa", token);
         assertThat(resultadoDoMotor(previa.path("motores"), "AMONIA").path("snapshotAtual").path("adaptacao")).isEqualTo(snapshot.path("adaptacao"));
-        assertThat(postResponse(caminho(ciclo) + "/recalculos", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
+        assertThat(putResponse(caminho(ciclo) + "/documento", token, salvar(doc, 2)).getStatusCode().value()).isEqualTo(409);
     }
 
     @Test
@@ -241,8 +236,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) doc.at("/etapas/0/entradas/1/esterco")).put("densidadeKgM3", "1000").put("fatorSazonalPercentual", "0");
         putOk(caminho(ciclo) + "/documento", token, salvar(doc, 2));
         assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        var snapshot = ultimoSnapshotAmonia(ciclo, token);
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("0");
         assertThat(snapshot.at("/adaptacao/entrada/vinhacas/0/nitrogenioTotalKgNM3").decimalValue()).isEqualByComparingTo("0");
     }
@@ -284,8 +278,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         etapa.set("solo", objectMapper.valueToTree(Map.of("ph", "7.1", "fonte", "Laudo da etapa")));
         putOk(caminho(ciclo) + "/documento", token, salvar(doc, 3));
         assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 4, "revisaoVersaoEsperada", 5, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        var snapshot = ultimoSnapshotAmonia(ciclo, token);
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.45");
         assertThat(snapshot.path("subexecucoes")).hasSize(2).allSatisfy(s -> {
             assertThat(s.at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("7.1");
@@ -324,8 +317,7 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
         putOk(caminho(ciclo) + "/documento", token, salvar(doc, 2));
         assertThat(amonia(ciclo, token).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(requisito(amonia(ciclo, token).path("requisitos"), "PRODUCAO_TALHAO").path("id")).isEqualTo(quantidade.path("id"));
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        var snapshot = ultimoSnapshotAmonia(ciclo, token);
         assertThat(snapshot.at("/resultado/totalKgNh3Ha").decimalValue()).isEqualByComparingTo("9.45");
     }
 
@@ -350,6 +342,12 @@ class RequisitosCalculoIntegrationTest extends IntegrationTestSupport {
     }
     private String caminho(JsonNode ciclo) { return "/api/trabalho/ciclos/" + ciclo.path("id").asText(); }
     private Map<String, Object> medida(String valor, String unidade) { return Map.of("valor", valor, "unidade", unidade, "escala", 6); }
+    private JsonNode ultimoSnapshotAmonia(JsonNode ciclo, String token) throws Exception {
+        var lotes = getOk(caminho(ciclo) + "/resultados", token);
+        assertThat(lotes).isNotEmpty();
+        return resultadoDoMotor(lotes.get(lotes.size() - 1).path("snapshots"), "AMONIA");
+    }
+
     private Map<String, Object> comando(long versao) { return Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private Map<String, Object> salvar(JsonNode documento, long versao) { return Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()); }
     private JsonNode inventario(String token, boolean clima, boolean solo) throws Exception {

@@ -368,8 +368,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         documento.withObject("/etapas/0/recortes/0/entradas/0/quantidade").put("valor", "60");
         var salvo = putOk(caminho + "/documento", f.token, Map.of("documento", documento,
                 "versaoEsperada", copia.required("versao").asLong(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", f.token, Map.of("versaoEsperada", salvo.required("versao").asLong(),
-                "revisaoVersaoEsperada", getOk(f2.path, f.token).required("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(getOk(inventario + "/resultado-oficial", f.token)).isEqualTo(oficial);
 
         var corrigida = finalizarRevisao(f2);
@@ -411,7 +410,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var nova = postOk(inventarioPath + "/revisoes", f.token, Map.of("versaoEsperada", atual.path("versao").asLong(), "origemRevisaoId", f.inventario.at("/revisao/id").asText(), "chaveIdempotente", UUID.randomUUID()));
         var f2 = new Fixture(f.token, "/api/trabalho/revisoes/" + nova.at("/revisao/id").asText(), nova);
         var ciclo = getOk(f2.path + "/ciclos", f.token).path("ciclos").get(0);
-        postOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/conclusao", f.token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", getOk(f2.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(ciclo.path("estado").asText()).isEqualTo("CONCLUIDO");
         finalizarPreparacao(f2);
         var preparacao = getOk(f.path + "/exportacoes/preparacao", f.token);
         assertThat(preparacao.path("podeGerar").asBoolean()).isFalse();
@@ -543,9 +542,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
         var salvo = putResponse(path + "/documento", f.token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID(), "documento", doc));
         assertThat(salvo.getStatusCode().value()).as(salvo.getBody()).isEqualTo(200);
-        var concluido = postResponse(path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.getStatusCode().value()).as(concluido.getBody()).isEqualTo(200);
-        return body(concluido).path("ciclo");
+        return body(salvo);
     }
     private JsonNode teores(String unidade, String valor) { return objectMapper.valueToTree(Map.of("unidade", unidade, "fonte", "Valores sintéticos declarados para teste", "valores", Map.of("cd", valor, "cu", valor, "pb", valor, "cr", valor, "hg", valor, "as", valor))); }
     private Fixture preparar() throws Exception {

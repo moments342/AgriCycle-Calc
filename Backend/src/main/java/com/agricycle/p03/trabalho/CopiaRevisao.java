@@ -57,7 +57,7 @@ class CopiaRevisao {
         return id;
     }
     private void copiarCiclos(UsuarioAutenticado usuario, UUID origem, UUID destino, UUID sessao, OffsetDateTime agora) {
-        var registros = jdbc.queryForList("select c.id, c.numero, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero", origem);
+        var registros = jdbc.queryForList("select c.id, c.numero, c.estado, d.documento from ciclos c join documentos_ciclo d on d.ciclo_id = c.id and d.versao = c.documento_versao where c.revisao_id = ? order by c.numero", origem);
         Map<UUID, UUID> identidades = new LinkedHashMap<>(); registros.forEach(r -> identidades.put((UUID) r.get("id"), UUID.randomUUID()));
         for (var r : registros) {
             UUID anterior = (UUID) r.get("id"), id = identidades.get(anterior);
@@ -68,7 +68,8 @@ class CopiaRevisao {
                 if (!identidades.containsKey(par)) throw new ApiException(HttpStatus.CONFLICT, "Uma declaração de ocupação se refere a um Ciclo de outra Revisão. Confira os Ciclos relacionados antes de copiar.");
                 ((ObjectNode) ocupacao).put("cicloId", identidades.get(par).toString());
             }
-            jdbc.update("insert into ciclos (id, revisao_id, numero, origem_id, estado, versao, documento_versao, criado_em, atualizado_em) values (?, ?, ?, ?, 'RASCUNHO', 1, 1, ?, ?)", id, destino, r.get("numero"), anterior, agora, agora);
+            jdbc.update("insert into ciclos (id, revisao_id, numero, origem_id, estado, versao, documento_versao, criado_em, atualizado_em) values (?, ?, ?, ?, ?, 1, 1, ?, ?)", id, destino, r.get("numero"), anterior,
+                    "DESCARTADO".equals(r.get("estado")) ? "DESCARTADO" : "RASCUNHO", agora, agora);
             jdbc.update("insert into documentos_ciclo (ciclo_id, versao, schema_versao, documento, autor_id, sessao_edicao, criado_em) values (?, 1, ?, ?, ?, ?, ?)", id, documento.path("schemaVersao").asInt(), documento.toString(), usuario.id(), sessao, agora);
             comandos.auditar(id, "COPIAR_CICLO_REVISAO", usuario.id(), 0, 1, Map.of("origemId", anterior, "revisaoId", destino,
                     "schemaAnterior", original.path("schemaVersao").asInt(), "schemaPosterior", documento.path("schemaVersao").asInt()));

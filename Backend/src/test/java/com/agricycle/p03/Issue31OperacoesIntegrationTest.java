@@ -53,12 +53,8 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(salvo.path("documento").path("operacoes").path("resumo").path("id").asText())
                 .isEqualTo(resumoId.toString());
 
-        JsonNode conclusao = postOk(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-        assertThat(conclusao.path("lote").path("versaoGrafo").asText()).isEqualTo("consumidores-ciclo-v1");
+        var lote = getOk(cicloPath + "/resultados", token).get(0);
+        assertThat(lote.path("versaoGrafo").asText()).isEqualTo("consumidores-ciclo-v1");
 
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         JsonNode motor = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS");
@@ -125,12 +121,6 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "versaoEsperada", 1,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        postOk(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         JsonNode motor = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS");
         JsonNode resultado = motor.path("snapshotAtual").path("resultado");
@@ -204,12 +194,6 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "versaoEsperada", 1,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        postOk(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         JsonNode motor = resultadoDoMotor(previa.path("motores"), "OPERACOES_AGRICOLAS");
         JsonNode adaptacao = motor.path("snapshotAtual").path("adaptacao");
@@ -234,7 +218,7 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void aceitaRascunhoSemFracaoMasBloqueiaConclusaoComPendenciaClara() throws Exception {
+    void aceitaRascunhoSemFracaoComPendenciaClara() throws Exception {
         String token = tokenUsuario("issue31-operacoes-fracao-pendente@agricycle.local");
         JsonNode inventario = criarInventario(token, "Operações pendentes", false);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -268,15 +252,12 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
             assertThat(p.path("campo").asText()).isEqualTo("operacoes.resumo.fracaoBiodiesel");
             assertThat(p.path("mensagem").asText()).contains("decimal");
         });
-        assertThat(postResponse(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        )).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(cicloPath + "/resultados", token)).isEmpty();
     }
 
     @Test
-    void aceitaRascunhoComCasasAcimaDaEscalaMasBloqueiaConclusaoSemArredondar() throws Exception {
+    void aceitaRascunhoComCasasAcimaDaEscalaSemArredondar() throws Exception {
         String token = tokenUsuario("issue31-operacoes-escala-pendente@agricycle.local");
         JsonNode inventario = criarInventario(token, "Operações escala", false);
         String revisaoId = inventario.path("revisao").path("id").asText();
@@ -318,11 +299,8 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
             assertThat(p.path("campo").asText()).isEqualTo("operacoes.operacoes[0].rendimento");
             assertThat(p.path("mensagem").asText()).contains("casas");
         });
-        assertThat(postResponse(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        )).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(cicloPath + "/resultados", token)).isEmpty();
     }
 
     @Test
@@ -362,12 +340,6 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "versaoEsperada", 1,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        postOk(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);
         var ids = new java.util.HashSet<String>();
         var idsConsumo = new java.util.HashSet<String>();
@@ -428,11 +400,8 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
         ));
         assertThat(salvo.path("pendencias")).anySatisfy(p ->
                 assertThat(p.path("mensagem").asText()).contains("combustíveis ou operações nas entradas da etapa"));
-        assertThat(postResponse(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        )).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(getOk(cicloPath + "/resultados", token)).isEmpty();
     }
 
     @Test
@@ -473,12 +442,6 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "versaoEsperada", 1,
                 "chaveIdempotente", UUID.randomUUID()
         ));
-        var resposta = postResponse(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-        assertThat(resposta.getStatusCode().value()).isEqualTo(200);
         var lote = getOk(cicloPath + "/resultados", token).get(0);
         var operacoes = resultadoDoMotor(lote.path("avaliacoes"), "OPERACOES_AGRICOLAS");
         assertThat(operacoes.path("situacao").asText()).isEqualTo("PENDENTE");
@@ -525,11 +488,6 @@ class Issue31OperacoesIntegrationTest extends IntegrationTestSupport {
                 "documento", documento,
                 "sessaoEdicao", UUID.randomUUID(),
                 "versaoEsperada", 1,
-                "chaveIdempotente", UUID.randomUUID()
-        ));
-        postOk(cicloPath + "/conclusao", token, Map.of(
-                "versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3,
                 "chaveIdempotente", UUID.randomUUID()
         ));
         JsonNode previa = getOk("/api/trabalho/revisoes/" + revisaoId + "/previa", token);

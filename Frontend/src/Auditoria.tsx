@@ -17,6 +17,7 @@ const acoes: Record<string, string> = {
   CRIAR_INVENTARIO: "Inventário criado", ADICIONAR_INVENTARIO: "Inventário adicionado à Fazenda", ARQUIVAR_INVENTARIO: "Inventário arquivado", DESARQUIVAR_INVENTARIO: "Inventário restaurado",
   CRIAR_REVISAO: "Revisão criada", FINALIZAR_REVISAO: "Revisão finalizada", DESCARTAR_REVISAO: "Revisão descartada", RESTAURAR_REVISAO: "Revisão restaurada",
   CRIAR_CICLO: "Ciclo criado", SALVAR_CICLO: "Ciclo salvo automaticamente", CONCLUIR_CICLO: "Ciclo concluído", REABRIR_CICLO: "Ciclo reaberto",
+  CALCULO_AUTOMATICO: "Cálculos atualizados automaticamente", ATUALIZAR_SITUACAO_CICLO: "Preenchimento do Ciclo reavaliado",
   DESCARTAR_CICLO: "Ciclo descartado", RESTAURAR_CICLO: "Ciclo restaurado", RECALCULAR_CICLO: "Ciclo recalculado", COPIAR_CICLO_REVISAO: "Ciclo copiado para outra Revisão", COPIAR_ETAPA: "Etapa copiada",
   MIGRAR_DOCUMENTO: "Formulário do Ciclo atualizado", MIGRAR_PERSONALIZACAO_CONTEXTO: "Personalização do contexto atualizada", REABRIR_POR_CONTEXTO: "Ciclo reaberto após atualização de contexto",
   GERAR_EXPORTACAO: "Exportação gerada", BAIXAR_EXPORTACAO: "Arquivo baixado pelo Administrador", CONSULTAR_EXPORTACAO: "Exportação consultada pelo Administrador",
@@ -43,7 +44,7 @@ function secaoDeRetomada(valor: string) {
   const grupo = gruposAmbientais.find(g => secaoAmbiental(g.id) === valor);
   if (grupo) return `Parâmetros ambientais · ${grupo.nome}`;
   const secoes: Record<string, string> = { CULTURA: "Perfil produtivo", PRODUCAO: "Perfil produtivo", ETAPAS: "Insumos agrícolas", QUEIMA: "Queima de biomassa",
-    OPERACOES: "Operações e combustíveis (histórico)", RESIDUOS: "Resíduos sólidos (histórico)", PARAMETROS: "Parâmetros ambientais", CONCLUSAO: "Revisão e conclusão", "PARAMETROS:PASTEJO": "Pastejo (histórico)" };
+    OPERACOES: "Operações e combustíveis (histórico)", RESIDUOS: "Resíduos sólidos (histórico)", PARAMETROS: "Parâmetros ambientais", CONCLUSAO: "Revisão do Ciclo", "PARAMETROS:PASTEJO": "Pastejo (histórico)" };
   return secoes[valor] || "Seção preservada";
 }
 

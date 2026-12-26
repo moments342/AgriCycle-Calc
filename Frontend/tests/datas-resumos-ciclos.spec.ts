@@ -60,7 +60,7 @@ for (const caso of casos) {
     const erros: string[] = []; page.on("pageerror", error => erros.push(error.message));
     const { ciclo, salvar, ler, abrir } = await preparar(request, page, caso.local);
     const resumo = page.getByRole("region", { name: "Dados deste Ciclo", exact: true });
-    const revisar = () => page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+    const revisar = () => page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
     const perfil = () => page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
     await revisar();
     await expect(resumo).toContainText(caso.localVisivel);

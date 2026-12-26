@@ -94,11 +94,10 @@ test("fazenda com três talhões e quatro ciclos", { tag: "@homologacao" }, asyn
   test.setTimeout(180_000);
   page.setDefaultTimeout(15_000);
   const f = await preparar(request);
-  async function concluir(numero: number) {
-    await botao(page, "Revisão e conclusão").click();
-    await botao(page, "Concluir Ciclo").click();
-    await botao(page, "Confirmar conclusão").click();
-    await expect(page.getByRole("heading", { name: `Ciclo ${numero} concluído`, exact: true })).toBeVisible();
+  async function verResultados(numero: number) {
+    await botao(page, "Revisão do Ciclo").click();
+    await botao(page, "Ver resultados").click();
+    await expect(page.getByRole("article", { name: `Amônia · Ciclo ${numero} · Atual`, exact: true })).toBeVisible();
   }
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(f.email);
@@ -117,20 +116,19 @@ test("fazenda com três talhões e quatro ciclos", { tag: "@homologacao" }, asyn
       await dose.fill(String(ciclo.perfil.entradas[" Input Data!G415"]));
       await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
     }
-    await concluir(ciclo.numero);
+    await verResultados(ciclo.numero);
     if (ciclo.perfil.id === "soja-verao") {
       const pendente = page.getByRole("article", { name: `Mudança de uso da terra · Ciclo ${ciclo.numero} · Pendente` });
       await expect(pendente).toContainText("Informe a taxa externa anual");
       expect((await (await f.previa()).json()).bloqueiosPublicacao).toContain("MOTORES_PENDENTES");
       await botao(page, "Voltar aos Talhões").click();
-      await botao(page, "Reabrir Ciclo " + ciclo.numero).click();
-      await botao(page, "Confirmar reabertura").click();
+      await expect(botao(page, "Reabrir Ciclo " + ciclo.numero)).toHaveCount(0);
       await botao(page, "Retomar " + ciclo.nome).click();
       await botao(page, "Parâmetros ambientais").click();
       await selecionarGrupoAmbiental(page, "Mudança de uso da terra");
       await page.getByLabel("Taxa anual de LUC (tCO₂/ha/ano)", { exact: true }).fill(String(ciclo.perfil.entradas["BR - Calc!D227"]).replace(".", ","));
       await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
-      await concluir(ciclo.numero);
+      await verResultados(ciclo.numero);
       await expect(page.getByRole("article", { name: `Mudança de uso da terra · Ciclo ${ciclo.numero} · Atual` })).toBeVisible();
     }
     await botao(page, "Voltar aos Talhões").click();

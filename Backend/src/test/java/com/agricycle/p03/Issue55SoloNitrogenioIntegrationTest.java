@@ -11,16 +11,11 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
     void manejoSemCitacaoPreservaOraculosNitratoEN2o() throws Exception {
         String token = tokenUsuario("solo55-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, true);
-        var ciclo = ciclo(token, inventario);
+        var ciclo = ciclo(token, inventario, false);
         String path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
-        ObjectNode documento = ciclo.path("documento").deepCopy();
-        ((ObjectNode) documento.path("contextoAmbiental")).putObject("origens");
-        var salvo = putOk(path + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID()));
         var calculos = getOk(path + "/requisitos-calculo", token).path("calculos");
         assertThat(resultadoDoMotor(calculos, "NITRATE_LEACHING").path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
-        assertThat(getOk(path + "/resultados", token)).isEmpty();
-        var rev = getOk("/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), token);
-        postOk(path + "/conclusao", token, Map.of("versaoEsperada", salvo.path("versao").asLong(), "revisaoVersaoEsperada", rev.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(path + "/resultados", token)).hasSize(1);
         var snapshots = getOk(path + "/resultados", token).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "NITRATE_LEACHING").at("/resultado/nitratoTotalTecnicoKgNo3TalhaoAno").decimalValue()).isEqualByComparingTo("304.103985");
         assertThat(resultadoDoMotor(snapshots, "N2O_AR").at("/resultado/n2oTotalKg").decimalValue()).isEqualByComparingTo("5.367597");
@@ -44,31 +39,32 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(requisitos).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("precipitacaoMmAno"); assertThat(r.at("/origem/tipo").asText()).isEqualTo("REGIONAL_CONGELADO"); });
     }
     @Test
-    void backupInativoNaoInvalidaMasAjusteEfetivoDesatualizaNitratoEDependente() throws Exception {
+    void backupInativoNaoInvalidaMasAjusteEfetivoBloqueiaNitratoEDependente() throws Exception {
         String token = tokenUsuario("assinatura55-" + UUID.randomUUID() + "@agricycle.local");
         var inv = inventario(token, true); var c = ciclo(token, inv);
-        String path="/api/trabalho/ciclos/"+c.path("id").asText(), revPath="/api/trabalho/revisoes/"+inv.at("/revisao/id").asText();
+        String path="/api/trabalho/ciclos/"+c.path("id").asText();
         ObjectNode doc=c.path("documento").deepCopy();doc.put("schemaVersao",11);
         doc.withObject("/contextoAmbiental").putObject("personalizacaoNitrogenio").put("ativo",false).putArray("campos").add("fracaoAreaRenovadaAnualmente");
-        var salvo=putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",2,"chaveIdempotente",UUID.randomUUID()));
-        var rev=getOk(revPath,token);
-        postOk(path+"/conclusao",token,Map.of("versaoEsperada",salvo.path("versao").asLong(),"revisaoVersaoEsperada",rev.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
+        putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",2,"chaveIdempotente",UUID.randomUUID()));
         var historico=getOk(path+"/resultados",token);
-        postOk(path+"/reabertura",token,Map.of("versaoEsperada",4,"chaveIdempotente",UUID.randomUUID()));
         doc.withObject("/contextoAmbiental").set("fracaoAreaRenovadaAnualmente",medida("", "%"));
         var atual=getOk(path,token);
         putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",atual.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
         var calculos=getOk(path+"/requisitos-calculo",token).path("calculos");
         assertThat(resultadoDoMotor(calculos,"NITRATE_LEACHING").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(calculos,"N2O_AR").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(getOk(path+"/resultados",token)).isEqualTo(historico);
         doc.withObject("/contextoAmbiental/personalizacaoNitrogenio").put("ativo",true);
         atual=getOk(path,token);
         putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",atual.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
         calculos=getOk(path+"/requisitos-calculo",token).path("calculos");
-        assertThat(resultadoDoMotor(calculos,"NITRATE_LEACHING").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
-        assertThat(resultadoDoMotor(calculos,"N2O_AR").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(resultadoDoMotor(calculos,"NITRATE_LEACHING").path("situacaoResultado").asText()).isEqualTo("PENDENTE");
+        assertThat(resultadoDoMotor(calculos,"N2O_AR").path("situacaoResultado").asText()).isEqualTo("PENDENTE");
         assertThat(resultadoDoMotor(calculos,"NITRATE_LEACHING").path("requisitos")).anySatisfy(r->{assertThat(r.path("codigo").asText()).isEqualTo("fracaoAreaRenovadaAnualmente");assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");});
-        assertThat(getOk(path+"/resultados",token)).isEqualTo(historico);
+        var lotes = getOk(path + "/resultados", token);
+        assertThat(lotes.get(historico.size() - 1)).isEqualTo(historico.get(historico.size() - 1));
+        assertThat(lotes.size()).isEqualTo(historico.size() + 1);
+        assertThat(resultadoDoMotor(lotes.get(historico.size()).path("avaliacoes"), "N2O_AR").path("decisao").asText()).isEqualTo("BLOQUEADO_POR_DEPENDENCIA");
     }
     @Test
     void migracaoIncrementalPreservaPhDesligadoEIncompletosNoContexto2EProtegeClienteAntigo() throws Exception {
@@ -102,20 +98,18 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         contexto.withObject("/solo/carbonoOrganicoSolo").put("valor","999");
         contexto.withObject("/precipitacao").put("valor","999");
         banco.update("update revisoes set contexto=? where id=?",contexto.toString(),UUID.fromString(inv.at("/revisao/id").asText()));
-        var rev=getOk(revPath,token);
-        postOk(path+"/conclusao",token,Map.of("versaoEsperada",2,"revisaoVersaoEsperada",rev.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
-        var lote=getOk(path+"/resultados",token).get(0);
+        postOk(revPath + "/sincronizar-calculos", token, Map.of());
+        var lote=getOk(path+"/resultados",token).get(1);
         assertThat(lote.path("snapshots")).noneMatch(n->Set.of("NITRATE_LEACHING","N2O_AR").contains(n.path("motor").asText())&&n.hasNonNull("resultado"));
         assertThat(getOk(revPath+"/previa",token).path("contribuicoes")).noneMatch(n->Set.of("NITRATE_LEACHING","N2O_AR").contains(n.path("motor").asText()));
-        postOk(path+"/reabertura",token,Map.of("versaoEsperada",3,"chaveIdempotente",UUID.randomUUID()));
-        rev=getOk(revPath,token);
+        var rev=getOk(revPath,token);
         var salvo=putOk(revPath+"/personalizacao",token,Map.of("schemaVersao",2,"precipitacaoNecessaria",Map.of("valor","1000","unidade","mm/ano"),"solo",Map.of("dadosNecessarios",Map.of("teorArgilaPercentual",Map.of("valor","30","unidade","%"),"carbonoOrganicoSolo",Map.of("valor","30","unidade","t C/ha"))),"versaoEsperada",rev.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
         assertThat(salvo.at("/contexto/solo/personalizacaoNitrogenio/ativo").asBoolean()).isFalse();
         assertThat(salvo.at("/contexto/solo/carbonoOrganicoSolo/valor").asText()).isEqualTo("999");
         assertThat(salvo.at("/contexto/precipitacao/valor").asText()).isEqualTo("999");
         var req=resultadoDoMotor(getOk(path+"/requisitos-calculo",token).path("calculos"),"NITRATE_LEACHING").path("requisitos");
         assertThat(req).filteredOn(r->"teorArgilaPercentual".equals(r.path("codigo").asText())).hasSize(2).allSatisfy(r->{assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_REVISAO");assertThat(r.at("/origem/valor").asText()).isEqualTo("30");});
-        assertThat(getOk(path+"/resultados",token)).hasSize(1);
+        assertThat(getOk(path+"/resultados",token)).hasSize(3);
     }
     @Test
     void talhaoDesligadoHerdaRevisaoEConsolidadoIgnoraTalhao() throws Exception {
@@ -128,9 +122,11 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         putOk(revPath+"/personalizacao",token,Map.of("schemaVersao",2,"solosTalhoes",List.of(Map.of("talhaoId",id,"solo",Map.of("personalizacaoNitrogenio",Map.of("ativo",false,"campos",List.of("teorArgilaPercentual")),"teorArgilaPercentual",Map.of("valor","","unidade","%")))),"versaoEsperada",salvo.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
         req=resultadoDoMotor(getOk(path+"/requisitos-calculo",token).path("calculos"),"NITRATE_LEACHING").path("requisitos");
         assertThat(req).filteredOn(r->"teorArgilaPercentual".equals(r.path("codigo").asText())).hasSize(2).allSatisfy(r->{assertThat(r.at("/origem/tipo").asText()).isEqualTo("AJUSTE_REVISAO");assertThat(r.at("/origem/valor").asText()).isEqualTo("30");});
-        ObjectNode doc=c.path("documento").deepCopy();var etapa=(ObjectNode)doc.at("/etapas/0");
+        var atualizado = getOk(path, token);
+        assertThat(atualizado.path("versao").asLong()).isEqualTo(c.path("versao").asLong() + 2);
+        ObjectNode doc=atualizado.path("documento").deepCopy();var etapa=(ObjectNode)doc.at("/etapas/0");
         var entradas=etapa.at("/recortes/0/entradas").deepCopy(); etapa.set("entradas",entradas);etapa.putArray("recortes");etapa.withObject("/fonte").put("modo","CONSOLIDADA").putArray("talhaoIds");
-        putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",2,"chaveIdempotente",UUID.randomUUID()));
+        putOk(path+"/documento",token,Map.of("documento",doc,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",atualizado.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID()));
         req=resultadoDoMotor(getOk(path+"/requisitos-calculo",token).path("calculos"),"NITRATE_LEACHING").path("requisitos");
         assertThat(req).filteredOn(r->"teorArgilaPercentual".equals(r.path("codigo").asText())).hasSize(1).allSatisfy(r->assertThat(r.at("/origem/tipo").asText()).isEqualTo("AJUSTE_REVISAO"));
     }
@@ -150,7 +146,7 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(putResponse(path+"/documento",token,Map.of("documento",old,"sessaoEdicao",UUID.randomUUID(),"versaoEsperada",migrado.path("versao").asLong(),"chaveIdempotente",UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
     }
     @Test
-    void copiaRevisaoHistoricaPreservaTodasFamiliasEFontesSemResultados() throws Exception {
+    void copiaRevisaoHistoricaPreservaTodasFamiliasEFontesComResultadosProprios() throws Exception {
         String token=tokenUsuario("copia55-"+UUID.randomUUID()+"@agricycle.local");var inv=inventario(token,true);var c=ciclo(token,inv);
         String path="/api/trabalho/ciclos/"+c.path("id").asText(), revPath="/api/trabalho/revisoes/"+inv.at("/revisao/id").asText();
         ObjectNode d=c.path("documento").deepCopy(); d.put("schemaVersao",11);
@@ -170,10 +166,13 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
         assertThat(copied.at("/documento/contextoAmbiental/personalizacaoNitrogenio/ativo").asBoolean()).isFalse();
         assertThat(copied.at("/documento/contextoAmbiental/personalizacaoNitrogenio/campos")).isEmpty();
         assertThat(copied.at("/documento/contextoAmbiental/personalizacaoProducao/ativo").asBoolean()).isFalse();
-        assertThat(getOk("/api/trabalho/ciclos/"+copied.path("id").asText()+"/resultados",token)).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/"+copied.path("id").asText()+"/resultados",token)).hasSize(1);
         assertThat(getOk(revPath,token).path("contexto")).isEqualTo(contexto);
     }
     private JsonNode ciclo(String token, JsonNode inventario) throws Exception {
+        return ciclo(token, inventario, true);
+    }
+    private JsonNode ciclo(String token, JsonNode inventario, boolean comOrigens) throws Exception {
         String revisao = inventario.path("revisao").path("id").asText();
         var ciclo = postOk("/api/trabalho/revisoes/" + revisao + "/ciclos", token, Map.of("versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         var culturas = inventario.path("revisao").path("contexto").path("catalogos").path("culturas").path("dados");
@@ -221,6 +220,7 @@ class Issue55SoloNitrogenioIntegrationTest extends IntegrationTestSupport {
             plantio.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
             plantio.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("tipo", "SEMENTE").put("produto", "Milho").put("declaracao", "INFORMADO").set("quantidade", medida("20", "kg/ha"));
         }
+        if (!comOrigens) ambiente.putObject("origens");
         return putOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", token,
                 Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
     }

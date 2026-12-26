@@ -72,7 +72,7 @@ test("filtra contribuições e rastreia recortes sem alterar totais", async ({ r
   doc.etapas = [{ id: randomUUID(), tipo: "FERTILIZACAO_BASE", nome: "Adubação", declaracao: "INFORMADO", fonte: { modo: "CONSOLIDADA", talhaoIds: [] }, entradas: [{ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: { valor: "100", unidade: "kg/ha", escala: 6 }, mineral: { grupo: "UREA" } }] }];
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${f.token}` }, data: { documento: doc, versaoEsperada: 1, chaveIdempotente: randomUUID(), sessaoEdicao: randomUUID() } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  await post(request, `/api/trabalho/ciclos/${ciclo.id}/conclusao`, { versaoEsperada: 2, revisaoVersaoEsperada: 3, chaveIdempotente: randomUUID() }, f.token);
+  expect((await salvo.json()).estado).toBe("CONCLUIDO");
   await abrir(page, f.email);
   await page.getByRole("navigation", { name: "Áreas do Inventário" }).getByRole("button", { name: "Resultados", exact: true }).click();
   await page.getByLabel("Filtrar por origem").selectOption("AMONIA");

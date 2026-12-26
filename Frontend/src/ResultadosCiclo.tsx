@@ -2,14 +2,13 @@ import { formatarDuasCasas as formatarDecimal, formatarResultado as numero } fro
 import { modoProducao } from "./ProducaoFatores";
 import { motivoNaoAplicavel, rotuloFertilizante, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { AjudaContextual } from "./AjudaContextual";
-import { localizarPendencia } from "./pendenciasCiclo";
 import { useEffect, useRef, useState } from "react";
 import { ResumoPrevia, nomeProduto } from "./ResumoPrevia";
 import { periodoContribuicao, rotuloPeriodoMetais } from "./periodoMetais";
 import { revisoesApi, type ResultadoFinalizado } from "./revisoesApi";
 import type { GuardarSaida } from "./Ciclos";
 import { ResultadoPestLci } from "./PestLciCiclo";
-import type { DestinoRequisito, PestLciResultadoCiclo } from "./ciclosApi";
+import type { PestLciResultadoCiclo } from "./ciclosApi";
 import {
   ciclosApi,
   estadosCiclo,
@@ -33,8 +32,6 @@ import {
   type SnapshotCiclo,
 } from "./ciclosApi";
 import type { CarbonUptakeResultado, Co2FossilResultado, FosforoAguaResultado, LucBrlucResultado, MetaisPesadosResultado } from "./types";
-import type { ControleConclusaoCiclo } from "./usePercursoCiclo";
-import { Dialogo } from "./Organizacao";
 import { ResultadoFosforoAgua, ResultadoMetaisPesados } from "./ErosaoResultados";
 import { OrigemOperacoes, ResultadoOperacoes } from "./OperacoesResultados";
 import type { OperacoesAgricolasResultado } from "./types";
@@ -59,12 +56,12 @@ const rotulosBloqueio: Record<string, string> = {
   CONTRIBUICOES_NAO_VALIDADAS: "Alguns resultados ainda precisam ter seus dados e destinos conferidos. Revise os itens indicados antes de finalizar.",
   MOTORES_DESATUALIZADOS: "Há resultados calculados com dados anteriores, separados dos totais.",
   MAPEAMENTO_PESTLCI_PENDENTE: "O mapeamento de solo e água do PestLCI é incompatível com a referência. Confira os destinos antes de finalizar o Inventário.",
-  MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser atualizado para apresentar a quantidade em kg. Reabra e conclua novamente o Ciclo.",
+  MAPEAMENTO_DIESEL_BX_PENDENTE: "O resultado anterior de Diesel (BX) precisa ser atualizado para apresentar a quantidade em kg. Confira os dados do Ciclo.",
   CAPACIDADES_NAO_INTEGRADAS: "Alguns cálculos ainda não estão disponíveis neste fluxo. Confira quais itens ficaram de fora antes de usar os resultados.",
-  CICLOS_EM_RASCUNHO: "Há Ciclos em rascunho.",
+  CICLOS_EM_RASCUNHO: "Há Ciclos com dados de preenchimento pendentes.",
   MOTORES_PENDENTES: "Alguns cálculos ainda precisam de dados ou de resultados de outros cálculos. Confira as pendências indicadas.",
   SEM_CONTRIBUICOES_NUMERICAS: "Nenhuma contribuição numérica atual está disponível.",
-  MOTOR_COM_ERRO: "Um cálculo não pôde ser concluído com os dados informados. Confira a orientação do resultado e corrija os dados antes de recalcular.",
+  MOTOR_COM_ERRO: "Um cálculo não pôde ser concluído com os dados informados. Confira a orientação do resultado e corrija os dados do Ciclo.",
 };
 const medidasAplicacao: Record<string, string> = { doseKgHa: "Dose (kg produto/ha)", quantidadeKgHa: "Massa (kg/ha)", fracaoNitrogenio: "Teor de N (kg N/kg produto)",
   fracaoP2o5: "Teor de P₂O₅ (kg/kg produto)", fracaoK2o: "Teor de K₂O (kg/kg produto)", kgNHa: "Nitrogênio (kg N/ha)", fatorGNh3PorKgN: "Fator (g NH₃/kg N)",
@@ -81,27 +78,6 @@ export function situacaoMotor(situacao: string) {
 
 export function textoBloqueio(codigo: string) {
   return rotulosBloqueio[codigo] || "Ainda há um impedimento para finalizar os resultados. Confira os itens indicados e resolva as pendências.";
-}
-
-export function ConclusaoCiclo({ controle, onCorrigir, requisitos }: { controle: ControleConclusaoCiclo; onCorrigir: (destino: DestinoRequisito) => void; requisitos?: React.ReactNode }) {
-  const { aberto, ocupado, erro, erroValidacao, conflito, ciclo, preparar, confirmar, fechar, acionador } = controle;
-  const pendencias = erroValidacao && ciclo ? ciclo.pendencias.map(p => localizarPendencia(p, ciclo)) : [];
-  return <div className="mt-conclusion"><div className="mt-factor-heading"><button className="mt-primary" disabled={ocupado} onClick={e => void preparar(e.currentTarget)}>Concluir Ciclo</button></div>
-    {erro && !aberto && <p role="alert" className="mt-error">{erro}</p>}
-    {aberto && ciclo && <Dialogo titulo="Concluir Ciclo" ocupado={ocupado} onFechar={fechar} retornarFoco={() => acionador.current}>
-      <p>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`} · {formatarDecimal(ciclo.documento.area.valor)} ha · {ciclo.documento.safra
-        ? `${formatarDecimal(ciclo.documento.safra.produtividade.valor) || "Produtividade a informar"} ${ciclo.documento.safra.produtividade.unidade}`
-        : `${formatarDecimal((ciclo.producaoTotal ?? ciclo.documento.producao).valor)} ${(ciclo.producaoTotal ?? ciclo.documento.producao).unidade} colhidas`}.</p>
-      <p>Concluir confere os dados e tenta calcular. A prévia mostrará os resultados obtidos e os cálculos que ainda precisam de dados ou de outros resultados. Salvar o rascunho não executa cálculos.</p>
-      <p>Os dados ficarão disponíveis apenas para consulta. Para completar depois, volte aos Ciclos e use Reabrir. Concluir o Ciclo não finaliza o Inventário.</p>
-      {requisitos}
-      {erro && <div role="alert" className="mt-error">{pendencias.length ? <><p>O Ciclo continua em rascunho. Confira os campos indicados e tente concluir novamente.</p>
-        <ul className="mt-validation-list">{pendencias.map((p, i) => <li key={`${p.campo}-${i}`}><strong>{p.rotulo}</strong><p>{p.mensagem}</p>
-          <button type="button" onClick={() => { acionador.current = null; fechar(); onCorrigir(p.destino); }}>Corrigir {p.rotulo}</button></li>)}</ul></> : erro}
-        {conflito && <p>Feche esta janela e reabra o Ciclo pela lista para conferir os dados mais recentes antes de concluir.</p>}</div>}
-      <div className="mt-actions"><button disabled={ocupado} onClick={fechar}>Voltar ao preenchimento</button><button className="mt-primary" disabled={ocupado || conflito} onClick={() => void confirmar()}>{ocupado ? "Concluindo…" : "Confirmar conclusão"}</button></div>
-    </Dialogo>}
-  </div>;
 }
 
 const semFiltros = { cicloId: "", motor: "", produto: "" };
@@ -146,7 +122,7 @@ export function PreviaCiclos({ token, revisaoId, onVoltar, voltarAosTalhoes = fa
     } catch (e) { if (pedido === sequencia.current) setErro(mensagem(e)); }
   }
   useEffect(() => { void carregar(); return () => { sequencia.current++; }; }, [token, revisaoId, filtros, finalizada]);
-  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Estes resultados preservam os dados e as referências da data de finalização desta Revisão." : "É a consolidação dos resultados atuais dos Ciclos concluídos desta Revisão. Use a prévia para conferir quantidades, unidades e pendências antes de finalizar. Ela pode mudar com novas edições e cálculos; confira os bloqueios apresentados."}</AjudaContextual></div></div><button onClick={onVoltar}>{voltarAosTalhoes ? "Voltar aos Talhões" : "Voltar aos Ciclos"}</button></div>
+  return <section className="mt-preview" aria-label={titulo}><div className="mt-section-head"><div><div className="mt-factor-heading"><h2>{titulo}</h2><AjudaContextual sobre="resultados da Revisão">{finalizada ? "Estes resultados preservam os dados e as referências da data de finalização desta Revisão." : "A prévia reúne os resultados atuais dos Ciclos desta Revisão. Ao salvar dados válidos, o sistema atualiza os cálculos automaticamente. Confira as quantidades, unidades e pendências antes de finalizar."}</AjudaContextual></div></div><button onClick={onVoltar}>{voltarAosTalhoes ? "Voltar aos Talhões" : "Voltar aos Ciclos"}</button></div>
     {registro && <div className="mt-official-summary"><p>Revisão {registro.revisao.numero} · Finalizada em {new Date(registro.finalizadaEm).toLocaleString("pt-BR")} · {registro.autorNome}</p>
       {!oficial ? <p>Esta é uma Revisão anterior. Somente a Revisão oficial atual permite gerar novas exportações.</p> : podeExportar && <p>Gere PDF e ICV na área Exportações.</p>}</div>}
     {!finalizada && opcoes && opcoes.ciclos.length > 0 && <div className="mt-preview-filters">
@@ -797,7 +773,7 @@ function ResultadosPorRecorte({ snapshot }: { snapshot: SnapshotCiclo }) {
   const etapas = snapshot.documento?.etapas ?? [];
   if (!recortes.some(r => r.talhaoId) && recortes.length < 2) return null;
   return <details className="mt-result-origin"><summary>Resultados por recorte</summary>
-    <p>{snapshot.situacao === "COM_ERRO" ? "Este cálculo não foi concluído. Os valores abaixo ficam apenas no histórico e não entram nos totais da prévia. Confira o motivo antes de recalcular." : "Estas parcelas compõem o total do Ciclo. A consolidação soma as massas e recalcula as intensidades."}</p>
+    <p>{snapshot.situacao === "COM_ERRO" ? "Este cálculo não foi concluído. Os valores abaixo ficam apenas no histórico e não entram nos totais da prévia. Confira o motivo e os dados do Ciclo." : "Estas parcelas compõem o total do Ciclo. A consolidação soma as massas e recalcula as intensidades."}</p>
     {recortes.map((recorte, i) => {
       const talhao = talhoes.find(t => t.id === recorte.talhaoId);
       const etapa = etapas.find(e => e.id === recorte.etapaId);

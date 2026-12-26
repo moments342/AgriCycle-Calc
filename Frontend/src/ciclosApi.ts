@@ -155,10 +155,14 @@ export type OverviewEtapa = { etapaId: string; situacao: "DISPONIVEL" | "PENDENT
   campos?: { codigo: string; rotulo: string; unidade: string; regra: "PONDERACAO_POR_MASSA" | "PONDERACAO_POR_VOLUME" | "PRESERVADO_POR_ENTRADA";
     situacao: "DISPONIVEL" | "PENDENTE" | "SEM_BASE" | "VARIA_POR_TALHAO"; valor: string | null;
     origens: { talhaoId: string | null; entradaId: string; produto: string; valor: string | null; fonte: string }[] }[] };
-export const estadosCiclo = { RASCUNHO: "Rascunho", CONCLUIDO: "Concluído", DESCARTADO: "Descartado" };
+export const estadosCiclo = { RASCUNHO: "Em preenchimento", CONCLUIDO: "Dados preenchidos", DESCARTADO: "Descartado" };
 export type Ciclo = { id: string; revisaoId: string; numero: number; estado: keyof typeof estadosCiclo; versao: number; documento: DocumentoAgricola;
   irrigacaoInsumos?: { valor: string; unidade: string; fonte: string; disponibilidade: string; motivo: string } | null;
   pendencias: { campo: string; mensagem: string }[]; pontoRetomada: PontoRetomada; producaoTotal?: Medida; overviewEtapas?: OverviewEtapa[]; distribuicaoTerritorial: { situacao: "APLICAVEL" | "NAO_APLICAVEL"; motivo: string } };
+/** Na revisão em edição, o estado de preenchimento não bloqueia alterações. */
+export function cicloEditavel(ciclo: Ciclo) {
+  return ciclo.estado !== "DESCARTADO" && !documentoPrecisaMigracao(ciclo.documento);
+}
 export type SalvarCiclo = Comando & { documento: DocumentoAgricola; sessaoEdicao: string };
 export type MotorCiclo = "AMONIA" | "NITRATE_LEACHING" | "NO2" | "N2O_AR" | "BIOMASSA_QUEIMADA" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "LUC_BRLUC" | "FOSFORO_AGUA" | "METAIS_PESADOS" | "OPERACOES_AGRICOLAS" | "PESTICIDAS_PESTLCI";
 export type ContextoMotor = { phSolo: number; condicaoClimatica: string };
@@ -279,13 +283,10 @@ export type PreviaRevisao = { revisaoId: string; revisaoVersao: number; resumoCi
   projecaoLegadaResiduos?: { quantidadeFluxos: number; fluxos: { codigoFluxo: string; nome: string }[]; bloqueios: string[] } };
 export const ciclosApi = {
   requisitos: (token: string, id: string) => solicitar<RequisitosCalculo>(token, `/ciclos/${id}/requisitos-calculo`),
-  reabrir: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/reabertura`, "POST", comando),
   descartar: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/descarte`, "POST", comando),
   restaurar: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/restauracao`, "POST", comando),
   migrar: (token: string, id: string, comando: Comando) => solicitar<Ciclo>(token, `/ciclos/${id}/migracao`, "POST", comando),
-  recalcular: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/recalculos`, "POST", comando),
   previa: (token: string, revisaoId: string, filtros: Record<string, string> = {}) => solicitar<PreviaRevisao>(token, `/revisoes/${revisaoId}/previa?${new URLSearchParams(Object.entries(filtros).filter(([, v]) => !!v))}`),
-  concluir: (token: string, id: string, comando: Comando & { revisaoVersaoEsperada: number }) => solicitar<{ ciclo: Ciclo; lote: { id: string } }>(token, `/ciclos/${id}/conclusao`, "POST", comando),
   listar: (token: string, revisaoId: string) => solicitar<{ revisaoVersao: number; ciclos: Ciclo[]; modelosSafra: ModelosSafra }>(token, `/revisoes/${revisaoId}/ciclos`),
   criar: (token: string, revisaoId: string, comando: Comando & (NovaSafra | { talhaoId?: never; estacao?: never })) =>
     solicitar<Ciclo>(token, `/revisoes/${revisaoId}/ciclos`, "POST", comando),

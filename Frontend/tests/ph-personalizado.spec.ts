@@ -1,7 +1,6 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { abrirContextoInventario } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 test.use({ hasTouch: true });
@@ -29,14 +28,18 @@ async function preparar(request: APIRequestContext) {
       entradas: [{ id: randomUUID(), produto: "Urea", tipo: "FERTILIZANTE_MINERAL", declaracao: "INFORMADO", quantidade: medida("100", "kg/ha"), mineral: { grupo: "UREA" } }] }] };
   const salvo = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers: { Authorization: `Bearer ${token}` }, data: { documento, sessaoEdicao: randomUUID(), ...cmd(1) } });
   expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  return { email, token, inventario, ciclo, headers: { Authorization: `Bearer ${token}` } };
+  const headers = { Authorization: `Bearer ${token}` };
+  const revisao = await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}`, { headers });
+  expect(revisao.ok()).toBeTruthy();
+  const versaoEsperada = (await revisao.json()).versao;
+  return { email, token, inventario, ciclo, headers, versaoEsperada };
 }
 
 for (const origem of ["personalizado", "regional"] as const) test(`insumos herdam pH ${origem} sem escolha local e preservam ajuste antigo`, async ({ page, request }, testInfo) => {
   const f = await preparar(request);
   if (origem === "regional") {
     const resposta = await request.put(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/personalizacao`, { headers: f.headers,
-      data: { schemaVersao: 2, solo: { personalizacao: { ativo: false, campos: ["ph"] } }, versaoEsperada: 3, chaveIdempotente: randomUUID() } });
+      data: { schemaVersao: 2, solo: { personalizacao: { ativo: false, campos: ["ph"] } }, versaoEsperada: f.versaoEsperada, chaveIdempotente: randomUUID() } });
     expect(resposta.ok(), await resposta.text()).toBeTruthy();
   }
   await page.goto("/");
@@ -59,17 +62,16 @@ for (const origem of ["personalizado", "regional"] as const) test(`insumos herda
   await expect(herdado).toContainText(origem === "regional" ? "Referência regional" : "Ajuste da Revisão");
   const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}`, { headers: f.headers })).json();
   expect(atual.documento.etapas[0].solo).toMatchObject({ ph: "99", fonte: "Laudo histórico", personalizacao: { ativo: true, campos: ["ph"] } });
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const historico = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
-  const amonia = historico[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA");
-  expect(amonia.adaptacao.entrada.contexto.phSolo).toBe(origem === "regional" ? 5.383696842944581 : 7.1);
+  const amonia = snapshotDoUltimoLote(historico, "AMONIA");
+  expect(amonia.adaptacao).toMatchObject({ entrada: { contexto: { phSolo: origem === "regional" ? 5.383696842944581 : 7.1 } } });
   expect(amonia.resultado.totalKgNh3Talhao).toBe(origem === "regional" ? 17.82 : 18.9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
-test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação", async ({ page, request }) => {
+test("contexto salva pH vazio, alterna herança e calcula Amônia sem citação", async ({ page, request }) => {
   const f = await preparar(request);
   await page.goto("/");
   await page.getByLabel("E-mail", { exact: true }).fill(f.email); await page.getByLabel("Senha", { exact: true }).fill("SenhaFinalP03!");
@@ -79,6 +81,14 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
     await page.getByRole("button", { name: "Escopo e contexto", exact: true }).click();
   }
   await contexto();
+  const historico = async () => {
+    const resposta = await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers });
+    expect(resposta.ok()).toBeTruthy();
+    return resposta.json();
+  };
+  const original = await historico();
+  expect(original).toHaveLength(1);
+  expect(snapshotDoUltimoLote(original, "AMONIA").resultado.totalKgNh3Talhao).toBeCloseTo(18.9);
   const fatores = page.getByRole("region", { name: "Fatores da Revisão", exact: true });
   const modo = fatores.getByRole("checkbox", { name: "Personalizar pH", exact: true });
   const ph = fatores.getByLabel("pH do solo", { exact: true });
@@ -89,6 +99,8 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await modo.uncheck();
   await page.getByRole("button", { name: "Salvar fatores personalizados", exact: true }).click();
   await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
+  const regional = await historico();
+  expect(snapshotDoUltimoLote(regional, "AMONIA").resultado.totalKgNh3Talhao).toBeCloseTo(17.82);
   await page.reload(); await contexto();
   await page.getByRole("button", { name: "Usar fatores personalizados", exact: true }).click(); await expect(modo).not.toBeChecked();
   await modo.check(); await expect(ph).toHaveValue("");
@@ -99,19 +111,19 @@ test("contexto salva pH vazio, alterna herança e conclui Amônia sem citação"
   await expect(page.getByText("Fatores personalizados salvos", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ciclos produtivos", exact: true }).click();
   await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await expect(page.getByText("18,90 kg NH₃", { exact: true })).toBeVisible();
-  const hist = await (await request.get(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/resultados`, { headers: f.headers })).json();
-  expect(hist).toHaveLength(1);
-  expect(hist[0].snapshots.find((s: { motor: string }) => s.motor === "AMONIA").adaptacao.entrada.contexto.phSolo).toBe(7.1);
+  const hist = await historico();
+  expect(hist.length).toBeGreaterThan(regional.length);
+  expect(hist[0]).toEqual(original[0]);
+  expect(snapshotDoUltimoLote(hist, "AMONIA").adaptacao).toMatchObject({ entrada: { contexto: { phSolo: 7.1 } } });
 });
 
 test("resposta de contexto sem referência mantém entrada necessária visível com modo desativado", async ({ page, request }) => {
   const f = await preparar(request);
   expect((await request.put(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/personalizacao`, { headers: f.headers,
-    data: { schemaVersao: 2, solo: { ph: "", personalizacao: { ativo: false, campos: ["ph"] } }, versaoEsperada: 3, chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
+    data: { schemaVersao: 2, solo: { ph: "", personalizacao: { ativo: false, campos: ["ph"] } }, versaoEsperada: f.versaoEsperada, chaveIdempotente: randomUUID() } })).ok()).toBeTruthy();
   // Fixture na borda HTTP da apresentação; os comandos/observações de persistência continuam reais.
   await page.route("**/api/trabalho/**", async route => {
     if (route.request().method() !== "GET") return route.continue();

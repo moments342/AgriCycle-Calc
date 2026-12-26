@@ -74,7 +74,7 @@ test("campos, correção, salvamento e percurso continuam acessíveis ao redimen
   await page.route(rota, route => route.abort("failed"));
   await area.fill("3,75");
   await expect(barra.getByRole("status")).toHaveText("Alterações sem confirmação");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).scrollIntoViewIfNeeded();
   if (page.viewportSize()!.height > 480) await expect(barra).toBeInViewport();
   await page.screenshot({ path: info.outputPath("falha-salvamento.png") });
   await barra.getByRole("button", { name: "Ver falha no salvamento", exact: true }).click();
@@ -87,7 +87,7 @@ test("campos, correção, salvamento e percurso continuam acessíveis ao redimen
   await expect(barra.getByRole("status")).toHaveText("Salvo no servidor");
   expect((await ler()).area.valor).toBe("3.75");
 
-  for (const nome of ["Insumos agrícolas", "Parâmetros ambientais", "Revisão e conclusão", "Perfil produtivo"]) {
+  for (const nome of ["Insumos agrícolas", "Parâmetros ambientais", "Revisão do Ciclo", "Perfil produtivo"]) {
     await barra.getByRole("button", { name: "Ir ao percurso", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".mt-cycle-guide button[aria-current]")).toBeFocused();
@@ -105,13 +105,17 @@ test("campos, correção, salvamento e percurso continuam acessíveis ao redimen
   await conferirLargura(page);
   await expect(area).toHaveValue("3,75");
   await expect(page.getByLabel("Unidade de produção colhida", { exact: true })).toHaveValue("t");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  const dialogo = page.getByRole("dialog", { name: "Concluir Ciclo", exact: true });
-  await expect(dialogo).toBeVisible();
-  await dialogo.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).scrollIntoViewIfNeeded();
-  await expect(dialogo.getByRole("button", { name: "Voltar ao preenchimento", exact: true })).toBeInViewport();
-  await page.screenshot({ path: info.outputPath("dialogo-horizontal.png") });
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeFocused();
+  const ver = page.getByRole("button", { name: "Ver resultados", exact: true });
+  await ver.scrollIntoViewIfNeeded();
+  await expect(ver).toBeInViewport();
+  await ver.focus(); await ver.press("Enter");
+  await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const editar = page.getByRole("button", { name: "Editar Ciclo 1", exact: true });
+  await editar.scrollIntoViewIfNeeded();
+  await expect(editar).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("previa-horizontal.png") });
+  await editar.click();
+  await expect(area).toHaveValue("3,75");
   expect(erros).toEqual([]);
 });

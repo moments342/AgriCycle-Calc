@@ -14,7 +14,7 @@ O **Assistente técnico (AT)** é o operador principal. Usa o computador para or
 
 Cada Projeto tem um único Assistente técnico responsável, com acesso de edição a todas as Fazendas desse Projeto. Essa responsabilidade não é transferível no contrato atual. A desativação da conta preserva o trabalho e bloqueia a edição.
 
-O **Administrador** gerencia contas e consulta Projetos, dados agrícolas, resultados e históricos para supervisão. Seu papel não inclui editar dados agrícolas, concluir Ciclos, recalcular ou assumir Projetos de outro responsável.
+O **Administrador** gerencia contas e consulta projetos, dados agrícolas, resultados e históricos para supervisão. A consulta administrativa preserva os dados e os cálculos do responsável.
 
 O **Produtor** é uma identificação textual opcional da Fazenda e pode ser destinatário de futuras entregas. Não constitui um perfil operacional: não possui login, preenchimento, aprovação ou permissões próprias.
 
@@ -36,11 +36,11 @@ A rastreabilidade liga dados informados, conversões, referências, versões de 
 
 O uso principal confirmado é em **computador, para organizar e revisar dados coletados**. A interface web também possui adaptações para telas menores; isso não estabelece o celular em campo como experiência principal nem comprova funcionamento offline. Persistência e cálculo dependem da comunicação com o backend.
 
-O percurso começa em **Meus projetos**, passa pelo Projeto e pela Fazenda e chega ao Inventário e à sua Revisão. O Assistente prepara período, modo territorial e contexto, cria Ciclos e preenche progressivamente os dados. Cada Ciclo reúne quatro partes: **Perfil produtivo**, **Insumos agrícolas**, **Parâmetros ambientais** e **Revisão e conclusão**.
+O percurso começa em **Meus projetos**, passa pelo Projeto e pela Fazenda e chega ao Inventário e à sua Revisão. O Assistente prepara período, modo territorial e contexto, cria Ciclos e preenche progressivamente os dados. Cada Ciclo reúne **Perfil produtivo**, **Insumos agrícolas**, **Parâmetros ambientais** e **Revisão do Ciclo**.
 
 O rascunho salva automaticamente os dados, inclusive incompletos ou inconsistentes, e preserva o ponto de retomada. O usuário precisa distinguir salvamento em andamento, confirmação do servidor, pendências e falhas de comunicação. Conflitos entre edições exigem reconciliação explícita.
 
-**Concluir Ciclo** é uma ação explícita que valida o documento e tenta executar os cálculos aplicáveis. O operador consulta resultados e pendências na prévia da Revisão. **Finalizar Inventário** confere a prontidão da Revisão e preserva seu resultado oficial; uma correção posterior cria outra Revisão e conserva a anterior.
+O sistema [atualiza os cálculos ao salvar](docs/adr/0031-calculo-automatico-em-revisao-editavel.md). O assistente pode editar os ciclos diretamente até **Finalizar inventário**. Essa confirmação confere as pendências e preserva a versão oficial. Uma correção posterior cria outra revisão e mantém a anterior.
 
 Informações técnicas podem vir de catálogos congelados, referências metodológicas ou entradas manuais sem citação bibliográfica. Referências automáticas e fontes textuais antigas permanecem consultáveis em detalhe secundário; a origem manual, o escopo e a autoria seguem os registros existentes. Origem territorial, classificação de CO₂ fóssil, modelo, unidade, base e período continuam escolhas reais quando exigidos. Células e fórmulas da planilha pertencem à pesquisa e à rastreabilidade técnica; não devem se tornar instruções comuns de preenchimento para o usuário final.
 
@@ -68,7 +68,7 @@ A condição climática é fixa como **Quente** em novos cadastros e cálculos, 
 - Cadastro, organização, arquivamento e restauração de Projetos, Fazendas e Inventários, conforme as permissões do responsável; cadastro de Talhões e preparação de Inventários.
 - Preenchimento com ou sem Talhões. No modo territorial, a área do Ciclo é explicada por parcelas; produção e aplicações podem ter origem consolidada ou distribuída, sem duas fontes concorrentes para o mesmo dado.
 - Cultura, período, área e produção na mesma ficha do Perfil produtivo; inclusão progressiva de etapas, entradas, queima e parâmetros. O fluxo implementado segue a alternativa Flow A aprovada; protótipos são referências, não evidência de persistência ou cálculo.
-- Conclusão, consulta, reabertura e recálculo de Ciclos conforme seu estado e o da Revisão; prévias, resultados oficiais, Revisões corretivas e histórico preservado.
+- Edição direta e recálculo automático dos ciclos ativos na revisão em rascunho. A prévia, os resultados oficiais, as revisões corretivas e o histórico permanecem separados.
 - Cálculos de Amônia, lixiviação de nitrato, NO₂, N₂O, queima de biomassa, remoção de carbono pela produção, CO₂ fóssil, mudança de uso da terra, fósforo na água e metais pesados, conforme aplicabilidade, dados e limites de cada motor.
 - PestLCI com resultados externos informados manualmente e sua proveniência.
 - Operações e combustíveis e Resíduos sólidos estão congelados por decisão de produto. Seus campos, requisitos, execuções e contribuições ficam fora do percurso e da prévia atuais, inclusive quando existem dados antigos. Os documentos, lotes e resultados históricos são preservados para consulta.
@@ -78,7 +78,7 @@ A condição climática é fixa como **Quente** em novos cadastros e cálculos, 
 ### Restrições que futuras interfaces devem respeitar
 
 - Ausência de informação, zero numérico, “Não ocorreu”, “Não aplicável”, pendência e erro são estados diferentes. Não preencher lacunas com zero nem presumir a não ocorrência de uma operação.
-- O autosave preserva o rascunho e não calcula. Aplicabilidade, suficiência dos dados e situação do resultado também são independentes; dados suficientes não garantem sucesso matemático.
+- O salvamento automático preserva dados incompletos. Quando o preenchimento é válido, atualiza os cálculos afetados e seus dependentes. A suficiência dos dados por si só não garante sucesso matemático.
 - Cada medida conserva unidade, precisão, base territorial e base temporal. Produção total do Ciclo não é sinônimo de produtividade por hectare. Conversões e normalizações devem seguir o contrato do campo.
 - Dados consolidados não são rateados automaticamente entre culturas, Ciclos ou Talhões. Sobreposição de datas exige tratar a ocupação simultânea da área conforme o domínio, sem presumir consórcio.
 - Falhas de um cálculo não apagam sucessos independentes. Resultados pendentes, desatualizados, provisórios ou diagnósticos precisam permanecer distinguíveis dos valores canônicos atuais que entram nos totais.

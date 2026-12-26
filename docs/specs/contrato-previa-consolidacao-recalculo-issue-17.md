@@ -1,5 +1,7 @@
 # Contrato de previa, consolidacao e recalculo do issue #17
 
+> A [ADR 0031](../adr/0031-calculo-automatico-em-revisao-editavel.md) substitui os passos manuais de conclusão, reabertura e recálculo dos ciclos. A finalização continua manual no inventário.
+
 Status: entendimento de dominio confirmado para o issue #17.
 
 ## Contextualização da atualidade em 13/10/2026

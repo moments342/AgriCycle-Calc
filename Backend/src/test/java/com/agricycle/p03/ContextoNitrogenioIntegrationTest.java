@@ -41,7 +41,6 @@ class ContextoNitrogenioIntegrationTest extends IntegrationTestSupport {
                 "declaracao", "INFORMADO", "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()), "entradas", List.of(Map.of("id", UUID.randomUUID(),
                         "produto", "Urea", "tipo", "FERTILIZANTE_MINERAL", "declaracao", "INFORMADO", "quantidade", Map.of("valor", "100", "unidade", "kg/ha", "escala", 6), "mineral", Map.of("grupo", "UREA"))))));
         putOk(caminho + "/documento", token, Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
-        postOk(caminho + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caminho + "/resultados", token).get(0).path("snapshots");
         assertThat(snapshots).anySatisfy(snapshot -> {
             assertThat(snapshot.path("motor").asText()).isEqualTo("AMONIA");

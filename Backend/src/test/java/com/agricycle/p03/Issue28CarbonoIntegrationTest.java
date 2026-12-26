@@ -11,13 +11,13 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Exercita Carbon Uptake no mesmo percurso HTTP usado pela conclusão de Ciclos. */
+/** Exercita Carbon Uptake pelo salvamento automático dos Ciclos. */
 class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void publicaRemocaoPositivaComFcrDoContextoCongelado() throws Exception {
         Caso caso = preparar(false);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.path("resultado").path("co2CapturadoKgTalhao").decimalValue())
@@ -37,7 +37,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
     void respeitaMateriaSecaManualComFonteDeclarada() throws Exception {
         Caso caso = preparar(true);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode resultado = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE").path("resultado");
         assertThat(resultado.path("co2CapturadoKgTalhao").decimalValue())
@@ -49,7 +49,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     void canaSemFcrUsaMateriaSecaECarbonoManuais() throws Exception {
         Caso caso = prepararCarbono("cana-de-acucar", "0.3", "Laudo de materia seca da cana",
                 "0.4", "Analise de carbono da cana", true, true);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.path("resultado").path("co2CapturadoKgTalhao").decimalValue())
@@ -71,7 +71,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
     void materiaSecaZeroCaiNoFcrCongelado() throws Exception {
         Caso caso = prepararCarbono("maize", "0", null, null, null, true, true);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode resultado = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE").path("resultado");
         assertThat(resultado.path("co2CapturadoKgTalhao").decimalValue())
@@ -82,7 +82,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
     void carbonoZeroCaiNoPadraoWfldb() throws Exception {
         Caso caso = prepararCarbono("maize", null, null, "0", null, true, true);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode resultado = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE").path("resultado");
         assertThat(resultado.path("co2CapturadoKgTalhao").decimalValue())
@@ -93,13 +93,13 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
     void baseDaProducaoSemCitacaoPublicaMesmaRemocao() throws Exception {
         Caso caso = prepararCarbono("maize", null, null, null, null, true, false);
-        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
+        assertThat(resultadoDoMotor(ultimoLote(caso).path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
 
     @Test
     void baseDaProducaoAusenteUsaMassaFrescaAutomaticamente() throws Exception {
         Caso caso = prepararCarbono("maize", null, null, null, null, false, false);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE");
+        var snapshot = resultadoDoMotor(ultimoLote(caso).path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
         assertThat(snapshot.at("/adaptacao/baseProducao").asText()).isEqualTo("MASSA_FRESCA");
     }
@@ -111,14 +111,14 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
         ObjectNode documento = ciclo.path("documento").deepCopy();
         documento.remove("contextoAmbiental");
         salvar(documento, ciclo, caso.token());
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "CARBON_UPTAKE");
+        var snapshot = resultadoDoMotor(ultimoLote(caso).path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
 
     @Test
     void territorialCalculaAreaEProducaoDeCadaRecorte() throws Exception {
         Caso caso = prepararTerritorial(false);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.path("resultado").path("co2CapturadoKgTalhao").decimalValue())
@@ -142,7 +142,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
     void territorialSemColheitaDeclaradaMantemProducaoRealDoCicloSemInventarZeroLocal() throws Exception {
         Caso caso = prepararTerritorial(true);
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
 
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE");
         assertThat(snapshot.path("resultado").path("co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("6061.000000");
@@ -158,7 +158,7 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
     }
 
     private void assertCarbonoBloqueado(Caso caso) throws Exception {
-        JsonNode lote = concluir(caso);
+        JsonNode lote = ultimoLote(caso);
         JsonNode avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "CARBON_UPTAKE");
         assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(lote.path("snapshots")).noneMatch(item -> "CARBON_UPTAKE".equals(item.path("motor").asText()));
@@ -167,12 +167,10 @@ class Issue28CarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(previa.path("contribuicoes")).noneMatch(item -> "CARBON_UPTAKE".equals(item.path("motor").asText()));
     }
 
-    private JsonNode concluir(Caso caso) throws Exception {
-        var ciclo = getOk(caso.caminho(), caso.token());
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of(
-                "versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
-        return getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+    private JsonNode ultimoLote(Caso caso) throws Exception {
+        var historico = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(historico).isNotEmpty();
+        return historico.get(historico.size() - 1);
     }
 
     private Caso preparar(boolean manual) throws Exception {

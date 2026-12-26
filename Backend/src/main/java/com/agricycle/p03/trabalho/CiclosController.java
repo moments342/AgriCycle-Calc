@@ -21,17 +21,17 @@ public class CiclosController {
     public CiclosService.Listagem listar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return ciclos.listar(usuario, id); }
     @GetMapping("/ciclos/{id}")
     public CiclosService.Ciclo obter(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) { return ciclos.obter(usuario, id); }
-    @PostMapping("/ciclos/{id}/reabertura")
-    public CiclosService.Ciclo reabrir(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Comando comando) {
-        return ciclos.transicionar(usuario, id, comando, "REABRIR_CICLO", "CONCLUIDO", "RASCUNHO");
+    @PostMapping("/revisoes/{id}/sincronizar-calculos")
+    public long sincronizar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id) {
+        return ciclos.sincronizar(usuario, id);
     }
     @PostMapping("/ciclos/{id}/descarte")
     public CiclosService.Ciclo descartar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Comando comando) {
-        return ciclos.transicionar(usuario, id, comando, "DESCARTAR_CICLO", "RASCUNHO", "DESCARTADO");
+        return ciclos.transicionar(usuario, id, comando, "DESCARTAR_CICLO", "DESCARTADO");
     }
     @PostMapping("/ciclos/{id}/restauracao")
     public CiclosService.Ciclo restaurar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Comando comando) {
-        return ciclos.transicionar(usuario, id, comando, "RESTAURAR_CICLO", "DESCARTADO", "RASCUNHO");
+        return ciclos.transicionar(usuario, id, comando, "RESTAURAR_CICLO", "RASCUNHO");
     }
     @PutMapping("/ciclos/{id}/documento")
     public CiclosService.Ciclo salvar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable UUID id, @Valid @RequestBody Salvar comando) {

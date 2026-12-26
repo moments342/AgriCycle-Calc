@@ -221,7 +221,7 @@ test("cadastra fazenda, edita talhão e retoma três safras com produtos do cat�
     ["Ciclo de verão Oeste", "soybeans", "18.25", [["ICV25-C415", "40"]]],
   ] as const) {
     const ciclo = ciclos.find(c => c.documento.nome === nome)!;
-    expect(ciclo, nome).toMatchObject({ estado: "RASCUNHO", documento: { culturaCodigo: cultura }, producaoTotal: { valor: total, unidade: "t" } });
+    expect(ciclo, nome).toMatchObject({ estado: ciclo.pendencias.length ? "RASCUNHO" : "CONCLUIDO", documento: { culturaCodigo: cultura }, producaoTotal: { valor: total, unidade: "t" } });
     expect(ciclo.documento.etapas.map(e => e.recortes)).toEqual(aplicacoes.map(([referenciaIcv, valor]) => [
       expect.objectContaining({ talhaoId: ciclo.documento.talhaoIds[0], entradas: [
         expect.objectContaining({ referenciaIcv, quantidade: expect.objectContaining({ valor, unidade: "kg/ha" }) }),

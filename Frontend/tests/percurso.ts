@@ -1,5 +1,30 @@
 import type { Page, Locator } from "@playwright/test";
 
+/** Mostra as pendências confirmadas pelo salvamento sem sair da etapa em edição. */
+export async function mostrarPendencias(page: Page) {
+  await page.getByText("Salvo no servidor", { exact: true }).waitFor();
+  const painel = page.getByRole("region", { name: "Verificação do preenchimento", exact: true });
+  if (await painel.locator("details").getAttribute("open") === null) await painel.locator("summary").click();
+  return painel;
+}
+
+type Lote = {
+  avaliacoes: { snapshotId?: string }[];
+  snapshots: { id: string; motor: string; resultado: Record<string, unknown>; adaptacao: Record<string, unknown> }[];
+};
+
+/** O lote mais recente pode apontar para resultados preservados de um lote anterior. */
+export function snapshotsDoUltimoLote(lotes: Lote[]) {
+  const ids = new Set(lotes.at(-1)?.avaliacoes.map(a => a.snapshotId).filter(Boolean));
+  return lotes.flatMap(lote => lote.snapshots).filter(snapshot => ids.has(snapshot.id));
+}
+
+export function snapshotDoUltimoLote(lotes: Lote[], motor: string) {
+  const snapshot = snapshotsDoUltimoLote(lotes).find(s => s.motor === motor);
+  if (!snapshot) throw new Error(`O último lote não referencia um resultado de ${motor}.`);
+  return snapshot;
+}
+
 /** Os fluxos de preenchimento entram em Ciclos produtivos após abrir o painel inicial. */
 export async function abrirInventarioPelaFazenda(page: Page, nome: string, destino: "Ciclos produtivos" | "Visão geral" = "Ciclos produtivos") {
   const inicio = () => page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meus projetos", exact: true }).click();

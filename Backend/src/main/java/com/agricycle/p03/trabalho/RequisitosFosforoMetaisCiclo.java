@@ -201,7 +201,7 @@ class RequisitosFosforoMetaisCiclo {
         if (itens.stream().anyMatch(Requisito::pendente)) return;
         try { preparar.run(); }
         catch (ApiException | IllegalArgumentException | ArithmeticException e) {
-            new Coleta(itens, "PARAMETROS", "", null, null, null, consumidores).dado(codigo, rotulo, campo, "", "Mesma preparação autoritativa da conclusão", "INVALIDO", MensagemCalculo.de(e), "DERIVADA", "", "Documento e contexto congelado");
+            new Coleta(itens, "PARAMETROS", "", null, null, null, consumidores).dado(codigo, rotulo, campo, "", "Validação dos dados salvos", "INVALIDO", MensagemCalculo.de(e), "DERIVADA", "", "Documento e contexto congelado");
         }
     }
     private void teores(Coleta c, MetaisAgricolas.Teores teores, String campo, String material, String unidadePadrao) {

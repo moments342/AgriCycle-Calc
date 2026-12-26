@@ -44,7 +44,7 @@ class ExecucaoAmoniaCiclo {
         Set<String> alertas = new LinkedHashSet<>();
         for (var execucao : execucoes) {
             var resultado = execucao.resultado();
-            if (!MotorAmoniaBr.VERSAO.equals(resultado.versaoMotor())) throw new IllegalStateException("Os resultados das áreas foram gerados com versões diferentes do cálculo. Recalcule o Ciclo para obter resultados compatíveis.");
+            if (!MotorAmoniaBr.VERSAO.equals(resultado.versaoMotor())) throw new IllegalStateException("Os resultados das áreas foram gerados com versões diferentes do cálculo. Confira a versão do cálculo com o suporte.");
             var area = execucao.adaptacao().areaHa();
             total = total.add(resultado.totalKgNh3Talhao());
             mineral = mineral.add(resultado.componentes().fertilizantesMineraisKgNh3Ha().multiply(area));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ciclosApi, type Ciclo } from "./ciclosApi";
+import { ciclosApi, estadosCiclo, type Ciclo } from "./ciclosApi";
 import { dataCivil, formatarDuasCasas } from "./formatacaoTrabalho";
 import { IconeInventario } from "./IconeInventario";
 import { revisoesApi, type Prontidao, type Revisao } from "./revisoesApi";
@@ -16,7 +16,7 @@ type Props = {
 };
 
 const orientacoes: Record<string, string> = {
-  CICLOS_EM_RASCUNHO: "Concluir os ciclos em preenchimento.",
+  CICLOS_EM_RASCUNHO: "Complete os dados dos ciclos em preenchimento.",
   DADOS_AGRICOLAS_PENDENTES: "Confira os dados agrícolas e a distribuição por área em Ciclos produtivos.",
   MOTORES_NAO_ATUAIS: "Confira em Resultados os cálculos pendentes, desatualizados, bloqueados ou com erro.",
   SEM_CONTRIBUICOES_NUMERICAS: "É preciso ter pelo menos um resultado numérico válido. Um zero calculado também conta.",
@@ -53,7 +53,7 @@ function ResumoCulturas({ revisao, ativos }: { revisao: Revisao; ativos: Ciclo[]
     } else avulsos.push(ciclo);
   }
   function situacao(c: Ciclo) {
-    return <small className="vg-status" data-concluido={c.estado === "CONCLUIDO"}>{c.estado === "CONCLUIDO" ? "Concluído" : "Em preenchimento"}</small>;
+    return <small className="vg-status" data-preenchido={c.estado === "CONCLUIDO"}>{estadosCiclo[c.estado]}</small>;
   }
   function safra(c?: Ciclo) {
     return c ? <>{cultura(c)}{situacao(c)}</> : <span className="vg-ausente">Sem ciclo</span>;
@@ -113,8 +113,8 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
   if (!dados) return <p role="status">Carregando visão geral…</p>;
   const { ciclos, prontidao } = dados;
   const ativos = ciclos.filter(c => c.estado !== "DESCARTADO");
-  const concluidos = ativos.filter(c => c.estado === "CONCLUIDO").length;
-  const pendentes = ativos.length - concluidos;
+  const preenchidos = ativos.filter(c => c.estado === "CONCLUIDO").length;
+  const pendentes = ativos.length - preenchidos;
   const completos = ativos.length > 0 && pendentes === 0;
   const finalizar = rascunho && completos && onFinalizar;
   const irCiclos = <button className="mt-inventory-inline-action" onClick={onCiclos}>Ver ciclos produtivos<IconeInventario nome="arrow" /></button>;
@@ -125,10 +125,10 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
     </header>
     <div className="vg-progresso">
       <div>
-        <span>Ciclos concluídos</span>
-        <strong>{concluidos} <span>de {ativos.length}</span></strong>
-        <progress aria-label="Ciclos ativos concluídos" max={ativos.length || 1} value={concluidos}
-          aria-valuetext={`${concluidos} de ${ativos.length} ${ativos.length === 1 ? "ciclo ativo" : "ciclos ativos"}`} />
+        <span>Ciclos com dados preenchidos</span>
+        <strong>{preenchidos} <span>de {ativos.length}</span></strong>
+        <progress aria-label="Ciclos ativos com dados preenchidos" max={ativos.length || 1} value={preenchidos}
+          aria-valuetext={`${preenchidos} de ${ativos.length} ${ativos.length === 1 ? "ciclo ativo" : "ciclos ativos"}`} />
       </div>
       <div><span>Em preenchimento</span><strong>{pendentes}</strong></div>
       <div><span>Descartados</span><strong>{ciclos.length - ativos.length}</strong></div>
@@ -136,7 +136,7 @@ export function VisaoGeralInventario({ token, revisao, onCiclos, onResultados, o
     <div className="vg-revisao">
       <div>
         <h3>{finalizada ? "Revisão finalizada" : !rascunho ? "Revisão descartada" : !ativos.length ? "Nenhum ciclo ativo"
-          : completos ? "Todos os ciclos ativos foram concluídos" : pendentes === 1 ? "Falta concluir 1 ciclo" : `Faltam concluir ${pendentes} ciclos`}</h3>
+          : completos ? "Todos os ciclos ativos têm os dados preenchidos" : pendentes === 1 ? "1 ciclo em preenchimento" : `${pendentes} ciclos em preenchimento`}</h3>
         {!rascunho ? <p>Os dados e o histórico desta revisão estão preservados.</p>
           : !ativos.length ? <p>{onFinalizar ? "Acesse Ciclos produtivos para iniciar o preenchimento." : "Você pode consultar o histórico desta revisão."}</p>
           : !prontidao ? <div role="alert">Não foi possível conferir as pendências desta revisão. {recarregar}</div>

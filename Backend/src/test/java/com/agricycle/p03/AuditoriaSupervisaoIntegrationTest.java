@@ -41,7 +41,7 @@ class AuditoriaSupervisaoIntegrationTest extends IntegrationTestSupport {
             assertThat(getResponse(path, outro).getStatusCode().value()).isEqualTo(404);
         assertThat(getOk("/api/trabalho/projetos", outro)).isEmpty();
         assertThat(putResponse(p, admin, Map.of("nome", "Assumido", "versaoEsperada", 2, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(403);
-        assertThat(postResponse(c + "/conclusao", admin, Map.of("versaoEsperada", 1, "revisaoVersaoEsperada", 2, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(403);
+        assertThat(postResponse(r + "/sincronizar-calculos", admin, Map.of()).getStatusCode().value()).isEqualTo(403);
         assertThat(getOk(p, dono).path("responsavelId")).isEqualTo(projeto.path("responsavelId"));
     }
 }

@@ -28,7 +28,6 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("situacao").asText()).isEqualTo("DISPONIVEL");
             assertThat(r.at("/origem/valor").asText()).isEqualTo("2024/2025");
         });
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.at("/adaptacao/anoReferencia").asText()).isEqualTo("2024/2025");
@@ -59,7 +58,6 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO");
             assertThat(r.path("motivo").asText()).contains(orientacao);
         });
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS");
         assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
@@ -68,7 +66,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void orientaErosaoAutomaticaESeisTeoresSemExecutarCalculos() throws Exception {
+    void orientaErosaoAutomaticaESeisTeoresSemRepetirCalculosNaConsulta() throws Exception {
         var caso = preparar(false);
         salvar(caso);
         var antes = getOk(caso.caminho(), caso.token());
@@ -85,12 +83,12 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
                 assertThat(r.path("unidade").asText()).isEqualTo("mg/kg MS");
             });
         assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(antes);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         assertThat(getOk(caso.caminho() + "/requisitos-calculo", caso.token())).isEqualTo(diagnostico);
     }
 
     @Test
-    void medicaoZeroPrevaleceSobreFatoresNaoUsadosESemCalcularResultado() throws Exception {
+    void medicaoZeroPrevaleceSobreFatoresNaoUsadosNoCalculoAutomatico() throws Exception {
         var caso = preparar(false);
         var dados = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); dados.putArray("recortes");
         var bloco = dados.putObject("consolidada");
@@ -100,7 +98,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var calculo = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "FOSFORO_AGUA");
         assertThat(calculo.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
+        assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(calculo.path("requisitos")).anySatisfy(r -> {
             assertThat(r.path("destino").path("campo").asText()).isEqualTo("erosao.soloErodidoMedidoKgHaAno");
             assertThat(r.path("origem").path("valor").asText()).isEqualTo("0");
@@ -112,7 +110,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("origem").path("valor").asText()).isEqualTo("0.00055");
         });
         assertThat(calculo.path("requisitos")).noneMatch(r -> "erosao.kErodibilidade".equals(r.path("destino").path("campo").asText()));
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
     }
 
     @Test
@@ -158,17 +156,16 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
         var metais = resultadoDoMotor(calculos, "METAIS_PESADOS");
         assertThat(metais.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(metais.path("dependencias")).isEmpty();
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(snapshot.path("resultado").path("soloAgricolaKgTalhaoAno").path("cd").decimalValue()).isEqualByComparingTo("0.001700");
         assertThat(snapshot.path("resultado").path("erosaoAguaSuperficialKgTalhaoAno").path("cd").decimalValue()).isEqualByComparingTo("0.000324");
         assertThat(lote.path("snapshots")).noneMatch(s -> "FOSFORO_AGUA".equals(s.path("motor").asText()));
-        var historico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
-        assertThat(historico.path("somenteLeitura").asBoolean()).isTrue();
-        assertThat(resultadoDoMotor(historico.path("calculos"), "METAIS_PESADOS").path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        var consultaAtual = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(consultaAtual.path("somenteLeitura").asBoolean()).isFalse();
+        assertThat(resultadoDoMotor(consultaAtual.path("calculos"), "METAIS_PESADOS").path("cobertura").asText()).isEqualTo("DISPONIVEL");
     }
 
     @Test
@@ -203,6 +200,7 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
         for (String motor : List.of("FOSFORO_AGUA", "METAIS_PESADOS")) {
             var calculo = resultadoDoMotor(calculos, motor);
             assertThat(calculo.path("situacaoDados").asText()).isEqualTo("PENDENTES");
+            assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("PENDENTE");
             assertThat(calculo.path("requisitos")).anySatisfy(r -> {
                 assertThat(r.path("codigo").asText()).isEqualTo("COBERTURA_EROSAO");
                 assertThat(r.path("destino").path("talhaoId")).isEqualTo(caso.documento().path("talhaoIds").get(1));
@@ -215,7 +213,10 @@ class RequisitosFosforoMetaisIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
         });
         assertThat(metais.path("requisitos")).anySatisfy(r -> assertThat(r.path("codigo").asText()).isEqualTo("TERRITORIO_APLICACOES_METAIS"));
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(1);
+        assertThat(lotes.get(0).path("snapshots")).extracting(s -> s.path("motor").asText())
+                .containsExactlyInAnyOrder("CARBON_UPTAKE", "CO2_FOSSIL");
     }
 
     @Test

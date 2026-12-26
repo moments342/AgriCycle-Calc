@@ -54,8 +54,8 @@
 .vg-tabela th { font-weight: 600; }
 .vg-tabela thead th { color: var(--mt-muted); font-weight: 500; font-size: 13px; padding-block: 8px; }
 .vg-tabela small { display: block; color: var(--mt-muted); font-size: 12px; font-weight: 400; margin-top: 3px; }
-.vg-tabela .vg-status[data-concluido="true"] { color: var(--mt-green); }
-.vg-tabela .vg-status[data-concluido="false"] { color: var(--mt-pending-text, #83530e); }
+.vg-tabela .vg-status[data-preenchido="true"] { color: var(--mt-green); }
+.vg-tabela .vg-status[data-preenchido="false"] { color: var(--mt-pending-text, #83530e); }
 .vg-tabela .vg-area { text-align: right; width: 22%; padding-right: 0; }
 @container (max-width: 680px) {
   .vg-revisao { flex-direction: column; align-items: stretch; gap: 14px; }

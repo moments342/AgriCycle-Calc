@@ -34,19 +34,20 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(calculo.path("requisitos")).noneSatisfy(item ->
                 assertThat(item.path("codigo").asText()).isEqualTo("PEST_FONTE"));
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
+        assertThat(getOk(f.path + "/resultados", f.token)).allSatisfy(lote ->
+                assertThat(lote.path("snapshots")).noneMatch(s -> "PESTICIDAS_PESTLCI".equals(s.path("motor").asText())));
         r.put("substancia", "Resultado externo");
         ((ObjectNode) r.path("inicial")).set("AIR", medida("0", "kg/ha"));
         ((ObjectNode) r.path("inicial")).set("OFF_FIELD_SURFACE", medida("0", "kg/ha"));
         salvar(f, 2);
         assertThat(resultadoDoMotor(consultar(f).path("calculos"), "PESTICIDAS_PESTLCI").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
-        var snapshot = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "PESTICIDAS_PESTLCI");
+        var lotes = getOk(f.path + "/resultados", f.token);
+        var snapshot = resultadoDoMotor(lotes.get(lotes.size() - 1).path("snapshots"), "PESTICIDAS_PESTLCI");
         assertThat(snapshot.path("versaoMotor").asText()).isEqualTo("pestlci-manual-destinos-v2");
         assertThat(snapshot.at("/resultado/aplicacoes/0/ar/quantidadeKgHa").decimalValue()).isEqualByComparingTo("0");
         assertThat(snapshot.at("/resultado/aplicacoes/0/destinos")).allSatisfy(d -> assertThat(d.path("quantidadeKgHa").decimalValue()).isEqualByComparingTo("0"));
         assertThat(snapshot.at("/resultado/aplicacoes/0/doseDeclarada/valor").asText()).isEqualTo("999");
-        assertThat(resultadoDoMotor(consultar(f).path("calculos"), "PESTICIDAS_PESTLCI").path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        assertThat(resultadoDoMotor(consultar(f).path("calculos"), "PESTICIDAS_PESTLCI").path("cobertura").asText()).isEqualTo("DISPONIVEL");
     }
 
     @Test
@@ -79,7 +80,6 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         residuos.add(outro);
         salvar(f, 2);
         assertThat(consultar(f).at("/declaracoes/0/situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(previa.path("contribuicoes")).filteredOn(c -> c.path("tipo").asText().equals("RESIDUO_SOLIDO")).singleElement().satisfies(c -> {
             assertThat(c.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("25");
@@ -127,8 +127,7 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         });
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
         assertThat(getOk("/api/trabalho/projetos/" + f.projeto + "/auditoria", f.token)).isEqualTo(auditoria);
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
         var app = resultadoDoMotor(getOk(f.path + "/resultados", f.token).get(0).path("snapshots"), "PESTICIDAS_PESTLCI").at("/resultado/aplicacoes/0");
         assertThat(app.at("/destinos/0/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.87189884940625848"), within(new BigDecimal("1e-12")));
         assertThat(app.at("/destinos/1/quantidadeKgHa").decimalValue()).isCloseTo(new BigDecimal("0.12647326616141504"), within(new BigDecimal("1e-12")));
@@ -156,9 +155,13 @@ class RequisitosPestLciResiduosIntegrationTest extends IntegrationTestSupport {
         var antes = getOk(f.path, f.token);
         var calculo = resultadoDoMotor(consultar(f).path("calculos"), "PESTICIDAS_PESTLCI");
         assertThat(calculo.path("situacaoDados").asText()).isEqualTo(caso.equals("dentroTolerancia") ? "SUFICIENTES" : "PENDENTES");
+        assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
         assertThat(getOk(f.path, f.token)).isEqualTo(antes);
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
+        postOk("/api/trabalho/revisoes/" + f.revisao + "/sincronizar-calculos", f.token, Map.of());
+        var lotes = getOk(f.path + "/resultados", f.token);
+        assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(1).path("snapshots")).noneMatch(s -> s.path("motor").asText().equals("CARBON_UPTAKE"));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(resultadoDoMotor(previa.path("motores"), "CARBON_UPTAKE").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(previa.path("motores"), "PESTICIDAS_PESTLCI").path("situacao").asText()).isEqualTo(caso.equals("dentroTolerancia") ? "ATUAL" : "COM_ERRO");

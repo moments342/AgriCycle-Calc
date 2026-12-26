@@ -17,7 +17,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     @ParameterizedTest
     @ValueSource(strings = { "PASTEJO", "SOLOS_ORGANICOS", "SOLOS_ORGANICOS_INVALIDOS", "OPERACOES", "RESIDUOS" })
     void dadosCongeladosNaoBloqueiamNemAlteramNenhumCalculoOuSuaAtualidade(String grupo) throws Exception {
-        var caso = preparar("maize");
+        var caso = prepararDocumento("maize", true);
         var documento = completo(caso);
         boolean pastejo = grupo.equals("PASTEJO"), operacoes = grupo.equals("OPERACOES"), residuos = grupo.equals("RESIDUOS");
         boolean agricola = operacoes || residuos;
@@ -27,15 +27,13 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         alvo.remove(campos);
         if (!agricola) ((ObjectNode) alvo.path("origens")).remove(campos);
         var salvo = salvar(caso, documento);
-        concluir(caso, salvo);
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         var snapshots = historico.get(0).path("snapshots");
         assertThat(motor(snapshots, "NITRATE_LEACHING").at("/resultado/nitrogenioPastejoKgNHa").decimalValue()).isZero();
         assertThat(motor(snapshots, "N2O_AR").at("/resultado/n2oNPastejoKg").decimalValue()).isZero();
         assertThat(motor(snapshots, "N2O_AR").at("/resultado/n2oNSolosOrganicosKg").decimalValue()).isZero();
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         if (operacoes) {
             var bloco = alvo.putObject("operacoes").put("modo", "RESUMIDO").put("modoAlocacao", "SIMPLES");
             bloco.putArray("operacoes");
@@ -75,28 +73,18 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         }
         for (var calculo : calculos) assertThat(calculo.path("requisitos")).noneMatch(r -> campos.contains(r.at("/destino/campo").asText()));
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
-        var independente = preparar("maize");
+        var independente = prepararDocumento("maize", true);
         var documentoIndependente = completo(independente);
         var alvoIndependente = agricola ? documentoIndependente : (ObjectNode) documentoIndependente.path("contextoAmbiental");
         for (String campo : campos) alvoIndependente.set(campo, alvo.path(campo).deepCopy());
         if (operacoes) inserirLegado(independente, documentoIndependente);
-        concluir(independente, salvar(independente, documentoIndependente));
+        salvar(independente, documentoIndependente);
         var loteIndependente = getOk(independente.caminho() + "/resultados", independente.token()).get(0);
         assertThat(loteIndependente.path("declaracoesAmbientais")).isEmpty();
         assertThat(loteIndependente.path("avaliacoes")).noneMatch(a -> a.path("motor").asText().equals("OPERACOES_AGRICOLAS"));
         var resultadosIndependentes = loteIndependente.path("snapshots");
         for (var snapshot : snapshots) assertThat(motor(resultadosIndependentes, snapshot.path("motor").asText()).path("resultado"))
                 .as(snapshot.path("motor").asText()).isEqualTo(snapshot.path("resultado"));
-        concluir(caso, salvo);
-        var novos = getOk(caso.caminho() + "/resultados", caso.token());
-        JsonNode novo = null, anterior = null;
-        for (var lote : novos) {
-            if (lote.path("id").equals(historico.get(0).path("id"))) anterior = lote;
-            else novo = lote;
-        }
-        assertThat(novo).isNotNull();
-        assertThat(novo.path("snapshots")).isEmpty();
-        assertThat(anterior).isEqualTo(historico.get(0));
         var previaDepois = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         assertThat(previaDepois.path("subtotalValidado")).isEqualTo(previaAntes.path("subtotalValidado"));
         assertThat(previaDepois.path("declaracoesSemProjecao")).isEmpty();
@@ -105,8 +93,8 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void compatibilidadeDeSnapshotSemAssinaturaIgnoraFamiliasCongeladas() throws Exception {
-        var caso = preparar("maize");
-        concluir(caso, salvar(caso, completo(caso)));
+        var caso = prepararDocumento("maize", true);
+        salvar(caso, completo(caso));
         var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         ObjectNode avaliacao = motor(lote.path("avaliacoes"), "AMONIA").deepCopy();
@@ -127,8 +115,8 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void lotesHistoricosDeOperacoesEResiduosNaoEntramNaPreviaAtualNemSaoReescritos() throws Exception {
-        var caso = preparar("maize");
-        concluir(caso, salvar(caso, completo(caso)));
+        var caso = prepararDocumento("maize", true);
+        salvar(caso, completo(caso));
         var previaAntes = getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token());
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         UUID loteId = UUID.fromString(lote.path("id").asText()), snapshotId = UUID.randomUUID(), contribuicaoId = UUID.randomUUID();
@@ -177,7 +165,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     @ParameterizedTest
     @ValueSource(strings = { "AUSENTE", "NULO", "VAZIO" })
     void massaFrescaAutomaticaEmTodosOsConsumidoresSemConfirmacao(String estado) throws Exception {
-        var caso = preparar("maize");
+        var caso = prepararDocumento("maize", true);
         var documento = completo(caso);
         var ambiente = (ObjectNode) documento.path("contextoAmbiental");
         switch (estado) {
@@ -195,7 +183,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
                 assertThat(r.at("/origem/valor").asText()).isEqualTo("MASSA_FRESCA");
             });
         }
-        concluir(caso, salvo);
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) {
             assertThat(motor(lote.path("snapshots"), codigo).hasNonNull("resultado")).as(codigo).isTrue();
@@ -205,13 +193,10 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void retirarMarcacaoLegadaNaoInvalidaResultadosNemReescreveHistorico() throws Exception {
-        var caso = preparar("maize");
+        var caso = prepararDocumento("maize", true);
         var documento = completo(caso);
-        var salvo = salvar(caso, documento);
-        concluir(caso, salvo);
+        salvar(caso, documento);
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         ((ObjectNode) documento.path("contextoAmbiental")).remove("baseProducao");
         salvar(caso, documento);
         var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
@@ -235,8 +220,6 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         assertThat(consulta.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("MATERIA_SECA_EFETIVA"); assertThat(r.at("/origem/valor").asText()).isEqualTo("0.87"); });
         assertThat(salvo.at("/documento/contextoAmbiental/fracaoMateriaSecaManual/valor").asText()).isEqualTo("50");
         assertThat(salvo.at("/documento/contextoAmbiental/origens/fracaoMateriaSecaManual").asText()).isEqualTo("Laudo histórico");
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         assertThat(motor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
     }
@@ -269,7 +252,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
                 assertThat(r.at("/origem/tipo").asText()).isEqualTo("AJUSTE_CICLO");
             });
         }
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(motor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CARBON_UPTAKE").path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
 
     @Test
@@ -292,16 +275,13 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         assertThat(migrado.at("/documento/etapas/0/solo/personalizacao/ativo").asBoolean()).isFalse();
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(motor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CARBON_UPTAKE").path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
 
     @Test
     void backupInativoNaoDesatualizaECarbonoAtivoAfetaSomenteRemocao() throws Exception {
         var caso = preparar("maize");
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         ObjectNode documento = caso.ciclo().path("documento").deepCopy();
         var a = (ObjectNode) documento.path("contextoAmbiental");
         a.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("", "%")));
@@ -311,13 +291,17 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
         assertThat(motor(calculos, "CARBON_UPTAKE").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(motor(calculos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
         a.withObject("/personalizacaoProducao").put("ativo", true).putArray("campos").add("fracaoCarbonoMateriaSeca");
         salvar(caso, documento);
         calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
-        assertThat(motor(calculos, "CARBON_UPTAKE").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(motor(calculos, "CARBON_UPTAKE").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(motor(calculos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
-        assertThat(getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token()).path("contribuicoes")).noneMatch(c -> "CARBON_UPTAKE".equals(c.path("motor").asText()));
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(0)).isEqualTo(historico.get(0));
+        assertThat(lotes.get(1).path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactly("CARBON_UPTAKE");
+        assertThat(getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token()).path("contribuicoes")).anyMatch(c -> "CARBON_UPTAKE".equals(c.path("motor").asText()));
     }
 
     @Test
@@ -373,9 +357,9 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
             assertThat(r.at("/origem/valor").asText()).isEqualTo("0.20");
             assertThat(r.at("/origem/tipo").asText()).isEqualTo("DADO_NECESSARIO");
         });
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
-        var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        var lote = lotes.get(lotes.size() - 1);
         assertThat(motor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("2090.000000");
         assertThat(getOk(caso.caminho(), caso.token()).at("/documento/contextoAmbiental/fracaoMateriaSecaManual/valor").asText()).isEqualTo("0.3");
     }
@@ -385,35 +369,33 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar("maize");
         var requisitos = motor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "CARBON_UPTAKE");
         assertThat(requisitos.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        var concluido = postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", caso.ciclo().path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         assertThat(motor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
-        assertThat(concluido.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(caso.ciclo().path("estado").asText()).isEqualTo("CONCLUIDO");
     }
     @Test
-    void fracaoCompartilhadaInvalidaSomenteConsumidoresERecalculaNumerosConhecidos() throws Exception {
-        var caso = preparar("maize"); var documento = completo(caso);
-        var salvo = salvar(caso, documento); concluir(caso, salvo);
+    void fracaoCompartilhadaAtualizaSomenteConsumidoresERecalculaNumerosConhecidos() throws Exception {
+        var caso = prepararDocumento("maize", true); var documento = completo(caso);
+        salvar(caso, documento);
         var original = getOk(caso.caminho() + "/resultados", caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong() + 1, "chaveIdempotente", UUID.randomUUID()));
         var a = (ObjectNode) documento.path("contextoAmbiental");
         a.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("50", "%")));
         a.withObject("/personalizacaoProducao").putArray("campos").add("fracaoMateriaSecaManual");
         salvar(caso, documento);
         var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
         for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("ATUAL");
-        a.withObject("/personalizacaoProducao").put("ativo", true);
-        salvo = salvar(caso, documento);
-        calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
-        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("DESATUALIZADO");
-        for (String codigo : List.of("AMONIA", "NO2", "FOSFORO_AGUA", "CO2_FOSSIL", "LUC_BRLUC")) assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("ATUAL");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(original);
-        concluir(caso, salvo);
+        a.withObject("/personalizacaoProducao").put("ativo", true);
+        salvar(caso, documento);
+        calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
+        for (String codigo : List.of("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS")) assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("ATUAL");
+        for (String codigo : List.of("AMONIA", "NO2", "FOSFORO_AGUA", "CO2_FOSSIL", "LUC_BRLUC")) assertThat(motor(calculos, codigo).path("situacaoResultado").asText()).as(codigo).isEqualTo("ATUAL");
         var lotes = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(0)).isEqualTo(original.get(0));
         var ultimo = lotes.get(1).path("snapshots");
+        assertThat(ultimo).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("CARBON_UPTAKE", "NITRATE_LEACHING", "N2O_AR", "METAIS_PESADOS");
         assertThat(motor(ultimo, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("5225.000000");
         assertThat(motor(ultimo, "NITRATE_LEACHING").at("/adaptacao/entrada/fracaoMateriaSecaManual").decimalValue()).isEqualByComparingTo("0.5");
         assertThat(motor(ultimo, "METAIS_PESADOS").at("/resultado/rendimentoMateriaSecaKgHaAno").decimalValue()).isEqualByComparingTo("1500");
@@ -421,14 +403,14 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     }
     @Test
     void copiaCorretivaPreservaModosBackupsCatalogoEOficialSemCopiarResultados() throws Exception {
-        var caso = preparar("maize"); var documento = completo(caso);
+        var caso = prepararDocumento("maize", true); var documento = completo(caso);
         var a = (ObjectNode) documento.path("contextoAmbiental");
         var nitrogenio = a.putObject("personalizacaoNitrogenio").put("ativo", false); nitrogenio.putArray("campos"); nitrogenio.putArray("camposConvertidos").add("fracaoAreaRenovadaAnualmente");
         a.set("fracaoMateriaSecaManual", objectMapper.valueToTree(medida("", "%")));
         a.withObject("/origens").put("fracaoMateriaSecaManual", "Laudo incompleto preservado");
         a.withObject("/personalizacaoProducao").putArray("campos").add("fracaoMateriaSecaManual");
         a.withObject("/personalizacaoProducao").putArray("camposConvertidos").add("fracaoMateriaSecaManual").add("fracaoCarbonoMateriaSeca");
-        var salvo = salvar(caso, documento); concluir(caso, salvo);
+        var salvo = salvar(caso, documento);
         String revisaoPath = "/api/trabalho/revisoes/" + caso.revisaoId();
         var pronta = getOk(revisaoPath + "/prontidao", caso.token());
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
@@ -448,15 +430,11 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoCopiado.at("/erosao/consolidada/dadosNecessarios")).isEmpty();
         ((ObjectNode) documentoCopiado.at("/erosao/consolidada")).remove("dadosNecessarios");
         assertThat(documentoCopiado).isEqualTo(salvo.path("documento"));
-        assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copiado.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(copia.at("/revisao/contexto/catalogos")).isEqualTo(revisao.at("/contexto/catalogos"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).hasSize(1);
         assertThat(getOk(revisaoPath + "/resultado-finalizado", caso.token())).isEqualTo(oficial);
-        assertThat(postResponse(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong() + 1, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
-    }
-    private void concluir(Caso caso, JsonNode ciclo) throws Exception {
-        var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        assertThat(postResponse(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
     }
     /** Fixture agrícola já exercitada por Issue37, com citação preservada somente nas outras famílias. */
     private ObjectNode completo(Caso caso) {
@@ -477,6 +455,11 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
     private JsonNode motor(JsonNode itens, String codigo) { for (var item : itens) if (codigo.equals(item.path("motor").asText())) return item; throw new AssertionError(codigo + " ausente: " + itens); }
     private Caso preparar(String cultura) throws Exception { return preparar(cultura, true); }
     private Caso preparar(String cultura, boolean controle) throws Exception {
+        var caso = prepararDocumento(cultura, controle);
+        var salvo = salvar(caso, (ObjectNode) caso.ciclo().path("documento"));
+        return new Caso(caso.token(), salvo, caso.revisaoId());
+    }
+    private Caso prepararDocumento(String cultura, boolean controle) throws Exception {
         String token = tokenUsuario("producao56-" + UUID.randomUUID() + "@agricycle.local");
         var projeto = postOk("/api/trabalho/projetos", token, Map.of("nome", "Produção", "versaoEsperada", 0, "chaveIdempotente", UUID.randomUUID()));
         var fazenda = postOk("/api/trabalho/projetos/" + projeto.path("id").asText() + "/fazendas", token, Map.of("nome", "Produção", "areaTotal", "10", "areaProdutiva", "10", "talhoes", List.of(), "regiaoId", "UNIDADE_FEDERATIVA:Mato Grosso", "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
@@ -492,7 +475,7 @@ class Issue56ProducaoIntegrationTest extends IntegrationTestSupport {
         etapa.set("fonte", objectMapper.valueToTree(Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of())));
         var entrada = etapa.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("produto", "Urea").put("tipo", "FERTILIZANTE_MINERAL").put("declaracao", "INFORMADO");
         entrada.set("quantidade", objectMapper.valueToTree(medida("100", "kg/ha"))); entrada.putObject("mineral").put("grupo", "UREA");
-        ciclo = putOk("/api/trabalho/ciclos/" + ciclo.path("id").asText() + "/documento", token, Map.of("documento", documento, "versaoEsperada", 1, "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
+        ((ObjectNode) ciclo).set("documento", documento);
         return new Caso(token, ciclo, revisao);
     }
     private Map<String, Object> medida(String valor, String unidade) { return Map.of("valor", valor, "unidade", unidade, "escala", 6); }

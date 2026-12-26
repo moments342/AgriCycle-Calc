@@ -46,7 +46,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         analiseOrganica.set("teores", teoresBibliograficos("mg/kg MS", fontes.path("organico").asText(), entradas.path("organico")));
         salvar(caso);
         assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(snapshot.path("documento")).isEqualTo(caso.documento());
         var resultado = snapshot.path("resultado");
@@ -92,7 +92,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
         bloco.putObject("consolidada").set("soloErodidoMedidoKgHaAno", medida("1000", "kg solo/ha/ano"));
         salvar(caso);
-        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA").at("/resultado/fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo("0.204600");
+        assertThat(resultadoDoMotor(loteSalvo(caso).path("snapshots"), "FOSFORO_AGUA").at("/resultado/fosforoAguaKgPHaAno").decimalValue()).isEqualByComparingTo("0.204600");
     }
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
@@ -115,7 +115,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
             aplicacoes.addObject().put("talhaoId", id).put("declaracao", "INFORMADO").putArray("entradas").add(entrada);
         }
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("subexecucoes")).hasSize(2);
         assertThat(snapshot.path("resultado").path("soloAgricolaKgTalhaoAno").path("cd").decimalValue())
                 .isEqualByComparingTo(negativo ? "0.001750" : "0.002700");
@@ -131,7 +131,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var recortes = caso.documento().putObject("erosao").put("modo", "DISTRIBUIDA").putArray("recortes");
         recortes.addObject().put("talhaoId", caso.documento().path("talhaoIds").get(0).asText()).putObject("dados");
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS").path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(previa(caso).path("contribuicoes")).noneMatch(c -> List.of("FOSFORO_AGUA", "METAIS_PESADOS").contains(c.path("motor").asText()));
@@ -146,7 +146,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
                 .put("percentualK2o", "30").put("fonte", "Laudo sintético NPK original");
         entrada.withObject("metais").set("teores", teores(unidade, "2", "2", "2", "2", "2", "2"));
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("resultado").path("entradaMineralMgHaAno").path("cd").decimalValue()).isEqualByComparingTo(entradaEsperada);
         assertThat(snapshot.path("resultado").path("soloAgricolaKgTalhaoAno").path("cd").decimalValue()).isEqualByComparingTo(saldoEsperado);
         assertThat(snapshot.path("adaptacao").path("origensAplicacoes").get(0).path("fonteComposicaoNpk").asText()).isEqualTo("Laudo sintético NPK original");
@@ -159,7 +159,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         dados.set("soloErodidoMedidoKgHaAno", medida("0", "kg solo/ha/ano"));
         dados.set("kErodibilidade", medida("0.02", "t h/MJ/mm"));
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         assertThat(resultadoDoMotor(lote.path("snapshots"), "FOSFORO_AGUA").path("resultado").path("soloErodidoKgHaAno").decimalValue()).isZero();
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS").path("situacao").asText()).isEqualTo("ATUAL");
     }
@@ -169,7 +169,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar(); configurarMetais(caso);
         ((ObjectNode) caso.documento().path("erosao").path("consolidada")).set("teorFosforoTopsoilKgPKgSolo", medida("0.001", "kg P/kg solo"));
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "FOSFORO_AGUA").path("situacao").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS").path("situacao").asText()).isEqualTo("ATUAL");
     }
@@ -179,7 +179,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar(); configurarMetais(caso);
         ((ObjectNode) caso.documento().path("metais").path("teoresColheita").path("valores")).put("cd", "1");
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("situacao").asText()).isEqualTo("COM_ERRO");
         assertThat(snapshot.path("resultado").path("soloAgricolaKgTalhaoAno").path("cd").decimalValue()).isEqualByComparingTo("-0.001000");
@@ -234,14 +234,14 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar(); var entrada = configurarMetais(caso); alterar.accept(caso, entrada); salvar(caso);
         var calculo = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "METAIS_PESADOS");
         assertThat(calculo.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS").at("/resultado/soloAgricolaKgTalhaoAno/cd").decimalValue()).isEqualByComparingTo("0.001700");
+        assertThat(resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS").at("/resultado/soloAgricolaKgTalhaoAno/cd").decimalValue()).isEqualByComparingTo("0.001700");
     }
 
     private void verificarPendenciaMetais(java.util.function.BiConsumer<Caso, ObjectNode> alterar, String motivo) throws Exception {
         var caso = preparar(); var entrada = configurarMetais(caso);
         alterar.accept(caso, entrada);
         salvar(caso);
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "METAIS_PESADOS");
         assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
         assertThat(avaliacao.path("motivo").asText()).containsIgnoringCase(motivo);
@@ -260,7 +260,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         composicao.set("teores", teores(unidade, "2", "2", "2", "2", "2", "2"));
         if ("mg/kg MS".equals(unidade)) { composicao.set("fracaoMateriaSeca", medida(ms, "%")); composicao.put("fonteMateriaSeca", "Laudo sintético MS do esterco"); }
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("resultado").path("entradaManureMgHaAno").path("cd").decimalValue()).isEqualByComparingTo(esperadoMg);
         assertThat(snapshot.path("resultado").path("entradaMineralMgHaAno").path("cd").decimalValue()).isZero();
         assertThat(snapshot.path("adaptacao").path("origensAplicacoes").get(0).path("quantidadeOriginal")).isEqualTo(entrada.path("quantidade"));
@@ -271,7 +271,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar(false, "MESORREGIAO:AGRESTE ALAGOANO");
         var bloco = caso.documento().putObject("erosao").put("modo", "CONSOLIDADA"); bloco.putArray("recortes"); bloco.putObject("consolidada").put("fatoresRegionaisConfirmados", true);
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "FOSFORO_AGUA");
         assertThat(snapshot.path("resultado").path("soloErodidoKgHaAno").decimalValue()).isEqualByComparingTo("246.886241");
         assertThat(snapshot.path("resultado").path("fosforoAguaKgPTalhaoAno").decimalValue()).isEqualByComparingTo("0.101026");
         assertThat(snapshot.path("origensAmbientais")).anySatisfy(o -> assertThat(o.path("fonte").asText()).contains("REGIONAL:", "fatores-regionais-br.csv"));
@@ -290,7 +290,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         // Zero explícito sobrepõe o padrão de fração até o rio; não vira 0,2.
         dados.set("fracaoSoloErodidoChegaRio", medida("0", "fracao")); fontes.put("fracaoSoloErodidoChegaRio", "Medição sintética de zero");
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "FOSFORO_AGUA");
         assertThat(snapshot.path("resultado").path("soloErodidoKgHaAno").decimalValue()).isEqualByComparingTo("900");
         assertThat(resultadoDoMotor(previa(caso).path("contribuicoes"), "FOSFORO_AGUA").path("quantidadeAbsoluta").decimalValue()).isZero();
     }
@@ -300,7 +300,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var caso = preparar();
         var entrada = configurarMetais(caso);
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "METAIS_PESADOS");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "METAIS_PESADOS");
         assertThat(snapshot.path("resultado").path("rendimentoMateriaSecaKgHaAno").decimalValue()).isEqualByComparingTo("1500");
         assertThat(snapshot.path("resultado").path("entradaMineralMgHaAno").path("cd").decimalValue()).isEqualByComparingTo("1000");
         assertThat(snapshot.path("resultado").path("retiradaColheitaMgHaAno").path("cd").decimalValue()).isEqualByComparingTo("150");
@@ -356,13 +356,14 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         var ambiente = caso.documento().putObject("contextoAmbiental");
         ambiente.set("profundidadeRaizM", medida("", "cm"));
         ambiente.putObject("origens").put("profundidadeRaizM", "Perfil de solo preservado");
-        salvar(caso);
-        assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
-        var resposta = postResponse(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2,
-                "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(422);
-        assertThat(resposta.getBody()).contains("solo erodido medido");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        var salvo = salvar(caso);
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
+        var lote = loteSalvo(caso);
+        var avaliacao = resultadoDoMotor(lote.path("avaliacoes"), "FOSFORO_AGUA");
+        assertThat(avaliacao.path("situacao").asText()).isEqualTo("PENDENTE");
+        assertThat(avaliacao.path("motivo").asText()).containsIgnoringCase("solo erodido medido");
+        assertThat(lote.path("snapshots")).noneMatch(s -> "FOSFORO_AGUA".equals(s.path("motor").asText()));
+        assertThat(previa(caso).path("contribuicoes")).noneMatch(c -> "FOSFORO_AGUA".equals(c.path("motor").asText()));
         assertThat(getOk(caso.caminho(), caso.token()).path("documento")).isEqualTo(caso.documento());
     }
 
@@ -377,7 +378,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
             dados.putObject("origens").put("soloErodidoMedidoKgHaAno", "Medição sintética por recorte");
         }
         salvar(caso);
-        var snapshot = resultadoDoMotor(concluir(caso).path("snapshots"), "FOSFORO_AGUA");
+        var snapshot = resultadoDoMotor(loteSalvo(caso).path("snapshots"), "FOSFORO_AGUA");
         assertThat(snapshot.path("subexecucoes")).hasSize(2);
         assertThat(snapshot.path("resultado").path("fosforoAguaKgPTalhaoAno").decimalValue()).isEqualByComparingTo("0.613800");
         assertThat(snapshot.path("resultado").path("porToneladaKgP").decimalValue()).isEqualByComparingTo("0.102300");
@@ -394,8 +395,7 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         erosao.putObject("origens").put("soloErodidoMedidoKgHaAno", "Medição sintética de regressão, 2026");
         salvar(caso);
         assertThat(getOk(caso.caminho(), caso.token()).path("documento").path("erosao")).isEqualTo(dados);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        var lote = concluir(caso);
+        var lote = loteSalvo(caso);
         var snapshot = resultadoDoMotor(lote.path("snapshots"), "FOSFORO_AGUA");
         assertThat(snapshot.path("resultado").path("fosforoAguaKgPTalhaoAno").decimalValue()).isEqualByComparingTo("0.409200");
         var previa = previa(caso);
@@ -434,17 +434,17 @@ class Issue30ErosaoIntegrationTest extends IntegrationTestSupport {
         }
         return new Caso(token, revisao, "/api/trabalho/ciclos/" + ciclo.path("id").asText(), doc);
     }
-    private void salvar(Caso caso) throws Exception {
-        putOk(caso.caminho() + "/documento", caso.token(), Map.of("documento", caso.documento(), "versaoEsperada", 1,
-                "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
+    private JsonNode salvar(Caso caso) throws Exception {
+        var comando = Map.of("documento", caso.documento(), "versaoEsperada", 1,
+                "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID());
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(salvo);
+        return salvo;
     }
-    private JsonNode concluir(Caso caso) throws Exception {
-        var comando = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var resposta = postResponse(caso.caminho() + "/conclusao", caso.token(), comando);
-        assertThat(resposta.getStatusCode().value()).as(resposta.getBody()).isEqualTo(200);
-        var primeira = body(resposta);
-        assertThat(postOk(caso.caminho() + "/conclusao", caso.token(), comando)).isEqualTo(primeira);
-        return getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+    private JsonNode loteSalvo(Caso caso) throws Exception {
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(1);
+        return lotes.get(0);
     }
     private JsonNode previa(Caso caso) throws Exception { return getOk("/api/trabalho/revisoes/" + caso.revisaoId() + "/previa", caso.token()); }
     private ObjectNode medida(String valor, String unidade) { return objectMapper.valueToTree(Map.of("valor", valor, "unidade", unidade, "escala", 6)); }

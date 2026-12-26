@@ -45,7 +45,7 @@ public class RequisitosCalculoService {
         var consulta = inventarios.revisaoParaDiagnostico(usuario, salvo.revisaoId());
         var revisao = consulta.revisao();
         int schema = salvo.documento().path("schemaVersao").asInt();
-        boolean historico = !"RASCUNHO".equals(revisao.estado()) || !"RASCUNHO".equals(salvo.estado());
+        boolean historico = !"RASCUNHO".equals(revisao.estado()) || "DESCARTADO".equals(salvo.estado());
         boolean legado = schema < 10;
         var leituraAtual = leitura.paraOrientacao(id, salvo.estado(), salvo.documento(), revisao);
         List<Calculo> calculos = new ArrayList<>();
@@ -59,7 +59,7 @@ public class RequisitosCalculoService {
             String aplicabilidade = "NAO_AVALIADA", dados = "NAO_AVALIADOS";
             String motivo = historico ? "Consulte o resultado registrado; o histórico não recebe requisitos novos."
                     : legado ? "Documento de uma versão anterior. Confira a atualização explícita disponível na lista de Ciclos."
-                    : "A orientação detalhada deste cálculo ainda não está disponível. O cálculo continua funcionando na conclusão.";
+                    : "A orientação detalhada deste cálculo ainda não está disponível. O cálculo é automático quando os dados necessários estão preenchidos.";
             List<Requisito> requisitos = List.of();
             if (motor == MotorCiclo.AMONIA && !historico && !legado) {
                 var avaliacao = amonia.avaliar(documento, revisao);

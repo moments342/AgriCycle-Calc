@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -72,12 +72,10 @@ for (const modo of ["sem Talhões", "consolidado com Talhões", "distribuído"] 
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(registro.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000,00");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const lotes = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  const resultado = lotes[0].snapshots.find((s: { motor: string }) => s.motor === "BIOMASSA_QUEIMADA").resultado;
+  const resultado = snapshotDoUltimoLote(lotes, "BIOMASSA_QUEIMADA").resultado;
   expect(resultado.massaQueimadaKg).toBe(400);
-  expect(resultado.emissoes.noxKg).toBe(1);
-  expect(resultado.emissoes.n2oKg).toBe(0.028);
+  expect(resultado.emissoes).toMatchObject({ noxKg: 1, n2oKg: 0.028 });
 });

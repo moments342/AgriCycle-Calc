@@ -39,7 +39,7 @@ class ExecucaoNo2Ciclo {
                            DocumentoAgricola documento) {
         if (plano == null) {
             return new MotorExecucao("NO2", MotorNo2.VERSAO, null, null, List.of(), null,
-                    "O cálculo de NO2 precisa dos dados de Amônia. Confira as aplicações e as pendências de Amônia antes de recalcular.", false);
+                    "O cálculo de NO2 precisa dos dados de Amônia. Confira as aplicações e as pendências de Amônia.", false);
         }
         if (amonia == null || amonia.resultado() == null) {
             String detalhe = amonia == null || amonia.erro() == null

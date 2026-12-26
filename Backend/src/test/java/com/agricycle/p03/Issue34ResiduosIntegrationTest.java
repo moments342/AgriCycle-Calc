@@ -11,13 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"0", "-1", "", "1.0000001"})
-    void guardaRascunhoIncompletoMasNaoConcluiQuantidadeInvalida(String valor) throws Exception {
+    void guardaRascunhoIncompletoComQuantidadeInvalida(String valor) throws Exception {
         var f = preparar();
         ((ObjectNode) f.documento.at("/residuosSolidos/0/quantidade")).put("valor", valor);
         var salvo = putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
         assertThat(salvo.path("pendencias")).isNotEmpty();
         assertThat(salvo.at("/pontoRetomada/subsecao").asText()).isEqualTo("RESIDUOS");
-        assertThat(postResponse(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
     }
 
@@ -33,13 +33,13 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         var adulterado = original.deepCopy();
         ((ObjectNode) adulterado.at("/residuosSolidos/0")).put("versaoReferencia", "futura");
         assertThat(putOk(f.path + "/documento", f.token, salvar(adulterado, 1)).path("pendencias")).isNotEmpty();
-        assertThat(postResponse(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(422);
+        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
         assertThat(putResponse(f.path + "/documento", f.token, salvar(original, 1)).getStatusCode().value()).isEqualTo(409);
         assertThat(putResponse(f.path + "/documento", tokenAdmin(), salvar(original, 2)).getStatusCode().value()).isEqualTo(403);
         var outro = tokenUsuario("outro-residuo-" + UUID.randomUUID() + "@agricycle.local");
         assertThat(putResponse(f.path + "/documento", outro, salvar(original, 2)).getStatusCode().value()).isEqualTo(404);
         assertThat(putOk(f.path + "/documento", f.token, salvar(original, 2)).path("pendencias")).isEmpty();
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
     }
     @Test
     void projetaQuantidadeDeclaradaDiretamenteSemAgruparNomesELimitaApenasPerfilLegado() throws Exception {
@@ -49,7 +49,6 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         primeiro.put("natureza", "APLICADO_AO_SOLO").put("destino", "Reciclagem");
         for (int i = 1; i < 6; i++) residuos.add(primeiro.deepCopy().put("id", UUID.randomUUID().toString()));
         putOk(f.path + "/documento", f.token, salvar(f.documento, 1));
-        postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var previa = getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token);
         assertThat(previa.path("contribuicoes")).filteredOn(c -> "DECLARADA".equals(c.path("natureza").asText())).hasSize(6).allSatisfy(c -> {
             assertThat(c.path("natureza").asText()).isEqualTo("DECLARADA");
@@ -68,7 +67,7 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(getOk("/api/trabalho/revisoes/" + f.revisao + "/previa", f.token)).isEqualTo(previa);
     }
     @Test
-    void salvaConsultaEConcluiDeclaracaoGeradaSemSnapshotOuContribuicaoDeResiduo() throws Exception {
+    void salvaEConsultaDeclaracaoGeradaSemSnapshotOuContribuicaoDeResiduo() throws Exception {
         var f = preparar();
         ((ObjectNode) f.documento.at("/residuosSolidos/0")).remove("observacao");
         var comando = salvar(f.documento, 1);
@@ -76,10 +75,7 @@ class Issue34ResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(putOk(f.path + "/documento", f.token, comando)).isEqualTo(salvo);
         assertThat(getOk(f.path, f.token).at("/documento/residuosSolidos/0/tipoResiduo").asText()).isEqualTo("Embalagens usadas");
         assertThat(salvo.path("pendencias")).isEmpty();
-        var concluir = Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
-        var concluido = postOk(f.path + "/conclusao", f.token, concluir);
-        assertThat(postOk(f.path + "/conclusao", f.token, concluir)).isEqualTo(concluido);
-        assertThat(concluido.at("/ciclo/estado").asText()).isEqualTo("CONCLUIDO");
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         var historico = getOk(f.path + "/resultados", f.token).get(0);
         assertThat(historico.path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("FOSFORO_AGUA", "CARBON_UPTAKE");
         assertThat(historico.path("declaracoesAmbientais")).hasSize(1);

@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Seam pública HTTP: a consulta da queima não conclui nem calcula o Ciclo. */
+/** A consulta de requisitos não grava nem calcula o Ciclo. */
 class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
     @Test
     void orientaDeclaracaoAusenteSemCalcularOuMudarVersoes() throws Exception {
@@ -29,7 +29,7 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void coletaPendenciasDaOcorrenciaEConcluiComOraculoIndependente() throws Exception {
+    void coletaPendenciasDaOcorrenciaEConfereCalculoAutomaticoComOraculoIndependente() throws Exception {
         var caso = preparar(false);
         var bloco = caso.documento().putObject("queima").put("modo", "CONSOLIDADA"); bloco.putArray("recortes");
         var ocorrencia = bloco.putObject("consolidada").put("id", UUID.randomUUID().toString()).put("declaracao", "INFORMADO");
@@ -48,16 +48,15 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
         salvar(caso, 2);
         diagnostico = queima(caso);
         assertThat(diagnostico.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        assertThat(diagnostico.path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
+        assertThat(diagnostico.path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(requisito(diagnostico, "FATOR_COMBUSTAO").at("/origem/valor").asText()).isEqualTo("0.8");
         assertThat(requisito(diagnostico, "AREA_QUEIMADA").path("consumidores")).anySatisfy(c -> assertThat(c.asText()).isEqualTo("NITRATE_LEACHING"));
-        postOk(caso.path() + "/conclusao", caso.token(), Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         var lotes = getOk(caso.path() + "/resultados", caso.token());
-        var resultado = resultadoDoMotor(lotes.get(0).path("snapshots"), "BIOMASSA_QUEIMADA").path("resultado");
+        var resultado = resultadoDoMotor(lotes.get(lotes.size() - 1).path("snapshots"), "BIOMASSA_QUEIMADA").path("resultado");
         assertThat(resultado.path("massaQueimadaKg").decimalValue()).isEqualByComparingTo("400");
         assertThat(resultado.at("/emissoes/noxKg").decimalValue()).isEqualByComparingTo("1");
         assertThat(resultado.at("/emissoes/n2oKg").decimalValue()).isEqualByComparingTo("0.028");
-        assertThat(queima(caso).path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO");
+        assertThat(queima(caso).path("cobertura").asText()).isEqualTo("DISPONIVEL");
         assertThat(getOk(caso.path() + "/resultados", caso.token())).isEqualTo(lotes);
     }
 
@@ -79,15 +78,20 @@ class RequisitosQueimaIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("situacao").asText()).isEqualTo("AUSENTE");
             assertThat(r.at("/destino/talhaoId").asText()).isEqualTo(caso.talhoes().get(1));
         });
+        assertThat(getOk(caso.path() + "/resultados", caso.token())).isEmpty();
         recortes.addObject().put("talhaoId", caso.talhoes().get(1)).put("id", UUID.randomUUID().toString()).put("declaracao", "NAO_OCORREU");
         salvar(caso, 2);
         assertThat(queima(caso).path("aplicabilidade").asText()).isEqualTo("NAO_APLICAVEL");
         assertThat(queima(caso).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
+        var lotes = getOk(caso.path() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(1);
+        assertThat(lotes.get(0).path("cicloVersao").asLong()).isEqualTo(3);
+        assertThat(resultadoDoMotor(lotes.get(0).path("avaliacoes"), "BIOMASSA_QUEIMADA").path("situacao").asText()).isEqualTo("NAO_APLICAVEL");
         primeiro.set("massaCombustivelKgHa", medida("1000", "kg/ha"));
         salvar(caso, 3);
         assertThat(queima(caso).path("situacaoDados").asText()).isEqualTo("PENDENTES");
         assertThat(queima(caso).path("aplicabilidade").asText()).isNotEqualTo("NAO_APLICAVEL");
-        assertThat(getOk(caso.path() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.path() + "/resultados", caso.token())).isEqualTo(lotes);
     }
 
     @Test

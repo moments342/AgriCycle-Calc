@@ -44,6 +44,7 @@ public class PersonalizacaoContextoService {
             }
             jdbc.update("update revisoes set contexto = ?, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", contexto.toString(), id);
             var atual = ciclos.autorizarRevisao(usuario, id, false);
+            ciclos.atualizarRevisaoEditavel(usuario, atual, comando.chaveIdempotente(), false);
             comandos.auditar(id, "PERSONALIZAR_CONTEXTO", usuario.id(), revisao.versao(), atual.versao(), Map.of("antes", revisao.contexto(), "depois", contexto));
             return atual;
         });
@@ -98,6 +99,7 @@ public class PersonalizacaoContextoService {
             if (revisao.schemaVersao() >= 2 && contexto.equals(revisao.contexto())) return revisao;
             jdbc.update("update revisoes set contexto = ?, schema_versao = 2, versao = versao + 1, atualizado_em = CURRENT_TIMESTAMP where id = ?", contexto.toString(), id);
             var atual = ciclos.autorizarRevisao(usuario, id, false);
+            ciclos.atualizarRevisaoEditavel(usuario, atual, comando.chaveIdempotente(), false);
             comandos.auditar(id, "MIGRAR_PERSONALIZACAO_CONTEXTO", usuario.id(), revisao.versao(), atual.versao(),
                     Map.of("schemaAnterior", revisao.schemaVersao(), "schemaPosterior", 2, "antes", revisao.contexto(), "depois", contexto));
             return atual;

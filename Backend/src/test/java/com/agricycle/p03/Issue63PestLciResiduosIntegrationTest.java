@@ -12,13 +12,11 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
     record Caso(String token, String revisao, String caminho, ObjectNode documento) { }
 
     @Test
-    void citacaoDoseEVetorNaoSelecionadoNaoInvalidamMasValorSelecionadoInvalida() throws Exception {
-        var c = preparar(); salvar(c); concluir(c);
+    void citacaoDoseEVetorNaoSelecionadoNaoInvalidamMasValorSelecionadoAtualizaPestLci() throws Exception {
+        var c = preparar(); salvar(c);
         var historico = getOk(c.caminho + "/resultados", c.token);
         var snapshot = resultadoDoMotor(historico.get(0).path("snapshots"), "PESTICIDAS_PESTLCI");
         assertThat(snapshot.at("/resultado/aplicacoes/0/ar/quantidadeKg").decimalValue()).isEqualByComparingTo("0.1");
-        var atual = getOk(c.caminho, c.token);
-        postOk(c.caminho + "/reabertura", c.token, Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var entrada = c.documento.withObject("/etapas/0/entradas/0");
         var registro = entrada.withObject("/pestLci/0");
         registro.put("fonte", "Citação revisada");
@@ -29,29 +27,34 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(getOk(c.caminho + "/resultados", c.token)).isEqualTo(historico);
         registro.withObject("/inicial/AIR").put("valor", "0.1"); salvar(c);
-        assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
-        assertThat(getOk(c.caminho + "/resultados", c.token)).isEqualTo(historico);
+        assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        var lotes = getOk(c.caminho + "/resultados", c.token);
+        assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(0)).isEqualTo(historico.get(0));
+        assertThat(lotes.get(1).path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("PESTICIDAS_PESTLCI");
     }
 
     @Test
     void assinaturaAnteriorPreservaHistoricoEContinuaAtualComCitacaoEDoseAlteradas() throws Exception {
-        var c = preparar(); salvar(c); var conclusao = concluir(c);
+        var c = preparar(); salvar(c);
         var historico = getOk(c.caminho + "/resultados", c.token);
         ObjectNode avaliacao = resultadoDoMotor(historico.get(0).path("avaliacoes"), "PESTICIDAS_PESTLCI").deepCopy();
         // Fixture do formato anterior, não mais produzido pela API. Todas as asserções usam HTTP.
         var entradaAntiga = avaliacao.withObject("/assinatura/entrada/etapas/0/entradas/0");
         var entrada = c.documento.at("/etapas/0/entradas/0");
         for (String campo : List.of("produto", "quantidade", "pestLci")) entradaAntiga.set(campo, entrada.path(campo).deepCopy());
-        fixtureJdbc.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = ?", avaliacao.toString(), UUID.fromString(conclusao.at("/lote/id").asText()), "PESTICIDAS_PESTLCI");
+        fixtureJdbc.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = ?", avaliacao.toString(), UUID.fromString(historico.get(0).path("id").asText()), "PESTICIDAS_PESTLCI");
         var legado = getOk(c.caminho + "/resultados", c.token);
-        var atual = getOk(c.caminho, c.token);
-        postOk(c.caminho + "/reabertura", c.token, Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         c.documento.withObject("/etapas/0/entradas/0/pestLci/0").put("fonte", "Texto descritivo revisado");
         c.documento.withObject("/etapas/0/entradas/0/quantidade").put("valor", "100"); salvar(c);
         assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(getOk(c.caminho + "/resultados", c.token)).isEqualTo(legado);
         c.documento.withObject("/etapas/0/entradas/0/pestLci/0").put("cas", "Identidade alterada"); salvar(c);
-        assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        var lotes = getOk(c.caminho + "/resultados", c.token);
+        assertThat(lotes).hasSize(2);
+        assertThat(lotes.get(0)).isEqualTo(legado.get(0));
+        assertThat(lotes.get(1).path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("PESTICIDAS_PESTLCI");
     }
 
     private JsonNode consulta(Caso c) throws Exception { return resultadoDoMotor(getOk(c.caminho + "/requisitos-calculo", c.token).path("calculos"), "PESTICIDAS_PESTLCI"); }
@@ -59,11 +62,11 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
     void assinaturaAnteriorSemVetoresPreservaNaoOcorrenciaSemInventarZero() throws Exception {
         var c = preparar();
         var entrada = c.documento.withObject("/etapas/0/entradas/0"); entrada.put("declaracao", "NAO_OCORREU").remove("pestLci");
-        salvar(c); var conclusao = concluir(c);
+        salvar(c);
         var historico = getOk(c.caminho + "/resultados", c.token);
         ObjectNode avaliacao = resultadoDoMotor(historico.get(0).path("avaliacoes"), "PESTICIDAS_PESTLCI").deepCopy();
         avaliacao.withObject("/assinatura/entrada/etapas/0/entradas/0").remove("pestLci");
-        fixtureJdbc.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = ?", avaliacao.toString(), UUID.fromString(conclusao.at("/lote/id").asText()), "PESTICIDAS_PESTLCI");
+        fixtureJdbc.update("update avaliacoes_aplicabilidade set dados = ? where lote_id = ? and motor = ?", avaliacao.toString(), UUID.fromString(historico.get(0).path("id").asText()), "PESTICIDAS_PESTLCI");
         var legado = getOk(c.caminho + "/resultados", c.token);
         assertThat(consulta(c).path("situacaoResultado").asText()).isEqualTo("NAO_APLICAVEL");
         assertThat(legado.get(0).path("snapshots")).noneMatch(s -> s.path("motor").asText().equals("PESTICIDAS_PESTLCI"));
@@ -104,7 +107,7 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
         assertThat(postOk(c.caminho + "/migracao", c.token, comando)).isEqualTo(migrado);
         assertThat(postOk(c.caminho + "/migracao", c.token, Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
         assertThat(consulta(c).path("requisitos")).noneMatch(r -> r.path("codigo").asText().equals("PEST_FONTE"));
-        assertThat(getOk(c.caminho + "/resultados", c.token)).isEmpty();
+        assertThat(getOk(c.caminho + "/resultados", c.token)).hasSize(1);
         assertThat(postResponse(c.caminho + "/migracao", tokenAdmin(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(403);
     }
 
@@ -120,7 +123,7 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
                     .put("versaoReferencia", "workbook-residuos-manual-v1").put("destino", "Solo").put("observacao", "Registro de campo");
             r.set("quantidade", medida("12.5", "kg/ha"));
         }
-        salvar(c); concluir(c);
+        salvar(c);
         String revisaoPath = "/api/trabalho/revisoes/" + c.revisao;
         var pronta = getOk(revisaoPath + "/prontidao", c.token);
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
@@ -131,12 +134,12 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
         var inv = getOk(invPath, c.token);
         var copia = postOk(invPath + "/revisoes", c.token, Map.of("origemRevisaoId", c.revisao, "versaoEsperada", inv.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", c.token).path("ciclos").get(0);
-        assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copiado.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(copiado.at("/documento/etapas/0/entradas/0/pestLci")).isEqualTo(c.documento.at("/etapas/0/entradas/0/pestLci"));
         assertThat(copiado.at("/documento/residuosSolidos")).isEqualTo(residuos);
         assertThat(copia.at("/revisao/contexto/referenciaResiduos")).isEqualTo(revisao.at("/contexto/referenciaResiduos"));
         assertThat(copia.at("/revisao/contexto/fatoresRegionais")).isEqualTo(revisao.at("/contexto/fatoresRegionais"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", c.token)).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", c.token)).hasSize(1);
         assertThat(getOk(c.caminho + "/resultados", c.token)).isEqualTo(historico);
         assertThat(getOk(revisaoPath + "/resultado-finalizado", c.token)).isEqualTo(oficial);
     }
@@ -153,11 +156,6 @@ class Issue63PestLciResiduosIntegrationTest extends IntegrationTestSupport {
         e.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
         var entrada = e.putArray("entradas").addObject().put("id", UUID.randomUUID().toString()).put("produto", "Urea").put("tipo", "FERTILIZANTE_MINERAL").put("declaracao", "INFORMADO"); entrada.set("quantidade", medida("100", "kg/ha")); entrada.putObject("mineral").put("grupo", "UREA");
         var teores = entrada.putObject("metais").putObject("teores").put("unidade", "mg/kg produto").putObject("valores"); for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as")) teores.put(metal, "1");
-    }
-    private JsonNode concluir(Caso c) throws Exception {
-        var ciclo = getOk(c.caminho, c.token);
-        var revisao = getOk("/api/trabalho/revisoes/" + c.revisao, c.token);
-        return postOk(c.caminho + "/conclusao", c.token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
     }
     private Caso preparar() throws Exception {
         String token = tokenUsuario("pest63-" + UUID.randomUUID() + "@agricycle.local");

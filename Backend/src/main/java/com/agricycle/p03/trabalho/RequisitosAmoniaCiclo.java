@@ -85,7 +85,7 @@ class RequisitosAmoniaCiclo {
         for (var pendencia : documento.pendencias(revisao)) {
             var destino = destinoAgricola(documento, pendencia);
             String id = "AGRICOLA:" + pendencia.campo() + ":" + Integer.toUnsignedString(pendencia.mensagem().hashCode());
-            itens.add(new Requisito(id, "VALIDADE_AGRICOLA", "Preenchimento agrícola", "Conferir a validade já exigida na conclusão.", "", "Ciclo", "Ciclo",
+            itens.add(new Requisito(id, "VALIDADE_AGRICOLA", "Preenchimento agrícola", "Conferir os dados de preenchimento obrigatório.", "", "Ciclo", "Ciclo",
                     "Preparação do Ciclo", "INVALIDO", pendencia.mensagem(), origem("MANUAL", "", "Documento do Ciclo"), MotorCiclo.codigos(), destino));
         }
         String aplicabilidade = aplicavel ? "APLICAVEL" : indefinido ? "INDETERMINADA" : "NAO_APLICAVEL";

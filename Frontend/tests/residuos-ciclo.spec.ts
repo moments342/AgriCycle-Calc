@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { mostrarPendencias, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -36,9 +36,8 @@ async function iniciar(page: Page, email: string) {
   await page.getByLabel("Produção colhida", { exact: true }).fill("6");
 
 }
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
@@ -67,7 +66,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   await expect(registro.getByLabel("Quantidade (kg/ha)", { exact: true })).toHaveValue("12,50");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath("residuos-cadastro.png"), fullPage: true });
-  await concluir(page);
+  await verResultados(page);
   const projecoes = page.getByRole("region", { name: "Resíduos com projeção", exact: true });
   await expect(projecoes).toContainText("Resíduo declarado livremente");
   await expect(projecoes).toContainText("12,5 kg/ha");
@@ -78,7 +77,7 @@ test("registra resíduos livres, retoma e consulta a projeção declarada", asyn
   expect(erros).toEqual([]);
 });
 
-test("corrige quantidade, remove uma declaração e conclui somente com resíduos sem projeção", async ({ request, page }) => {
+test("corrige quantidade, remove uma declaração e salva somente resíduos sem projeção", async ({ request, page }) => {
   const f = await preparar(request);
   await iniciar(page, f.email);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
@@ -90,16 +89,13 @@ test("corrige quantidade, remove uma declaração e conclui somente com resíduo
   await r.getByLabel("Quantidade (kg/ha)", { exact: true }).fill("0");
   await r.getByLabel("Tratamento ou destino", { exact: true }).fill("Aplicação ao solo");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("quantidade de resíduo maior que zero");
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await expect(await mostrarPendencias(page)).toContainText("quantidade de resíduo maior que zero");
   await r.getByLabel("Quantidade (kg/ha)", { exact: true }).fill("3");
   await page.getByRole("button", { name: "Adicionar resíduo", exact: true }).click();
   await page.getByRole("button", { name: "Remover resíduo 2", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar remoção do resíduo", exact: true }).click();
   await expect(page.getByRole("region", { name: "Resíduo 2", exact: true })).toHaveCount(0);
-  await concluir(page);
+  await verResultados(page);
   const declaracoes = page.getByRole("region", { name: "Resíduos sem projeção", exact: true });
   await expect(declaracoes).toContainText("Embalagens");
   await expect(declaracoes).toContainText("Gerado para outro destino");

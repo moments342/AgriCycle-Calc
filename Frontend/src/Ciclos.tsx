@@ -27,13 +27,13 @@ import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { PestLciEntrada, ResumoPestLci, AjudaConsultaPestLci } from "./PestLciCiclo";
 import type { Inventario } from "./trabalhoApi";
-import { ciclosApi, documentoPrecisaMigracao, estadosCiclo, estacoesCiclo, etapasAgricolas, etapasDisponiveis, insumoAtivo, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type TipoEtapaDisponivel, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo } from "./ciclosApi";
+import { cicloEditavel, ciclosApi, estadosCiclo, estacoesCiclo, etapasAgricolas, etapasDisponiveis, insumoAtivo, tiposEntrada, type Ciclo, type EstacaoCiclo, type DocumentoAgricola, type EtapaAgricola, type EntradaAgricola, type Declaracao, type TipoEtapa, type TipoEtapaDisponivel, type Medida, type ModoFonte, type ParcelaProducao, type RecorteEtapa, type OverviewEtapa, type ContextoAmbientalCiclo, type ContextoCarbonoCiclo } from "./ciclosApi";
 import { useComando } from "./useComando";
 import { secaoDisponivel, usePercursoCiclo } from "./usePercursoCiclo";
 import { useNavegacaoTrabalho } from "./useNavegacaoTrabalho";
 import "./ciclos.css";
 import { AplicacaoAgricola, percentualAgricola, unidadesAplicacao, DecimalAgricola, nomesGruposAnimais, grupos, tiposEsterco } from "./AplicacoesAgricolas";
-import { ConclusaoCiclo, PreviaCiclos } from "./ResultadosCiclo";
+import { PreviaCiclos } from "./ResultadosCiclo";
 import { Dialogo } from "./Organizacao";
 import { OcupacaoCiclo, tiposOcupacao } from "./OcupacaoCiclo";
 import { QueimaCicloForm, ResumoQueima } from "./QueimaCiclo";
@@ -64,7 +64,7 @@ const percurso = [
   { id: "CULTURA", nome: "Perfil produtivo", titulo: "Descreva o que foi produzido", descricao: "Cultura, período, área e produção na mesma ficha do Ciclo." },
   { id: "ETAPAS", nome: "Insumos agrícolas", titulo: "Organize o manejo do Ciclo", descricao: "Selecione as etapas realizadas e detalhe os insumos de cada uma." },
   { id: "PARAMETROS", nome: "Parâmetros ambientais", titulo: "Confira os parâmetros ambientais", descricao: "Informe os dados específicos da produção e do manejo deste Ciclo." },
-  { id: "CONCLUSAO", nome: "Revisão e conclusão", titulo: "Confira antes de concluir", descricao: "Revise o que foi salvo e as pendências do preenchimento." },
+  { id: "CONCLUSAO", nome: "Revisão do Ciclo", titulo: "Confira os dados do Ciclo", descricao: "Revise o que foi salvo e as pendências do preenchimento." },
 ];
 const manejos = [["ETAPAS", "Etapas agrícolas"], ["QUEIMA", "Queima de biomassa"]];
 const grupoSecao = (secao: string, comTalhoes = false) => secao === "PRODUCAO" ? "CULTURA"
@@ -80,8 +80,11 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
   const [ocupado, setOcupado] = useState(false), [carregando, setCarregando] = useState(true);
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const previa = !!rota.previa;
-  function setPrevia(valor: boolean) { atualizarRota({ previa: valor || undefined, cicloId: undefined, secao: undefined, consulta: undefined }); }
-  const [concluido, setConcluido] = useState<Ciclo | null>(null);
+  const [origemPrevia, setOrigemPrevia] = useState<string>();
+  function setPrevia(valor: boolean) {
+    setOrigemPrevia(valor ? rota.cicloId : undefined);
+    atualizarRota({ previa: valor || undefined, cicloId: undefined, secao: undefined, consulta: undefined });
+  }
   const [tentativaAbertura, setTentativaAbertura] = useState(0);
   const [erroAbertura, setErroAbertura] = useState("");
   const comando = useComando();
@@ -131,7 +134,6 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
       const versaoEsperada = versao;
       const ciclo = await ciclosApi.criar(token, inventario.revisao.id, comando(safra ? { versaoEsperada, ...safra } : { versaoEsperada }));
       selecionar(ciclo, !!safra);
-      setConcluido(null);
     }
     catch (error) { setErro(mensagem(error)); } finally { setOferta(null); setOcupado(false); }
   }
@@ -140,14 +142,18 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
     try { selecionar(await ciclosApi.obter(token, ciclo.id), consultarPerfil); }
     catch (error) { setErro(mensagem(error)); } finally { setOcupado(false); }
   }
-  if (previa) return <>{concluido && <section className="mt-cycle-completed" aria-label="Próximo passo"><h2>Ciclo {concluido.numero} concluído</h2><p>Consulte a prévia abaixo ou continue o cadastro de outra cultura.</p>
+  const cicloAnterior = lista.find(c => c.id === origemPrevia);
+  if (previa) return <>{!somenteLeitura && (!comTalhoes || erro || (cicloAnterior && cicloEditavel(cicloAnterior))) && <section className="mt-cycle-preview-actions" aria-label="Ações dos Ciclos">
     {erro && <p role="alert">{erro}</p>}<div className="mt-actions">
-      {!somenteLeitura && !comTalhoes && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Adicionar outro Ciclo</button>}
-      {comTalhoes && !concluido.documento.safra && <button disabled={ocupado} onClick={() => void abrir(concluido, true)}>Revisar distribuição territorial</button>}
+      {cicloAnterior && cicloEditavel(cicloAnterior) && <>
+        <button disabled={ocupado || carregando} onClick={() => void abrir(cicloAnterior)}>Editar Ciclo {cicloAnterior.numero}</button>
+        {comTalhoes && !cicloAnterior.documento.safra && <button disabled={ocupado || carregando} onClick={() => void abrir(cicloAnterior, true)}>Revisar distribuição territorial</button>}
+      </>}
+      {!comTalhoes && <button className="mt-primary" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}>Adicionar outro Ciclo</button>}
       {erro && <button onClick={() => void carregar()}>Recarregar Ciclos</button>}</div></section>}
     <PreviaCiclos token={token} voltarAosTalhoes={comTalhoes} revisaoId={inventario.revisao.id} finalizada={inventario.revisao.estado === "FINALIZADA"} oficial={inventario.revisao.id === inventario.revisaoOficialId} podeExportar={podeExportar} somenteLeitura={somenteLeitura} guardarSaida={guardarSaida} onVoltar={() => setPrevia(false)} /></>;
-  if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura || ativo.estado !== "RASCUNHO" || documentoPrecisaMigracao(ativo.documento)}
-    guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => setPrevia(false)} onConcluido={() => { setConcluido(ativo); setPrevia(true); }} />;
+  if (rota.cicloId && ativo?.id === rota.cicloId) return <EditorCiclo key={ativo.id} token={token} inicial={ativo} inventario={inventario} somenteLeitura={somenteLeitura}
+    guardarSaida={guardarSaida} inicioConsulta={rota.secao} onContexto={onContexto} onVoltar={() => setPrevia(false)} onResultados={() => setPrevia(true)} />;
   if (rota.cicloId) return <section className="mt-section">{erroAbertura ? <div role="alert" className="mt-error"><p>{erroAbertura}</p><button onClick={() => setTentativaAbertura(v => v + 1)}>Tentar abrir Ciclo novamente</button></div> : <p role="status">Abrindo Ciclo…</p>}<button onClick={() => setPrevia(false)}>Voltar aos Ciclos</button></section>;
   return <section className="mt-section mt-cycle-list" aria-label="Ciclos produtivos"><div className="mt-section-head"><div><h2>Ciclos produtivos</h2><p>{comTalhoes ? "Acompanhe os ciclos de verão e inverno de cada Talhão." : "Registre um Ciclo para cada cultura e período de produção."}</p></div>
     {!comTalhoes && !somenteLeitura && <button className="mt-primary mt-inventory-inline-action" disabled={ocupado || carregando || !!erro} onClick={() => void iniciar()}><IconeInventario nome="plus" />Iniciar Ciclo</button>}</div>
@@ -159,12 +165,12 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
           const ciclo = lista.find(c => c.documento.talhaoIds[0] === talhao.id && c.documento.safra?.estacao === estacao);
           const nome = `ciclo de ${estacoesCiclo[estacao]}`;
           const produtividade = ciclo?.documento.safra?.produtividade;
-          const retomar = !somenteLeitura && ciclo?.estado === "RASCUNHO";
+          const retomar = !somenteLeitura && ciclo && cicloEditavel(ciclo);
           return <div className="mt-plot-season" key={estacao}>
             {ciclo ? <>
               <div className="mt-plot-season-info"><strong>{ciclo.documento.nome}</strong><small>{estadosCiclo[ciclo.estado]}{produtividade?.valor && ` · ${formatarDecimal(produtividade.valor)} ${produtividade.unidade}`}</small></div>
               <div className="mt-plot-season-actions"><button disabled={ocupado} aria-label={`${retomar ? "Retomar" : "Consultar"} ${ciclo.documento.nome}`} onClick={() => void abrir(ciclo)}>{retomar ? "Retomar" : "Consultar"}<IconeInventario nome="arrow" /></button>
-                {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}
+                {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} onSalvo={() => void carregar()} />}
               </div>
             </> : somenteLeitura ? <p>{`Ciclo de ${estacoesCiclo[estacao]} ainda não iniciado`}</p>
               : <button className="mt-plot-season-start" disabled={ocupado} onClick={() => iniciarSafra(talhao, estacao)}><IconeInventario nome="plus" />Iniciar {nome}</button>}
@@ -179,16 +185,19 @@ export function Ciclos({ token, inventario, podeExportar, somenteLeitura, guarda
     {carregando ? <p role="status">Carregando Ciclos…</p> : !comTalhoes && !lista.length && !erro ? <div className="mt-inventory-empty-table">
       <div className="mt-inventory-table-labels" aria-hidden="true"><span>Cultura e Ciclo</span><span>Período</span><span>Situação</span></div>
       <div className="mt-inventory-empty"><span className="mt-inventory-cycle-mark"><IconeInventario nome="field" /></span><h3>A primeira cultura começa aqui.</h3><p>{somenteLeitura ? "Nenhum Ciclo cadastrado nesta Revisão." : "Use “Iniciar Ciclo” para registrar a produção desta Fazenda. Você pode completar os dados em várias sessões."}</p></div>
-    </div> : !erro && ciclosAvulsos.length > 0 && <div className="mt-inventory-list mt-inventory-cycles">{ciclosAvulsos.map(ciclo => <article key={ciclo.id}>
+    </div> : !erro && ciclosAvulsos.length > 0 && <div className="mt-inventory-list mt-inventory-cycles">{ciclosAvulsos.map(ciclo => {
+      const retomar = !somenteLeitura && cicloEditavel(ciclo);
+      return <article key={ciclo.id}>
       <span className="mt-inventory-cycle-mark"><IconeInventario nome="field" /></span>
       <div><h3>{ciclo.documento.nome || `Ciclo ${ciclo.numero}`}</h3>{ciclo.documento.culturaCodigo && <p>{rotuloCultura(ciclo.documento.culturaCodigo, inventario.revisao.contexto.catalogos.culturas.dados.find(c => c.codigo === ciclo.documento.culturaCodigo)?.nome ?? ciclo.documento.culturaCodigo)}</p>}
         <p>{ciclo.documento.dataInicial && ciclo.documento.dataFinal ? `${dataCivil(ciclo.documento.dataInicial)} a ${dataCivil(ciclo.documento.dataFinal)}` : "Período a preencher"}</p>
         <small>{ciclo.documento.nome && `Ciclo ${ciclo.numero} · `}{estadosCiclo[ciclo.estado]}</small>
-        {!somenteLeitura && ciclo.estado === "RASCUNHO" && <p className="mt-inventory-resume">Retomar em {percurso.find(p => p.id === grupoSecao(ciclo.pontoRetomada.subsecao, comTalhoes))?.nome ?? "Perfil produtivo"}</p>}
+        {retomar && ciclo.estado === "RASCUNHO" && <p className="mt-inventory-resume">Retomar em {percurso.find(p => p.id === grupoSecao(ciclo.pontoRetomada.subsecao, comTalhoes))?.nome ?? "Perfil produtivo"}</p>}
         <details className="mt-inventory-cycle-pending"><summary>{ciclo.pendencias.length === 0 ? "Nenhuma pendência de preenchimento" : `${ciclo.pendencias.length} ${ciclo.pendencias.length === 1 ? "pendência" : "pendências"} de preenchimento`}</summary><small>Esta verificação não confirma os requisitos nem os resultados dos cálculos.</small></details>
       </div>
-      <div className="mt-actions mt-cycle-row-actions"><button className="mt-cycle-row-open" disabled={ocupado} aria-label={`${!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}><span>{!somenteLeitura && ciclo.estado === "RASCUNHO" && !documentoPrecisaMigracao(ciclo.documento) ? "Retomar" : "Consultar Ciclo"}</span><IconeInventario nome="arrow" /></button>
-      {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} revisaoVersao={versao} onSalvo={() => void carregar()} onRecalculo={() => setPrevia(true)} />}</div></article>)}</div>}
+      <div className="mt-actions mt-cycle-row-actions"><button className="mt-cycle-row-open" disabled={ocupado} aria-label={`${retomar ? "Retomar preenchimento do Ciclo" : "Consultar Ciclo"} ${ciclo.numero}`} onClick={() => void abrir(ciclo)}><span>{retomar ? "Retomar" : "Consultar Ciclo"}</span><IconeInventario nome="arrow" /></button>
+      {!somenteLeitura && <CorrecaoCiclo token={token} ciclo={ciclo} onSalvo={() => void carregar()} />}</div></article>;
+    })}</div>}
     {!carregando && !erro && lista.some(c => c.estado !== "DESCARTADO") && <div className="mt-cycle-preview-action">
       <button className="mt-text mt-inventory-inline-action" onClick={() => setPrevia(true)}>{inventario.revisao.estado === "FINALIZADA" ? "Consultar resultado finalizado" : "Ver prévia"}<IconeInventario nome="arrow" /></button>
     </div>}
@@ -215,15 +224,15 @@ function DialogoReutilizarSafra({ origem, destino, estacao, ocupado, onFechar, o
   </Dialogo>;
 }
 
-function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onConcluido, onContexto }: {
-  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onVoltar: () => void; onConcluido: () => void;
+function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicial, guardarSaida, inicioConsulta, onVoltar, onResultados, onContexto }: {
+  token: string; inicial: Ciclo; inventario: Inventario; somenteLeitura: boolean; guardarSaida: GuardarSaida; inicioConsulta?: string; onContexto?: (cicloId: string, destino: DestinoRequisito) => void; onVoltar: () => void; onResultados: () => void;
 }) {
   const { rota, atualizar: atualizarRota } = useNavegacaoTrabalho();
   const comTalhoes = inventario.revisao.modoTerritorial === "COM_TALHOES";
-  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, inicioConsulta: inicioConsulta ?? inicial.pontoRetomada.subsecao, onConcluido,
+  const fluxo = usePercursoCiclo({ token, inicial, somenteLeitura: leituraInicial, inicioConsulta: inicioConsulta ?? inicial.pontoRetomada.subsecao,
     onSecao: secao => atualizarRota({ secao, consulta: undefined }),
     comTalhoes });
-  const { documento, confirmado, documentoConfirmado, somenteLeitura, alterar, rascunho, secao, navegar, erroRetomada, conclusaoPendente } = fluxo;
+  const { documento, confirmado, documentoConfirmado, somenteLeitura, alterar, rascunho, secao, navegar, erroRetomada } = fluxo;
   const [tipoEtapa, setTipoEtapa] = useState<TipoEtapaDisponivel>("CORRECAO_SOLO");
   const etapasAtivas = documento.etapas.filter(etapaAtiva);
   const [criandoEtapa, setCriandoEtapa] = useState(!documento.safra && !etapasAtivas.length);
@@ -249,7 +258,7 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
       atualizarRota({ secao: "ETAPAS" }, true); void navegar("ETAPAS");
     }
   }, [secao, documento.etapas, atualizarRota]);
-  const consultaRequisitos = useRequisitosCalculo(token, confirmado, contexto, documentoConfirmado, consultaAberta || grupo === "PARAMETROS" || secao === "CONCLUSAO" || fluxo.conclusao.aberto);
+  const consultaRequisitos = useRequisitosCalculo(token, confirmado, contexto, documentoConfirmado, consultaAberta || grupo === "PARAMETROS" || secao === "CONCLUSAO");
   const [foco, setFoco] = useState<DestinoRequisito | null>(null);
   const [retornoRevisao, setRetornoRevisao] = useState<string | null>(null), [focoRevisao, setFocoRevisao] = useState<string | null>(null);
   const ambiental = grupoAmbientalDaSecao(secao);
@@ -272,6 +281,10 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   function mostrarControle(destino: HTMLElement | null | undefined) {
     destino?.focus({ preventScroll: true });
     destino?.scrollIntoView({ block: "center" });
+  }
+  async function sairDoEditor(destino: () => void) {
+    if (await fluxo.guardarSaida()) destino();
+    else requestAnimationFrame(() => mostrarControle(avisoSalvamento.current ?? avisoRetomada.current));
   }
   useEffect(() => {
     if (!foco || consultaAberta) return;
@@ -336,24 +349,24 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
   function alternarInsumo(id: string, aberta: boolean) { setAbertas(atuais => atuais[id] === aberta ? atuais : { ...atuais, [id]: aberta }); }
   return <ContextoLeituraAgricola.Provider value={somenteLeitura}><ExpansaoInsumos.Provider value={{ abertas, alternar: alternarInsumo }}><section ref={editor} className="mt-cycle-editor" aria-label={`Preenchimento do Ciclo ${inicial.numero}`}>
     <header className="mt-cycle-head"><div className="mt-cycle-identity"><h2>{documento.nome || (somenteLeitura ? "Ciclo sem nome" : "Novo Ciclo produtivo")}</h2><div className="mt-cycle-meta"><small>Ciclo {inicial.numero} · {documentoConfirmado ? estadosCiclo[confirmado.estado] : "Alterações ainda não confirmadas"}</small></div></div>
-      <div className="mt-actions"><button ref={botaoConsulta} disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>{retornoConsulta && !consultaAberta ? "Voltar a Cálculos deste Ciclo" : "Cálculos deste Ciclo"}</button>
-        <button disabled={conclusaoPendente} onClick={async () => { if (await fluxo.guardarSaida()) onVoltar(); }}>Voltar aos Ciclos</button></div></header>
+      <div className="mt-actions"><button ref={botaoConsulta} onClick={() => setConsultaAberta(true)}>{retornoConsulta && !consultaAberta ? "Voltar a Cálculos deste Ciclo" : "Cálculos deste Ciclo"}</button>
+        <button onClick={() => void sairDoEditor(onVoltar)}>Voltar aos Ciclos</button></div></header>
     <div className="mt-cycle-savebar" aria-label="Salvamento e navegação do Ciclo" role="region">
       <p role="status" aria-atomic="true" data-situacao={somenteLeitura ? "consulta" : rascunho.erro ? "erro" : documentoConfirmado ? "salvo" : "aguardando"}>{somenteLeitura ? "Somente leitura" : rascunho.estado}</p>
-      <button className="mt-text" onClick={() => mostrarControle(editor.current?.querySelector<HTMLButtonElement>('.mt-cycle-guide button[aria-current]'))}>Ir ao percurso</button>
       {(rascunho.erro || erroRetomada) && <button className="mt-cycle-save-issue" onClick={() => mostrarControle(rascunho.erro ? avisoSalvamento.current : avisoRetomada.current)}>{rascunho.erro ? "Ver falha no salvamento" : "Ver falha na retomada"}</button>}
+      <button className="mt-text" onClick={() => mostrarControle(editor.current?.querySelector<HTMLButtonElement>('.mt-cycle-guide button[aria-current]'))}>Ir ao percurso</button>
+      {!somenteLeitura && <button className="mt-primary" onClick={() => void sairDoEditor(onResultados)}>Ver resultados</button>}
     </div>
-    {conclusaoPendente && <p role="status" className="mt-cycle-pending">Ainda não recebemos a confirmação da conclusão. Seus campos ficam protegidos até você usar Concluir Ciclo novamente para conferir o resultado.</p>}
     {rascunho.erro && <div ref={avisoSalvamento} tabIndex={-1} className="mt-error" role="alert"><p>{rascunho.erro}</p>{rascunho.conflito
       ? <button onClick={() => void rascunho.comparar()}>Comparar com o servidor</button>
       : <button onClick={() => void rascunho.tentarSalvar()}>Tentar salvar novamente</button>}</div>}
     {rascunho.servidor && <section className="mt-form-panel"><h3>Escolha os dados para continuar</h3>
-      {rascunho.servidor.estado === "RASCUNHO"
+      {cicloEditavel(rascunho.servidor)
         ? <p>Confira as duas versões. Se você escolher os campos desta tela, eles substituirão os dados salvos mostrados abaixo.</p>
-        : <p>O Ciclo foi {rascunho.servidor.estado === "CONCLUIDO" ? "concluído" : "descartado"} e agora só permite consulta. Seus campos continuam nesta tela. Copie o que quiser preservar antes de descartá-los.</p>}
+        : <p>A versão do Ciclo no servidor agora só permite consulta. Seus campos continuam nesta tela. Copie o que quiser preservar antes de descartá-los.</p>}
       <div className="mt-cycle-comparison"><ResumoDocumento nivel={4} titulo="Nesta tela" agua={agua} documento={documento} inventario={inventario} /><ResumoDocumento nivel={4} titulo="No servidor" agua={rascunho.servidor.irrigacaoInsumos} documento={rascunho.servidor.documento} inventario={inventario} /></div>
-      <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>{rascunho.servidor.estado === "RASCUNHO" ? "Usar dados do servidor" : "Descartar meus campos e consultar os dados do servidor"}</button>
-        {rascunho.servidor.estado === "RASCUNHO" && <button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button>}</div></section>}
+      <div className="mt-actions"><button onClick={() => void rascunho.reconciliar(false)}>{cicloEditavel(rascunho.servidor) ? "Usar dados do servidor" : "Descartar meus campos e consultar os dados do servidor"}</button>
+        {cicloEditavel(rascunho.servidor) && <button onClick={() => void rascunho.reconciliar(true)}>Usar meus campos após comparação</button>}</div></section>}
     {erroRetomada && <div ref={avisoRetomada} tabIndex={-1} role="alert" className="mt-error"><p>{erroRetomada}</p><button onClick={() => void fluxo.confirmarSecao()}>Confirmar seção atual</button></div>}
     {somenteLeitura && <section className="mt-form-panel"><ResumoDocumento titulo="Documento consultado" documento={documento} agua={agua} inventario={inventario} /></section>}
     <CalculosDoCiclo ciclo={confirmado} consulta={consultaRequisitos} contexto={contexto} aberto={consultaAberta} somenteLeitura={somenteLeitura}
@@ -369,13 +382,13 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
     </div><div className="mt-cycle-content">
     <div className="mt-cycle-screen-head"><div><div className="mt-factor-heading"><h2 ref={tituloSecao} tabIndex={-1}>{percurso[passo].titulo}</h2>{grupo === "CULTURA" && <AjudaContextual sobre="Perfil produtivo">O Perfil produtivo identifica o que foi cultivado, quando, em qual área e quanto foi colhido. Cada Ciclo reúne uma cultura e seu período de produção dentro do Inventário. Para registrar outra cultura, crie outro Ciclo.</AjudaContextual>}</div></div><span>{passo + 1} de {percurso.length}</span></div>
     {secao === "CONCLUSAO" && <ResumoRequisitosCiclo ciclo={confirmado} contexto={contexto} consulta={consultaRequisitos} confirmado={documentoConfirmado}
-      somenteLeitura={somenteLeitura} ocupado={conclusaoPendente} onDestino={completarRequisito} onConsulta={() => setConsultaAberta(true)} />}
+      somenteLeitura={somenteLeitura} onDestino={completarRequisito} onConsulta={() => setConsultaAberta(true)} />}
     {grupo === "ETAPAS" && !comTalhoes && <nav className="mt-cycle-manejo" aria-label="Manejo do Ciclo">{manejos.map(([id, nome]) => <button key={id} aria-current={secao.startsWith(id === "ETAPAS" ? "ETAPA" : id) ? "page" : undefined} onClick={() => void navegar(id)}>{nome}</button>)}</nav>}
     {!safra && secao.startsWith("ETAPA") && etapa && <section className="mt-cycle-context" aria-label="pH utilizado nos insumos">
       {etapa.fonte.modo === "DISTRIBUIDA" ? contexto.talhoes.filter(t => documento.talhaoIds.includes(t.id)).map(t => <p key={t.id}>{t.nome}: <PhResumo contexto={contexto} soloTalhao={t.solo} /></p>) : <p><PhResumo contexto={contexto} /></p>}
     </section>}
     {somenteLeitura && (secao.startsWith("ETAPA") || secao === "CONCLUSAO") && <AjudaConsultaPestLci entradas={etapasAtivas.flatMap(e => [...e.entradas, ...(e.recortes?.flatMap(r => r.entradas) ?? [])])} />}
-    <fieldset className="mt-form-panel mt-cycle-fields" disabled={(somenteLeitura && !["PARAMETROS", "ETAPAS", "CULTURA"].includes(grupo)) || conclusaoPendente}>
+    <fieldset className="mt-form-panel mt-cycle-fields" disabled={somenteLeitura && !["PARAMETROS", "ETAPAS", "CULTURA"].includes(grupo)}>
       {grupo === "CULTURA" && <><legend>Perfil produtivo</legend><section className="mt-profile-part" aria-label={safra ? "Cultura, produtividade e período" : "Cultura e período"}>
         {!safra && <h3>1. Cultura e período</h3>}<div className="mt-form-grid">
         {!safra && <label>Nome do Ciclo<InputAgricola maxLength={160} value={documento.nome} onChange={e => alterar({ ...documento, nome: e.target.value })} /></label>}
@@ -458,31 +471,26 @@ function EditorCiclo({ token, inicial, inventario, somenteLeitura: leituraInicia
             <ResumoEtapa etapa={etapa} contexto={contexto} resumo={documentoConfirmado ? confirmado.overviewEtapas?.find(r => r.etapaId === etapa.id) : undefined} />
           </section>}</div>}</>}
     </fieldset>
-    {retornoRevisao && secao !== "CONCLUSAO" && <div className="mt-actions mt-review-return"><button disabled={conclusaoPendente} onClick={() => void voltarRevisao()}>Salvar e voltar à revisão</button></div>}
+    {retornoRevisao && secao !== "CONCLUSAO" && <div className="mt-actions mt-review-return"><button onClick={() => void voltarRevisao()}>Salvar e voltar à revisão</button></div>}
     <div className="mt-cycle-navigation">{grupo === "PARAMETROS" ? <>
       <span>Grupo {indiceAmbiental + 1} de {gruposVisiveis.length}</span>
-      <button className="mt-text" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(indiceAmbiental > 0 ? secaoAmbiental(gruposVisiveis[indiceAmbiental - 1].id) : "ETAPAS")}>Anterior</button>
-      <button className="mt-primary" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(indiceAmbiental < gruposVisiveis.length - 1 ? secaoAmbiental(gruposVisiveis[indiceAmbiental + 1].id) : "CONCLUSAO")}>{indiceAmbiental < gruposVisiveis.length - 1 ? "Salvar e continuar" : "Salvar e revisar Ciclo"}</button>
-    </> : <>{passo > 0 && <button className="mt-text" onClick={() => void navegar(percurso[passo - 1].id)}>Voltar</button>}{passo < percurso.length - 1 && <button className="mt-primary" disabled={conclusaoPendente} onClick={() => void fluxo.avancar(percurso[passo + 1].id)}>Salvar e continuar</button>}</>}</div>
+      <button className="mt-text" onClick={() => void fluxo.avancar(indiceAmbiental > 0 ? secaoAmbiental(gruposVisiveis[indiceAmbiental - 1].id) : "ETAPAS")}>Anterior</button>
+      <button className="mt-primary" onClick={() => void fluxo.avancar(indiceAmbiental < gruposVisiveis.length - 1 ? secaoAmbiental(gruposVisiveis[indiceAmbiental + 1].id) : "CONCLUSAO")}>{indiceAmbiental < gruposVisiveis.length - 1 ? "Salvar e continuar" : "Salvar e revisar Ciclo"}</button>
+    </> : <>{passo > 0 && <button className="mt-text" onClick={() => void navegar(percurso[passo - 1].id)}>Voltar</button>}{passo < percurso.length - 1 && <button className="mt-primary" onClick={() => void fluxo.avancar(percurso[passo + 1].id)}>Salvar e continuar</button>}</>}</div>
     <section className="mt-cycle-pending" data-pendente={!documentoConfirmado || confirmado.pendencias.length > 0} aria-label="Verificação do preenchimento">
       <details><summary>Pendências de preenchimento{documentoConfirmado ? ` (${confirmado.pendencias.length})` : " · Aguardando confirmação"}</summary>
         {documentoConfirmado && <>
-        <p>Verificação do documento no último salvamento. Você pode salvar dados incompletos; corrija os itens abaixo antes de concluir o Ciclo.</p>
+        <p>A verificação considera o último salvamento. Os cálculos são atualizados automaticamente assim que os dados necessários estão preenchidos.</p>
         {confirmado.pendencias.length ? <ul className="mt-validation-list">{confirmado.pendencias.map((p, i) => {
           const localizada = localizarPendencia(p, confirmado);
           return <li key={`${p.campo}-${i}`}><strong>{localizada.rotulo}</strong><p>{localizada.mensagem}</p>
-            {!somenteLeitura && <button disabled={conclusaoPendente} onClick={() => void irAoRequisito(localizada.destino, false)}>Corrigir {localizada.rotulo}</button>}</li>;
+            {!somenteLeitura && <button onClick={() => void irAoRequisito(localizada.destino, false)}>Corrigir {localizada.rotulo}</button>}</li>;
         })}</ul> : <p>Nenhuma pendência de preenchimento no documento salvo.</p>}</>}
       </details>
       {!documentoConfirmado && <p role="status">Aguardando confirmação do salvamento para atualizar as pendências de preenchimento.</p>}
       <p>Esta contagem não inclui todos os requisitos dos cálculos. Mesmo sem pendências de preenchimento, alguns resultados podem continuar pendentes.</p>
-      <button disabled={conclusaoPendente} onClick={() => setConsultaAberta(true)}>Consultar requisitos dos cálculos</button>
+      <button onClick={() => setConsultaAberta(true)}>Consultar requisitos dos cálculos</button>
     </section>
-    {!somenteLeitura && <ConclusaoCiclo controle={fluxo.conclusao} onCorrigir={destino => { void irAoRequisito(destino, false); }}
-      requisitos={fluxo.conclusao.ciclo && <ResumoRequisitosCiclo ciclo={fluxo.conclusao.ciclo} contexto={contexto} consulta={consultaRequisitos} confirmado={documentoConfirmado}
-        somenteLeitura={somenteLeitura} ocupado={fluxo.conclusao.ocupado} naConfirmacao revisaoVersao={fluxo.conclusao.revisaoVersao}
-        onDestino={destino => { fluxo.conclusao.acionador.current = null; fluxo.conclusao.fechar(); completarRequisito(destino); }}
-        onConsulta={() => { fluxo.conclusao.acionador.current = null; fluxo.conclusao.fechar(); setConsultaAberta(true); }} />} />}
     </div></div>
   </section></ExpansaoInsumos.Provider></ContextoLeituraAgricola.Provider>;
 }

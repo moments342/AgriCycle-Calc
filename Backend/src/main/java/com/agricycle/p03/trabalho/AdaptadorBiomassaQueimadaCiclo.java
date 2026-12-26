@@ -30,7 +30,7 @@ class AdaptadorBiomassaQueimadaCiclo {
     }
 
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
-        if (documento == null || revisao == null) return new Plano(documento, revisao, List.of(), "Não foi possível localizar os dados do Ciclo e da Revisão para calcular a queima. Reabra o Ciclo e confira os dados.");
+        if (documento == null || revisao == null) return new Plano(documento, revisao, List.of(), "Não foi possível localizar os dados do Ciclo e da Revisão para calcular a queima. Confira os dados do ciclo no inventário.");
         if (documento.queima() == null) return new Plano(documento, revisao, List.of(), null);
         if (documento.queima().modo() == DocumentoAgricola.ModoFonte.CONSOLIDADA) {
             BigDecimal area = decimal(documento.area());

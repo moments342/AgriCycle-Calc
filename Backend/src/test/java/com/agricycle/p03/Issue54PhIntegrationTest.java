@@ -15,11 +15,8 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         String token = tokenUsuario("ph-herdado-atualidade-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, Map.of("ph", "7.1"));
         var ciclo = cicloMineral(token, inventario.path("revisao"));
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho(ciclo) + "/resultados", token);
         var antes = getOk(caminho(ciclo) + "/requisitos-calculo", token);
-        ciclo = getOk(caminho(ciclo), token);
-        ciclo = postOk(caminho(ciclo) + "/reabertura", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         ObjectNode documento = ciclo.path("documento").deepCopy();
         var solo = ((ObjectNode) documento.path("etapas").get(0)).putObject("solo").put("ph", "99").put("phNecessario", "8").put("fonte", "Laudo histórico preservado");
         solo.putObject("personalizacao").put("ativo", true).putArray("campos").add("ph");
@@ -74,6 +71,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertThat(migrada.at("/contexto/solo/fonte").asText()).isEqualTo("Ajuste geral iniciado");
         assertThat(migrada.at("/contexto/talhoes/0/solo/fonte").asText()).isEqualTo("Ajuste territorial iniciado");
         assertPhPendente(token, ciclo, "AJUSTE_REVISAO");
+        ciclo = getOk(caminho(ciclo), token);
         ObjectNode documento = ciclo.path("documento").deepCopy();
         ObjectNode etapa = (ObjectNode) documento.path("etapas").get(0);
         var entradas = etapa.path("entradas").deepCopy();
@@ -82,7 +80,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         etapa.putArray("recortes").addObject().put("talhaoId", talhaoId).put("declaracao", "INFORMADO").set("entradas", entradas);
         ciclo = salvar(token, ciclo, documento);
         assertPhPendente(token, ciclo, "AJUSTE_TALHAO");
-        assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEmpty();
+        assertThat(resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
     private void assertPhPendente(String token, JsonNode ciclo, String origem) throws Exception {
         var amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
@@ -161,6 +159,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         putOk(endpoint, token, Map.of("schemaVersao", 2, "solosTalhoes", List.of(Map.of("talhaoId", talhaoId,
                 "solo", Map.of("ph", "99", "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))))), "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
         assertPh(token, ciclo, "AJUSTE_REVISAO", "6.5");
+        ciclo = getOk(caminho(ciclo), token);
         var solo = etapa.putObject("solo").put("ph", "8"); solo.putObject("personalizacao").put("ativo", true).putArray("campos").add("ph");
         ciclo = salvar(token, ciclo, documento);
         assertPh(token, ciclo, "AJUSTE_REVISAO", "6.5");
@@ -170,9 +169,10 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         putOk(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "6.5", "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))),
                 "versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID()));
         assertPh(token, ciclo, "REGIONAL_CONGELADO", "5.383696842944581");
-        var concluido = postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 5, "revisaoVersaoEsperada", 8, "chaveIdempotente", UUID.randomUUID()));
-        assertThat(concluido.path("ciclo").path("estado").asText()).isEqualTo("CONCLUIDO");
-        var amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots"), "AMONIA");
+        ciclo = getOk(caminho(ciclo), token);
+        assertThat(ciclo.path("estado").asText()).isEqualTo("CONCLUIDO");
+        var lotes = getOk(caminho(ciclo) + "/resultados", token);
+        var amonia = resultadoDoMotor(lotes.get(lotes.size() - 1).path("snapshots"), "AMONIA");
         assertThat(amonia.path("subexecucoes").get(0).at("/adaptacao/entrada/contexto/phSolo").decimalValue()).isEqualByComparingTo("5.383696842944581");
         assertThat(amonia.path("resultado").path("totalKgNh3Ha").decimalValue()).isEqualByComparingTo("8.910000");
     }
@@ -195,7 +195,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertThat(editada.at("/contexto/solo/ph").asText()).isEqualTo("15");
         amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
         assertThat(amonia.path("requisitos")).anySatisfy(r -> { assertThat(r.path("codigo").asText()).isEqualTo("PH"); assertThat(r.path("situacao").asText()).isEqualTo("INVALIDO"); });
-        assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEmpty();
+        assertThat(amonia.path("situacaoResultado").asText()).isNotEqualTo("ATUAL");
     }
     private void assertPh(String token, JsonNode ciclo, String origem, String valor) throws Exception {
         var amonia = resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA");
@@ -207,6 +207,7 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         String token = tokenUsuario("ph-migracao54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, null);
         var ciclo = cicloMineral(token, inventario.path("revisao"));
+        var primeiro = getOk(caminho(ciclo) + "/resultados", token).get(0);
         ObjectNode legado = ciclo.path("documento").deepCopy();
         legado.put("schemaVersao", 10);
         ((ObjectNode) legado.path("etapas").get(0)).putObject("solo").put("ph", "").put("fonte", "Laudo iniciado");
@@ -238,38 +239,38 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         assertThat(contexto.at("/contexto/solo/fonte").asText()).isEqualTo("Registro antigo sem ajuste numérico");
         var auditoria = getOk("/api/trabalho/projetos/" + inventario.path("projetoId").asText() + "/auditoria", token).toString();
         assertThat(auditoria).contains("MIGRAR_DOCUMENTO").contains("MIGRAR_PERSONALIZACAO_CONTEXTO").contains("schemaAnterior");
-        assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEmpty();
+        assertThat(getOk(caminho(ciclo) + "/resultados", token).get(0)).isEqualTo(primeiro);
     }
     @Test
-    void editarBackupInativoMantemResultadoEMudarPhEfetivoInvalidaConsumidores() throws Exception {
+    void editarBackupInativoMantemResultadoEMudarPhEfetivoAtualizaConsumidores() throws Exception {
         String token = tokenUsuario("ph-contexto54-" + UUID.randomUUID() + "@agricycle.local");
         var inventario = inventario(token, null);
         var revisao = inventario.path("revisao");
         var ciclo = cicloMineral(token, revisao);
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var historico = getOk(caminho(ciclo) + "/resultados", token);
         String endpoint = "/api/trabalho/revisoes/" + revisao.path("id").asText() + "/personalizacao";
         var comando = Map.of("schemaVersao", 2, "solo", Map.of("ph", "99", "personalizacao", Map.of("ativo", false, "campos", List.of("ph"))),
-                "solosTalhoes", List.of(), "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID());
+                "solosTalhoes", List.of(), "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID());
         var editada = putOk(endpoint, token, comando);
         assertThat(putOk(endpoint, token, comando)).isEqualTo(editada);
         assertThat(editada.path("contexto").path("catalogos")).isEqualTo(revisao.path("contexto").path("catalogos"));
         assertThat(resultadoDoMotor(getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos"), "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        assertThat(putResponse(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "7.1", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
-                "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
-        putOk(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "7.1", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
-                "versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID()));
-        var requisitos = getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos");
-        assertThat(resultadoDoMotor(requisitos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
-        assertThat(resultadoDoMotor(requisitos, "NO2").path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
         assertThat(getOk(caminho(ciclo) + "/resultados", token)).isEqualTo(historico);
+        assertThat(putResponse(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "7.1", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
+                "versaoEsperada", 3, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(409);
+        putOk(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("ph", "7.1", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
+                "versaoEsperada", 4, "chaveIdempotente", UUID.randomUUID()));
+        var requisitos = getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos");
+        assertThat(resultadoDoMotor(requisitos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        assertThat(resultadoDoMotor(requisitos, "NO2").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(putResponse(endpoint, tokenAdmin(), Map.of("schemaVersao", 2, "solo", Map.of("ph", "6", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
-                "versaoEsperada", 6, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(403);
-        postOk(caminho(ciclo) + "/recalculos", token, Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 6, "chaveIdempotente", UUID.randomUUID()));
+                "versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID())).getStatusCode().value()).isEqualTo(403);
         var atual = getOk(caminho(ciclo) + "/resultados", token);
         assertThat(atual).hasSize(2);
+        assertThat(atual.get(0)).isEqualTo(historico.get(0));
+        assertThat(atual.get(1).path("snapshots")).extracting(n -> n.path("motor").asText()).containsExactlyInAnyOrder("AMONIA", "NO2");
         putOk(endpoint, token, Map.of("schemaVersao", 2, "solo", Map.of("fonte", "Descrição histórica atualizada", "personalizacao", Map.of("ativo", true, "campos", List.of("ph"))),
-                "versaoEsperada", 7, "chaveIdempotente", UUID.randomUUID()));
+                "versaoEsperada", 5, "chaveIdempotente", UUID.randomUUID()));
         requisitos = getOk(caminho(ciclo) + "/requisitos-calculo", token).path("calculos");
         assertThat(resultadoDoMotor(requisitos, "AMONIA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(requisitos, "NO2").path("situacaoResultado").asText()).isEqualTo("ATUAL");
@@ -307,8 +308,6 @@ class Issue54PhIntegrationTest extends IntegrationTestSupport {
         var ciclo = cicloMineral(token, revisao);
         var requisitos = getOk(caminho(ciclo) + "/requisitos-calculo", token);
         assertThat(requisitos.toString()).doesNotContain("FONTE_PH");
-        postOk(caminho(ciclo) + "/conclusao", token, Map.of("versaoEsperada", ciclo.path("versao").asLong(),
-                "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var resultado = getOk(caminho(ciclo) + "/resultados", token).get(0).path("snapshots");
         assertThat(resultado).anySatisfy(s -> {
             assertThat(s.path("motor").asText()).isEqualTo("AMONIA");

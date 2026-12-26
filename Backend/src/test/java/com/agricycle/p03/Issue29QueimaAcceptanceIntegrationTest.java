@@ -27,7 +27,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         Caso caso = prepararCicloComQueimaConsolidada();
         ((ObjectNode) caso.documento().path("queima").path("consolidada")).remove("fonte");
 
-        JsonNode salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        var comando = salvar(caso.documento(), 1);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(salvo);
         JsonNode diagnostico = resultadoDoMotor(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"), "BIOMASSA_QUEIMADA");
         assertThat(diagnostico.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(diagnostico.path("requisitos")).noneMatch(r -> "FONTE_QUEIMA".equals(r.path("codigo").asText()));
@@ -46,12 +48,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(documentoPersistido.path("queima").path("consolidada").path("massaCombustivelKgHa").path("escala").asInt())
                 .isEqualTo(6);
 
-        Map<String, Object> comandoConclusao = conclusao(2, 3);
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), comandoConclusao);
-        assertThat(conclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                conclusao.getStatusCode(), conclusao.getBody()).isEqualTo(HttpStatus.OK);
-        JsonNode concluido = body(conclusao);
-        assertThat(postOk(caso.caminho() + "/conclusao", caso.token(), comandoConclusao)).isEqualTo(concluido);
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA");
@@ -72,7 +69,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void preservaRascunhoDeQueimaIncompletoMasBloqueiaConclusao() throws Exception {
+    void preservaRascunhoDeQueimaIncompletoSemGerarLote() throws Exception {
         Caso caso = prepararCicloComQueimaConsolidada();
         ObjectNode consolidada = (ObjectNode) caso.documento().path("queima").path("consolidada");
         consolidada.remove("massaCombustivelKgHa");
@@ -88,9 +85,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         assertThat(retomado.path("documento").path("queima").path("consolidada").hasNonNull("massaCombustivelKgHa"))
                 .isFalse();
 
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("massa seca");
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("massa seca"));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
         assertThat(getOk(caso.caminho(), caso.token()).path("estado").asText()).isEqualTo("RASCUNHO");
     }
 
@@ -105,9 +101,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         consolidada.remove("categoriaFatorEmissao");
         consolidada.remove("fonte");
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         assertThat(lote.path("snapshots")).noneMatch(s -> "BIOMASSA_QUEIMADA".equals(s.path("motor").asText()));
         assertThat(resultadoDoMotor(lote.path("avaliacoes"), "BIOMASSA_QUEIMADA").path("situacao").asText())
@@ -121,10 +116,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) caso.documento().path("queima").path("consolidada").path(campo))
                 .put("valor", "0");
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("maior que zero");
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("maior que zero"));
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
     }
 
@@ -134,19 +128,16 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         Caso caso = prepararCicloComQueimaConsolidada();
         ((ObjectNode) caso.documento().path("queima").path("consolidada")).remove(campo);
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).isNotEmpty();
     }
 
     @Test
     void issue61CitacaoHistoricaNaoInvalidaEAlteracaoEfetivaRespeitaConsumidores() throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true);
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        var concluido = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", concluido.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var documento = (ObjectNode) getOk(caso.caminho(), caso.token()).path("documento").deepCopy();
         var recorte = (ObjectNode) documento.at("/queima/recortes/0");
         recorte.put("fonte", "Nova descrição histórica sem efeito numérico");
@@ -157,22 +148,29 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
 
         ((ObjectNode) recorte.path("massaCombustivelKgHa")).put("valor", "2000");
         salvarAtual(caso, documento);
-        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("DESATUALIZADO");
+        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("ATUAL");
         for (String motor : List.of("NITRATE_LEACHING", "N2O_AR", "AMONIA", "NO2"))
             assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
         ((ObjectNode) recorte.path("massaCombustivelKgHa")).put("valor", "1000");
         recorte.put("categoriaFatorEmissao", "TROPICAL_FOREST");
         salvarAtual(caso, documento);
-        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("DESATUALIZADO");
+        assertThat(situacao(caso, "BIOMASSA_QUEIMADA")).isEqualTo("ATUAL");
         for (String motor : List.of("NITRATE_LEACHING", "N2O_AR", "AMONIA", "NO2"))
             assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
         recorte.put("categoriaFatorEmissao", "AGRICULTURAL_RESIDUES");
         ((ObjectNode) recorte.path("areaQueimadaHa")).put("valor", "0.4");
         salvarAtual(caso, documento);
         for (String motor : List.of("BIOMASSA_QUEIMADA", "NITRATE_LEACHING", "N2O_AR"))
-            assertThat(situacao(caso, motor)).as(motor).isEqualTo("DESATUALIZADO");
+            assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
         for (String motor : List.of("AMONIA", "NO2")) assertThat(situacao(caso, motor)).as(motor).isEqualTo("ATUAL");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(4);
+        assertThat(lotes.get(0)).isEqualTo(historico.get(0));
+        for (int i : List.of(1, 2))
+            assertThat(lotes.get(i).path("snapshots")).extracting(s -> s.path("motor").asText())
+                    .containsExactly("BIOMASSA_QUEIMADA");
+        assertThat(lotes.get(3).path("snapshots")).extracting(s -> s.path("motor").asText())
+                .containsExactlyInAnyOrder("BIOMASSA_QUEIMADA", "NITRATE_LEACHING", "N2O_AR");
     }
 
     private void salvarAtual(Caso caso, ObjectNode documento) throws Exception {
@@ -185,7 +183,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         Caso caso = prepararCicloTerritorialComNitrogenio(true);
         caso.documento().at("/queima/recortes").forEach(r -> ((ObjectNode) r).remove("fonte"));
         ((ObjectNode) caso.documento().at("/queima/recortes/0/areaQueimadaHa")).put("valor", "0");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
         var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
         for (String motor : List.of("BIOMASSA_QUEIMADA", "NITRATE_LEACHING"))
             assertThat(resultadoDoMotor(calculos, motor).path("requisitos")).as(motor).anySatisfy(r -> {
@@ -196,7 +194,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
             assertThat(r.path("codigo").asText()).isEqualTo("RESULTADO_DERIVADO");
             assertThat(r.path("situacao").asText()).isEqualTo("FORNECEDOR_PENDENTE");
         });
-        assertThat(postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3)).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
     }
 
@@ -213,8 +211,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         var diagnostico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
         assertThat(resultadoDoMotor(diagnostico.path("calculos"), "BIOMASSA_QUEIMADA").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(antes);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
         var biomassa = resultadoDoMotor(snapshots, "BIOMASSA_QUEIMADA");
         assertThat(biomassa.at("/resultado/massaQueimadaKg").decimalValue()).isEqualByComparingTo("400");
@@ -257,7 +254,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         if (!qualificada) assertThat(ocorrencia.at("/areaQueimadaHa/valor").asText()).isEqualTo("0");
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), comando)).isEqualTo(migrado);
         assertThat(postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", migrado.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()))).isEqualTo(migrado);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(migrado.path("estado").asText()).isEqualTo(qualificada ? "CONCLUIDO" : "RASCUNHO");
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(qualificada ? 1 : 0);
     }
 
     @Test
@@ -288,7 +286,7 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", caso.token()).path("ciclos").get(0);
         assertThat(copiado.path("documento")).isEqualTo(migrado.path("documento"));
         assertThat(copia.at("/revisao/contexto")).isEqualTo(revisao.path("contexto"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).hasSize(1);
         assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(oficial);
         assertThat(postResponse(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", oficial.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
@@ -300,9 +298,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) caso.documento().path("queima").path("consolidada").path("areaQueimadaHa"))
                 .put("valor", valor).put("escala", escala);
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).isNotEmpty();
     }
 
     @Test
@@ -311,10 +309,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) caso.documento().path("queima").path("consolidada").path("areaQueimadaHa"))
                 .put("valor", "2.000001");
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("área do Ciclo ou do Talhão");
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("área do Ciclo ou do Talhão"));
     }
 
     @Test
@@ -322,10 +319,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         Caso caso = prepararCicloTerritorial();
         ((ArrayNode) caso.documento().path("queima").path("recortes")).remove(1);
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("cada Talhão");
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("cada Talhão"));
     }
 
     @Test
@@ -334,10 +330,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         ((ObjectNode) caso.documento().path("queima").path("recortes").get(0).path("areaQueimadaHa"))
                 .put("valor", "1.000001");
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(conclusao.getBody()).contains("área do Ciclo ou do Talhão");
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(salvo.path("pendencias")).anyMatch(p -> p.path("mensagem").asText().contains("área do Ciclo ou do Talhão"));
     }
 
     @Test
@@ -410,10 +405,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     @Test
     void calculaQueimaDistribuidaComProducaoConsolidadaSemRatearProducao() throws Exception {
         Caso caso = prepararCicloTerritorial();
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                conclusao.getStatusCode(), conclusao.getBody()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode snapshot = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA");
@@ -431,7 +424,6 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     void issue42ReconciliaNo2AbsolutoEBaseDeMassaDaQueimaPreservandoDiagnostico() throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true);
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas");
@@ -461,10 +453,9 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     @ValueSource(ints = {2026, 2024})
     void issue42CompoeN2oAnualComDuasOcorrenciasSemRepetirParcelaDoSolo(int ano) throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true, ano + "-01-01", ano + "-12-31");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        Map<String, Object> comando = conclusao(2, 3);
-        JsonNode concluido = postOk(caso.caminho() + "/conclusao", caso.token(), comando);
-        assertThat(postOk(caso.caminho() + "/conclusao", caso.token(), comando)).isEqualTo(concluido);
+        var comando = salvar(caso.documento(), 1);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(salvo);
         JsonNode lotes = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(lotes).hasSize(1);
         JsonNode lote = lotes.get(0);
@@ -487,9 +478,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
                 .isEqualTo(resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA").path("id"));
         // A composição pertence ao Snapshot congelado, não é recalculada na leitura do histórico.
         caso.documento().put("dataFinal", ano + "-06-30");
-        assertThat(putResponse(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 3)).getStatusCode())
-                .isEqualTo(HttpStatus.CONFLICT);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(lotes);
+        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), salvo.path("versao").asLong()));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token()).get(0)).isEqualTo(lote);
     }
 
     @ParameterizedTest
@@ -510,7 +500,6 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         semQueima.put("declaracao", "NAO_OCORREU");
         semQueima.remove(List.of("areaQueimadaHa", "massaCombustivelKgHa", "tipoResiduo", "categoriaFatorEmissao", "fonte"));
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas");
@@ -533,7 +522,6 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     void issue42NaoAnualizaCiclosCurtosOuQueAtravessamAnos(String inicio, String fim) throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true, inicio, fim);
         putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        postOk(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode composicoes = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA")
                 .path("adaptacao").path("composicoesLegadas");
@@ -550,10 +538,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     @Test
     void compartilhaQueimaEntreNitrogenioSemDuplicarOrigensEComposicoesLegadas() throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(true);
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                conclusao.getStatusCode(), conclusao.getBody()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         JsonNode biomassa = resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA");
@@ -699,9 +685,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
         etapa.set("entradas", entradasConsolidadas);
         etapa.remove("recortes");
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        assertThat(postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3)).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA");
         assertThat(lote.path("snapshots")).noneMatch(snapshot ->
@@ -718,10 +703,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     @Test
     void bloqueiaNitrogenioQuandoQueimaConsolidadaPositivaSeriaReplicadaNosTalhoes() throws Exception {
         Caso caso = prepararCicloTerritorialComNitrogenio(false);
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                conclusao.getStatusCode(), conclusao.getBody()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         resultadoDoMotor(lote.path("snapshots"), "BIOMASSA_QUEIMADA");
@@ -752,10 +735,8 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
         consolidada.remove("categoriaFatorEmissao");
         consolidada.remove("fonte");
 
-        putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
-        var conclusao = postResponse(caso.caminho() + "/conclusao", caso.token(), conclusao(2, 3));
-        assertThat(conclusao.getStatusCode()).withFailMessage("Conclusão retornou %s: %s",
-                conclusao.getStatusCode(), conclusao.getBody()).isEqualTo(HttpStatus.OK);
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), salvar(caso.documento(), 1));
+        assertThat(salvo.path("estado").asText()).isEqualTo("CONCLUIDO");
 
         JsonNode lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         resultadoDoMotor(lote.path("snapshots"), "NITRATE_LEACHING");
@@ -986,11 +967,6 @@ class Issue29QueimaAcceptanceIntegrationTest extends IntegrationTestSupport {
     private Map<String, Object> salvar(JsonNode documento, long versao) {
         return Map.of("documento", documento, "sessaoEdicao", UUID.randomUUID(),
                 "versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID());
-    }
-
-    private Map<String, Object> conclusao(long ciclo, long revisao) {
-        return Map.of("versaoEsperada", ciclo, "revisaoVersaoEsperada", revisao,
-                "chaveIdempotente", UUID.randomUUID());
     }
 
     private record Caso(String token, String caminho, ObjectNode documento, String revisaoId) { }

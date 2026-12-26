@@ -12,8 +12,8 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void excluiChaveIncompletaESeparaPeriodosAnuais() throws Exception {
         var f = preparar();
-        concluir(f, "2", "6", "100", "2026-01-01", "2026-06-30");
-        concluir(f, "4", "20", "200", "2026-07-01", "2026-12-31");
+        salvarCiclo(f, "2", "6", "100", "2026-01-01", "2026-06-30");
+        salvarCiclo(f, "4", "20", "200", "2026-07-01", "2026-12-31");
         var previa = getOk(f.path + "/previa?motor=AMONIA", f.token);
         // Fixture de contribuição histórica com dimensão ausente; não altera fórmulas dos motores.
         var primeira = (ObjectNode) previa.path("contribuicoes").get(0).deepCopy();
@@ -33,8 +33,8 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void naoMisturaProducaoDeCulturasDiferentes() throws Exception {
         var f = preparar();
-        concluir(f, "2", "6", "100", "2026-01-01", "2026-06-30", "maize");
-        concluir(f, "4", "20", "200", "2026-07-01", "2026-12-31", "soybeans");
+        salvarCiclo(f, "2", "6", "100", "2026-01-01", "2026-06-30", "maize");
+        salvarCiclo(f, "4", "20", "200", "2026-07-01", "2026-12-31", "soybeans");
         var previa = getOk(f.path + "/previa", f.token);
         var nh3 = fluxo(previa.path("subtotalValidado"), "NH3_AR");
         assertThat(nh3.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("94.5");
@@ -77,7 +77,7 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void separaMapeamentoProvisorioAusenteEHistoricoDesatualizado() throws Exception {
         var f = preparar();
-        var concluido = concluir(f, "2", "6", "100", "2026-01-01", "2026-06-30");
+        var salvo = salvarCiclo(f, "2", "6", "100", "2026-01-01", "2026-06-30");
         var previa = getOk(f.path + "/previa", f.token);
         // Fixture de persistência histórica: estes estados serão produzidos pelos comandos da issue 36.
         for (var c : previa.path("contribuicoes")) {
@@ -90,7 +90,7 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
         assertThat(separada.path("estimativaProvisoria")).hasSize(1);
         assertThat(separada.path("contribuicoesExcluidas")).hasSize(4);
         assertThat(separada.path("orientacoes")).anyMatch(o -> "SEM_CONTRIBUICOES_NUMERICAS".equals(o.asText()));
-        banco.update("update ciclos set estado = 'RASCUNHO', versao = versao + 1 where id = ?", UUID.fromString(concluido.at("/ciclo/id").asText()));
+        banco.update("update ciclos set estado = 'RASCUNHO', versao = versao + 1 where id = ?", UUID.fromString(salvo.path("id").asText()));
         var desatualizada = getOk(f.path + "/previa", f.token);
         assertThat(desatualizada.path("contribuicoes")).isEmpty();
         assertThat(desatualizada.path("historicoResultadosExcluidos")).hasSize(5);
@@ -100,9 +100,9 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void filtraCicloRecalculaTotalEAceitaZeroCalculado() throws Exception {
         var f = preparar();
-        var primeiro = concluir(f, "2", "6", "0", "2026-01-01", "2026-06-30");
-        concluir(f, "4", "20", "200", "2026-07-01", "2026-12-31");
-        var previa = getOk(f.path + "/previa?cicloId=" + primeiro.at("/ciclo/id").asText() + "&motor=AMONIA", f.token);
+        var primeiro = salvarCiclo(f, "2", "6", "0", "2026-01-01", "2026-06-30");
+        salvarCiclo(f, "4", "20", "200", "2026-07-01", "2026-12-31");
+        var previa = getOk(f.path + "/previa?cicloId=" + primeiro.path("id").asText() + "&motor=AMONIA", f.token);
         assertThat(previa.path("subtotalValidado")).hasSize(1);
         assertThat(fluxo(previa.path("subtotalValidado"), "NH3_AR").path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("0");
         assertThat(previa.path("orientacoes")).noneMatch(o -> "SEM_CONTRIBUICOES_NUMERICAS".equals(o.asText()));
@@ -112,7 +112,7 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void preservaQualidadeDaContribuicaoERejeitaNotasInvalidasEVinculoExterno() throws Exception {
         var f = preparar();
-        concluir(f, "2", "6", "100", "2026-01-01", "2026-06-30");
+        salvarCiclo(f, "2", "6", "100", "2026-01-01", "2026-06-30");
         var previa = getOk(f.path + "/previa", f.token);
         String id = previa.path("contribuicoes").get(0).path("id").asText();
         var dados = Map.of("confiabilidade", 1, "completude", 2, "diferencaTemporal", 3, "diferencaGeografica", 4,
@@ -153,8 +153,8 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
     @Test
     void somaAbsolutosERecalculaRazoesSemMediaDeIndicadores() throws Exception {
         var f = preparar();
-        concluir(f, "2", "6", "100", "2026-01-01", "2026-06-30");
-        concluir(f, "4", "20", "200", "2026-07-01", "2026-12-31");
+        salvarCiclo(f, "2", "6", "100", "2026-01-01", "2026-06-30");
+        salvarCiclo(f, "4", "20", "200", "2026-07-01", "2026-12-31");
         var previa = getOk(f.path + "/previa", f.token);
         var nh3 = fluxo(previa.path("subtotalValidado"), "NH3_AR");
         assertThat(nh3.path("quantidadeAbsoluta").decimalValue()).isEqualByComparingTo("94.5");
@@ -181,10 +181,10 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
                 Map.of("nome", "Prévia", "dataInicial", "2026-01-01", "dataFinal", "2026-12-31", "modoTerritorial", "SEM_TALHOES", "talhaoIds", List.of(), "condicaoClimatica", "WARM", "solo", Map.of("ph", "7.1", "fonte", "Laudo"), "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID()));
         return new Fixture(token, "/api/trabalho/revisoes/" + inventario.at("/revisao/id").asText(), inventario);
     }
-    private JsonNode concluir(Fixture f, String area, String producao, String dose, String inicio, String fim) throws Exception {
-        return concluir(f, area, producao, dose, inicio, fim, f.inventario.at("/revisao/contexto/catalogos/culturas/dados/0/codigo").asText());
+    private JsonNode salvarCiclo(Fixture f, String area, String producao, String dose, String inicio, String fim) throws Exception {
+        return salvarCiclo(f, area, producao, dose, inicio, fim, f.inventario.at("/revisao/contexto/catalogos/culturas/dados/0/codigo").asText());
     }
-    private JsonNode concluir(Fixture f, String area, String producao, String dose, String inicio, String fim, String cultura) throws Exception {
+    private JsonNode salvarCiclo(Fixture f, String area, String producao, String dose, String inicio, String fim, String cultura) throws Exception {
         var versao = getOk(f.path + "/ciclos", f.token).path("revisaoVersao").asLong();
         var ciclo = postOk(f.path + "/ciclos", f.token, Map.of("versaoEsperada", versao, "chaveIdempotente", UUID.randomUUID()));
         var path = "/api/trabalho/ciclos/" + ciclo.path("id").asText();
@@ -195,8 +195,7 @@ class Issue35PreviaIntegrationTest extends IntegrationTestSupport {
         doc.putArray("etapas").add(objectMapper.valueToTree(Map.of("id", UUID.randomUUID(), "tipo", "FERTILIZACAO_BASE",
                 "nome", "Adubação", "declaracao", "INFORMADO", "fonte", Map.of("modo", "CONSOLIDADA", "talhaoIds", List.of()),
                 "entradas", List.of(Map.of("id", UUID.randomUUID(), "produto", "Urea", "tipo", "FERTILIZANTE_MINERAL", "declaracao", "INFORMADO", "quantidade", medida(dose, "kg/ha"), "mineral", Map.of("grupo", "UREA"))))));
-        putOk(path + "/documento", f.token, Map.of("documento", doc, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID()));
-        return postOk(path + "/conclusao", f.token, Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", versao + 2, "chaveIdempotente", UUID.randomUUID()));
+        return putOk(path + "/documento", f.token, Map.of("documento", doc, "versaoEsperada", 1, "chaveIdempotente", UUID.randomUUID(), "sessaoEdicao", UUID.randomUUID()));
     }
     private ObjectNode medida(String valor, String unidade) { return objectMapper.createObjectNode().put("valor", valor).put("unidade", unidade).put("escala", 6); }
     private record Fixture(String token, String path, JsonNode inventario) { }

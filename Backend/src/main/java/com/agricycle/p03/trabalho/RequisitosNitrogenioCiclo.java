@@ -113,7 +113,7 @@ class RequisitosNitrogenioCiclo {
             if (correspondente || escopos.size() == 1 && algumaAplicacao) continue;
             new Coleta(itens, escopo.talhaoId(), "CALCULOS:AMONIA", null, null, List.of("N2O_AR"))
                     .item("RESULTADO_DERIVADO", "Amônia no mesmo escopo", "", "kg NH₃/ha", "N₂O exige resultado de Amônia correspondente ao escopo.", "FORNECEDOR_SEM_ESCOPO",
-                            "Não há aplicação que produza Amônia neste escopo. O contrato atual não substitui esse fornecedor por zero; N₂O poderá ficar bloqueado na conclusão. Confira a declaração agrícola, sem digitar NH₃ manualmente.", origem("DERIVADA", "", "Amônia"));
+                            "Não há aplicação que produza Amônia neste escopo. O contrato atual não substitui esse fornecedor por zero; N₂O poderá ficar pendente. Confira a declaração agrícola, sem digitar NH₃ manualmente.", origem("DERIVADA", "", "Amônia"));
         }
     }
 
@@ -207,10 +207,10 @@ class RequisitosNitrogenioCiclo {
             };
             String motivo = pendencia.isPresent() ? "Há dados pendentes em " + fornecedor.nome() + ": " + pendencia.get().rotulo() + "."
                     : semAplicacao ? "As declarações salvas não contêm aplicação para Amônia. Não há execução desse fornecedor prevista; N₂O exige um resultado correspondente e não substitui sua ausência por zero. Não digite NH₃ manualmente."
-                    : "A_EXECUTAR".equals(situacao) ? "Os dados do fornecedor estão completos. Será executado automaticamente na conclusão."
+                    : "A_EXECUTAR".equals(situacao) ? "Os dados do fornecedor estão completos. O cálculo é automático quando o preenchimento está válido."
                     : "DISPONIVEL".equals(situacao) ? "Resultado atual será reaproveitado automaticamente."
-                    : "DESATUALIZADO".equals(situacao) ? "O resultado anterior está desatualizado; será reavaliado na conclusão."
-                    : "A última tentativa do fornecedor não produziu resultado válido. A conclusão tentará novamente; confira seus dados.";
+                    : "DESATUALIZADO".equals(situacao) ? "O resultado anterior está desatualizado; será reavaliado automaticamente."
+                    : "A última tentativa do fornecedor não produziu resultado válido. Confira os dados informados.";
             if (erroAnterior) motivo += " Última tentativa: " + anterior.path("motivo").asText("");
             var destino = pendencia.map(Requisito::destino).orElse(new Destino("CALCULOS:" + codigo, "", null, null, null));
             itens.add(new Requisito("DEPENDENCIA:" + codigo, "RESULTADO_DERIVADO", "Resultado de " + fornecedor.nome(),

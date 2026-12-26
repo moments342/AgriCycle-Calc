@@ -147,8 +147,8 @@ test("A2: consultas falhas e alterações não salvas não reutilizam requisitos
   await expect(page.getByText(/As sugestões dos cálculos aguardam o salvamento/)).toHaveCount(0);
 });
 
-test("A2: consulta de Ciclo concluído permite navegar sem editar nem confirmar fatores", async ({ page, request }) => {
-  const { ler, ciclo, headers, inventario } = await preparar(request, page, true);
+test("A2: consulta de Ciclo descartado permite navegar sem editar nem confirmar fatores", async ({ page, request }) => {
+  const { ler } = await preparar(request, page, true);
   await selecionarGrupoAmbiental(page, 'Erosão e fósforo');
   await page.getByLabel('Fonte territorial da erosão', { exact: true }).selectOption('DISTRIBUIDA');
   await page.getByRole('button', { name: 'Confirmar troca de fonte', exact: true }).click();
@@ -159,10 +159,9 @@ test("A2: consulta de Ciclo concluído permite navegar sem editar nem confirmar 
   await page.getByRole('button', { name: 'Confirmar fatores regionais', exact: true }).click();
   await page.getByRole('button', { name: 'Voltar aos Ciclos', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Retomar preenchimento do Ciclo 1', exact: true })).toBeVisible();
-  const atual = await (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
-  const revisao = await (await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers })).json();
-  const conclusao = await request.post(`${backend}/api/trabalho/ciclos/${ciclo.id}/conclusao`, { headers, data: { versaoEsperada: atual.versao, revisaoVersaoEsperada: revisao.revisaoVersao, chaveIdempotente: randomUUID() } });
-  expect(conclusao.ok(), await conclusao.text()).toBeTruthy();
+  await page.getByRole("button", { name: "Descartar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar descarte", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Restaurar Ciclo 1", exact: true })).toBeVisible();
   const antes = await ler();
   await page.reload();
   await abrirInventarioPelaFazenda(page, "Teste numérico");

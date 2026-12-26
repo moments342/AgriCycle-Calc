@@ -50,7 +50,7 @@ afterEach(() => {
 function montarPercurso(inicial: Ciclo) {
   let fluxo!: ReturnType<typeof usePercursoCiclo>;
   function Observador() {
-    fluxo = usePercursoCiclo({ token: "token", inicial, comTalhoes: false, somenteLeitura: false, onConcluido: vi.fn() });
+    fluxo = usePercursoCiclo({ token: "token", inicial, comTalhoes: false, somenteLeitura: false });
     return null;
   }
   act(() => { telas.push(create(createElement(Observador))); });
@@ -85,19 +85,53 @@ it("não sai do editor se perder a resposta de uma edição feita enquanto a ret
   expect(fluxo().rascunho.erro).not.toBe("");
 });
 
-it("não oferece conclusão da versão anterior se o usuário editar durante a consulta da revisão", async () => {
+it("aguarda o salvamento antes da prévia e permite continuar editando quando o servidor confirma os dados preenchidos", async () => {
   const inicial = ciclo(), fluxo = montarPercurso(inicial);
-  const revisao = respostaPendente<Awaited<ReturnType<typeof ciclosApi.listar>>>();
-  vi.spyOn(ciclosApi, "listar").mockReturnValue(revisao.promessa);
-  await act(async () => { void fluxo().conclusao.preparar({} as HTMLElement); });
-  act(() => fluxo().alterar({ ...inicial.documento, dataFinal: "2026-07-01" }));
-  await act(async () => { revisao.resolver({ revisaoVersao: 1, ciclos: [inicial], modelosSafra: {} }); });
-  expect(fluxo().conclusao.aberto).toBe(false);
-  expect(fluxo().conclusao.erro).not.toBe("");
+  const resposta = respostaPendente();
+  const salvar = vi.spyOn(ciclosApi, "salvar").mockReturnValueOnce(resposta.promessa).mockResolvedValueOnce(ciclo("", 3));
+  const listar = vi.spyOn(ciclosApi, "listar");
+  const documento = { ...inicial.documento, nome: "Milho safrinha" };
+  act(() => fluxo().alterar(documento));
+  let saida!: Promise<boolean>;
+  await act(async () => { saida = fluxo().guardarSaida(); });
+  expect(salvar).toHaveBeenCalledTimes(1);
   expect(fluxo().documentoConfirmado).toBe(false);
+  await act(async () => {
+    resposta.resolver({ ...inicial, estado: "CONCLUIDO", versao: 2, documento });
+    expect(await saida).toBe(true);
+  });
+  expect(fluxo().documentoConfirmado).toBe(true);
+  expect(fluxo().somenteLeitura).toBe(false);
+  expect(fluxo().confirmado.estado).toBe("CONCLUIDO");
+  act(() => fluxo().alterar({ ...documento, nome: "" }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+  expect(salvar.mock.calls[1][2]).toMatchObject({ versaoEsperada: 2, documento: { nome: "" } });
+  expect(fluxo().confirmado.estado).toBe("RASCUNHO");
+  expect(fluxo().somenteLeitura).toBe(false);
+  expect(listar).not.toHaveBeenCalled();
 });
 
-it.each(["CONCLUIDO", "DESCARTADO"] as const)("preserva os campos quando outra aba deixa o Ciclo %s", async estado => {
+it("permite editar, navegar e reconciliar uma versão com dados preenchidos em outra aba", async () => {
+  const inicial: Ciclo = { ...ciclo(), estado: "CONCLUIDO" }, fluxo = montarPercurso(inicial);
+  const servidor = { ...inicial, versao: 2, documento: { ...inicial.documento, nome: "Outra aba" } };
+  const local = { ...inicial.documento, nome: "Minha edição" };
+  const salvar = vi.spyOn(ciclosApi, "salvar").mockRejectedValueOnce(new ErroTrabalho(409, "Versão mudou"))
+    .mockResolvedValueOnce({ ...servidor, versao: 3, documento: local });
+  vi.spyOn(ciclosApi, "obter").mockResolvedValue(servidor);
+  const retomar = vi.spyOn(ciclosApi, "retomar").mockResolvedValue({ subsecao: "ETAPAS", versao: 2 });
+  act(() => fluxo().alterar(local));
+  await act(async () => { expect(await fluxo().guardarSaida()).toBe(false); });
+  await act(async () => { await fluxo().rascunho.comparar(); });
+  await act(async () => { await fluxo().rascunho.reconciliar(true); });
+  expect(salvar.mock.calls[1][2]).toMatchObject({ documento: local, versaoEsperada: 2 });
+  expect(fluxo().documentoConfirmado).toBe(true);
+  await act(async () => { await fluxo().navegar("ETAPAS"); expect(await fluxo().guardarSaida()).toBe(true); });
+  expect(retomar).toHaveBeenCalledOnce();
+  expect(salvar).toHaveBeenCalledTimes(2);
+});
+
+it("preserva os campos quando outra aba descarta o Ciclo", async () => {
+  const estado = "DESCARTADO" as const;
   const inicial = ciclo(), fluxo = montarPercurso(inicial);
   const local = { ...inicial.documento, dataFinal: "2026-07-01" };
   const servidor = { ...inicial, estado, versao: 2 };
@@ -336,8 +370,17 @@ describe("confirmação do Rascunho do Ciclo", () => {
     if (manterLocal) expect(salvar.mock.calls[1][2].versaoEsperada).toBe(2);
   });
 
-  it("consulta somente leitura mantém a confirmação sem escrever", async () => {
-    const salvar = vi.spyOn(ciclosApi, "salvar"), r = montar(ciclo(), true);
+  it.each([
+    { estado: "CONCLUIDO", leitura: true, schemaVersao: 11 },
+    { estado: "RASCUNHO", leitura: true, schemaVersao: 11 },
+    { estado: "DESCARTADO", leitura: false, schemaVersao: 11 },
+    { estado: "CONCLUIDO", leitura: false, schemaVersao: 10 },
+  ] as const)("consulta somente leitura mantém a confirmação sem escrever ($estado, schema $schemaVersao)", async ({ estado, leitura, schemaVersao }) => {
+    const inicial = ciclo();
+    const salvar = vi.spyOn(ciclosApi, "salvar"), r = montar({ ...inicial, estado, documento: { ...inicial.documento, schemaVersao } }, leitura);
+    expect(r.atual().somenteLeitura).toBe(true);
+    r.alterar({ ...inicial.documento, nome: "Ignorado" });
+    expect(r.atual().documento.nome).toBe(inicial.documento.nome);
     expect(r.atual().documentoConfirmado).toBe(true);
     await act(async () => { expect(await r.atual().salvar()).toBe(true); await vi.advanceTimersByTimeAsync(1000); });
     expect(salvar).not.toHaveBeenCalled();

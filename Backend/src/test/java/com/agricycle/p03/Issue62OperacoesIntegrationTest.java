@@ -19,8 +19,8 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(calculo(f).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(calculo(f).path("requisitos")).noneMatch(r -> "FONTE_CONSUMO".equals(r.path("codigo").asText()));
         assertThat(getOk(f.path, f.token).at("/documento/operacoes/resumo").has("fonte")).isFalse();
-        assertThat(getOk(f.path + "/resultados", f.token)).isEmpty();
-        var s = operacoes(concluir(f).path("snapshots"));
+        assertThat(getOk(f.path + "/resultados", f.token)).hasSize(1);
+        var s = operacoes(ultimoLote(f).path("snapshots"));
         assertThat(s.at("/adaptacao/mapeamentoDieselBx/massaKgHa").decimalValue()).isEqualByComparingTo("85.3");
         assertThat(s.at("/adaptacao/mapeamentoDieselBx/massaKgCiclo").decimalValue()).isEqualByComparingTo("170.6");
         assertThat(s.at("/adaptacao/mapeamentoDieselBx/massaKgPorKgProduto").decimalValue()).isEqualByComparingTo("0.028433333333");
@@ -49,14 +49,14 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
     void fonteEBackupNaoInvalidamMasDiasEfetivosInvalidamSomenteOperacoes() throws Exception {
         var f = preparar(); var c = avancada(f);
         c.put("diasInformados", "100"); c.putObject("personalizacao").put("ativo", false).putArray("campos").add("diasInformados");
-        salvar(f); var lote = concluir(f); var historico = getOk(f.path + "/resultados", f.token);
-        reabrir(f); c.put("diasInformados", "200");
+        salvar(f); var lote = ultimoLote(f); var historico = getOk(f.path + "/resultados", f.token);
+        c.put("diasInformados", "200");
         ((ObjectNode) f.doc.at("/operacoes/operacoes/0/consumo")).put("valor", "100.0");
         ((ObjectNode) f.doc.at("/operacoes/operacoes/0")).put("fonte", "Histórico alterado, sem efeito"); salvar(f);
         assertThat(calculo(f).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(getOk(f.path + "/resultados", f.token)).isEqualTo(historico);
         c.withObject("personalizacao").put("ativo", true); salvar(f);
-        assertThat(calculo(f).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(calculo(f).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         c.put("diasInformados", "125"); c.withObject("personalizacao").putArray("campos"); salvar(f);
         assertThat(calculo(f).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(operacoes(lote.path("snapshots")).at("/adaptacao/alocacaoEntrada/culturas/0/diasInformados").isNull()).isTrue();
@@ -80,7 +80,7 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
         var f = preparar(); var c = avancada(f); c.put("diasInformados", "100").put("diasPadrao", "");
         c.putObject("personalizacao").put("ativo", false).putArray("campos").add("diasInformados").add("diasPadrao");
         ((ObjectNode) f.doc.at("/operacoes/operacoes/0")).put("fonte", "Fonte histórica preservada");
-        completar(f); salvar(f); concluir(f);
+        completar(f); salvar(f);
         var rp = "/api/trabalho/revisoes/" + f.revisao; var pronta = getOk(rp + "/prontidao", f.token);
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
         var oficial = postOk(rp + "/finalizacao", f.token, Map.of("versaoEsperada", pronta.path("revisaoVersao").asLong(), "versoesCiclos", pronta.path("versoesCiclos"), "chaveIdempotente", UUID.randomUUID()));
@@ -92,7 +92,7 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(linha.path("personalizacao").path("ativo").asBoolean()).isFalse();
         assertThat(linha.path("personalizacao").path("campos")).extracting(JsonNode::asText).containsExactly("diasInformados", "diasPadrao");
         assertThat(linha.path("diasInformados").asText()).isEqualTo("100"); assertThat(linha.path("diasPadrao").asText()).isEmpty();
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", f.token)).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", f.token)).hasSize(1);
         assertThat(getOk(rp + "/resultado-finalizado", f.token)).isEqualTo(oficial);
     }
     @Test
@@ -120,7 +120,6 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
         var teores = entrada.putObject("metais").putObject("teores").put("unidade", "mg/kg produto").putObject("valores"); for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as")) teores.put(metal, "1");
         etapa.putObject("fonte").put("modo", "CONSOLIDADA").putArray("talhaoIds");
     }
-    private void reabrir(Fixture f) throws Exception { postOk(f.path + "/reabertura", f.token, Map.of("versaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())); }
     private ObjectNode avancada(Fixture f) {
         var b = f.doc.putObject("operacoes").put("modo", "DETALHADO").put("modoAlocacao", "AVANCADA");
         var op = b.putArray("operacoes").addObject().put("id", UUID.randomUUID().toString()).put("nomeOperacao", "Plantio").put("tier", "TIER_2").put("fracaoBiodiesel", "0").put("alvoAlocacao", "Milho").put("anosOperacao", "1");
@@ -144,5 +143,8 @@ class Issue62OperacoesIntegrationTest extends IntegrationTestSupport {
     private JsonNode salvar(Fixture f) throws Exception { return putOk(f.path + "/documento", f.token, Map.of("documento", f.doc, "sessaoEdicao", UUID.randomUUID(), "versaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())); }
     private JsonNode calculo(Fixture f) throws Exception { return operacoes(getOk(f.path + "/requisitos-calculo", f.token).path("calculos")); }
     private JsonNode operacoes(JsonNode lista) { return resultadoDoMotor(lista, "OPERACOES_AGRICOLAS"); }
-    private JsonNode concluir(Fixture f) throws Exception { postOk(f.path + "/conclusao", f.token, Map.of("versaoEsperada", getOk(f.path, f.token).path("versao").asLong(), "revisaoVersaoEsperada", getOk("/api/trabalho/revisoes/" + f.revisao, f.token).path("versao").asLong(), "chaveIdempotente", UUID.randomUUID())); return getOk(f.path + "/resultados", f.token).get(0); }
+    private JsonNode ultimoLote(Fixture f) throws Exception {
+        var lotes = getOk(f.path + "/resultados", f.token);
+        return lotes.get(lotes.size() - 1);
+    }
 }

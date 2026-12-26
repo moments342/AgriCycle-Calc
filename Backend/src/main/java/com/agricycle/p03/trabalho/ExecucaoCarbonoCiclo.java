@@ -59,7 +59,7 @@ class ExecucaoCarbonoCiclo {
                 resultado = normalizar(motorCarbon.calcular(recorte.entrada(), recorte.areaHa(),
                         produtividade(recorte.producaoTon(), recorte.areaHa())), recorte.producaoTon());
                 if (resultado.co2CapturadoKgTalhao().signum() < 0)
-                    throw new IllegalArgumentException("A remoção de carbono resultou em valor negativo. Confira a produção e as frações de matéria seca e carbono antes de recalcular.");
+                    throw new IllegalArgumentException("A remoção de carbono resultou em valor negativo. Confira a produção e as frações de matéria seca e carbono.");
             } catch (IllegalArgumentException | ArithmeticException ex) {
                 erro = mensagem(ex);
             }
@@ -72,7 +72,7 @@ class ExecucaoCarbonoCiclo {
             CarbonUptakeResultado resultado = normalizar(motorCarbon.calcular(plano.entrada(), plano.areaHa(),
                     produtividade(plano.producaoTon(), plano.areaHa())), plano.producaoTon());
             if (resultado.co2CapturadoKgTalhao().signum() < 0)
-                throw new IllegalArgumentException("A remoção de carbono resultou em valor negativo. Confira a produção e as frações de matéria seca e carbono antes de recalcular.");
+                throw new IllegalArgumentException("A remoção de carbono resultou em valor negativo. Confira a produção e as frações de matéria seca e carbono.");
             return new MotorExecucao("CARBON_UPTAKE", MotorCarbonUptake.VERSAO, plano.consolidado(),
                     List.copyOf(subexecucoes), resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException ex) {
@@ -86,7 +86,7 @@ class ExecucaoCarbonoCiclo {
             Co2FossilResultado resultado = normalizar(motorCo2.calcular(plano.entrada(), plano.areaHa(),
                     produtividade(plano.producaoTon(), plano.areaHa())), plano.producaoTon());
             if (resultado.co2FossilKg().signum() < 0)
-                throw new IllegalArgumentException("O cálculo de CO2 fóssil resultou em quantidade negativa. Confira as aplicações e as unidades antes de recalcular.");
+                throw new IllegalArgumentException("O cálculo de CO2 fóssil resultou em quantidade negativa. Confira as aplicações e as unidades.");
             return new MotorExecucao("CO2_FOSSIL", MotorCo2Fossil.VERSAO, plano.consolidado(),
                     plano.subexecucoes(), resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException ex) {
@@ -100,7 +100,7 @@ class ExecucaoCarbonoCiclo {
             LucBrlucResultado resultado = normalizar(motorLuc.calcular(plano.entrada(), plano.areaHa(),
                     produtividade(plano.producaoTon(), plano.areaHa())), plano.producaoTon());
             if (resultado.co2LucKgTalhaoAno().signum() < 0)
-                throw new IllegalArgumentException("O cálculo de mudança de uso da terra resultou em quantidade negativa. Confira a taxa BRLUC e a área antes de recalcular.");
+                throw new IllegalArgumentException("O cálculo de mudança de uso da terra resultou em quantidade negativa. Confira a taxa BRLUC e a área.");
             return new MotorExecucao("LUC_BRLUC", MotorLucBrluc.VERSAO, plano.adaptacao(),
                     List.of(), resultado, null, true);
         } catch (IllegalArgumentException | ArithmeticException ex) {

@@ -102,7 +102,7 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
   }
   return <section className="mt-calculation-guidance" aria-label="Cálculos deste Ciclo">
     <header><div><div className="mt-factor-heading"><h2 ref={titulo} tabIndex={-1}>Cálculos deste Ciclo</h2></div></div><button className="mt-text" onClick={onFechar}>Fechar consulta</button></header>
-    {!confirmado && <p role="status">Avaliação pendente: há alterações sem confirmação. Aguarde o salvamento ou resolva o conflito do rascunho.</p>}
+    {!confirmado && <p role="status">Avaliação pendente de salvamento. Aguarde a confirmação ou resolva o conflito de edição.</p>}
     {confirmado && carregando && <p role="status">Consultando os dados salvos…</p>}
     {confirmado && erro && <div role="alert"><p>{erro}</p><button onClick={atualizar}>Atualizar consulta</button></div>}
     {atual && <>{dados.somenteLeitura && <p>Somente leitura. {dados.aviso}</p>}
@@ -110,11 +110,10 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
         <div className="mt-factor-heading"><h3 tabIndex={-1}>{calculo.nome}</h3>{calculo.motor === "PESTICIDAS_PESTLCI" && <AjudaContextual sobre="orientação PestLCI">O PestLCI estima a distribuição de uma substância do defensivo entre o ar, o solo e outros destinos. Informe os resultados externos em kg de substância por hectare. Os valores iniciais de Solo do campo e Fora do campo têm prioridade, inclusive quando são zero. Use os dois valores do mesmo par, sem combinar valores iniciais e secundários. Alterar dose ou produto não recalcula esses resultados.</AjudaContextual>}</div>
         {!["BIOMASSA_QUEIMADA", "PESTICIDAS_PESTLCI"].includes(calculo.motor) && calculo.finalidade && <p>{calculo.finalidade}</p>}
         <p><strong>{calculo.aplicabilidade === "NAO_APLICAVEL" ? motivoNaoAplicavel(calculo.motor, calculo.motivo) : calculo.situacaoDados !== "SUFICIENTES" ? "Requisitos pendentes para este cálculo" : calculo.requisitos.some(r => r.situacao === "FORNECEDOR_SEM_ESCOPO") ? "Dados informados. Falta um resultado de origem para esta área." : "Requisitos de dados atendidos nesta consulta."}</strong></p>
-        {calculo.aplicabilidade !== "NAO_APLICAVEL" && calculo.situacaoDados === "SUFICIENTES" && <p>Dados suficientes não garantem um resultado. Confira a situação abaixo{podeNavegar ? "; ao concluir o Ciclo, o sistema tentará executar os cálculos aplicáveis." : "."}</p>}
         <p>Resultado: {resultados[calculo.situacaoResultado] || "consulte a prévia"}.</p>
         {calculo.aplicabilidade !== "NAO_APLICAVEL" && <>
           {["BIOMASSA_QUEIMADA", "PESTICIDAS_PESTLCI"].includes(calculo.motor) ? <details><summary>Detalhes do cálculo</summary><p>{calculo.finalidade}</p><p>{calculo.motivo}</p></details> : calculo.motivo && calculo.motivo !== calculo.finalidade && <p>{calculo.motivo}</p>}
-          {!!calculo.consumidores.length && <p>O resultado de {calculo.nome} alimenta {calculo.consumidores.map(c => nomes[c] || c).join(" e ")} na conclusão.</p>}
+          {!!calculo.consumidores.length && <p>O resultado de {calculo.nome} alimenta {calculo.consumidores.map(c => nomes[c] || c).join(" e ")}.</p>}
         </>}
         <ul className="mt-requirement-list">{calculo.requisitos.filter(r => pendente(r) && r.codigo !== "RESULTADO_DERIVADO").map(requisito)}</ul>
         {calculo.requisitos.some(r => r.codigo === "RESULTADO_DERIVADO") && <section aria-label={`Dependências de ${calculo.nome}`}>
@@ -142,10 +141,10 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
         </article>)}
       </section>}
       {dados.calculos.some(c => c.cobertura !== "DISPONIVEL") ? <details className="mt-other-calculations" open={dados.calculos.every(c => c.cobertura !== "DISPONIVEL")}><summary>Demais cálculos e cobertura da orientação</summary>
-        {dados.calculos.some(c => c.cobertura === "NAO_DISPONIVEL") && <p>A orientação detalhada dos demais cálculos ainda não está disponível. Ao concluir o Ciclo, o sistema verifica os dados e tenta executar os cálculos aplicáveis. Confira na prévia os resultados e as pendências encontrados.</p>}
+        {dados.calculos.some(c => c.cobertura === "NAO_DISPONIVEL") && <p>A orientação detalhada dos demais cálculos ainda não está disponível. Confira os resultados e as pendências na prévia.</p>}
         <dl>{dados.calculos.filter(c => c.cobertura !== "DISPONIVEL").map(c => <div key={c.motor}><dt>{c.nome}</dt><dd>{c.cobertura !== "NAO_DISPONIVEL" && c.motivo} Resultado: {resultados[c.situacaoResultado] || "consulte a prévia"}.</dd></div>)}</dl>
       </details> : !!dados.calculos.length && <p>{dados.calculos.length === 1 ? "O cálculo tem" : `Os ${dados.calculos.length} cálculos têm`} orientação para o documento salvo.</p>}
-      <p className="mt-guidance-footnote">A consulta não calcula emissões. A conclusão confere novamente os dados e preserva as verificações de cada cálculo.</p>
+      <p className="mt-guidance-footnote">{podeNavegar && "O sistema atualiza os cálculos automaticamente ao salvar os dados válidos do Ciclo. "}Somente as contribuições atuais e validadas entram nos totais.</p>
     </>}
   </section>;
 }

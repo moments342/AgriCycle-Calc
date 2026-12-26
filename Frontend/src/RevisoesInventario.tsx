@@ -109,7 +109,7 @@ function ComandoRevisao({ token, item, acao, alvo, onFechar, onSalvo }: {
       </>}
       {acao === "descartar" && revisao && <p>A Revisão {revisao.numero} deixará de ser o rascunho ativo. Seus Ciclos e histórico serão preservados para restauração.</p>}
       {acao === "restaurar" && revisao && <p>A Revisão {revisao.numero} voltará a ser o rascunho ativo, com o mesmo conteúdo e número.</p>}
-      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente, incluindo as personalizações, o contexto e os catálogos. Os Ciclos começarão em rascunho e precisarão ser conferidos e concluídos novamente.</p><p>Para adotar cadastros ou referências atuais, use Escopo e contexto. A nova Revisão só se torna oficial quando você finalizar o Inventário.</p></>}
+      {acao === "corrigir" && <><p>A nova Revisão copiará os dados da oficial mais recente, incluindo as personalizações, o contexto e os catálogos. O sistema verificará os Ciclos copiados e atualizará os cálculos automaticamente.</p><p>Para adotar cadastros ou referências atuais, use Escopo e contexto. A nova Revisão só se torna oficial quando você finalizar o Inventário.</p></>}
       {acao === "novo" && contexto && <><p>O novo rascunho começará sem Ciclos. Escolha o período e a organização territorial.</p>
         <fieldset disabled={ocupado || incerta} className="mt-new-revision"><label>Data inicial da nova Revisão<input type="date" required value={preparacao.dataInicial} onChange={e => setPreparacao(p => ({ ...p, dataInicial: e.target.value }))} /></label>
           <label>Data final da nova Revisão<input type="date" required min={preparacao.dataInicial} value={preparacao.dataFinal} onChange={e => setPreparacao(p => ({ ...p, dataFinal: e.target.value }))} /></label>

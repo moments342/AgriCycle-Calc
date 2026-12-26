@@ -111,7 +111,7 @@ test("inicia e retoma a safra no cartão do Talhão", async ({ page, request }, 
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await expect(page.getByText(/Carbono efetivo: 0,48 fração/)).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await expect(norte.getByText("Rascunho · 4,20 t/ha")).toBeVisible();
+  await expect(norte.getByText("Dados preenchidos · 4,20 t/ha")).toBeVisible();
   await page.screenshot({ path: info.outputPath("ciclos-produtivos.png"), fullPage: true });
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   const resumo = page.getByRole("region", { name: "Talhões do Inventário" });
@@ -334,7 +334,7 @@ test("abre o catálogo pela etapa e registra queima nos parâmetros do Talhão",
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click();
   await selecionarGrupoAmbiental(page, "Queima de biomassa");
   await page.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
   const parametros = page.getByRole("region", { name: "Parâmetros ambientais na revisão", exact: true });
   await expect(parametros.getByText("Não ocorreu", { exact: true })).toBeVisible();
   await parametros.getByRole("button", { name: "Editar queima", exact: true }).click();
@@ -629,7 +629,7 @@ test("prepara ajustes de solo distintos e consulta suas fontes preservadas", asy
   await expect(talhoes).toContainText("pH 7,10 · Ajuste do Talhão");
 });
 
-for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos mistos" : "consolidada com Talhões"} e preserva o contexto`, async ({ page, request }, testInfo) => {
+for (const misto of [false, true]) test(`calcula Amônia ${misto ? "com blocos mistos" : "consolidada com Talhões"} e preserva o contexto`, async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request, true);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await adicionarEtapa(page, "FERTILIZACAO_BASE");
@@ -659,8 +659,7 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
       await recorte.getByLabel("Quantidade", { exact: true }).fill("100");
     }
   }
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByText(`${misto ? "90,72" : "44,55"} kg NH₃`, { exact: true })).toBeVisible();
   await expect(page.getByText(misto ? "18,14 kg NH₃/ha · 9,07 kg NH₃/t de produto" : "8,91 kg NH₃/ha · 4,46 kg NH₃/t de produto", { exact: true })).toBeVisible();
   if (misto) {
@@ -676,7 +675,7 @@ for (const misto of [false, true]) test(`conclui Amônia ${misto ? "com blocos m
   await page.getByRole("region", { name: "Prévia da Revisão", exact: true }).screenshot({ path: testInfo.outputPath("amonia-contexto.png") });
 });
 
-test("conclui Amônia distribuída com fatores distintos e consulta cada recorte", async ({ page, request }, testInfo) => {
+test("calcula Amônia distribuída com fatores distintos e consulta cada recorte", async ({ page, request }, testInfo) => {
   await preencherCiclo(page, request, true);
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await adicionarEtapa(page, "FERTILIZACAO_BASE");
@@ -694,9 +693,8 @@ test("conclui Amônia distribuída com fatores distintos e consulta cada recorte
     await recorte.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
     await recorte.getByLabel("Quantidade", { exact: true }).fill("100");
   }
-  await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ver resultados", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByText("46,17 kg NH₃", { exact: true })).toBeVisible();
   await page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true }).getByText("Resultados por recorte", { exact: true }).click();
   const norte = page.getByRole("region", { name: "Resultado do Talhão Norte", exact: true });

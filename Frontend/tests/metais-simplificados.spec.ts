@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import { randomUUID } from "node:crypto";
 import { conferirAjudasAlinhadas } from "./ajudas-layout";
 import { readFileSync } from "node:fs";
-import { abrirDetalheInsumo, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
+import { snapshotDoUltimoLote, abrirDetalheInsumo, selecionarGrupoAmbiental, selecionarParametroAmbiental } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 const ficha = JSON.parse(readFileSync(new URL("../../Backend/src/test/resources/metais-cenario-bibliografico.json", import.meta.url), "utf8"));
@@ -79,10 +79,9 @@ test("soja entre dois anos exige confirmação e preserva a safra no cálculo do
   await abrirMetais();
   await expect(ano).toHaveValue("2023/2024");
   await expect(confirmar).toBeChecked();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
+  const snapshot = snapshotDoUltimoLote(await f.resultados(), "METAIS_PESADOS");
   expect(snapshot.adaptacao).toMatchObject({ anoReferencia: "2023/2024", baseTemporal: "ANUAL" });
   const resultado = page.getByRole("article", { name: "Metais pesados · Ciclo 1 · Atual", exact: true });
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click();
@@ -96,7 +95,7 @@ test("pendência revela teor, ajuda não altera dados e seis metais sem citaçõ
   const m = page.getByRole("article", { name: "Metais pesados", exact: true });
   await m.getByRole("button", { name: "Preencher Teor de Hg da colheita", exact: true }).click();
   const campo = page.getByLabel("Teor de Hg (mg/kg MS)", { exact: true }); await expect(campo).toBeFocused(); await expect(campo).toHaveAttribute("aria-invalid", "true");
-  const antes = await f.ler();
+  const antes = await f.ler(), historico = await f.resultados();
   const ajuda = page.getByRole("button", { name: "Ajuda sobre teor de Hg na colheita", exact: true });
   await ajuda.focus(); await ajuda.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: teor de Hg na colheita", exact: true })).toBeVisible();
@@ -104,17 +103,17 @@ test("pendência revela teor, ajuda não altera dados e seis metais sem citaçõ
   await page.keyboard.press("Escape"); await expect(ajuda).toBeFocused();
   if (info.project.name === "celular") await ajuda.tap(); else await ajuda.click();
   await page.getByRole("button", { name: "Fechar ajuda", exact: true }).click(); await expect(ajuda).toBeFocused();
-  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toHaveLength(0);
+  expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(historico);
   await expect(page.locator('.mt-cycle-metais input[data-requisito-campo*="fonte"]')).toHaveCount(0);
   await campo.fill("0,006"); await expect.poll(async () => (await f.ler()).documento.metais.teoresColheita.valores.hg).toBe("0.006");
   await page.reload(); await abrir(page); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Metais"); await selecionarParametroAmbiental(page, "teoresColheita.valores.hg");
   await expect(campo).toHaveValue("6,00 × 10^-3"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Metais pesados do Ciclo", exact: true }).screenshot({ path: info.outputPath("metais-formulario.png") });
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS");
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const snapshot = snapshotDoUltimoLote(await f.resultados(), "METAIS_PESADOS");
   expect(snapshot.adaptacao).toMatchObject({ anoReferencia: "2026", baseTemporal: "ANUAL" });
   for (const grupo of ["entradaMineralMgHaAno", "entradaManureMgHaAno", "retiradaColheitaMgHaAno", "soloAgricolaKgTalhaoAno", "erosaoAguaSuperficialKgTalhaoAno"])
-    for (const metal of ["cd", "cu", "pb", "cr", "hg", "as"]) expect(snapshot.resultado[grupo][metal]).toBe(Number(ficha.esperado[grupo][metal]));
+    for (const metal of ["cd", "cu", "pb", "cr", "hg", "as"]) expect(snapshot.resultado[grupo]).toMatchObject({ [metal]: Number(ficha.esperado[grupo][metal]) });
   const resultado = page.getByRole("article", { name: /^Metais pesados · Ciclo 1 · Atual$/ }); await expect(resultado.getByRole("region", { name: "Contribuições por substância e compartimento", exact: true }).locator("dt")).toHaveCount(12);
   await resultado.getByText("Origem e aplicações do resultado", { exact: true }).click(); await expect(resultado).not.toContainText("Fonte pendente");
   await resultado.screenshot({ path: info.outputPath("metais-resultado.png") }); expect(erros).toEqual([]);
@@ -141,6 +140,6 @@ test("volume e base seca mantêm dados necessários e guardam medidas fora da ba
   expect(await seca.evaluate(botao => botao.closest(".mt-decimal")?.querySelector("label")?.textContent)).toBe("Fração de matéria seca da entrada");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await analise.screenshot({ path: info.outputPath("metais-volume-ms.png") });
   await expect.poll(async () => (await f.ler()).documento.etapas[0].entradas[0].metais.teores.unidade).toBe("mg/kg MS");
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click(); await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
-  const snapshot = (await f.resultados())[0].snapshots.find((s: { motor: string }) => s.motor === "METAIS_PESADOS"); expect(snapshot.resultado.entradaMineralMgHaAno.cd).toBe(27.6);
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click(); await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
+  const snapshot = snapshotDoUltimoLote(await f.resultados(), "METAIS_PESADOS"); expect(snapshot.resultado.entradaMineralMgHaAno).toMatchObject({ cd: 27.6 });
 });

@@ -1,11 +1,10 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirAplicacao, abrirDetalheInsumo, abrirInventarioPelaFazenda, personalizarPh } from "./percurso";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { personalizarPh } from "./percurso";
 
 const backend = "http://127.0.0.1:18081";
 
-test("login até prévia real de Amônia com retomada e conclusão idempotente", async ({ page, request }, testInfo) => {
+test("login até prévia real de Amônia com retomada e salvamento idempotente", async ({ page, request }, testInfo) => {
   const email = `amonia-${randomUUID()}@agricycle.local`;
   const admin = await (await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: "admin@agricycle.local", senha: "AdminP03!" } })).json();
   expect((await request.post(`${backend}/api/admin/usuarios`, { headers: { Authorization: `Bearer ${admin.token}` }, data: { nome: "Assistente Amônia", email, senhaTemporaria: "Temporaria123!", papel: "USUARIO" } })).ok()).toBeTruthy();
@@ -47,6 +46,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await mineral.getByRole("button", { name: "Buscar no catálogo de fertilizantes", exact: true }).click();
   await mineral.getByRole("button", { name: "Ureia", exact: true }).click();
   await expect(mineral.locator(".mt-product-selected")).toContainText("Ureia");
+  await abrirDetalheInsumo(mineral, "Composição do produto");
   await mineral.getByLabel("Grupo do fertilizante", { exact: true }).selectOption("UREA");
   await mineral.getByLabel("Quantidade", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
@@ -54,6 +54,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   const esterco = page.getByRole("region", { name: "Entrada 2", exact: true });
   await esterco.getByLabel("Tipo de entrada", { exact: true }).selectOption("FERTILIZANTE_ORGANICO");
   await esterco.getByLabel("Nome do produto", { exact: true }).fill("Esterco bovino");
+  await abrirDetalheInsumo(esterco, "Composição do produto");
   await esterco.getByLabel("Grupo animal", { exact: true }).selectOption("CATTLE"); await esterco.getByLabel("Tipo de esterco", { exact: true }).selectOption("STAPLE_MANURE");
   await esterco.getByLabel("Fator sazonal (%)", { exact: true }).fill("100");
   await esterco.getByLabel("Unidade de quantidade", { exact: true }).selectOption("t/ha"); await esterco.getByLabel("Quantidade", { exact: true }).fill("1");
@@ -63,6 +64,7 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await vinhaca.getByLabel("Tipo de entrada", { exact: true }).selectOption("VINHACA");
   await vinhaca.getByLabel("Nome do produto", { exact: true }).fill("Vinhaça");
   await vinhaca.getByLabel("Unidade de quantidade", { exact: true }).selectOption("m3/ha"); await vinhaca.getByLabel("Quantidade", { exact: true }).fill("120");
+  await abrirDetalheInsumo(vinhaca, "Composição do produto");
   const modoVinhaca = vinhaca.getByRole("checkbox", { name: "Usar fatores personalizados", exact: true });
   await modoVinhaca.check(); await vinhaca.getByRole("checkbox", { name: "Personalizar teor de N", exact: true }).check();
   await vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true }).fill("0,5");
@@ -73,36 +75,44 @@ test("login até prévia real de Amônia com retomada e conclusão idempotente",
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher Teor de N da vinhaça", exact: true }).click();
   await expect(vinhaca.getByLabel("Teor de N da vinhaça (kg N/m³)", { exact: true })).toBeFocused();
   await vinhaca.getByRole("button", { name: "Voltar ao valor default: teor de N", exact: true }).click();
+  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("aplicacoes-amonia.png"), fullPage: true });
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("Senha", { exact: true }).fill("Definitiva123!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await abrirInventarioPelaFazenda(page, "Safra da Amônia");
   await page.getByRole("button", { name: "Ver prévia", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Amônia · Ciclo 1 · Pendente", exact: true })).toBeVisible();
-  await expect(page.getByText("Ainda não há resultados atuais para incluir nos totais. Confira as pendências abaixo.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Amônia · Ciclo 1 · Atual", exact: true })).toContainText("53,49");
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
-  await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
-  await expect(page.getByLabel("Quantidade", { exact: true }).nth(2)).toHaveValue("120,00");
-  let perder = true;
-  await page.route("**/conclusao", async route => { if (perder) { expect((await route.fetch()).ok()).toBeTruthy(); perder = false; await route.abort("failed"); } else await route.continue(); });
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
-  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeDisabled();
-  await page.getByRole("button", { name: "Sair", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Concluir Ciclo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Retomar preenchimento do Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  await abrirAplicacao(vinhaca);
+  const dose = vinhaca.getByLabel("Quantidade", { exact: true });
+  await expect(dose).toHaveValue("120,00");
+  const envios: unknown[] = [];
+  await page.route("**/ciclos/*/documento", async route => {
+    if (route.request().method() !== "PUT") return route.continue();
+    envios.push(route.request().postDataJSON());
+    if (envios.length !== 1) return route.continue();
+    expect((await route.fetch()).ok()).toBeTruthy();
+    await route.abort("failed");
+  });
+  await dose.fill("130");
+  await expect(page.getByText("Alterações sem confirmação", { exact: true })).toBeVisible();
+  await expect(dose).toBeEnabled();
   const avisoDeSaida = page.waitForEvent("dialog");
   // Recarregamento real: a chamada do teste termina antes do diálogo nativo.
   await page.evaluate(() => { window.setTimeout(() => window.location.reload(), 0); });
   const aviso = await avisoDeSaida;
   expect(aviso.type()).toBe("beforeunload");
   await aviso.dismiss();
-  expect(page.isClosed(), "O usuário pode permanecer para recuperar o recibo da conclusão").toBe(false);
-  await expect(page.getByLabel("Quantidade", { exact: true }).first()).toBeDisabled();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  expect(page.isClosed(), "O usuário pode permanecer para recuperar o recibo do salvamento").toBe(false);
+  await page.getByRole("button", { name: "Tentar salvar novamente", exact: true }).click();
+  await expect(page.getByText("Salvo no servidor", { exact: true })).toBeVisible();
+  expect(envios).toHaveLength(2);
+  expect(envios[1]).toEqual(envios[0]);
+  await dose.fill("120");
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   await expect(page.getByText("53,49 kg NH₃", { exact: true })).toBeVisible();
   await expect(page.getByText("9,45 kg NH₃/ha", { exact: true })).toBeVisible();

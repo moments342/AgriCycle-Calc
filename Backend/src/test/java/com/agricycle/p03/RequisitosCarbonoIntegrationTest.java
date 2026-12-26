@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Diagnóstico e execução pela fronteira HTTP; oráculos literais da #28. */
 class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
     @Test
-    void consultaTresCalculosSemEfeitosEConcluiComOsMesmosNumeros() throws Exception {
+    void consultaTresCalculosSemEfeitosEPreservaOsNumerosCalculadosAoSalvar() throws Exception {
         var caso = preparar();
         caso.documento().putObject("contextoAmbiental").put("baseProducao", "MASSA_FRESCA")
                 .putObject("origens").put("baseProducao", "Pesagem fresca");
@@ -27,12 +27,11 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
             var calculo = resultadoDoMotor(consulta.path("calculos"), motor);
             assertThat(calculo.path("cobertura").asText()).as(motor).isEqualTo("DISPONIVEL");
             assertThat(calculo.path("situacaoDados").asText()).as(calculo.toPrettyString()).isEqualTo("SUFICIENTES");
-            assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("NAO_CALCULADO");
+            assertThat(calculo.path("situacaoResultado").asText()).isEqualTo("ATUAL");
         }
         assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(antes);
         assertThat(getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token())).isEqualTo(revisao);
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");
         assertThat(resultadoDoMotor(snapshots, "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
@@ -55,7 +54,6 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         assertThat(luc.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(luc.path("requisitos")).noneMatch(r -> Set.of("PERIODO_LUC", "PRODUTO_LUC", "GEOGRAFIA_LUC", "METADADOS_LUC").contains(r.path("codigo").asText()));
         assertThat(resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL").path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "LUC_BRLUC").at("/resultado/co2LucKgTalhaoAno").decimalValue()).isEqualByComparingTo("2500");
         assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("4400.000000");
@@ -127,18 +125,21 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         if (modo == 2) assertThat(resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL").path("requisitos"))
                 .filteredOn(r -> "QUANTIDADE_CO2".equals(r.path("codigo").asText())).hasSize(2)
                 .allSatisfy(r -> assertThat(r.at("/destino/talhaoId").asText()).isNotBlank());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var lote = getOk(caso.caminho() + "/resultados", caso.token()).get(0);
         assertThat(resultadoDoMotor(lote.path("snapshots"), "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("5225.000000");
         assertThat(resultadoDoMotor(lote.path("snapshots"), "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
-        var historico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
-        assertThat(historico.path("calculos")).allSatisfy(c -> assertThat(c.path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO"));
-        var comando = Map.of("versaoEsperada", 3, "revisaoVersaoEsperada", 4, "chaveIdempotente", UUID.randomUUID());
-        var recalculado = postOk(caso.caminho() + "/recalculos", caso.token(), comando);
-        assertThat(postOk(caso.caminho() + "/recalculos", caso.token(), comando)).isEqualTo(recalculado);
+        assertThat(consulta.path("somenteLeitura").asBoolean()).isFalse();
+        var comando = Map.of("versaoEsperada", 2, "documento", caso.documento(), "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID());
+        var salvo = putOk(caso.caminho() + "/documento", caso.token(), comando);
+        assertThat(putOk(caso.caminho() + "/documento", caso.token(), comando)).isEqualTo(salvo);
         var depois = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(depois.get(0)).isEqualTo(lote);
-        assertThat(depois.get(1).path("snapshots")).noneMatch(n -> Set.of("CARBON_UPTAKE", "CO2_FOSSIL").contains(n.path("motor").asText()));
+        assertThat(depois).hasSize(1);
+        postOk(caso.caminho() + "/descarte", caso.token(), Map.of("versaoEsperada", salvo.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var historico = getOk(caso.caminho() + "/requisitos-calculo", caso.token());
+        assertThat(historico.path("somenteLeitura").asBoolean()).isTrue();
+        assertThat(historico.path("calculos")).allSatisfy(c -> assertThat(c.path("cobertura").asText()).isEqualTo("HISTORICO_PRESERVADO"));
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(depois);
     }
 
     @Test
@@ -153,7 +154,6 @@ class RequisitosCarbonoIntegrationTest extends IntegrationTestSupport {
         var co2 = resultadoDoMotor(consulta.path("calculos"), "CO2_FOSSIL");
         assertThat(co2.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
         assertThat(co2.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", 2, "revisaoVersaoEsperada", 3, "chaveIdempotente", UUID.randomUUID()));
         var snapshots = getOk(caso.caminho() + "/resultados", caso.token()).get(0).path("snapshots");
         assertThat(resultadoDoMotor(snapshots, "CO2_FOSSIL").at("/resultado/co2FossilKg").decimalValue()).isEqualByComparingTo("146.666667");
         assertThat(resultadoDoMotor(snapshots, "CARBON_UPTAKE").at("/resultado/co2CapturadoKgTalhao").decimalValue()).isEqualByComparingTo("9091.500000");

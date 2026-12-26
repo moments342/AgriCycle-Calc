@@ -40,13 +40,12 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByRole("button", { name: "Operações e combustíveis", exact: true }).click();
 }
-async function concluir(page: Page) {
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+async function verResultados(page: Page) {
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
 }
 
-test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e conclui", async ({ page, request }, testInfo) => {
+test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e consulta o resultado", async ({ page, request }, testInfo) => {
   const { email } = await preparar(request);
   await iniciar(page, email);
   await page.getByLabel("Consumo resumido (L/ha)", { exact: true }).fill("100");
@@ -61,7 +60,7 @@ test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e conc
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar a Cálculos deste Ciclo", exact: true }).click();
   await expect(calculo).toContainText("Requisitos de dados atendidos");
-  await expect(calculo).toContainText("ainda não calculado");
+  await expect(calculo).toContainText("calculado e atual");
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
   await page.getByLabel("Modo de operações", { exact: true }).selectOption("DETALHADO");
   await page.getByRole("button", { name: "Manter modo atual", exact: true }).click();
@@ -71,7 +70,7 @@ test("orienta fração sem fonte, preserva cancelamento de trocas, retoma e conc
   await expect(page.getByLabel("Fração de biodiesel (0 a 1)", { exact: true })).toHaveValue("0,10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath("orientacao-operacoes.png"), fullPage: true });
-  await concluir(page);
+  await verResultados(page);
   await expect(page.getByRole("region", { name: "Projeção de Diesel BX", exact: true })).toContainText("85,30 kg/ha");
 });
 

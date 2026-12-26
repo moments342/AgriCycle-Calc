@@ -1,5 +1,7 @@
 # Contrato persistente separa rascunho, conclusao, calculo e snapshot
 
+> A [ADR 0031](0031-calculo-automatico-em-revisao-editavel.md) substitui os passos manuais de conclusão, reabertura e recálculo dos ciclos. A finalização continua manual no inventário.
+
 ## Contextualização em 13/10/2026
 
 A [spec de simplificação](../specs/simplificacao-preenchimento-fatores-personalizados.md) e o [contrato de atualidade contextualizado](../specs/contrato-previa-consolidacao-recalculo-issue-17.md) mantêm as transações, idempotência, versões, recálculo mínimo e imutabilidade descritos abaixo. Citações descritivas e valores guardados inativos não são entradas efetivas; somente uma mudança consumida invalida consumidores e dependentes. Ajuste ativo vazio continua pendente, e salvar/consultar ajuda ou requisitos não executa motor. As fontes históricas são preservadas sem cobrança nova. As referências originais a catálogo/OUTRO de resíduos são superadas pela [ADR 0029](0029-residuos-mantem-declaracao-livre-da-planilha.md), mantendo contribuição numérica mínima e zero legitimamente calculado.

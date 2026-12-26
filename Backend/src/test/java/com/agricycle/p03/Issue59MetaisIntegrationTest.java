@@ -35,11 +35,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var manual = entrada.putObject("metais").put("usarReferencia", false).putObject("teores").put("unidade", "mg/kg produto").putObject("valores");
         manual.put("cd", "2").put("cu", "10").put("pb", "9.9").put("cr", "9.9").put("hg", "0").put("as", "10.7");
         salvar(caso);
-        var snapshot = metais(concluir(caso).path("snapshots"));
+        var snapshot = metais(ultimoLote(caso).path("snapshots"));
         assertThat(snapshot.at("/resultado/entradaMineralMgHaAno/cd").decimalValue()).isEqualByComparingTo("600");
         assertThat(snapshot.at("/adaptacao/origensAplicacoes/0/origemTeores").asText()).isEqualTo("MANUAL");
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         entrada.withObject("metais").put("usarReferencia", true); salvar(caso);
         var calculo = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"));
         assertThat(calculo.path("situacaoDados").asText()).isNotEqualTo("SUFICIENTES");
@@ -53,9 +51,8 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var etapa = (ObjectNode) caso.documento().at("/etapas/0");
         etapa.path("entradas").forEach(e -> { ((ObjectNode) e).put("declaracao", "NAO_OCORREU"); ((ObjectNode) e.path("quantidade")).put("valor", ""); });
         for (String metal : List.of("cd", "cu", "pb", "cr", "hg", "as")) caso.documento().withObject("metais").withObject("teoresColheita").withObject("valores").put(metal, "0");
-        salvar(caso); concluir(caso);
+        salvar(caso);
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        var atual = getOk(caso.caminho(), caso.token()); postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var entrada = (ObjectNode) etapa.path("entradas").get(0);
         entrada.withObject("metais").withObject("teores").withObject("valores").put("cd", "abc");
         entrada.withObject("quantidade").put("valor", ""); salvar(caso);
@@ -77,7 +74,7 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         salvar(caso);
         var calculo = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"));
         assertThat(calculo.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
-        var snapshot = metais(concluir(caso).path("snapshots"));
+        var snapshot = metais(ultimoLote(caso).path("snapshots"));
         assertThat(snapshot.at("/resultado/entradaMineralMgHaAno/cd").decimalValue()).isEqualByComparingTo(esperado);
         assertThat(snapshot.at("/adaptacao/origensAplicacoes/0/quantidadeOriginal")).isEqualTo(entrada.path("quantidade"));
     }
@@ -93,11 +90,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         entrada.put("fonteMateriaSeca", "Análise histórica MS").put("fonteDensidade", "Backup histórico");
         entrada.set("densidadeKgM3", medida("", "kg/m3"));
         salvar(caso);
-        concluir(caso);
         var anterior = getOk(caso.caminho() + "/resultados", caso.token());
         var concluido = getOk(caso.caminho(), caso.token());
-        var reaberto = postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", concluido.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
-        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", reaberto.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
+        var migrado = postOk(caso.caminho() + "/migracao", caso.token(), Map.of("versaoEsperada", concluido.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         assertThat(migrado.at("/documento/schemaVersao").asInt()).isEqualTo(11);
         assertThat(migrado.at("/documento/metais")).isEqualTo(caso.documento().path("metais"));
         assertThat(migrado.at("/documento/etapas/0/entradas/1/metais")).isEqualTo(entrada);
@@ -128,7 +123,7 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         }
         var analise = mineral.withObject("metais"); analise.set("fracaoMateriaSeca", medida("", "%")); analise.put("fonteMateriaSeca", "Backup histórico sem uso nesta base");
         caso.documento().withObject("metais").put("fontePeriodo", "Ano histórico preservado");
-        salvar(caso); concluir(caso);
+        salvar(caso);
         String revisaoPath = "/api/trabalho/revisoes/" + caso.revisaoId();
         var pronta = getOk(revisaoPath + "/prontidao", caso.token());
         assertThat(pronta.path("bloqueios")).as(pronta.toPrettyString()).isEmpty();
@@ -139,10 +134,12 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var inventario = getOk(inventarioPath, caso.token());
         var copia = postOk(inventarioPath + "/revisoes", caso.token(), Map.of("origemRevisaoId", caso.revisaoId(), "versaoEsperada", inventario.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var copiado = getOk("/api/trabalho/revisoes/" + copia.at("/revisao/id").asText() + "/ciclos", caso.token()).path("ciclos").get(0);
-        assertThat(copiado.path("estado").asText()).isEqualTo("RASCUNHO");
+        assertThat(copiado.path("estado").asText()).isEqualTo("CONCLUIDO");
         assertThat(copiado.at("/documento/metais")).isEqualTo(caso.documento().path("metais"));
         assertThat(copiado.at("/documento/etapas/0/entradas/0/metais")).isEqualTo(analise);
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        var lotesCopia = getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token());
+        assertThat(lotesCopia).hasSize(1);
+        assertThat(lotesCopia.get(0).path("id")).isNotEqualTo(historico.get(0).path("id"));
         assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
         assertThat(getOk(revisaoPath + "/resultado-finalizado", caso.token())).isEqualTo(oficial);
         assertThat(getOk(revisaoPath, caso.token()).path("contexto")).isEqualTo(revisao.path("contexto"));
@@ -159,7 +156,7 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         assertThat(adotada.at("/contexto/condicaoClimatica").asText()).isEqualTo("WARM");
         var aposContexto = getOk("/api/trabalho/ciclos/" + copiado.path("id").asText(), caso.token());
         assertThat(aposContexto.path("documento")).isEqualTo(copiado.path("documento"));
-        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk("/api/trabalho/ciclos/" + copiado.path("id").asText() + "/resultados", caso.token())).isEqualTo(lotesCopia);
         assertThat(getOk(revisaoPath + "/resultado-finalizado", caso.token())).isEqualTo(oficial);
     }
 
@@ -169,11 +166,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var entrada = (ObjectNode) caso.documento().at("/etapas/0/entradas/0");
         entrada.put("produto", "Urea"); entrada.withObject("mineral").put("grupo", "UREA");
         entrada.withObject("metais").withObject("teores").put("unidade", "mg/kg N");
-        salvar(caso); concluir(caso);
+        salvar(caso);
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
         assertThat(metais(historico.get(0).path("snapshots")).at("/resultado/entradaMineralMgHaAno/cd").decimalValue()).isEqualByComparingTo("24.84");
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         entrada.withObject("mineral").withObject("composicaoManual").put("percentualN", "abc").put("percentualP2o5", "").put("fonte", "");
         salvar(caso);
         var calculo = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"));
@@ -183,11 +178,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void citacoesEMedidasForaDaBaseNaoInvalidamMasTeorAtivoInvalidaSomenteMetais() throws Exception {
-        var caso = preparar(); salvar(caso); concluir(caso);
+    void citacoesEMedidasForaDaBaseNaoInvalidamMasTeorAtivoAtualizaSomenteMetais() throws Exception {
+        var caso = preparar(); salvar(caso);
         var historico = getOk(caso.caminho() + "/resultados", caso.token());
-        var atual = getOk(caso.caminho(), caso.token());
-        postOk(caso.caminho() + "/reabertura", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
         var dados = caso.documento().withObject("metais");
         dados.put("fontePeriodo", "Texto histórico do período");
         dados.withObject("teoresColheita").put("fonte", "Laudo histórico de colheita");
@@ -201,11 +194,22 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
         assertThat(metais(calculos).path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(metais(calculos).path("situacaoResultado").asText()).isEqualTo("ATUAL");
+        // O percentual de N alterado afeta os diagnósticos de nitrogênio, sem trocar o resultado de metais.
+        var intermediario = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(intermediario).hasSize(2);
+        assertThat(intermediario.get(0)).isEqualTo(historico.get(0));
+        assertThat(intermediario.get(1).path("snapshots")).isEmpty();
+        assertThat(metais(intermediario.get(1).path("avaliacoes")).path("snapshotId"))
+                .isEqualTo(metais(historico.get(0).path("snapshots")).path("id"));
         analise.withObject("teores").withObject("valores").put("cd", "0.185"); salvar(caso);
         calculos = getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos");
-        assertThat(metais(calculos).path("situacaoResultado").asText()).isEqualTo("DESATUALIZADO");
+        assertThat(metais(calculos).path("situacaoResultado").asText()).isEqualTo("ATUAL");
         assertThat(resultadoDoMotor(calculos, "FOSFORO_AGUA").path("situacaoResultado").asText()).isEqualTo("ATUAL");
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEqualTo(historico);
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        assertThat(lotes).hasSize(3);
+        assertThat(lotes.get(0)).isEqualTo(historico.get(0));
+        assertThat(lotes.get(1)).isEqualTo(intermediario.get(1));
+        assertThat(lotes.get(2).path("snapshots")).extracting(s -> s.path("motor").asText()).containsExactlyInAnyOrder("METAIS_PESADOS");
     }
 
     @Test
@@ -217,9 +221,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         var diagnostico = metais(getOk(caso.caminho() + "/requisitos-calculo", caso.token()).path("calculos"));
         assertThat(diagnostico.path("situacaoDados").asText()).isEqualTo("SUFICIENTES");
         assertThat(diagnostico.path("requisitos")).noneMatch(r -> r.path("codigo").asText().startsWith("FONTE_"));
-        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).isEmpty();
+        assertThat(getOk(caso.caminho() + "/resultados", caso.token())).hasSize(1);
         assertThat(getOk(caso.caminho(), caso.token())).isEqualTo(salvo);
-        var snapshot = metais(concluir(caso).path("snapshots"));
+        var snapshot = metais(ultimoLote(caso).path("snapshots"));
         assertThat(snapshot.at("/resultado/rendimentoMateriaSecaKgHaAno").decimalValue()).isEqualByComparingTo("2550");
         var ficha = ficha();
         for (String campo : List.of("entradaMineralMgHaAno", "entradaManureMgHaAno", "retiradaColheitaMgHaAno",
@@ -290,11 +294,9 @@ class Issue59MetaisIntegrationTest extends IntegrationTestSupport {
         putOk(caso.caminho() + "/documento", caso.token(), Map.of("documento", caso.documento(), "versaoEsperada", atual.path("versao").asLong(),
                 "sessaoEdicao", UUID.randomUUID(), "chaveIdempotente", UUID.randomUUID()));
     }
-    private JsonNode concluir(Caso caso) throws Exception {
-        var atual = getOk(caso.caminho(), caso.token()); var revisao = getOk("/api/trabalho/revisoes/" + caso.revisaoId(), caso.token());
-        postOk(caso.caminho() + "/conclusao", caso.token(), Map.of("versaoEsperada", atual.path("versao").asLong(),
-                "revisaoVersaoEsperada", revisao.path("versao").asLong(), "chaveIdempotente", UUID.randomUUID()));
-        return getOk(caso.caminho() + "/resultados", caso.token()).get(0);
+    private JsonNode ultimoLote(Caso caso) throws Exception {
+        var lotes = getOk(caso.caminho() + "/resultados", caso.token());
+        return lotes.get(lotes.size() - 1);
     }
     private record Caso(String token, String revisaoId, String caminho, ObjectNode documento) { }
 }

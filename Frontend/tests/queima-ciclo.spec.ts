@@ -1,4 +1,4 @@
-import { abrirDetalheInsumo, abrirInventarioPelaFazenda, selecionarGrupoAmbiental } from "./percurso";
+import { mostrarPendencias, abrirDetalheInsumo, abrirInventarioPelaFazenda, selecionarGrupoAmbiental } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -70,6 +70,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   const lista = await (await request.get(`${backend}/api/trabalho/revisoes/${inventario.revisao.id}/ciclos`, { headers })).json();
   const caminho = `${backend}/api/trabalho/ciclos/${lista.ciclos[0].id}`;
   const antes = await (await request.get(caminho, { headers })).json();
+  const lotesAntes = await (await request.get(`${caminho}/resultados`, { headers })).json();
   const ajuda = page.getByRole("button", { name: "Ajuda sobre registro de queima", exact: true });
   await ajuda.focus(); await ajuda.press("Enter");
   await expect(page.getByRole("region", { name: "Ajuda: registro de queima", exact: true })).toContainText("uma única vez");
@@ -83,7 +84,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await expect(page.getByRole("region", { name: "Ajuda: fatores de referência da queima", exact: true })).toContainText("Os fatores são automáticos");
   await referencias.press("Escape");
   expect(await (await request.get(caminho, { headers })).json()).toEqual(antes);
-  expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual([]);
+  expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual(lotesAntes);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-formulario-${testInfo.project.name}.png`) });
   await page.screenshot({ path: testInfo.outputPath(`queima-tela-${testInfo.project.name}.png`), fullPage: true });
@@ -91,8 +92,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
   await expect(page.getByLabel("Massa seca disponível (kg/ha)", { exact: true })).toHaveValue("1000,00");
   await expect(page.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prévia da Revisão", exact: true })).toBeVisible();
   const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
   await expect(resultado).toContainText("36,80 kg CO");
@@ -108,8 +108,11 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
   const historico = await (await request.get(`${caminho}/resultados`, { headers })).json();
-  const documentoConcluido = await (await request.get(caminho, { headers })).json();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar descarte", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Restaurar Ciclo 1", exact: true })).toBeVisible();
+  const descartado = await (await request.get(caminho, { headers })).json();
   await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Somente leitura" })).toBeVisible();
   const consulta = page.getByRole("region", { name: "Resumo da queima", exact: true });
@@ -119,7 +122,7 @@ test("registra, retoma e consulta as espécies da queima sem duplicar o cadastro
   await consulta.getByRole("button", { name: "Fechar ajuda", exact: true }).click();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true }).getByRole("button", { name: /^Preencher / })).toHaveCount(0);
-  expect(await (await request.get(caminho, { headers })).json()).toEqual(documentoConcluido);
+  expect(await (await request.get(caminho, { headers })).json()).toEqual(descartado);
   expect(await (await request.get(`${caminho}/resultados`, { headers })).json()).toEqual(historico);
   expect(erros).toEqual([]);
 });
@@ -147,22 +150,15 @@ test("valida a área ocupada e combina queima em um Talhão com ausência em out
   await expect(norte.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
   await sul.getByLabel("Situação da queima", { exact: true }).selectOption("NAO_OCORREU");
   await expect(sul.getByLabel("Fonte dos dados da queima", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("área queimada");
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await expect(await mostrarPendencias(page)).toContainText("área queimada");
   await norte.getByLabel("Área efetivamente queimada (ha)", { exact: true }).fill("0,5");
   await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("0");
   await expect(norte.getByText(/Massa seca disponível.*maior que zero/)).toBeVisible();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("maior que zero");
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await expect(await mostrarPendencias(page)).toContainText("maior que zero");
   await norte.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-talhoes-${testInfo.project.name}.png`) });
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   const resultado = page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ });
   await expect(resultado).toContainText("36,80 kg CO");
   await expect(resultado).toContainText("1,00 kg NOx");
@@ -206,10 +202,7 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   await expect(referencia.locator("..").locator("p")).toBeVisible();
   await referencia.press("Space");
   await expect(referencia.locator("..").locator("p")).not.toBeVisible();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("massa seca");
-  await page.getByRole("button", { name: "Voltar ao preenchimento", exact: true }).click();
+  await expect(await mostrarPendencias(page)).toContainText("massa seca");
   await page.getByLabel("Massa seca disponível (kg/ha)", { exact: true }).fill("1000");
   await page.getByLabel("Categoria dos fatores de emissão", { exact: true }).selectOption("AGRICULTURAL_RESIDUES");
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
@@ -223,7 +216,6 @@ test("migra o registro anterior preservando a origem e pede os dados que faltam"
   expect(migrado.contextoAmbiental.tipoResiduoQueimado).toBeUndefined();
   await page.getByRole("region", { name: "Registro de queima", exact: true }).screenshot({ path: testInfo.outputPath(`queima-migrada-${testInfo.project.name}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByRole("article", { name: /^Queima de biomassa · Ciclo 1 · Atual$/ })).toContainText("36,80 kg CO");
 });

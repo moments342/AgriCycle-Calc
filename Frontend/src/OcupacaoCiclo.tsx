@@ -50,7 +50,7 @@ export function OcupacaoCiclo({ token, cicloId, documento, inventario, alterar }
           {Object.entries(tiposOcupacao).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </SelectAgricola></label>
         {outro && <p>Declarado no Ciclo {ciclo.numero}: {tiposOcupacao[outro.tipo]}.</p>}
-        {local && outro && local.tipo !== outro.tipo && <p>As declarações divergem. Confira os dois Ciclos antes de concluir.</p>}
+        {local && outro && local.tipo !== outro.tipo && <p>As declarações divergem. Confira a ocupação da área nos dois Ciclos.</p>}
       </section>;
     })}</div>
     {podeConferir && !!inativas.length && <details><summary>Declarações fora do período ou da área selecionada</summary><p>Confira se ainda precisa manter estas declarações.</p>

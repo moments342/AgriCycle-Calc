@@ -39,7 +39,7 @@ test("água de irrigação atualiza a lâmina anual e preserva o valor manual ao
   await abrir(page);
   await parametros();
   await expect(automatico).toContainText("20,00 mm/ano");
-  await page.getByRole("button", { name: "Revisão e conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
   const revisao = page.getByRole("region", { name: "Parâmetros ambientais na revisão" });
   await revisao.getByText("Ver dados e fontes de água, raízes e nitrogênio").click();
   await expect(revisao).toContainText("Irrigação anual: 20,00 mm/ano");

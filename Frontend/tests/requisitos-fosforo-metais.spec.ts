@@ -87,7 +87,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   }
   await expect(m.getByRole("button", { name: /Preencher Fonte/ })).toHaveCount(0);
   await expect(m.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
-  await expect(m.getByText("Resultado: ainda não calculado.", { exact: true })).toBeVisible();
+  await expect(m.getByText("Resultado: calculado e atual.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await consulta.screenshot({ path: info.outputPath("requisitos-fosforo-metais.png") });
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
@@ -96,8 +96,7 @@ for (const modo of ["sem Talhões", "com Talhões", "distribuída"] as const) te
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await expect(m.getByText("Requisitos de dados atendidos nesta consulta.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar consulta", exact: true }).click();
-  await page.getByRole("button", { name: "Concluir Ciclo", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar conclusão", exact: true }).click();
+  await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(page.getByText("0,41 kg P/ano", { exact: false }).first()).toBeVisible();
   expect(erros).toEqual([]);
 });

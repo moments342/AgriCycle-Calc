@@ -97,7 +97,7 @@ test("Administrador supervisiona dados e auditoria sem comandos agrícolas", { t
   await expect(nome).toHaveValue(antes.documento.nome);
   await expect(nome).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Cultura", exact: true })).toBeDisabled();
-  await botao(page, "Revisão e conclusão").click();
+  await botao(page, "Revisão do Ciclo").click();
   await expect(botao(page, "Concluir Ciclo")).toHaveCount(0);
   await botao(page, "Histórico do Projeto").click();
   await page.getByLabel("Buscar no histórico", { exact: true }).fill("consultado pelo Administrador");

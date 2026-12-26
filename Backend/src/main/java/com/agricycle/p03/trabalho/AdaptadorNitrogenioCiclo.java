@@ -137,7 +137,7 @@ class AdaptadorNitrogenioCiclo {
      */
     Plano planejar(DocumentoAgricola documento, InventariosService.Revisao revisao) {
         if (documento == null || revisao == null)
-            throw bloquear("Não foi possível localizar os dados do Ciclo e da Revisão para calcular nitrogênio. Reabra o Ciclo e confira os dados.");
+            throw bloquear("Não foi possível localizar os dados do Ciclo e da Revisão para calcular nitrogênio. Confira os dados do ciclo no inventário.");
         List<DocumentoAgricola.Pendencia> pendencias = documento.pendencias(revisao);
         if (!pendencias.isEmpty()) throw bloquear(pendencias.get(0).mensagem());
 
