@@ -5,6 +5,7 @@ import type {
   EntradaResponse,
   Fazenda,
   IndicadorPeriodo,
+  VisaoGeralAdmin,
   Talhao,
   Usuario,
 } from "./types";
@@ -53,11 +54,14 @@ export const api = {
       token,
       body: JSON.stringify({ senhaAtual, novaSenha }),
     }),
+  visaoGeralAdmin: (token: string) => request<VisaoGeralAdmin>("/api/admin/visao-geral", { token }),
   listarUsuarios: (token: string) => request<Usuario[]>("/api/admin/usuarios", { token }),
   criarUsuario: (token: string, input: { nome: string; email: string; senhaTemporaria: string; papel: string }) =>
     request<Usuario>("/api/admin/usuarios", { method: "POST", token, body: JSON.stringify(input) }),
-  atualizarUsuario: (token: string, id: string, input: { papel: string; status: string }) =>
+  atualizarUsuario: (token: string, id: string, input: Pick<Usuario, "papel" | "status"> & Partial<Pick<Usuario, "nome" | "email">>) =>
     request<Usuario>(`/api/admin/usuarios/${id}`, { method: "PUT", token, body: JSON.stringify(input) }),
+  redefinirSenhaTemporaria: (token: string, id: string, senhaTemporaria: string) =>
+    request<Usuario>(`/api/admin/usuarios/${id}/senha-temporaria`, { method: "POST", token, body: JSON.stringify({ senhaTemporaria }) }),
   listarCulturas: (token: string) => request<Cultura[]>("/api/culturas", { token }),
   listarFertilizantes: (token: string) => request<ComposicaoFertilizante[]>("/api/fertilizantes", { token }),
   listarFazendas: (token: string) => request<Fazenda[]>("/api/fazendas", { token }),

@@ -1,5 +1,6 @@
 package com.agricycle.p03.admin;
 
+import com.agricycle.p03.seguranca.UsuarioAutenticado;
 import com.agricycle.p03.usuarios.PapelUsuario;
 import com.agricycle.p03.usuarios.StatusUsuario;
 import jakarta.validation.Valid;
@@ -7,6 +8,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,24 +46,36 @@ public class AdminUsuarioController {
     }
 
     @PutMapping("/{id}")
-    public AdminUsuarioService.UsuarioResumo atualizar(@PathVariable UUID id, @Valid @RequestBody AtualizarUsuarioRequest request) {
-        return adminUsuarioService.atualizar(id, new AdminUsuarioService.AtualizarUsuarioCommand(request.papel(), request.status()));
+    public AdminUsuarioService.UsuarioResumo atualizar(@AuthenticationPrincipal UsuarioAutenticado administrador,
+            @PathVariable UUID id, @Valid @RequestBody AtualizarUsuarioRequest request) {
+        return adminUsuarioService.atualizar(administrador, id, new AdminUsuarioService.AtualizarUsuarioCommand(
+                request.papel(), request.status(), request.nome(), request.email()));
     }
 
     @PostMapping("/{id}/senha-temporaria")
-    public AdminUsuarioService.UsuarioResumo redefinirSenha(@PathVariable UUID id, @Valid @RequestBody SenhaTemporariaRequest request) {
-        return adminUsuarioService.redefinirSenha(id, request.senhaTemporaria());
+    public AdminUsuarioService.UsuarioResumo redefinirSenha(@AuthenticationPrincipal UsuarioAutenticado administrador,
+            @PathVariable UUID id, @Valid @RequestBody SenhaTemporariaRequest request) {
+        return adminUsuarioService.redefinirSenha(administrador, id, request.senhaTemporaria());
     }
 
     public record CriarUsuarioRequest(
-            @NotBlank String nome,
-            @Email @NotBlank String email,
+            @NotBlank @Size(max = 160) String nome,
+            @Email @NotBlank @Size(max = 180) String email,
             @NotBlank @Size(min = 8) String senhaTemporaria,
             @NotNull PapelUsuario papel
     ) {
     }
 
-    public record AtualizarUsuarioRequest(@NotNull PapelUsuario papel, @NotNull StatusUsuario status) {
+    public record AtualizarUsuarioRequest(
+            @NotNull PapelUsuario papel,
+            @NotNull StatusUsuario status,
+            @Size(min = 1, max = 160) String nome,
+            @Email @Size(min = 1, max = 180) String email
+    ) {
+        public AtualizarUsuarioRequest {
+            if (nome != null) nome = nome.strip();
+            if (email != null) email = email.strip();
+        }
     }
 
     public record SenhaTemporariaRequest(@NotBlank @Size(min = 8) String senhaTemporaria) {

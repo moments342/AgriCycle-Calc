@@ -14,6 +14,24 @@ import type { EntradaResiduosSolidosRequest } from "./residuosSolidosIntake";
 
 export type PapelUsuario = "ADMINISTRADOR" | "USUARIO";
 export type StatusUsuario = "ATIVO" | "INATIVO";
+
+export type ProjetoEquipe = {
+  id: string;
+  nome: string;
+  responsavelId: string;
+  responsavelNome: string;
+  responsavelEmail: string;
+  arquivado: boolean;
+  bloqueadoParaEdicao: boolean;
+  fazendas: number;
+  emAndamento: number;
+  finalizados: number;
+  semRevisao: number;
+  semCiclosAtivos: number;
+  atualizadoEm: string;
+};
+export type VisaoGeralAdmin = { assistentesAtivos: number; projetos: ProjetoEquipe[] };
+
 export type TipoCalculoEmissao = "AMONIA_BR" | "CARBON_UPTAKE" | "CO2_FOSSIL" | "BIOMASSA_QUEIMADA" | "FOSFORO_AGUA" | "LUC_BRLUC" | "METAIS_PESADOS" | "N2O_AR" | "NITRATE_LEACHING" | "NO2" | "OPERACOES_AGRICOLAS" | "PESTICIDAS_PESTLCI" | "RESIDUOS_SOLIDOS";
 export type TipoResultadoEmissao = Exclude<TipoCalculoEmissao, "RESIDUOS_SOLIDOS">;
 

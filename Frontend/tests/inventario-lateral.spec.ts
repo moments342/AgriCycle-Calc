@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirInventarioDaEquipe, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { abrirContextoInventario, executarAcaoInventario } from "./percurso";
@@ -84,7 +84,12 @@ test("lista os Ciclos reais e preserva a edição ao navegar pelo Inventário", 
 
 test("o Administrador consulta a navegação sem receber ações de edição", async ({ page, request }) => {
   const nome = `Consulta ${randomUUID().slice(0, 8)}`;
-  await preparar(request, true, nome); await entrar(page, "admin@agricycle.local", "AdminP03!", nome);
+  const f = await preparar(request, true, nome);
+  await page.goto("/");
+  await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
+  await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await abrirInventarioDaEquipe(page, f.email, nome);
   await expect(page.getByRole("button", { name: "Iniciar Ciclo", exact: true })).toHaveCount(0);
   const menu = page.locator(".mt-inventory-actions-menu > summary");
   if (await menu.isVisible()) await menu.click();

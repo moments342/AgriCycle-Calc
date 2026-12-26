@@ -1,4 +1,4 @@
-import { snapshotDoUltimoLote, abrirInventarioPelaFazenda } from "./percurso";
+import { snapshotDoUltimoLote, abrirInventarioDaEquipe, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -37,12 +37,13 @@ async function preparar(request: APIRequestContext, territorial = false) {
   const r = await request.put(`${backend}/api/trabalho/ciclos/${ciclo.id}/documento`, { headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: 1, chaveIdempotente: randomUUID() } }); expect(r.ok(), await r.text()).toBeTruthy();
   const ler = async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json();
   const resultados = async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}/resultados`, { headers })).json();
-  return { token, admin: admin.token, headers, inventario, ciclo, ler, resultados, post, documento, fazenda };
+  return { email, token, admin: admin.token, headers, inventario, ciclo, ler, resultados, post, documento, fazenda };
 }
 async function entrar(page: Page, token: string) { await page.addInitScript(t => localStorage.setItem("agricycle-p03-token", t), token); await page.goto("/"); }
-async function abrir(page: Page, consulta = false, nome = "Safra 66") {
-  await abrirInventarioPelaFazenda(page, `${nome}`);
-  await page.getByRole("button", { name: `${consulta ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
+async function abrir(page: Page, nome: string, emailResponsavel?: string) {
+  if (emailResponsavel) await abrirInventarioDaEquipe(page, emailResponsavel, nome);
+  else await abrirInventarioPelaFazenda(page, nome);
+  await page.getByRole("button", { name: `${emailResponsavel ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
 }
 async function conferirAjuda(page: Page, nome: string) {
   const ajuda = page.getByRole("button", { name: `Ajuda sobre ${nome}`, exact: true });
@@ -53,7 +54,7 @@ async function conferirAjuda(page: Page, nome: string) {
 }
 
 test("Administrador consulta ajuda específica de erosão e análises sem liberar escrita", async ({ request, page }, info) => {
-  const f = await preparar(request); await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
+  const f = await preparar(request); await entrar(page, f.admin); await abrir(page, f.inventario.nome, f.email);
   const antes = await f.ler(), resultados = await f.resultados();
   await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   await selecionarParametroAmbiental(page, "kErodibilidade"); await conferirAjuda(page, "K de erodibilidade");
@@ -77,10 +78,30 @@ test("consulta preserva módulos congelados fora do percurso e protege a queima"
     operacoes: { modo: "DETALHADO", modoAlocacao: "AVANCADA", operacoes: [{ id: randomUUID(), nomeOperacao: "Preparo", equipamento: "Trator", tier: "TIER_2", consumo: medida("10", "L/ha"), fracaoBiodiesel: "0", alvoAlocacao: "Milho", anosOperacao: "1" }], alocacao: { anosSistema: "1", culturas: [{ id: randomUUID(), nomeCultura: "Milho", fracaoArea: "1", tratamento: "NEUTRAL", diasInformados: "90", personalizacao: { ativo: true, campos: ["diasInformados"], camposConvertidos: ["diasInformados", "diasPadrao"] } }] } },
     queima: { modo: "CONSOLIDADA", recortes: [], consolidada: { id: randomUUID(), declaracao: "NAO_OCORREU", areaQueimadaHa: medida("1", "ha") } },
     residuosSolidos: [{ id: randomUUID(), tipoResiduo: "Palha", natureza: "APLICADO_AO_SOLO", quantidade: medida("2", "kg/ha"), destino: "Solo", observacao: "Registro salvo", versaoReferencia: "workbook-residuos-manual-v1" }] };
-  const salvo = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(salvo.ok(), await salvo.text()).toBeTruthy();
-  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
+  const url = `${backend}/api/trabalho/ciclos/${f.ciclo.id}`;
+  const salvar = (dados: object) => request.put(`${url}/documento`, {
+    headers: f.headers, data: { documento: dados, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() },
+  });
+  const bloqueado = await salvar(documento);
+  expect(bloqueado.status()).toBe(400);
+  expect((await bloqueado.json()).message).toBe("O cadastro de operações agrícolas está desativado.");
+  const { operacoes, ...permitido } = documento;
+  const salvo = await salvar(permitido);
+  expect(salvo.ok(), await salvo.text()).toBeTruthy();
+  // O sistema não cria mais operações. Simule apenas esse campo histórico na consulta.
+  let consultouLegado = false;
+  await page.route(url, async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    const ciclo = await response.json();
+    consultouLegado = true;
+    await route.fulfill({ response, json: { ...ciclo, documento: { ...ciclo.documento, operacoes } } });
+  });
+  await entrar(page, f.admin); await abrir(page, f.inventario.nome, f.email);
   const antes = await f.ler(), resultados = await f.resultados();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
+  expect(consultouLegado).toBe(true);
   const manejo = page.getByRole("navigation", { name: "Manejo do Ciclo", exact: true });
   await expect(manejo.getByRole("button", { name: "Operações e combustíveis", exact: true })).toHaveCount(0);
   await expect(manejo.getByRole("button", { name: "Resíduos sólidos", exact: true })).toHaveCount(0);
@@ -103,22 +124,22 @@ test("consulta apresenta ajustes do Ciclo e aplicação como dados informados le
   const documento = { ...atual.documento, contextoAmbiental: { ...atual.documento.contextoAmbiental, fracaoMateriaSecaManual: medida("50", "%"), personalizacaoProducao: { ativo: true, campos: ["fracaoMateriaSecaManual"], camposConvertidos: ["fracaoMateriaSecaManual", "fracaoCarbonoMateriaSeca"] } },
     etapas: atual.documento.etapas.map((e: { entradas: unknown[] }) => ({ ...e, entradas: [...e.entradas, { id: randomUUID(), produto: "Vinhaça", tipo: "VINHACA", declaracao: "INFORMADO", quantidade: medida("10", "m3/ha"), vinhaca: { origemTeorN: "MANUAL", nitrogenioTotalKgNM3: "0.6", personalizacao: { ativo: true, campos: ["nitrogenioTotalKgNM3"], camposConvertidos: ["nitrogenioTotalKgNM3"] } } }] })) };
   const r = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento, sessaoEdicao: randomUUID(), versaoEsperada: atual.versao, chaveIdempotente: randomUUID() } }); expect(r.ok(), await r.text()).toBeTruthy();
-  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome);
+  await entrar(page, f.admin); await abrir(page, f.inventario.nome, f.email);
   const antes = await f.ler(), historico = await f.resultados(); await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   const consulta = page.getByRole("region", { name: "Cálculos deste Ciclo", exact: true });
   const carbono = consulta.locator('[data-calculo="CARBON_UPTAKE"]'), amonia = consulta.locator('[data-calculo="AMONIA"]');
   for (const calculo of [carbono, amonia]) await calculo.locator("summary").filter({ hasText: "Dados disponíveis e condições" }).click();
   const informadoCarbono = carbono.locator("section").filter({ has: page.getByRole("heading", { name: "Dados informados", exact: true }) });
   const informadoAmonia = amonia.locator("section").filter({ has: page.getByRole("heading", { name: "Dados informados", exact: true }) });
-  await expect(informadoCarbono).toContainText("Ajuste do Ciclo: 0.5");
-  await expect(informadoAmonia).toContainText("Ajuste da aplicação: 0.6");
+  await expect(informadoCarbono).toContainText("Ajuste do Ciclo: 0,50");
+  await expect(informadoAmonia).toContainText("Ajuste da aplicação: 0,60");
   await expect(consulta).not.toContainText("AJUSTE_CICLO"); await expect(consulta).not.toContainText("AJUSTE_APLICACAO");
   expect(await f.ler()).toEqual(antes); expect(await f.resultados()).toEqual(historico);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy(); await page.screenshot({ path: info.outputPath("origens-legiveis.png"), fullPage: true });
 });
 
 test("ajudas úteis e referências expansíveis são consultadas sem mutação", async ({ request, page }, info) => {
-  const f = await preparar(request); await entrar(page, f.token); await abrir(page, false, f.inventario.nome);
+  const f = await preparar(request); await entrar(page, f.token); await abrir(page, f.inventario.nome);
   const antes = await f.ler(), historico = await f.resultados();
   await expect(page.getByRole("button", { name: "Ajuda sobre percurso do Ciclo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Perfil produtivo", exact: true }).click();
@@ -221,7 +242,7 @@ test("pendência distribuída de pH herdado abre o ajuste da Revisão sem ativar
   Object.assign(etapa, { recortes: doc.talhaoIds.map((talhaoId: string) => ({ talhaoId, declaracao: "INFORMADO", entradas: entradas.map((e: object) => ({ ...e, id: randomUUID() })) })) });
   const save = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, { headers: f.headers, data: { documento: doc, sessaoEdicao: randomUUID(), versaoEsperada: 2, chaveIdempotente: randomUUID() } }); expect(save.ok(), await save.text()).toBeTruthy();
   const ajuste = await request.put(`${backend}/api/trabalho/revisoes/${f.inventario.revisao.id}/personalizacao`, { headers: f.headers, data: { schemaVersao: 2, solo: { ph: "", personalizacao: controle(["ph"]) }, solosTalhoes: doc.talhaoIds.map((talhaoId: string) => ({ talhaoId, solo: { ph: "6.7", personalizacao: controle(["ph"], false) } })), versaoEsperada: 4, chaveIdempotente: randomUUID() } }); expect(ajuste.ok(), await ajuste.text()).toBeTruthy();
-  await entrar(page, f.token); await abrir(page, false, f.inventario.nome); const antes = await f.ler(), historico = await f.resultados();
+  await entrar(page, f.token); await abrir(page, f.inventario.nome); const antes = await f.ler(), historico = await f.resultados();
   await page.getByRole("button", { name: "Cálculos deste Ciclo", exact: true }).click();
   await page.getByRole("article", { name: "Amônia", exact: true }).getByRole("button", { name: "Preencher pH do solo", exact: true }).first().click();
   const revisao = page.getByRole("region", { name: "Fatores da Revisão", exact: true }); await expect(revisao.getByLabel("pH do solo", { exact: true })).toBeFocused(); await expect(revisao.getByLabel("pH do solo", { exact: true })).toHaveAttribute("aria-invalid", "true");
@@ -237,7 +258,7 @@ test("erosão sem referência em consulta mantém necessário vazio bloqueado e 
     for (const item of Array.isArray(body) ? body : [body]) { if (item.id === f.inventario.id && item.revisao) delete item.revisao.contexto.fatoresRegionais.erodibilityFactor; if (item.id === f.inventario.revisao.id && item.contexto) delete item.contexto.fatoresRegionais.erodibilityFactor; }
     await route.fulfill({ response, json: body });
   });
-  await entrar(page, f.admin); await abrir(page, true, f.inventario.nome); const antes = await f.ler(), historico = await f.resultados(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
+  await entrar(page, f.admin); await abrir(page, f.inventario.nome, f.email); const antes = await f.ler(), historico = await f.resultados(); await page.getByRole("button", { name: "Parâmetros ambientais", exact: true }).click(); await selecionarGrupoAmbiental(page, "Erosão e fósforo");
   const campo = page.getByLabel("K de erodibilidade (t h/MJ/mm)", { exact: true }); await expect(campo).toHaveValue(""); await expect(campo).toBeDisabled(); await expect(campo).toHaveAttribute("aria-invalid", "true"); await conferirAjuda(page, "K de erodibilidade");
   expect((await f.ler()).documento).toEqual(antes.documento); expect((await f.ler()).versao).toBe(antes.versao); expect(await f.resultados()).toEqual(historico); await page.screenshot({ path: info.outputPath("necessario-readonly.png"), fullPage: true });
 });

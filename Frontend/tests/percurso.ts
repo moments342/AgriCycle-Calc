@@ -25,6 +25,15 @@ export function snapshotDoUltimoLote(lotes: Lote[], motor: string) {
   return snapshot;
 }
 
+/** Cada cenário cria um responsável próprio com um Projeto e uma Fazenda. */
+export async function abrirInventarioDaEquipe(page: Page, email: string, nome: string, destino: "Ciclos produtivos" | "Visão geral" = "Ciclos produtivos") {
+  await page.getByLabel("Buscar projeto", { exact: true }).fill(email);
+  await page.getByRole("row").filter({ hasText: email }).getByRole("button", { name: /^Abrir projeto / }).click();
+  await page.getByRole("button", { name: /^Abrir Fazenda / }).click();
+  await page.getByRole("button", { name: `Abrir inventário ${nome}`, exact: true }).click();
+  if (destino === "Ciclos produtivos") await page.getByRole("button", { name: destino, exact: true }).click();
+}
+
 /** Os fluxos de preenchimento entram em Ciclos produtivos após abrir o painel inicial. */
 export async function abrirInventarioPelaFazenda(page: Page, nome: string, destino: "Ciclos produtivos" | "Visão geral" = "Ciclos produtivos") {
   const inicio = () => page.getByRole("navigation", { name: "Navegação principal", exact: true }).getByRole("button", { name: "Meus projetos", exact: true }).click();

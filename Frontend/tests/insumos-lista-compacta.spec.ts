@@ -149,7 +149,7 @@ test("Administrador abre aplicações, complementos e ajuda sem escrever", async
   const antes = await f.ler(), escritas: string[] = [];
   page.on('request', r => { if (/\/api\/trabalho\//.test(r.url()) && ['PUT','POST','PATCH','DELETE'].includes(r.method())) escritas.push(r.method() + ' ' + new URL(r.url()).pathname); });
   await page.addInitScript(t => localStorage.setItem('agricycle-p03-token', t), f.admin);
-  await page.goto('/'); await abrir(page, nome, true);
+  await page.goto('/'); await abrir(page, nome, f.email);
   await page.getByRole('button', { name: '1. Correção do solo', exact: true }).click();
   await cabecalho(entrada(page, 1)).focus(); await page.keyboard.press('Enter');
   await abrirDetalheInsumo(entrada(page, 1), 'Teores de metais');

@@ -37,7 +37,7 @@ public class AdminSeed implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         String normalizado = Usuario.normalizarEmail(email);
-        if (!usuarioRepository.existsByEmail(normalizado)) {
+        if (!usuarioRepository.existsByPapel(PapelUsuario.ADMINISTRADOR) && !usuarioRepository.existsByEmail(normalizado)) {
             usuarioRepository.save(new Usuario(nome, normalizado, passwordEncoder.encode(senha), PapelUsuario.ADMINISTRADOR, false));
         }
     }

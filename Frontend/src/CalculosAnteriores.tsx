@@ -54,7 +54,7 @@ export function CalculosAnteriores({ token, administrador, guardarSaida, onVolta
   const filtrados = itens.filter(i => (!tipo || i.tipoCalculo === tipo) && (!situacao || i.estado === situacao) &&
     normalizarBusca([i.fazendaNome, i.talhaoNome || "Sem Talhão", i.dataReferencia, dataCivil(i.dataReferencia), tiposAnteriores[i.tipoCalculo], i.id].join(" ")).includes(termo));
   return <section className="ca-workspace" aria-label="Consulta de cálculos anteriores">
-    <div className="ca-toolbar">{id && <button className="mt-text" onClick={() => selecionar("")}>Voltar à lista</button>}<button className="mt-text" onClick={onVoltar}>Voltar a Meus projetos</button></div>
+    <div className="ca-toolbar">{id && <button className="mt-text" onClick={() => selecionar("")}>Voltar à lista</button>}<button className="mt-text" onClick={onVoltar}>{administrador ? "Voltar à visão geral" : "Voltar a Meus projetos"}</button></div>
     <p className="ca-origin">Aqui ficam os cálculos avulsos de cadastros anteriores. Seus resultados ficam fora dos totais dos Inventários.</p>
     {emExecucao && <p role="status">Salvando a execução. Aguarde a confirmação antes de sair.</p>}
     {carregando && <p role="status">Carregando {id ? "registro selecionado" : "cálculos anteriores"}…</p>}
@@ -64,7 +64,7 @@ export function CalculosAnteriores({ token, administrador, guardarSaida, onVolta
         <label>Tipo de registro<select value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Todos os tipos</option>{Object.entries(tiposAnteriores).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Situação<select value={situacao} onChange={e => setSituacao(e.target.value)}><option value="">Todas as situações</option>{Object.entries(situacoesAnteriores).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
       <p role="status">{filtrados.length} {filtrados.length === 1 ? "registro encontrado" : "registros encontrados"}</p>
-      {!filtrados.length && <div className="mt-empty"><h2>{itens.length ? "Nenhum registro corresponde à busca" : "Nenhum cálculo anterior"}</h2><p>{itens.length ? "Ajuste a busca ou os filtros." : "Para consultar Inventários, abra uma Fazenda em Meus projetos."}</p></div>}
+      {!filtrados.length && <div className="mt-empty"><h2>{itens.length ? "Nenhum registro corresponde à busca" : "Nenhum cálculo anterior"}</h2><p>{itens.length ? "Ajuste a busca ou os filtros." : administrador ? "Para consultar Inventários, abra um projeto da equipe na visão geral." : "Para consultar Inventários, abra uma Fazenda em Meus projetos."}</p></div>}
       <div className="ca-registers">{filtrados.map(i => <article key={i.id}><div><h2>{i.fazendaNome}</h2><p>{i.talhaoNome || "Sem Talhão"}</p><small>{i.origemIdentificacao}</small></div><div><strong>{tiposAnteriores[i.tipoCalculo] || i.tipoCalculo}</strong><p>{dataCivil(i.dataReferencia)}</p></div><div><strong>{situacoesAnteriores[i.estado] || i.estado}</strong><small>{i.status === "ARQUIVADO" ? "Arquivado · somente consulta" : i.podeExecutar ? "Permite nova execução" : "Somente consulta"}</small></div><button aria-label={`Consultar ${i.fazendaNome}`} onClick={() => selecionar(i.id)}>Consultar</button></article>)}</div>
     </>}
     {dados && !carregando && !erro && <>

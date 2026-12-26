@@ -66,7 +66,7 @@ for (const distribuida of [false, true]) test(`[fluxo] revisão ${distribuida ? 
 test('[consulta] revisão abre detalhes e preserva o documento sem ações de edição', async ({ page, request }) => {
   const f = await prepararRevisao(request, true), antes = await f.ler();
   await page.addInitScript(t => localStorage.setItem('agricycle-p03-token', t), f.admin);
-  await page.goto('/'); await abrir(page, f.nome, true); await revisar(page);
+  await page.goto('/'); await abrir(page, f.nome, f.email); await revisar(page);
   const resumo = page.getByRole('region', { name: 'Dados deste Ciclo', exact: true });
   await expect(resumo.locator('[data-revisao-editar]')).toHaveCount(0);
   await resumo.getByText('Composição e fontes da aplicação', { exact: true }).first().click();

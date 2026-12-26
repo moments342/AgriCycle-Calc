@@ -48,7 +48,15 @@ function secaoDeRetomada(valor: string) {
   return secoes[valor] || "Seção preservada";
 }
 
-const tituloAcao = (acao: string) => acoes[acao] || acao.replace(/_/g, " ").toLocaleLowerCase("pt-BR") || "Evento registrado";
+function cicloConcluido({ acao, dados }: EventoAuditoria) {
+  return acao === "CONCLUIR_CICLO" || (acao === "ATUALIZAR_SITUACAO_CICLO"
+    && dados.estadoPosterior === "CONCLUIDO" && dados.estadoAnterior !== "CONCLUIDO");
+}
+
+function tituloAcao(evento: EventoAuditoria) {
+  const acao = cicloConcluido(evento) ? "CONCLUIR_CICLO" : evento.acao;
+  return acoes[acao] || acao.replace(/_/g, " ").toLocaleLowerCase("pt-BR") || "Evento registrado";
+}
 
 function inicioDoGrupo(evento: EventoAuditoria) {
   const { quantidadeVersoes, primeiroInstante } = evento.dados;
@@ -60,8 +68,25 @@ function nomeDoEvento(evento: EventoAuditoria) {
   return String(objeto(dados.ultimoValor).nome || objeto(dados.documento).nome || objeto(dados.depois).nome || dados.nome || "");
 }
 
-export function Auditoria({ token, projetoId }: { token: string; projetoId: string }) {
+const atividades = {
+  todas: { nome: "Todas as atividades", ajuda: "Veja quem alterou ou consultou os dados do Projeto e quem baixou arquivos." },
+  alteracoes: { nome: "Alterações", ajuda: "Inclui edições, Ciclos concluídos e Revisões finalizadas." },
+  consultas: { nome: "Consultas", ajuda: "Acessos e downloads do Administrador." },
+  conclusoes: { nome: "Conclusões", ajuda: "Ciclos concluídos e Revisões finalizadas." },
+};
+type Atividade = keyof typeof atividades;
+
+function correspondeAtividade(evento: EventoAuditoria, atividade: Atividade) {
+  if (atividade === "todas") return true;
+  const { acao } = evento;
+  if (atividade === "conclusoes") return cicloConcluido(evento) || acao === "FINALIZAR_REVISAO";
+  const consulta = acao.startsWith("CONSULTAR_") || acao.startsWith("BAIXAR_");
+  return atividade === "consultas" ? consulta : !consulta;
+}
+
+export function Auditoria({ token, projetoId, administrador = false }: { token: string; projetoId: string; administrador?: boolean }) {
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
+  const [atividade, setAtividade] = useState<Atividade>(administrador ? "alteracoes" : "todas");
   const [individuais, setIndividuais] = useState(false);
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -70,29 +95,41 @@ export function Auditoria({ token, projetoId }: { token: string; projetoId: stri
   useEffect(() => {
     let ativo = true;
     setCarregando(true); setErro(""); setEventos([]);
-    trabalhoApi.auditoria(token, projetoId, !individuais).then(lista => { if (ativo) setEventos(lista.reverse()); })
-      .catch(e => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar o histórico. Tente novamente."); })
-      .finally(() => { if (ativo) setCarregando(false); });
+    // Cada leitura administrativa gera um evento. Evite a leitura da montagem descartada pelo StrictMode.
+    queueMicrotask(() => {
+      if (!ativo) return;
+      trabalhoApi.auditoria(token, projetoId, !individuais).then(lista => { if (ativo) setEventos([...lista].reverse()); })
+        .catch(e => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar o histórico. Tente novamente."); })
+        .finally(() => { if (ativo) setCarregando(false); });
+    });
     return () => { ativo = false; };
   }, [token, projetoId, individuais, tentativa]);
   const filtro = normalizarBusca(busca);
-  const encontrados = filtro ? eventos.filter(e => {
+  const mostraSalvamentos = atividade === "todas" || atividade === "alteracoes";
+  const encontrados = eventos.filter(e => {
+    if (!correspondeAtividade(e, atividade)) return false;
+    if (!filtro) return true;
     const inicio = inicioDoGrupo(e);
-    return normalizarBusca([tituloAcao(e.acao), e.atorNome, nomeDoEvento(e), e.agregadoId, instanteUtc(e.instante), inicio && instanteUtc(inicio)].join(" ")).includes(filtro);
-  }) : eventos;
+    return normalizarBusca([tituloAcao(e), e.atorNome, nomeDoEvento(e), e.agregadoId, instanteUtc(e.instante), inicio && instanteUtc(inicio)].join(" ")).includes(filtro);
+  });
   return <section className="mt-audit" aria-label="Eventos do Projeto" aria-busy={carregando}>
-    <p>Consulte quem alterou ou acessou os dados deste Projeto. Os horários são apresentados em UTC. As versões de cada salvamento permanecem preservadas.</p>
+    <p id="mt-audit-help">{atividades[atividade].ajuda}</p>
     <div className="mt-audit-toolbar">
+      <label>Tipo de atividade
+        <select aria-label="Tipo de atividade" aria-describedby="mt-audit-help" value={atividade} onChange={e => setAtividade(e.target.value as Atividade)}>
+          {Object.entries(atividades).map(([valor, tipo]) => <option key={valor} value={valor}>{tipo.nome}</option>)}
+        </select>
+      </label>
       <label className="mt-search">Buscar no histórico<input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ação, pessoa, nome ou data" /></label>
-      <label className="mt-audit-toggle"><input type="checkbox" checked={individuais} onChange={e => setIndividuais(e.target.checked)} />Mostrar cada salvamento</label>
+      {mostraSalvamentos && <label className="mt-audit-toggle"><input type="checkbox" checked={individuais} onChange={e => setIndividuais(e.target.checked)} />Mostrar cada salvamento</label>}
       <button onClick={() => setTentativa(v => v + 1)} disabled={carregando}>Atualizar histórico</button>
     </div>
     {carregando && <p role="status">Carregando histórico…</p>}
     {erro && <div className="mt-error" role="alert"><p>{erro}</p><button onClick={() => setTentativa(v => v + 1)}>Tentar novamente</button></div>}
     {!carregando && !erro && <>
-      <p role="status">{encontrados.length} {encontrados.length === 1 ? "evento apresentado" : "eventos apresentados"}{individuais ? ", com cada salvamento." : ", com salvamentos consecutivos da mesma sessão agrupados."}</p>
-      {!encontrados.length && <p>{eventos.length ? "Nenhum evento encontrado para essa busca." : "Ainda não há eventos registrados neste Projeto."}</p>}
-      <ol className="mt-audit-list">{encontrados.map(evento => <li key={evento.id}><Evento evento={evento} /></li>)}</ol>
+      <p role="status">{encontrados.length} {encontrados.length === 1 ? "evento" : "eventos"}{mostraSalvamentos && (individuais ? " · Salvamentos individuais" : " · Salvamentos agrupados por sessão")} · Horários em UTC</p>
+      {encontrados.length ? <ol className="mt-audit-list">{encontrados.map(evento => <li key={evento.id}><Evento evento={evento} /></li>)}</ol>
+        : <p>{!eventos.length ? "Ainda não há eventos registrados neste Projeto." : filtro ? "Nenhum evento encontrado para essa busca." : "Nenhum evento deste tipo. Selecione Todas as atividades para ver o histórico completo."}</p>}
     </>}
   </section>;
 }
@@ -109,7 +146,7 @@ function Evento({ evento }: { evento: EventoAuditoria }) {
         : { primeiroValor: dados.primeiroValor, ultimoValor: dados.ultimoValor }) }
     : dados;
   return <article className="mt-audit-event">
-    <div className="mt-audit-heading"><h2>{tituloAcao(evento.acao)}</h2>
+    <div className="mt-audit-heading"><h2>{tituloAcao(evento)}</h2>
       <span>{inicio && <><time dateTime={inicio}>{instanteUtc(inicio)}</time> a </>}<time dateTime={evento.instante}>{instanteUtc(evento.instante)}</time></span>
     </div>
     {nome && <p className="mt-audit-name">{nome}</p>}

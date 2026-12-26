@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirInventarioDaEquipe, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir } from "node:fs/promises";
@@ -17,7 +17,7 @@ test("Administrador consulta resultados e Revisões, baixa entregas e deixa audi
   await page.getByLabel("E-mail", { exact: true }).fill("admin@agricycle.local");
   await page.getByLabel("Senha", { exact: true }).fill("AdminP03!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await abrirInventarioPelaFazenda(page, `${nome}`);
+  await abrirInventarioDaEquipe(page, f.email, nome, "Visão geral");
   await executarAcaoInventario(page, "Histórico de Revisões");
   await page.getByRole("button", { name: "Consultar Revisão 1", exact: true }).click();
   await page.getByRole("button", { name: "Resultados", exact: true }).click();
@@ -35,6 +35,7 @@ test("Administrador consulta resultados e Revisões, baixa entregas e deixa audi
   await page.screenshot({ path: info.outputPath("entregas-administrador.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Histórico do Projeto", exact: true }).click();
+  await page.getByLabel("Tipo de atividade", { exact: true }).selectOption("consultas");
   await page.getByLabel("Buscar no histórico", { exact: true }).fill("Arquivo baixado");
   await expect(page.locator(".mt-audit-event")).toHaveCount(2);
   const eventos = await get(request, `/api/trabalho/projetos/${f.inventario.projetoId}/auditoria`, f.token);

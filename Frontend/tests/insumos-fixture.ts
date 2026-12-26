@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { TipoEtapaDisponivel } from "../src/ciclosApi";
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirInventarioDaEquipe, abrirInventarioPelaFazenda } from "./percurso";
 
 export const backend = "http://127.0.0.1:18081";
 export const etapas: [TipoEtapaDisponivel, string][] = [
@@ -36,8 +36,9 @@ export async function preparar(request: APIRequestContext, distribuida: boolean,
   return { email, nomeProjeto, token, admin: admin.token, inventario, ciclo, headers, ler: async () => (await request.get(`${backend}/api/trabalho/ciclos/${ciclo.id}`, { headers })).json() };
 }
 
-export async function abrir(page: Page, nome = "Safra dos insumos", consulta = false) {
-  await abrirInventarioPelaFazenda(page, nome);
-  await page.getByRole("button", { name: `${consulta ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
+export async function abrir(page: Page, nome = "Safra dos insumos", emailResponsavel?: string) {
+  if (emailResponsavel) await abrirInventarioDaEquipe(page, emailResponsavel, nome);
+  else await abrirInventarioPelaFazenda(page, nome);
+  await page.getByRole("button", { name: `${emailResponsavel ? "Consultar Ciclo" : "Retomar preenchimento do Ciclo"} 1`, exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
 }

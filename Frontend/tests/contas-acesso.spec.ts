@@ -39,10 +39,10 @@ test("edita perfil, desativa e reativa preservando a conta e a senha", async ({ 
   }
   await abrir(page, token); await page.getByLabel("Buscar contas", { exact: true }).fill(f.email);
   const linha = page.locator(`[data-conta-id="${f.conta.id}"]`);
-  const editar = linha.getByRole("button", { name: `Editar acesso de ${f.conta.nome}`, exact: true });
+  const editar = linha.getByRole("button", { name: `Editar acesso de ${f.conta.nome}, ${f.email}`, exact: true });
   await editar.click();
   let dialogo = page.getByRole("dialog", { name: "Editar acesso", exact: true });
-  await expect(dialogo.getByLabel("Perfil de acesso", { exact: true })).toBeFocused();
+  await expect(dialogo.getByLabel("Nome completo", { exact: true })).toBeFocused();
   await expect(dialogo.getByRole("button", { name: "Salvar alterações", exact: true })).toBeDisabled();
   await dialogo.getByLabel("Perfil de acesso", { exact: true }).selectOption("ADMINISTRADOR");
   await expect(dialogo).toContainText("somente leitura");
@@ -79,17 +79,19 @@ test("protege a própria conta e mantém alterações em caso de falha", async (
   const token = await admin(request), f = await assistenteAtivo(request, token);
   await abrir(page, token);
   await page.getByLabel("Buscar contas", { exact: true }).fill("admin@agricycle.local");
-  await page.getByRole("button", { name: "Editar acesso de Administrador AgriCycle", exact: true }).click();
-  let dialogo = page.getByRole("dialog", { name: "Editar acesso", exact: true });
+  const proprioAcesso = page.getByRole("button", { name: "Ver meu acesso", exact: true });
+  await proprioAcesso.click();
+  let dialogo = page.getByRole("dialog", { name: "Meu acesso", exact: true });
   await expect(dialogo).toContainText("Esta é sua própria conta");
-  await expect(dialogo.getByLabel("Perfil de acesso", { exact: true })).toBeDisabled();
-  await expect(dialogo.getByLabel("Situação da conta", { exact: true })).toBeDisabled();
+  await expect(dialogo.locator("input, select")).toHaveCount(0);
+  await expect(dialogo.getByRole("button", { name: "Redefinir senha", exact: true })).toHaveCount(0);
   await expect(dialogo.getByRole("button", { name: "Salvar alterações", exact: true })).toHaveCount(0);
   await dialogo.getByRole("button", { name: "Voltar às contas", exact: true }).click();
+  await expect(proprioAcesso).toBeFocused();
 
   await page.getByLabel("Buscar contas", { exact: true }).fill(f.email);
   await filtros(page); await page.getByLabel("Perfil", { exact: true }).selectOption("USUARIO");
-  await page.getByRole("button", { name: `Editar acesso de ${f.conta.nome}`, exact: true }).click();
+  await page.getByRole("button", { name: `Editar acesso de ${f.conta.nome}, ${f.email}`, exact: true }).click();
   dialogo = page.getByRole("dialog", { name: "Editar acesso", exact: true });
   await dialogo.getByLabel("Perfil de acesso", { exact: true }).selectOption("ADMINISTRADOR");
   await page.route(`**/api/admin/usuarios/${f.conta.id}`, route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "Não foi possível salvar o acesso nesta tentativa." }) }));
@@ -103,6 +105,66 @@ test("protege a própria conta e mantém alterações em caso de falha", async (
   await expect(page.getByRole("status").filter({ hasText: "Acesso de Assistente da gestão de acesso atualizado" })).toBeVisible();
   await expect(page.locator(`[data-conta-id="${f.conta.id}"]`)).toHaveCount(0);
   await expect(page.getByLabel("Buscar contas", { exact: true })).toBeFocused();
+});
+
+test("corrige nome e e-mail, preserva dados em conflito e confirma a redefinição de senha", async ({ page, request }, info) => {
+  const token = await admin(request), f = await assistenteAtivo(request, token);
+  await abrir(page, token);
+  const busca = page.getByLabel("Buscar contas", { exact: true });
+  await busca.fill(f.email);
+  const linha = page.locator(`[data-conta-id="${f.conta.id}"]`);
+  const editar = linha.getByRole("button", { name: /^Editar acesso de/ });
+  await editar.click();
+  const edicao = page.getByRole("dialog", { name: "Editar acesso", exact: true });
+  const nome = edicao.getByLabel("Nome completo", { exact: true });
+  const email = edicao.getByLabel("E-mail", { exact: true });
+  await expect(nome).toBeFocused();
+  await nome.fill("Ana Ramos");
+  await email.fill("ADMIN@agricycle.local");
+  await expect(edicao.getByRole("button", { name: "Redefinir senha" })).toHaveCount(0);
+  await edicao.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(edicao.getByRole("alert")).toContainText("Já existe uma conta");
+  await expect(nome).toHaveValue("Ana Ramos");
+  const novoEmail = `ana-${randomUUID()}@agricycle.local`;
+  await email.fill(novoEmail);
+  await edicao.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(edicao).toHaveCount(0);
+  await expect(busca).toHaveValue(novoEmail);
+  await expect(linha).toContainText("Ana Ramos");
+  await expect(linha).toContainText(novoEmail);
+  await expect(editar).toBeFocused();
+
+  await editar.click();
+  await edicao.getByRole("button", { name: "Redefinir senha" }).click();
+  const redefinicao = page.getByRole("dialog", { name: "Redefinir senha", exact: true });
+  await expect(redefinicao).toContainText(novoEmail);
+  await expect(redefinicao).toContainText("sessões abertas serão encerradas");
+  await expect(redefinicao).toContainText("obrigatória no próximo acesso");
+  const senha = redefinicao.getByLabel("Senha temporária", { exact: true });
+  await expect(senha).toBeFocused();
+  await senha.fill("Descartada123!");
+  await redefinicao.getByRole("button", { name: "Voltar" }).click();
+  await expect(nome).toBeFocused();
+  await edicao.getByRole("button", { name: "Redefinir senha" }).click();
+  await expect(senha).toHaveValue("");
+  await expect(senha).toHaveAttribute("type", "password");
+  await page.screenshot({ path: info.outputPath("redefinir-senha.png") });
+  await senha.fill("Recuperacao123!");
+  await redefinicao.getByRole("button", { name: "Confirmar redefinição" }).click();
+  await expect(redefinicao).toHaveCount(0);
+  await expect(editar).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Senha temporária redefinida para Ana Ramos" })).toBeVisible();
+  await expect(linha).toContainText("Troca de senha pendente");
+  await expect(page.locator("body")).not.toContainText("Recuperacao123!");
+  const login = await request.post(`${backend}/api/autenticacao/entrar`, { data: { email: novoEmail, senha: "Recuperacao123!" } });
+  expect((await login.json()).exigeTrocaSenha).toBe(true);
+  await filtros(page);
+  await page.getByLabel("Troca de senha pendente", { exact: true }).check();
+  await busca.clear();
+  await expect(page.locator(".mt-access-table tbody tr").filter({ hasText: "Senha definida" })).toHaveCount(0);
+  await expect(linha).toBeVisible();
+  await page.getByRole("button", { name: "Limpar busca e filtros" }).click();
+  await expect(page.getByLabel("Troca de senha pendente", { exact: true })).not.toBeChecked();
 });
 
 test("consulta contas na primeira tela, busca sem acentos e combina filtros", async ({ page, request }, info) => {
@@ -129,6 +191,12 @@ test("consulta contas na primeira tela, busca sem acentos e combina filtros", as
   await expect(page.locator(".mt-access-table")).toContainText("João");
   await page.getByLabel("Buscar contas", { exact: true }).fill(sufixo);
   await filtros(page);
+  if (info.project.name === "celular") {
+    const largura = await page.locator("#mt-access-filter-fields").evaluate(el => el.clientWidth);
+    for (const seletor of await page.locator("#mt-access-filter-fields select").all()) {
+      expect(await seletor.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(largura - 4);
+    }
+  }
   await page.getByLabel("Situação", { exact: true }).selectOption("INATIVO");
   await expect(page.locator(".mt-access-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".mt-access-table")).toContainText("Inativa");

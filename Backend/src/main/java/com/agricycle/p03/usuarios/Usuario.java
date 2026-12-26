@@ -7,10 +7,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
+@DynamicUpdate
 @Table(name = "usuarios")
 public class Usuario extends EntidadeComId {
 
@@ -44,7 +47,7 @@ public class Usuario extends EntidadeComId {
     }
 
     public Usuario(String nome, String email, String senhaHash, PapelUsuario papel, boolean senhaTemporaria) {
-        this.nome = nome;
+        this.nome = nome.strip();
         this.email = normalizarEmail(email);
         this.senhaHash = senhaHash;
         this.papel = papel;
@@ -60,6 +63,12 @@ public class Usuario extends EntidadeComId {
         this.atualizadoEm = Tempo.agora();
     }
 
+    public void corrigirCadastro(String nome, String email) {
+        this.nome = nome.strip();
+        this.email = normalizarEmail(email);
+        this.atualizadoEm = Tempo.agora();
+    }
+
     public void trocarSenha(String senhaHash, boolean temporaria) {
         this.senhaHash = senhaHash;
         this.senhaTemporaria = temporaria;
@@ -67,7 +76,7 @@ public class Usuario extends EntidadeComId {
     }
 
     public static String normalizarEmail(String email) {
-        return email == null ? null : email.trim().toLowerCase();
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
     }
 
     public String getNome() {
