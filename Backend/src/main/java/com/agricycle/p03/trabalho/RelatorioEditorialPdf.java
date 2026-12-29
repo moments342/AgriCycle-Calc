@@ -289,11 +289,11 @@ final class RelatorioEditorialPdf {
     private List<Reference> references(JsonNode s) {
         Map<String, Set<String>> sources = new LinkedHashMap<>();
         for (var r : s.at("/bibliografia/referencias")) {
-            String citation = visible(r.path("citacao").asText()).strip(); if (citation.isBlank()) continue;
+            String citation = visible(r.path("citacao").asText(), true).strip(); if (citation.isBlank()) continue;
             var engines = sources.computeIfAbsent(citation, k -> new LinkedHashSet<>()); r.path("motores").forEach(engine -> engines.add(engine.asText()));
         }
         for (String field : List.of("fonte", "referencias")) {
-            String citation = visible(s.at("/preparacaoEntrega/dados/metadados").path(field).asText()).strip();
+            String citation = visible(s.at("/preparacaoEntrega/dados/metadados").path(field).asText(), true).strip();
             if (!citation.isBlank() && !citation.matches("[A-Z0-9_:. -]+")) sources.computeIfAbsent(citation, k -> new LinkedHashSet<>());
         }
         return sources.entrySet().stream().map(e -> new Reference(e.getKey(), e.getValue())).toList();
@@ -523,5 +523,8 @@ final class RelatorioEditorialPdf {
     private static String dateInstant(String v) { try { return OffsetDateTime.parse(v).withOffsetSameInstant(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")); } catch (RuntimeException e) { return v; } }
     private static String instant(String v) { try { return OffsetDateTime.parse(v).withOffsetSameInstant(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm 'UTC'")); } catch (RuntimeException e) { return v; } }
     private static boolean demonstration(JsonNode s) { return s.path("demonstracao").asBoolean() || s.at("/preparacaoEntrega/dados/metadados/validade").asText().toLowerCase(Locale.ROOT).contains("uso exclusivo para demonstração"); }
-    private static String visible(String v) { return v == null || v.matches("(?is).*(planilh|workbook|BR\\s*-\\s*(Calc|LCI)|Input Data|Metadata!|!\\s*\\$?[A-Z]{1,3}\\$?\\d+|\\.xlsx|fatores-regionais-br\\.csv|REGIONAL_FATOR|CATALOGO_).*") ? "" : v; }
+    private static String visible(String v) { return visible(v, false); }
+    private static String visible(String v, boolean fonte) {
+        return v == null || ReferenciasEntrega.tecnica(v, fonte) || v.matches("(?is).*(REGIONAL_FATOR|CATALOGO_).*") ? "" : v;
+    }
 }

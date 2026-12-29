@@ -40,7 +40,7 @@ public class ContextosInventario {
             talhoes.add(retrato);
         });
         contexto.set("fatoresRegionais", json.valueToTree(regioes.fatores(fazenda.regiao().id())));
-        contexto.put("origemFatores", "fatores-regionais-br.csv; planilha BR - Calc!B948:Q1114");
+        contexto.put("origemFatores", "fatores-regionais-br.csv");
         contexto.put("versaoRegional", fazenda.regiao().versaoCatalogo());
         contexto.put("condicaoClimatica", "WARM");
         contexto.put("origemClima", "PADRAO_QUENTE");
@@ -56,7 +56,7 @@ public class ContextosInventario {
         catalogos.set("culturas", catalogo(culturas, "culturas; PerfilFcrCultura"));
         catalogos.set("fertilizantes", catalogo(fertilizantes.listar(), "CatalogoComposicaoFertilizantes; fontes declaradas por composição"));
         contexto.putObject("referenciaResiduos").put("versao", ResiduoSolido.REFERENCIA)
-                .put("fonte", "ICVCalc_jun2025_v1.1; BR - Calc!B313:C317; BR - LCI!1332:1336")
+                .put("fonte", "Declaração manual de resíduos")
                 .put("identidade", "DECLARACAO_INDIVIDUAL").put("unidade", "kg/ha");
         return contexto;
     }

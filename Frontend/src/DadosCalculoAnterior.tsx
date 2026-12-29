@@ -1,3 +1,4 @@
+import { camposInternos, referenciaHistorica } from "./textoReferencia";
 import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { nomesGruposAnimais, tiposEsterco } from "./AplicacoesAgricolas";
 import { tiposAnteriores } from "./calculosAnterioresApi";
@@ -58,6 +59,8 @@ Object.assign(valores, {
 });
 export function valorHistorico(valor: string) { return valores[valor] || rotulos[valor] || valor; }
 export function rotuloHistorico(campo: string) {
+  if (campo === "D798") return "Óxidos de nitrogênio";
+  if (campo === "D797") return "Óxido nitroso";
   return rotulos[campo] || valores[campo] || campo.replace(/([a-zà-ú])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 }
 export function resultadoParaConsulta(resultado: DadosHistoricos | null, entrada: DadosHistoricos | null) {
@@ -70,9 +73,9 @@ export function resultadoParaConsulta(resultado: DadosHistoricos | null, entrada
 }
 export function DadosCalculoAnterior({ valor, campo = "" }: { valor: unknown; campo?: string }) {
   if (valor == null || valor === "") return <span>Não informado</span>;
-  if (Array.isArray(valor)) return valor.length ? <ol className="ca-data-list">{valor.map((v, i) => <li key={i}><DadosCalculoAnterior valor={v} /></li>)}</ol> : <span>Nenhum item registrado</span>;
+  if (Array.isArray(valor)) return valor.length ? <ol className="ca-data-list">{valor.map((v, i) => <li key={i}><DadosCalculoAnterior valor={v} campo={campo} /></li>)}</ol> : <span>Nenhum item registrado</span>;
   if (typeof valor === "object") {
-    const campos = Object.entries(valor).filter(([k]) => !["camposConvertidos", "versaoPersonalizacao"].includes(k));
+    const campos = Object.entries(valor).filter(([k]) => !camposInternos.has(k) && !["camposConvertidos", "versaoPersonalizacao"].includes(k));
     if (!campos.length) return <span>Nenhum dado registrado</span>;
     return <dl className="ca-data">{campos.map(([k, v]) => {
       const rotulo = k === "porToneladaKgCo2" && "co2LucKgHaAno" in valor ? "CO₂ por tonelada de produto (kg CO₂/t/ano)" : rotuloHistorico(k);
@@ -82,6 +85,8 @@ export function DadosCalculoAnterior({ valor, campo = "" }: { valor: unknown; ca
     })}</dl>;
   }
   if (typeof valor === "string") {
+    const exibido = referenciaHistorica(valor, campo);
+    if (exibido !== valor) return <span>{exibido}</span>;
     if (/^data(Inicial|Final|Referencia)$/.test(campo) && /^\d{4}-\d{2}-\d{2}$/.test(valor)) return <span>{dataCivil(valor)}</span>;
     if (/^fonte(?:[A-Z]|$)/.test(campo) || ["fazenda", "talhao", "cultura", "produto", "fertilizante", "versaoMotor", "periodoBrluc"].includes(campo)) return <span>{valor}</span>;
     if (campo === "item" && /^(CATTLE|PIGS|POULTRY) [A-Z_]+$/.test(valor)) return <span>{valor.split(" ").map(valorHistorico).join(" · ")}</span>;

@@ -15,7 +15,7 @@ import java.util.Map;
 public class MotorPesticidasPestLci {
 
     public static final String VERSAO = "pesticidas-pestlci-br";
-    private static final String ORIGEM_FATOR_REGIONAL = "BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR";
+    private static final String ORIGEM_FATOR_REGIONAL = "Fator regional de solo agrícola";
     private static final String SEM_UNIDADE_TERRITORIAL = "SEM_UNIDADE_TERRITORIAL";
     private static final String DISTRIBUICAO_INICIAL = "DISTRIBUICAO_INICIAL";
     private static final String EMISSAO_SECUNDARIA = "EMISSAO_SECUNDARIA";

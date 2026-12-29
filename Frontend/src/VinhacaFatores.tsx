@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef } from "react";
@@ -38,6 +39,6 @@ export function VinhacaFatores({ vinhaca = {}, alterar }: { vinhaca?: Vinhaca; a
       <CampoDecimal campo="vinhaca.k2oKgM3" nome="Teor de K₂O (kg/m³)" valor={vinhaca.k2oKgM3}
         alterar={k2oKgM3 => alterar({ ...vinhaca, k2oKgM3 })} />
     </div>
-    {(vinhaca.nitrogenioTotalKgNM3 !== undefined || vinhaca.fonte) && <details><summary>Ajuste guardado e origem</summary><p>Teor guardado: {vinhaca.nitrogenioTotalKgNM3 ? `${formatarDecimal(vinhaca.nitrogenioTotalKgNM3)} kg N/m³` : "não informado"}.</p>{vinhaca.fonte && <p>Registro histórico: {vinhaca.fonte}</p>}</details>}
+    {(vinhaca.nitrogenioTotalKgNM3 !== undefined || vinhaca.fonte) && <details><summary>Ajuste guardado e origem</summary><p>Teor guardado: {vinhaca.nitrogenioTotalKgNM3 ? `${formatarDecimal(vinhaca.nitrogenioTotalKgNM3)} kg N/m³` : "não informado"}.</p>{vinhaca.fonte && <p>Registro histórico: {textoReferencia(vinhaca.fonte)}</p>}</details>}
   </section>;
 }

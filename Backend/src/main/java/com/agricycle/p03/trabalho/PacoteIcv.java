@@ -19,8 +19,9 @@ final class PacoteIcv {
     PacoteIcv(ObjectMapper json) { this.json = json.copy().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS); }
     record Pacote(byte[] snapshot, byte[] zip) { }
 
-    Pacote gerar(ObjectNode snapshot) {
+    Pacote gerar(ObjectNode original) {
         try {
+            ObjectNode snapshot = ReferenciasEntrega.preparar(original);
             ContratoExportacao.validar(snapshot, "snapshot", json);
             byte[] bytes = escrever(snapshot); String hash = sha256(bytes);
             var linhas = linhas(snapshot, hash);

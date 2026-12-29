@@ -141,17 +141,10 @@ class AdaptadorOperacoesCiclo {
         ObjectNode bx = adaptacao.putObject("mapeamentoDieselBx")
                 .put("versao", "diesel-bx-massa-v1")
                 .put("componentes", "VALIDADO")
-                .put("fonteCombustivel", "' Input Data'!C926")
+                .put("fonteCombustivel", "Consumo de combustível informado")
                 .put("regra", "SOMA_MASSAS_COMPONENTES_JA_ALOCADAS")
                 .put("geraContribuicao", false)
                 .put("escopo", adaptacao.path("modo").asText().equals("RESUMIDO") ? "RESUMIDO" : "TIER_2");
-        bx.putObject("referencias")
-                .put("fracaoBiodieselResumo", "' Input Data'!D926")
-                .put("dieselKgHa", "Vehicle_Fuel_emissions!B2")
-                .put("biodieselKgHa", "Vehicle_Fuel_emissions!B4")
-                .put("dieselKgPorKgProduto", "Vehicle_Fuel_emissions!B3")
-                .put("biodieselKgPorKgProduto", "Vehicle_Fuel_emissions!B5")
-                .put("orientacaoTiers", "Guidance!E134");
         ArrayNode origemIds = bx.putArray("origemIds");
         for (var origem : adaptacao.path("origensOperacoes")) {
             if ("RESUMO".equals(origem.path("tipo").asText()) || "TIER_2".equals(origem.path("tier").asText()))
@@ -174,10 +167,7 @@ class AdaptadorOperacoesCiclo {
                 .put("massaKgCiclo", massa.multiply(adaptacao.path("areaHa").decimalValue()))
                 .put("massaKgPorKgProduto", massa.divide(resultado.produtividadeKgHa(), 12, RoundingMode.HALF_UP))
                 .put("mensagem", "Diesel (BX) expresso em massa pela soma dos componentes. O volume legado permanece identificado em litros para auditoria.");
-        bx.putObject("legado").put("celula", "BR - LCI!D787")
-                .put("precedente", "' Input Data'!I926")
-                .put("fonteUnidadeVolume", "' Input Data'!C923")
-                .put("fonteUnidadeRotulo", "BR - LCI!C785")
+        bx.putObject("legado")
                 .put("origemValor", "RECONSTRUCAO_REGRA_PARA_DADOS_DO_CICLO")
                 .put("volumeLHa", volume).put("unidadeEfetiva", "L/ha").put("unidadeRotulo", "kg/ha")
                 .put("situacao", "DIVERGENCIA_UNIDADE")

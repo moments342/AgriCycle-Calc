@@ -1,0 +1,17 @@
+{
+  "camposInternos": ["celula", "celulaFormula", "celulaOrigem", "aba", "sheet", "worksheet", "indiceBusca", "colunaResolvida", "formulaInterna", "correcaoReferencia", "referenciaIcv"],
+  "marcas": [
+    "planilh|workbook|spreadsheet|icv[\\s_-]*calc|\\.xls[xmb]?\\b|fatores-regionais-br\\.csv|\\bicv25-[a-z]\\d+\\b",
+    "(?:br|wfldb|nemecek|ipcc|agribalyse|agri[\\s_-]*footprint)[\\s_–-]+(?:calc|lci)(?![a-z0-9])",
+    "input[\\s_-]+data|icvprima[\\s_-]+bd|db[\\s_-]+pesticides|vehicle[\\s_-]+fuel[\\s_-]+emissions|agri[\\s_-]+op[\\s_-]+emissions",
+    "lista[\\s_-]+eqps|base_total|banco_de_dados|carbon_native_c|fuel_(?:ghg|acv)|nobufferres!|params!",
+    "!\\s*\\$?(?:[a-z]{1,3}\\$?\\d+|[a-z]{1,3}\\s*:\\s*\\$?[a-z]{1,3}|\\d+\\s*:\\s*\\$?\\d+)",
+    "(?:^|[^a-z0-9])(?:vlookup|procv|g212|e133)(?![a-z0-9])|(?:^|[^a-z0-9])(?:aba|worksheet|sheet|c[eé]lula)\\s*[:=]",
+    "\\$?[a-z]{1,3}\\$?\\d+\\s*:\\s*\\$?[a-z]{1,3}\\$?\\d+",
+    "(?:\\baba|\\bworksheet|\\bsheet)\\s+['\"“‘]|(?:^|[\\s:])(?:aba|sheet|worksheet)\\s+(?:de\\s+)?(?:origem|refer[eê]ncia)\\s*[:=]",
+    "\\bE96\\s*\\+\\s*E153\\b"
+  ],
+  "coordenada": "^\\s*(?!PM10\\s*$)\\$?[A-Z]{1,2}\\$?\\d{2,5}(?:\\s*[:+/]\\s*\\$?[A-Z]{1,2}\\$?\\d{2,5})*\\s*$",
+  "aba": "(?:^|[;·|]|(?:\\baba|\\bsheet|\\bworksheet|\\bfonte|\\borigem|\\brefer[eê]ncia|PADRAO_MODELO|CATALOGO_CONGELADO)\\s*[:=]?\\s+|:)\\s*['\\\"“‘]?\\s*(?:methodologies|guidance|activity[\\s_-]+log|metadata|primary[\\s_-]+data|allocation|data[\\s_-]+processing|fertilizers|emissions[\\s_-]+comparison|base[\\s_-]+total|banco[\\s_-]+de[\\s_-]+dados|ajustes|lci|luc|electricity|fatores de emiss[aã]o|p[aá]gina\\s*1|emissions of (?:ammonia to the air|no2 to the air - w|n2o to the air - t|phosphorus to the)|release of fossil co2 after lim|leached no3- \\+ nleach_residues_|carbon uptake - wfldb 2019|fuel[\\s_-]+(?:ghg|acv)|carbon[\\s_-]+native[\\s_-]+c)\\s*['\\\"”’]?\\s*(?:$|[;·|!.,:()\\]–-])",
+  "campoOrigem": "^(?:fonte|origem|referencia|procedencia|campoOrigem|phOrigem|versaoReferencia|aba|sheet|citacao|formula|celula|arquivo)"
+}

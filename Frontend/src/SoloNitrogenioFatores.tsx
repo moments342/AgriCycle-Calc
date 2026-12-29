@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import type { ContextoInventario, DadoAmbiental, PersonalizacaoFatores, Solo } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
 import { AjudaContextual } from "./AjudaContextual";
@@ -56,7 +57,7 @@ export function SoloNitrogenioFatores({ contexto, solo = {}, alterar, talhao = f
           {selecionado && <button type="button" onClick={() => mudar({ campos: modo.campos.filter(c => c !== campo) })}>Voltar ao valor default</button>}
         </>}
         {campo !== "teorArgilaPercentual" && <p>{d.nome}: {efetivo.erro ? "pendente" : `${formatarDecimal(efetivo.valor)} ${d.unidade}`} · {efetivo.origem}</p>}
-        {campo !== "teorArgilaPercentual" && valores[campo] && <details><summary>Ajuste guardado de {d.nome.toLocaleLowerCase()}</summary><p>{valores[campo]?.valor ? `${formatarDecimal(valores[campo]?.valor)} ${valores[campo]?.unidade}` : "Não informado"} · {selecionado ? efetivo.erro ? "Ajuste pendente" : "Em uso" : "Fora do cálculo"}</p>{valores[campo]?.fonte && <p>Registro histórico: {valores[campo]?.fonte}</p>}</details>}
+        {campo !== "teorArgilaPercentual" && valores[campo] && <details><summary>Ajuste guardado de {d.nome.toLocaleLowerCase()}</summary><p>{valores[campo]?.valor ? `${formatarDecimal(valores[campo]?.valor)} ${valores[campo]?.unidade}` : "Não informado"} · {selecionado ? efetivo.erro ? "Ajuste pendente" : "Em uso" : "Fora do cálculo"}</p>{valores[campo]?.fonte && <p>Registro histórico: {textoReferencia(valores[campo]?.fonte)}</p>}</details>}
       </div>;
     })}
   </section>;
@@ -72,6 +73,6 @@ export function PrecipitacaoFatores({ contexto, alterar, somenteLeitura = false,
     {!somenteLeitura&&(personalizacaoAberta??modo.ativo)&&<label className="mt-check"><input type="checkbox" checked={personalizacaoAberta===undefined?modo.campos.includes("precipitacao"):selecionado} onChange={e=>mudar({...(personalizacaoAberta!==undefined&&e.target.checked?{ativo:true}:{}),campos:e.target.checked?["precipitacao"]:[]})}/>Personalizar precipitação</label>}
     {!somenteLeitura&&(selecionado||necessario)&&<>{necessario&&!contexto.precipitacaoNecessaria?.valor&&<p role="status">Sem referência válida de precipitação. Informe o dado necessário.</p>}<CampoDecimal nome={`Precipitação anual${necessario?" necessária":""}`} campo="precipitacao" valor={(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao)?.valor??""} unidade="mm/ano" pendente recolherInstrucao alterar={valor=>alterar({...contexto,[necessario?"precipitacaoNecessaria":"precipitacao"]:{...(necessario?contexto.precipitacaoNecessaria:contexto.precipitacao),valor,unidade:"mm/ano"},personalizacaoPrecipitacao:{...modo,camposConvertidos:["precipitacao"]}})}/>{selecionado&&<button type="button" onClick={()=>mudar({campos:[]})}>Voltar ao valor default</button>}</>}
     <p>Precipitação efetiva: {efetivo.erro ? "pendente" : `${formatarDecimal(efetivo.valor)} mm/ano`} · {efetivo.origem}</p>
-    {contexto.precipitacao&&<details><summary>Ajuste guardado de precipitação</summary><p>{contexto.precipitacao.valor ? `${formatarDecimal(contexto.precipitacao.valor)} ${contexto.precipitacao.unidade}` : "Não informado"}</p>{contexto.precipitacao.fonte&&<p>Registro histórico: {contexto.precipitacao.fonte}</p>}</details>}
+    {contexto.precipitacao&&<details><summary>Ajuste guardado de precipitação</summary><p>{contexto.precipitacao.valor ? `${formatarDecimal(contexto.precipitacao.valor)} ${contexto.precipitacao.unidade}` : "Não informado"}</p>{contexto.precipitacao.fonte&&<p>Registro histórico: {textoReferencia(contexto.precipitacao.fonte)}</p>}</details>}
   </section>;
 }

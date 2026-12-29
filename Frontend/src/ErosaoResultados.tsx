@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarResultado as numero } from "./formatacaoTrabalho";
 import type { FosforoAguaResultado, MetaisPesadosResultado } from "./types";
 
@@ -77,7 +78,7 @@ function DetalhesErosao({ detalhes, alertas }: { detalhes?: FosforoAguaResultado
   return <>{!!detalhes?.length && <details className="mt-result-details"><summary>Detalhes diagnósticos da erosão</summary>
     <dl>{detalhes.map((detalhe, index) => <div key={`${detalhe.item}-${index}`}><dt>{detalhe.item === "fosforoAguaKgPHaAno" ? "Fósforo transportado pela erosão" : detalhe.item}</dt>
       <dd>{numero(detalhe.resultadoKgPHaAno)} kg P/ha/ano<Parametros valores={detalhe.valores ?? {}} /></dd></div>)}</dl>
-  </details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{alerta.replace("fatores de erosao", "fatores de erosão")}</p>)}</>;
+  </details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{textoReferencia(alerta).replace("fatores de erosao", "fatores de erosão")}</p>)}</>;
 }
 
 function DetalhesMetais({ detalhes, alertas }: { detalhes?: MetaisPesadosResultado["detalhes"]; alertas?: string[] }) {
@@ -87,5 +88,5 @@ function DetalhesMetais({ detalhes, alertas }: { detalhes?: MetaisPesadosResulta
       <TabelaMetais titulo={nomes[detalhe.nome] ?? detalhe.nome} valores={detalhe.resultadoKgHaAno} unidade="kg/ha/ano" />
       <details><summary>Parâmetros considerados</summary><Parametros valores={detalhe.parametros ?? {}} /></details>
     </div>)}
-  </details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{alerta}</p>)}</>;
+  </details>}{(alertas ?? []).map((alerta, index) => <p key={index}>{textoReferencia(alerta)}</p>)}</>;
 }

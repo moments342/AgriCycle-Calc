@@ -445,9 +445,14 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         var headers = new HttpHeaders(); headers.setBearerAuth(token);
         return rest.exchange("/api/trabalho/exportacoes/" + exportacao.path("id").asText() + "/arquivos/" + tipo, HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
     }
+    private static final String REFERENCIAS_TECNICAS =
+            "(?i)planilh|icv[ _-]*calc|workbook|BR - (Calc|LCI)|Input Data|\\.xlsx|celulaOrigem|celulaFormula|N2O_AR_E133|BR_CALC|VLOOKUP|NoBufferRes|Vehicle_Fuel_emissions|!\\$?[A-Z]{1,3}\\$?\\d+";
     private Map<String, byte[]> unzip(byte[] bytes) throws IOException {
         var arquivos = new LinkedHashMap<String, byte[]>();
         try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8)) { for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) arquivos.put(e.getName(), zip.readAllBytes()); }
+        arquivos.forEach((nome, conteudo) -> assertThat(new String(conteudo, StandardCharsets.UTF_8))
+                .as("Referências técnicas em %s", nome)
+                .doesNotContainPattern(REFERENCIAS_TECNICAS));
         return arquivos;
     }
     private String hash(byte[] bytes) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
@@ -596,7 +601,16 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         assertThat(hash(arquivos.get("snapshot.json"))).isEqualTo(manifesto.required("snapshotSha256").asText());
         assertThat(snapshot.requiredAt("/ciclos/0/id")).isEqualTo(ciclo.required("id"));
         IcvCalcInventario.mesmoConteudo("Contribuições", previa.required("contribuicoes"), oficial.requiredAt("/resultados/contribuicoes"));
-        IcvCalcInventario.mesmoConteudo("Contribuições", previa.required("contribuicoes"), snapshot.required("contribuicoes"));
+        // A entrega mantém a citação do ensaio, sem o endereço usado na entrada histórica.
+        String citacao = "DTU OLCA-Pest DefaultEmissions V1.0";
+        String fonteAntiga = citacao + ", NoBufferRes!43";
+        String contribuicoes = previa.required("contribuicoes").toString();
+        assertThat(contribuicoes).contains(fonteAntiga);
+        JsonNode esperado = leitor.readTree(contribuicoes.replace(fonteAntiga, citacao));
+        IcvCalcInventario.mesmoConteudo("Contribuições", esperado, snapshot.required("contribuicoes"));
+        try (var documento = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(documento)).doesNotContainPattern(REFERENCIAS_TECNICAS);
+        }
         IcvCalcInventario.mesmoConteudo("Totais", previa.required("subtotalValidado"), snapshot.required("consolidado"));
         if (Boolean.getBoolean("icv.evidencias")) {
             var pasta = Files.createDirectories(Path.of("../.scratch/icv-integrado/queima-defensivos"));

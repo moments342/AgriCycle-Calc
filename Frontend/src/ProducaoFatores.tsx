@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useContext, useRef } from "react";
 import type { ContextoAmbientalCiclo, ContextoCarbonoCiclo, DocumentoAgricola, Medida } from "./ciclosApi";
@@ -80,7 +81,7 @@ export function ProducaoFatores({ ambiente, carbono = {}, contexto, culturaCodig
     {(ambiente.fracaoMateriaSecaManual || carbono.fracaoCarbonoMateriaSeca || fontes.length > 0) && <details><summary>Ajustes guardados e origem</summary>
       {ambiente.fracaoMateriaSecaManual && <p>Matéria seca guardada: {valorParametro(ambiente.fracaoMateriaSecaManual, "fração")}.</p>}
       {carbono.fracaoCarbonoMateriaSeca && <p>Carbono guardado: {valorParametro(carbono.fracaoCarbonoMateriaSeca, "fração")}.</p>}
-      {fontes.map(fonte => <p key={fonte}>Registro histórico: {fonte}</p>)}
+      {fontes.map(fonte => <p key={textoReferencia(fonte)}>Registro histórico: {textoReferencia(fonte)}</p>)}
     </details>}
   </section>;
 }

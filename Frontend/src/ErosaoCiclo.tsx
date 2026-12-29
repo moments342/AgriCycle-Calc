@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useContext, useEffect, useState } from "react";
 import { ContextoEditorParametros, EditorParametros, valorParametro } from "./EditorParametros";
@@ -149,7 +150,7 @@ function DadosErosaoForm({ dados, onChange, prefixo, inventario }: { dados: Eros
       {obrigatorios.map(d => <section key={d.campo} aria-label={`Dado necessário: ${d.rotulo}`}><strong>{d.rotulo}</strong>{editor(d)}</section>)}
       <details className="mt-erosao-references"><summary>Consultar fatores efetivos</summary><ul>{definicoes.filter(d => d.grupo !== "solo").map(d => { const v = efetivo(dados, d.campo, inventario); return <li key={d.campo}><strong>{d.rotulo}</strong>: {v.erro || `${formatarDecimal(v.valor)} ${textoUnidade(d.unidade)} · ${v.origem}`}</li>; })}</ul></details>
     </>}
-    {dados && (historicos.length > 0 || dados.fatoresRegionaisConfirmados !== undefined) && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{historicos.map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {dados.origens[d.campo]}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
+    {dados && (historicos.length > 0 || dados.fatoresRegionaisConfirmados !== undefined) && <details className="mt-erosao-references"><summary>Ajustes guardados e origem</summary><ul>{historicos.map(d => <li key={d.campo}><strong>{d.rotulo}</strong>: {valorParametro(dados[d.campo], textoUnidade(d.unidade))} · {selecionado(dados, d.campo) ? "Ajuste selecionado" : "Guardado sem prioridade local"}{dados.origens?.[d.campo] && <span> · Registro histórico: {textoReferencia(dados.origens[d.campo])}</span>}</li>)}</ul>{dados.fatoresRegionaisConfirmados !== undefined && <p>Confirmação regional histórica: {dados.fatoresRegionaisConfirmados ? "sim" : "não"}.</p>}</details>}
   </>;
 }
 export function ResumoErosaoCiclo({ documento, inventario }: { documento: DocumentoAgricola; inventario: Inventario }) {

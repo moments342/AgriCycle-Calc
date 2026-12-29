@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { SelectAgricola } from "./ControlesAgricolas";
 import { AjudaContextual } from "./AjudaContextual";
@@ -82,12 +83,12 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
       {(item.quantidade.unidade === "L/ha" || !!mineral.densidadeKgM3) && <DecimalAgricola pendente recolherInstrucao positivo campo="mineral.densidadeKgM3" nome="Densidade do fertilizante (kg/m³)" valor={mineral.densidadeKgM3} alterar={densidadeKgM3 => alterar({ ...item, mineral: { ...mineral, densidadeKgM3 } })} />}
       {!conhecida && <>{([['percentualN', 'N (%)'], ['percentualP2o5', 'P₂O₅ (%)'], ['percentualK2o', 'K₂O (%)']] as const).map(([chave, nome]) => <DecimalAgricola pendente recolherInstrucao maximo={100} key={chave} campo={`mineral.composicaoManual.${chave}`} nome={nome} valor={manual[chave]} alterar={v => alterar({ ...item, mineral: { ...mineral, composicaoManual: { ...manual, [chave]: v } } })} />)}
         </>}
-    </div>{conhecida && <details><summary>Composição do catálogo congelado</summary><p>N {percentualAgricola(conhecida.fracaoNitrogenio * 100)} · P₂O₅ {percentualAgricola(conhecida.fracaoP2o5 * 100)} · K₂O {percentualAgricola(conhecida.fracaoK2o * 100)}{conhecida.fonte && ` · ${conhecida.fonte}`}</p></details>}
+    </div>{conhecida && <details><summary>Composição do catálogo congelado</summary><p>N {percentualAgricola(conhecida.fracaoNitrogenio * 100)} · P₂O₅ {percentualAgricola(conhecida.fracaoP2o5 * 100)} · K₂O {percentualAgricola(conhecida.fracaoK2o * 100)}{conhecida.fonte && ` · ${textoReferencia(conhecida.fonte)}`}</p></details>}
     {conhecida && !item.co2Fossil ? <details className="mt-co2-classification"><summary>Classificação de CO₂ fóssil · referência do catálogo</summary>
       <p>Ureia, UAN e UAS reconhecidos pelo catálogo já entram pelo registro desta aplicação. Para os demais produtos do catálogo, a classificação manual só é necessária se houver outra fonte de CO₂ fóssil a declarar.</p>
       <ClassificacaoCo2Fossil item={item} alterar={alterar} /></details> : <ClassificacaoCo2Fossil item={item} alterar={alterar} />}
     {mineral.composicaoManual && (conhecida || manual.fonte) && <details><summary>{conhecida ? "Composição manual guardada" : "Origem da composição manual"}</summary>
-      {conhecida && <p>O cálculo usa a composição do catálogo. Valores manuais guardados nesta Revisão: N {percentualAgricola(manual.percentualN)} · P₂O₅ {percentualAgricola(manual.percentualP2o5)} · K₂O {percentualAgricola(manual.percentualK2o)}.</p>}{manual.fonte && <p>Registro histórico: {manual.fonte}</p>}</details>}</div>;
+      {conhecida && <p>O cálculo usa a composição do catálogo. Valores manuais guardados nesta Revisão: N {percentualAgricola(manual.percentualN)} · P₂O₅ {percentualAgricola(manual.percentualP2o5)} · K₂O {percentualAgricola(manual.percentualK2o)}.</p>}{manual.fonte && <p>Registro histórico: {textoReferencia(manual.fonte)}</p>}</details>}</div>;
   }
   if (item.tipo === "FERTILIZANTE_ORGANICO") {
     const esterco = item.esterco || {};
@@ -100,7 +101,7 @@ export function AplicacaoAgricola({ item, contexto, alterar, produtoSelecionado 
       {esterco.tipo !== "CATTLE_SLURRY" && <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.fatorSazonalPercentual" nome="Fator sazonal (%)" valor={esterco.fatorSazonalPercentual} alterar={fatorSazonalPercentual => alterar({ ...item, esterco: { ...esterco, fatorSazonalPercentual } })} />}
       <DecimalAgricola pendente recolherInstrucao maximo={100} campo="esterco.percentualN" nome="N total do esterco (%)" valor={esterco.percentualN} alterar={percentualN => alterar({ ...item, esterco: { ...esterco, percentualN } })} />
     </div>{esterco.tipo === "CATTLE_SLURRY" && <p>O chorume bovino entra no cálculo de nitrogênio total. A estimativa de amônia exclui essa aplicação.</p>}
-    {esterco.fonte && <details><summary>Origem registrada do N total</summary><p>{esterco.fonte}</p></details>}</div>;
+    {esterco.fonte && <details><summary>Origem registrada do N total</summary><p>{textoReferencia(esterco.fonte)}</p></details>}</div>;
 
   }
   if (item.tipo === "VINHACA") {

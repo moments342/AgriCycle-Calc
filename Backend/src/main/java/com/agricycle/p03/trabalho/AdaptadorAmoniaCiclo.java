@@ -83,7 +83,7 @@ class AdaptadorAmoniaCiclo {
                     || entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO && "CATTLE_SLURRY".equals(entrada.esterco().tipo())
                         && "CATTLE".equals(entrada.esterco().grupoAnimal())) {
                 aplicacoes.add(origem(etapa, entrada, ORIGEM_N_TOTAL, "Aplicação usada para N total.",
-                        null, "COMPOSICAO_PERCENTUAL_DOCUMENTO", "ICVCalc, BR - Calc!D52", "% N"));
+                        null, "COMPOSICAO_PERCENTUAL_DOCUMENTO", "Composição percentual informada", "% N"));
                 continue;
             }
             if (entrada.tipo() == DocumentoAgricola.TipoEntrada.FERTILIZANTE_ORGANICO) {

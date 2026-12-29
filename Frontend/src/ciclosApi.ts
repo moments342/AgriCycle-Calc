@@ -133,7 +133,7 @@ export type Co2FossilCiclo = { tipo: TipoCo2FossilCiclo | string; fonte?: string
 export type PestLciCampo = "AIR" | "FIELD_SOIL_SURFACE" | "LEAF_SURFACE" | "OFF_FIELD_SURFACE" | "LEAF_UPTAKE" | "GROUNDWATER" | "DEGRADATION";
 export type PestLciAgricola = { id: string; substancia: string; cas?: string; fonte?: string; versao?: string; inicial: Partial<Record<PestLciCampo, Medida>>; secundaria: Partial<Record<PestLciCampo, Medida>> };
 type PestLciQuantidade = { quantidadeKgHa?: number; quantidadeKg?: number; quantidadeKgPorKgProduto?: number | null };
-type PestLciDestino = PestLciQuantidade & { destinoPretendido: string; origemValor: string; fatorIdentificado: string; fator?: number | null; celulaFormula: string; indiceBusca: number; colunaResolvida: string };
+type PestLciDestino = PestLciQuantidade & { destinoPretendido: string; origemValor: string; fatorIdentificado: string; fator?: number | null };
 export type PestLciResultadoCiclo = { aviso: string; aplicacoes: { aplicacaoId: string; registroId: string; substancia: string; produto: string; fonte?: string; versao?: string; cas?: string;
   areaHa: number; talhaoId?: string; inicial: PestLciAgricola["inicial"]; secundaria: PestLciAgricola["secundaria"];
   ar: PestLciQuantidade & { origemValor: string }; destinos?: PestLciDestino[]; projecoesLegadas: PestLciDestino[] }[] };

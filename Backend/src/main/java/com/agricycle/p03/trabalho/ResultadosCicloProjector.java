@@ -402,7 +402,7 @@ class ResultadosCicloProjector {
             if (aplicacao.has(campo)) contribuicao.set(campo, aplicacao.get(campo));
         contribuicao.put("origemValor", valor.path("origemValor").asText());
         contribuicao.put("origemContribuicao", "RESULTADO_EXTERNO_DECLARADO");
-        for (String campo : List.of("fator", "fatorIdentificado", "colunaResolvida", "indiceBusca", "celulaFormula"))
+        for (String campo : List.of("fator", "fatorIdentificado"))
             if (valor.has(campo)) contribuicao.set(campo, valor.get(campo));
         return contribuicao;
     }

@@ -7,7 +7,7 @@
     "schema": {"enum": ["agricycle.export.snapshot/v1"]},
     "estado": {"enum": ["FINAL"]},
     "escopo": {"enum": ["FAZENDA", "CULTURA", "TALHAO", "CICLO"]},
-    "perfil": {"enum": ["CANONICO", "WORKBOOK"]},
+    "perfil": {"enum": ["CANONICO", "LEGADO", "WORKBOOK"]},
     "exportacaoId": {"type": "string", "minLength": 36},
     "geradoEmUtc": {"type": "string", "minLength": 20},
     "autorId": {"type": "string", "minLength": 36},
@@ -23,8 +23,8 @@
     "declaracoes": {"type": "array"},
     "bibliografia": {"type": "object", "required": ["versao", "proveniencia", "referencias"], "properties": {
       "versao": {"enum": ["agricycle.bibliografia/v1"]},
-      "proveniencia": {"type": "object", "required": ["arquivo", "sha256", "aba"]},
-      "referencias": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "citacao", "motores", "celulaOrigem"], "properties": {
+      "proveniencia": {"type": "object", "required": ["sha256"]},
+      "referencias": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "citacao", "motores"], "properties": {
         "id": {"type": "string", "minLength": 1}, "citacao": {"type": "string", "minLength": 1}, "motores": {"type": "array"}, "celulaOrigem": {"type": "string", "minLength": 1}
       }}}
     }},

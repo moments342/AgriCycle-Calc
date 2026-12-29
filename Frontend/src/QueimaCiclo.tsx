@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { BotaoAgricola } from "./ControlesAgricolas";
 import { formatarDuasCasas as decimal } from "./formatacaoTrabalho";
 import { useState } from "react";
@@ -38,7 +39,7 @@ function CamposOcorrencia({ ocorrencia, alterar }: { ocorrencia: OcorrenciaQueim
         ajuda={<AjudaContextual sobre="fatores de referência da queima">O tipo identifica a biomassa queimada, como palha de milho ou cana. A categoria seleciona o conjunto de fatores que relaciona a massa queimada às emissões de cada substância. Escolha as opções correspondentes à ocorrência. Os fatores são automáticos e podem ser consultados no resultado.</AjudaContextual>}
         alterar={categoriaFatorEmissao => alterar({ ...ocorrencia, categoriaFatorEmissao: categoriaFatorEmissao || undefined })} />
     </>}
-    {ocorrencia.fonte && <div className="mt-wide"><details className="mt-reference-details"><summary>Ver referência da queima</summary><p>{ocorrencia.fonte}</p></details></div>}
+    {ocorrencia.fonte && <div className="mt-wide"><details className="mt-reference-details"><summary>Ver referência da queima</summary><p>{textoReferencia(ocorrencia.fonte)}</p></details></div>}
     {ocorrencia.declaracao === "NAO_OCORREU" && temDados && <div className="mt-wide">
       <p>Ainda há dados de queima nesta declaração. Retire-os para manter “Não ocorreu” ou selecione “Informado” para registrar a queima.</p>
       <BotaoAgricola onClick={() => alterar({ id: ocorrencia.id, declaracao: "NAO_OCORREU", fonte: ocorrencia.fonte })}>Retirar dados da ocorrência</BotaoAgricola>
@@ -107,6 +108,6 @@ export function ResumoQueima({ documento, inventario }: { documento: DocumentoAg
   return <><span className="mt-factor-heading"><span>Dados da queima</span><AjudaContextual sobre="consulta da queima">Este resumo mostra a situação da queima, a área atingida e a massa seca por hectare disponível antes de queimar. O mesmo registro fornece dados aos cálculos de biomassa queimada, nitrato e óxido nitroso (N₂O). Não ocorreu confirma a ausência de queima; um registro vazio continua sem informação. Os fatores usados ficam no resultado.</AjudaContextual></span><ul>{registros.map((r, i) => <li key={r.id ?? i}>
     {r.talhaoId ? inventario.revisao.contexto.talhoes.find(t => t.id === r.talhaoId)?.nome ?? "Talhão fora do contexto" : "Ciclo consolidado"}: {declaracoes[r.declaracao ?? "AUSENTE"]}
     {r.declaracao === "INFORMADO" && <> · {r.areaQueimadaHa?.valor ? `${decimal(r.areaQueimadaHa.valor)} ha` : "Área pendente"} · {r.massaCombustivelKgHa?.valor ? `${decimal(r.massaCombustivelKgHa.valor)} kg/ha` : "Massa pendente"} · {tiposResiduoQueima[r.tipoResiduo ?? ""] || "Resíduo pendente"} · {categoriasQueima[r.categoriaFatorEmissao ?? ""] || "Categoria pendente"}</>}
-    {r.fonte && <details className="mt-reference-details"><summary>Ver referência da queima {i + 1}</summary><p>{r.fonte}</p></details>}
+    {r.fonte && <details className="mt-reference-details"><summary>Ver referência da queima {i + 1}</summary><p>{textoReferencia(r.fonte)}</p></details>}
   </li>)}</ul></>;
 }

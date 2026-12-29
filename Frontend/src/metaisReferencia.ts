@@ -17,7 +17,7 @@ export function teoresDaReferencia(referencia?: ReferenciaMetais): TeoresMetais 
   if (!referencia) return undefined;
   const valores: MetaisValores = {};
   for (const [metal, valor] of Object.entries(referencia.valores)) if (valor !== null) valores[metal as keyof MetaisValores] = valor;
-  return { unidade: referencia.unidade as UnidadeTeoresMetais, fonte: referencia.fonte, valores };
+  return { unidade: referencia.unidade as UnidadeTeoresMetais, fonte: "Catálogo de teores de metais", valores };
 }
 
 export const usaTeoresManuais = (item: EntradaAgricola) => !!item.metais?.teores && item.metais.usarReferencia !== true;

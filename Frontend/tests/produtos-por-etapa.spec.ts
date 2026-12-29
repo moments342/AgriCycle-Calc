@@ -6,7 +6,37 @@ import type { EtapaAgricola } from "../src/ciclosApi";
 import { preparar, abrir, etapas, backend } from "./insumos-fixture";
 const tiposEsperados = ["CORRETIVO", "SEMENTE", "FERTILIZANTE_MINERAL", "FERTILIZANTE_MINERAL", "AGUA", "DEFENSIVO"];
 
-test("salva referências da planilha nos grupos complementares de insumos", async ({ page, request }) => {
+test("revisão do NPK preserva a aplicação sem expor coordenadas antigas", async ({ page, request }, info) => {
+  const f = await preparar(request, false);
+  const inicial = await f.ler();
+  const fonte = "Valores iniciais: ICVCalc_jun2025_v1.1; BR - Calc!B899:J899; edição manual";
+  const entrada = {
+    id: randomUUID(), produto: "NPK fertilizer", tipo: "FERTILIZANTE_MINERAL", referenciaIcv: "ICV25-C320",
+    declaracao: "INFORMADO", quantidade: { valor: "322", unidade: "kg/ha", escala: 6 },
+    mineral: { grupo: "NPK_FERTILIZER", composicaoManual: { percentualN: "1", percentualP2o5: "1", percentualK2o: "1", fonte: "" } },
+    metais: { usarReferencia: false, teores: { unidade: "mg/kg produto", fonte, valores: { cd: "0", cu: "1", pb: "2", cr: "3", hg: "4", as: "5" } } },
+  };
+  const documento = inicial.documento;
+  documento.etapas[2].entradas = [entrada];
+  const resposta = await request.put(`${backend}/api/trabalho/ciclos/${f.ciclo.id}/documento`, {
+    headers: f.headers, data: { documento, versaoEsperada: inicial.versao, chaveIdempotente: randomUUID(), sessaoEdicao: randomUUID() },
+  });
+  expect(resposta.ok(), await resposta.text()).toBeTruthy();
+  await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
+  await page.goto("/");
+  await abrir(page);
+  await page.getByRole("button", { name: "Revisão do Ciclo", exact: true }).click();
+  const aplicacao = page.getByRole("article", { name: "Revisão da aplicação Fertilizante NPK" });
+  await aplicacao.getByText("Composição e fontes da aplicação").click();
+  await expect(aplicacao).toContainText("322,00 kg/ha");
+  await expect(aplicacao).toContainText("N 1,00%");
+  await expect(aplicacao).toContainText("teores completos");
+  await expect(page.locator("main")).not.toContainText(/planilh|ICV\s*Calc|Input Data|BR - (Calc|LCI)|workbook|C320|B899|J899/i);
+  await aplicacao.screenshot({ path: info.outputPath("revisao-npk.png") });
+  expect((await f.ler()).documento.etapas[2].entradas[0].metais.teores.fonte).toBe(fonte);
+});
+
+test("salva produtos do catálogo nos grupos complementares de insumos", async ({ page, request }) => {
   const nome = "Referências de insumos";
   const f = await preparar(request, false, nome);
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
@@ -31,7 +61,7 @@ test("salva referências da planilha nos grupos complementares de insumos", asyn
         await entrada.getByLabel("Classe do defensivo").selectOption("FUNGICIDA");
         await entrada.getByRole("button", { name: "Selecionar defensivo" }).click();
         await entrada.getByRole("option", { name: "Fungicida em mistura para milho", exact: true }).click();
-      } else await entrada.getByRole("combobox", { name: "Referência da planilha ICVCalc", exact: true }).selectOption(codigo);
+      } else await entrada.getByRole("combobox", { name: "Produto do catálogo", exact: true }).selectOption(codigo);
       await expect(entrada.getByRole("combobox", { name: "Unidade de quantidade", exact: true })).toHaveValue(unidade);
       await entrada.getByRole("textbox", { name: "Quantidade", exact: true }).fill("10");
     }
@@ -49,7 +79,7 @@ test("salva referências da planilha nos grupos complementares de insumos", asyn
 });
 
 test("salva muda por peça, composição da torta e ingredientes de um defensivo catalogado", async ({ page, request }) => {
-  const nomeInventario = "Safra dos subitens da planilha";
+  const nomeInventario = "Safra dos subitens do catálogo";
   const f = await preparar(request, false, nomeInventario);
   await page.addInitScript(token => localStorage.setItem("agricycle-p03-token", token), f.token);
   await page.goto("/");
@@ -111,6 +141,7 @@ for (const distribuida of [false, true]) test(`metais usam referência e preserv
   await abrirDetalheInsumo(entrada, "Teores de metais");
   const metais = entrada.getByRole("region", { name: "Teores de metais da entrada", exact: true });
   await expect(metais).toContainText("Automático: Calcário");
+  await expect(metais).not.toContainText(/planilha|ICV\s*Calc|BR - Calc|Input Data!/i);
   await expect(metais).toContainText("Sem referência para Cd, Pb, Hg, As");
   await expect(metais.locator("dl")).toContainText("6,0");
   await expect(metais.locator("dl")).toContainText("9,9");
@@ -174,7 +205,7 @@ for (const distribuida of [false, true]) {
           await entrada.getByLabel("Tipo de corretivo", { exact: true }).selectOption("CALCARIO_DOLOMITICO");
         }
         else if (tipo === "IRRIGACAO") {
-          await entrada.getByLabel("Referência da planilha ICVCalc").selectOption("ICV25-C46");
+          await entrada.getByLabel("Produto do catálogo").selectOption("ICV25-C46");
           await expect(entrada.getByLabel("Nome do produto", { exact: true })).toHaveCount(0);
         } else if (tipo === "DEFENSIVOS") {
           await entrada.getByLabel("Classe do defensivo").selectOption("HERBICIDA");
@@ -217,7 +248,10 @@ test("corretivo permite editar nome e tipo separadamente e retoma os dados", asy
   const nome = page.getByLabel("Nome do produto", { exact: true });
   const tipo = page.getByLabel("Tipo de corretivo", { exact: true });
   await expect(nome).toBeVisible(); await expect(tipo).toBeVisible();
-  await expect(page.getByRole("region", { name: "Produto da entrada", exact: true }).getByRole("combobox")).toHaveCount(2);
+  const produto = page.getByRole("region", { name: "Produto da entrada", exact: true });
+  for (const campo of ["Tipo de entrada", "Tipo de corretivo", "Produto do catálogo"])
+    await expect(produto.getByRole("combobox", { name: campo, exact: true })).toBeVisible();
+  await expect(produto).not.toContainText(/planilha|ICV\s*Calc|Input Data!/i);
   await nome.fill("Calcário do fornecedor");
   await tipo.selectOption("CALCARIO_DOLOMITICO");
   await page.getByLabel("Quantidade", { exact: true }).fill("100");

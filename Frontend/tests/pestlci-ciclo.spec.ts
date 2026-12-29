@@ -1,4 +1,4 @@
-import { abrirInventarioPelaFazenda } from "./percurso";
+import { abrirDetalheInsumo, abrirInventarioPelaFazenda } from "./percurso";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -37,10 +37,14 @@ async function iniciar(page: Page, email: string) {
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   await page.getByLabel("Etapa a adicionar", { exact: true }).selectOption("DEFENSIVOS");
   await page.getByRole("button", { name: "Adicionar etapa", exact: true }).click();
+  await abrirDetalheInsumo(page, "Ajustar nome, situação e ordem da etapa");
   await page.getByLabel("Situação da etapa", { exact: true }).selectOption("INFORMADO");
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
-  await page.getByRole("button", { name: "Produto não encontrado · informar manualmente", exact: true }).last().click();
-  await page.getByLabel("Tipo de entrada", { exact: true }).selectOption("DEFENSIVO");
+  await expect(page.getByLabel("Tipo de entrada", { exact: true })).toHaveValue("DEFENSIVO");
+  await page.getByLabel("Classe do defensivo", { exact: true }).selectOption("HERBICIDA");
+  await page.getByRole("button", { name: "Selecionar defensivo", exact: true }).click();
+  await page.getByRole("button", { name: "Informar produto manualmente", exact: true }).click();
+  await abrirDetalheInsumo(page, "Resultados externos PestLCI");
 }
 async function verResultados(page: Page) {
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
@@ -65,6 +69,7 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
   await page.getByRole("button", { name: /^(Retomar preenchimento do Ciclo|Consultar Ciclo) 1$/, exact: true }).click();
+  await abrirDetalheInsumo(page, "Resultados externos PestLCI");
   await expect(registro.getByLabel("Substância", { exact: true })).toHaveValue("Glifosato");
   await expect(registro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toHaveValue("");
   await registro.getByLabel("Ar inicial (kg/ha)", { exact: true }).fill("0,05");
@@ -90,19 +95,23 @@ test("digita resultados externos, retoma o rascunho e consulta os quatro destino
   await expect(destinos).toContainText("3,55 × 10^-3 kg/ha");
   await expect(destinos).toContainText("Água superficial");
   await expect(destinos).toContainText("4,57 × 10^-5 kg/ha");
-  await resultado.getByRole("button", { name: "Ajuda sobre projeções da referência de Glifosato", exact: true }).click();
+  await resultado.getByText("Projeções anteriores de Glifosato", { exact: true }).click();
   await expect(resultado).toContainText("pH do solo");
-  await expect(resultado).not.toContainText("BR - LCI!");
+  await expect(resultado).not.toContainText(/BR - (Calc|LCI)!|planilha|ICV\s*Calc|Input Data!/i);
   await expect(page.getByRole("region", { name: "Bloqueios da publicação" }).getByText(/PestLCI/)).toHaveCount(0);
   await resultado.screenshot({ path: testInfo.outputPath("pestlci-resultado.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(erros).toEqual([]);
   await page.getByRole("button", { name: "Voltar aos Ciclos", exact: true }).click();
+  // O ciclo sintético permanece editável após a prévia. Consulte a versão descartada em modo de leitura.
+  await page.getByRole("button", { name: "Descartar Ciclo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar descarte", exact: true }).click();
   await page.getByRole("button", { name: "Consultar Ciclo 1", exact: true }).click();
   await page.getByRole("button", { name: "Insumos agrícolas", exact: true }).click();
   const ajudaConsulta = page.getByRole("button", { name: "Ajuda sobre consulta dos resultados externos PestLCI", exact: true });
   await expect(ajudaConsulta).toBeEnabled(); await ajudaConsulta.click();
   await expect(page.getByRole("region", { name: "Ajuda: consulta dos resultados externos PestLCI", exact: true })).toContainText("Dose e produto");
+  await abrirDetalheInsumo(page, "Resultados externos PestLCI");
   await expect(registro.getByLabel("Ar inicial (kg/ha)", { exact: true })).toBeDisabled();
 });
 

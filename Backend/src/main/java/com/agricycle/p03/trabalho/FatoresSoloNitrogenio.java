@@ -38,7 +38,7 @@ final class FatoresSoloNitrogenio {
             if (!Set.of("fracao", "%").contains(d.unidade())) return new Decisao(d.valor(), d.unidade(), d.origem(), d.fonte(), "INVALIDO", "Use fração ou percentual na renovação anual.");
             return d;
         }
-        return new Decisao("1", "fracao", "PADRAO_MODELO", "PADRAO_MODELO:N2O_AR_E133=1", "DISPONIVEL", "Renovação anual padrão: 1 fração.");
+        return new Decisao("1", "fracao", "PADRAO_MODELO", "Renovação anual padrão", "DISPONIVEL", "Renovação anual padrão: 1 fração.");
     }
     static Decisao medida(JsonNode m, String campo, String unidade, String origem) {
         String v=m.path("valor").asText(""), u=m.path("unidade").asText(m.has("valor") ? "" : unidade), f=m.path("fonte").asText("");

@@ -36,11 +36,11 @@ final class CatalogoInsumosIcv {
 
     private static Map<String, Produto> carregar() {
         try (var arquivo = CatalogoInsumosIcv.class.getResourceAsStream("/catalogo-insumos-icv-v1.json")) {
-            if (arquivo == null) throw new IllegalStateException("Catálogo de insumos ICVCalc ausente.");
+            if (arquivo == null) throw new IllegalStateException("Catálogo de insumos ausente.");
             var dados = new ObjectMapper().readValue(arquivo, Catalogo.class);
             return dados.produtos().stream().collect(Collectors.toUnmodifiableMap(Produto::codigo, Function.identity()));
         } catch (IOException e) {
-            throw new IllegalStateException("Não foi possível carregar o catálogo de insumos ICVCalc.", e);
+            throw new IllegalStateException("Não foi possível carregar o catálogo de insumos.", e);
         }
     }
 }

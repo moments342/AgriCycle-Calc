@@ -30,7 +30,7 @@ class ExecucaoAmoniaCiclo {
                         new CatalogoCalculosEmissao.ContextoCalculo(adaptacao.areaHa(), null, adaptacao.catalogo(), false));
                 var alertas = new ArrayList<>(resultado.alertas());
                 if (adaptacao.aplicacoes().stream().anyMatch(a -> AdaptadorAmoniaCiclo.ORIGEM_N_TOTAL.equals(a.tipo())))
-                    alertas.add("O total de amônia segue as fontes da ICVCalc. A fórmula da planilha não inclui torta de filtro nem chorume bovino neste cálculo.");
+                    alertas.add("O cálculo de amônia não inclui torta de filtro nem chorume bovino.");
                 resultado = new AmoniaResultado(resultado.versaoMotor(), resultado.componentes(), resultado.totalKgNh3Ha(), resultado.totalKgNh3Talhao(),
                         adaptacao.producaoTon() == null ? null : dividir(resultado.totalKgNh3Talhao(), adaptacao.producaoTon()), resultado.detalhes(), List.copyOf(alertas));
             } catch (IllegalArgumentException | ArithmeticException e) { erro = MensagemCalculo.de(e); }

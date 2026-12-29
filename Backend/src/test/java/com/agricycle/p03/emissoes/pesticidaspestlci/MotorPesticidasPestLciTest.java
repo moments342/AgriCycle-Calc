@@ -49,7 +49,7 @@ class MotorPesticidasPestLciTest {
 
         assertThat(resultado.versaoMotor()).isEqualTo("pesticidas-pestlci-br");
         assertThat(resultado.fatorRegional()).isEqualByComparingTo(new BigDecimal("0.833798813155"));
-        assertThat(resultado.origemFatorRegional()).isEqualTo("BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR");
+        assertThat(resultado.origemFatorRegional()).isEqualTo("Fator regional de solo agrícola");
         assertThat(resultado.aplicacoes()).hasSize(1);
 
         PesticidaPestLciResultado aplicacao = resultado.aplicacoes().getFirst();

@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { useRef } from "react";
 import type { ContextoInventario, Solo } from "./trabalhoApi";
 import { CampoDecimal, erroDecimal } from "./CampoDecimal";
@@ -39,7 +40,7 @@ export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, 
   function selecionar(valor: boolean) { mudar({ ...(personalizacaoAberta !== undefined && valor ? { ativo: true } : {}), campos: valor ? [...new Set([...modo.campos, "ph"])] : modo.campos.filter(c => c !== "ph") }); }
   if (personalizacaoAberta === false && !necessario) return null;
   return <section className="mt-area-distribution mt-factor-block" role="region" aria-label={`Fatores ${escopo}`}>
-    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}><span>O pH indica a acidez ou alcalinidade do solo: abaixo de 7 é ácido, 7 é neutro e acima de 7 é alcalino. Informe de 0 a 14 conforme a análise do solo; esse dado influencia a estimativa de perda de nitrogênio como amônia. O valor mais específico tem prioridade: Talhão, Revisão e referência regional. Os insumos agrícolas usam esse valor automaticamente. Desligar a personalização guarda seu ajuste.</span><span>{ajuste ? `Ajuste ativo ${escopo}.` : necessario ? `Dado necessário ${escopo}.` : `Origem: ${referencia.origem}.`}{!ajuste && !necessario && referencia.fonte && ` Referência: ${referencia.fonte}.`}</span></AjudaContextual></div>
+    <div className="mt-factor-heading"><strong>{nome}</strong><AjudaContextual sobre={nome}><span>O pH indica a acidez ou alcalinidade do solo: abaixo de 7 é ácido, 7 é neutro e acima de 7 é alcalino. Informe de 0 a 14 conforme a análise do solo; esse dado influencia a estimativa de perda de nitrogênio como amônia. O valor mais específico tem prioridade: Talhão, Revisão e referência regional. Os insumos agrícolas usam esse valor automaticamente. Desligar a personalização guarda seu ajuste.</span><span>{ajuste ? `Ajuste ativo ${escopo}.` : necessario ? `Dado necessário ${escopo}.` : `Origem: ${referencia.origem}.`}{!ajuste && !necessario && referencia.fonte && ` Referência: ${textoReferencia(referencia.fonte)}.`}</span></AjudaContextual></div>
     {!somenteLeitura && personalizacaoAberta === undefined && <label className="mt-check"><input type="checkbox" checked={modo.ativo} onChange={e => mudar({ ativo: e.target.checked })} />Usar fatores personalizados</label>}
     {!somenteLeitura && (personalizacaoAberta ?? modo.ativo) && <label className="mt-check"><input ref={selecao} type="checkbox" checked={personalizacaoAberta === undefined ? selecionado : ajuste} onChange={e => selecionar(e.target.checked)} />Personalizar pH</label>}
     {(ajuste || necessario) && <>
@@ -48,6 +49,6 @@ export function PhPersonalizado({ solo, alterar, referencia, referencias, nome, 
       {ajuste && !somenteLeitura && <button type="button" onClick={() => { selecionar(false); selecao.current?.focus(); }}>Voltar ao valor default</button>}
     </>}
     {!ajuste && !necessario && herdadas.map(ph => <p key={ph.nome}>pH herdado{ph.nome && ` em ${ph.nome}`}: {indisponivel(ph) ? "não disponível" : formatarDecimal(ph.valor)} · {ph.origem}</p>)}
-    {(solo?.fonte || (!ajuste && solo?.ph)) && <details><summary>Ajustes guardados e origem</summary>{!ajuste && solo.ph && <p>pH guardado e fora do cálculo: {formatarDecimal(solo.ph)}.</p>}{solo.fonte && <p>Registro histórico: {solo.fonte}</p>}</details>}
+    {(solo?.fonte || (!ajuste && solo?.ph)) && <details><summary>Ajustes guardados e origem</summary>{!ajuste && solo.ph && <p>pH guardado e fora do cálculo: {formatarDecimal(solo.ph)}.</p>}{solo.fonte && <p>Registro histórico: {textoReferencia(solo.fonte)}</p>}</details>}
   </section>;
 }

@@ -7,21 +7,21 @@ import static com.agricycle.p03.trabalho.AdaptadorCarbonoComum.bloquear;
 
 /** Decisão por campo compartilhada por diagnóstico, preparação e atualidade; nunca executa motor. */
 final class FatoresErosao {
-    record Campo(String nome, String rotulo, String unidade, String regional, String padrao, String celula, boolean fracao) { }
+    record Campo(String nome, String rotulo, String unidade, String regional, String padrao, boolean fracao) { }
     static final String MEDICAO = "soloErodidoMedidoKgHaAno";
     static final List<Campo> CAMPOS = List.of(
-            new Campo(MEDICAO, "solo erodido medido", "kg solo/ha/ano", null, null, null, false),
-            new Campo("kErodibilidade", "K de erodibilidade", "t h/MJ/mm", "erodibilityFactor", null, null, false),
-            new Campo("lsDeclividade", "LS da declividade", "fracao", "slopeFactor", null, null, false),
-            new Campo("c1FatorCultura", "fator de cultura C1", "fracao", "cropFactor", null, null, false),
-            new Campo("c2FatorPreparoSolo", "fator de preparo do solo C2", "fracao", "tillageFactor", null, null, false),
-            new Campo("rErosividade", "R de erosividade", "MJ mm/ha/h/ano", "erosivityFactor", null, null, false),
-            new Campo("fatorPraticaConservacionista", "prática conservacionista", "fracao", null, "0.5", "E184", false),
-            new Campo("teorFosforoTopsoilKgPKgSolo", "teor de fósforo no solo", "kg P/kg solo", null, "0.00055", "E174", true),
-            new Campo("fatorEnriquecimentoFosforo", "enriquecimento de fósforo", "fracao", null, "1.86", "E175", false),
-            new Campo("fracaoSoloErodidoChegaRio", "fração do solo erodido que chega ao rio", "fracao", null, "0.2", "E176", true),
-            new Campo("fatorAcumulacaoMetais", "acumulação de metais", "fracao", null, "1.86", "D245", false),
-            new Campo("fatorErosaoMetais", "erosão de metais até a água", "fracao", null, "0.2", "D246", true));
+            new Campo(MEDICAO, "solo erodido medido", "kg solo/ha/ano", null, null, false),
+            new Campo("kErodibilidade", "K de erodibilidade", "t h/MJ/mm", "erodibilityFactor", null, false),
+            new Campo("lsDeclividade", "LS da declividade", "fracao", "slopeFactor", null, false),
+            new Campo("c1FatorCultura", "fator de cultura C1", "fracao", "cropFactor", null, false),
+            new Campo("c2FatorPreparoSolo", "fator de preparo do solo C2", "fracao", "tillageFactor", null, false),
+            new Campo("rErosividade", "R de erosividade", "MJ mm/ha/h/ano", "erosivityFactor", null, false),
+            new Campo("fatorPraticaConservacionista", "prática conservacionista", "fracao", null, "0.5", false),
+            new Campo("teorFosforoTopsoilKgPKgSolo", "teor de fósforo no solo", "kg P/kg solo", null, "0.00055", true),
+            new Campo("fatorEnriquecimentoFosforo", "enriquecimento de fósforo", "fracao", null, "1.86", false),
+            new Campo("fracaoSoloErodidoChegaRio", "fração do solo erodido que chega ao rio", "fracao", null, "0.2", true),
+            new Campo("fatorAcumulacaoMetais", "acumulação de metais", "fracao", null, "1.86", false),
+            new Campo("fatorErosaoMetais", "erosão de metais até a água", "fracao", null, "0.2", true));
 
     record Efetivo(String campo, String valor, String unidade, String tipo, String fonte, String versao,
                    String situacao, String motivo) {
@@ -55,7 +55,7 @@ final class FatoresErosao {
         String tipo = manual ? necessario && !ajuste ? "DADO_NECESSARIO" : "MANUAL" : c.regional() != null ? "REGIONAL_CONGELADO" : "PADRAO_MODELO";
         String valor = manual ? medida == null ? "" : medida.valor() : c.regional() != null ? contexto.path("fatoresRegionais").path(c.regional()).asText("") : c.padrao();
         String unidade = manual && medida != null ? medida.unidade() : c.unidade();
-        String fonte = manual ? ajuste && dados.origens() != null ? dados.origens().getOrDefault(nome, "") : "" : c.regional() != null ? contexto.path("origemFatores").asText("") : "WFLDB BR - Calc!" + c.celula();
+        String fonte = manual ? ajuste && dados.origens() != null ? dados.origens().getOrDefault(nome, "") : "" : c.regional() != null ? contexto.path("origemFatores").asText("") : "WFLDB";
         String versao = c.regional() != null && !manual ? contexto.path("versaoRegional").asText("") : "";
         if (c.regional() != null && !manual) fonte = "REGIONAL:" + versao + "; " + fonte;
         String situacao = "DISPONIVEL", motivo = manual ? "Ajuste ativo, inclusive zero." : "Referência congelada adotada automaticamente.";

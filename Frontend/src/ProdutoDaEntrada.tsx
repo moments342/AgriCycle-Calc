@@ -7,7 +7,7 @@ import type { ContextoInventario } from "./trabalhoApi";
 import { encontrarComposicaoCatalogada } from "./fertilizantesCatalog";
 import { rotuloFertilizante, rotuloProdutoEntrada } from "./rotulosCatalogos";
 import { Dialogo } from "./Organizacao";
-import { fonteIcv, produtoIcv, produtosIcv, rotuloIcv, unidadesIcv, type ProdutoIcv } from "./catalogoInsumosIcv";
+import { produtoIcv, produtosIcv, rotuloIcv, unidadesIcv, type ProdutoIcv } from "./catalogoInsumosIcv";
 import { unidadesAplicacao } from "./AplicacoesAgricolas";
 import { SeletorDefensivo } from "./SeletorDefensivo";
 import { BuscaProdutoCatalogo } from "./BuscaProdutoCatalogo";
@@ -126,7 +126,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     const proxima: EntradaAgricola = { id: item.id, produto, tipo: item.tipo, quantidade, declaracao: item.declaracao,
       referenciaIcv: escolhida?.codigo,
       mineral: escolhida?.grupoMineral ? { grupo: escolhida.grupoMineral } : undefined,
-      co2Fossil: escolhida?.co2 ? { tipo: escolhida.co2, fonte: `${fonteIcv(escolhida)} · BR - Calc!E191:E192` } : undefined,
+      co2Fossil: escolhida?.co2 ? { tipo: escolhida.co2, fonte: "Catálogo de insumos" } : undefined,
       classeDefensivo: escolhida?.classe ?? (buscaDefensivo ? classe : undefined) };
     if (item.produto || item.mineral || item.esterco || item.vinhaca || item.co2Fossil || item.metais || item.pestLci) solicitarTroca(proxima, acionador);
     else { focoPendente.current = "quantidade"; alterar(proxima); setEscolhendo(false); setManual(false); }
@@ -137,7 +137,7 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
     else alterar({ ...item, referenciaIcv: undefined });
   }
   const seletorIcv = referencias.length > 0 && <div className="mt-select-field">
-    <label htmlFor={referenciaId}>{tiposSugeridos ? "Produto do catálogo" : "Referência da planilha ICVCalc"}</label>
+    <label htmlFor={referenciaId}>Produto do catálogo</label>
     <SelectAgricola id={referenciaId} data-catalogo-inicial={tiposSugeridos && !permiteCatalogo ? "" : undefined} data-requisito-campo="referenciaIcv" value={item.referenciaIcv ?? ""} onChange={e => selecionarReferencia(e.target.value, e.currentTarget)}>
       {agua ? <option value="" disabled>{!referencia && item.produto || "Selecione a água"}</option>
         : <option value="">Informar produto manualmente</option>}
@@ -201,9 +201,9 @@ export function ProdutoDaEntrada({ item, contexto, alterar, focoQuantidade, tipo
         <span className="mt-product-label">Produto</span>
         <SeletorDefensivo key={classe} classe={classe} acionadorRef={trocarRef} rotulo={nomeCatalogado ? rotuloProdutoEntrada(item) : undefined}
           selecionado={item.referenciaIcv ?? item.produto} selecionar={escolher} informarManual={informarManual} />
-        {nomeCatalogado && <p>{referencia ? "Referência ICVCalc" : "Catálogo de defensivos"}</p>}
+        {nomeCatalogado && <p>Catálogo de defensivos</p>}
       </>}
-    </div> : mineral && nomeCatalogado && !escolhendo && !manual ? <><span className="mt-product-label">Produto</span><div className="mt-product-selected"><div><strong>{rotuloProdutoEntrada(item)}</strong><p>{tiposEntrada[item.tipo]} · {conhecido ? "catálogo da Revisão" : "referência ICVCalc"}</p></div>
+    </div> : mineral && nomeCatalogado && !escolhendo && !manual ? <><span className="mt-product-label">Produto</span><div className="mt-product-selected"><div><strong>{rotuloProdutoEntrada(item)}</strong><p>{tiposEntrada[item.tipo]} · {conhecido ? "catálogo da Revisão" : "catálogo de insumos"}</p></div>
       <BotaoAgricola ref={trocarRef} onClick={() => { focoPendente.current = "busca"; setEscolhendo(true); setManual(false); }}>Trocar produto</BotaoAgricola></div></>
       : <>
         {!mostrarManual && <><BuscaProdutoCatalogo buscaRef={buscaRef} inicial={!!tiposSugeridos} opcoes={opcoesMinerais}

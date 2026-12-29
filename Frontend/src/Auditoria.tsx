@@ -1,3 +1,4 @@
+import { camposInternos, referenciaHistorica } from "./textoReferencia";
 import { useEffect, useState } from "react";
 import { trabalhoApi, type EventoAuditoria } from "./trabalhoApi";
 import { dataCivil, normalizarBusca } from "./formatacaoTrabalho";
@@ -34,7 +35,7 @@ const valores: Record<string, string> = { ...estadosCiclo, ...estadosRevisao, ..
   NAO_APLICAVEL: "Não aplicável", NAO_OCORREU: "Não ocorreu", APLICAVEL: "Aplicável", INFORMADO: "Informado", AUSENTE: "Não informado", NAO_INFORMADO: "Não informado",
   CONSOLIDADA: "Consolidada", DISTRIBUIDA: "Distribuída", COM_TALHOES: "Com Talhões", SEM_TALHOES: "Sem Talhões", VARIA_POR_TALHAO: "Varia por Talhão",
   PDF: "PDF", ICV: "ICV", COOL: "Fria", TEMPERATE: "Temperada", WARM: "Quente", FINAL: "Final", FAZENDA: "Fazenda", CULTURA: "Cultura", TALHAO: "Talhão", CICLO: "Ciclo",
-  CANONICO: "Canônico", WORKBOOK: "Compatível com a planilha", USUARIO: "Assistente técnico", ADMINISTRADOR: "Administrador", ATIVO: "Ativo", INATIVO: "Inativo",
+  CANONICO: "Canônico", WORKBOOK: "Perfil legado", USUARIO: "Assistente técnico", ADMINISTRADOR: "Administrador", ATIVO: "Ativo", INATIVO: "Inativo",
   MASSA_FRESCA: "Massa fresca", MASSA_SECA: "Massa seca", AMONIA: "Amônia", NITRATO: "Lixiviação de nitrato", NITRATE_LEACHING: "Lixiviação de nitrato", N2O_AR: "N₂O",
   PESTICIDAS_PESTLCI: "PestLCI", CARBON_UPTAKE: "Remoção pela produção", CO2_FOSSIL: "CO₂ fóssil", LUC_BRLUC: "Mudança de uso da terra", FOSFORO_AGUA: "Fósforo para água superficial", NO2: "NO₂", N2O: "N₂O", BIOMASSA_QUEIMADA: "Queima de biomassa",
 };
@@ -154,21 +155,26 @@ function Evento({ evento }: { evento: EventoAuditoria }) {
     {quantidade > 1 && <p>{quantidade} salvamentos na mesma sessão</p>}
     <details><summary>Contexto do evento</summary>
       <dl className="mt-audit-identifiers"><dt>Registro</dt><dd>{evento.id}</dd><dt>Alvo</dt><dd>{evento.agregadoId}</dd><dt>Usuário</dt><dd>{evento.atorId}</dd></dl>
-      {Object.keys(detalhes).length ? <Valores valor={detalhes} /> : <p>O evento não possui detalhes adicionais.</p>}
+      {Object.keys(detalhes).length ? <ValoresAuditoria valor={detalhes} /> : <p>O evento não possui detalhes adicionais.</p>}
     </details>
   </article>;
 }
 
-function Valores({ valor, campo = "" }: { valor: unknown; campo?: string }) {
+export function ValoresAuditoria({ valor, campo = "" }: { valor: unknown; campo?: string }) {
   if (valor == null) return <span>Não informado</span>;
   if (typeof valor !== "object") {
     const texto = String(valor);
     if (/^\d{4}-\d{2}-\d{2}$/.test(texto) && campo.startsWith("data")) return <span>{dataCivil(texto)}</span>;
     const exibido = campo === "subsecao" ? secaoDeRetomada(texto) : camposComRotulos.has(campo) ? valores[texto] || texto.replace(/_/g, " ").toLocaleLowerCase("pt-BR") : texto || "Não informado";
-    return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : exibido}</span>;
+    return <span>{typeof valor === "boolean" ? valor ? "Sim" : "Não" : referenciaHistorica(exibido, campo)}</span>;
   }
-  const entradas = Object.entries(valor);
+  const entradas = Object.entries(valor).filter(([chave]) => !camposInternos.has(chave));
   if (!entradas.length) return <span>Sem itens</span>;
-  return <dl className="mt-audit-values">{entradas.map(([campo, conteudo]) => <div key={campo}><dt>{Array.isArray(valor) ? `Item ${Number(campo) + 1}` : rotulo(campo)}</dt><dd>{conteudo !== null && typeof conteudo === "object"
-    ? <details><summary>Consultar valores</summary><Valores valor={conteudo} campo={campo} /></details> : <Valores valor={conteudo} campo={campo} />}</dd></div>)}</dl>;
+  return <dl className="mt-audit-values">{entradas.map(([chave, conteudo]) => {
+    const lista = Array.isArray(valor);
+    const item = <ValoresAuditoria valor={conteudo} campo={lista ? campo : chave} />;
+    const nome = chave === "D798" ? "Óxidos de nitrogênio" : chave === "D797" ? "Óxido nitroso" : rotulo(chave);
+    return <div key={chave}><dt>{lista ? `Item ${Number(chave) + 1}` : nome}</dt><dd>{conteudo !== null && typeof conteudo === "object"
+      ? <details><summary>Consultar valores</summary>{item}</details> : item}</dd></div>;
+  })}</dl>;
 }

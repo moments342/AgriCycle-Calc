@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarResultado as numero } from "./formatacaoTrabalho";
 import type { ContribuicaoCiclo, SnapshotCiclo } from "./ciclosApi";
 import type { OperacoesAgricolasResultado } from "./types";
@@ -30,10 +31,10 @@ export function ResultadoOperacoes({ resultado, contribuicoes }: { resultado: Op
     {!!contribuicoes.length && <details><summary>Contribuições absolutas do Ciclo ({contribuicoes.length})</summary><p>Os combustíveis representam entradas da tecnosfera e os poluentes representam emissões para o ar. O detalhe mantém Tier 2 e Tier 3 separados.</p>
       <dl className="mt-result-components">{contribuicoes.map(c => <div key={c.id}><dt>{c.substancia === "DIESEL" || c.substancia === "BIODIESEL" ? combustivel(c.substancia) : nomesPoluentesOperacoes[c.substancia ?? ""] ?? c.substancia} · {c.compartimento === "AR" ? "ar" : "tecnosfera"}</dt>
         <dd>{numero(c.quantidadeAbsoluta)} {c.unidade} · {nomesTier[c.tierOrigem ?? ""]}<br />{c.operacao}{c.tipoCombustivel ? ` · ${combustivel(c.tipoCombustivel)}` : ""}
-          {!!c.fontesOperacao?.length && <ul>{c.fontesOperacao.map(f => <li key={f.id}>{f.nomeOperacao ? `${f.nomeOperacao}: ` : ""}{f.fonte}</li>)}</ul>}
+          {!!c.fontesOperacao?.length && <ul>{c.fontesOperacao.map(f => <li key={f.id}>{f.nomeOperacao ? `${f.nomeOperacao}: ` : ""}{textoReferencia(f.fonte)}</li>)}</ul>}
         </dd></div>)}</dl>
     </details>}
-    {resultado.alertas.map((a, i) => <p key={i}>{a}</p>)}
+    {resultado.alertas.map((a, i) => <p key={i}>{textoReferencia(a)}</p>)}
   </section>;
 }
 

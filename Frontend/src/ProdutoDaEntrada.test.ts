@@ -93,7 +93,7 @@ describe("produto conforme o tipo de entrada", () => {
     const { tela, item } = montar("CORRETIVO");
     const seletor = tela.root.findAllByType("select").find(s => s.props["data-requisito-campo"] === "referenciaIcv");
     act(() => seletor!.props.onChange({ target: { value: "ICV25-C99" }, currentTarget: null }));
-    expect(item().co2Fossil?.fonte).toContain("Input Data!C99 · BR - Calc!E191:E192");
+    expect(item().co2Fossil?.fonte).toBe("Catálogo de insumos");
     expect(JSON.stringify(tela.toJSON())).not.toMatch(/Origem registrada|Input Data!C99|BR - Calc!E191:E192/);
     tela.unmount();
   });

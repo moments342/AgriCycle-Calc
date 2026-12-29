@@ -30,7 +30,7 @@ class AdaptadorLucBrlucCiclo {
                 .put("areaHa", area).put("producaoTon", toneladas)
                 .put("fonteArea", "DocumentoAgricola.area").put("fonteProducao", "DocumentoAgricola.producaoTotal")
                 .put("fonteTaxa", "DocumentoAgricola.contextoCarbono.lucBrluc")
-                .put("regraConversao", "BR - LCI!D801 = BR - Calc!D227 * 1000")
+                .put("regraConversao", "Conversão de toneladas para quilogramas (× 1000)")
                 .put("rateioTemporal", false);
         adaptacao.set("entrada", json.valueToTree(entrada));
         adaptacao.set("taxaOriginal", json.valueToTree(luc.taxa()));

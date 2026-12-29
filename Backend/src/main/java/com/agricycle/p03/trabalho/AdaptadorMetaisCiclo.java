@@ -51,15 +51,15 @@ class AdaptadorMetaisCiclo {
             BigDecimal rendimento = producao.multiply(new BigDecimal("1000")).multiply(fracaoSeca).divide(area, 36, RoundingMode.HALF_UP);
             var entradaErosao = recorteErosao.entrada();
             ArrayNode origensErosao = ((ArrayNode) recorteErosao.adaptacao().path("origensAmbientais")).deepCopy();
-            var acumulacao = erosao.padrao(recorteErosao.dados().fatorAcumulacaoMetais(), "fatorAcumulacaoMetais", "1.86", "fracao", "D245", recorteErosao.dados(), origensErosao);
-            var fracaoAteAgua = erosao.padrao(recorteErosao.dados().fatorErosaoMetais(), "fatorErosaoMetais", "0.2", "fracao", "D246", recorteErosao.dados(), origensErosao);
+            var acumulacao = erosao.padrao("fatorAcumulacaoMetais", recorteErosao.dados(), origensErosao);
+            var fracaoAteAgua = erosao.padrao("fatorErosaoMetais", recorteErosao.dados(), origensErosao);
             if (fracaoAteAgua.compareTo(BigDecimal.ONE) > 0) throw bloquear("A fração de erosão até a água deve estar entre zero e um.");
             var entrada = new EntradaMetaisPesadosRequest(entradaErosao.soloErodidoMedidoKgHaAno(), entradaErosao.kErodibilidade(), entradaErosao.lsDeclividade(),
                     entradaErosao.c1FatorCultura(), entradaErosao.c2FatorPreparoSolo(), entradaErosao.fatorPraticaConservacionista(), entradaErosao.rErosividade(), acumulacao, fracaoAteAgua,
                     dividir(entradas.mineral(), area), dividir(entradas.organica(), area), rendimento, crop, dados.teoresColheita().fonte(), null);
             ObjectNode adaptacao = json.createObjectNode().put("versaoAdaptador", VERSAO).put("areaHa", area).put("producaoTon", producao)
                     .put("anoReferencia", dados.anoReferencia()).put("fontePeriodo", dados.fontePeriodo()).put("baseTemporal", "ANUAL")
-                    .put("fonteTeorSolo", "BR - Calc!E1261:E1266; média fixa SP 35% / MG 65%, sem regionalização")
+                    .put("fonteTeorSolo", "Média fixa de SP (35%) e MG (65%), sem regionalização")
                     .put("fonteTeorColheita", dados.teoresColheita().fonte());
             adaptacao.set("teoresColheita", json.valueToTree(dados.teoresColheita()));
             adaptacao.set("entrada", json.valueToTree(entrada)); adaptacao.set("origensAplicacoes", aplicacoes);
@@ -70,7 +70,7 @@ class AdaptadorMetaisCiclo {
         ObjectNode adaptacao = json.createObjectNode().put("versaoAdaptador", VERSAO).put("areaHa", contextoErosao.areaHa())
                 .put("producaoTon", contextoErosao.producaoTon()).put("anoReferencia", dados.anoReferencia()).put("fontePeriodo", dados.fontePeriodo())
                 .put("fonteTeorColheita", dados.teoresColheita().fonte()).put("baseTemporal", "ANUAL")
-                .put("fonteTeorSolo", "BR - Calc!E1261:E1266; média fixa SP 35% / MG 65%, sem regionalização");
+                .put("fonteTeorSolo", "Média fixa de SP (35%) e MG (65%), sem regionalização");
         adaptacao.set("teoresColheita", json.valueToTree(dados.teoresColheita())); adaptacao.set("origensAplicacoes", origens);
         ArrayNode ambientaisTodos = adaptacao.putArray("origensAmbientais");
         for (var recorte : recortes) for (var origem : recorte.adaptacao().path("origensAmbientais")) {

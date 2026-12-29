@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { useEffect, useRef } from "react";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { type Ciclo, type RequisitoCalculo, type DestinoRequisito } from "./ciclosApi";
@@ -76,13 +77,14 @@ export function CalculosDoCiclo({ ciclo, consulta, confirmado, contexto, aberto,
     const producao = r.codigo === "PRODUCAO";
     const rotulo = rotuloRequisito(r, ciclo);
     const unidade = producao && produtividade ? produtividade.unidade : r.unidade;
-    const valorExibido = r.codigo === "ANO_METAIS" || r.codigo === "PRODUTO" || r.codigo.startsWith("FONTE_") ? valor : formatarDecimal(producao && produtividade ? produtividade.valor : valor);
-    const fonte = fonteLegivel(r.origem.fonte);
+    const valorExibido = r.codigo === "ANO_METAIS" || r.codigo === "PRODUTO" ? valor
+      : textoReferencia(r.codigo.startsWith("FONTE_") ? valor : formatarDecimal(producao && produtividade ? produtividade.valor : valor));
+    const fonte = fonteLegivel(textoReferencia(r.origem.fonte));
     const externo = r.codigo.startsWith("PEST_") || r.codigo.startsWith("RESIDUO_");
     const local = [etapa?.nome, talhao?.nome, entrada && rotuloProdutoEntrada(entrada)].filter(v => v && v !== valorExibido);
-    const motivo = !externo || pendente(r) ? r.motivo : "";
-    const condicao = r.condicao !== motivo ? r.condicao : "";
-    const finalidade = ![motivo, condicao].includes(r.finalidade) ? r.finalidade : "";
+    const motivo = !externo || pendente(r) ? textoReferencia(r.motivo) : "";
+    const condicao = r.condicao !== motivo ? textoReferencia(r.condicao) : "";
+    const finalidade = ![motivo, condicao].includes(r.finalidade) ? textoReferencia(r.finalidade) : "";
     const mostrarValor = !pendente(r) && !!valorExibido;
     const origem = rotuloOrigem(r.origem.tipo);
     const referencia = fonte && ![origem, valorExibido].includes(fonte) ? fonte : "";

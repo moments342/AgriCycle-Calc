@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarResultado as numero, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { EntradaAgricola, Medida, PestLciAgricola, PestLciCampo, PestLciResultadoCiclo } from "./ciclosApi";
@@ -21,7 +22,7 @@ export function AjudaConsultaPestLci({ entradas }: { entradas: EntradaAgricola[]
   const registros = entradas.flatMap(e => e.pestLci ?? []);
   if (!registros.length) return null;
   return <><span className="mt-factor-heading"><span>Resultados externos PestLCI</span><AjudaContextual sobre="consulta dos resultados externos PestLCI">São quantidades de substância por hectare obtidas em uma execução externa do PestLCI. A distribuição inicial descreve os destinos logo após a aplicação. As emissões secundárias representam os processos posteriores. {selecaoResultados}</AjudaContextual></span>
-    {registros.some(r => r.fonte) && <details className="mt-reference-details"><summary>Fontes dos resultados PestLCI</summary>{registros.filter(r => r.fonte).map(r => <p key={r.id}>{r.substancia}: {r.fonte}</p>)}</details>}</>;
+    {registros.some(r => r.fonte) && <details className="mt-reference-details"><summary>Fontes dos resultados PestLCI</summary>{registros.filter(r => r.fonte).map(r => <p key={r.id}>{r.substancia}: {textoReferencia(r.fonte)}</p>)}</details>}</>;
 }
 
 export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alterar: (item: EntradaAgricola) => void }) {
@@ -44,8 +45,8 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
   return <section aria-label="Resultados externos PestLCI" className="mt-pestlci">
     <h4>Resultados PestLCI <AjudaContextual sobre="resultados externos PestLCI">Registre cada substância e os resultados externos em kg de substância por hectare. A versão do PestLCI e o identificador químico CAS são opcionais. Use zero apenas quando confirmado. {selecaoResultados}</AjudaContextual></h4>
     {ativos.length > 0 && <div className="mt-reference-details">
-      <p>Substâncias {referencia ? "da ICVCalc" : "do catálogo de defensivos"} · {ativos.map(a => a.substancia).join(", ")}.</p>
-      {ativos.some(ativo => ativo.cas && !casValido(ativo.cas)) && <p>Confira os números CAS no rótulo do produto. Alguns identificadores da planilha precisam de revisão.</p>}
+      <p>Substâncias do catálogo de defensivos · {ativos.map(a => a.substancia).join(", ")}.</p>
+      {ativos.some(ativo => ativo.cas && !casValido(ativo.cas)) && <p>Confira os números CAS no rótulo do produto. Alguns identificadores precisam de revisão.</p>}
       {faltantes.length > 0 && registros.length < limiteRegistros && <BotaoAgricola type="button" onClick={adicionarDoCatalogo}>Adicionar ingredientes do catálogo</BotaoAgricola>}
     </div>}
     {referencia && !referencia.substancia && <p>{rotuloIcv(referencia)} é uma categoria de inventário. Informe as substâncias identificadas no resultado externo.</p>}
@@ -62,7 +63,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
           onRemover={() => alterar({ ...item, pestLci: registros.length === 1 ? undefined : registros.filter(p => p.id !== r.id) })} /></header>
         <div className="mt-form-grid">{([['substancia', 'Substância'], ['cas', 'CAS (opcional)'], ['versao', 'Versão informada']] as const).map(([campo, rotulo]) =>
           <label key={campo}>{rotulo}<InputAgricola data-requisito-campo={`pestLci:${r.id}.${campo}`} maxLength={1200} value={r[campo] ?? ""} onChange={e => salvar({ ...r, [campo]: e.target.value })} /></label>)}</div>
-        {r.fonte && <details className="mt-reference-details"><summary>Ver referência da substância {i + 1}</summary><p>{r.fonte}</p></details>}
+        {r.fonte && <details className="mt-reference-details"><summary>Ver referência da substância {i + 1}</summary><p>{textoReferencia(r.fonte)}</p></details>}
         {([['inicial', 'Distribuição inicial', iniciais], ['secundaria', 'Emissões secundárias', secundarios]] as const).map(([grupo, titulo, lista]) =>
           <fieldset key={grupo}><legend>{titulo}</legend><div className="mt-form-grid">{lista.map(campo => {
             const medida = r[grupo][campo];
@@ -81,7 +82,7 @@ export function PestLciEntrada({ item, alterar }: { item: EntradaAgricola; alter
 export function ResumoPestLci({ registros, mostrarSubstancia = true }: { registros?: PestLciAgricola[]; mostrarSubstancia?: boolean }) {
   return <>{registros?.map(r => <section key={r.id}>{mostrarSubstancia && <h5>{r.substancia || "Substância pendente"}</h5>}
     <p>Versão do PestLCI: {r.versao || "não informada"}{r.cas ? ` · CAS ${r.cas}` : ""}</p>
-    {r.fonte && <details className="mt-reference-details"><summary>Ver referência de {r.substancia || "substância"}</summary><p>{r.fonte}</p></details>}
+    {r.fonte && <details className="mt-reference-details"><summary>Ver referência de {r.substancia || "substância"}</summary><p>{textoReferencia(r.fonte)}</p></details>}
     {([['inicial', 'Inicial'], ['secundaria', 'Secundária']] as const).map(([grupo, titulo]) => <p key={grupo}>{titulo}: {Object.entries(r[grupo] ?? {}).map(([campo, m]) => `${campos[campo as PestLciCampo]}: ${temValor(m) ? `${formatarDecimal(m.valor)} kg/ha` : "ausente"}`).join("; ") || "não informada"}</p>)}
   </section>)}</>;
 }

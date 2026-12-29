@@ -22,7 +22,7 @@ test("água de irrigação atualiza a lâmina anual e preserva o valor manual ao
   await insumos();
   await page.getByRole("button", { name: "Adicionar entrada", exact: true }).click();
   const entrada = page.getByRole("region", { name: "Entrada 1", exact: true });
-  await entrada.getByLabel("Referência da planilha ICVCalc", { exact: true }).selectOption("ICV25-C46");
+  await entrada.getByLabel("Produto do catálogo", { exact: true }).selectOption("ICV25-C46");
   const quantidade = entrada.getByLabel("Quantidade", { exact: true });
   await quantidade.fill("120");
   await parametros();

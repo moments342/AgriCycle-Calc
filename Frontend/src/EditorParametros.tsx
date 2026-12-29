@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { DestinoRequisito, Medida } from "./ciclosApi";
@@ -73,7 +74,7 @@ export function EditorParametros({ parametros, nome = "Parâmetros deste grupo",
       <summary>Escolher parâmetro <span>{ativo.rotulo} · {ativo.valor}</span></summary>
       <nav className="mt-parameter-list" aria-label={nome}>{parametros.filter(p => !ativo.bloco || p.bloco === ativo.bloco).map(p => <button type="button" key={p.id} data-parametro={p.id}
         aria-current={p.id === ativo.id ? "true" : undefined} aria-controls={`${id}-editor`} onClick={() => abrir(p.id)}>
-        <strong>{p.rotulo}</strong><span>{p.valor}</span><small>{p.fonte}</small>{p.erro && <small className="mt-field-error">Conferir dado</small>}
+        <strong>{p.rotulo}</strong><span>{p.valor}</span><small>{textoReferencia(p.fonte)}</small>{p.erro && <small className="mt-field-error">Conferir dado</small>}
       </button>)}</nav>
       </details>
       <div className="mt-parameter-editor" ref={area} id={`${id}-editor`}>

@@ -82,7 +82,7 @@ public class ExportacoesService {
                 }
             }
             if ("WORKBOOK".equals(perfil) && contribuicoes.findValuesAsText("codigoFluxo").stream().filter(s -> s.startsWith("RESIDUO")).distinct().count() > 5)
-                throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "LIMITE_RESIDUOS_LEGADO_EXCEDIDO: o perfil da planilha admite cinco fluxos distintos de resíduos.");
+                throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "LIMITE_RESIDUOS_LEGADO_EXCEDIDO: o perfil legado admite cinco fluxos distintos de resíduos.");
             var id = UUID.randomUUID(); var instante = OffsetDateTime.now(ZoneOffset.UTC);
             var snapshot = json.createObjectNode().put("schema", "agricycle.export.snapshot/v1").put("exportacaoId", id.toString())
                     .put("estado", "FINAL").put("geradoEmUtc", instante.toInstant().toString()).put("autorId", usuario.id().toString())

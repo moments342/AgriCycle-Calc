@@ -8,6 +8,7 @@
 !Backend/src/main/resources
 !Backend/src/main/resources/metais-produtos-icv-v1.json
 !Backend/src/main/resources/catalogo-insumos-icv-v1.json
+!Backend/src/main/resources/referencias-tecnicas.json
 Frontend/node_modules
 Frontend/dist
 Frontend/test-results

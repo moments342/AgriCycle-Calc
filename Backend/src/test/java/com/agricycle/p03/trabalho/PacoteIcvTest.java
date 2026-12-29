@@ -15,6 +15,49 @@ import static org.assertj.core.api.Assertions.tuple;
 class PacoteIcvTest {
     private final ObjectMapper json = new ObjectMapper();
 
+    @Test void filtraAbasECoordenadasEmTodosOsArquivosSemAlterarSiglasDoDominio() throws Exception {
+        var original = snapshot();
+        var documento = (ObjectNode) original.at("/ciclos/0/documento");
+        var fontes = documento.putArray("fontes");
+        try (var lista = getClass().getResourceAsStream("/origens-abas.json")) {
+            var abas = json.readValue(lista, String[].class);
+            assertThat(abas).hasSize(47);
+            for (var aba : abas) {
+                for (var fonte : List.of(aba, "Aba: " + aba, "Referência da aba \"" + aba + "\".", "'" + aba + "'!$A:$C", aba + "!3:6", aba + "!$A$1:$B$3"))
+                    fontes.add(fonte);
+            }
+        }
+        fontes.add("NoBufferRes!S:U").add("BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR").add("PADRAO_MODELO:N2O_AR_E133=1");
+        documento.put("aba", "Guidance").put("celulaOrigem", "A1");
+        documento.put("motor", "LUC").put("substancia", "NO2").put("nome", "Talhão A1");
+        var pacote = new PacoteIcv(json).gerar(original);
+        var publico = json.readTree(pacote.snapshot()).at("/ciclos/0/documento");
+        assertThat(publico.has("aba") || publico.has("celulaOrigem")).isFalse();
+        assertThat(publico.path("motor").asText()).isEqualTo("LUC");
+        assertThat(publico.path("substancia").asText()).isEqualTo("NO2");
+        assertThat(publico.path("nome").asText()).isEqualTo("Talhão A1");
+        var exibidas = publico.path("fontes");
+        assertThat(exibidas).hasSameSizeAs(fontes);
+        for (int i = 0; i < fontes.size(); i++)
+            assertThat(exibidas.get(i).asText()).doesNotContain(fontes.get(i).asText());
+        assertThat(exibidas.toString()).contains("Fator regional de solo agrícola", "Renovação anual padrão")
+                .doesNotContain("VLOOKUP", "E133", "NoBufferRes");
+    }
+
+    @Test void entregaSubstituiOrigensTecnicasSemReescreverORegistroOficial() throws Exception {
+        var original = snapshot();
+        var documento = (ObjectNode) original.at("/ciclos/0/documento");
+        documento.put("referenciaIcv", "ICV25-C320").put("fonte", "Valores iniciais: ICVCalc_jun2025_v1.1; BR - Calc!B899:J899; edição manual")
+                .put("fontePeriodo", "Laudo da fazenda").put("versaoReferencia", "workbook-residuos-manual-v1");
+        var entrega = new PacoteIcv(json).gerar(original);
+        var exibido = json.readTree(entrega.snapshot()).at("/ciclos/0/documento");
+        assertThat(exibido.path("fonte").asText()).isEqualTo("Valores de referência editados manualmente");
+        assertThat(exibido.path("fontePeriodo").asText()).isEqualTo("Laudo da fazenda");
+        assertThat(exibido.toString()).doesNotContain("C320", "ICVCalc", "BR - Calc!", "workbook");
+        assertThat(documento.path("fonte").asText()).contains("B899:J899");
+        assertThat(documento.path("referenciaIcv").asText()).isEqualTo("ICV25-C320");
+    }
+
     @Test void csvPreservaPrecisaoAlemDeDoubleETextoMultilinha() {
         var snapshot = snapshot();
         ((ObjectNode) snapshot.path("contribuicoes").get(0)).put("quantidadeAbsoluta", new BigDecimal("0.12345678901234567890123456789"));

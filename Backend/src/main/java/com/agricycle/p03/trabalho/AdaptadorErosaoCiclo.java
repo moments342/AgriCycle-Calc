@@ -47,9 +47,9 @@ class AdaptadorErosaoCiclo {
         for (var recorte : erosao.recortes()) {
             var dados = recorte.dados();
             var origens = ((ArrayNode) recorte.adaptacao().path("origensAmbientais")).deepCopy();
-            BigDecimal teor = padrao(dados.teorFosforoTopsoilKgPKgSolo(), "teorFosforoTopsoilKgPKgSolo", "0.00055", "kg P/kg solo", "E174", dados, origens);
-            BigDecimal enriquecimento = padrao(dados.fatorEnriquecimentoFosforo(), "fatorEnriquecimentoFosforo", "1.86", "fracao", "E175", dados, origens);
-            BigDecimal rio = padrao(dados.fracaoSoloErodidoChegaRio(), "fracaoSoloErodidoChegaRio", "0.2", "fracao", "E176", dados, origens);
+            BigDecimal teor = padrao("teorFosforoTopsoilKgPKgSolo", dados, origens);
+            BigDecimal enriquecimento = padrao("fatorEnriquecimentoFosforo", dados, origens);
+            BigDecimal rio = padrao("fracaoSoloErodidoChegaRio", dados, origens);
             if (rio.compareTo(BigDecimal.ONE) > 0 || teor.compareTo(BigDecimal.ONE) > 0)
                 throw bloquear("A fração que chega ao rio e o teor de P devem estar entre zero e um.");
             var e = recorte.entrada();
@@ -83,7 +83,7 @@ class AdaptadorErosaoCiclo {
         BigDecimal c1 = medido != null ? null : fator(dados.c1FatorCultura(), "c1FatorCultura", "cropFactor", dados, revisao, origens);
         BigDecimal c2 = medido != null ? null : fator(dados.c2FatorPreparoSolo(), "c2FatorPreparoSolo", "tillageFactor", dados, revisao, origens);
         BigDecimal r = medido != null ? null : fator(dados.rErosividade(), "rErosividade", "erosivityFactor", dados, revisao, origens);
-        BigDecimal p = medido != null ? null : padrao(dados.fatorPraticaConservacionista(), "fatorPraticaConservacionista", "0.5", "fracao", "E184", dados, origens);
+        BigDecimal p = medido != null ? null : padrao("fatorPraticaConservacionista", dados, origens);
         var entrada = new EntradaFosforoAguaRequest(medido, null, null, null, k, ls, c1, c2, p, r, null);
         return recorte(id, area, entrada, dados, origens);
     }
@@ -98,8 +98,7 @@ class AdaptadorErosaoCiclo {
                      InventariosService.Revisao revisao, ArrayNode origens) {
         return efetivo(dados, campo, revisao.contexto(), origens);
     }
-    BigDecimal padrao(DocumentoAgricola.Medida medida, String campo, String padrao, String unidade, String celula,
-                     ErosaoAgricola.Dados dados, ArrayNode origens) {
+    BigDecimal padrao(String campo, ErosaoAgricola.Dados dados, ArrayNode origens) {
         return efetivo(dados, campo, json.createObjectNode(), origens);
     }
     BigDecimal manual(DocumentoAgricola.Medida medida, String campo, ErosaoAgricola.Dados dados, ArrayNode origens) {

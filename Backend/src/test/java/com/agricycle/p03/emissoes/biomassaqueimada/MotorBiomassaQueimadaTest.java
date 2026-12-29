@@ -28,7 +28,7 @@ class MotorBiomassaQueimadaTest {
         assertThat(resultado.emissoes().n2oKg()).isEqualByComparingTo(new BigDecimal("0.560000"));
         assertThat(resultado.emissoes().noxKg()).isEqualByComparingTo(new BigDecimal("20.000000"));
         assertThat(resultado.detalhes()).hasSize(5);
-        assertThat(resultado.alertas()).contains("CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.");
+        assertThat(resultado.alertas()).contains("CO₂ biogênico zerado para resíduos agrícolas.");
     }
 
     @Test

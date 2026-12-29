@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { useContext } from "react";
 import type { ContextoAmbientalCiclo } from "./ciclosApi";
@@ -20,6 +21,6 @@ export function RenovacaoFatores({contexto,alterar}:{contexto:ContextoAmbientalC
      onChange={proxima => alterar({...contexto,fracaoAreaRenovadaAnualmente:proxima,personalizacaoNitrogenio:{...modo,camposConvertidos:["fracaoAreaRenovadaAnualmente"]}})}/>
    <button type="button" onClick={()=>mudar({campos:[]})}>Voltar ao valor default</button></>}
  <p>Renovação efetiva: {d.erro ? "pendente" : `${formatarDecimal(d.valor)} ${d.unidade === "fracao" ? "fração" : d.unidade}`} · {d.origem}{d.erro&&` · ${d.erro}`}</p>
- {contexto.fracaoAreaRenovadaAnualmente&&<details><summary>Ajuste guardado de renovação anual</summary><p>{m.valor ? `${formatarDecimal(m.valor)} ${m.unidade === "fracao" ? "fração" : m.unidade}` : "Não informado"}</p>{contexto.origens?.fracaoAreaRenovadaAnualmente&&<p>Registro histórico: {contexto.origens.fracaoAreaRenovadaAnualmente}</p>}</details>}
+ {contexto.fracaoAreaRenovadaAnualmente&&<details><summary>Ajuste guardado de renovação anual</summary><p>{m.valor ? `${formatarDecimal(m.valor)} ${m.unidade === "fracao" ? "fração" : m.unidade}` : "Não informado"}</p>{contexto.origens?.fracaoAreaRenovadaAnualmente&&<p>Registro histórico: {textoReferencia(contexto.origens.fracaoAreaRenovadaAnualmente)}</p>}</details>}
  </section>;
 }

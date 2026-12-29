@@ -73,7 +73,7 @@ class RequisitosFosforoMetaisCiclo {
         c.dado("BASE_ANUAL_METAIS", "Confirmação da base anual de metais", "baseAnualConfirmada", "", "Dados do Ciclo no período anual",
                 dados != null && Boolean.TRUE.equals(dados.baseAnualConfirmada()) ? "DISPONIVEL" : "AUSENTE",
                 MetaisAgricolas.CONFIRMACAO_ANUAL, "MANUAL", dados == null ? "" : Objects.toString(dados.baseAnualConfirmada(), ""), "Documento do Ciclo");
-        c.dado("SOLO_METAIS", "Referência dos teores do solo", "anoReferencia", "mg/kg solo", "Parâmetros herdados do motor", "REFERENCIA", "Média fixa SP 35% / MG 65%, sem regionalização. Não representa uma análise do solo da fazenda nem certifica equivalência entre bases analíticas.", "REFERENCIA_MODELO", "Cd 0.435; Cu 44.1; Pb 18.625; Cr 62.75; Hg 0.05; As 6.425", "BR - Calc!E1261:E1266; limites e proveniência documentados na issue 30");
+        c.dado("SOLO_METAIS", "Referência dos teores do solo", "anoReferencia", "mg/kg solo", "Parâmetros herdados do motor", "REFERENCIA", "Média fixa SP 35% / MG 65%, sem regionalização. Não representa uma análise do solo da fazenda nem certifica equivalência entre bases analíticas.", "REFERENCIA_MODELO", "Cd 0.435; Cu 44.1; Pb 18.625; Cr 62.75; Hg 0.05; As 6.425", "Referência dos teores do solo");
         var a = new Coleta(itens, "PARAMETROS", "contextoAmbiental.", null, null, null, List.of("METAIS_PESADOS", "CARBON_UPTAKE", "NITRATE_LEACHING"));
         a.dado("BASE_PRODUCAO_METAIS", "Base da produção colhida", "baseProducao", "massa fresca", "Retirada pela colheita calculada em matéria seca", "DISPONIVEL", FatoresProducao.FONTE_BASE_PRODUCAO, "REGRA_SISTEMA", FatoresProducao.BASE_PRODUCAO, "Regra do sistema");
         var seca = FatoresProducao.seca(doc, revisao);
@@ -175,25 +175,25 @@ class RequisitosFosforoMetaisCiclo {
         List<Requisito> comuns = new ArrayList<>();
         var c = new Coleta(comuns, "PARAMETROS", "erosao.", null, null, talhao, COMPARTILHADOS);
         if (dados == null) dados = ErosaoAgricola.automaticos();
-        if (dados.usa("soloErodidoMedidoKgHaAno", dados.soloErodidoMedidoKgHaAno())) campoErosao(c, dados.soloErodidoMedidoKgHaAno(), "soloErodidoMedidoKgHaAno", "Solo erodido medido", "kg solo/ha/ano", null, null, null, dados, revisao);
+        if (dados.usa("soloErodidoMedidoKgHaAno", dados.soloErodidoMedidoKgHaAno())) campoErosao(c, "soloErodidoMedidoKgHaAno", "Solo erodido medido", null, dados, revisao);
         else {
-            campoErosao(c, dados.kErodibilidade(), "kErodibilidade", "K de erodibilidade", "t h/MJ/mm", "erodibilityFactor", null, null, dados, revisao);
-            campoErosao(c, dados.lsDeclividade(), "lsDeclividade", "LS da declividade", "fracao", "slopeFactor", null, null, dados, revisao);
-            campoErosao(c, dados.c1FatorCultura(), "c1FatorCultura", "Fator de cultura C1", "fracao", "cropFactor", null, null, dados, revisao);
-            campoErosao(c, dados.c2FatorPreparoSolo(), "c2FatorPreparoSolo", "Fator de preparo do solo C2", "fracao", "tillageFactor", null, null, dados, revisao);
-            campoErosao(c, dados.rErosividade(), "rErosividade", "R de erosividade", "MJ mm/ha/h/ano", "erosivityFactor", null, null, dados, revisao);
-            campoErosao(c, dados.fatorPraticaConservacionista(), "fatorPraticaConservacionista", "Prática conservacionista", "fracao", null, "0.5", "E184", dados, revisao);
+            campoErosao(c, "kErodibilidade", "K de erodibilidade", "erodibilityFactor", dados, revisao);
+            campoErosao(c, "lsDeclividade", "LS da declividade", "slopeFactor", dados, revisao);
+            campoErosao(c, "c1FatorCultura", "Fator de cultura C1", "cropFactor", dados, revisao);
+            campoErosao(c, "c2FatorPreparoSolo", "Fator de preparo do solo C2", "tillageFactor", dados, revisao);
+            campoErosao(c, "rErosividade", "R de erosividade", "erosivityFactor", dados, revisao);
+            campoErosao(c, "fatorPraticaConservacionista", "Prática conservacionista", null, dados, revisao);
         }
         fosforo.addAll(comuns); metais.addAll(comuns);
         var p = new Coleta(fosforo, "PARAMETROS", "erosao.", null, null, talhao, List.of("FOSFORO_AGUA"));
-        campoErosao(p, dados.teorFosforoTopsoilKgPKgSolo(), "teorFosforoTopsoilKgPKgSolo", "Teor de fósforo no solo", "kg P/kg solo", null, "0.00055", "E174", dados, revisao);
-        campoErosao(p, dados.fatorEnriquecimentoFosforo(), "fatorEnriquecimentoFosforo", "Enriquecimento de fósforo", "fracao", null, "1.86", "E175", dados, revisao);
-        campoErosao(p, dados.fracaoSoloErodidoChegaRio(), "fracaoSoloErodidoChegaRio", "Fração do solo erodido que chega ao rio", "fracao", null, "0.2", "E176", dados, revisao);
+        campoErosao(p, "teorFosforoTopsoilKgPKgSolo", "Teor de fósforo no solo", null, dados, revisao);
+        campoErosao(p, "fatorEnriquecimentoFosforo", "Enriquecimento de fósforo", null, dados, revisao);
+        campoErosao(p, "fracaoSoloErodidoChegaRio", "Fração do solo erodido que chega ao rio", null, dados, revisao);
         var m = new Coleta(metais, "PARAMETROS", "erosao.", null, null, talhao, List.of("METAIS_PESADOS"));
-        campoErosao(m, dados.fatorAcumulacaoMetais(), "fatorAcumulacaoMetais", "Acumulação de metais", "fracao", null, "1.86", "D245", dados, revisao);
-        campoErosao(m, dados.fatorErosaoMetais(), "fatorErosaoMetais", "Fração de erosão até a água", "fracao", null, "0.2", "D246", dados, revisao);
+        campoErosao(m, "fatorAcumulacaoMetais", "Acumulação de metais", null, dados, revisao);
+        campoErosao(m, "fatorErosaoMetais", "Fração de erosão até a água", null, dados, revisao);
     }
-    private void campoErosao(Coleta c, Medida medida, String campo, String rotulo, String unidade, String regional, String padrao, String celula, ErosaoAgricola.Dados dados, InventariosService.Revisao revisao) {
+    private void campoErosao(Coleta c, String campo, String rotulo, String regional, ErosaoAgricola.Dados dados, InventariosService.Revisao revisao) {
         var fator = FatoresErosao.resolver(dados, campo, revisao.contexto());
         c.dado("EROSAO_" + campo, rotulo, campo, fator.unidade(), "soloErodidoMedidoKgHaAno".equals(campo) ? "Medição com prioridade sobre todos os fatores" : regional != null ? "Sem medição de solo erodido" : "Parâmetro do modelo anual", fator.situacao(), fator.motivo(), fator.tipo(), fator.valor(), fator.fonte());
     }

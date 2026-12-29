@@ -402,7 +402,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
                 if (item.referenciaIcv() != null) {
                     texto(item.referenciaIcv(), 40);
                     var referencia = CatalogoInsumosIcv.buscar(item.referenciaIcv());
-                    exigir(referencia != null && referencia.tipo() == item.tipo(), "Selecione uma referência ICVCalc compatível com o tipo da entrada.");
+                    exigir(referencia != null && referencia.tipo() == item.tipo(), "Selecione um produto do catálogo compatível com o tipo da entrada.");
                 }
                 exigir(item.materialPlantio() == null || item.tipo() == TipoEntrada.SEMENTE, "Material de plantio só se aplica a entradas de Plantio.");
                 exigir(item.classeDefensivo() == null || item.tipo() == TipoEntrada.DEFENSIVO, "Classe só se aplica a entradas de defensivo.");
@@ -922,7 +922,7 @@ public record DocumentoAgricola(int schemaVersao, String nome, String culturaCod
     private static void verificarSubitens(List<Pendencia> pendencias, String campo, Entrada item) {
         var referencia = CatalogoInsumosIcv.buscar(item.referenciaIcv());
         if (referencia != null && !item.quantidade().valor().isBlank() && !referencia.unidades().contains(item.quantidade().unidade()))
-            pendencias.add(new Pendencia(campo + "/quantidade.unidade", "Escolha uma unidade compatível com a referência ICVCalc selecionada."));
+            pendencias.add(new Pendencia(campo + "/quantidade.unidade", "Escolha uma unidade compatível com o produto selecionado."));
         if (Set.of("un", "un/ha").contains(item.quantidade().unidade())
                 && (item.tipo() != TipoEntrada.SEMENTE || item.materialPlantio() != MaterialPlantio.MUDA))
             pendencias.add(new Pendencia(campo, "A unidade por peça deve ser usada com o material de plantio Muda."));

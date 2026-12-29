@@ -70,8 +70,8 @@ public class MotorBiomassaQueimada {
                         fonteNox.toDetalhe()
                 ),
                 List.of(
-                        "CO2 biogenico zerado para residuos agricolas conforme formula ativa G212.",
-                        "A queima calcula NOx. Na referência de inventário, a linha que reúne esse resultado é apresentada como NO2. Considere essa diferença de identificação ao interpretar o total."
+                        "CO₂ biogênico zerado para resíduos agrícolas.",
+                        "A queima calcula NOx. Considere a diferença entre NOx e NO₂ ao interpretar o total."
                 )
         );
     }

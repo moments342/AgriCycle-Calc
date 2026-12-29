@@ -33,7 +33,7 @@ public class CatalogoComposicaoFertilizantes {
             composicao("Triple superphosphate (TSP)", "0", ".41", "0", MAPA),
             composicao("Urea", ".45", "0", "0", MAPA),
             composicao("Urea Ammonium Nitrate (UAN)", ".30", "0", "0", "Crop Nutrition"),
-            composicao("Urea Ammonium Sulphate (UAS)", ".38", "0", "0", "fonte web indicada na planilha")
+            composicao("Urea Ammonium Sulphate (UAS)", ".38", "0", "0", "Referência do catálogo de fertilizantes")
     );
 
     private final List<ComposicaoFertilizante> composicoes;

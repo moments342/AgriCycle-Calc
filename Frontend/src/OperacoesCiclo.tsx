@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { dataCivil, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import { useRef, useState } from "react";
@@ -170,6 +171,6 @@ export function ResumoOperacoes({ operacoes }: { operacoes?: OperacoesCiclo }) {
     </div>)}
     {operacoes.alocacao && <><p>Anos do sistema: {duracaoSistema(operacoes.alocacao)} · Primeiro plantio: {operacoes.alocacao.dataPlantioPrimeiraCultura ? dataCivil(operacoes.alocacao.dataPlantioPrimeiraCultura) : "Não informado"} · Última colheita: {operacoes.alocacao.dataColheitaUltimaCultura ? dataCivil(operacoes.alocacao.dataColheitaUltimaCultura) : "Não informada"}</p>
       {operacoes.alocacao.culturas.map(c => { const campo = diasEfetivos(c); return <p key={c.id}>{c.nomeCultura || "Cultura pendente"} · fração da área {formatarDecimal(c.fracaoArea) || "pendente"} · {campo ? `Dias personalizados: ${formatarDecimal(c[campo]) || "pendente"}` : `Dias automáticos: ${padraoDias(c.nomeCultura)}`} · {tratamentosCarga[c.tratamento]}</p>; })}</>}
-    {(operacoes.resumo?.fonte || operacoes.operacoes?.some(o => o.fonte)) && <details><summary>Fontes históricas das operações</summary>{operacoes.resumo?.fonte && <p>{operacoes.resumo.fonte}</p>}{operacoes.operacoes?.filter(o => o.fonte).map(o => <p key={o.id}>{o.nomeOperacao}: {o.fonte}</p>)}</details>}
+    {(operacoes.resumo?.fonte || operacoes.operacoes?.some(o => o.fonte)) && <details><summary>Fontes históricas das operações</summary>{operacoes.resumo?.fonte && <p>{textoReferencia(operacoes.resumo.fonte)}</p>}{operacoes.operacoes?.filter(o => o.fonte).map(o => <p key={o.id}>{o.nomeOperacao}: {textoReferencia(o.fonte)}</p>)}</details>}
   </>;
 }

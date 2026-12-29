@@ -12,7 +12,7 @@ import static com.agricycle.p03.trabalho.DocumentoAgricola.*;
 final class ReferenciaMetaisProdutos {
     record Produto(String id, String nome, String rotulo, TipoEntrada tipoEntrada, List<String> aliases,
                    String unidade, String fonte, MetaisAgricolas.Valores valores) {
-        MetaisAgricolas.Teores teores() { return new MetaisAgricolas.Teores(unidade, fonte, valores); }
+        MetaisAgricolas.Teores teores() { return new MetaisAgricolas.Teores(unidade, "Catálogo de teores de metais", valores); }
     }
     record Catalogo(String versao, String fonte, String sha256Origem, List<Produto> produtos) { }
     static final Catalogo CATALOGO = carregar();

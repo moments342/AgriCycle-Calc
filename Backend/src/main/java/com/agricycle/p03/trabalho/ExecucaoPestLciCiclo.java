@@ -24,10 +24,9 @@ class ExecucaoPestLciCiclo {
         var aplicacoes = resultado.putArray("aplicacoes");
         var adaptacao = json.createObjectNode().put("versaoAdaptador", VERSAO)
                 .put("unidadeEntrada", "kg/ha").put("baseTemporal", "CICLO")
-                .put("origem", "BR - Calc!C322:F322; C496:I496; BR - LCI!D806/D1339/D1510/D1157")
+                .put("origem", "Resultados externos PestLCI")
                 .put("versaoMapeamento", MAPEAMENTO).put("decisao", "ADR 0028")
-                .put("fonteMapeamento", "DTU OLCA-Pest DefaultEmissions V1.0, NoBufferRes!S:U; Params!A3:A5")
-                .put("correcaoReferencia", "Índices 14/15/16 (O/P/Q) substituem 12/13/14 (M/N/O) somente nos destinos canônicos.");
+                .put("fonteMapeamento", "DTU OLCA-Pest DefaultEmissions V1.0");
         try {
             for (var etapa : documento.etapas()) {
                 if (etapa.declaracao() != DocumentoAgricola.Declaracao.INFORMADO) continue;
@@ -47,7 +46,7 @@ class ExecucaoPestLciCiclo {
                             var selecao = PreparacaoPestLciCiclo.selecionar(registro);
                             BigDecimal arInicial = selecao.arInicial() ? selecao.ar() : null;
                             var ar = quantidade(selecao.ar(), recorte.areaHa(), recorte.producaoTon())
-                                    .put("origemValor", arInicial != null ? "INICIAL" : "SECUNDARIA").put("celulaFormula", "BR - LCI!D806")
+                                    .put("origemValor", arInicial != null ? "INICIAL" : "SECUNDARIA")
                                     .put("mapeamento", "VALIDADO");
                             item.set("ar", ar);
                             boolean inicialCampo = selecao.parInicial();
@@ -55,18 +54,18 @@ class ExecucaoPestLciCiclo {
                             BigDecimal foraInicial = selecao.foraInicial() ? selecao.fora() : null;
                             BigDecimal fora = selecao.fora();
                             var destinos = item.putArray("destinos");
-                            destinos.add(destino("FIELD_SOIL_SURFACE", "BR - LCI!D1339", 14, "O", "agriculturalSoilFactor", campo, foraCampo,
+                            destinos.add(destino("FIELD_SOIL_SURFACE", "agriculturalSoilFactor", campo, foraCampo,
                                     inicialCampo ? "INICIAL_CAMPO_MAIS_FORA" : "SECUNDARIA_CAMPO_MAIS_FORA", recorte, revisao));
-                            destinos.add(destino("NATURAL_SOIL", "BR - LCI!D1510", 15, "P", "naturalVegetationFactor", BigDecimal.ZERO, fora,
+                            destinos.add(destino("NATURAL_SOIL", "naturalVegetationFactor", BigDecimal.ZERO, fora,
                                     foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
-                            destinos.add(destino("SURFACE_WATER", "BR - LCI!D1157", 16, "Q", "waterFactor", BigDecimal.ZERO, fora,
+                            destinos.add(destino("SURFACE_WATER", "waterFactor", BigDecimal.ZERO, fora,
                                     foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
                             var diagnosticos = item.putArray("projecoesLegadas");
-                            diagnosticos.add(diagnostico("FIELD_SOIL_SURFACE", "BR - LCI!D1339", 12, "M", "soilPh", campo, foraCampo,
+                            diagnosticos.add(diagnostico("FIELD_SOIL_SURFACE", "soilPh", campo, foraCampo,
                                     inicialCampo ? "INICIAL_CAMPO_MAIS_FORA" : "SECUNDARIA_CAMPO_MAIS_FORA", recorte, revisao));
-                            diagnosticos.add(diagnostico("NATURAL_SOIL", "BR - LCI!D1510", 13, "N", "corg", BigDecimal.ZERO, fora,
+                            diagnosticos.add(diagnostico("NATURAL_SOIL", "corg", BigDecimal.ZERO, fora,
                                     foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
-                            diagnosticos.add(diagnostico("SURFACE_WATER", "BR - LCI!D1157", 14, "O", "agriculturalSoilFactor", BigDecimal.ZERO, fora,
+                            diagnosticos.add(diagnostico("SURFACE_WATER", "agriculturalSoilFactor", BigDecimal.ZERO, fora,
                                     foraInicial != null ? "INICIAL" : "SECUNDARIA", recorte, revisao));
                         }
                     }
@@ -81,31 +80,31 @@ class ExecucaoPestLciCiclo {
         }
     }
 
-    private ObjectNode destino(String destino, String celula, int indice, String coluna, String chave,
+    private ObjectNode destino(String destino, String chave,
                                BigDecimal campo, BigDecimal fora, String origem, RecortesCiclo.Recorte recorte,
                                InventariosService.Revisao revisao) {
         BigDecimal fator = new BigDecimal(revisao.contexto().path("fatoresRegionais").path(chave).asText());
-        return projecao(destino, celula, indice, coluna, chave, campo, fora, origem, fator, recorte)
+        return projecao(destino, chave, campo, fora, origem, fator, recorte)
                 .put("mapeamento", "VALIDADO").put("papel", "CANONICA").put("versaoMapeamento", MAPEAMENTO);
     }
 
-    private ObjectNode diagnostico(String destino, String celula, int indice, String coluna, String chave,
+    private ObjectNode diagnostico(String destino, String chave,
                                   BigDecimal campo, BigDecimal fora, String origem, RecortesCiclo.Recorte recorte,
                                   InventariosService.Revisao revisao) {
         JsonNode fator = revisao.contexto().path("fatoresRegionais").path(chave);
         BigDecimal numero = null;
         try { if (fator.isNumber() || fator.isTextual()) numero = new BigDecimal(fator.asText()); }
         catch (NumberFormatException ignorado) { /* Diagnóstico ilegível não invalida os fatores canônicos. */ }
-        var d = projecao(destino, celula, indice, coluna, chave, campo, fora, origem, numero, recorte)
+        var d = projecao(destino, chave, campo, fora, origem, numero, recorte)
                 .put("mapeamento", "INCOMPATIVEL").put("papel", "DIAGNOSTICO");
         if (numero == null) d.put("aviso", "Falta um fator válido na referência anterior. Não foi possível calcular este valor; consulte os dados de origem.");
         return d;
     }
 
-    private ObjectNode projecao(String destino, String celula, int indice, String coluna, String chave,
+    private ObjectNode projecao(String destino, String chave,
                                BigDecimal campo, BigDecimal fora, String origem, BigDecimal numero, RecortesCiclo.Recorte recorte) {
-        var d = json.createObjectNode().put("destinoPretendido", destino).put("celulaFormula", celula)
-                .put("indiceBusca", indice).put("colunaResolvida", coluna).put("fatorIdentificado", chave)
+        var d = json.createObjectNode().put("destinoPretendido", destino)
+                .put("fatorIdentificado", chave)
                 .put("origemValor", origem)
                 .put("campoKgHa", campo).put("foraCampoKgHa", fora).put("fator", numero);
         if (numero != null) d.setAll(quantidade(campo.add(fora.multiply(numero)), recorte.areaHa(), recorte.producaoTon()));

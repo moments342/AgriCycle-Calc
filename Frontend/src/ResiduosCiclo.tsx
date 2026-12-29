@@ -1,3 +1,4 @@
+import { textoReferencia } from "./textoReferencia";
 import { formatarResultado as numero, formatarDuasCasas as formatarDecimal } from "./formatacaoTrabalho";
 import { InputAgricola, SelectAgricola, TextareaAgricola, BotaoAgricola } from "./ControlesAgricolas";
 import type { DocumentoAgricola, PreviaRevisao, ResiduoSolido } from "./ciclosApi";
@@ -11,7 +12,7 @@ const naturezas = { APLICADO_AO_SOLO: "Aplicado ao solo", GERADO_PARA_DESTINO: "
 
 export function AjudaConsultaResiduos({ residuos }: { residuos?: ResiduoSolido[] }) {
   return <><span className="mt-factor-heading"><span>Resíduos sólidos</span><AjudaContextual sobre="consulta das declarações de resíduos sólidos">As declarações identificam o material residual, sua quantidade e o destino. A natureza Aplicado ao solo inclui a quantidade diretamente nos totais de solo agrícola. Gerado para outro destino mantém o resíduo registrado fora desses totais. O texto do nome ou destino não altera a natureza selecionada.</AjudaContextual></span>
-    {!!residuos?.length && <details className="mt-reference-details"><summary>Referências dos resíduos</summary><ul>{residuos.map((r, i) => <li key={r.id}>Resíduo {i + 1}: {r.versaoReferencia}.</li>)}</ul></details>}</>;
+    {!!residuos?.length && <details className="mt-reference-details"><summary>Referências dos resíduos</summary><ul>{residuos.map((r, i) => <li key={r.id}>Resíduo {i + 1}: {textoReferencia(r.versaoReferencia)}.</li>)}</ul></details>}</>;
 }
 
 export function ResiduosCicloForm({ documento, contexto, alterar }: {
@@ -34,7 +35,7 @@ export function ResiduosCicloForm({ documento, contexto, alterar }: {
         <label>Tratamento ou destino<InputAgricola data-requisito-campo="destino" maxLength={500} value={r.destino} onChange={e => editar(r.id, { destino: e.target.value })} /></label>
         <label className="mt-wide">Observação<TextareaAgricola data-requisito-campo="observacao" maxLength={2000} value={r.observacao} onChange={e => editar(r.id, { observacao: e.target.value })} /></label>
       </div>
-      <div data-requisito-campo="versaoReferencia" tabIndex={-1}><details className="mt-reference-details"><summary>Ver referência do resíduo {i + 1}</summary><p>Referência deste registro: {r.versaoReferencia}.</p></details></div>
+      <div data-requisito-campo="versaoReferencia" tabIndex={-1}><details className="mt-reference-details"><summary>Ver referência do resíduo {i + 1}</summary><p>Referência deste registro: {textoReferencia(r.versaoReferencia)}.</p></details></div>
       {r.natureza && <p>{r.natureza === "APLICADO_AO_SOLO" ? "A quantidade declarada será projetada em solo agrícola." : "Sem projeção ambiental: esta declaração não entra nos totais."}</p>}
       <ConfirmarRemocao rotulo={`Remover resíduo ${i + 1}`} confirmacao="Confirmar remoção do resíduo" focoAposRemover={adicionarRef}
         descricao={`O resíduo “${r.tipoResiduo || `Resíduo ${i + 1}`}”, sua quantidade e seu destino serão retirados deste rascunho. A remoção será salva automaticamente.`}
