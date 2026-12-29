@@ -194,9 +194,20 @@ record IcvCalcInventario(String id, String talhao, BigDecimal areaHa, String est
         assertThat(iguais).as("%s da prévia divergem do inventário oficial", nome).isTrue();
     }
 
+    // Na entrega muda apenas a apresentação da versão do motor de remoção de carbono.
+    static JsonNode versoesParaEntrega(JsonNode contribuicoes) {
+        JsonNode esperadas = contribuicoes.deepCopy();
+        for (var c : esperadas) {
+            if ("carbon-uptake-wfldb-2019".equals(c.path("versaoMotor").asText())) {
+                ((com.fasterxml.jackson.databind.node.ObjectNode) c).put("versaoMotor", "WFLDB 2019");
+            }
+        }
+        return esperadas;
+    }
+
     static void conferir(Map<String, IcvCalcInventario> ciclos, JsonNode previa, JsonNode snapshot) {
         assertThat(previa.required("bloqueiosPublicacao")).isEmpty();
-        mesmoConteudo("Contribuições", previa.required("contribuicoes"), snapshot.required("contribuicoes"));
+        mesmoConteudo("Contribuições", versoesParaEntrega(previa.required("contribuicoes")), snapshot.required("contribuicoes"));
         mesmoConteudo("Totais", previa.required("subtotalValidado"), snapshot.required("consolidado"));
         conferirRecorte(ciclos, snapshot);
     }

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OrigemResultado } from "./ResultadosCiclo";
-import type { SnapshotCiclo } from "./ciclosApi";
+import { MotorPreviaCard, OrigemResultado } from "./ResultadosCiclo";
+import type { MotorPrevia, SnapshotCiclo } from "./ciclosApi";
 import { ResumoEntradas } from "./Ciclos";
 import { ValoresAuditoria } from "./Auditoria";
 import { DadosCalculoAnterior } from "./DadosCalculoAnterior";
@@ -20,6 +20,33 @@ describe("origem dos dados nas telas", () => {
     expect(html).not.toMatch(/Methodologies|C320|Guidance|celulaOrigem|A1/);
     expect(html).toContain("SC42");
     expect(html).toContain("Laudo local");
+  });
+
+  it("preserva o pH dos recortes sem exibir os endereços antigos da referência regional", () => {
+    const phOrigem = "REGIONAL: fatores-regionais-br.csv; planilha BR - Calc!B948:Q1114";
+    const snapshotAtual = { id: "amonia", instante: "2026-10-01T12:00:00Z", motor: "AMONIA", documento: { etapas: [] },
+      subexecucoes: [{ talhaoId: "t1", adaptacao: { phOrigem, entrada: { contexto: { phSolo: 5.94 } } } }] };
+    const motor = { motor: "AMONIA", cicloNumero: 1, situacao: "ATUAL", snapshotAtual } as unknown as MotorPrevia;
+    const html = renderToStaticMarkup(createElement(MotorPreviaCard, { motor, contribuicoes: [] }));
+    expect(html).toContain("Resultados por recorte");
+    expect(html).toContain("pH 5,94 · Referência regional");
+    expect(html).not.toMatch(/B948|Q1114|planilha|BR - Calc|fatores-regionais/i);
+    expect(textoReferencia("Laudo local")).toBe("Laudo local");
+  });
+
+  it("mostra a versão bibliográfica da remoção de carbono nos resultados, dependências e histórico", () => {
+    const versaoMotor = "carbon-uptake-wfldb-2019";
+    const snapshotAtual = { id: "carbono", instante: "2026-10-01T12:00:00Z", motor: "CARBON_UPTAKE", versaoMotor, documento: { etapas: [] } };
+    const motor = { motor: "CARBON_UPTAKE", cicloNumero: 1, situacao: "ATUAL", snapshotAtual,
+      dependencias: [{ motor: "CARBON_UPTAKE", situacao: "ATUAL", versaoMotor }] } as unknown as MotorPrevia;
+    const html = renderToStaticMarkup(createElement(MotorPreviaCard, { motor, contribuicoes: [] }));
+    expect(html).not.toContain(versaoMotor);
+    expect(html.match(/WFLDB 2019/g)).toHaveLength(2);
+    for (const tela of [DadosCalculoAnterior, ValoresAuditoria]) {
+      const historico = renderToStaticMarkup(createElement(tela, { valor: { versaoMotor } }));
+      expect(historico).toContain("WFLDB 2019");
+      expect(historico).not.toContain(versaoMotor);
+    }
   });
 
   it("traduz a procedência antiga no histórico e nos resultados de nitrogênio", () => {

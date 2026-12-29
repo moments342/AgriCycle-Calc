@@ -15,6 +15,7 @@ export function referenciaHistorica(texto: string, campo: string): string {
 export function textoReferencia(texto?: string | null, fonte = true): string {
   if (!texto) return "";
   if (!origemTecnica.test(texto) && !(fonte && (nomeDeAba.test(texto) || coordenada.test(texto)))) return texto;
+  if (/wfldb[ _-]+2019/i.test(texto)) return "WFLDB 2019";
   if (/agricultural_soil_factor/i.test(texto)) return "Fator regional de solo agrícola";
   if (/N2O_AR_E133/i.test(texto)) return "Renovação anual padrão";
   if (/DTU OLCA-Pest/i.test(texto)) return "DTU OLCA-Pest DefaultEmissions V1.0";

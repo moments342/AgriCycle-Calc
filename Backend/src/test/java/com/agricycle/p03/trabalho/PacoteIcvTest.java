@@ -28,10 +28,15 @@ class PacoteIcvTest {
             }
         }
         fontes.add("NoBufferRes!S:U").add("BR_CALC_VLOOKUP_INDEX_14_AGRICULTURAL_SOIL_FACTOR").add("PADRAO_MODELO:N2O_AR_E133=1");
+        documento.put("versaoMotor", "carbon-uptake-wfldb-2019");
+        documento.put("phOrigem", "REGIONAL: fatores-regionais-br.csv; planilha BR - Calc!B948:Q1114");
         documento.put("aba", "Guidance").put("celulaOrigem", "A1");
         documento.put("motor", "LUC").put("substancia", "NO2").put("nome", "Talhão A1");
         var pacote = new PacoteIcv(json).gerar(original);
         var publico = json.readTree(pacote.snapshot()).at("/ciclos/0/documento");
+        assertThat(publico.path("versaoMotor").asText()).isEqualTo("WFLDB 2019");
+        assertThat(publico.path("phOrigem").asText()).isEqualTo("Referência regional");
+        assertThat(documento.path("versaoMotor").asText()).isEqualTo("carbon-uptake-wfldb-2019");
         assertThat(publico.has("aba") || publico.has("celulaOrigem")).isFalse();
         assertThat(publico.path("motor").asText()).isEqualTo("LUC");
         assertThat(publico.path("substancia").asText()).isEqualTo("NO2");

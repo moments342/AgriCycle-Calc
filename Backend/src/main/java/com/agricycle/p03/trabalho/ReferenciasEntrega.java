@@ -72,6 +72,7 @@ final class ReferenciasEntrega {
 
     private static String descricao(String origem) {
         var codigo = origem.toUpperCase(Locale.ROOT);
+        if (codigo.contains("WFLDB-2019") || codigo.contains("WFLDB 2019")) return "WFLDB 2019";
         if (codigo.contains("AGRICULTURAL_SOIL_FACTOR")) return "Fator regional de solo agrícola";
         if (codigo.contains("N2O_AR_E133")) return "Renovação anual padrão";
         if ("WORKBOOK".equals(origem)) return "LEGADO";

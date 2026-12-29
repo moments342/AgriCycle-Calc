@@ -48,7 +48,7 @@ const valorNumerico = (valor: number | Medida | null | undefined) => {
 };
 const unidadeMedida = (valor: number | Medida | null | undefined, padrao: string) =>
   valor && typeof valor === "object" && valor.unidade ? normalizarUnidade(valor.unidade) : padrao;
-const origemPh = (valor?: string) => (valor || "não informada").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:").replace("DADO_NECESSARIO_BLOCO:", "Dado necessário da etapa:").replace("DADO_NECESSARIO_TALHAO:", "Dado necessário do Talhão:").replace("DADO_NECESSARIO_REVISAO:", "Dado necessário da Revisão:");
+const origemPh = (valor?: string) => (textoReferencia(valor) || "não informada").replace("AJUSTE_BLOCO:", "Ajuste da etapa:").replace("AJUSTE_TALHAO:", "Ajuste do Talhão:").replace("AJUSTE_REVISAO:", "Ajuste da Revisão:").replace("REGIONAL:", "Referência regional:").replace("DADO_NECESSARIO_BLOCO:", "Dado necessário da etapa:").replace("DADO_NECESSARIO_TALHAO:", "Dado necessário do Talhão:").replace("DADO_NECESSARIO_REVISAO:", "Dado necessário da Revisão:");
 const climaRotulo: Record<string, string> = { WARM: "Quente", COOL: "Frio", TEMPERATE: "Temperado" };
 const nomesMotor: Record<MotorCiclo, string> = { AMONIA: "Amônia", NITRATE_LEACHING: "Lixiviação de nitrato", NO2: "NO₂", N2O_AR: "N₂O",
   BIOMASSA_QUEIMADA: "Queima de biomassa", OPERACOES_AGRICOLAS: "Operações agrícolas", PESTICIDAS_PESTLCI: "PestLCI",
@@ -272,7 +272,7 @@ export function MotorPreviaCard({ motor, outros = [], contribuicoes, corrigir }:
 
 function Dependencias({ dependencias, semTitulo }: { dependencias: DependenciaMotor[]; semTitulo?: boolean }) {
   return <div className="mt-result-dependencies">{!semTitulo && <h4>Dependências do cálculo</h4>}<ul>{dependencias.map((dependencia, i) => <li key={`${dependencia.motor}-${i}`}>
-    <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoMotor(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${dependencia.versaoMotor}` : ""}{dependencia.motivo ? ` · ${textoReferencia(dependencia.motivo)}` : ""}
+    <strong>{nomesMotor[dependencia.motor]}</strong> · {situacaoMotor(dependencia.situacao)}{dependencia.versaoMotor ? ` · ${textoReferencia(dependencia.versaoMotor)}` : ""}{dependencia.motivo ? ` · ${textoReferencia(dependencia.motivo)}` : ""}
   </li>)}</ul></div>;
 }
 
@@ -659,10 +659,10 @@ export function OrigemResultado({ snapshot }: { snapshot: SnapshotCiclo }) {
   return <details className="mt-result-origin"><summary>Origem e aplicações do resultado</summary>
     {adaptacao && <p>Área usada no cálculo: {adaptacao.areaHa == null ? "não informada" : `${numero(adaptacao.areaHa)} ha`} · produção: {adaptacao.producaoTon == null ? "não informada" : `${numero(adaptacao.producaoTon)} t`}.</p>}
     {adaptacao?.phOrigem === "POR_RECORTE" && <p>Consulte o pH e sua fonte nos resultados por Talhão.</p>}
-    {contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH utilizado: {numero(contexto.phSolo)} · condição climática: {climaRotulo[contexto.condicaoClimatica] || "não informada"} · fonte do pH: {origemPh(textoReferencia(adaptacao?.phOrigem))}.</p>}
+    {contexto && adaptacao?.phOrigem !== "POR_RECORTE" && <p>pH utilizado: {numero(contexto.phSolo)} · condição climática: {climaRotulo[contexto.condicaoClimatica] || "não informada"} · fonte do pH: {origemPh(adaptacao?.phOrigem)}.</p>}
     {adaptacao?.catalogoFertilizantesVersao && <p>Catálogo de fertilizantes: {adaptacao.catalogoFertilizantesVersao}.</p>}
     <p>Referência do cálculo: {snapshot.id}. Executado em {new Date(snapshot.instante).toLocaleString("pt-BR")}.</p>
-    <p>Versão do cálculo: {snapshot.versaoMotor}.{adaptacao?.versaoAdaptador && ` Versão da preparação dos dados: ${adaptacao.versaoAdaptador}.`}</p>
+    <p>Versão do cálculo: {textoReferencia(snapshot.versaoMotor)}.{adaptacao?.versaoAdaptador && ` Versão da preparação dos dados: ${textoReferencia(adaptacao.versaoAdaptador)}.`}</p>
     {snapshot.motor === "METAIS_PESADOS" && adaptacao && <section aria-label="Análises dos metais e período anual">
       <h4>Análises dos metais e período anual</h4>
       <p>{adaptacao.anoReferencia ? rotuloPeriodoMetais(adaptacao.anoReferencia) + " · base anual confirmada." : "Ano de referência não informado."}</p>
@@ -905,7 +905,7 @@ function ResultadosPorRecorte({ snapshot }: { snapshot: SnapshotCiclo }) {
         {recorte.resultado && adaptacao && <ResumoRecorte motor={snapshot.motor} resultado={recorte.resultado} adaptacao={adaptacao} />}
         {recorte.situacao === "AGREGADO_NO_CICLO" && <p>As massas aplicadas neste recorte compõem o cálculo de CO₂ fóssil do Ciclo. Consulte as quantidades em Origem e aplicações do resultado.</p>}
         {adaptacao?.producaoTon == null && recorte.talhaoId && <p>{snapshot.documento.producaoTerritorial?.modo === "DISTRIBUIDA" ? "Indicador por produto indisponível neste recorte." : "Produção sem distribuição territorial. O indicador por produto é calculado apenas para o Ciclo."}</p>}
-        {recorte.erro && <p role="alert" className="mt-error">{recorte.erro}</p>}
+        {recorte.erro && <p role="alert" className="mt-error">{textoReferencia(recorte.erro)}</p>}
       </section>;
     })}
   </details>;

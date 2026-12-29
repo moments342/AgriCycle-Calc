@@ -446,7 +446,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         return rest.exchange("/api/trabalho/exportacoes/" + exportacao.path("id").asText() + "/arquivos/" + tipo, HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
     }
     private static final String REFERENCIAS_TECNICAS =
-            "(?i)planilh|icv[ _-]*calc|workbook|BR - (Calc|LCI)|Input Data|\\.xlsx|celulaOrigem|celulaFormula|N2O_AR_E133|BR_CALC|VLOOKUP|NoBufferRes|Vehicle_Fuel_emissions|!\\$?[A-Z]{1,3}\\$?\\d+";
+            "(?i)planilh|icv[ _-]*calc|workbook|BR - (Calc|LCI)|Input Data|\\.xlsx|celulaOrigem|celulaFormula|carbon-uptake-wfldb-2019|N2O_AR_E133|BR_CALC|VLOOKUP|NoBufferRes|Vehicle_Fuel_emissions|!\\$?[A-Z]{1,3}\\$?\\d+";
     private Map<String, byte[]> unzip(byte[] bytes) throws IOException {
         var arquivos = new LinkedHashMap<String, byte[]>();
         try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8)) { for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) arquivos.put(e.getName(), zip.readAllBytes()); }
@@ -607,7 +607,7 @@ class Issue38ExportacoesIntegrationTest extends IntegrationTestSupport {
         String contribuicoes = previa.required("contribuicoes").toString();
         assertThat(contribuicoes).contains(fonteAntiga);
         JsonNode esperado = leitor.readTree(contribuicoes.replace(fonteAntiga, citacao));
-        IcvCalcInventario.mesmoConteudo("Contribuições", esperado, snapshot.required("contribuicoes"));
+        IcvCalcInventario.mesmoConteudo("Contribuições", IcvCalcInventario.versoesParaEntrega(esperado), snapshot.required("contribuicoes"));
         try (var documento = Loader.loadPDF(pdf)) {
             assertThat(new PDFTextStripper().getText(documento)).doesNotContainPattern(REFERENCIAS_TECNICAS);
         }

@@ -1,6 +1,7 @@
 {
   "camposInternos": ["celula", "celulaFormula", "celulaOrigem", "aba", "sheet", "worksheet", "indiceBusca", "colunaResolvida", "formulaInterna", "correcaoReferencia", "referenciaIcv"],
   "marcas": [
+    "carbon[ _-]+uptake[ _-]+wfldb[ _-]+2019",
     "planilh|workbook|spreadsheet|icv[\\s_-]*calc|\\.xls[xmb]?\\b|fatores-regionais-br\\.csv|\\bicv25-[a-z]\\d+\\b",
     "(?:br|wfldb|nemecek|ipcc|agribalyse|agri[\\s_-]*footprint)[\\s_–-]+(?:calc|lci)(?![a-z0-9])",
     "input[\\s_-]+data|icvprima[\\s_-]+bd|db[\\s_-]+pesticides|vehicle[\\s_-]+fuel[\\s_-]+emissions|agri[\\s_-]+op[\\s_-]+emissions",
